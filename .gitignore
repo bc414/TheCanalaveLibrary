@@ -23,6 +23,9 @@ coverage.cobertura.xml
 # Claude Code per-developer settings (shared settings.json stays tracked)
 .claude/settings.local.json
 
+# Handoffs and run state: never committed (brians-claude-code-plugin, "Docs")
+.claude/run/
+
 # Tailwind CSS build pipeline (Phase C) — npm deps and generated output, not source
 node_modules/
 TheCanalaveLibrary.Server/wwwroot/app.css
