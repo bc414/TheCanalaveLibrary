@@ -1,0 +1,21 @@
+# How this repo's work is run
+
+What the units and skills cannot say because it is a rejection or a reason, and outlives them.
+
+- **Old docs are lifted, never converted:** a line recording a choice of Brian's moves into
+  `.claude/rules/` word for word, cited by its record's date; converting the audit files, the
+  design docs or the conventions skill into rule files whole was rejected, being the shape of
+  StoryPlanner 3's 2026-10-20 drain and leaving thousands of Claude's lines with no source form
+  (typed 2026-11-27: "I agree that they should be lifted, not converted.").
+- **Consolidation ends on a count, never on a clean round:** each phase runs a fixed number of
+  rounds shaped like TCL's 2026-09-30 campaign, each round's findings a fixed queue worked once;
+  ending a phase when a round finds nothing above `nice to have` was rejected, since an audit of a
+  codebase this size does not come back empty, and so was splitting slices until no audit hits its
+  finding cap (chosen 2026-11-28).
+- **The run's skills and workflow are TCL's own:** expansion, consolidation and the run's workflow
+  live in this repo and nowhere in the plugin, since StoryPlanner 3, the plugin's other user, has no
+  use for them and plugin edits go live in its sessions (typed 2026-11-28: "Go with A, only in
+  TCL").
+- **The run drives Playwright MCP, not Claude in Chrome:** it gives isolated browsers, two users
+  signed in at once and a forced first visit; keeping Claude in Chrome as the run's browser was
+  rejected (chosen 2026-11-27).

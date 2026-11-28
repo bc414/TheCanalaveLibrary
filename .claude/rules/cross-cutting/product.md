@@ -16,8 +16,7 @@ What The Canalave Library is built from and on.
   it, such as the Spotlight allocator seam. Queuing them as the run's work, as the plugin's own
   reading of the spec would, was rejected (chosen 2026-11-27).
 - **TCL stays on Blazor and .NET:** a rewrite in TypeScript sharing StoryPlanner 3's stack and kit
-  was weighed and not chosen, against the features already built, the edge cases already fixed and
-  the rulings the code already carries (chosen 2026-11-27).
+  was weighed and not chosen (chosen 2026-11-27).
 - **The global `InteractiveAuto` render mode is Brian's choice, not Claude's default:** it was set
-  by the 2026-07-13 Global Flip, and no consolidation and no default of Claude's changes it (chosen
-  2026-11-27).
+  by the 2026-07-13 Global Flip, and no consolidation and no default of Claude's changes it; its
+  reason and the island mode rejected beside it are the spec's §3.4 and §6.2 (chosen 2026-11-27).
