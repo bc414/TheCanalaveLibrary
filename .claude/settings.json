@@ -69,6 +69,22 @@
   },
   "model": "claude-opus-5-5[1m]",
   "autoMemoryEnabled": false,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/commit-guard.mjs"
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "enabledPlugins": {
     "ponytail@ponytail": true,
     "brians-claude-code-plugin@brians-local": true

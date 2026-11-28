@@ -22,7 +22,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <c>BaseComments</c> would throw while materializing an orphan (the very poison D10 describes) and
 /// make a failing test unreadable.</para>
 ///
-/// <para><b>Seeding plan (CLAUDE.md Phase-4 rules):</b>
+/// <para><b>Seeding plan (canalave-conventions/testing.md's integration rules):</b>
 /// <list type="bullet">
 ///   <item><description><b>Per-test seeding:</b> <c>InitializeAsync</c> seeds an author, two other
 ///   users (commenter/voter) and a moderator via <c>SeedUserAsync</c>; ids only.</description></item>

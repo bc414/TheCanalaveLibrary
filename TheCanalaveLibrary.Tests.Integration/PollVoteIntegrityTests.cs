@@ -21,7 +21,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   (<c>testing.md</c> §"Testing a check-then-act guard: interleave, don't race"). Every such test
 ///   asserts <c>interceptor.Fired</c>.</description></item>
 /// </list>
-/// <b>Seeding plan (CLAUDE.md Phase-4 rules):</b> <c>InitializeAsync</c> seeds a moderator (site-poll
+/// <b>Seeding plan (canalave-conventions/testing.md's integration rules):</b> <c>InitializeAsync</c> seeds a moderator (site-poll
 /// owner) and two voters via <c>SeedUserAsync</c>. Polls are site polls created through the service (no
 /// blog-post parent needed); options come from the service. Raw vote inserts name their poll, option and
 /// the poll's mode, as the composite FKs require. No count-sensitive limits.

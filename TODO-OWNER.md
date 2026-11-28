@@ -1,7 +1,7 @@
 # To do, owner: what only Brian or an outside party can decide or do
 
 Brian, pending: decisions, checks and tasks only Brian or an outside party can take on.
-The rules for this list are in the plugin's instructions, "The three lists", loaded in every session.
+The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
 In The Canalave Library, entries are due at one of two moments:
 - `beta`: before anyone besides Brian uses the site.

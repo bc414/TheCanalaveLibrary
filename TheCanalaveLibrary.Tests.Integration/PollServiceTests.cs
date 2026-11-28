@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <see cref="PollEditNotificationSweeper"/> (Feature 37, WU-Polls; settled 2026-07-12 —
 /// audit/BlogPosts.md F37).
 ///
-/// <b>Seeding plan (CLAUDE.md Phase-4 rules):</b>
+/// <b>Seeding plan (canalave-conventions/testing.md's integration rules):</b>
 /// <list type="bullet">
 ///   <item><description><b>Per-test seeding:</b> <c>InitializeAsync</c> seeds four users via
 ///   <c>SeedUserAsync</c> — a moderator (site-poll owner), a blog author, and two voters. Never

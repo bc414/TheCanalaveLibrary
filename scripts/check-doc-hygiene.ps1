@@ -1,7 +1,6 @@
 # check-doc-hygiene.ps1 — process-doc staleness gate (local + CI), sibling of check-design-tokens.ps1.
 #
-# Enforces CLAUDE.md's "Retiring or closing" rule mechanically: when a WU retires a pattern, term,
-# or component, its name is APPENDED to $retiredTerms below in the same WU — from then on, any
+# When a WU retires a pattern, term, or component, its name is APPENDED to $retiredTerms below in the same WU — from then on, any
 # non-historical mention of it in a live doc fails the build. Prose rules alone already failed
 # twice (the Global Flip and the Desktop/Mobile removal each left 8+ stale passages that survived
 # five months of sessions until the 2026-07-27 WU-DocHygiene sweep found them).
@@ -71,8 +70,7 @@ $fileRefMarker = 'retired|superseded|replaced|REMOVED|removed|deleted|dissolved|
 # Live docs: loaded-as-current conventions and orientation. Everything else is a dated record.
 # Deliberate exemptions:
 #  - .claude/audit/  — dated Stage-note ledgers; entries are as-of-date records and legitimately
-#    name dead things (e.g. the 2026-06-21 HomeDesktop test-harness notes). Headline lines are
-#    kept current by the moment-3 rule, not by this lint.
+#    name dead things (e.g. the 2026-06-21 HomeDesktop test-harness notes).
 #  - workplan*.md    — dated WU ledgers, same reasoning.
 #  - surface-registry.md — halted-session artifact (Brian, 2026-07-27): its per-component
 #    inventory predates WU-ResponsiveMerge and will be REWRITTEN FROM THE GROUND UP once the
@@ -81,6 +79,10 @@ $fileRefMarker = 'retired|superseded|replaced|REMOVED|removed|deleted|dissolved|
 #  - audit-decision-worksheet.md, from Check 1 only — it is the decision-capture record where terms
 #    get retired, so its entries necessarily quote them (D12 quotes "[Deleted Comment]"). It stays in
 #    $liveDocs, so Checks 3 and 4 still apply to it.
+#  - gitignored files (handoffs, run state under .claude/run/): never committed, so not docs.
+#  - CLAUDE.md from its copy of the plugin's Instructions.md on: the plugin's list check keeps that
+#    text verbatim, and it names `this session's plugin context` and files of other repos.
+$notIgnored = { git check-ignore -q -- $_.FullName; $LASTEXITCODE -ne 0 }
 $liveDocs = @(
     Get-Item 'CLAUDE.md'
     Get-Item '.claude/status.md'
@@ -89,7 +91,10 @@ $liveDocs = @(
     Get-Item '.claude/roadmap.md'
     Get-ChildItem '.claude/skills' -Recurse -Filter '*.md'
     Get-ChildItem '.claude/design' -Filter '*.md' | Where-Object { $_.Name -ne 'surface-registry.md' }
-)
+) | Where-Object $notIgnored
+$claudeMd = (Get-Item 'CLAUDE.md').FullName
+$pluginStart = (Select-String -Path $claudeMd -Pattern "^# Brian's Claude Code plugin" | Select-Object -First 1).LineNumber
+function Test-PluginText($hit) { $pluginStart -and $hit.Path -eq $claudeMd -and $hit.LineNumber -ge $pluginStart }
 
 $violations = New-Object System.Collections.Generic.List[string]
 
@@ -99,6 +104,7 @@ foreach ($doc in $check1Docs) {
     foreach ($entry in $retiredTerms.GetEnumerator()) {
         $hits = Select-String -Path $doc.FullName -Pattern $entry.Value
         foreach ($hit in $hits) {
+            if (Test-PluginText $hit) { continue }
             # The term itself is stripped before the marker test (see $historicalMarker's comment).
             if (($hit.Line -replace $entry.Value, '') -notmatch $historicalMarker) {
                 $violations.Add(("RETIRED TERM [{0}] {1}:{2}: {3}" -f $entry.Key, $hit.Path, $hit.LineNumber, $hit.Line.Trim()))
@@ -110,12 +116,11 @@ foreach ($doc in $check1Docs) {
 # --- Check 2: session-relative language --------------------------------------------------------
 $sessionRelative = 'this session|last session|previous session|earlier today|just now'
 $processDocs = @(Get-ChildItem '.claude' -Recurse -Filter '*.md') + @(Get-Item 'CLAUDE.md') |
-    Where-Object { $_.Name -notlike 'workplan*' }
+    Where-Object { $_.Name -notlike 'workplan*' } | Where-Object $notIgnored
 foreach ($doc in $processDocs) {
     $hits = Select-String -Path $doc.FullName -Pattern $sessionRelative
     foreach ($hit in $hits) {
-        # CLAUDE.md's own rule text quotes the banned phrases — that's the rule, not a violation.
-        if ($hit.Line -match 'Never write|session-relative') { continue }
+        if (Test-PluginText $hit) { continue }
         $violations.Add(("SESSION-RELATIVE {0}:{1}: {2}" -f $hit.Path, $hit.LineNumber, $hit.Line.Trim()))
     }
 }
@@ -132,6 +137,7 @@ $check3Docs = $liveDocs | Where-Object { $_.Name -ne 'roadmap.md' }
 foreach ($doc in $check3Docs) {
     $hits = Select-String -Path $doc.FullName -Pattern $retiredPlanPointer
     foreach ($hit in $hits) {
+        if (Test-PluginText $hit) { continue }
         if ($hit.Line -notmatch $planMarker) {
             $violations.Add(("RETIRED-PLAN POINTER {0}:{1}: {2}" -f $hit.Path, $hit.LineNumber, $hit.Line.Trim()))
         }
@@ -160,7 +166,7 @@ foreach ($doc in $liveDocs) {
     # like `System.Text.Json` / `Results.Json` that only match case-insensitively.
     $hits = Select-String -Path $doc.FullName -Pattern $fileExtPattern -AllMatches -CaseSensitive
     foreach ($hit in $hits) {
-        if ($hit.Line -match $fileRefMarker) { continue }
+        if ((Test-PluginText $hit) -or $hit.Line -match $fileRefMarker) { continue }
         foreach ($m in $hit.Matches) {
             $token = $m.Groups[1].Value
             # Normalize `\` first: Linux GetFileName treats it as a filename character.
