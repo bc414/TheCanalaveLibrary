@@ -51,13 +51,11 @@ Beyond a unit's `## Stopped`, the stops are the plugin's own and the deny rules 
 
 Every check passes before a commit:
 
-- `dotnet build TheCanalaveLibrary.sln`;
-- `dotnet test TheCanalaveLibrary.sln`, the Unit, RazorComponents and Integration tiers; the
-  Integration tier needs Docker running;
-- the gates in `scripts/`, `check-design-tokens.ps1`, `check-a11y.ps1`, `check-render-modes.ps1`
-  and `check-doc-hygiene.ps1`, each run as `powershell -NoProfile -ExecutionPolicy Bypass -File
-  scripts/<gate>`;
-- the commit guard's tests, `node --test .claude/hooks/commit-guard.test.mjs`;
+- `node scripts/check.mjs`: the build, the Unit, RazorComponents and Integration tiers (the
+  Integration tier needs Docker running), the gates `check-design-tokens.ps1`, `check-a11y.ps1`
+  and `check-render-modes.ps1`, the tests of the commit guard and of the check itself, and
+  `check-doc-hygiene.ps1`; on code a full check already passed, it says so and runs only the
+  doc-hygiene gate (what counts as the code: `DEFAULTS.md`), and `--full` runs everything;
 - the plugin's list check, whose command is in the session's plugin context.
 
 The app is started and stopped, for the smoke test and for verification, by the `run-server` skill.
