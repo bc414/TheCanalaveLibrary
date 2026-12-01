@@ -1,7 +1,7 @@
 @namespace TheCanalaveLibrary.Client
 @using TheCanalaveLibrary.SharedUI
 
-@* Global Flip (layer5-wasm.md §"The Global Flip" step 1): moved Server→Client so the Router can
+@* Global Flip (render-and-layout.md "Assembly discovery"): moved Server→Client so the Router can
    run inside the WASM runtime — the WASM pass of InteractiveAuto cannot execute a component that
    lives in the Server assembly. Assembly targeting changed with the move:
    - AppAssembly = SharedUI (every routable page lives there);

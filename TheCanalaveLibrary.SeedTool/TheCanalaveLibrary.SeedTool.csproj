@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- Extended-seed track (WU-Marts, layer8-data-marts.md "horizontal line crossed"):
+    <!-- Extended-seed track (WU-Marts, layer8-data-marts.md §"When This Layer Applies"):
          standalone bulk-load console that generates synthetic-but-realistically-CLUSTERED
          interaction data (taste-communities, power-law popularity, supernode recommenders,
          wired hidden-gem chains, vouches toward low-volume authors, consent-flagged hidden

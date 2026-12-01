@@ -109,7 +109,7 @@
             // lockoutOnFailure: true (WU-Security) — failed passwords count toward the account
             // lockout configured in Program.cs (5 attempts / 15 min); the IsLockedOut branch
             // below already routes to /Account/Lockout. Per-account axis, complementing the
-            // per-IP rate limit on this form's POST (security.md "Identity Hardening").
+            // per-IP rate limit on this form's POST.
             result = await SignInManager.PasswordSignInAsync(
                 account?.UserName ?? Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
         }

@@ -6,7 +6,7 @@
    Injection-free wrapper: the real content + @inject services live in NotificationBellInner,
    instantiated only when AuthorizeView renders Authorized — deferring DI resolution and the
    notification fetch until we actually know the viewer is authenticated. See
-   layer3-logic.md "Deferring DI Behind AuthorizeView (WU43)" — @inject on THIS component (or,
+   layer3-logic.md "Deferring DI Behind AuthorizeView" — @inject on THIS component (or,
    as NotificationBell originally had it, written physically inside <Authorized> markup) would
    still resolve and this component's own OnInitializedAsync would still run at construction
    time regardless of the AuthorizeView decision. That gap is what let an anonymous WASM render

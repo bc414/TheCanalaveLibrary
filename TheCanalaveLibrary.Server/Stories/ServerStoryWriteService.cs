@@ -450,7 +450,8 @@ public class ServerStoryWriteService(
     /// service audit §2.12): <c>CanSave</c> ran on the DTO's declared <c>TagTypeEnum</c>, so a forged
     /// type passed its required Setting/Genre rule and Primary-Genre cap, and a missing id reached the
     /// database as a raw FK 500. Once this passes, <c>CanSave</c>'s type rules and the mapper's
-    /// ContentWarning coercion were applied to the true types (layer2-services.md §"Legality rules").
+    /// ContentWarning coercion were applied to the true types (.claude/rules/features/stories.md
+    /// §"Legality rules — enforced at service layer").
     /// </summary>
     private static async Task ValidateStructuredTagGatesAsync(
         IEditableStoryProperties dto, ApplicationDbContext writeDb)

@@ -22,7 +22,7 @@
    filter handles maturity gating. Anonymous auth state is handled via nullable CascadingParameter.
    [PersistentState] on Story and Chapters eliminates the prerender→interactive double-fetch flicker.
    Author-only affordances (Edit Story link, draft chapters) are controlled by _isAuthor;
-   the server gate in UpdateStoryAsync is the real authority (layer3.5-structure.md §"Author-Conditional Rendering"). *@
+   the server gate in UpdateStoryAsync is the real authority (layer3.5-structure.md §"Owner-Conditional Edit Affordances"). *@
 
 @if (_isLoading)
 {

@@ -97,7 +97,8 @@
     // Per-request CSP nonce minted by SecurityHeadersMiddleware — see <ImportMap> above.
     private string? CspNonce => HttpContext.Items[SecurityHeadersMiddleware.NonceItemKey] as string;
 
-    // Global InteractiveAuto — the Global Flip landed here (layer5-wasm.md §"The Global Flip").
+    // Global InteractiveAuto — the Global Flip landed here (.claude/rules/cross-cutting/product.md;
+    // layer5-wasm.md §"Render-Mode Strategy").
     // First visit: server circuit while the WASM bundle downloads; revisits: WebAssembly. The
     // AcceptsInteractiveRouting() guard stays — Identity pages ([ExcludeFromInteractiveRouting])
     // remain static SSR. If a page must be pinned to one runtime for a debug bisect, the

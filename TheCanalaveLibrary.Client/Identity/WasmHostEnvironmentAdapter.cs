@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Client;
 
 /// <summary>
 /// Bridges <see cref="IHostEnvironment"/> to WASM's <see cref="IWebAssemblyHostEnvironment"/>
-/// (Global Flip — layer5-wasm.md flip checklist step 3's known instance): <c>DevLoginBar</c>
+/// (Global Flip — the trap in layer5-wasm.md §"How InteractiveAuto Works"): <c>DevLoginBar</c>
 /// gates itself on <c>IHostEnvironment.IsDevelopment()</c>, and WASM DI registers only
 /// <see cref="IWebAssemblyHostEnvironment"/>. The WASM host inherits the server's environment
 /// name (Blazor sets it from the <c>blazor-environment</c> header/dev server), so

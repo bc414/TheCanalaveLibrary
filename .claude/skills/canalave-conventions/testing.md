@@ -12,22 +12,22 @@ project the type-under-test lives in.
 
 | Tier | Project | What it can `new` / spin up | Targets |
 |---|---|---|---|
-| **Unit** | `TheCanalaveLibrary.Tests.Unit` (references Core, Server, **and** Client) | Any type constructed directly — no `WebApplicationFactory`, no Testcontainers, no `DbContext` | Pure logic: `StoryValidations`, `StoryMappers`, `StorySlug.Slugify`; host-free Server services: `ServerHtmlSanitizationService` (no deps), Core's `OptimisticSpriteReadService` (no env dep — superseded the old `ServerSpriteReadService`); **and** `Client{Feature}Service` HTTP impls over a canned `HttpMessageHandler` (`ClientTagServiceTests`) |
+| **Unit** | `TheCanalaveLibrary.Tests.Unit` (references Core, Server, **and** Client) | Any type constructed directly — no `WebApplicationFactory`, no Testcontainers, no `DbContext` | Pure logic: `StoryValidations`, `StoryMappers`, `StorySlug.Slugify`; host-free Server services: `ServerHtmlSanitizationService` (no deps), Core's `OptimisticSpriteReadService` (no env dep); **and** `Client{Feature}Service` HTTP impls over a canned `HttpMessageHandler` (`ClientTagServiceTests`) |
 | **Integration** | `TheCanalaveLibrary.Tests.Integration` (references Server) | `WebApplicationFactory<Program>` + Testcontainers Postgres | `Server{Feature}{Read,Write}Service` impls, content-rating query filter, EF projections, unique indexes, `IImageStorageService`, `UserDeletionService`; **L5 `{Feature}Endpoints` via `Factory.CreateClient()`** (routing, binding, exception→status mapping — see `TagEndpointsTests`) |
-| **RazorComponents** | `TheCanalaveLibrary.Tests.RazorComponents` (references SharedUI, Client) | bUnit `BunitContext` (v2 API: `Render<T>()`, re-render via `cut.Render(p => …)`, auth via `AddAuthorization()`) — renders Razor components without a real host or DB | **L3 `@code` logic only:** EventCallback invocations with correct arg values, service method calls triggered by interaction, non-trivial computed state. Not L3.5 markup structure or L4 style. |
+| **RazorComponents** | `TheCanalaveLibrary.Tests.RazorComponents` (references SharedUI; add Client reference if a tested component lives there) | bUnit `BunitContext` (v2 API: `Render<T>()`, re-render via `cut.Render(p => …)`, auth via `AddAuthorization()`) — renders Razor components without a real host or DB | **L3 `@code` logic only:** EventCallback invocations with correct arg values, service method calls triggered by interaction, non-trivial computed state. Not L3.5 markup structure or L4 style. |
 
 **The placement rule is behavioral, not by production project.** If you can `new` the
 type (or small fakes of its deps) and assert without a real host or DB, it is a Unit test
 — even if the type lives in `TheCanalaveLibrary.Server` (sanitizer, sprite-resolver).
 
-**One guardrail: no `DbContext` in Unit.** The Unit project now references Server, so EF
+**One guardrail: no `DbContext` in Unit.** The Unit project references Server, so EF
 types are transitively available — keep them out of Unit tests by convention. If the
 test needs a `DbContext`, it needs a real Postgres container → it belongs in Integration.
 
 **Don't mock `DbContext`/`DbSet`** to force DB-touching logic into Unit or RazorComponents.
 The invariants worth protecting are Postgres-specific; mocked LINQ isn't evidence.
 
-## Unit tests that measure process-wide state, or guard against a hang (WU-DependencyCVEs)
+## Unit tests that measure process-wide state, or guard against a hang
 
 Unit test classes run in parallel (the Integration tier's assembly-wide
 `DisableTestParallelization` does not apply here). Two shapes need more than the default:
@@ -45,15 +45,15 @@ Unit test classes run in parallel (the Integration tier's assembly-wide
 - **Span emitters.** An `ActivityListener` is process-wide too, and `ImageStorageTelemetryTests`
   asserts exactly one `ImageStorage.*` span per call. Another Unit class that calls
   `LocalImageStorageService.SaveAsync` or `DeleteAsync` while it runs breaks that count, so keep those
-  calls out of other Unit classes and round-trip saves in Integration instead (the WU-BlobCleanup
-  enumeration tests write their files directly for this reason; `EnumerateAsync` emits no span).
+  calls out of other Unit classes and round-trip saves in Integration instead (the enumeration tests
+  write their files directly for this reason; `EnumerateAsync` emits no span).
 
 ## Integration tests run against real Postgres — never InMemory/SQLite
 
 The invariants this project most needs protected are **Postgres-specific EF behaviors**, not
 generic LINQ:
 - The `"ContentRating"` named query filter (`ReadOnlyApplicationDbContext.OnModelCreating`; the write
-  context carries no filters since WU38) — whether
+  context carries no filters) — whether
   it *translates to SQL* against the real provider, not just evaluates in LINQ.
 - The slug unique-filtered index (`StoryConfigurations.cs`,
   `HasFilter("\"slug\" IS NOT NULL")`).
@@ -66,7 +66,7 @@ EF Core's InMemory provider executes no SQL at all — a query filter "passes" t
 not it would ever translate against Postgres. SQLite has different filter/index/type semantics.
 Either gives **false confidence on exactly the things worth testing**. Integration tests use
 **`Testcontainers.PostgreSql`**: a real, ephemeral Postgres container per test run, migrated
-with the actual `InitialSchema` migration (`Database.MigrateAsync()`, not `EnsureCreated()` —
+(`Database.MigrateAsync()`, not `EnsureCreated()` —
 `EnsureCreated` skips migrations entirely and would silently let a broken migration pass).
 
 ## Driving the content-rating filter: fake `IActiveUserContext`, not real auth
@@ -75,42 +75,17 @@ with the actual `InitialSchema` migration (`Database.MigrateAsync()`, not `Ensur
 `content-safety.md` "Content Rating Filtering" / `identity-and-authorization.md` "Active-User
 Context"). Integration tests need
 to flip `ShowMatureContent`/`UserId`/role flags per-test without a real sign-in flow, cookies,
-or `SecurityStampValidator`. Use a `TestAppFactory : WebApplicationFactory<Program>` that does **two** things in
-`ConfigureWebHost` via `builder.ConfigureServices(...)`:
+or `SecurityStampValidator`. `TestAppFactory` replaces `IActiveUserContext` with
+`FakeActiveUserContext` (the settable test double).
 
-1. **Re-registers both `DbContext`s** with the Testcontainers connection string — mirroring
-   production's shapes (plain `AddDbContext` for the write context, **scoped
-   `AddDbContextFactory` for the read context** — see `layer2-services.md` §"Read-Context
-   Concurrency: Factory Per Method"):
-   ```csharp
-   services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-   services.RemoveAll<DbContextOptions<ReadOnlyApplicationDbContext>>();
-   services.AddDbContext<ApplicationDbContext>(opt => opt.UseNpgsql(connectionString)…);
-   services.AddDbContextFactory<ReadOnlyApplicationDbContext>(
-       opt => opt.UseNpgsql(connectionString)…, ServiceLifetime.Scoped);
-   ```
-   `ConfigureAppConfiguration` is **not** sufficient here: `Program.cs` reads
-   `builder.Configuration.GetConnectionString("canalavedb")` before the
-   `WebApplicationFactory`'s callback fires (a `WebApplicationBuilder` timing quirk), so the
-   in-memory override is too late. Replace the `DbContextOptions` descriptors directly
-   in `ConfigureServices` — that fires after the builder is fully constructed.
-
-2. **Replaces `IActiveUserContext`** with `FakeActiveUserContext` (the settable test double).
-
-Everything else (real service registrations, Identity) stays wired as production.
-
-**`DevSeed=None` pin + cheap password hashing:** `TestAppFactory` overrides config key `DevSeed`
-to `None` (the seeder seeds nothing) and lowers `PasswordHasherOptions.IterationCount` to `1`.
-Tests seed their own identities via `SeedUserAsync` and must not depend on seeded rows (the rule
-above); the ASP.NET role rows tests use as FK targets come from
-`ApplicationRoleConfiguration.HasData` (Respawn-ignored — see `PostgresFixture.TablesToIgnore`),
-not the seeder, so `None` is safe. No test verifies a password (auth is faked via
-`TestAuthenticationHandler` + `FakeActiveUserContext`), so Identity's deliberately-slow PBKDF2 is
-pure cost — collapsing it to one iteration speeds every `SeedUserAsync`. Unlike the connection
-string (read eagerly, hence the descriptor-replacement dance above), the seeder reads
-`IConfiguration` lazily at run time, so a plain `ConfigureAppConfiguration` in-memory override
-works. (History: the seeder used to run a `Minimal` two-user seed on every per-test factory boot;
-that cost — and the whole per-test factory — is gone now that the host is shared, below.)
+Its re-registration of both `DbContext`s mirrors production's shapes (`layer2-services.md`
+§"Read-Context Concurrency: Factory Per Method"). `ConfigureAppConfiguration` is **not** sufficient
+here: `Program.cs` reads `builder.Configuration.GetConnectionString("canalavedb")` before the
+`WebApplicationFactory`'s callback fires (a `WebApplicationBuilder` timing quirk), so the
+in-memory override is too late. Replace the `DbContextOptions` descriptors directly
+in `ConfigureServices` — that fires after the builder is fully constructed. Unlike the connection
+string, the seeder reads `IConfiguration` lazily at run time, so a plain `ConfigureAppConfiguration`
+in-memory override works for `DevSeed`.
 
 ## Integration test host is shared collection-wide
 
@@ -122,23 +97,14 @@ it; no test builds its own host by default. This is what makes the tier fast —
 
 **Per-test isolation is Respawn's job, not the factory's.** Do not conflate "new host per test"
 with "clean state per test":
-- **DB rows** — reset by `PostgresFixture.ResetAsync()` (Respawn) before every test. Unchanged;
-  this is the load-bearing isolation that licenses absolute assertions.
+- **DB rows** — reset by `PostgresFixture.ResetAsync()` (Respawn) before every test. This is the
+  load-bearing isolation that licenses absolute assertions.
 - **In-memory host state** — reset by `IntegrationTestBase.ResetSharedHostState()` before every
-  test: the mutable `FakeActiveUserContext` singleton back to `Anonymous()`, the signal buffers
-  (`ViewCountBuffer` / `ReadingProgressBuffer` / `UserActivityBuffer`, each has a test-only
-  `Clear()`), and `ServerTagHierarchyCache.Invalidate()` (WU-ApplyFiltersPurity — the tag-hierarchy
-  reference-data cache, `layer2-services.md` §"Reference-Data Caching"), and the outbound email
-  pipeline: `OutboundEmailBuffer.Clear()` plus the test host's `RecordingMailTransport.Clear()`
-  (WU-NotifEmail; the buffer was renamed from `NotificationEmailBuffer` at WU-PrivateMessageEmail).
-  **This is the complete set
-  of stateful singletons in the host** (the real write-rate limiter is swapped for a stateless
-  fake; import service and sprite probe are stateless). **Rule: any new stateful singleton
-  registered in `Program.cs` MUST be reset here** — otherwise it leaks across the shared host and
-  tests fail order-dependently with `ObjectDisposedException` or stale data.
+  test. A new stateful singleton: `DEFAULTS.md` DF-0010 (a missed one fails order-dependently with
+  `ObjectDisposedException`).
 
-  `ServerTagHierarchyCache` needs the reset for a reason the buffers don't share: most integration
-  tests insert `Tag` rows directly via `ApplicationDbContext` rather than through
+  `ServerTagHierarchyCache` needs the reset for a reason the signal buffers don't share: most
+  integration tests insert `Tag` rows directly via `ApplicationDbContext` rather than through
   `ITagWriteService`, so the cache's own write-invalidation never fires for them. Without the reset,
   a snapshot warmed by an early test would silently disable roll-up for every later test that seeds
   a fresh parent/child pair — order-dependent false negatives, not a crash, which makes it the
@@ -153,29 +119,18 @@ with "clean state per test":
   cap) constructs its own `LocalImageStorageService` over a per-test temp root (the `TempBlobStore`
   helper in `BlobTestSupport.cs`, beside `ThrowingDeleteImageStorageService` for the storage-down
   fault) and passes it to the service under test, via
-  `ActivatorUtilities.CreateInstance<T>(scope.ServiceProvider, storage, …)` (`ImageOrphanSweeperTests`,
-  `BlobCleanupTests`, `StoryCoverTests`; WU-BlobCleanup 2026-10-13). A test that only checks its own
-  uploaded path (exists, gone, 404) may use the shared host's storage.
+  `ActivatorUtilities.CreateInstance<T>(scope.ServiceProvider, storage, …)` (`ImageOrphanSweeperTests`).
+  A test that only checks its own uploaded path (exists, gone, 404) may use the shared host's storage.
 
 **A test that needs its own host builds its own `TestAppFactory`** (never disposes or mutates the
-shared one — that poisons the rest of the run). Three do, and each documents why:
-- `WriteThrottleTests` — re-registers the *real* `ServerWriteRateLimitService` (the shared host
-  uses the pass-through fake). A new throttled surface adds a test here that fills the bucket and
-  asserts the refused call's `Kind`; when the call sits anywhere but method entry (the
-  `RepeatRequest` exception, `security.md`), it also proves the placement — failed validation
-  spends nothing, and a refusal leaves no tracked mutation for the scope's next save
-  (`AThrottledReRequest_LeavesNoDirtyRowForTheScopesNextSave`). An edge **concurrency** limiter is
-  pinned by endpoint metadata (`EnableRateLimitingAttribute.PolicyName` off `EndpointDataSource`,
-  `ExportServiceTests`), never by racing requests — that is timing-dependent (WU-ThrottleCoverage,
-  2026-10-13).
-- `HttpRateLimitTests` — the HTTP edge rate limiter is stateful middleware whose per-partition
-  windows don't replenish within a run, so each test needs a fresh window.
-- `DataProtectionPersistenceTests` — deliberately disposes a host mid-test to prove keys survive
-  process replacement, so it uses two of its own throwaway factories.
-
-Result: the tier dropped from ~12m30s (727 per-test host boots) to ~1m25s (one shared boot), same
-727 tests, same Postgres/Respawn rigor. (Wall-clock scales with test count × per-test cost; the
-old figure grew with the suite, this one grows far slower.)
+shared one — that poisons the rest of the run). `WriteThrottleTests` re-registers the *real*
+`ServerWriteRateLimitService` (the shared host uses the pass-through fake). A new throttled surface
+adds a test there that fills the bucket and asserts the refused call's `Kind`; when the call sits
+anywhere but method entry (the `RepeatRequest` exception, `security.md`), it also proves the
+placement — failed validation spends nothing, and a refusal leaves no tracked mutation for the
+scope's next save (`AThrottledReRequest_LeavesNoDirtyRowForTheScopesNextSave`). An edge
+**concurrency** limiter is pinned by endpoint metadata (`EnableRateLimitingAttribute.PolicyName` off
+`EndpointDataSource`, `ExportServiceTests`), never by racing requests — that is timing-dependent.
 
 ## What stays manual (out of scope for automated tests)
 
@@ -188,26 +143,16 @@ fragility the lazy-read pattern in `ServerActiveUserContext` exists to avoid.
 
 ## What belongs in RazorComponents (bUnit)
 
-**The deciding criterion — silent-regression + coverage, on semantic output.** A bUnit test earns
-its keep when a *plausible silent regression* in the component's user-observable behavior would
-**not** be caught by any of: the Razor/C# compiler, another automated tier (Unit / Integration), or
-the `check-design-tokens.ps1` CI script — **and** the assertion is on **semantic output** (rendered
-text, presence/absence of an element, one-element-per-item, a computed or interpolated value, an
-EventCallback argument, a service-call id), **not** on style.
+**The deciding criterion — silent-regression + coverage, on semantic output** — and why the older
+"can you read it in the `.razor`?" heuristic was dropped: `.claude/rules/layers/testing.md`
+§"What belongs in RazorComponents (bUnit)".
 
-> **Why not "can you read it in the `.razor`?"** That older heuristic was a *leaky* proxy and it
-> over-cut. *All* code is readable from source; we test it anyway because reading it doesn't stop it
-> from regressing. A bare-parameter `@if` can silently invert via a refactor, a rename, or a change
-> to a shared child component — and still compile. "Readable now" is not "safe from regression."
-> The criterion is whether *some mechanism* catches the regression, not whether the current source
-> is easy to read.
-
-**Browser-band dependency (read this before cutting anything).** The systemic net for render output
-is meant to be the L4.5-Browser band — but an L4.5 Stage-5 mark achieved *autonomously* (Claude
-driving a browser) is **not** human-verified coverage and must **not** be treated as a reason to
-drop a bUnit assertion. Until a feature's render output is verified by a **human**, its behavior-level
-bUnit tests are frequently the *only* automated guard on that output (the compiler does not see an
-inverted condition or a wrong string). When in doubt, **keep** the behavior assertion.
+**Browser-pass dependency (read this before cutting anything).** The systemic net for render output
+is meant to be a real-browser pass — but one achieved *autonomously* (Claude driving a browser) is
+**not** human-verified coverage and must **not** be treated as a reason to drop a bUnit assertion.
+Until a feature's render output is verified by a **human**, its behavior-level bUnit tests are
+frequently the *only* automated guard on that output (the compiler does not see an inverted
+condition or a wrong string). When in doubt, **keep** the behavior assertion.
 
 **Test these — nothing else automatically guards them:**
 - EventCallback invocations with the correct argument values (e.g. `OnRemoveVouch` fires with
@@ -217,7 +162,7 @@ inverted condition or a wrong string). When in doubt, **keep** the behavior asse
 - `disabled` or other state computed in `@code` from a non-trivial condition.
 - **Conditional visibility and data-driven output** — an element that appears only when
   `@if(SomeCondition)`, a `@foreach` rendering one row per item, an interpolated/computed value
-  ("N more", an unread count). These are *user-observable behavior*, and with the browser band not
+  ("N more", an unread count). These are *user-observable behavior*, and with the browser pass not
   yet human-verified, bUnit is their only automated net. Prefer **one behavior-level test** that
   renders with realistic params and asserts the meaningful composite, over many one-line asserts.
 
@@ -228,13 +173,14 @@ inverted condition or a wrong string). When in doubt, **keep** the behavior asse
   `check-design-tokens.ps1` (token correctness, in CI) and the human visual pass. This is a hard
   rule: no class-presence assertions, ever. **Not the same rule:** semantic attributes (`role=`,
   `aria-*`, `for=`/`id=`, `alt=`) are semantic *output*, not styling, and asserting their presence
-  is in scope — `ChapterNavigationTests.cs` and WU-A11y's `ModalTests` do exactly this. The
+  is in scope — `ChapterNavigationTests.cs` and `ModalTests` do exactly this. The
   distinguishing case is `class="sr-only"`: that's a class, and asserting its presence is still
   banned — assert the ARIA attribute it exists to satisfy instead.
 - **Redundant restatements** — the inverse half of a `ShowsX` / `NoX` pair on the same bare
   parameter (keep one); the same computed attribute (`disabled="@Busy"`) asserted three times;
   a mobile test file that only re-asserts a desktop file's identical computed mappings (Layer-4
   layout deltas are the human/visual concern, not a second copy of the same `@code` test).
+- **"Present" half transitively covered by the click/interaction test** (cut the presence-only assert).
 - **Static-copy change-detectors** — an always-present heading or label with no condition behind
   it. Its only failure mode is an intentional copy edit, so the test detects *changes*, not *bugs*.
 
@@ -245,7 +191,7 @@ prefix. Use markup string assertions (`cut.Markup.Contains(...)`) or direct inde
 (`cut.FindAll("button")[n]`) instead of compound CSS selectors. Prefer `[aria-label]` presence
 selectors or element-type-only selectors when finding elements to click.
 
-**BlazoredTextEditor button collision (WU20 lesson):** Components that embed `EditorView` /
+**BlazoredTextEditor button collision:** Components that embed `EditorView` /
 `BlazoredTextEditor` have an extra risk — the editor package renders its own buttons into the same
 DOM subtree (toolbar buttons with empty text, and potentially others). Both index-based (`[n]`) and
 text-content-based (`First(b => b.TextContent.Trim() == "Save")`) selection can hit editor-package
@@ -265,23 +211,21 @@ server circuit (SignalR). Keep components thin (push pure logic down to Core so 
 Each integration test starts from an identical known baseline — the schema produced by the
 migration plus lookup-table rows seeded by EF's `OnModelCreating HasData` (status enums,
 notification types, ASP.NET role rows). **No application rows survive from one test to the
-next.** `PostgresFixture` holds a `Respawner` (from the `Respawn` NuGet package) that issues
-FK-ordered deletes between tests; the lookup tables listed in `TablesToIgnore` are never wiped.
+next.** `PostgresFixture`'s `Respawner` issues FK-ordered deletes between tests; the lookup tables
+listed in `TablesToIgnore` are never wiped.
 
 Because of this reset, **every test must seed the identities and rows it needs.** Use the
 helpers on `IntegrationTestBase`:
-- `SeedUserAsync(string? name = null, bool showMature = false)` — creates a GUID-suffixed
-  user via `UserManager`, returns the new `UserId`. Never query by username (`"TestUser"`) or
-  by `OrderBy(u => u.Id).Take(2)` or hardcode `userId: 1` — `DataSeeder`'s `TestUser`/`AdminUser`
-  may exist in the DB (factory uses `Environments.Development`) but no test may rely on them;
-  Respawn wipes them before each test and their IDs are non-deterministic.
-- `SeedStoryAsync(int? authorId = null)` — creates a minimal story with a GUID-suffixed
-  title, returns the new `StoryId`.
+- `SeedUserAsync` — creates a GUID-suffixed user via `UserManager`, returns the new `UserId`.
+  Never query by username (`"TestUser"`) or by `OrderBy(u => u.Id).Take(2)` or hardcode
+  `userId: 1` — `DataSeeder`'s `TestUser`/`AdminUser` may exist in the DB but no test may rely on
+  them; Respawn wipes them before each test and their IDs are non-deterministic.
+- `SeedStoryAsync` — creates a minimal story, returns the new `StoryId`.
 - `SeedUserStatAsync(int userId, Action<UserStat>? configure = null)` — inserts the user's
   `UserStat` row, optionally pre-setting counters (`s => s.StoriesWritten = n`). No production path
   creates the row at registration, so every counter producer (an `ExecuteUpdateAsync`) silently
-  no-ops without it. One shared helper since WU-TrackerFixes (2026-10-13; tracker H7) — do not add a
-  private copy; wrap it when a test needs a computed value.
+  no-ops without it. One shared helper — do not add a private copy; wrap it when a test needs a
+  computed value.
 - `SetActiveUser(FakeActiveUserContext value)` — swaps the `IActiveUserContext` singleton
   for this test's factory.
 
@@ -293,23 +237,17 @@ no precondition-seeding-via-DB workaround.
 **An ordering test pins its timestamps; it never sleeps between writes.** Two saves can land in the
 same clock tick, and a `Task.Delay` only makes the tie rarer. Set the `DateCreated` (or whichever
 column orders) through `ApplicationDbContext` after the writes — `NotificationServiceTests.
-SetNotificationDateCreatedAsync`, `SiteAnnouncementServiceTests.SetBlogPostDateCreatedAsync`
-(the last `Task.Delay` ordering hack, removed by WU-TrackerFixes 2026-10-13; tracker H7).
+SetNotificationDateCreatedAsync`, `SiteAnnouncementServiceTests.SetBlogPostDateCreatedAsync`.
 
 **The DB is shared within a single run (one container, one `PostgresFixture`)**, so tests must
 still run serially. This is enforced by `[assembly: CollectionBehavior(DisableTestParallelization
-= true)]` — do not remove. The container is ephemeral: `PostgresFixture` starts it, applies the
-migration, and disposes it at the end of the run.
+= true)]` — do not remove.
 
 ## Integration test setup: seed FK parents before testing a write
 
-When a service writes to a table that has FK constraints, all parent rows must exist before
-the call. In the real application, prior user activity creates them (e.g. a reader marks a story
-Read It Later — creating its `UserStoryInteraction` row — before `RecordSuccessAsync` can ever
-consume that story's attribution row). In integration tests, that prior activity does not run.
-(Corrected WU-InertFeatures, 2026-09-30: the old example claimed that opening a story creates a USI
-row before an attribution write — a production path that never existed, and the reason the
-attribution write FK-failed in practice.)
+When a service writes to a table that has FK constraints, all parent rows must exist before the
+call; why, with its example and the false example it replaced, is in
+`.claude/rules/layers/testing.md` §"Integration test setup: seed FK parents before testing a write".
 
 **For every integration test that exercises a service write:**
 1. Map every FK on the target table (check the EF configuration file for the cluster).
@@ -321,16 +259,8 @@ attribution write FK-failed in practice.)
 Respawn wipes all rows between tests — each test is self-contained in its FK setup; nothing
 can be assumed to survive from a previous test.
 
-**An inline seed must satisfy the table's CHECK constraints too** (WU-SchemaHardening, 2026-10-13;
-the list is `layer1-data-model.md` §"CHECK constraints"). The one that bites most: a `Chapter` seeded
-with `IsPublished = true` also sets `FirstPublishedDate` (`ck_chapters_first_published_date`), as
-the production publish path does. Adding the constraint broke 94 tests in 12 classes that skipped it.
-A story seeded in a published status needs a `PublishedDate`; `SeedStoryAsync` already does this.
-The same goes for composite FKs: an inline `PollVote` seed sets `PollId` and the poll's
-`AllowMultiple` beside `PollOptionId` (owner ruling D23, WU-PollVoteIntegrity 2026-10-13). A seed that
-sets only the option leaves `PollId` at 0 and fails 23503. A raw insert names `poll_id` and
-`allow_multiple`, and never `single_choice_poll_id`, which is generated (428C9). Four seeds in three
-classes needed this.
+**An inline seed must satisfy the table's CHECK constraints too**, and the same goes for composite
+FKs: the cases that bite are in `.claude/rules/layers/testing.md` (same section).
 
 **A CHECK, FK or unique index is pinned with one raw statement.** Write the row a writer that skipped
 the service would write, on its own `NpgsqlConnection`, and assert the `PostgresException`'s
@@ -339,7 +269,7 @@ the service would write, on its own `NpgsqlConnection`, and assert the `Postgres
 <> 0`, schema `public`) with the documented set. Then a regeneration that loses a constraint, or an
 undocumented one, fails a test.
 
-## Asserting a TPT delete left no base row: raw SQL, ids captured first (WU-TptHardDelete)
+## Asserting a TPT delete left no base row: raw SQL, ids captured first
 
 A content-parent delete that forgets its TPT children leaves **orphaned base rows** (a
 `base_comments` row with no child row — `layer1-data-model.md` §"Hard-deleting a content parent").
@@ -370,12 +300,12 @@ Build the service under test over a context carrying it with
 other dependency resolves from the shared host, so it's the production service — and always assert
 `interceptor.Fired`, so a marker that stops matching fails loudly instead of passing vacuously.
 Precedent: `ModerationServiceTests.ApproveStoryAsync_StatusChangesBetweenReadAndWrite_*`,
-`…_TrustRecordWriteFails_RollsBackTheStatusFlip`, `StoryLifecycleTests.Transition_*BetweenReadAndWrite_*`
-(WU-StoryLifecycle review fixes, 2026-09-30). By default it watches only non-query commands
+`…_TrustRecordWriteFails_RollsBackTheStatusFlip`, `StoryLifecycleTests.Transition_*BetweenReadAndWrite_*`.
+By default it watches only non-query commands
 (`ExecuteUpdate`/`ExecuteDelete`); pass `interceptReaders: true` to also watch reader commands — a
 `SaveChangesAsync` INSERT runs as one (`INSERT … RETURNING`), so a unique-index race needs it
-(`ModerationIntegrityTests.ADuplicateLandingBetweenTheCheckAndTheInsert_*`, WU-ModerationIntegrity
-2026-09-30). The `Task.WhenAll` racing shape stays right for
+(`ModerationIntegrityTests.ADuplicateLandingBetweenTheCheckAndTheInsert_*`). The `Task.WhenAll`
+racing shape stays right for
 contention a lock serializes (e.g. `SpotlightServiceTests.Redeem_TwoRacersOneOpening_ExactlyOneWins`),
 where "exactly one wins" is the whole claim.
 
@@ -383,11 +313,10 @@ An `INSERT … ON CONFLICT DO NOTHING` upsert (`layer2-services.md` §"Check-the
 tested the same way: the interleaved SQL inserts the competing row just before the service's own
 `INSERT INTO <table>`. Pass `interceptReaders: true`, so the marker also matches the old shape (an EF
 `SaveChangesAsync` insert). That makes the test fail against the pre-fix `AnyAsync`-then-`Add` code
-instead of skipping it. Precedent: `CounterSymmetryTests` (WU-CounterSymmetry, 2026-09-30).
+instead of skipping it. Precedent: `CounterSymmetryTests`.
 When the command to interleave before has the same text as an earlier one (the ensure-row re-read
 repeats the initial load's `SELECT`), pass `fireOnMatch: 2` so the interceptor fires on the second
-match. Precedent: `CounterSymmetryTests.SetState_TheEnsuredRowDeletedBeforeItsReRead_*` (review fixes,
-2026-09-30).
+match. Precedent: `CounterSymmetryTests.SetState_TheEnsuredRowDeletedBeforeItsReRead_*`.
 
 **A service with a second dependency on the write context can't use `CreateService` as is.** It resolves
 every dependency but the context from the scope, so a scoped collaborator that takes
@@ -397,16 +326,14 @@ the service by hand over the intercepted context and pass the collaborator const
 context (`ActivatorUtilities.CreateInstance<T>(sp, writeDb, new Collaborator(writeDb))`), as production DI
 shares the scoped one. To prove a transaction-scoped advisory lock is held at a given statement, make the
 interleaved SQL a `DO` block that raises when `pg_try_advisory_lock(...)` succeeds from the second
-connection. Precedent: `StoryDeletionTests.TheStoryRowIsDeleted_WhileTheSpotlightBookingLockIsHeld`
-(WU-AuthorStoryDelete, 2026-10-13).
+connection. Precedent: `StoryDeletionTests.TheStoryRowIsDeleted_WhileTheSpotlightBookingLockIsHeld`.
 
 **Proving a row lock makes a concurrent write wait.** When the interleaved write would block on the
 lock under test, the interceptor's synchronous call would wait on the very transaction it interrupts.
 Wrap it in a `DO` block that sets a short `lock_timeout` (`PERFORM set_config('lock_timeout', '1s', true)`)
 and catches `lock_not_available`. With the lock, the write times out and the service under test goes on;
 without it, the write lands, and the test fails on what that write breaks. Precedent:
-`StoryDeletionTests.ACommentPostedWhileTheDeleteRuns_WaitsOnTheLockedChapter_AndTheDeleteSucceeds`
-(WU-AuthorStoryDelete review fixes, 2026-10-13).
+`StoryDeletionTests.ACommentPostedWhileTheDeleteRuns_WaitsOnTheLockedChapter_AndTheDeleteSucceeds`.
 
 **Simulating a lost commit acknowledgement.** A `DbTransactionInterceptor` whose
 `TransactionCommittedAsync` throws a transient error once (an `NpgsqlException` wrapping an
@@ -418,19 +345,16 @@ instead of replaying. Precedent: `StoryDeletionTests.ACommitWhoseAcknowledgement
 makes a call wait (a `TaskCompletionSource` the test releases later), a second call that the guard failed
 to stop waits on the same gate, so awaiting it hangs the run instead of failing the test. Start it, assert
 the fake's call log, then release the gate and await both. Precedent:
-`StoryEditorPageTests.WhileADeleteRuns_TheOtherWritesAreDisabled_AndNoneStarts` (WU-AuthorStoryDelete).
+`StoryEditorPageTests.WhileADeleteRuns_TheOtherWritesAreDisabled_AndNoneStarts`.
 
-## Counter convergence: after a wired op, the reconciler corrects nothing (WU-CounterSymmetry)
+## Counter convergence: after a wired op, the reconciler corrects nothing
 
-The regression that matters for a denormalized counter is the wired path drifting away from its
-recompute (`layer2-services.md` §"Recalculation worker (F58)" → "Direction of authority"). So a test
-that drives counter-moving wired ops **sequentially** asserts the expected value **and** convergence:
-run the reconciler (`UserStatRecalculator.RecalculateAllAsync` or
-`ContentCounterRecalculator.RecalculateAllAsync`) and assert that it corrected **0** and that the
-column is unchanged. A pass that corrects something means the two formulas have diverged. That is how
-D24's `GroupsJoined` oscillation would have been caught.
+A test that drives counter-moving wired ops sequentially asserts the expected value and
+convergence; the rule and its reason are in `.claude/rules/layers/testing.md` §"Counter
+convergence: after a wired op, the reconciler corrects nothing".
 - **Interleaved race tests are exempt.** Their competing row is raw SQL that skips the counter on
-  purpose, and D23 accepts the flip-delta double count under true concurrency. A reconciler pass would
+  purpose, and the flip-delta double count under true concurrency is accepted
+  (`.claude/rules/layers/services.md` §"Check-then-act posture per family"). A reconciler pass would
   correct both by design. Such a test asserts the counter value only.
 - **Seed `UserStat` rows first** (`IntegrationTestBase.SeedUserStatAsync`). `SeedUserAsync` never
   creates one, and the real-time `ExecuteUpdateAsync` silently no-ops without it, so a counter test
@@ -442,9 +366,8 @@ D24's `GroupsJoined` oscillation would have been caught.
 - Assert `UserStatRecalcResult.RowsInserted == 0` too when every user was seeded: it proves the
   convergence assertion compared real rows.
 
-## Unit of work, partial sends, drains and tiebreaks (WU-NotificationCorrectness; email bullets extended WU-PrivateMessageEmail)
+## Unit of work, partial sends, drains and tiebreaks
 
-Integration and Unit shapes from the notification and messaging fixes (2026-10-12, review fixes 2026-10-13) and from private-message email (WU-PrivateMessageEmail, 2026-10-13):
 - **"One save" is asserted, and so is the rollback.** Resolve the `ApplicationDbContext` and the
   service from **one** scope, count `db.SavedChanges` events around the call, and assert exactly one
   (`MessagingWriteServiceTests.StartConversation_CommitsTheWholeGraphInOneSave`). Pair it with an
@@ -459,8 +382,8 @@ Integration and Unit shapes from the notification and messaging fixes (2026-10-1
   every message to that user comes back in the deferred list until `AcceptUser(id)` or `Clear()`. Key
   it by user, not by batch index, because the flusher's compose order is unordered. To put a deferral
   inside an aborted batch's processed prefix, make `FailAfter(n, …)` cover the whole batch. Assert the
-  requeue and the deferral count with `OutboundEmailBuffer.DeferralsOf(item)` (an `OutboundEmailWork`; the buffer was `NotificationEmailBuffer` until WU-PrivateMessageEmail renamed it, 2026-10-13), and loop `FlushAsync`
-  `MaxDeferrals` times for the drop (WU-NotificationCorrectness review fixes, 2026-10-13).
+  requeue and the deferral count with `OutboundEmailBuffer.DeferralsOf(item)` (an `OutboundEmailWork`),
+  and loop `FlushAsync` `MaxDeferrals` times for the drop.
 - **The SMTP transport itself is Unit-tested over the wire** against an in-process loopback stub
   (`SmtpMailTransportClassificationTests.StubSmtpServer`: a `TcpListener` on port 0, one connection,
   no extensions advertised, a per-recipient `RCPT TO` reply). It drives the real MailKit client with
@@ -476,8 +399,8 @@ Integration and Unit shapes from the notification and messaging fixes (2026-10-1
   pages). Then page with size 1 and assert distinct ids in key order
   (`NotificationServiceTests.GetNotificationsAsync_OldestUnreadFirst_TiesOnTimestamp_*`). Pinned in
   insertion order, the tie happens to come back in id order and the test passes either way.
-- **The shared outbound email flusher is Unit-tested; the composers are Integration-tested**
-  (WU-PrivateMessageEmail, 2026-10-13). `OutboundEmailFlusher` takes `IOutboundEmailComposer`s and an
+- **The shared outbound email flusher is Unit-tested; the composers are Integration-tested.**
+  `OutboundEmailFlusher` takes `IOutboundEmailComposer`s and an
   `IMailTransport`, so its routing, unroutable-kind and after-send rules run over stub composers and a
   stub transport with no host (`OutboundEmailFlusherTests`; `FakeLogger` for the Error lines). Each
   composer's eligibility query needs Postgres: `NotificationEmailFanOutTests`,
@@ -536,41 +459,19 @@ invisible to all three regardless of how comprehensive the suite is or how green
 comes back. A green suite means the tiers' own realism trade-offs held, not that every runtime
 behavior was exercised.
 
-The tiers also can't see **reachability**: bUnit proves a component behaves correctly when
-rendered, not that any page actually renders it. A fully-tested component can be unreachable in
-the entire UI while every tier stays green (this happened — a tested interaction-panel context was
-mounted nowhere, leaving its feature inaccessible until a browser pass caught it). Treat
-composition as part of the work-unit: a leaf or composite isn't done until a page composes it, and
-the plan should name that consumer. The systemic catch for this whole gap class is the
-**L4.5-Browser band** — the per-feature real-browser verification column in `status.md`'s grid
-(its legend defines the band; `run-server/SKILL.md` "Browser-based debugging & verification" has
-the mechanics).
+The tiers also can't see **reachability**: a leaf or composite isn't done until a page composes it
+(`.claude/rules/layers/components.md` §"What the three tiers structurally can't see"). The systemic
+catch for this whole gap class is real-browser verification (`run-server/SKILL.md` "Browser-based
+debugging & verification" has the mechanics).
 
-They also can't see **render modes**. bUnit renders every component with no render mode at all, so
-it never runs the framework's render-mode inference and cannot distinguish "renders fine
-statically" from "throws when the framework tries to infer a render mode." That blind spot let
-tracker item H10 ship: `[PersistentState]` on two `MainLayout` chrome components made every
-`/Account/*` page return a raw 500 for 18 days while `NotificationBellTests` stayed green
-throughout. Anything whose correctness depends on *which render mode a page resolved to* belongs
-in **Integration**, where a real `TestAppFactory` request exercises the actual endpoint —
-`StaticSsrPageRenderTests` is the standing example (and `scripts/check-render-modes.ps1` catches
-the same class statically, before anything runs). See `layer5-wasm.md` §"Components that ALSO
-render on static-SSR pages".
+They also can't see **render modes** or **browser JavaScript**, nor **the HTTP binding** unless a
+test goes through it: what each blind spot let ship, and where its test belongs, is in
+`.claude/rules/layers/testing.md` §"What the three tiers structurally can't see".
 
-They also can't see **the WASM runtime**. Every tier runs on the multi-threaded runtime, where a
-blocking wait on a task succeeds; the browser's single-threaded runtime throws on the same wait. A
-synchronous client method that blocked on its HTTP call passed its Unit tests and crashed the story
-editor on WASM until the WU-ParityAndRemaining browser pass (2026-10-13). The guard is the rule that
-every HTTP-implemented interface method is async (`layer5-wasm.md` §"Client Service
-Implementations"), and a new client method gets a WASM browser pass. Browser JavaScript is outside
-every tier too: `sprite-fallback.js` looped on a missing sprite forever while every tier stayed green.
-
-Nor do they see **the HTTP binding** unless a test goes through it. Integration pinned
-`GetListingsAsync`'s null-versus-empty restrict set at the service, while the `/query` endpoint bound
-an absent array key as an empty one: every unrestricted WASM listing came back empty, with every tier
-green, until the WU-TrackerFixes browser pass (2026-10-13; `layer5-wasm.md`, the absent-array gotcha).
-A read whose parameters mean different things null and empty is tested through the real client
-service over `Factory.CreateClient()` (`StoryEndpointsTests`' `Query_*`).
+Nor do they see **the WASM runtime**. Every tier runs on the multi-threaded runtime, where a
+blocking wait on a task succeeds; the browser's single-threaded runtime throws on the same wait.
+The guard and the failure behind it: `.claude/rules/layers/api-boundary.md` §"Client Service
+Implementations".
 
 A restored `[PersistentState]` value is different: bUnit *can* see it, but only when the test asks.
 By default bUnit restores nothing, so components take their fetch path.
@@ -579,26 +480,19 @@ the framework's own supplier, with the snapshot stored under the key the framewo
 when the behavior under test depends on the restored value: what the interactive pass renders, or the
 .NET 10 defect that hands the snapshot back on the next parameter set (`layer3-logic.md`
 §"State Persistence"). `MessagesPageTests` has both cases, the first as a guard that the restore is
-real (WU-PrivateMessageEmail browser pass, 2026-10-13).
+real.
 
 When a hypothesis depends on that kind of real-circuit behavior, don't keep guessing against the
 automated tiers — reach for browser-based debugging instead (`run-server/SKILL.md` "Browser-based
-debugging & verification"; methodology in `canalave-conventions/debugging.md`).
-
-Once browser debugging isolates such a bug to a mechanism the Integration tier *can* express,
-pin it there. Precedent: the circuit-concurrency crash (2026-07-01) reproduced as "resolve two
-services from one scope, `Task.WhenAll` their reads" — `ConcurrentReadAccessTests` now guards that
-shape without a browser (see `layer2-services.md` §"Read-Context Concurrency: Factory Per Method").
-The browser finds the bug class; the tier keeps it fixed.
+debugging & verification"; methodology in `canalave-conventions/debugging.md`). Once it isolates
+such a bug to a mechanism the Integration tier can express, pin it there
+(`.claude/rules/layers/testing.md`, same section).
 
 ## Mutation-checking a fix: restore with a fresh timestamp
 
-A new test is checked by reverting its fix and watching it fail. Restore the source with a fresh
-modification time. A copy that keeps the backup's old timestamp (`cp -p`, Python's `shutil.copy2`)
-looks older than the mutant's build output, so MSBuild skips that project and the next build still
-carries the mutant: a later batch then fails, or passes, for the wrong reason (seen in the
-WU-TrackerFixes browser pass, 2026-10-13). Touch the restored files, or build with `--no-incremental`,
-before the next run, and always before the final green run.
+A new test is checked by reverting its fix and watching it fail; how to restore the source so the
+next build does not still carry the mutant: `.claude/rules/layers/testing.md` §"Mutation-checking a
+fix: restore with a fresh timestamp".
 
 ## Dev-diagnostics endpoints are probes, not the regression net
 
@@ -610,24 +504,7 @@ for that behavior — a dev endpoint can stay as a debugging convenience, but it
 proof of correctness on its own. Don't remove a standing dev-diagnostics endpoint or its
 fixtures without checking the relevant audit file for a note that they were deliberately kept.
 
-## Project setup reference
+## Fixtures duplicated across tiers
 
-- **`TheCanalaveLibrary.Tests.Unit`**: `xunit`, `xunit.runner.visualstudio`,
-  `Microsoft.NET.Test.Sdk`, `FluentAssertions`, `coverlet.collector`. Project references: Core,
-  Server (enables host-free Server-service tests; keep no `DbContext` in Unit tests), **and
-  Client** — `Client{Feature}Service` HttpClient impls are directly constructible over a canned
-  `HttpMessageHandler`, so their URL-shape and status→exception-translation tests are Unit by
-  the behavioral placement rule (see `ClientTagServiceTests`).
-- **`TheCanalaveLibrary.Tests.Integration`**: same xUnit/FluentAssertions packages, plus
-  `Testcontainers.PostgreSql`, `Microsoft.AspNetCore.Mvc.Testing`, and `Respawn`. Project
-  reference: Server. All test classes inherit `IntegrationTestBase` (exposes the collection-shared
-  `Factory` from `PostgresFixture`, and per-test `ResetAsync` via `PostgresFixture` +
-  `ResetSharedHostState`, `SeedUserAsync`, `SeedStoryAsync`, `SetActiveUser` — see "Integration
-  test host is shared collection-wide"). Serial execution enforced by `[assembly: CollectionBehavior(
-  DisableTestParallelization = true)]` in `AssemblyInfo.cs`.
-- **`TheCanalaveLibrary.Tests.RazorComponents`**: `bunit`, `xunit`,
-  `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `FluentAssertions`, `coverlet.collector`.
-  Project references: SharedUI (add Client reference if a tested component lives there).
-- All three added to `TheCanalaveLibrary.sln`; `dotnet test` from the repo root runs all tiers.
-  `Tests.Unit` and `Tests.RazorComponents` are fast (no container); `Tests.Integration` boots
-  `postgres:18-alpine` via `PostgresFixture`.
+- `TestImages` (Tests.Integration) / `TestImages` (Tests.Unit) — byte-identical ~50-LOC fixture classes. Collapsing requires a shared test-utility project (new csproj, solution wiring) for 50 LOC. **Classification: false economy — named and rejected.**
+- `FakeActiveUserContext` (Integration) / `StubActiveUserContext` (Unit) — same shape, different defaults; same shared-project economics as above. **False economy to merge.**

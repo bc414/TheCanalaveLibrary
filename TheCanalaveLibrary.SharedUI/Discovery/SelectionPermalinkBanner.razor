@@ -7,7 +7,7 @@
    SelectionAdoptButton, instantiated only when AuthorizeView renders Authorized — @inject resolves
    at construction time regardless of surrounding markup, so a bare inject here would break every
    bUnit test that renders SearchPage anonymously (layer3-logic.md "Deferring DI Behind
-   AuthorizeView (WU43)").
+   AuthorizeView").
 
    Anonymous viewers get a log-in affordance rather than a missing or dead control — a permalink is
    reachable logged-out by design, so "nothing here for you" is the wrong answer

@@ -11,7 +11,8 @@ builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthenticationStateDeserialization();
 
-// Global Flip (layer5-wasm.md flip checklist step 3 — the client-registration sweep's findings):
+// Global Flip (the client-registration sweep's findings; the trap: layer5-wasm.md
+// §"How InteractiveAuto Works"):
 // IActiveUserContext's WASM twin reads the deserialized auth state's claims (SerializeAllClaims
 // carries the canalave:* claims across); the IHostEnvironment adapter unblocks DevLoginBar's
 // IsDevelopment() gate; ManualTreeStore mirrors the Server's own scoped registration (pure
@@ -50,8 +51,8 @@ builder.Services.AddScoped<IFanonWriteService, ClientFanonWriteService>();
 builder.Services.AddScoped<IFanonReadService>(sp => sp.GetRequiredService<IFanonWriteService>());
 
 // WU-L5Sweep (2026-07-13): mechanical add-only Layer-5 batch — every remaining ServerXXXService's
-// client impl, registered so the codebase is ready for the future InteractiveAuto flip. See
-// layer5-wasm.md "Rollout Strategy" — pages still ride the global InteractiveServer mode today, so
+// client impl, registered so the codebase is ready for the future InteractiveAuto flip.
+// Pages still ride the global InteractiveServer mode today, so
 // these registrations are inert until the Global Flip; add-without-verify, per-feature browser
 // verification is future work.
 builder.Services.AddScoped<IStoryReadService, ClientStoryReadService>();

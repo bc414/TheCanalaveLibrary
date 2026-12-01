@@ -13,7 +13,7 @@ namespace TheCanalaveLibrary.Server;
 /// doc); the circuit and WASM never call it, so HTTP is its only transport and this class is the whole
 /// surface. Putting it on the WASM-registered interface would add a server-only method there.</para>
 ///
-/// <para><b>Order</b> (security.md §"Write Throttling"): an undefined <see cref="RevealedEntityType"/>
+/// <para><b>Order</b>: an undefined <see cref="RevealedEntityType"/>
 /// is a no-op (no token spent); then the bucket; then the target check, where a target the viewer may
 /// not see is a no-op exactly like a missing one; then the idempotent insert.</para>
 ///

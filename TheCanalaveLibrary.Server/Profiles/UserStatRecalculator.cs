@@ -19,8 +19,8 @@ public sealed record UserStatRecalcResult(int RowsInserted, long CountersCorrect
 /// Set-based raw SQL, one pair of <c>UPDATE ... FROM</c> statements per counter (mirrors
 /// <see cref="SiteDailyStatAggregator"/>'s style), never a per-user loop.
 ///
-/// <b>Scope is deliberately partial</b> — see <c>layer2-services.md</c> "Recalculation worker (F58)"
-/// and <c>audit/Profiles.md</c> Feature 58 for the settled IN/DEFER/DROP counter split:
+/// <b>Scope is deliberately partial</b> — see <c>audit/Profiles.md</c> Feature 58 for the settled
+/// IN/DEFER/DROP counter split:
 /// <list type="bullet">
 /// <item>14 already-wired counters, recomputed with the <b>exact</b> formula their write service
 /// maintains — a recompute that diverges from the wired formula would fight the increment path and

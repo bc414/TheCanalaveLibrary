@@ -13,8 +13,7 @@ namespace TheCanalaveLibrary.Server;
 /// its own dedicated read+post method pair on the service interfaces (no shared discriminator/enum
 /// — see <c>ICommentReadService</c>'s doc comment). Routes mirror that per-context split with a
 /// sub-path segment per context, all under the mechanically-pluralized <c>/api/comments</c> route
-/// (layer5-wasm.md's route table only lists exceptions to mechanical pluralization; Comments isn't
-/// one).
+/// (layer5-wasm.md §"API Endpoint Organization").
 /// </para>
 /// <para>
 /// Reads are public — mirrors the public chapter/blog-post/group/profile pages that host comment

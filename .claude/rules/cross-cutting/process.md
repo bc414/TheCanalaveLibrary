@@ -19,3 +19,7 @@ What the units and skills cannot say because it is a rejection or a reason, and 
 - **The run drives Playwright MCP, not Claude in Chrome:** it gives isolated browsers, two users
   signed in at once and a forced first visit; keeping Claude in Chrome as the run's browser was
   rejected (chosen 2026-11-27).
+
+## Branch convention going forward
+
+- commit to `master` directly; feature branches are optional/throwaway (no push, no PR) rather than mandatory per-work-unit. Superseded the v1/v2-draft default of `feature branches off master, merged per work-unit` — that ceremony (PR review, branch protection) exists to coordinate multiple people or to protect a *deployed* branch, neither of which applies solo pre-launch; revisit once a collaborator appears or at launch (see the CI-hardening entry above, same trigger). PRs remain available any time Brian wants one (e.g. as a changelog view) but are never required to reach master. (chosen 2026-07-05)

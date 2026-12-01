@@ -72,7 +72,7 @@ public class ImageUploadProcessor(
         {
             Configuration = SniffConfiguration,
             // Animated WebP flattens to its first frame — deliberate; animated covers/avatars
-            // are not a supported feature (security.md).
+            // are not a supported feature.
             MaxFrames = 1,
         };
 

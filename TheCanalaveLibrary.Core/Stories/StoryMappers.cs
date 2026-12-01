@@ -130,8 +130,8 @@ public static class StoryMappers
         // The in-range check below is defensive only and never decides a rule: the WU37 pairing rules
         // (≥2 distinct members, every member in range, no member listed twice) are enforced upstream by
         // ServerStoryWriteService.ValidateStructuredTagGatesAsync before this mapper runs, and a
-        // violating DTO is refused there, not silently trimmed here (layer2-services.md §"Legality
-        // rules"; service audit §4 #5 resolved by enforcing, WU-ParityAndRemaining 2026-10-13).
+        // violating DTO is refused there, not silently trimmed here (.claude/rules/features/stories.md
+        // §"Legality rules — enforced at service layer"; service audit §4 #5 resolved by enforcing, WU-ParityAndRemaining 2026-10-13).
         foreach (StoryCharacterPairingDto pairingDto in tempStory.StoryCharacterPairings)
         {
             StoryCharacterPairing pairing = new()

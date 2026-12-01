@@ -20,7 +20,7 @@ public interface ITreeSearchReadService
     /// <summary>
     /// The Automatic Tree Search UI composition (WU44): Source (this traversal) × Filter
     /// (<paramref name="filter"/>) × Sort (<see cref="TreeSearchRequest.Sort"/>) — see
-    /// `layer2-services.md` "Tree Search — Automatic Tab Composition (WU44)" for the full design.
+    /// `layer2-services.md` "Tree Search — Automatic Tab Composition" for the full design.
     ///
     /// <para>Runs the traversal with NO rating/interaction filter and NO cap (a "raw reached" mode —
     /// bounded by the same per-node fan-out guard as <see cref="TraverseAsync"/>), then hands the

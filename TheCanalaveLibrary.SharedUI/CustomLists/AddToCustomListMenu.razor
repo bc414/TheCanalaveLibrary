@@ -11,7 +11,7 @@
    Injection-free wrapper (MA-403, 2026-07-18): the real content + @inject live in
    AddToCustomListMenuInner, instantiated only when AuthorizeView renders Authorized — deferring DI
    resolution until we actually know the viewer is authenticated. See layer3-logic.md "Deferring DI
-   Behind AuthorizeView (WU43)" — @inject on THIS component would resolve at construction time
+   Behind AuthorizeView" — @inject on THIS component would resolve at construction time
    regardless of the AuthorizeView decision, forcing every StoryCard/StoryDeck consumer's tests to
    register ICustomListWriteService even when testing an anonymous viewer. *@
 

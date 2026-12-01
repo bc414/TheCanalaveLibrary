@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Core;
 /// One hydrated Automatic Tree Search result (WU44): a display-ready <see cref="StoryListingDto"/>
 /// annotated with its minimum degree-to-reach and, for chain-of-trust edge sets, its raw traversal
 /// path. Produced by <see cref="ITreeSearchReadService.SearchAsync"/> — see
-/// `layer2-services.md` "Tree Search — Automatic Tab Composition (WU44)".
+/// `layer2-services.md` "Tree Search — Automatic Tab Composition".
 /// </summary>
 public sealed record TreeSearchListingItemDto
 {

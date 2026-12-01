@@ -118,7 +118,7 @@ public sealed class ContentCounterRecalculator(ApplicationDbContext context)
     public async Task<ContentCounterRecalcResult> RecalculateAllAsync(CancellationToken ct = default)
     {
         // A span on the existing UserStatRecalc source — the same worker drives both passes, so no new
-        // top-level source or meter (logging.md §"UserStatRecalc").
+        // top-level source or meter (see CanalaveTelemetry.UserStatRecalc).
         using Activity? activity = CanalaveTelemetry.UserStatRecalc.Source.StartActivity("ContentCounterRecalc.Pass");
         context.Database.SetCommandTimeout(CommandTimeout);
 

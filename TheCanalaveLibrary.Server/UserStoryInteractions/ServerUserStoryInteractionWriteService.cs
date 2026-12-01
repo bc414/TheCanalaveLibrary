@@ -342,8 +342,8 @@ public class ServerUserStoryInteractionWriteService(
             ?? await EnsureRowAsync(userId, storyId, q => q.Include(i => i.RecommendationSource));
 
         // Capture BEFORE applying the write, from the (re-)read row (transition-delta rule) —
-        // StoriesInProgress mirrors the recompute formula (HasStarted && !IsCompleted,
-        // layer2-services.md "Recalculation worker" note) and must move here too: this reading-path
+        // StoriesInProgress mirrors the recompute formula (HasStarted && !IsCompleted)
+        // and must move here too: this reading-path
         // call, not the panel, is the only producer of a HasStarted false→true flip. Without it,
         // MarkCompletedAsync's symmetric decrement would underflow the counter below zero for the
         // common case of a user who never touched the panel (A3, 2026-07-24 — found via

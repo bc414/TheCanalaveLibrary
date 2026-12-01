@@ -18,7 +18,7 @@ namespace TheCanalaveLibrary.SharedUI;
 /// with no existing equivalent: SiteNews, YourStories, YourProfile, Collaborations, Groups, YourReports.</para>
 ///
 /// <para>L4 visual tokens (Tailwind classes on the rendering components) remain Stage 1 pending
-/// visual sign-off — see <c>layer4-style.md</c> §"Notification icons (WU33)".</para>
+/// visual sign-off — see <c>.claude/audit/Notifications.md</c>.</para>
 /// </summary>
 public static class NotificationCategoryVisuals
 {

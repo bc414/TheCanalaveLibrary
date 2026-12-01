@@ -110,7 +110,7 @@
 
     // Rendered in a loop (StoryPropertiesForm's character rows), so field ids must be per-instance
     // to avoid label/id collisions across rows — see canalave-conventions/testing.md and
-    // layer4-style.md "Accessibility as a Stage-5 criterion". Hydration-instability-safe: for=/id=
+    // layer4-style.md "Accessibility criteria". Hydration-instability-safe: for=/id=
     // are emitted in the same render, so both sides always agree even if the value changes across
     // the InteractiveAuto WASM handoff.
     private readonly string _uid = Guid.NewGuid().ToString("N")[..8];

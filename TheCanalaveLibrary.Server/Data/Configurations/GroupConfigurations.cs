@@ -71,7 +71,7 @@ public sealed class GroupStoryConfiguration : IEntityTypeConfiguration<GroupStor
 
         // A group's stories are a set (owner ruling D23: "membership is set semantics"). AddStoryAsync
         // keeps its AnyAsync check as the fast path; this index refuses the concurrent double add, which
-        // the service then treats as already added (layer2-services.md §"Group Folder Integrity"). It
+        // the service then treats as already added. It
         // leads with group_id, so it also replaces the convention FK index ix_group_stories_group_id.
         builder.HasIndex(e => new { e.GroupId, e.StoryId })
             .IsUnique()

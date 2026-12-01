@@ -346,8 +346,8 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     public async Task Delete_AfterTheAuthorRepliedThroughTheSameScope_Succeeds_AndLeavesNothingTracked()
     {
         // The write context is circuit-scoped: an author who replied and then deletes the story does both
-        // through one ApplicationDbContext. The tracker is cleared first (layer2-services.md §"Author story
-        // deletion"), so nothing deleted set-based stays tracked for the circuit's next SaveChanges.
+        // through one ApplicationDbContext. The tracker is cleared first, so nothing deleted set-based stays
+        // tracked for the circuit's next SaveChanges.
         int ch = await CreateChapterAsync("Ch 1");
         await PublishAsync(ch);
         long root = await SeedCommentAsync(ch, _readerId, "a reader's comment");

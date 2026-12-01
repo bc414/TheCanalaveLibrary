@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Deletes the TPT dependents of a content parent through their <b>base</b> rows — owner ruling D10
 /// (WU-TptHardDelete, 2026-09-30). Rule: <c>layer1-data-model.md</c> §"Hard-deleting a content parent";
-/// callers and transaction order: <c>layer2-services.md</c> §"Hard deletes of content parents".
+/// transaction order: <c>layer2-services.md</c> §"Hard deletes of content parents".
 /// <para>
 /// <b>Why the service must do this — the structural fact.</b> A TPT child row (say
 /// <c>chapter_comments</c>) carries two FKs: <c>comment_id → base_comments</c> (base → child; deleting

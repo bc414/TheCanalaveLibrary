@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Server-side write implementation for Recommendations. Inherits the read path via primary-constructor
 /// chaining. All user HTML is sanitized on save (IHtmlSanitizationService); min-length is validated on
-/// the stripped plain text (RecommendationText.CountPlainTextLength — layer2-services.md WU29 conventions).
+/// the stripped plain text (RecommendationText.CountPlainTextLength — layer2-services.md §"Recommendation Write Conventions").
 ///
 /// <para><b>Lifecycle (WU-RecLifecycle):</b> recommendations publish immediately (Approved on submit —
 /// the pre-publication gate was rejected by design, not deferred). The story author holds two distinct

@@ -11,8 +11,8 @@
    @inject properties resolve at component CONSTRUCTION time, unconditionally, regardless of any
    conditional markup (including <AuthorizeView>) inside the SAME component — so an
    injection-requiring child must be a genuinely separate component behind the AuthorizeView, not
-   inline markup in the gated component itself. See layer3-logic.md "Deferring DI Behind AuthorizeView
-   (WU43)". Never rendered directly by a consumer — always via SavedTagSelectionLoadFlyout.razor. *@
+   inline markup in the gated component itself. See layer3-logic.md "Deferring DI Behind AuthorizeView".
+   Never rendered directly by a consumer — always via SavedTagSelectionLoadFlyout.razor. *@
 
 <div class="relative inline-block">
     <button type="button"

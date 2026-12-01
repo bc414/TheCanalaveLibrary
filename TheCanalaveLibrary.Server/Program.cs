@@ -120,8 +120,8 @@ builder.Services.AddAuthorization(options =>
 builder.Services.ConfigureApplicationCookie(options =>
 {
     // Explicit cookie hardening (WU-Security): these match today's framework defaults but are
-    // set deliberately so the posture is self-documenting and survives default drift
-    // (security.md "Identity Hardening"). SameSite stays Lax — no cross-site POST flows exist.
+    // set deliberately so the posture is self-documenting and survives default drift.
+    // SameSite stays Lax — no cross-site POST flows exist.
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
@@ -156,8 +156,8 @@ builder.Services.AddIdentityCore<User>(options =>
         options.Password.RequiredLength = 8;
 
         // Per-ACCOUNT brute-force defense (WU-Security) — complements the per-IP rate limit on
-        // the /Account/* form posts below; the two defend different axes (security.md
-        // "Identity Hardening"). Login.razor passes lockoutOnFailure: true.
+        // the /Account/* form posts below; the two defend different axes. Login.razor passes
+        // lockoutOnFailure: true.
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         options.Lockout.AllowedForNewUsers = true;
@@ -182,7 +182,7 @@ builder.Services.AddScoped<IUserClaimsPrincipalFactory<User>, ApplicationUserCla
 // confirmation link, gated on `EmailSender is IdentityNoOpEmailSender`) or "Smtp" (real send via
 // MailKit against whatever Email:Smtp points at — Mailpit under the Aspire AppHost's env
 // injection, the chosen provider's SMTP endpoint in production). Same shape as the
-// ImageStorage:Provider switch above. See identity-and-authorization.md "Identity & Auth".
+// ImageStorage:Provider switch above.
 //
 // Two registrations per branch since WU-NotifEmail (2026-07-31): IMailTransport is the general
 // outbound-mail seam (Server/Email/) that notification and private-message email use, and IEmailSender<User> is
@@ -688,7 +688,7 @@ app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// After UseStaticFiles (assets exempt), before UseAntiforgery — see security.md.
+// After UseStaticFiles (assets exempt), before UseAntiforgery.
 app.UseRateLimiter();
 app.UseAntiforgery();
 app.MapStaticAssets();
@@ -731,7 +731,7 @@ app.MapFanonEndpoints();
 app.MapExportEndpoints();
 
 // WU-L5Sweep (2026-07-13): mechanical add-only Layer-5 batch — every remaining ServerXXXService's
-// HTTP surface. See layer5-wasm.md "Rollout Strategy" — this is add-without-verify; the per-feature
+// HTTP surface. This is add-without-verify; the per-feature
 // Integration/browser verification wave is future work, not part of landing these routes.
 app.MapStoryArcEndpoints();
 app.MapStoryLineageEndpoints();

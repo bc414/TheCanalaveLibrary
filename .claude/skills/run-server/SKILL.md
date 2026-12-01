@@ -294,7 +294,7 @@ real navigation, real auth-cookie behavior, or real DI-scoped services shared ac
 concurrently-initializing components — realism the automated tiers deliberately trade away for
 speed and determinism). What it's good for: first discovery of a runtime-only bug, and confirming a
 fix actually resolves it. What it doesn't do: replace or generate automated regression coverage —
-a bug found this way still needs a same-session code fix (`debugging.md` "Fix same-session"), and,
+a bug found this way still needs a same-session code fix, and,
 where the bug class is testable within one of the three tiers, a test added there.
 
 1. Start the server headless per "Start" above and confirm it's listening.

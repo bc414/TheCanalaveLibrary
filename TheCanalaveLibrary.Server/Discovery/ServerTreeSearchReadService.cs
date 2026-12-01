@@ -170,7 +170,7 @@ public class ServerTreeSearchReadService(
 
     /// <summary>
     /// The Automatic Tree Search UI composition (WU44) — see the interface doc and
-    /// `layer2-services.md` "Tree Search — Automatic Tab Composition (WU44)" for the full design.
+    /// `layer2-services.md` "Tree Search — Automatic Tab Composition" for the full design.
     /// Runs the raw-reached traversal (no rating/interaction/cap), hands the reached ids to
     /// <see cref="IStoryReadService.FilterCandidateIdsAsync"/> for tag/FTS/interaction/rating
     /// filtering, sorts (Random or ByDegree) and caps on the FILTERED set, then hydrates via
@@ -272,7 +272,7 @@ public class ServerTreeSearchReadService(
     /// <see cref="TraverseAsync"/> (kept in sync manually; see that method's doc comment for the
     /// traversal-shape rationale), but WITHOUT the rating/interaction/cap presentation filter:
     /// <see cref="SearchAsync"/> composes against <see cref="IStoryReadService.FilterCandidateIdsAsync"/>
-    /// instead (`layer2-services.md` "Tree Search — Automatic Tab Composition (WU44)"). Still joins
+    /// instead (`layer2-services.md` "Tree Search — Automatic Tab Composition"). Still joins
     /// <c>stories</c> for the <see cref="DiscoveryMartSchema.VisibleStory"/> guard — cheap defense in
     /// depth against a mart edge whose story was taken down since the last daily rebuild; redundant
     /// with (not a substitute for) the <c>IsTakenDown</c> global query filter <c>FilterCandidateIdsAsync</c>

@@ -4,7 +4,7 @@
 @* The actual authenticated-only content for SavedTagSelectionSaveDialog (WU43). Split out of the
    thin AuthorizeView wrapper so @inject ISavedTagSelectionWriteService resolves only when this
    component is actually instantiated (i.e. only when authorized) — see
-   layer3-logic.md "Deferring DI Behind AuthorizeView (WU43)". Never rendered directly by a consumer
+   layer3-logic.md "Deferring DI Behind AuthorizeView". Never rendered directly by a consumer
    — always via SavedTagSelectionSaveDialog.razor. *@
 
 <button type="button"

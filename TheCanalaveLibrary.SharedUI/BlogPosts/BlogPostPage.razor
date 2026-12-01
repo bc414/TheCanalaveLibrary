@@ -13,7 +13,7 @@
    Pattern 1: separate view and edit pages (identity-and-authorization.md "Two content-editing patterns, by content weight").
    Injects IBlogPostWriteService (which : IBlogPostReadService) so the authenticated like-toggle
    can call ToggleLikeAsync. Author-only affordances (Edit link, profile posts only) are controlled by @if (isAuthor);
-   the server gate is the real authority (layer3.5-structure.md §"Author-Conditional Rendering").
+   the server gate is the real authority (layer3.5-structure.md §"Owner-Conditional Edit Affordances").
    Anonymous visitors can view published posts — no @attribute [Authorize] here.
    [PersistentState] on Post and Polls eliminates the prerender→interactive double-fetch flicker;
    OnParametersSetAsync's dispatcher reload path stays a plain fetch (WU-ComponentSoundness). *@

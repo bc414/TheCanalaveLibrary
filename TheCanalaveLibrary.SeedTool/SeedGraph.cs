@@ -142,7 +142,7 @@ public sealed class SeedGraph
 
 /// <summary>
 /// Deterministic generator of the clustered discovery graph (D3, layer8-data-marts.md
-/// "horizontal line crossed"). Everything derives from one <see cref="Random"/> seeded by
+/// §"When This Layer Applies"). Everything derives from one <see cref="Random"/> seeded by
 /// <c>--seed</c> and a FIXED time anchor, so the same arguments over the same starting database
 /// produce the same dataset. Uniform-random volume is deliberately avoided — the point of this
 /// tool is the STRUCTURE:

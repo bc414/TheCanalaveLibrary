@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// The database's own guarantees, written around the service layer (WU-SchemaHardening, schema audit
-/// §2.4/§2.6/§2.7): every CHECK in <c>layer1-data-model.md</c> §"CHECK constraints", the group-folder
+/// §2.4/§2.6/§2.7): every CHECK in <c>DocumentedChecks</c>, the group-folder
 /// self-FK and its NULLS NOT DISTINCT name index, <c>group_stories</c>' uniqueness (D23) and the filter
 /// settings' natural key. Each test runs one raw statement that a writer which skipped the service
 /// would run, and asserts the exact SQLSTATE and constraint name, so a later migration that drops or
@@ -26,7 +26,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    /// <summary>The documented CHECK set — keep in step with layer1-data-model.md §"CHECK constraints".</summary>
+    /// <summary>The documented CHECK set, its one list: layer1-data-model.md §"CHECK constraints" says to add each new CHECK here.</summary>
     private static readonly string[] DocumentedChecks =
     [
         "ck_base_polls_dates",

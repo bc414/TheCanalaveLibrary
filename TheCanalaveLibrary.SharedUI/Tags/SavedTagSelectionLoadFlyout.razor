@@ -8,7 +8,7 @@
 
    Injection-free wrapper: the real content + @inject services live in SavedTagSelectionLoadFlyoutInner,
    instantiated only when AuthorizeView renders Authorized — deferring DI resolution until we actually
-   know the viewer is authenticated. See layer3-logic.md "Deferring DI Behind AuthorizeView (WU43)" —
+   know the viewer is authenticated. See layer3-logic.md "Deferring DI Behind AuthorizeView" —
    @inject on THIS component would resolve at construction time regardless of the AuthorizeView
    decision, forcing every TagFilter consumer's tests to register these services even when testing an
    anonymous viewer. Outer Margin Rule: root has no m-* — parent controls spacing. *@

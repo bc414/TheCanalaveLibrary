@@ -7,8 +7,7 @@
 
    Device axis (spec §5.30.2: desktop full toolbar / mobile compact toolbar) is handled the same way
    the rest of the codebase handles structurally-different desktop/mobile content — separate
-   compositions (layer4-style.md Responsive Breakpoints: "when desktop and mobile are structurally
-   different, use separate components instead"), not a runtime toggle inside this one component. A
+   compositions (layer4-style.md §"Responsive Adaptivity Ladder", rung 4), not a runtime toggle inside this one component. A
    `Compact`-boolean variant was tried and discarded: toggling it at runtime doesn't work cleanly
    anyway (Quill binds toolbar listeners once, at construction — a later RenderFragment change doesn't
    retroactively rewire it). **MVP ships the desktop toolbar only; a mobile-compact variant is
@@ -31,9 +30,8 @@
    non-trivial task) — deferred to a future work-unit. The overlay below is a self-contained popup, not
    a pull from `ConfirmDialog` (built WU9, `SharedUI/Dialogs/`) — it isn't a confirm/cancel flow, it's
    a content preview, so it stays its own thing rather than being forced through ConfirmDialog's
-   confirm/cancel contract. Both share the same overlay shell convention (backdrop + panel), recorded
-   once in layer3.5-structure.md's ConfirmDialog example — see that note for why the shell isn't
-   further extracted into a shared Modal primitive yet. *@
+   confirm/cancel contract. Both are built on the shared Modal primitive (layer3.5-structure.md
+   "Container Composite"). *@
 
 <BlazoredTextEditor @ref="_quill" Placeholder="@Placeholder" EditorCssStyle="@FontStyle">
     <ToolbarContent>

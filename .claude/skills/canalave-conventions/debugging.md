@@ -3,9 +3,8 @@
 Applies whenever a bug surfaces that a plan, a code review, or `dotnet test` didn't predict — most
 often during browser verification (see `run-server/SKILL.md` "Browser-based debugging &
 verification"). This file is the *method*; it stays abstract and code-agnostic on purpose so it
-doesn't go stale as features change. Concrete lessons from a specific bug belong in that feature's
-`audit/<FolderName>.md` Stage note or, if the bug turned out to be cross-cutting, in
-`cross-cutting.md` / `layer2-services.md` — never copied into this file.
+doesn't go stale as features change. Concrete lessons from a specific bug are never copied into
+this file.
 
 ## Reproduce before fixing
 
@@ -23,8 +22,7 @@ This stack exposes several distinct diagnostic surfaces. Know all of them; reach
 
 - **Server console log** (`dotnet run` stdout, e.g. `/tmp/server_run.log` per `run-server/SKILL.md`)
   — the highest-fidelity source. `ILogger` output, unhandled exceptions with full frames, and EF
-  Core's `Executed DbCommand` query logging (every SQL statement, parameters, and timing in
-  Development). Ordering here is what reveals concurrency and lifetime bugs — two overlapping
+  Core's `Executed DbCommand` query logging. Ordering here is what reveals concurrency and lifetime bugs — two overlapping
   `DbCommand`s are visible in this log long before they're visible anywhere else.
 - **The ASP.NET/Blazor developer exception page** — the in-browser error page (Stack / Query /
   Cookies / Headers / Routing tabs). A rendering of the server-side exception; useful for the
@@ -57,20 +55,17 @@ progress." Re-run the exact repro that first produced the failure; only a clean 
 
 Before writing anything down, decide: is this bug confined to one feature, or does it live in
 infrastructure shared across features (DI lifetime, a DbContext, layout-level chrome, a cross-cutting
-service)? The answer determines where the finding belongs:
-
-- **Feature-local** → that feature's `audit/<FolderName>.md` Stage note.
-- **Cross-cutting** → the relevant convention file (`cross-cutting.md`, `layer2-services.md`, etc.)
-  with pointers from each affected feature's audit file — never buried in just one of them. A bug
-  that reproduces via two unrelated features sharing one piece of infrastructure is cross-cutting by
-  definition, even if it was first noticed through a single feature's UI.
+service)? A cross-cutting finding belongs in the relevant convention file (`cross-cutting.md`,
+`layer2-services.md`, etc.). A bug that reproduces via two unrelated features sharing one piece of
+infrastructure is cross-cutting by definition, even if it was first noticed through a single
+feature's UI.
 
 ## Some bugs are only visible at runtime on a real circuit
 
-The automated tiers (`testing.md`: Unit, Integration, RazorComponents/bUnit) each trade away some
+The automated tiers (`testing.md`) each trade away some
 slice of realism on purpose — that's what makes them fast and deterministic. That trade-off means
 certain bug classes (real DI-scope sharing across concurrently-initializing components, real
-circuit/SignalR timing, real auth-cookie behavior) are structurally invisible to all three tiers at
+circuit/SignalR timing, real auth-cookie behavior) are structurally invisible to every one of them at
 once. When a hypothesis depends on one of these, don't keep guessing against the automated
 tiers — drive the actual running app in a browser instead. Mechanics are in `run-server/SKILL.md`
 ("Browser-based debugging & verification"); this file only says *when* to reach for it.
@@ -81,13 +76,4 @@ Surprising is not the same as broken. Before treating an observed behavior as a 
 whether it is *recorded intent*: this project writes settled decisions into the audit files'
 settled-decision notes and into service-header contracts, and a behavior that looks wrong from one
 vantage point may be a deliberate trade-off made from another. A "fix" that contradicts a settled
-decision is a regression wearing a bug fix's clothes. If observation and recorded intent genuinely
-conflict — or no record exists either way and the behavior is consequential — that is Stage-4
-reconciliation territory: surface it to the user rather than silently picking a side.
-
-## Fix same-session
-
-Once a bug is confirmed and understood, fix it in the same session it was found — don't leave a
-known-unsound cell at its current Stage number while deferring the fix. This keeps `status.md`'s
-Stage numbers meaningful: a Stage 5 cell should mean the code is actually sound, not "sound as far
-as anyone got around to checking."
+decision is a regression wearing a bug fix's clothes.
