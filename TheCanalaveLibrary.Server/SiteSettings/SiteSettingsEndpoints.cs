@@ -23,15 +23,15 @@ namespace TheCanalaveLibrary.Server;
 /// setting values over HTTP. Revisit if a future public page needs a direct client read.
 /// </para>
 /// <para>
-/// <b>Write auth.</b> Edge <see cref="AuthorizationPolicies.RequireModerator"/> policy (MA-702,
-/// 2026-07-18 — the write previously carried only the plain floor while this file's own read was
+/// <b>Write auth.</b> Edge <see cref="AuthorizationPolicies.RequireModerator"/> policy
+/// (2026-07-18 — the write previously carried only the plain floor while this file's own read was
 /// role-gated) on top of the service's own <c>RequireModerator()</c> (the shared extension since
 /// WU-ModerationIntegrity, 2026-09-30), which throws <see cref="UnauthorizedAccessException"/> for a
 /// signed-in non-mod caller (→ 403) and <see cref="InvalidOperationException"/> for an anonymous one
 /// (→ 401; the private copy it replaced answered 403) via <see cref="EndpointHelpers.ExecuteAsync"/>.
 /// <b>Read auth</b> above stays edge-only by design: the service's <c>GetIntAsync</c> is composed
 /// server-side by public Spotlight/Fanon flows, so it cannot gate on the role (the one recorded
-/// non-gate of the D9 sweep — identity-and-authorization.md §"Role-Based (Moderator) Gating").
+/// non-gate of the owner-ruled sweep — identity-and-authorization.md §"Role-Based (Moderator) Gating").
 /// </para>
 /// </summary>
 public static class SiteSettingsEndpoints

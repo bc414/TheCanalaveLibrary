@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="UserActivityBuffer"/> (WU-SiteDailyStat, Feature 62 L2 signal
+/// Unit tests for <see cref="UserActivityBuffer"/> (WU-SiteDailyStat, L2 signal
 /// buffering) — per-user latest-timestamp coalescing, drain atomicity, and latest-wins restore
 /// after a failed flush. Tier: Unit (directly constructed, no host/DB).
 /// </summary>

@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.SharedUI;
 /// <summary>
 /// The single source for group audience-badge label + classes (Indicator role — mirrors
 /// <see cref="StatusBadges"/>). Replaces the switch tables formerly triplicated across
-/// GroupCard/GroupDesktop/GroupMobile (MA-509).
+/// GroupCard/GroupDesktop/GroupMobile.
 ///
 /// Every arm is a FULL LITERAL class string — Tailwind's JIT scans source for literals, so
 /// interpolated class construction would silently generate nothing (the bare-name-trap family).

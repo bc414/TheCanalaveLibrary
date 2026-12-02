@@ -8,11 +8,11 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// The WASM twins of the group-post lifecycle (owner ruling D10, WU-TptHardDelete 2026-09-30):
+/// The WASM twins of the group-post lifecycle (owner ruling, WU-TptHardDelete 2026-09-30):
 /// <see cref="ClientBlogPostWriteService.UpdateGroupBlogPostAsync"/> and
 /// <see cref="ClientBlogPostWriteService.DeleteGroupBlogPostAsync"/>. Pins the verb and the
 /// <c>api/blog-posts/group/{id}</c> path the server maps (a profile-route twin would hit the profile
-/// gate and 404 every group post), the body, and the shared MA-008 status → exception translation —
+/// gate and 404 every group post), the body, and the shared status → exception translation —
 /// 403 → <see cref="UnauthorizedAccessException"/>, 404 → <see cref="KeyNotFoundException"/>, 400 →
 /// <see cref="BlogPostValidationException"/> — so a component behaves the same on either side.
 /// Clients are constructed directly over a canned <see cref="HttpMessageHandler"/>, no host. Tier: Unit.

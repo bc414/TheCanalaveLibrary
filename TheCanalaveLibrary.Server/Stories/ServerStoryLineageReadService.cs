@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for Story Lineage (Feature 10, WU42). Mirrors
+/// Server-side read implementation for Story Lineage (WU42). Mirrors
 /// <see cref="ServerSeriesReadService"/>'s shape (primary-ctor over the read-context factory,
 /// protected members for the derived write service).
 /// </summary>
@@ -25,7 +25,7 @@ public class ServerStoryLineageReadService(
         // Kind (g), source side: the links are exactly as visible as the story they hang off. The
         // query below filters on the bare SourceStoryId FK, so without this an anonymous probe of a
         // hidden story id returned its lineage — an existence oracle plus a relationship leak
-        // (service audit §2.6, WU-AccessGateSweep2).
+        // (WU-AccessGateSweep2).
         if (!await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, storyId))
             return [];
 
@@ -104,6 +104,6 @@ public class ServerStoryLineageReadService(
     }
 
     /// <summary>Shared by the write service too (protected, avoids double-capturing ActiveUser).
-    /// Delegates to the shared <see cref="ActiveUserContextExtensions.RequireUserId"/> guard (MA-210).</summary>
+    /// Delegates to the shared <see cref="ActiveUserContextExtensions.RequireUserId"/> guard.</summary>
     protected int RequireAuthenticatedUser() => ActiveUser.RequireUserId();
 }

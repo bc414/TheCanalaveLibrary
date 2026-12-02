@@ -8,14 +8,14 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for the new-chapter fan-out (<c>NewChapterOnFollowedStory</c> = 10;
-/// WU-InertFeatures — service audit §2.3.1, worksheet D2 anchor + D1 anti-bump rider + D16/D17).
+/// WU-InertFeatures — owner rulings: the anchor + the anti-bump rider).
 /// <list type="bullet">
 ///   <item>The first publish of a chapter notifies every story follower once:
 ///   <c>RelatedEntityId = chapterId</c>, source = the author; the author's own follow is dropped; a
-///   favoriter who doesn't follow gets nothing (no private-follow flag — D17).</item>
+///   favoriter who doesn't follow gets nothing (no private-follow flag — owner ruling).</item>
 ///   <item>First publication only, permanently: unpublish → republish (even after the first row was
 ///   read), adding an alternate version, promoting it, and editing content never notify.</item>
-///   <item>The unpublished-story default (roadmap row 17): a Draft or taken-down story's chapter
+///   <item>The unpublished-story default: a Draft or taken-down story's chapter
 ///   publish notifies nobody.</item>
 ///   <item>Enrichment: the chapter deep link plus the story title as context.</item>
 /// </list>
@@ -59,7 +59,7 @@ public class NewChapterNotificationTests(PostgresFixture postgres) : Integration
         List<Notification> rows = await LoadType10Async();
         rows.Select(n => n.RecipientUserId).Should().BeEquivalentTo([_followerA, _followerB]);
         rows.Should().OnlyContain(n => n.RelatedEntityId == chapterId && n.SourceUserId == _authorId,
-            "D16-conformant anchor: the chapter joins up to its story");
+            "the owner-ruled anchor: the chapter joins up to its story");
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class NewChapterNotificationTests(PostgresFixture postgres) : Integration
         List<Notification> rows = await LoadType10Async();
         rows.Should().NotContain(n => n.RecipientUserId == _authorId, "drop-self: the author is the source");
         rows.Should().NotContain(n => n.RecipientUserId == _favoriterOnly,
-            "recipients are IsFollowed only — no private-follow flag exists, so a hidden favorite doesn't enter (D17)");
+            "recipients are IsFollowed only — no private-follow flag exists, so a hidden favorite doesn't enter");
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class NewChapterNotificationTests(PostgresFixture postgres) : Integration
         await SetPublishedAsync(chapterId, true);
 
         (await LoadType10Async()).Should().HaveCount(2,
-            "D1/D2: first publication only, permanently, per artifact — republication is not a publication event");
+            "first publication only, permanently, per artifact — republication is not a publication event");
     }
 
     [Fact]
@@ -133,12 +133,12 @@ public class NewChapterNotificationTests(PostgresFixture postgres) : Integration
         await SetPublishedAsync(chapterId, true);
 
         (await LoadType10Async()).Should().BeEmpty(
-            "the default (roadmap row 17): no fan-out while the story isn't publicly published — and the " +
+            "the default: no fan-out while the story isn't publicly published — and the " +
             "anchor is now stamped, so it never will");
         using IServiceScope verify = Factory.Services.CreateScope();
         (await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().Chapters
             .Where(c => c.ChapterId == chapterId).Select(c => c.FirstPublishedDate).SingleAsync())
-            .Should().NotBeNull("the chapter's own first publish still stamps its anchor (D2)");
+            .Should().NotBeNull("the chapter's own first publish still stamps its anchor");
     }
 
     [Fact]

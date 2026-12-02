@@ -30,8 +30,8 @@ updates:
       # ImageSharp 4.x switched to a build-time license-key requirement, and the project holds at
       # 3.1.12, the last key-free release. 3.2.0 (2026-10-09) backported the same key check
       # together with the 2026-10 security fixes, so a 3.2.x minor PR still arrives and fails
-      # CI's Release build for want of a key. That is expected until the owner rules on tracker
-      # E9. See TheCanalaveLibrary.Server.csproj comment and canalave-conventions/security.md
+      # CI's Release build for want of a key. That is expected.
+      # See TheCanalaveLibrary.Server.csproj comment and canalave-conventions/security.md
       # "Upload Content Pipeline".
       - dependency-name: "SixLabors.ImageSharp"
         update-types: ["version-update:semver-major"]

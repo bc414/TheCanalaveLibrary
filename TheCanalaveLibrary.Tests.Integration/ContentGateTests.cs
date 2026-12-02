@@ -10,12 +10,12 @@ using Xunit;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Feature 66 (Viewer Access Gating, WU-AccessGate) — the three-plane access model's service and
+/// Viewer Access Gating (WU-AccessGate) — the three-plane access model's service and
 /// HTTP behavior: gated-existence reads (Visible | GatedMature-metadata | NotFound), durable
 /// per-item reveals (DB rows for accounts, cookie stand-in for anonymous), Personal-plane
-/// hydration, the ProfileVisibility Class-A guard, and the Feature-64 crawlability surface
-/// (robots/sitemap/canonical-301). Model: content-safety.md §"The Three-Plane Access Model";
-/// design docs under .claude/design/. Tier: Integration.
+/// hydration, the ProfileVisibility Class-A guard, and the crawlability surface
+/// (robots/sitemap/canonical-301). Model: content-safety.md §"The Three-Plane Access Model".
+/// Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
 public class ContentGateTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
@@ -227,7 +227,7 @@ public class ContentGateTests(PostgresFixture postgres) : IntegrationTestBase(po
         gate.RevealTargetId.Should().Be(postId);
     }
 
-    // ── Feature 64 crawlability surface (HTTP) ────────────────────────────────────
+    // ── Crawlability surface (HTTP) ───────────────────────────────────────────────
 
     [Fact]
     public async Task Robots_AllowsSearch_BlocksAiTrainers_PointsAtSitemap()
@@ -250,7 +250,7 @@ public class ContentGateTests(PostgresFixture postgres) : IntegrationTestBase(po
         string body = await client.GetStringAsync("/sitemap.xml");
 
         body.Should().Contain($"/story/{mStoryId}",
-            "index-all (decision row 11): M stories are gated, never de-listed — the interstitial is the indexable page");
+            "index-all (owner ruling): M stories are gated, never de-listed — the interstitial is the indexable page");
     }
 
     [Fact]

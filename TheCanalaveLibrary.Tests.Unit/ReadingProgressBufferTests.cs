@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="ReadingProgressBuffer"/> (Feature 44 L2 signal buffering) —
+/// Unit tests for <see cref="ReadingProgressBuffer"/> (L2 signal buffering) —
 /// coalescing semantics (max progress + latest timestamp per (user, chapter)), drain atomicity,
 /// and restore-after-failed-flush merge rules. Tier: Unit (directly constructed, no host/DB).
 /// </summary>

@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="ExploreTab"/> (Feature 33 / WU40) — the build-your-own-map manual
+/// Render tests for <see cref="ExploreTab"/> (WU40) — the build-your-own-map manual
 /// tree search paradigm. Covers: direction-swapped toggle rows, the section model (compound rows,
 /// per-section Show more), the deliberate Add-to-tree gesture growing the canvas, and toggle
 /// changes re-querying with the right (edge, direction) flags. Tier: RazorComponents (bUnit;
@@ -108,7 +108,7 @@ public class ExploreTabTests : BunitContext
     public async Task FamilyRow_ReadItLaterOnTheRecommendation_SavesIt_AndTheStoryCardPanelAdoptsIt()
     {
         // User anchor → the compound row renders StoryCard (with its interaction panel) beside the
-        // recommendation (owner ruling D3; the panel-clobber closure, WU-InertFeatures).
+        // recommendation (owner ruling; the panel-clobber closure, WU-InertFeatures).
         _manualTree.UserResult = new ManualTreeNeighborsDto
         {
             RecommendationFamily = new ManualTreeSectionDto<ManualTreeRecItemDto>(
@@ -130,7 +130,7 @@ public class ExploreTabTests : BunitContext
     public async Task FamilyRow_ReadItLaterClearedInThePanel_ReEnablesTheRecommendationCard()
     {
         // The panel reports its accepted flush, the tab updates the story's entry, and the card — which
-        // has no saved state of its own — follows. A latched "Saved for later" here blocked D3's "a
+        // has no saved state of its own — follows. A latched "Saved for later" here blocked the owner ruling's "a
         // re-RIL after a clear starts a new one" (review fixes).
         _manualTree.UserResult = new ManualTreeNeighborsDto
         {

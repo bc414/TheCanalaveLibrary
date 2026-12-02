@@ -6,13 +6,13 @@ namespace TheCanalaveLibrary.Core;
 ///
 /// <para><b>Collapsed</b> is the effective user preference — the per-user
 /// <c>UserNotificationSetting.Collapsed</c> override when the row's <c>Collapsed</c> is non-NULL
-/// (owner ruling D19: sparse per field), otherwise <c>NotificationType.DefaultCollapsed</c>. WU33 uses it to collapse/expand notification
+/// (owner ruling: sparse per field), otherwise <c>NotificationType.DefaultCollapsed</c>. WU33 uses it to collapse/expand notification
 /// groups in the grouped-by-category view.</para>
 ///
 /// <para><b>SourceUserId / SourceUserName</b> are nullable, and two different nulls share them
-/// (owner ruling D4): the source user was deleted (SET NULL policy, not RESTRICT), or the type has
+/// (owner ruling): the source user was deleted (SET NULL policy, not RESTRICT), or the type has
 /// no actor at all — system-sourced, self-caused, or deliberately de-identified (the moderation band
-/// 70–82 and tag-adoption 26, D5). Disambiguate <b>by <see cref="NotificationTypeId"/></b>, never by
+/// 70–82 and tag-adoption 26, owner ruling). Disambiguate <b>by <see cref="NotificationTypeId"/></b>, never by
 /// these columns: the presenter composes actor-free text for actor-free types and falls back to
 /// "Someone" only for types that genuinely had an actor.</para>
 ///
@@ -48,7 +48,7 @@ public record NotificationDto(
     string? TargetUrl,
     /// <summary>
     /// The single most specific entity of the event, interpreted per type; <c>0</c> = none
-    /// (owner rulings D4/D16). <c>long</c> since WU-InertFeatures (report ids are <c>bigint</c>).
+    /// (owner rulings). <c>long</c> since WU-InertFeatures (report ids are <c>bigint</c>).
     /// </summary>
     long RelatedEntityId,
     bool IsRead,

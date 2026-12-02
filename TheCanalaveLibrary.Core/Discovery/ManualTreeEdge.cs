@@ -1,11 +1,11 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// The (edge, direction) pairs of Manual Tree Search (Feature 33 / WU40). Every pair is a
+/// The (edge, direction) pairs of Manual Tree Search (WU40). Every pair is a
 /// DISTINCT traversal semantic and is independently toggleable in the UI — "recommendation from
 /// a story" (who recommended it) and "recommendation from a user" (what they recommended) are
 /// different questions and never share one flag; conflating them produced the Author×Pinned
-/// identity-round-trip bug the mock surfaced (see `audit/Discovery.md` Feature 33).
+/// identity-round-trip bug the mock surfaced.
 ///
 /// <para>Deliberately independent of the frozen mart enum <see cref="TreeSearchEdgeType"/>
 /// ("never renumber" — raw-SQL smallint contract). This enum is UI/tree-state-only: it labels

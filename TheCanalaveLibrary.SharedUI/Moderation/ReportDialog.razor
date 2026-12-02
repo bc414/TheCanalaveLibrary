@@ -3,12 +3,12 @@
 @inject IReportSubmissionService ReportSubmission
 @inject ILogger<ReportDialog> Logger
 
-@* Report dialog (WU34 Feature 46). Cross-cutting leaf — one host per page, opened by StoryCard
+@* Report dialog (WU34). Cross-cutting leaf — one host per page, opened by StoryCard
    (via StoryDeck), UserCard, CommentItem, BlogPostCard, BlogPostPage, RecommendationCard and
-   MessageItem (every allow-set type has an entry point since tracker B17). Built on the shared
+   MessageItem (every allow-set type has an entry point). Built on the shared
    Modal primitive (extracted WU-A11y, 2026-07-31 — see layer3.5-structure.md "Container
    Composite"). Reports are submitted without page navigation. Injects the narrow
-   IReportSubmissionService, never a moderator interface (owner ruling D9 — this leaf sits on public
+   IReportSubmissionService, never a moderator interface (owner ruling — this leaf sits on public
    pages). A second open report on the same item by the same user is refused server-side with a
    user-facing message, shown in the dialog like any other refusal.
 
@@ -165,7 +165,7 @@
         {
             // Exception-message discipline: typed user-facing exceptions translate; a genuine
             // unexpected fault (e.g. server 500) logs at Error so it carries a trace — never
-            // silently swallowed (MA-704).
+            // silently swallowed.
             if (!ExceptionPresenter.IsUserFacing(ex))
                 Logger.LogError(ex, "Submitting a report for {EntityType} {EntityId} failed unexpectedly",
                     _entityType, _entityId);

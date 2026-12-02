@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side implementation of <see cref="IUserSettingsService"/> (Features 20 + 3, WU30).
+/// Server-side implementation of <see cref="IUserSettingsService"/> (WU30).
 /// This is the sanctioned self-referential editing service (spec §3.5): all methods resolve the
 /// target user from <see cref="IActiveUserContext"/>; none take a userId parameter; all throw
 /// <see cref="InvalidOperationException"/> when the caller is not authenticated.
@@ -186,7 +186,7 @@ public class ServerUserSettingsService(
         User user = await writeDb.Users.FindAsync(userId)
             ?? throw new InvalidOperationException($"User {userId} not found.");
 
-        // Pinned Story (Feature 33 / WU40): the UI only offers the user's own stories, but the
+        // Pinned Story (WU40): the UI only offers the user's own stories, but the
         // gate lives here — the pinned story must be the caller's own AND publicly visible
         // (published statuses 2..7, not taken down; same predicate the discovery mart uses).
         // writeDb is the ground-truth context (no display filters), so check explicitly.
@@ -213,7 +213,7 @@ public class ServerUserSettingsService(
         await writeDb.SaveChangesAsync();
     }
 
-    // ── Write — Appearance section (Feature 3) ───────────────────────────────────
+    // ── Write — Appearance section ───────────────────────────────────
 
     /// <inheritdoc/>
     public async Task UpdateAppearanceAsync(int themeId, bool prefersAnimated)
@@ -246,7 +246,7 @@ public class ServerUserSettingsService(
 
         // Delegate storage and key construction to IImageStorageService.
         // Stored key: users/{userId}/profile-{uuid}.{ext} (ImageUploadRules.BuildKey). Order per owner
-        // ruling D14: write blob → persist column → best-effort delete the old blob (layer2-services.md
+        // ruling: write blob → persist column → best-effort delete the old blob (layer2-services.md
         // §"Image Storage — blob ownership and cleanup").
         string relativeUrl = await imageStorage.SaveAsync(
             content, contentType, ImageKind.ProfilePicture, ownerId: userId);

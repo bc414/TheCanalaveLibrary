@@ -5,8 +5,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server write implementation of <see cref="IExternalVerificationWriteService"/> (Feature 53,
-/// WU39, settled 2026-07-24, audit/Moderation.md F53). Inherits the read path via primary-constructor
+/// Server write implementation of <see cref="IExternalVerificationWriteService"/> (WU39,
+/// settled 2026-07-24). Inherits the read path via primary-constructor
 /// chaining (CQRS-lite with write-inherits-read).
 ///
 /// <para><b>Two-tier verification, both manual — no server-side outbound HTTP, ever</b> (SSRF
@@ -18,10 +18,10 @@ namespace TheCanalaveLibrary.Server;
 /// alone doesn't prove any specific linked story is theirs).</para>
 ///
 /// <para><b>Display-only — adds no gate.</b> Neither tier affects story approval or visibility
-/// (Feature 48 untouched). A rejected link is never hidden (hiding reads as an accusation and
+/// (Story Approval Workflow untouched). A rejected link is never hidden (hiding reads as an accusation and
 /// invites misdirected reports) — the author gets private feedback (status + reason +
 /// notification) to fix and re-request; a moderator who suspects actual theft uses the existing
-/// Feature 46 report / 48 takedown path by hand.</para>
+/// report / takedown path by hand.</para>
 ///
 /// <para><b>Notifications are best-effort</b> — every <c>NotifyXxx</c> call happens after the
 /// primary <c>SaveChangesAsync</c> inside a <c>try/catch</c> that logs and swallows, mirroring
@@ -157,7 +157,7 @@ public class ServerExternalVerificationWriteService(
         await writeDb.SaveChangesAsync();
 
         // Never the acting moderator (a moderator reviewing their own account): no receipt for their
-        // own act — the job drop-self did before D5 null-sourced the band (layer2-services.md).
+        // own act — the job drop-self did before an owner ruling null-sourced the band (layer2-services.md).
         try { if (identity.UserId != modId) await notifications.NotifyExternalAccountVerifiedAsync(identity.UserId); }
         catch (Exception ex) { logger.LogWarning(ex, "ExternalAccountVerified notification failed for identity {Id}", userExternalIdentityId); }
     }
@@ -185,7 +185,7 @@ public class ServerExternalVerificationWriteService(
 
     public async Task ApproveLinkVerificationAsync(int storyExternalLinkId)
     {
-        // The per-link tier records no reviewer, and the outcome notification is null-sourced (D5 — the
+        // The per-link tier records no reviewer, and the outcome notification is null-sourced (owner ruling — the
         // moderator is never named to the author); the id only keeps a moderator reviewing their own
         // story's link from notifying themselves.
         int modId = ActiveUser.RequireModerator();

@@ -1,9 +1,8 @@
 # Identity & Authorization
 
 The scoped active-user abstraction, the two-identity-source rule, the kinds of active-user
-conditionality, and cookie/role-based authorization. The Class-A/Class-B viewer-permission
-split this file enforces is modeled in `.claude/design/access-gating-first-principles.md`
-(authoritative) with the per-surface inventory in `access-gating-audit.md`.
+conditionality, and cookie/role-based authorization. This file enforces the Class-A/Class-B
+viewer-permission split.
 
 ## Active-User Context
 
@@ -24,8 +23,7 @@ calls `IgnoreQueryFilters`.
 `Core/Identity/ActiveUserContextExtensions.cs` (`.claude/rules/layers/services.md` §"The two shared
 guards"). Inline authentication checks of the same meaning (`if (ActiveUser.UserId is not int id) throw
 new InvalidOperationException(…)`) behave exactly like `RequireUserId()`. New code calls the extension.
-What an anonymous caller of a self-scoped "My" read should get (a zero state, or 401) is
-worksheet **D27**, still pending, so the two fanon adoption reads that answer 403 today wait on it.
+The two fanon adoption reads, both self-scoped "My" reads, answer an anonymous caller 403.
 
 **What stays out, deliberately:** display name/avatar URL (presentation — comes via `UserCardDto` per
 view); `ReaderDisplaySettings` (already a separate cascading slim bag, a UI-layer concern — see
@@ -95,7 +93,7 @@ POST→303 pattern.
 
 **Verified crawlers.** `VerifiedBotMiddleware` stamps `HttpContext.Items`, surfaced as
 `IsVerifiedBot` on the context. Config-gated by `Seo:TrustVerifiedBots` (default **false**) — do not
-enable before Phase 7's Cloudflare ForwardedHeaders/origin-lockdown lands, or the elevation is
+enable before the Cloudflare ForwardedHeaders/origin-lockdown lands, or the elevation is
 spoofable by direct-to-origin requests. Crawlers only ever hit the SSR/prerender pass, which always
 has an HttpContext. Scope: story/chapter (and other T2) **pages only** — never export files, never
 JSON APIs.
@@ -193,7 +191,7 @@ use the loader. One copy of the rule, no forced round-trip.
 
 - **Non-disclosure.** A hidden parent and an absent parent must be indistinguishable — same status,
   same body, same error text. Reads return empty/null; writes throw `KeyNotFoundException` (never
-  `UnauthorizedAccessException`, which would confirm the id exists). Precedent: D3.1's cross-group
+  `UnauthorizedAccessException`, which would confirm the id exists). Precedent: the cross-group
   folder id.
 - **Authors keep their drafts.** The author of an unpublished parent always passes. An over-broad guard
   that breaks the blog editor's poll panel or a chapter draft flow is a worse bug than the leak.
@@ -244,7 +242,7 @@ construction). `HasStarted` remains non-clearable by any surface (`Has-` = perma
 
 *Raises on the caller's own content are out of scope.* `SetHiddenGemAsync(true)` and
 `SetHighlightedByAuthorAsync(true)` raise flags on the caller's own recommendation with no parent
-guard; which axis applies to them is unruled (tracker **F10**).
+guard.
 
 **Enrolment is the enforcement:** how a new parent-scoped read or write is registered in
 `Tests.Integration/ParentVisibilityContractTests.cs` is `.claude/rules/layers/services.md`

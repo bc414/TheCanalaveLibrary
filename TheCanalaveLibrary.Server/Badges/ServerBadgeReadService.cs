@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for badges (Feature 50, WU36).
+/// Server-side read implementation for badges (WU36).
 /// No-tracking projections via <see cref="ReadOnlyApplicationDbContext"/>.
 /// Returns the full earned-badge list for the curation settings form.
 /// </summary>

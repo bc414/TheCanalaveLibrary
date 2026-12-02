@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="SpotlightRedemptionPage"/> (Feature 55, WU-Spotlight). Covers:
+/// Render tests for <see cref="SpotlightRedemptionPage"/> (WU-Spotlight). Covers:
 /// no-slot empty state; both story-pick paths visible (own-recommendation candidates + the
 /// StoryTitlePicker search); candidate pick reveals the rec-attach + block steps with the own
 /// rec preselected; full blocks disabled; redeem submits the composed DTO.

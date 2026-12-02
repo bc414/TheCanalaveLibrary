@@ -8,7 +8,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Regression tests for <see cref="NotificationBell"/> (H5, closed by WU-TagFanon). The bell is
+/// Regression tests for <see cref="NotificationBell"/> (WU-TagFanon). The bell is
 /// an injection-free AuthorizeView wrapper: an ANONYMOUS render must construct nothing that
 /// resolves notification services — that gap is exactly what let an anonymous WASM render call
 /// the RequireAuthorization() endpoint and crash the chrome error boundary (fixed 2026-07-13,

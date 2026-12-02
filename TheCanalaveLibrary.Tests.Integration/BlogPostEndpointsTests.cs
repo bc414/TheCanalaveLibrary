@@ -158,7 +158,7 @@ public class BlogPostEndpointsTests(PostgresFixture postgres) : IntegrationTestB
         dto.Content.Should().Be("<p>draft body</p>");
     }
 
-    // ── Group-post lifecycle routes (owner ruling D10, WU-TptHardDelete) ─────────
+    // ── Group-post lifecycle routes (owner ruling, WU-TptHardDelete) ─────────
 
     /// <summary>Inline group + group post (FK parents: the author user; the group row).</summary>
     private async Task<int> SeedGroupPostAsync(int authorId)

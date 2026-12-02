@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side for the <c>/mod/stats</c> dashboard (Feature 62 flourish — see
+/// Read side for the <c>/mod/stats</c> dashboard (flourish — see
 /// layer8-data-marts.md §"site_daily_stats"). Read-only over the <see cref="SiteDailyStat"/> EF
 /// model via LINQ — this is the one Layer-8 table with an EF model, precisely so this service can
 /// exist without hand-mapping raw SQL rows.

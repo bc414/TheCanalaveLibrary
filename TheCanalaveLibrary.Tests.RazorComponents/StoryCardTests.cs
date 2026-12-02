@@ -20,7 +20,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// - Composes UserStoryInteractionPanel in Listing context.
 /// - Caret: "View Story" always; optional callback items gated by HasDelegate.
 ///
-/// <b>Not tested here:</b> visual/Tailwind layout (human sign-off for Stage 6),
+/// <b>Not tested here:</b> visual/Tailwind layout (human sign-off),
 /// and the _coverArtFailed @onerror path (bUnit does not fire img browser events).
 /// </summary>
 public class StoryCardTests : BunitContext
@@ -33,10 +33,10 @@ public class StoryCardTests : BunitContext
         Services.AddScoped<IUserStoryInteractionWriteService>(_ => _fakeService);
         // TagChip (nested in StoryCard) injects ISpriteReadService for sprite URL resolution.
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
-        // StoryViewStats (nested in the caret dropdown, Feature 45) injects IStoryReadService for
+        // StoryViewStats (nested in the caret dropdown) injects IStoryReadService for
         // its on-demand total-views reveal.
         Services.AddSingleton<IStoryReadService>(new FakeStoryReadService());
-        // AddToCustomListMenu (nested in the caret dropdown, Feature 51) injects
+        // AddToCustomListMenu (nested in the caret dropdown) injects
         // ICustomListWriteService and wraps itself in AuthorizeView (anonymous default → hidden).
         Services.AddScoped<ICustomListWriteService>(_ => new FakeCustomListWriteService());
         this.AddAuthorization();

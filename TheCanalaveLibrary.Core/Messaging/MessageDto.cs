@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Core;
 /// <see cref="SenderUserId"/> is <c>null</c> when the original sender has been deleted
 /// (SetNull FK policy on <c>PrivateMessage.SenderUserId</c>); in that case
 /// <see cref="SenderUsername"/> is "[deleted user]" and <see cref="IsOwnMessage"/> false. The message
-/// itself survives: it is equally the other participant's received mail (owner ruling D13 edge (a)).
+/// itself survives: it is equally the other participant's received mail (owner ruling).
 /// </para>
 /// </summary>
 public record MessageDto(

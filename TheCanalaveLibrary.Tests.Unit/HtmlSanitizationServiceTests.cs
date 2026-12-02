@@ -161,7 +161,7 @@ public class HtmlSanitizationServiceTests
         result.Should().Contain("The Canalave Library");
     }
 
-    // ── parser mXSS: the AngleSharp advisories (tracker E2) ──────────────────────
+    // ── parser mXSS: the AngleSharp advisories ──────────────────────
     //
     // Both are parse/serialize disagreements: the sanitizer walks AngleSharp's DOM and approves
     // it, but the serialized output re-parses (in a browser) into a different tree with a live

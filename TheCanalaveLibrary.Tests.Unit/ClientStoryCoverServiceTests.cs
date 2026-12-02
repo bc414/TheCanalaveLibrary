@@ -8,7 +8,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// The WASM side of the story cover's surfaces (owner ruling D14, WU-BlobCleanup; added by its review fixes,
+/// The WASM side of the story cover's surfaces (owner ruling, WU-BlobCleanup; added by its review fixes,
 /// 2026-10-13) — <see cref="ClientStoryWriteService"/>/<see cref="ClientStoryReadService"/> constructed
 /// directly over a canned <see cref="HttpMessageHandler"/>, no host (the <c>ClientStoryLifecycleServiceTests</c>
 /// shape). Pins the verb and route of <c>RemoveCoverArtAsync</c> and <c>UploadCoverArtAsync</c> against
@@ -56,7 +56,7 @@ public class ClientStoryCoverServiceTests
 
         string path = await svc.UploadCoverArtAsync(content, "image/png", 7);
 
-        path.Should().Be(CoverPath, "the method persists the cover and answers with its path (D14)");
+        path.Should().Be(CoverPath, "the method persists the cover and answers with its path (owner ruling)");
         handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
         handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/stories/7/cover");
         handler.LastContentType.Should().Be("multipart/form-data");

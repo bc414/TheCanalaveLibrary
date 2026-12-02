@@ -3,9 +3,9 @@ using System.ComponentModel.DataAnnotations;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Seeded lookup of sites a story can also be posted on (Feature 53 reframe, WU38d —
-/// "Also posted on"). <b>Deliberately NOT a hybrid C# enum</b> (settled,
-/// audit/Moderation.md F53): nothing branches on platform at compile time, and the fanfic
+/// Seeded lookup of sites a story can also be posted on (WU38d —
+/// "Also posted on"). <b>Deliberately NOT a hybrid C# enum</b> (settled):
+/// nothing branches on platform at compile time, and the fanfic
 /// world's long tail of small archives should be seed rows, not code changes. WU39 hangs
 /// per-platform verification properties here as columns.
 /// </summary>

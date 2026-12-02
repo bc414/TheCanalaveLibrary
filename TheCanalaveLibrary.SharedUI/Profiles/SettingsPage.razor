@@ -17,7 +17,7 @@
 @inject IDiscoveryFilterSettingsService DiscoveryFilterSettings
 @inject NavigationManager Nav
 
-@* Feature 20 (profile editing) + Feature 3 (theme-selection UI), WU30.
+@* Profile editing + theme-selection UI, WU30.
    Self-referential settings page — the active user edits only their own data.
    Loads once; each sub-form calls the appropriate IUserSettingsService write method on save.
    Sub-forms are parameter-driven (no @inject) so they remain bUnit-testable in isolation. *@
@@ -64,7 +64,7 @@ else
             Busy="@_privacyBusy"
             OnSave="HandleSavePrivacyAsync" />
 
-        @* Reveal management (Feature 66, WU-AccessGate) — renders only when reveals exist. *@
+        @* Reveal management (WU-AccessGate) — renders only when reveals exist. *@
         <RevealManagementList
             Items="@_reveals"
             Busy="@_revealBusy"
@@ -77,7 +77,7 @@ else
             Busy="@_authorBusy"
             OnSave="HandleSaveAuthorAsync" />
 
-        @* Appearance sub-form (Feature 3 — theme selection) *@
+        @* Appearance sub-form (theme selection) *@
         <AppearanceSettingsForm
             Themes="@(Themes ?? [])"
             InitialThemeId="@Settings.ThemeId"
@@ -85,13 +85,13 @@ else
             Busy="@_appearanceBusy"
             OnSave="HandleSaveAppearanceAsync" />
 
-        @* Badges sub-form (Feature 50 — badge curation, WU36) *@
+        @* Badges sub-form (badge curation, WU36) *@
         <BadgeSettingsForm
             EarnedBadges="@(EarnedBadges ?? [])"
             Busy="@_badgesBusy"
             OnSave="HandleSaveBadgesAsync" />
 
-        @* External-account verification sub-form (Feature 53, WU39) *@
+        @* External-account verification sub-form (WU39) *@
         <ExternalAccountsSettingsForm
             VerificationCode="@VerificationCode"
             Platforms="@(VerificationPlatforms ?? [])"
@@ -99,7 +99,7 @@ else
             Busy="@_externalAccountBusy"
             OnSubmitAccount="HandleSubmitExternalAccountAsync" />
 
-        @* Discovery filter-override sub-form (WU-DiscoveryOverrideUI, closes tracker item B7) *@
+        @* Discovery filter-override sub-form (WU-DiscoveryOverrideUI) *@
         <DiscoverySettingsForm
             Modes="@(DiscoveryMatrix ?? [])"
             Busy="@_discoveryFilterBusy"
@@ -119,7 +119,7 @@ else
     [PersistentState] public IReadOnlyList<EarnedBadgeDto>? EarnedBadges { get; set; }
     [PersistentState] public IReadOnlyList<StoryTitleSearchDto>? PinnableStories { get; set; }
 
-    // External-account verification (Feature 53, WU39).
+    // External-account verification (WU39).
     [PersistentState] public string? VerificationCode { get; set; }
     [PersistentState] public IReadOnlyList<VerificationPlatformDto>? VerificationPlatforms { get; set; }
     [PersistentState] public IReadOnlyList<ExternalAccountDto>? ExternalAccounts { get; set; }
@@ -144,7 +144,7 @@ else
     private bool _externalAccountBusy;
     private bool _discoveryFilterBusy;
 
-    // Reveal management (Feature 66, WU-AccessGate) — the member's durable mature-content
+    // Reveal management (WU-AccessGate) — the member's durable mature-content
     // consents, revocable here.
     private IReadOnlyList<RevealDisplayDto> _reveals = [];
 
@@ -190,7 +190,7 @@ else
         // Reveal management (WU-AccessGate) — per-viewer ephemeral, always fetched plain.
         _reveals = await RevealService.GetMyRevealsAsync();
 
-        // External-account verification (Feature 53, WU39). EnsureMyVerificationCodeAsync
+        // External-account verification (WU39). EnsureMyVerificationCodeAsync
         // lazily creates the caller's code on first visit — idempotent, safe to call every load.
         VerificationPlatforms ??= await ExternalVerificationReadService.GetVerificationPlatformsAsync();
         if (ActiveUser.UserId is int)
@@ -272,7 +272,7 @@ else
             "Privacy settings saved.");
 
         // ShowMatureContent is a claim baked into the auth cookie; the DB write alone would take
-        // effect at next sign-in (MA-605). A full-document trip through the claim-refresh
+        // effect at next sign-in. A full-document trip through the claim-refresh
         // endpoint reissues the cookie now — the redirect also rebuilds the circuit, which is
         // required anyway (the viewer context is frozen per scope). WU-AccessGate Phase 2.
         if (matureChanged)

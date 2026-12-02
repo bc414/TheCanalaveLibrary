@@ -14,7 +14,7 @@ public enum TreeSearchSortOrder
 }
 
 /// <summary>
-/// One Automatic Tree Search traversal request (Feature 59). Exactly one of
+/// One Automatic Tree Search traversal request. Exactly one of
 /// <see cref="RootStoryId"/> / <see cref="RootUserId"/> must be set (the spec's
 /// /discover/story/{id} and /discover/user/{id} roots).
 ///

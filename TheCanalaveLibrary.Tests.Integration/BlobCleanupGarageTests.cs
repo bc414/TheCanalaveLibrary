@@ -11,7 +11,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// The moderation hard delete's cover erasure against a real Garage bucket (owner ruling D14,
+/// The moderation hard delete's cover erasure against a real Garage bucket (owner ruling,
 /// WU-BlobCleanup): the S3 twin of <see cref="BlobCleanupTests.HardDelete_ErasesTheCover_AndItsUrlThen404s"/>.
 /// The integration host always runs the Local provider (Program.cs reads <c>ImageStorage:Provider</c>
 /// eagerly), so the moderation service is built over a directly-constructed
@@ -68,6 +68,6 @@ public sealed class BlobCleanupGarageTests(PostgresFixture postgres, GarageFixtu
 
         Func<Task> get = async () => await client.GetObjectAsync(garage.Options.BucketName, key);
         (await get.Should().ThrowAsync<AmazonS3Exception>())
-            .Which.StatusCode.Should().Be(HttpStatusCode.NotFound, "the illegal image is gone from the bucket (D14)");
+            .Which.StatusCode.Should().Be(HttpStatusCode.NotFound, "the illegal image is gone from the bucket");
     }
 }

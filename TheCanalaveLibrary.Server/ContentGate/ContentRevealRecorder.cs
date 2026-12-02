@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Records a signed-in member's durable mature-content reveal — the one write behind
 /// <c>POST /content-gate/reveal</c> (<see cref="ContentGateEndpoints"/>) and the single enforcement point
-/// of the <see cref="WriteActionKind.Reveal"/> throttle (owner ruling D20, WU-ThrottleCoverage).
+/// of the <see cref="WriteActionKind.Reveal"/> throttle (owner ruling, WU-ThrottleCoverage).
 ///
 /// <para><b>Server-only, deliberately not on <see cref="IContentRevealService"/>.</b> The reveal is a
 /// full-document form POST that ends in a redirect (the frozen-circuit rule in the endpoint class

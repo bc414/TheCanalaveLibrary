@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Computes and upserts one <c>site_daily_stats</c> row (Feature 62, WU-SiteDailyStat) for a
+/// Computes and upserts one <c>site_daily_stats</c> row (WU-SiteDailyStat) for a
 /// completed UTC day. Unlike the three discovery marts, this is <b>not</b> a staging-table swap —
 /// one raw <c>INSERT … ON CONFLICT (stat_date) DO UPDATE</c> statement computes every counter via
 /// scalar subqueries and writes the single row atomically. See <c>layer8-data-marts.md</c>
@@ -19,14 +19,14 @@ namespace TheCanalaveLibrary.Server;
 /// not guaranteed to be UTC. Explicit ranges make the boundary correct regardless of session
 /// timezone.
 ///
-/// Publish-date sourcing (owner ruling D2, WU-StoryLifecycle): <c>new_stories</c> counts
+/// Publish-date sourcing (owner ruling, WU-StoryLifecycle): <c>new_stories</c> counts
 /// <c>stories.published_date</c>, the first-publication stamp — NULL for drafts, pending and
 /// rejected stories, which therefore no longer count. <c>new_chapters</c>/<c>new_words</c> count on
 /// <c>chapters.first_published_date</c> (still joining the primary version for its word count), so
 /// promoting an alternate version never re-counts a chapter.
 ///
 /// <c>total_words</c> sums <c>stories.word_count</c> over the same published/visible stories
-/// <c>total_stories</c> counts (WU-CounterSymmetry, service audit §2.4.6 — it used to sum every
+/// <c>total_stories</c> counts (WU-CounterSymmetry — it used to sum every
 /// story, drafts and taken-down ones included). <c>word_count</c> itself counts published chapters
 /// only.
 ///

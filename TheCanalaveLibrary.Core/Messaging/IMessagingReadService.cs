@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the messaging service (Feature 49). Uses the read replica DbContext.
+/// Read side of the messaging service. Uses the read replica DbContext.
 /// Inject this in components that only need to display conversations or messages.
 /// All methods are scoped to the current authenticated viewer via <c>IActiveUserContext</c>.
 /// </summary>
@@ -49,7 +49,7 @@ public interface IMessagingReadService
 
     /// <summary>
     /// Whether the current user receives an email when someone sends them a private message
-    /// (<c>User.EmailOnNewMessage</c>; owner ruling D18 — the preference is Messaging-owned, read
+    /// (<c>User.EmailOnNewMessage</c>; owner ruling — the preference is Messaging-owned, read
     /// here and never through the notification settings service). Throws
     /// <see cref="InvalidOperationException"/> when anonymous.
     /// </summary>

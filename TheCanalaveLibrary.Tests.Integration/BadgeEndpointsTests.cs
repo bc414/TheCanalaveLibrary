@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// Integration tests for <see cref="BadgeEndpoints"/> — the Layer-5 HTTP surface over
 /// <see cref="IBadgeReadService"/>/<see cref="IBadgeWriteService"/>, exercised through
 /// <c>Factory.CreateClient()</c> so the endpoint's own logic (not just the service) runs for real.
-/// Regression coverage for MA-601: the endpoints used to trust a client-supplied <c>userId</c>
+/// Regression coverage: the endpoints used to trust a client-supplied <c>userId</c>
 /// query parameter, letting any authenticated caller self-award any badge to someone else, read
 /// another user's hidden-badge curation view, or overwrite another user's <c>DisplayOrder</c>.
 /// Tier: Integration.
@@ -40,7 +40,7 @@ public class BadgeEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         SetActiveUser(callerId);
 
         HttpClient client = Factory.CreateClient();
-        // Awards are earned, server-internally — no HTTP route may exist (MA-601 hardening; see
+        // Awards are earned, server-internally — no HTTP route may exist (see
         // BadgeEndpoints class doc). Both the old attacker shape and a self-award must dead-end.
         HttpResponseMessage response = await client.PostAsync(
             $"/api/badges/award?userId={targetId}&badgeKey={SiteBadges.Recommender}", content: null);
@@ -68,7 +68,7 @@ public class BadgeEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         response.EnsureSuccessStatusCode();
         List<EarnedBadgeDto>? result = await response.Content.ReadFromJsonAsync<List<EarnedBadgeDto>>();
         result.Should().NotBeNull().And.BeEmpty(
-            "the caller has no badges of their own — the target's badge must not leak (MA-601)");
+            "the caller has no badges of their own — the target's badge must not leak");
     }
 
     [Fact]
@@ -88,6 +88,6 @@ public class BadgeEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         UserBadge? targetBadge = await LoadUserBadgeAsync(targetId, SiteBadges.Recommender);
         targetBadge.Should().NotBeNull();
         targetBadge!.DisplayOrder.Should().Be(1,
-            "a client-supplied userId must never let the caller reorder/hide another user's badges (MA-601)");
+            "a client-supplied userId must never let the caller reorder/hide another user's badges");
     }
 }

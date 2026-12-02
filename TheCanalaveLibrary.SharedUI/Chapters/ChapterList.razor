@@ -3,7 +3,7 @@
 @inject IChapterReadMarkWriteService ReadMarkWriteService
 
 @* Stateful chapter list for the story landing page (WU25, rebuilt in WU45 / spec §5.28 + the
-   WU45 settled design in audit/Chapters.md). Coordination composite (was a pure leaf): injects
+   WU45 settled design, an owner ruling). Coordination composite (was a pure leaf): injects
    ONLY the durable manual-mark write service (UserStoryInteractionPanel precedent — state flows
    in as parameters, N+1 rule preserved); all display data arrives from StoryPage via
    StoryPage.

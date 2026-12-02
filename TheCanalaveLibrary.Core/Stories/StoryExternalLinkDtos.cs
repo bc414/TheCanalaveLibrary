@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// Display shape of one "Also posted on" link — projected into
 /// <see cref="StoryDetailsDTO.ExternalLinks"/> for the story page's low-key links row (WU39,
-/// settled 2026-07-24, audit/Moderation.md F53: no checkmark — <see cref="IsReviewed"/> gates a
+/// settled 2026-07-24: no checkmark — <see cref="IsReviewed"/> gates a
 /// muted "reviewed · author's account" sub-line instead, since a checkmark invites the
 /// complacency the whole feature exists to avoid). <see cref="AuthorAccountHandle"/>/
 /// <see cref="AuthorAccountProfileUrl"/> are null unless <see cref="IsReviewed"/> — never-requested,

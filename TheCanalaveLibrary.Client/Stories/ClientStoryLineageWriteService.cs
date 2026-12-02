@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// Identity cookie — WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates StoryLineageEndpoints' status codes back into the service contract's typed
-/// exceptions — the shared MA-008 shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>);
+/// exceptions — the shared shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>);
 /// 400 reconstructs <see cref="StoryLineageValidationException"/>.
 /// </para>
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class ClientStoryLineageWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of StoryLineageEndpoints') —
-    /// the shared MA-008 shape.</summary>
+    /// the shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new StoryLineageValidationException([.. errs]));
 }

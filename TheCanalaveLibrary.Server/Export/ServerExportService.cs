@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Story export (Feature 54, WU38c). Composes the existing read services — so the content-rating
+/// Story export (WU38c). Composes the existing read services — so the content-rating
 /// master filter is the only permission gate ("export = what you can read",
 /// layer2-services.md §"Export &amp; Import") — normalizes to <see cref="StoryExportModel"/>, and
 /// dispatches to the per-format writer. Writers are pure static functions over the model; adding a

@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// The WASM side of the author story delete (owner ruling D15, WU-AuthorStoryDelete 2026-10-13) —
+/// The WASM side of the author story delete (owner ruling, WU-AuthorStoryDelete 2026-10-13) —
 /// <see cref="ClientStoryWriteService.DeleteStoryAsync"/> constructed directly over a canned
 /// <see cref="HttpMessageHandler"/>, no host (the <c>ClientStoryCoverServiceTests</c> shape). Pins the verb
 /// and route against <c>StoryEndpoints</c>' <c>DELETE /api/stories/{id}</c> and the status → exception

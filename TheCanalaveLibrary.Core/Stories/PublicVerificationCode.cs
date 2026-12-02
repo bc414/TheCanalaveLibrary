@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Pure code-generation transform for Feature 53's per-user public verification code (WU39,
-/// audit/Moderation.md F53), extracted so it's unit-testable with no DbContext — mirrors
+/// Pure code-generation transform for the per-user public verification code (WU39),
+/// extracted so it's unit-testable with no DbContext — mirrors
 /// <see cref="StorySlug"/>. Uniqueness enforcement (retry-on-collision against the DB's filtered
 /// unique index) stays server-side; see <c>ServerExternalVerificationWriteService.EnsureMyVerificationCodeAsync</c>.
 ///

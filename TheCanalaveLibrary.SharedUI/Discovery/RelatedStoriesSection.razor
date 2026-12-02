@@ -5,7 +5,7 @@
 @inject IUserStoryInteractionReadService UsiReadService
 @inject IDiscoveryDefaultsReadService DiscoveryDefaults
 
-@* Coordination composite — Feature 61, embedded "keep discovering" tail on the story detail page
+@* Coordination composite — embedded "keep discovering" tail on the story detail page
    (spec §5.28/§5.30, WU-RelatedStories). Self-loading, modeled on RecommendationSection: injects
    its own read services, owns its own filter re-query. Two StoryDeck grids (Also Favorited / Also
    Recommended), one shared UserStoryInteractionFilter above them (not ResultsFilterPanel — no tag/
@@ -85,7 +85,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         // Both subsections share one filter and one seeded default set (identical today for
-        // AlsoFavorited/AlsoRecommended — see the Stage note if they ever diverge).
+        // AlsoFavorited/AlsoRecommended).
         _excludedInteractions =
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.AlsoFavorited)];
 

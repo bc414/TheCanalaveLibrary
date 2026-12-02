@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// The WASM side of WU-StoryLifecycle's two new write surfaces plus the pulled-forward moderation
-/// 400 mapping (service audit §2.7.5) — constructed directly over a canned
+/// 400 mapping — constructed directly over a canned
 /// <see cref="HttpMessageHandler"/>, no host (mirrors <c>ClientCustomListServiceTests</c>). Pins the
 /// route/verb shapes against <c>StoryEndpoints</c>/<c>ModerationEndpoints</c>, the resulting-status
 /// round-trip, and that a moderator guard's 400 reaches the page as the user-facing

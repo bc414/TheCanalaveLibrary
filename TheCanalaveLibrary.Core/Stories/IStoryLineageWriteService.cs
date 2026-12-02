@@ -1,10 +1,10 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write side of the Story Lineage service contract (Feature 10, WU42). Every method requires an
+/// Write side of the Story Lineage service contract (WU42). Every method requires an
 /// authenticated user and enforces ownership of the relevant side of the link — requesting/deleting
 /// requires owning the <b>source</b> story; approving/rejecting requires owning the <b>target</b>
-/// story (see <c>audit/Stories.md</c> Feature 10 settled note).
+/// story.
 /// </summary>
 public interface IStoryLineageWriteService : IStoryLineageReadService
 {
@@ -25,7 +25,7 @@ public interface IStoryLineageWriteService : IStoryLineageReadService
     /// <see cref="StoryLineageStatus.Rejected"/> row for the same triple is updated back to
     /// Pending/Approved (per the auto-approve rule above), not duplicate-inserted.</para>
     ///
-    /// <para><b>Throttle (owner ruling D20):</b> a request that would notify the target's author
+    /// <para><b>Throttle (owner ruling):</b> a request that would notify the target's author
     /// throws <see cref="WriteRateLimitExceededException"/> (<see cref="WriteActionKind.RepeatRequest"/>)
     /// when the caller's bucket is empty — first requests included, since a deleted Rejected link
     /// leaves no trace of a repeat. Checked after validation; a self-owned link never spends a
@@ -52,7 +52,7 @@ public interface IStoryLineageWriteService : IStoryLineageReadService
     /// transition-delta rule), and on an already-Rejected row it changes nothing. The row is not a
     /// spam guard (the source author can delete it and ask again); re-request notification spam is
     /// bounded by <see cref="RequestLineageAsync"/>'s <see cref="WriteActionKind.RepeatRequest"/>
-    /// bucket (owner ruling D20). Caller must own the <b>target</b> story. No notification (silent
+    /// bucket (owner ruling). Caller must own the <b>target</b> story. No notification (silent
     /// rejection, matching the moderation model).
     /// </summary>
     Task RejectLineageAsync(int sourceStoryId, int targetStoryId, short typeId);

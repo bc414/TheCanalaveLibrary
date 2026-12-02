@@ -101,13 +101,13 @@ public class ServerChapterReadService(
                     .FirstOrDefault(),
                 cc.Chapter.Story.Rating,
                 null,
-                // ViewerHasCompletedStory (A3): viewer's UserStoryInteraction.IsCompleted for this
+                // ViewerHasCompletedStory: viewer's UserStoryInteraction.IsCompleted for this
                 // story. Sparse table — no row means false; anonymous viewerId (-1) never matches.
                 cc.Chapter.Story.UserStoryInteractions
                     .Where(i => i.UserId == viewerId)
                     .Select(i => (bool?)i.IsCompleted)
                     .FirstOrDefault() ?? false,
-                // StoryIsComplete (A3): gates the reading-page MarkCompletedAsync trigger.
+                // StoryIsComplete: gates the reading-page MarkCompletedAsync trigger.
                 cc.Chapter.Story.StoryStatusId == StoryStatusEnum.Completed))
             .FirstOrDefaultAsync();
     }
@@ -229,7 +229,7 @@ public class ServerChapterReadService(
                 c.Title,
                 c.PrimaryContent != null ? c.PrimaryContent.WordCount : 0,
                 c.IsPublished,
-                // The chapter-level publish anchor (D2, WU-StoryLifecycle) — never the primary
+                // The chapter-level publish anchor (owner ruling, WU-StoryLifecycle) — never the primary
                 // version's date, which moved forward whenever an alternate was promoted.
                 c.FirstPublishedDate))
             .ToListAsync();
@@ -352,9 +352,9 @@ public class ServerChapterReadService(
         // No ShowMatureContent ceiling — authors must be able to open their own chapters for
         // editing regardless of version rating, INCLUDING when the parent Story is M-rated and
         // the author browses mature-off: the ContentRating filter is bypassed below (closes the
-        // known WU17 gap — mature-off-author lockout, bug B5, WU-AccessGate Phase 1).
+        // known WU17 gap — mature-off-author lockout, bug per owner ruling, WU-AccessGate Phase 1).
         //
-        // Author gate (MA-301): this feeds the author-only editor form, so the story's author is
+        // Author gate: this feeds the author-only editor form, so the story's author is
         // checked here — not just by the client (ChapterEditorPage's own AuthorId comparison is
         // affordance only, not a control; identity-and-authorization.md "Security vs affordance"). Checked
         // against Story.AuthorId (the story's owner), not ChapterContent.AuthorId (whoever authored

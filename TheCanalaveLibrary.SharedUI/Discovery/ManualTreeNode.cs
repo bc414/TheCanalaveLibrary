@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.SharedUI;
 
 /// <summary>
-/// One node of the client-curated Manual Tree Search tree (Feature 33 / WU40). Pure client-side
+/// One node of the client-curated Manual Tree Search tree (WU40). Pure client-side
 /// UI state — never crosses the service boundary (hence no Dto suffix; see the slim-bag naming
 /// rule in layer3.5-structure.md). Carries identity + provenance only; display data (title,
 /// thumbnail) lives in the owning tab's display map and is rehydrated server-side on load.

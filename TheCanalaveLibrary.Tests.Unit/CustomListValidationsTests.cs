@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="CustomListValidations"/> (Feature 51, WU-CustomLists) — pure domain
+/// Unit tests for <see cref="CustomListValidations"/> (WU-CustomLists) — pure domain
 /// rules, directly constructed, no host/DB. Mirrors the SavedTagSelectionValidations test shape.
 /// Tier: Unit.
 /// </summary>

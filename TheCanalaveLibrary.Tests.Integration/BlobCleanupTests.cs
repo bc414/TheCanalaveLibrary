@@ -10,9 +10,9 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Owner ruling D14's inline sites (WU-BlobCleanup): every terminal deletion path deletes the blobs its
+/// The owner ruling's inline sites (WU-BlobCleanup): every terminal deletion path deletes the blobs its
 /// rows named, after the commit, best-effort. Built at account deletion (the avatar), the moderation
-/// hard delete (the story cover) and, since WU-AuthorStoryDelete (owner ruling D15, 2026-10-13), the
+/// hard delete (the story cover) and, since WU-AuthorStoryDelete (owner ruling, 2026-10-13), the
 /// author story delete (the story cover). Each fault test injects a store whose delete throws and checks that the
 /// deletion still completes, a Warning names the path, and the daily sweep then collects the blob — the
 /// two owners composing. The Garage half of the hard delete is <see cref="BlobCleanupGarageTests"/>.
@@ -86,10 +86,10 @@ public sealed class BlobCleanupTests(PostgresFixture postgres) : IntegrationTest
             .DeleteUserAsync(userId);
 
         deleted.Should().BeTrue();
-        _store.Exists(avatar).Should().BeFalse("erasure: the photograph is gone when the account is gone (D14)");
+        _store.Exists(avatar).Should().BeFalse("erasure: the photograph is gone when the account is gone");
 
-        // Adapted from D14's test (its spec's X1): stories survive their author anonymized (D13), so their
-        // covers stay referenced and intact. Whether to strip them is roadmap decision row 25.
+        // Stories survive their author anonymized (owner ruling), so their
+        // covers stay referenced and intact.
         using (IServiceScope check = Factory.Services.CreateScope())
         {
             ApplicationDbContext db = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -202,7 +202,7 @@ public sealed class BlobCleanupTests(PostgresFixture postgres) : IntegrationTest
                 .ResolveWithRemovalAsync(reportId, "Illegal content.", hardDelete: true);
 
         (await client.GetAsync(cover)).StatusCode.Should().Be(HttpStatusCode.NotFound,
-            "the illegal image is gone when the row is gone (D14)");
+            "the illegal image is gone when the row is gone");
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class BlobCleanupTests(PostgresFixture postgres) : IntegrationTest
         await ActivatorUtilities.CreateInstance<ServerModerationWriteService>(NewScope(), (IImageStorageService)storage)
             .ResolveWithRemovalAsync(reportId, "Takedown.", hardDelete: false);
 
-        storage.DeleteAttempts.Should().BeEmpty("a takedown is reversible, so its blob must stay (D14)");
+        storage.DeleteAttempts.Should().BeEmpty("a takedown is reversible, so its blob must stay");
         _store.Exists(cover).Should().BeTrue();
         using IServiceScope check = Factory.Services.CreateScope();
         (await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().StoryListings
@@ -257,7 +257,7 @@ public sealed class BlobCleanupTests(PostgresFixture postgres) : IntegrationTest
             .Should().BeTrue("an erasure failure must not skip the notifications behind it");
     }
 
-    // ── Author story delete: the third inline site (owner ruling D15, WU-AuthorStoryDelete) ────────
+    // ── Author story delete: the third inline site (owner ruling, WU-AuthorStoryDelete) ────────
 
     private ServerStoryWriteService StoryWritesOver(IServiceProvider services, IImageStorageService storage,
         FakeLogger<ServerStoryWriteService> log) =>
@@ -277,7 +277,7 @@ public sealed class BlobCleanupTests(PostgresFixture postgres) : IntegrationTest
 
         await StoryWritesOver(services, storage, log).DeleteStoryAsync(storyId);
 
-        _store.Exists(cover).Should().BeFalse("the row that named the cover is gone, so the blob goes too (D14 via D15)");
+        _store.Exists(cover).Should().BeFalse("the row that named the cover is gone, so the blob goes too");
         log.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information)
             .Which.StructuredState.Should().Contain(new KeyValuePair<string, string?>("StoryId", storyId.ToString()))
             .And.Contain(new KeyValuePair<string, string?>("UserId", authorId.ToString()),

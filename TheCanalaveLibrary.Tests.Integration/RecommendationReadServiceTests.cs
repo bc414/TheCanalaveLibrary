@@ -121,7 +121,7 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
     }
 
     /// <summary>
-    /// Service audit §2.12 (WU-ParityAndRemaining, 2026-10-13): a mature-off author who revealed their
+    /// (WU-ParityAndRemaining, 2026-10-13): a mature-off author who revealed their
     /// own M story passes the visibility guard, but the ownership probe ran on the rating-filtered set,
     /// could not see the story, and answered "not the author" — so the NeedsRevision rec they must act on
     /// was hidden from them. The probe now lifts ContentRating (visibility is the guard's job).
@@ -181,7 +181,7 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
         rec.RevisionRequestNote.Should().BeNull("the note never leaks to public viewers");
     }
 
-    // ── WU-RecLifecycle: D1 regression — profile-tab candidate ids are Approved-only ──
+    // ── WU-RecLifecycle: regression — profile-tab candidate ids are Approved-only ──
 
     [Fact]
     public async Task GetRecommendedStoryIdsByUser_ExcludesNeedsRevisionAndRejected()
@@ -198,9 +198,9 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
 
         ids.Should().Contain(approvedStory);
         ids.Should().NotContain(hiddenStory,
-            "a NeedsRevision rec's story id must not leak onto the public profile tab (D1)");
+            "a NeedsRevision rec's story id must not leak onto the public profile tab");
         ids.Should().NotContain(rejectedStory,
-            "a Rejected rec's story id must not leak onto the public profile tab (D1)");
+            "a Rejected rec's story id must not leak onto the public profile tab");
     }
 
     // ── WU-RecLifecycle: bookshelf "Needs attention" ──────────────────────────────
@@ -233,7 +233,7 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
         recs.Should().BeEmpty();
     }
 
-    // ── GetHelpfulPromptAsync — the four gates (owner ruling D3, WU-InertFeatures) ──
+    // ── GetHelpfulPromptAsync — the four gates (owner ruling, WU-InertFeatures) ──
 
     [Fact]
     public async Task GetHelpfulPrompt_HappyPath_ReturnsTheRecommendationWithItsRecommenderCard()
@@ -335,7 +335,7 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
     }
 
     /// <summary>The reader's attribution as the real producers leave it: an RIL'd USI row (FK parent)
-    /// plus the sources row (owner ruling D3).</summary>
+    /// plus the sources row (owner ruling).</summary>
     private async Task SeedAttributionAsync(int userId, int storyId, int recId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

@@ -12,7 +12,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="IExportService"/> + the export endpoint (Feature 54, WU38c).
+/// Integration tests for <see cref="IExportService"/> + the export endpoint (WU38c).
 /// Covers: per-format generation against real seeded data, "export = what you can read"
 /// (content-rating gate via the fake <see cref="IActiveUserContext"/>), unpublished-chapter
 /// exclusion, chapter ordering, and the HTTP surface (200 + Content-Disposition: attachment,
@@ -29,7 +29,7 @@ public class ExportServiceTests(PostgresFixture postgres) : IntegrationTestBase(
     {
         await base.InitializeAsync();
 
-        // Chapter writes gate on story authorship (MA-301) — the fixture story needs a real
+        // Chapter writes gate on story authorship — the fixture story needs a real
         // author, and chapter seeding runs as them (SeedPublishedChapterAsync handles the swap).
         _authorId = await SeedUserAsync("export-author");
         _storyId = await SeedStoryAsync(_authorId);
@@ -215,7 +215,7 @@ public class ExportServiceTests(PostgresFixture postgres) : IntegrationTestBase(
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // ── Concurrency limiters (owner ruling D20, WU-ThrottleCoverage 2026-10-13) ──────────────────
+    // ── Concurrency limiters (owner ruling, WU-ThrottleCoverage 2026-10-13) ──────────────────────
     // Expensive work that never commits is bounded at the edge, not by a token bucket (security.md
     // §"Write Throttling", the cost classes). These pin the wiring by endpoint metadata: a behavioural
     // test of a concurrency limiter would have to hold several requests open at once and race them,

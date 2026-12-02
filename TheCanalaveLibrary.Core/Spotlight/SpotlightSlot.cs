@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// A Community Spotlight <b>entitlement</b> — the granted right to book one homepage placement
-/// (Feature 55, WU-Spotlight; requirements record: <c>audit/Spotlight.md</c>). Deliberately split
+/// (WU-Spotlight). Deliberately split
 /// from <see cref="CommunitySpotlight"/> (the <b>placement</b>): the donation era changes only how
 /// slots are granted (<see cref="SpotlightSlotSource.Donation"/> + <see cref="PaymentId"/>),
 /// never what a placement is. Granted via <c>ISpotlightSlotAllocator</c> — the mod-grant /
@@ -50,7 +50,7 @@ public class SpotlightSlot
     /// <summary>The placement this slot was redeemed into (null while <see cref="Status"/> is
     /// <see cref="SpotlightSlotStatus.Available"/> or <see cref="SpotlightSlotStatus.Revoked"/>, and on a
     /// <see cref="SpotlightSlotStatus.Redeemed"/> slot whose placement cascaded away with its story: one
-    /// its author deleted once the block had started (owner ruling D15 — the slot stays consumed), or one
+    /// its author deleted once the block had started (owner ruling — the slot stays consumed), or one
     /// a moderator hard-deleted, which returns no slot).</summary>
     public virtual CommunitySpotlight? Placement { get; set; }
 }

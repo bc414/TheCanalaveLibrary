@@ -9,9 +9,9 @@ using TheCanalaveLibrary.Server.Data.Configurations;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Owner ruling D23's poll restructure (WU-PollVoteIntegrity, 2026-10-13): single-choice is a database
+/// The owner ruling's poll restructure (WU-PollVoteIntegrity, 2026-10-13): single-choice is a database
 /// constraint, and the <c>ConfigLocked</c> rider freezes <c>AllowMultiple</c> in the data
-/// (<c>layer2-services.md</c> §"Check-then-act posture"; <c>audit/BlogPosts.md</c> F37).
+/// (<c>layer2-services.md</c> §"Check-then-act posture").
 /// <list type="bullet">
 ///   <item><description><b>Schema</b> — one raw statement per rule on its own connection, asserting the
 ///   SQLSTATE and the exact constraint name (<c>testing.md</c> §"A CHECK, FK or unique index is pinned
@@ -63,7 +63,7 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task SingleChoice_AnonymizedRowsCoexist_OnOneOptionAndAcrossOptions()
     {
-        // NULLS DISTINCT on the guard index: D13's anonymized votes (user_id NULL) are never one voter.
+        // NULLS DISTINCT on the guard index: the owner ruling's anonymized votes (user_id NULL) are never one voter.
         (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
 
         await InsertVoteAsync(pollId, options[0], userId: null, allowMultiple: false);
@@ -132,7 +132,7 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
     public async Task Vote_SingleChoice_TheSameVotersOtherVoteLandsFirst_IsRefused_OneRowStands_AndTheContextIsClean()
     {
         // Two tabs: this call loaded no vote, then the other tab's vote on option B committed before this
-        // call's INSERT of option A. Before D23 both rows landed (two live votes on a single-choice poll).
+        // call's INSERT of option A. Before the owner ruling both rows landed (two live votes on a single-choice poll).
         (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
         InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",
             interleavedSql: VoteSql(pollId, options[1], _voterId, allowMultiple: false), interceptReaders: true);
@@ -184,7 +184,7 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
         // A double submit (two tabs, a client retry): this call loaded no vote, then the voter's other request
         // cast the same vote before this call's INSERT. The INSERT collides on the (option, user) index: the
         // only index a multi-choice row reaches, and on single choice the older of the two, so Postgres checks
-        // it first. The vote stands exactly as asked, so the call succeeds (D23's create-create rows count a
+        // it first. The vote stands exactly as asked, so the call succeeds (the owner ruling's create-create rows count a
         // racing duplicate as done).
         (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple);
         InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",

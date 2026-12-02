@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Story export (Feature 54): turns an existing story's published chapters into a downloadable
+/// Story export: turns an existing story's published chapters into a downloadable
 /// file. Read-only — composes <see cref="IStoryReadService"/> + <see cref="IChapterReadService"/>,
 /// so the content-rating master filter is the only permission gate ("export = what you can read",
 /// layer2-services.md §"Export &amp; Import"). No write half.

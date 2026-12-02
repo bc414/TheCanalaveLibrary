@@ -26,8 +26,7 @@ namespace TheCanalaveLibrary.Server;
 /// only consulted as a fallback for genuine SignalR-only postbacks after the initiating HTTP request has
 /// completed, where no <c>HttpContext</c> exists but the circuit's auth state is already established.
 ///
-/// <b>Resolution is lazy, not eager in the constructor (found verifying WU12 — see ImageStorage/Stories
-/// audit notes).</b> ASP.NET Core Identity's own <c>SecurityStampValidator</c> runs as part of the
+/// <b>Resolution is lazy, not eager in the constructor (found verifying WU12).</b> ASP.NET Core Identity's own <c>SecurityStampValidator</c> runs as part of the
 /// authentication middleware itself and resolves a scoped <c>ApplicationDbContext</c> (hence
 /// <c>IActiveUserContext</c>) <i>during</i> cookie validation — before <c>HttpContext.User</c> is the
 /// final principal for the rest of the request. An eager constructor read captured that early, still-
@@ -61,7 +60,7 @@ public class ServerActiveUserContext(
             : null;
 
     // Authenticated: the claim baked at sign-in (reissued on change via RefreshSignInAsync —
-    // MA-605 closed by WU-AccessGate). Anonymous: the prefs-cookie mature toggle (Fimfiction/AO3
+    // WU-AccessGate). Anonymous: the prefs-cookie mature toggle (Fimfiction/AO3
     // model) — which also feeds the GroupAudience filter, by design.
     public bool ShowMatureContent =>
         IsAuthenticated

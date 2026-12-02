@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="IUserProfileReadService"/> (Feature 21 — public profile
+/// Layer-5 API surface for <see cref="IUserProfileReadService"/> (public profile
 /// display). Read-only, no matching write service — see <see cref="IUserSettingsService"/> /
 /// <c>UserSettingsEndpoints</c> for the self-edit surface. Public: profile display is a public page,
 /// so neither route carries <c>RequireAuthorization()</c>.
@@ -12,7 +12,7 @@ namespace TheCanalaveLibrary.Server;
 /// never accepted as a client-supplied query parameter. The public-vs-private split is a server
 /// decision: a client-trusted bool would let any caller (including anonymous) pass
 /// <c>includePrivate=true</c> for an arbitrary <paramref name="userId" /> and read that user's
-/// private stats/last-seen (MA-602, fixed 2026-07-17).
+/// private stats/last-seen (fixed 2026-07-17).
 /// </para>
 /// </summary>
 public static class UserProfileEndpoints

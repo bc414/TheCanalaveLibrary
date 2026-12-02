@@ -11,13 +11,13 @@ namespace TheCanalaveLibrary.Client;
 /// Standard mapping, delegated to <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>: 400 →
 /// <see cref="ModerationValidationException"/> over <c>ProblemDetails.Detail</c>, so the server's
 /// user-facing guard text (approve/reject "already handled", the live-author and entry-status
-/// guards, account-action and auto-approve validation — WU-StoryLifecycle, 2026-09-30, pulled
-/// forward from service audit §2.7.5) reaches the moderator verbatim on WASM instead of collapsing
+/// guards, account-action and auto-approve validation — WU-StoryLifecycle, 2026-09-30)
+/// reaches the moderator verbatim on WASM instead of collapsing
 /// to the generic error. 401/403/404 are the shared helper's standard arms (WU-ErrorHandling2,
 /// 2026-07-30). Since WU-ModerationIntegrity (2026-09-30) every server guard here answers with its
 /// real status — 400 for a business rule (an already-resolved report, the account-status transition
 /// table), 404 for an unknown id — so no guard still arrives as 401. Report submission is not here:
-/// it is <see cref="ClientReportSubmissionService"/> (owner ruling D9's split).
+/// it is <see cref="ClientReportSubmissionService"/> (owner ruling's split).
 /// </para>
 /// </summary>
 public sealed class ClientModerationWriteService(HttpClient http)
@@ -80,7 +80,7 @@ public sealed class ClientModerationWriteService(HttpClient http)
 
     public async Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes)
     {
-        // A JSON body, unlike the query-string reasons above (tracker D9): the notes are free text.
+        // A JSON body, unlike the query-string reasons above: the notes are free text.
         HttpResponseMessage response = await Http.PostAsJsonAsync(
             $"api/moderation/groups/{groupId}/assign-admin", new AssignGroupAdminRequest(targetUserId, notes));
         await ThrowIfWriteFailedAsync(response);

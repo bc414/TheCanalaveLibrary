@@ -7,10 +7,10 @@
 @inject IModerationWriteService ModerationService
 @inject IExternalVerificationWriteService ExternalVerificationService
 
-@* Story submission queue (WU34 Feature 48) + external-link verification (Feature 53, WU39).
+@* Story submission queue (WU34) + external-link verification (WU39).
    Tabbed shell — Stories tab is the active tab. Desktop-only.
 
-   Stories tab — only UNTRUSTED authors' submissions land here (owner ruling D1: a trusted author's
+   Stories tab — only UNTRUSTED authors' submissions land here (owner ruling: a trusted author's
    submit publishes directly). Untrusted = never had a story approved, or a moderator revoked their
    auto-approve — so a row can be a resubmission of a story that was published before (it keeps its
    original PublishedDate). Approve: StoryStatusId = PostApprovalStatus, PublishedDate stamped on
@@ -26,7 +26,7 @@
    account tier (open the profile URL, confirm the code text is present) and per-link tier (open
    the linked story, confirm its listed author matches the confirmed account handle). Approve/
    reject on either fires the matching notification; a rejected link is NOT hidden publicly
-   (settled 2026-07-24, audit/Moderation.md F53 — hiding reads as an accusation).
+   (settled 2026-07-24 — hiding reads as an accusation).
 
    [PersistentState] on all three queues avoids the prerender→interactive double fetch; persisted
    payload = rendered content, mod-gated page (layer5-wasm.md §"Avoiding the double fetch"). *@
@@ -140,7 +140,7 @@
     }
     else
     {
-        @* ── Imports tab — external-link verification (Feature 53, WU39) ─────────── *@
+        @* ── Imports tab — external-link verification (WU39) ─────────── *@
         <div class="flex flex-col gap-6">
             <section class="flex flex-col gap-3">
                 <h2 class="text-lg font-semibold text-text">Pending account verifications</h2>
@@ -335,7 +335,7 @@
     private string? _storyActionError;
     private bool _storyActionErrorIsSessionExpired;
 
-    // ── Imports tab state (Feature 53, WU39) — two independent queues ────────────
+    // ── Imports tab state (WU39) — two independent queues ────────────
     [PersistentState]
     public PendingAccountVerificationDto[]? PendingAccounts { get; set; }
     [PersistentState]

@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 namespace TheCanalaveLibrary.SharedUI;
 
 /// <summary>
-/// Typed wrapper over manual-tree-search.js (Feature 33 / WU40) — the thin JS module that owns
+/// Typed wrapper over manual-tree-search.js (WU40) — the thin JS module that owns
 /// per-frame gestures (pan/zoom, floating-panel drag) and localStorage tree persistence, keeping
 /// them off the SignalR circuit (layer3.5-structure.md §"The shared tree canvas"). Scoped;
 /// injected by ExploreTab/DeepDiveTab only — same pattern as <see cref="DraftStore"/>.

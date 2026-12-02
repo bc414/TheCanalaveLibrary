@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="ICustomListWriteService"/> / <see cref="ICustomListReadService"/>
-/// (Feature 51, WU-CustomLists). Covers: list CRUD + owner-gating, per-user case-insensitive
+/// (WU-CustomLists). Covers: list CRUD + owner-gating, per-user case-insensitive
 /// duplicate-name rejection, the 100-list cap, entry add/remove idempotence + FK behavior,
 /// public/private visibility (detail, ids, public-by-user), sort orders, the content-rating filter
 /// on entry reads and counts, clone (visible-entries-only, private-start, name disambiguation,

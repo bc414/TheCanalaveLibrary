@@ -14,8 +14,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// so the RazorComponents tier cannot distinguish "renders fine statically" from "explodes when the
 /// framework tries to infer a render mode for a persistence callback" — it never runs
 /// <c>ComponentStatePersistenceManager.InferRenderModes</c> at all. A real
-/// <see cref="TestAppFactory"/> request does. This class exists because that blind spot let tracker
-/// item <b>H10</b> ship: the Global Flip (2026-07-13) put <c>[PersistentState]</c> on
+/// <see cref="TestAppFactory"/> request does. This class exists because that blind spot let a
+/// defect ship: the Global Flip (2026-07-13) put <c>[PersistentState]</c> on
 /// <c>MessagesNavLink</c>, and every <c>/Account/*</c> page returned a raw 500 for 18 days with a
 /// green suite the whole time. See <c>layer5-wasm.md</c> "Components that ALSO render on static-SSR
 /// pages" for the rule these tests defend, and <c>scripts/check-render-modes.ps1</c> for the
@@ -48,7 +48,7 @@ public sealed class StaticSsrPageRenderTests(PostgresFixture postgres) : Integra
         string html = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK,
-            "static-SSR Identity pages must render without a render mode — a 500 here is the H10 class "
+            "static-SSR Identity pages must render without a render mode — a 500 here is the defect class "
             + "(a persistence callback registered with no inferable render mode)");
         html.Should().Contain("<main", "the page must actually render its layout, not just return 200");
     }
@@ -57,7 +57,7 @@ public sealed class StaticSsrPageRenderTests(PostgresFixture postgres) : Integra
     /// The signed-in case reaches strictly more chrome than the anonymous one:
     /// <c>NotificationBellInner</c> sits behind <c>NotificationBell</c>'s <c>AuthorizeView</c> and is
     /// only instantiated for an authenticated viewer, whereas <c>MessagesNavLink</c> keeps its
-    /// <c>AuthorizeView</c> inside itself and is instantiated for everyone. Both carried the H10
+    /// <c>AuthorizeView</c> inside itself and is instantiated for everyone. Both carried the
     /// defect; only this test covers the former.
     /// </summary>
     [Fact]
@@ -76,8 +76,8 @@ public sealed class StaticSsrPageRenderTests(PostgresFixture postgres) : Integra
     }
 
     /// <summary>
-    /// The account-deletion page is the compliance surface for what survives a deletion (worksheet
-    /// D13), so its copy must not promise a "[Deleted Comment]" placeholder — owner ruling D12 declined
+    /// The account-deletion page is the compliance surface for what survives a deletion (owner
+    /// ruling), so its copy must not promise a "[Deleted Comment]" placeholder — an owner ruling declined
     /// it, and account deletion anonymizes comments to "[deleted user]" (WU-TptHardDelete review fixes).
     /// </summary>
     [Fact]
@@ -92,11 +92,11 @@ public sealed class StaticSsrPageRenderTests(PostgresFixture postgres) : Integra
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         html.Should().Contain("[deleted user]");
-        html.Should().NotContain("[Deleted Comment]", "D12 declined the placeholder; it never existed");
+        html.Should().NotContain("[Deleted Comment]", "an owner ruling declined the placeholder; it never existed");
     }
 
     /// <summary>
-    /// Owner ruling D13 (WU-UserDeletion): the page is the Art. 13/14 compliance surface, so it must
+    /// Owner ruling (WU-UserDeletion): the page is the Art. 13/14 compliance surface, so it must
     /// enumerate the whole survival set (poll votes and sent messages included), the destroyed set, the
     /// delete-it-yourself-first paths (and where the UI closes them: a closed poll's vote, a recommendation
     /// the author removed), that sent messages cannot be deleted, that server logs are not erased, and that
@@ -114,46 +114,46 @@ public sealed class StaticSsrPageRenderTests(PostgresFixture postgres) : Integra
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         html.Should().Contain("Kept, without your name");
-        html.Should().Contain("Your votes on polls", "poll votes survive anonymized (D13's correction)");
+        html.Should().Contain("Your votes on polls", "poll votes survive anonymized (the owner ruling's correction)");
         html.Should().Contain("Private messages you sent. The other person keeps the conversation");
         html.Should().Contain("Groups you founded");
         html.Should().Contain("Permanently deleted");
-        html.Should().Contain("linked sign-in providers", "account-level fields go unconditionally (D13 (iii))");
+        html.Should().Contain("linked sign-in providers", "account-level fields go unconditionally");
         html.Should().Contain("Comments other people left on your profile");
         html.Should().Contain("Delete it first");
         html.Should().Contain("Private messages you sent can't be deleted");
         html.Should().Contain("Removing your name does not remove what you wrote");
-        html.Should().Contain("no admin until a site moderator assigns one", "D13 edge (b), the sole-admin consequence");
+        html.Should().Contain("no admin until a site moderator assigns one", "the owner ruling's sole-admin consequence");
         html.Should().Contain($"href=\"/user/{userId}/series\"");
 
         // Review fixes: each delete-it-first path is stated as far as the UI offers it, and the page does not
-        // claim more than the database delivers (D13 (iii)'s log half is a Phase-7 obligation, tracker E11).
+        // claim more than the database delivers.
         html.Should().Contain("Retract vote on a poll that is still open", "Retract vote exists only on an open poll");
         html.Should().Contain("Votes on a closed poll stay in its results, without your name");
         html.Should().Contain("A recommendation the story's author removed can't be deleted",
             "a Rejected recommendation is the sticky block record; it offers no Delete");
         html.Should().Contain("server logs record activity by account number");
         html.Should().Contain("They are not erased when your account is deleted");
-        html.Should().NotContain("nothing links what remains back to you", "server logs can, until Phase 7 bounds them");
+        html.Should().NotContain("nothing links what remains back to you", "server logs can");
 
-        // WU-BlobCleanup (owner ruling D14): the avatar's file goes with the account; covers stay with the
-        // surviving stories (decision row 25), so the page names the one way to delete a cover first —
-        // D13 rider (i): a cover can identify its author (its review fixes).
+        // WU-BlobCleanup (owner ruling): the avatar's file goes with the account; covers stay with the
+        // surviving stories, so the page names the one way to delete a cover first —
+        // owner ruling: a cover can identify its author (its review fixes).
         html.Should().Contain("Your profile, including your profile picture");
         html.Should().Contain("Stories (with their cover images)");
         html.Should().Contain("Cover images: use Remove cover in your story's editor.");
         html.Should().Contain("The same goes for a cover image that shows you.");
 
-        // WU-AuthorStoryDelete (owner ruling D15): stories gained their delete-it-first path, so D13 rider (i)
-        // is met for them; the page names it, says a taken-down story's edit page still offers it (its review
-        // fixes: the editor opens delete-only), and keeps blog posts' "can't be deleted yet" (tracker B25).
+        // WU-AuthorStoryDelete (owner ruling): stories gained their delete-it-first path, so the delete-it-first
+        // rider (owner ruling) is met for them; the page names it, says a taken-down story's edit page still offers it (its review
+        // fixes: the editor opens delete-only), and keeps blog posts' "can't be deleted yet".
         html.Should().Contain("Stories: use Delete story at the bottom of the story's edit page.");
         html.Should().Contain("This works for a story a moderator has taken down too: its edit page");
         html.Should().NotContain("can't be opened in its editor",
             "a taken-down story's editor opens delete-only since the review fixes; the old caveat would now be false");
         html.Should().Contain("Blog posts can't be deleted on the site yet, so they are kept without your name.");
         html.Should().NotContain("Stories and blog posts can't be deleted",
-            "stories can be deleted since D15; the old line would now be false");
+            "stories can be deleted since the owner ruling; the old line would now be false");
     }
 
     /// <summary>
@@ -161,8 +161,8 @@ public sealed class StaticSsrPageRenderTests(PostgresFixture postgres) : Integra
     /// SharedUI chrome — explicitly, via <c>@layout TheCanalaveLibrary.SharedUI.MainLayout</c>, while
     /// its folder <c>_Imports</c> carries <c>[ExcludeFromInteractiveRouting]</c>. It is reached two
     /// ways: re-executed by <c>UseStatusCodePagesWithReExecute</c> (which leaves the request
-    /// interactive, so it survived H10), and by direct navigation to the URL (which did not — every
-    /// <c>/status-code/*</c> URL returned 500 from 2026-07-24 until H10 was fixed). This asserts the
+    /// interactive, so it survived the defect), and by direct navigation to the URL (which did not — every
+    /// <c>/status-code/*</c> URL returned 500 from 2026-07-24 until the defect was fixed). This asserts the
     /// direct path, since that is the one the re-execute path does not cover.
     ///
     /// The expectation is the requested code, not 200: the page sets the status code it renders.

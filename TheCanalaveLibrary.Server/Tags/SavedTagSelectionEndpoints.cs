@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="ISavedTagSelectionReadService"/> /
-/// <see cref="ISavedTagSelectionWriteService"/> (Feature 15, WU43). Thin pass-throughs: no business
+/// <see cref="ISavedTagSelectionWriteService"/> (WU43). Thin pass-throughs: no business
 /// logic here — validation and ownership checks live in the service (single enforcement point). The
 /// endpoint's only added job is exception→status translation, via the shared
 /// <see cref="EndpointHelpers.ExecuteAsync"/> (layer5-wasm.md §"The Error-Translation Contract").
@@ -20,7 +20,7 @@ namespace TheCanalaveLibrary.Server;
 /// (WU-AccessGate Phase 1 — the gate made the tab 401-crash on the anonymous WASM pass); the
 /// owner's <c>ProfileVisibility</c> gates the read in the service. Second exception:
 /// <see cref="ISavedTagSelectionReadService.GetPublicSelectionByIdAsync"/> feeds the selection
-/// permalink (decision row 13), also anonymous-callable and gated in the service.
+/// permalink (owner ruling), also anonymous-callable and gated in the service.
 /// </para>
 /// </summary>
 public static class SavedTagSelectionEndpoints
@@ -48,7 +48,7 @@ public static class SavedTagSelectionEndpoints
             Results.Ok(await selections.GetPublicSelectionsByUserAsync(userId)));
 
         // Anonymous-callable: feeds the selection permalink (/discover/selection/{id}/{*slug},
-        // decision row 13). Both gates — IsPublic and the owner's ProfileVisibility — are enforced
+        // owner ruling). Both gates — IsPublic and the owner's ProfileVisibility — are enforced
         // in the service. 200 with a JSON null body for every failure mode, same as /{id:int}:
         // missing, unpublished and not-visible must be indistinguishable, or the permalink becomes
         // an existence oracle for private profiles.

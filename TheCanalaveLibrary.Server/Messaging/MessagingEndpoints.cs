@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="IMessagingReadService"/> / <see cref="IMessagingWriteService"/>
-/// (private messaging, Feature 49). Thin pass-throughs: no business logic or auth logic here — the
+/// (private messaging). Thin pass-throughs: no business logic or auth logic here — the
 /// conversation-membership guard (<see cref="KeyNotFoundException"/> for non-participants), the
 /// <c>AllowPrivateMessages</c> privacy gate (<see cref="MessagingPermissionException"/>), and message
 /// validation all live in <c>ServerMessagingReadService</c>/<c>ServerMessagingWriteService</c> (single
@@ -98,7 +98,7 @@ public static class MessagingEndpoints
                     }))
             .RequireAuthorization();
 
-        // ── New-message email preference (owner ruling D18, WU-PrivateMessageEmail) ──
+        // ── New-message email preference (owner ruling, WU-PrivateMessageEmail) ──
         // Messaging-owned; the notification settings page reads and writes it through these. Both
         // wrap in ExecuteAsync: RequireAuthenticatedUser's InvalidOperationException → 401.
         // Unthrottled, a self-scoped setting (security.md's unthrottled-surface enumeration).

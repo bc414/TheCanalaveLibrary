@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// <see cref="StoryLifecyclePanel"/> (WU-StoryLifecycle, owner ruling D1): each status renders its
+/// <see cref="StoryLifecyclePanel"/> (WU-StoryLifecycle, owner ruling): each status renders its
 /// own author actions, and each action raises <c>OnTransition</c> with the right TARGET status. The
 /// server's transition table decides the result (Unit: <c>StoryLifecycleTests</c>; Integration:
 /// <c>StoryLifecycleTests</c>) — this tier only proves the panel asks for the right move.

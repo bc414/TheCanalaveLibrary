@@ -12,7 +12,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// <see cref="ChapterEditorPage"/> reads its story through <see cref="IStoryReadService.GetStoryForEditAsync"/>
 /// for the rating. Since the WU-AuthorStoryDelete review fixes (2026-10-13) that read reaches the author of
-/// a taken-down story (owner ruling D15: the story editor's delete stays reachable), flagged
+/// a taken-down story (owner ruling: the story editor's delete stays reachable), flagged
 /// <see cref="StoryEditDTO.IsTakenDown"/>. The chapter editor must stay closed for such a story, as it was
 /// when the read returned null: a NotFound, not a new-chapter form. The live-story case proves the same
 /// setup does render the form, so the taken-down case fails on its assertion if the guard is removed.
@@ -54,7 +54,7 @@ public class ChapterEditorPageTakedownTests : BunitContext
     {
         IRenderedComponent<ChapterEditorPage> cut = RenderNewChapter(storyTakenDown: true, out bool notFound);
 
-        notFound.Should().BeTrue("a taken-down story's chapters stay closed to editing, as before D15's fix");
+        notFound.Should().BeTrue("a taken-down story's chapters stay closed to editing, as before the story-deletion ruling's fix");
         cut.FindAll("form").Should().BeEmpty();
         cut.Markup.Should().NotContain("New Chapter");
     }

@@ -24,7 +24,7 @@ public sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
             .HasForeignKey(r => r.ModeratorUserId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Owner ruling D8: the account answerable for the reported artifact when the report was filed
+        // Owner ruling: the account answerable for the reported artifact when the report was filed
         // (snapshot). SetNull for the same reason as the two above — reports outlive the accounts they
         // name. EF's FK convention index (ix_reports_reported_user_id) serves the per-user history.
         builder.HasOne(r => r.ReportedUser)
@@ -40,8 +40,8 @@ public sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
         builder.HasIndex(e => new { e.ReportedEntityType, e.ReportedEntityId })
             .HasDatabaseName("ix_reports_reported_entity_type_reported_entity_id");
 
-        // Owner ruling D7: the open reports against one target — sibling closing on removal and the
-        // ActiveReportCount recompute (D21's ground truth). Same columns as the full index above, so the
+        // Owner ruling: the open reports against one target — sibling closing on removal and the
+        // ActiveReportCount recompute (the owner-ruled ground truth). Same columns as the full index above, so the
         // HasIndex NAME ARGUMENT IS LOAD-BEARING: without it this call would silently replace that index
         // (layer6-indexes.md §"Multiple indexes on the same columns"). Unmeasured; pre-data by owner
         // direction. Status values: 0 = Open, 1 = UnderReview (ReportStatusEnum).
@@ -49,7 +49,7 @@ public sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
             .HasFilter("\"report_status_id\" IN (0, 1)")
             .HasDatabaseName("ix_reports_open_target");
 
-        // Service §2.4.4(c): one OPEN report per reporter per target — a correctness constraint, not a
+        // One OPEN report per reporter per target — a correctness constraint, not a
         // speed index. NULL reporters are distinct, so anonymous reports are unconstrained. The name is
         // matched by ServerModerationWriteService's race catch (OpenReporterTargetIndex).
         builder.HasIndex(e => new { e.ReporterUserId, e.ReportedEntityType, e.ReportedEntityId },
@@ -113,7 +113,7 @@ public sealed class ReportStatusConfiguration : IEntityTypeConfiguration<ReportS
 }
 
 /// <summary>
-/// Feature 62 — the one Layer-8 exception with an EF model (layer8-data-marts.md
+/// The one Layer-8 exception with an EF model (layer8-data-marts.md
 /// §"site_daily_stats"). <c>stat_date</c> is the PK and is never database-generated: the
 /// aggregator's raw upsert always supplies it explicitly (the previous completed UTC day).
 /// </summary>
@@ -127,6 +127,6 @@ public sealed class SiteDailyStatConfiguration : IEntityTypeConfiguration<SiteDa
 }
 
 // StoryImportConfiguration removed 2026-07-11 (WU38d): StoryImport was remodeled into
-// StoryExternalLink + ExternalPlatform (Feature 53 reframe — many "Also posted on" links per
+// StoryExternalLink + ExternalPlatform (reframe — many "Also posted on" links per
 // story). The entities live in Core/Stories/, so their configurations live in
 // StoryConfigurations.cs per the one-file-per-folder-cluster rule.

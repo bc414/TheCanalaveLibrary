@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Pure domain validation + naming rules for Custom Lists (Feature 51). No EF dependency — the
+/// Pure domain validation + naming rules for Custom Lists. No EF dependency — the
 /// service layer passes in pre-fetched context (name-exists, current list count, existing-name set)
 /// so these methods are unit-testable directly. Mirrors <c>SavedTagSelectionValidations</c>'s
 /// "pure rules, service supplies context" shape.

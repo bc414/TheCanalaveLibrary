@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// <see cref="OutboundEmailBuffer"/> constructed directly: the shared <c>(kind, id)</c> queue of the
-/// outbound email pipeline (owner ruling D18, WU-PrivateMessageEmail 2026-10-13, which generalized the
+/// outbound email pipeline (owner ruling, WU-PrivateMessageEmail 2026-10-13, which generalized the
 /// notification-only <c>long</c> queue). Pins the drain/restore/defer contract the flusher relies on,
 /// and that two kinds with the same id stay two distinct items. Tier: Unit (no host, no DB).
 /// </summary>

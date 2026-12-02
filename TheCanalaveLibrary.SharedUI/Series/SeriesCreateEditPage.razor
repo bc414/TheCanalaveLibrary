@@ -12,7 +12,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 
-@* Series create/edit page — the dedicated management surface for Feature 9 (WU41 settled decision:
+@* Series create/edit page — the dedicated management surface (WU41 settled decision:
    no field on StoryPropertiesForm/the story editor — series membership is managed here only).
    Mirrors GroupCreateEditPage's name/description form shape. Story membership (add/reorder/remove)
    only shown once the series exists (SeriesId.HasValue) — a brand-new series has nothing to add to
@@ -364,7 +364,7 @@
         catch (Exception ex)
         {
             // The ExceptionPresenter catch-site pattern: a typed refusal shows its own message —
-            // above all the create throttle's "wait N seconds" (ContentCreate, owner ruling D20) and
+            // above all the create throttle's "wait N seconds" (ContentCreate, owner ruling) and
             // an expired session — and only a genuinely unexpected failure is logged and shown as
             // the generic message with its error id.
             if (!ExceptionPresenter.IsUserFacing(ex))

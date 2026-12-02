@@ -44,7 +44,7 @@ else
 {
     <PageTitle>@Story.StoryTitle</PageTitle>
     <SocialMetaTags Title="@OgTitle" Description="@OgDescription" ImageUrl="@OgImageUrl" Url="@OgUrl" OgType="article"/>
-    @* Canonical link (Feature 64) — pairs with the server-side 301 for stale slugs; OgUrl is
+    @* Canonical link — pairs with the server-side 301 for stale slugs; OgUrl is
        already the canonical absolute URL via IPublicUrlProvider. *@
     <HeadContent>
         <link rel="canonical" href="@OgUrl" />
@@ -85,7 +85,7 @@ else
                     <span class="font-medium">@(Story.AuthorName ?? "Unknown")</span>
                 }
                 <span>·</span>
-                @* Null = never published on this site (D2) — only the author can see such a story. *@
+                @* Null = never published on this site (owner ruling) — only the author can see such a story. *@
                 <span>@(Story.PublishDate is DateTime published ? $"Published {published:MMM d, yyyy}" : "Not yet published")</span>
                 <span>·</span>
                 <span>Updated @Story.LastUpdatedDate.ToString("MMM d, yyyy")</span>
@@ -98,7 +98,7 @@ else
                 <span class="text-xs text-(--color-text-muted)">@WordCountDisplay</span>
             </div>
 
-            @* Per-format download links (Feature 54, WU38c) — plain anchors, bypass the circuit *@
+            @* Per-format download links (WU38c) — plain anchors, bypass the circuit *@
             <StoryDownloadLinks StoryId="@Story.StoryId" />
 
             @* Interaction panel — Detail context (all six buttons; own-story renders Edit link).
@@ -174,7 +174,7 @@ else
                 </div>
             }
 
-            @* Story lineage — Approved outgoing links only (Feature 10, WU42) *@
+            @* Story lineage — Approved outgoing links only (WU42) *@
             <StoryLineageBox Links="_lineageLinks" />
 
             @* Acknowledgments — Accepted credits only (WU-StatBadgeProducers) *@
@@ -218,14 +218,14 @@ else
             </section>
         }
 
-        @* ── "Also posted on" (Feature 53/WU38d) — settled placement: after chapters, before recs *@
+        @* ── "Also posted on" (WU38d) — settled placement: after chapters, before recs *@
         <StoryExternalLinksRow Links="@Story.ExternalLinks" />
 
         @* ── Recommendations ──────────────────────────────────────────────────────── *@
         <section>
             @* A card's Read It Later writes the same IsReadItLater bit the interaction panel above owns,
-               so the page re-reads the viewer's state afterwards and the panel adopts it (owner ruling
-               D3; the panel-clobber closure, WU-InertFeatures). *@
+               so the page re-reads the viewer's state afterwards and the panel adopts it (owner ruling;
+               the panel-clobber closure, WU-InertFeatures). *@
             <RecommendationSection StoryId="Story.StoryId"
                                    StoryAuthorId="Story.AuthorId"
                                    CurrentUserId="_currentUserId"
@@ -233,7 +233,7 @@ else
                                    OnReadItLaterSaved="ReloadInteractionStateAsync" />
         </section>
 
-        @* ── Also Favorited / Also Recommended (Feature 61) ───────────────────────── *@
+        @* ── Also Favorited / Also Recommended ───────────────────────── *@
         <RelatedStoriesSection StoryId="Story.StoryId" CurrentUserId="_currentUserId" />
 
     </article>
@@ -294,7 +294,7 @@ else
     private void HandleCoverArtError() => _coverArtFailed = true;
 
     // Computed display properties — labels via StoryDisplayFormat, tints via StatusBadges
-    // (MA-209: the switch tables formerly triplicated across StoryCard/StoryDesktop/StoryMobile).
+    // (the switch tables formerly triplicated across StoryCard/StoryDesktop/StoryMobile).
     private string WordCountDisplay => StoryDisplayFormat.WordCount(Story!.WordCount);
     private string StatusLabel => StoryDisplayFormat.StatusLabel(Story!.Status);
     private string StatusBadgeClass => StatusBadges.ForStatus(Story!.Status);
@@ -367,7 +367,7 @@ else
     // The six supplementary loads are mutually independent, so they run under Task.WhenAll
     // (layer2-services.md §"Read-Context Concurrency" — server reads are factory-per-method, so
     // concurrent calls are safe; under WASM this collapses six serial HTTP round-trips on the
-    // heaviest page in the app). Shared by both lifecycle methods (MA-203). Chapters only
+    // heaviest page in the app). Shared by both lifecycle methods. Chapters only
     // participates when not already restored by [PersistentState] (init) or nulled for a reload
     // (OnParametersSetAsync); _usiState only for an authenticated viewer.
     private async Task LoadSupplementaryAsync()
@@ -436,7 +436,7 @@ else
         await DisposeViewPingAsync();
     }
 
-    // ── View ping (Feature 45) ────────────────────────────────────────────────────────────
+    // ── View ping ────────────────────────────────────────────────────────────
     // First scroll or 5s dwell — never raw page load (filters bots/bounces). Anonymous counts.
 
     private DotNetObjectReference<StoryPage>? _dotnetRef;

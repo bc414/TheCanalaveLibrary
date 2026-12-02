@@ -1,10 +1,10 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// File formats the chapter import pipeline can ingest (Feature 63, WU38d). A downloaded Google
+/// File formats the chapter import pipeline can ingest (WU38d). A downloaded Google
 /// Doc IS a .docx — same parser. <b>PDF is deliberately absent</b>: positioned glyphs, not
 /// structure — it cannot meet the formatting-preservation contract; EPUB/HTML cover the AO3/FFN
-/// exit paths (audit/Import.md "Settled"). Adding a format = one enum value + one reader.
+/// exit paths. Adding a format = one enum value + one reader.
 /// </summary>
 public enum ImportFormat
 {

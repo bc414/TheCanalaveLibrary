@@ -1,12 +1,12 @@
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Hosted driver for the daily counter reconciliation (Feature 58, WU-UserStatRecalc,
-/// layer2-services.md "Recalculation worker (F58)"). Each completed off-hours window runs two passes,
+/// Hosted driver for the daily counter reconciliation (WU-UserStatRecalc,
+/// layer2-services.md "Recalculation worker"). Each completed off-hours window runs two passes,
 /// in this order:
 /// <list type="number">
 /// <item><see cref="ContentCounterRecalculator"/> — the content counters (likes, successes, versions,
-/// story word counts, active report counts; owner ruling D21, WU-CounterSymmetry).</item>
+/// story word counts, active report counts; owner ruling, WU-CounterSymmetry).</item>
 /// <item><see cref="UserStatRecalculator"/> — the <c>user_stats</c> counters and badge counts. It runs
 /// second because <c>words_written</c> sums the <c>stories.word_count</c> the first pass corrects.</item>
 /// </list>

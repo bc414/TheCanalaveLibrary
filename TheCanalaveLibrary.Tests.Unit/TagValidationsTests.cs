@@ -181,7 +181,7 @@ public class TagValidationsTests
     {
         TagValidations.MaxCustomNameLength.Should().Be(128);
         TagValidations.MaxNuanceLength.Should().Be(2048);
-        // Spec-drift corrections (H6): SpriteIdentifier 100, Description 500.
+        // Spec-drift corrections: SpriteIdentifier 100, Description 500.
         TagValidations.MaxSpriteIdentifierLength.Should().Be(100);
         TagValidations.MaxDescriptionLength.Should().Be(500);
     }

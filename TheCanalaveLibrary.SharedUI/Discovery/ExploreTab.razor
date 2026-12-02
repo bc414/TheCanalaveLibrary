@@ -4,13 +4,13 @@
 @inject IDiscoveryDefaultsReadService DiscoveryDefaults
 @inject ManualTreeStore TreeStore
 
-@* Explore — Manual Tree Search's "build your own map" paradigm (Feature 33 / WU40).
+@* Explore — Manual Tree Search's "build your own map" paradigm (WU40).
    Self-contained coordination composite (CommentSection precedent: owns its reads) — the shell
    (TreeSearchPage) passes only the resolved root + viewer id. Two-pane ~50/50: left =
    the persistent client-curated tree (localStorage, IDs+edges only, rehydrated per load); right =
    a disposable stateless candidate-results pane for the selected node under the active
-   (edge, direction) toggles. Full design: layer3.5-structure.md §"Manual Tree Search",
-   audit/Discovery.md F33. Outer Margin Rule: root has no m-*; the tab shell owns spacing. *@
+   (edge, direction) toggles. Full design: layer3.5-structure.md §"Manual Tree Search".
+   Outer Margin Rule: root has no m-*; the tab shell owns spacing. *@
 
 <div class="flex h-[70vh] min-h-[480px] flex-col rounded-lg border border-(--color-border) bg-(--color-surface-raised)">
 
@@ -160,7 +160,7 @@
                                             </div>
                                         }
                                         <div class="space-y-2">
-                                            @* Read It Later / Read now (owner ruling D3) — the save refreshes this story's
+                                            @* Read It Later / Read now (owner ruling) — the save refreshes this story's
                                                state so the StoryCard panel can't flush it back. *@
                                             <ReadItLaterRecommendationCard Rec="item.Recommendation"
                                                                            CurrentUserId="CurrentUserId"
@@ -544,7 +544,7 @@
     private UserStoryInteractionStateDto? StateFor(int storyId) =>
         _states.TryGetValue(storyId, out UserStoryInteractionStateDto? s) ? s : null;
 
-    // After a recommendation card's Read It Later (owner ruling D3): replace this story's state entry
+    // After a recommendation card's Read It Later (owner ruling): replace this story's state entry
     // with the server's view so the StoryCard panel adopts the saved bit instead of flushing it back
     // to false (the panel-clobber closure, WU-InertFeatures). If the re-read comes back without the
     // row, the save itself is known — mark it locally.

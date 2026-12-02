@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Recording fake for <see cref="ICustomListWriteService"/> (Feature 51, WU-CustomLists) — mirrors
+/// Recording fake for <see cref="ICustomListWriteService"/> (WU-CustomLists) — mirrors
 /// <c>FakeSavedTagSelectionWriteService</c>'s shape: records the last call per method, returns
 /// configurable canned data, and throws a configurable exception for validation-error test paths.
 /// </summary>

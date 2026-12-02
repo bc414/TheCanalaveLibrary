@@ -142,7 +142,7 @@ public class RecommendationCardTests : BunitContext
         cut.Markup.Should().Contain("2026", "post date must be rendered");
     }
 
-    // ── Feature 30 reader entry points (owner ruling D3, WU-InertFeatures) ───────
+    // ── Recommendation Attribution reader entry points (owner ruling, WU-InertFeatures) ───────
 
     [Fact]
     public void RecommendationCard_NoReadItLaterDelegate_NoReadItLaterButton()
@@ -207,7 +207,7 @@ public class RecommendationCardTests : BunitContext
         cut.FindAll("a[href*='?rec=']").Should().BeEmpty();
     }
 
-    // ── Report (tracker B17) ──────────────────────────────────────────────────────
+    // ── Report ──────────────────────────────────────────────────────
 
     [Fact]
     public void RecommendationCard_Report_OnOthersRec_RaisesTheRecommendationId()

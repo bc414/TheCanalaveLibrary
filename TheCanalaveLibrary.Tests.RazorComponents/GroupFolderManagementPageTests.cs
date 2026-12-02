@@ -8,7 +8,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="GroupFolderManagementPage"/> (F39 L3.5, WU-GroupsL5, 2026-07-24) —
+/// Render tests for <see cref="GroupFolderManagementPage"/> (WU-GroupsL5, 2026-07-24) —
 /// the deferred group folder-management page, the only UI consumer of
 /// <see cref="IGroupWriteService"/>'s four folder-write methods
 /// (<c>CreateFolderAsync</c>/<c>RenameFolderAsync</c>/<c>DeleteFolderAsync</c>/<c>ReorderFolderAsync</c>).
@@ -207,7 +207,7 @@ public class GroupFolderManagementPageTests : BunitContext
         _fakeService.DeleteFolderCalls.Should().ContainSingle().Which.Should().Be(1);
     }
 
-    // ── Folder integrity refusals (WU-SchemaHardening, service audit §2.10) ──────
+    // ── Folder integrity refusals (WU-SchemaHardening) ───────────────────────────
 
     [Fact]
     public void DeleteDialog_SaysSubFoldersMoveToTheTopLevel()
@@ -402,7 +402,7 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
     public Exception? ReorderFolderException { get; set; }
     public int GetByIdCalls { get; private set; }
 
-    // Group-page leave and the admin-less rescue panel (WU-UserDeletion, D13 edge (b)).
+    // Group-page leave and the admin-less rescue panel (WU-UserDeletion, owner ruling).
     public GroupMemberDto[] Members { get; set; } = [];
     public int? MembersTotal { get; set; }
     public int GetMembersCalls { get; private set; }

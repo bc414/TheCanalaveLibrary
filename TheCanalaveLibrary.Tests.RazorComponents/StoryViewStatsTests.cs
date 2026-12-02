@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="StoryViewStats"/> (Feature 45 — the on-demand, non-sortable
+/// Render tests for <see cref="StoryViewStats"/> (the on-demand, non-sortable
 /// view-count reveal in StoryCard's caret dropdown). Covers: nothing fetched until the user asks
 /// (the "View stats" button renders, no count); clicking reveals the formatted total; singular/
 /// plural label; reset when the component slot is reused for a different story.

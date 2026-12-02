@@ -5,8 +5,8 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// The mods-now implementation of the grant seam (<see cref="ISpotlightSlotAllocator"/> —
-/// Feature 55, WU-Spotlight). When the donation/payment pipeline lands (deferred past beta,
-/// <c>audit/Spotlight.md</c>), it becomes a second caller passing
+/// WU-Spotlight). When the donation/payment pipeline lands (deferred past beta, owner ruling),
+/// it becomes a second caller passing
 /// <see cref="SpotlightSlotSource.Donation"/> + a <c>PaymentId</c>; nothing on the
 /// redemption/display side changes.
 /// </summary>
@@ -85,7 +85,7 @@ public class ServerSpotlightSlotAllocator(
 
     public async Task<int> GetRemainingMonthlyGrantCapacityAsync()
     {
-        // Mod-only read, gated in the service like every write here (owner ruling D9): the page's
+        // Mod-only read, gated in the service like every write here (owner ruling): the page's
         // [Authorize] does not protect the circuit.
         activeUser.RequireModerator();
 

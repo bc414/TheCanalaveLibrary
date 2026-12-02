@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="IUserActivityWriteService"/> (WU-SiteDailyStat, Feature 62 L2 —
+/// Layer-5 API surface for <see cref="IUserActivityWriteService"/> (WU-SiteDailyStat —
 /// buffered "last active" ping). Buffered-signal ping endpoint (layer5-wasm.md §"Buffered-signal ping
 /// endpoints") — the handler calls the same <see cref="IUserActivityWriteService.RecordActivityAsync"/>
 /// method as <c>UserActivityTracker.razor</c>'s server-circuit call; its server body is already an

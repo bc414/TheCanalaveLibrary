@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for Story Arcs (Feature 8, WU45). Factory-per-method read
+/// Server-side read implementation for Story Arcs (WU45). Factory-per-method read
 /// context per layer2-services.md §"Read-Context Concurrency".
 /// <para>
 /// Takes <see cref="IActiveUserContext"/> for the kind-(g) parent gate (WU-ParentVisibility). Until

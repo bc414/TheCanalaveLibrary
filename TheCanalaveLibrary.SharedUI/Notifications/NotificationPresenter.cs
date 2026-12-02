@@ -9,10 +9,10 @@ namespace TheCanalaveLibrary.SharedUI;
 /// map), extended with a per-instance composition step because notifications carry actor and
 /// target data from the DTO that enum lookup alone cannot provide.
 ///
-/// <para><b>Message composition — two nulls, told apart by type (owner ruling D4):</b> a null
+/// <para><b>Message composition — two nulls, told apart by type (owner ruling):</b> a null
 /// <see cref="NotificationDto.SourceUserName"/> means either "the actor's account was deleted" or
 /// "this type has no actor" (system-sourced, self-caused, or de-identified — the moderation band
-/// 70–82 and tag-adoption 26, D5). The row cannot tell them apart, so the <b>type</b> decides:
+/// 70–82 (owner ruling) and tag-adoption 26). The row cannot tell them apart, so the <b>type</b> decides:
 /// actor-free types compose actor-free text and never interpolate <c>actor</c>; the "Someone"
 /// fallback survives only in arms for types that genuinely had an actor since deleted. "Someone
 /// banned your account" must not be reachable. Target entity names (and
@@ -48,7 +48,7 @@ public static class NotificationPresenter
     /// </returns>
     public static (string Text, string IconPath, string AccentColor) Compose(NotificationDto n)
     {
-        // "Someone" is interpolated only by arms for types that have an actor (D4 two-nulls rule).
+        // "Someone" is interpolated only by arms for types that have an actor (the owner ruling's two-nulls rule).
         string actor = n.SourceUserName ?? "Someone";
         string? target = n.TargetTitle;
         string? context = n.TargetContextTitle;
@@ -79,7 +79,7 @@ public static class NotificationPresenter
             NotificationTypeEnum.NewStoryComment =>
                 target is not null ? $"{actor} commented on {target}" : $"{actor} commented on your story",
 
-            // D16: {target} = the group, {context} = the story (both from the GroupStory anchor).
+            // Owner ruling: {target} = the group, {context} = the story (both from the GroupStory anchor).
             NotificationTypeEnum.YourStoryAddedToGroup =>
                 (target, context) switch
                 {
@@ -100,7 +100,7 @@ public static class NotificationPresenter
                     ? $"{actor} revised their recommendation for {target} — it's live again"
                     : $"{actor} revised their recommendation — it's live again",
 
-            // Submission outcomes are actor-free (D5 — never name the moderator, good news included).
+            // Submission outcomes are actor-free (owner ruling — never name the moderator, good news included).
             NotificationTypeEnum.StoryRejected =>
                 target is not null ? $"{target} was not approved for the library" : "Your story was not approved for the library",
 
@@ -109,7 +109,7 @@ public static class NotificationPresenter
 
             // The recipient is the credited user and {target} is the actor's story, so the title-free
             // arm must not say "your story". It is reached when the story is a draft, unpublished or
-            // taken down (tracker D21: the enricher drops it for a non-author), or deleted.
+            // taken down (the enricher drops it for a non-author), or deleted.
             NotificationTypeEnum.NewStoryAcknowledgement =>
                 target is not null ? $"{actor} acknowledged {target}" : $"{actor} acknowledged your help on a story",
 
@@ -149,7 +149,7 @@ public static class NotificationPresenter
                 target is not null ? $"Your story lineage link for {target} was approved" : "Your story lineage link was approved",
 
             // ── Groups category ───────────────────────────────────────────────────
-            // D16: {target} = the group, {context} = the story (both from the GroupStory anchor).
+            // Owner ruling: {target} = the group, {context} = the story (both from the GroupStory anchor).
             NotificationTypeEnum.NewGroupStory =>
                 (target, context) switch
                 {
@@ -161,8 +161,8 @@ public static class NotificationPresenter
             NotificationTypeEnum.NewGroupBlogPost =>
                 target is not null ? $"New blog post in a group you follow: {target}" : "A new blog post was added to a group you follow",
 
-            // Actor-free by type (D13 edge (b); null-sourced as a default under D5's threat model, open as
-            // decision row 23): a site moderator assigned the role, and the row carries no source.
+            // Actor-free by type (the admin-less-group owner ruling; null-sourced as a default under the
+            // de-identification ruling's threat model): a site moderator assigned the role, and the row carries no source.
             // {target} = the group.
             NotificationTypeEnum.GroupAdminAssigned =>
                 target is not null ? $"You were made an admin of {target}" : "You were made a group admin",
@@ -208,7 +208,7 @@ public static class NotificationPresenter
             NotificationTypeEnum.AccountBanned =>
                 "Your account has been banned",
 
-            // External verification outcomes (Feature 53) — actor-free (D5).
+            // External verification outcomes — actor-free (owner ruling).
             NotificationTypeEnum.ExternalAccountVerified =>
                 "Your external account was verified",
 
@@ -225,8 +225,8 @@ public static class NotificationPresenter
                     ? $"An “also posted on” link on {target} couldn't be verified — check it and request again"
                     : "One of your “also posted on” links couldn't be verified — check it and request again",
 
-            // ── YourReports category (actor-free, D5) ─────────────────────────────
-            // ReportReceived is a receipt TO the reporter (restored by D4); the old "A new report has
+            // ── YourReports category (actor-free, owner ruling) ─────────────────────────────
+            // ReportReceived is a receipt TO the reporter (restored by owner ruling); the old "A new report has
             // been filed" was a moderator-facing sentence no recipient of this type ever was.
             NotificationTypeEnum.ReportReceived =>
                 "Thanks — we received your report",
@@ -243,10 +243,8 @@ public static class NotificationPresenter
 
             // ── Community Spotlight (90–92; arms added WU-NotificationCorrectness, 2026-10-12 —
             // they used to fall through to the catch-all) ──────────────────────────────
-            // 90 is composed actor-free. Whether a slot grant names the granting moderator is
-            // roadmap decision row 19, still unruled; the row keeps the moderator as the source, but
-            // no surface shows the name until the owner rules. The arm reads correctly under either
-            // answer, and the email (default on) cannot carry a name the owner may yet de-identify.
+            // 90 is composed actor-free. The row keeps the moderator as the source, but
+            // no surface shows the name, and the email (default on) cannot carry it.
             NotificationTypeEnum.SpotlightSlotGranted =>
                 "You were granted a Community Spotlight slot",
 
@@ -265,7 +263,7 @@ public static class NotificationPresenter
             // ── Polls (100) — composed actor-free: a site poll's owner is staff, and the voter needs
             // the change, not who made it. {target} = the owning blog post, resolved through
             // BlogPostDirect, which drops a post its author has since made Private or that was
-            // unpublished (tracker D8, WU-TrackerFixes 2026-10-13); null for those and for site
+            // unpublished (WU-TrackerFixes 2026-10-13); null for those and for site
             // polls, which carry no related entity. ─────────────────────────────────────────────
             NotificationTypeEnum.PollUpdated =>
                 target is not null

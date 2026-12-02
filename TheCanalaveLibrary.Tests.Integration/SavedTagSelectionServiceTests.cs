@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="ISavedTagSelectionWriteService"/> / <see
-/// cref="ISavedTagSelectionReadService"/> (Feature 15, WU43). Covers: CRUD + owner-gating,
+/// cref="ISavedTagSelectionReadService"/> (WU43). Covers: CRUD + owner-gating,
 /// per-user duplicate-nickname rejection, <c>IsExcluded</c> persisted both ways, wholesale entry
 /// replacement on update, sort orders, public/private visibility, copy-on-write independence, and
 /// the <c>SavedTagSelection.UserId</c> Cascade on user delete.
@@ -287,7 +287,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     [Fact]
     public async Task GetPublicSelectionsByUserAsync_SeveralSelections_KeepsEachOnesOwnChips_NewestFirst()
     {
-        // Regression net for the batched hydration (MA-408): the tab loads every selection's
+        // Regression net for the batched hydration: the tab loads every selection's
         // entries in ONE joined query instead of a pair of queries per selection, so the failure
         // mode this guards is chips landing on the wrong selection — invisible with a single row.
         int firstInclude  = await SeedTagAsync();
@@ -481,10 +481,10 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
-    // Permalink read — GetPublicSelectionByIdAsync (decision row 13)
+    // Permalink read — GetPublicSelectionByIdAsync
     //
     // This path is anonymous-callable, so it carries BOTH gates itself: IsPublic and the owner's
-    // ProfileVisibility (Class A — design/access-gating-first-principles.md). The denial cases are
+    // ProfileVisibility (Class A). The denial cases are
     // the point of these tests: a permalink that leaks a private-profile user's selection is a
     // privacy bug, and every failure mode must be the same null so the endpoint can't be used as an
     // existence oracle.

@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.Client;
 /// WASM-side <see cref="ICustomListWriteService"/>. Inherits the read impl (CQRS-lite), mirroring
 /// <c>ServerCustomListWriteService</c> : <c>ServerCustomListReadService</c>. Translates
 /// <c>CustomListEndpoints</c>' status codes back into the service contract's typed exceptions —
-/// the shared MA-008 shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400
+/// the shared shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400
 /// reconstructs <see cref="CustomListValidationException"/>.
 /// </summary>
 public sealed class ClientCustomListWriteService(HttpClient http)
@@ -66,7 +66,7 @@ public sealed class ClientCustomListWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of CustomListEndpoints') — the
-    /// shared MA-008 shape.</summary>
+    /// shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new CustomListValidationException([.. errs]));
 }

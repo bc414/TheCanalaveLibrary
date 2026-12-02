@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// Guards the per-query tracing seam WU-Observability added: ServiceDefaults subscribes to the
 /// ActivitySource literally named <c>"Npgsql"</c> (via <c>Npgsql.OpenTelemetry</c>'s
-/// <c>AddNpgsql()</c>), and the L6 index baseline (middle_plan_v2 Phase 1 item 3) leans on those
+/// <c>AddNpgsql()</c>), and the L6 index baseline leans on those
 /// spans for before/after evidence. If an Npgsql upgrade ever renamed its source or stopped
 /// emitting, the subscription would break <i>silently</i> — no compile error, just empty traces.
 /// This smoke asserts a real query through the real provider still emits under that name.

@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="ClientCustomListReadService"/> / <see cref="ClientCustomListWriteService"/>
-/// (Feature 51, WU-CustomLists) — constructed directly over a canned <see cref="HttpMessageHandler"/>,
+/// (WU-CustomLists) — constructed directly over a canned <see cref="HttpMessageHandler"/>,
 /// no host (mirrors <c>ClientTagServiceTests</c>). Pins the Layer-5 boundary: request URL/verb
 /// shapes (which must match <c>CustomListEndpoints</c> character-for-character), the empty-body →
 /// null contract on the nullable detail read, and the status-code → contract-exception mapping.

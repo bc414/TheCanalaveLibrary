@@ -12,7 +12,7 @@ public sealed class StoryConfiguration : IEntityTypeConfiguration<Story>
         builder.Property(e => e.Rating).HasConversion<short>();
         builder.Property(e => e.StoryStatusId).HasConversion<short>();
 
-        // A published status carries its publish stamp (owner ruling D2, WU-StoryLifecycle; routed here
+        // A published status carries its publish stamp (owner ruling, WU-StoryLifecycle; routed here
         // to WU-SchemaHardening). The bounds are StoryLifecycle.IsPublished's set. One direction only: an
         // unpublished story keeps its original date (republication never re-stamps).
         builder.ToTable(t => t.HasCheckConstraint(
@@ -85,7 +85,7 @@ public sealed class StoryConfiguration : IEntityTypeConfiguration<Story>
             .HasForeignKey(usi => usi.StoryId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // "Also posted on" links (Feature 53 reframe, WU38d) — many per story; deleting the story
+        // "Also posted on" links (reframe, WU38d) — many per story; deleting the story
         // deletes its links.
         builder.HasMany(s => s.ExternalLinks)
             .WithOne(sel => sel.Story)
@@ -116,7 +116,7 @@ public sealed class StoryConfiguration : IEntityTypeConfiguration<Story>
         // L6 (2026-07-07): the two discovery sort spines. DatePublished is /discover's default
         // sorted order; LastUpdated drives the Relevance tie-break (GetRecentListingsAsync, its
         // only other consumer, was removed 2026-07-28 — spec §5.3.3 rules out "sort by last
-        // updated" as a homepage/discovery surface; see roadmap.md §Resolved, WU-Home).
+        // updated" as a homepage/discovery surface; owner ruling, WU-Home).
         // Both are top-N pages under the global rating/is_taken_down filters — an ordered walk
         // with residual filtering beats sort-the-world as stories grow. Single-column (no
         // rating/is_taken_down prefix): the residuals are cheap and a prefixed index would
@@ -129,9 +129,9 @@ public sealed class StoryConfiguration : IEntityTypeConfiguration<Story>
 }
 
 /// <summary>
-/// "Also posted on" link rows (Feature 53 reframe, WU38d). Uniqueness is per-story-per-URL only —
+/// "Also posted on" link rows (reframe, WU38d). Uniqueness is per-story-per-URL only —
 /// global URL uniqueness (the old StoryImport rule) was deliberately dropped: whether two stories
-/// claiming the same source URL is theft is a moderation judgment (WU39/Feature 46), not a schema
+/// claiming the same source URL is theft is a moderation judgment (WU39), not a schema
 /// constraint that could let a thief squat a URL and block the real author.
 /// </summary>
 public sealed class StoryExternalLinkConfiguration : IEntityTypeConfiguration<StoryExternalLink>
@@ -151,7 +151,7 @@ public sealed class StoryExternalLinkConfiguration : IEntityTypeConfiguration<St
 }
 
 /// <summary>
-/// Seeded platform lookup — deliberately NOT a hybrid enum (audit/Moderation.md F53: adding an
+/// Seeded platform lookup — deliberately NOT a hybrid enum (adding an
 /// archive is a seed row, not a code change). "Other" (id 7) has no DomainPattern; the UI shows
 /// the URL's host for it.
 /// </summary>
@@ -163,8 +163,8 @@ public sealed class ExternalPlatformConfiguration : IEntityTypeConfiguration<Ext
 
         // PlacementInstructions (WU39): where the author puts their public VerificationCode on
         // that platform's profile — data-driven, not a code branch. FFN's text calls out plain
-        // text specifically because FFN disallows hyperlinks in profiles (settled,
-        // audit/Moderation.md F53 — "two-way" means both sides show the same code, not a mutual
+        // text specifically because FFN disallows hyperlinks in profiles (settled —
+        // "two-way" means both sides show the same code, not a mutual
         // hyperlink). "Other" offers no verification: no known placement surface.
         builder.HasData(
             new ExternalPlatform
@@ -214,8 +214,8 @@ public sealed class ExternalPlatformConfiguration : IEntityTypeConfiguration<Ext
 }
 
 /// <summary>
-/// Account tier of Feature 53's two-tier verification model (WU39, settled 2026-07-24,
-/// audit/Moderation.md F53). Unique per (UserId, ExternalPlatformId) — a user verifies each
+/// Account tier of the two-tier verification model (WU39, settled 2026-07-24).
+/// Unique per (UserId, ExternalPlatformId) — a user verifies each
 /// platform account once, ever.
 /// </summary>
 public sealed class UserExternalIdentityConfiguration : IEntityTypeConfiguration<UserExternalIdentity>
@@ -347,7 +347,7 @@ public sealed class StoryArcConfiguration : IEntityTypeConfiguration<StoryArc>
         // (StoryId, SortOrder): display order is derived from StartChapterNumber, not stored).
         builder.HasIndex(e => new { e.StoryId, e.StartChapterNumber }).IsUnique();
 
-        // An arc's range is never inverted (schema audit §2.6). The arc service rejects end < start, and
+        // An arc's range is never inverted. The arc service rejects end < start, and
         // a chapter delete or move removes an arc it would invert rather than saving it.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_story_arcs_bounds", "start_chapter_number <= end_chapter_number"));
@@ -364,7 +364,7 @@ public sealed class StoryLineageConfiguration : IEntityTypeConfiguration<StoryLi
         builder.HasKey(e => new { e.SourceStoryId, e.TargetStoryId, e.RelationshipTypeId });
         // Future indexes for querying (e.g., by TargetStoryId)...
 
-        // A story is never its own source (schema audit §2.6).
+        // A story is never its own source.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_story_lineages_no_self", "source_story_id <> target_story_id"));
     }
@@ -419,7 +419,6 @@ public sealed class AcknowledgmentRoleConfiguration : IEntityTypeConfiguration<A
         // is sourced from the already-built StoryLineage "Inspired By" approval instead — a
         // credit needs the credited author's consent, and lineage already models that consent
         // relationship, so acknowledgment stays scoped to the four collaboration roles below.
-        // See audit/Stories.md Feature 10/22 note.
         builder.HasData(
             new { AcknowledgmentRoleId = (short)1, RoleName = "Beta Reader" },
             new { AcknowledgmentRoleId = (short)2, RoleName = "Planner" },

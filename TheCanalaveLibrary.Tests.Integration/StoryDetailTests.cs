@@ -306,7 +306,7 @@ public class StoryDetailTests(PostgresFixture postgres) : IntegrationTestBase(po
     /// <summary>
     /// Seeds <paramref name="count"/> published chapters (E-rated, single primary version each).
     /// Chapter numbers are auto-assigned by <see cref="IChapterWriteService.CreateChapterAsync"/>.
-    /// Chapter writes gate on story authorship (MA-301), so seeding runs as the story's author
+    /// Chapter writes gate on story authorship, so seeding runs as the story's author
     /// (<c>_authorId</c> — callers must seed the story with it) and restores the anonymous viewer
     /// the callers expect before returning.
     /// </summary>

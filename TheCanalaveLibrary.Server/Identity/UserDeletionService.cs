@@ -4,8 +4,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Deletes an account: a <b>hard delete of the <c>User</c> row</b>, producing the survival set owner
-/// ruling D13 ratified as the site's erasure policy (<c>cross-cutting.md</c> §"Delete Policy Summary" →
+/// Deletes an account: a <b>hard delete of the <c>User</c> row</b>, producing the survival set an owner
+/// ruling ratified as the site's erasure policy (<c>cross-cutting.md</c> §"Delete Policy Summary" →
 /// "Account deletion"). Authored content survives anonymized through the database's <c>SET NULL</c>
 /// edges, personal data goes through its <c>CASCADE</c> edges, and this service does the rest, in one
 /// transaction:
@@ -14,20 +14,20 @@ namespace TheCanalaveLibrary.Server;
 /// IdentityConfigurations.cs and FollowingConfigurations.cs): the comments on the user's profile go
 /// through their base rows, notifications they caused lose their source, and follows and vouches they
 /// received are deleted.</item>
-/// <item><b>Reports on what this destroys are closed here</b> (owner ruling D7's sub-edge, picked by
+/// <item><b>Reports on what this destroys are closed here</b> (an owner ruling's sub-edge, picked by
 /// WU-ModerationIntegrity 2026-09-30 — at the source, not by a reconciler): the open reports about the
 /// user themselves and about the comments on their profile, via
 /// <see cref="ReportLedger.CloseForDestroyedTargetsAsync"/>. Reports the user <em>filed</em> or was
 /// answerable for survive with those FKs nulled (SET NULL — the report row is the audit ledger).</item>
 /// <item><b>After the save</b>, it deletes the conversations the deletion left with no participant
-/// (D13 edge (a)), first closing open reports on their messages. A conversation where the other person
+/// (owner ruling), first closing open reports on their messages. A conversation where the other person
 /// remains survives intact: she keeps the thread, and the user's messages lose their sender. The
 /// user's conversation rows are locked before the delete, so two participants deleting at once are
 /// serialized and the second one's emptiness check sees the first one's delete.</item>
 /// <item><b>After the commit</b>, outside the execution strategy, it deletes the user's avatar blob
-/// (owner ruling D14): the path is captured inside the transaction, since the row that names it goes
+/// (owner ruling): the path is captured inside the transaction, since the row that names it goes
 /// with the user, and the delete is best-effort, with the daily orphan sweep as the backstop. The covers
-/// of the user's stories stay: the stories survive anonymized (decision row 25).</item>
+/// of the user's stories stay: the stories survive anonymized.</item>
 /// </list>
 /// <para>Server-only (the static-SSR <c>DeletePersonalData</c> page and the dev endpoint resolve it by
 /// type); it has no Core interface.</para>
@@ -51,7 +51,7 @@ public class UserDeletionService(
         // whole retriable unit (including the transaction) must run through CreateExecutionStrategy().
         var strategy = writeDb.Database.CreateExecutionStrategy();
 
-        // The avatar path the committed attempt saw (owner ruling D14). Declared out here so the blob
+        // The avatar path the committed attempt saw (owner ruling). Declared out here so the blob
         // delete can run after the strategy returns: a retried delegate must not re-delete, and a blob
         // delete cannot roll back with a failed commit.
         string? avatarPath = null;
@@ -77,7 +77,7 @@ public class UserDeletionService(
 
             // --- 1. HANDLE 'UserProfileComment' CONFLICT ---
             // Rule: UserProfileComment.ProfileUserId is set to 'Restrict' (the in-schema precedent for
-            // owner ruling D10's content-parent posture).
+            // an owner ruling's content-parent posture).
             // Action: delete all comments left on this user's profile through their base rows
             // (TptDelete — the one shape every content-parent delete uses; never materialized). Only
             // their ids are read first: step 1b closes the reports against them.
@@ -87,7 +87,7 @@ public class UserDeletionService(
                 .ToListAsync();
             await TptDelete.ProfileWallCommentsAsync(writeDb, userId);
 
-            // --- 1b. CLOSE THE REPORTS ON WHAT THIS DESTROYS (D7 sub-edge) ---
+            // --- 1b. CLOSE THE REPORTS ON WHAT THIS DESTROYS (an owner ruling's sub-edge) ---
             // Reports have no FK to their target, so they would survive as Open rows the queue can never
             // show or resolve. Closed silently as ResolvedNoAction with no moderator (ReportLedger's doc
             // says why). The user's authored stories, posts and recommendations survive (SET NULL), so
@@ -146,14 +146,14 @@ public class UserDeletionService(
                 .ToListAsync();
 
             // --- 6. DELETE THE USER ---
-            // A HARD delete, and that is load-bearing (owner ruling D13's GDPR posture): severing every
+            // A HARD delete, and that is load-bearing (an owner ruling's GDPR posture): severing every
             // FK is what makes the surviving content anonymous data rather than personal data. Never
             // soften this into an anonymize-in-place, and never keep a deleted_user → old_user_id
             // mapping for support or any other purpose — either turns anonymization into
             // pseudonymization (cross-cutting.md §"Account deletion").
             // The database now handles every remaining 'Cascade'/'SetNull' rule, including the
-            // UserStat 1-to-1 Cascade and the poll votes' SET NULL (D13: votes survive anonymized).
-            // The avatar's path goes with this row, so it is captured first (D14). The row was loaded
+            // UserStat 1-to-1 Cascade and the poll votes' SET NULL (owner ruling: votes survive anonymized).
+            // The avatar's path goes with this row, so it is captured first (owner ruling). The row was loaded
             // above, so this costs no query.
             avatarPath = user.ProfilePictureRelativeUrl;
             writeDb.Users.Remove(user);
@@ -161,7 +161,7 @@ public class UserDeletionService(
             // --- 7. SAVE ---
             await writeDb.SaveChangesAsync();
 
-            // --- 8. DELETE THE CONVERSATIONS THIS LEFT EMPTY (D13 edge (a)) ---
+            // --- 8. DELETE THE CONVERSATIONS THIS LEFT EMPTY (owner ruling) ---
             // After the save, because the participant rows vanish only with the user row — so this is
             // set-based SQL, not a tracked delete. Scoped to the conversations captured in step 5: an
             // implementation refinement of the owner's "remove conversations with no remaining
@@ -174,7 +174,7 @@ public class UserDeletionService(
                 IQueryable<Conversation> emptied = writeDb.Conversations
                     .Where(c => conversationIds.Contains(c.ConversationId) && !c.ConversationParticipants.Any());
 
-                // Open reports on the messages about to go (amendment U3 — the D7 class): only the
+                // Open reports on the messages about to go (the owner ruling's class step 1b closes): only the
                 // reported message ids are read, never the whole thread.
                 List<long> reportedMessageIds = await writeDb.Reports
                     .Where(r => r.ReportedEntityType == ReportedEntityType.Message
@@ -197,11 +197,11 @@ public class UserDeletionService(
             return true;
         });
 
-        // --- 9. DELETE THE AVATAR BLOB (owner ruling D14) ---
+        // --- 9. DELETE THE AVATAR BLOB (owner ruling) ---
         // After the commit, outside the retry. Best-effort: the account is already gone, so a failed
         // delete leaves an orphan for the daily sweep (ImageOrphanSweeper) and must not fail the
-        // deletion. The user's story covers are NOT deleted: those stories survive anonymized (D13),
-        // so their rows still name the covers (roadmap.md decision row 25).
+        // deletion. The user's story covers are NOT deleted: those stories survive anonymized (owner ruling),
+        // so their rows still name the covers.
         if (deleted && avatarPath is not null)
         {
             try

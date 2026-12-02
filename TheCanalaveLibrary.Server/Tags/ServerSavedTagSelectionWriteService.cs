@@ -4,10 +4,10 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation for Saved Tag Selections (Feature 15, WU43). Inherits the read
+/// Server-side write implementation for Saved Tag Selections (WU43). Inherits the read
 /// path via primary-constructor chaining, mirroring <see cref="ServerSeriesWriteService"/>. Every
 /// mutation requires an authenticated user; update/delete additionally require ownership. No per-user
-/// cap (deliberate — see <c>audit/Tags.md</c> Feature 15).
+/// cap (deliberate).
 /// </summary>
 public class ServerSavedTagSelectionWriteService(
     ApplicationDbContext writeDb,

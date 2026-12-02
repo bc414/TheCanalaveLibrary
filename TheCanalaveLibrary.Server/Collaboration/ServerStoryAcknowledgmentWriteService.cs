@@ -50,8 +50,7 @@ public class ServerStoryAcknowledgmentWriteService(
         if (dto.AcknowledgedUserId == userId)
             throw new StoryAcknowledgmentValidationException(["You cannot credit yourself."]);
 
-        // A user is addressable regardless of ProfileVisibility (settled, WU-StatBadgeProducers —
-        // see design/access-gating-first-principles.md "UserPicker search ignores ProfileVisibility")
+        // A user is addressable regardless of ProfileVisibility (settled, WU-StatBadgeProducers)
         // — a plain existence check is the correct gate, not a visibility one.
         bool recipientExists = await writeDb.Users.AnyAsync(u => u.Id == dto.AcknowledgedUserId);
         if (!recipientExists)
@@ -67,7 +66,7 @@ public class ServerStoryAcknowledgmentWriteService(
             throw new StoryAcknowledgmentValidationException(
                 ["A credit of this role for this user already exists."]);
 
-        // Owner ruling D20: every request notifies the credited user (there is no self case), so every
+        // Owner ruling: every request notifies the credited user (there is no self case), so every
         // request spends a RepeatRequest token — first requests too, because a revoke followed by a
         // fresh request leaves no trace of the repeat. After validation (what is charged is the
         // notification, known only here) and BEFORE the tracked mutation below: a refusal must not
@@ -165,7 +164,7 @@ public class ServerStoryAcknowledgmentWriteService(
     {
         int userId = RequireAuthenticatedUser();
 
-        // Ownership BEFORE the credit lookup (service audit §2.6, WU-AccessGateSweep2). The other
+        // Ownership BEFORE the credit lookup (WU-AccessGateSweep2). The other
         // order answered a non-owner 403 only when a credit existed and silent success otherwise,
         // which enumerated private credit state (Pending/Declined included). Now a non-owner — or a
         // nonexistent story — always gets the same 403, whatever credits exist.

@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Server-side write implementation of <see cref="IModerationWriteService"/>, and of the member-facing
-/// <see cref="IReportSubmissionService"/> (owner ruling D9's split — one concrete class, registered once,
+/// <see cref="IReportSubmissionService"/> (the owner ruling's split — one concrete class, registered once,
 /// all three interfaces forwarded to it). Inherits the read path via primary-constructor chaining
 /// (CQRS-lite with write-inherits-read). Rules: <c>layer2-services.md</c> §"Moderation Services".
 ///
@@ -17,8 +17,8 @@ namespace TheCanalaveLibrary.Server;
 /// Messages have no <c>ActiveReportCount</c> column — <see cref="AdjustActiveReportCountAsync"/>
 /// is a no-op for that type (<c>content-safety.md</c> §"Report Targets and ActiveReportCount").
 /// <see cref="ReportedEntityType.Group"/> is deliberately absent: it is a ledger-only type that only
-/// <see cref="AssignGroupAdminAsync"/> writes, born resolved, until D47(b) decides what a moderator can
-/// do with a member-filed Group report (owner ruling D13; D47's floor).</para>
+/// <see cref="AssignGroupAdminAsync"/> writes, born resolved, since nothing defines what a moderator can
+/// do with a member-filed Group report (owner ruling).</para>
 ///
 /// <para><b>IModeratableContent.</b> Story, Comment, BlogPost, and Recommendation implement
 /// <see cref="IModeratableContent"/>; their soft-remove and hard-delete operations are handled
@@ -34,13 +34,13 @@ namespace TheCanalaveLibrary.Server;
 /// supersedes the 2026-06-26 "mirrors browsing" framing — see <c>content-safety.md</c>
 /// §"Moderator review surfaces are work surfaces").</para>
 ///
-/// <para><b>Resolve paths lock, guard, then transition (service §2.1.2).</b> Each runs in one
+/// <para><b>Resolve paths lock, guard, then transition.</b> Each runs in one
 /// execution-strategy transaction that opens by locking the report row (<c>FOR UPDATE</c>) and refusing
 /// one that is no longer Open/UnderReview, so a second moderator blocks, then reads the committed
 /// status and is refused — nothing decrements twice. Removal also closes the target's sibling reports
-/// (owner ruling D7).</para>
+/// (owner ruling).</para>
 ///
-/// <para><b>A hard delete erases the story's cover blob</b> (owner ruling D14): the path is captured
+/// <para><b>A hard delete erases the story's cover blob</b> (owner ruling): the path is captured
 /// before the row delete and the blob deleted after the strategy returns, best-effort, in its own
 /// <c>try</c> ahead of the notifications. A soft removal never touches it.</para>
 ///
@@ -49,7 +49,7 @@ namespace TheCanalaveLibrary.Server;
 /// inside the retried delegate — each inside its own <c>try/catch</c> that logs and swallows, so a
 /// notification failure never rolls back a moderation action and never drops the next one.</para>
 ///
-/// <para><b>Notifications never name the moderator (owner rulings D4/D5).</b> Every outcome
+/// <para><b>Notifications never name the moderator (owner rulings).</b> Every outcome
 /// notification this service sends (70–82) is null-sourced — the <c>Report</c> row keeps the real
 /// <c>ModeratorUserId</c> as the internal ledger. The report outcomes (70/80/81/82) carry the report
 /// id so two outcomes for one recipient never collapse. Guardrail: the moderator-initiated account
@@ -58,7 +58,7 @@ namespace TheCanalaveLibrary.Server;
 /// reasoning binds every other call site here: the acting moderator is never a recipient of a
 /// notification about their own act (a report they filed and resolved, their own removed content,
 /// their own story, a report-driven action on themselves) — each site skips that recipient
-/// explicitly, doing the job drop-self did before D5 (layer2-services.md §"Notification
+/// explicitly, doing the job drop-self did before (layer2-services.md §"Notification
 /// Generation").</para>
 /// </summary>
 public class ServerModerationWriteService(
@@ -104,7 +104,7 @@ public class ServerModerationWriteService(
         "This account is banned. A ban is lifted only by Reinstate — reinstate the account first if a " +
         "lighter action is what it should carry.";
 
-    // ── Report submission (Feature 46 — IReportSubmissionService) ─────────────────
+    // ── Report submission (IReportSubmissionService) ─────────────────
 
     public async Task SubmitReportAsync(SubmitReportRequest request)
     {
@@ -125,8 +125,8 @@ public class ServerModerationWriteService(
         // user opens the report form and the moment they submit it.
         await RequireReportableTargetAsync(request.EntityType, request.EntityId);
 
-        // One open report per reporter per target (service §2.4.4(c)): without it one account adds +N
-        // to the triage sort, and D7's "notify every sibling reporter" could address one user twice.
+        // One open report per reporter per target: without it one account adds +N
+        // to the triage sort, and the owner ruling's "notify every sibling reporter" could address one user twice.
         // The partial unique index is the backstop; this check gives the common case a clean message.
         // Anonymous reports are not deduped (a NULL reporter is distinct in the index).
         if (reporterId is int dedupReporterId && await writeDb.Reports.AnyAsync(r =>
@@ -145,12 +145,12 @@ public class ServerModerationWriteService(
             ReporterUserId = reporterId,
             ReportStatusId = ReportStatusEnum.Open,
             DateReported = DateTime.UtcNow,
-            // D8: who was answerable when the report was filed — a snapshot, never re-resolved. The
+            // Owner ruling: who was answerable when the report was filed — a snapshot, never re-resolved. The
             // nullable form never throws: anonymous or deleted-author content stays reportable.
             ReportedUserId = await ResolveAnswerableUserIdAsync(request.EntityType, request.EntityId),
         };
 
-        // Primary write first, counter second (service §2.4.4(b), D22): the old order bumped the counter
+        // Primary write first, counter second (owner ruling): the old order bumped the counter
         // in its own committed statement before the row's save, so a failure between left a +1 with no
         // row. Now a failure between leaves a missing +1 — transient drift the COUNT(*) recompute heals.
         writeDb.Reports.Add(report);
@@ -175,14 +175,14 @@ public class ServerModerationWriteService(
 
         if (reporterId is int reporter)
         {
-            // Null-sourced, carrying the report id (owner ruling D4): at submission no moderator exists, and
+            // Null-sourced, carrying the report id (owner ruling): at submission no moderator exists, and
             // the old call passed the reporter as their own source, so drop-self deleted every receipt.
             await NotifyBestEffortAsync(() => notifications.NotifyReportReceivedAsync(reporter, report.ReportId),
                 "ReportReceived", report.ReportId);
         }
     }
 
-    // ── Moderator queue actions (Feature 47) ─────────────────────────────────────
+    // ── Moderator queue actions ─────────────────────────────────────
 
     public async Task ClaimReportAsync(long reportId)
     {
@@ -198,7 +198,7 @@ public class ServerModerationWriteService(
     {
         int modId = ActiveUser.RequireModerator();
 
-        // No sibling closing (owner ruling D7): the target is unchanged and every other report on it is
+        // No sibling closing (owner ruling): the target is unchanged and every other report on it is
         // still genuinely actionable — one moderator's "no" is a ruling on one complaint.
         int? reporterUserId = await InResolveTransactionAsync(async () =>
         {
@@ -215,7 +215,7 @@ public class ServerModerationWriteService(
         });
 
         // A moderator who filed this report through the ordinary Report button and now resolves it
-        // gets no receipt for their own act (the D4 guardrail's general rule).
+        // gets no receipt for their own act (the owner-ruled guardrail's general rule).
         if (reporterUserId is int reporter && reporter != modId)
             await NotifyBestEffortAsync(() => notifications.NotifyReportResolvedNoActionAsync(reporter, reportId),
                 "ReportResolvedNoAction", reportId);
@@ -232,15 +232,15 @@ public class ServerModerationWriteService(
             ReportedEntityType type = report.ReportedEntityType;
             long entityId = report.ReportedEntityId;
 
-            // ApplyRemovalAsync has no User branch, and D7 forbids bulk-closing a user's reports ("neither
+            // ApplyRemovalAsync has no User branch, and an owner ruling forbids bulk-closing a user's reports ("neither
             // account-action path bulk-closes") — a User report is resolved with an account action. This
-            // is also the shape of D47(a)'s floor (removal unreachable for a target it cannot act on).
+            // is also the shape of the floor (removal unreachable for a target it cannot act on).
             if (type == ReportedEntityType.User)
                 throw new ModerationValidationException(
                     ["User reports are resolved with an account action, not a removal."]);
 
             // (2) The removal itself (tracked; committed by the save below). Only a hard delete reports a
-            // cover path: a soft removal is reversible, so it never touches the blob (D14).
+            // cover path: a soft removal is reversible, so it never touches the blob (owner ruling).
             int? contentAuthorId;
             string? coverPath = null;
             if (hardDelete)
@@ -261,7 +261,7 @@ public class ServerModerationWriteService(
             report.ActionTaken = removalReason;
             report.DateResolved = now;
 
-            // (4) Sibling closing (owner ruling D7). Keyed on the (type, id) PAIR — never the id alone
+            // (4) Sibling closing (owner ruling). Keyed on the (type, id) PAIR — never the id alone
             // (story 5 and comment 5 are different targets) and never the target's author. Rows are
             // locked first so the closing set is exactly the set notified below; a sibling claimed
             // UnderReview by another moderator closes too (a claim is triage bookkeeping, not a lock).
@@ -309,7 +309,7 @@ public class ServerModerationWriteService(
                 coverPath);
         });
 
-        // The hard-deleted story's cover blob (owner ruling D14): after the strategy returns, never
+        // The hard-deleted story's cover blob (owner ruling): after the strategy returns, never
         // inside the retried delegate, and in its own try ahead of the notifications, so an erasure
         // failure cannot skip a notification and a notification failure cannot skip the erasure. A
         // failure leaves an orphan the daily sweep collects.
@@ -328,14 +328,14 @@ public class ServerModerationWriteService(
         }
 
         // Each notification in its own best-effort try, so one failure cannot drop the rest. Never the
-        // acting moderator (the D4 guardrail's general rule): not as the reporter of a report they then
+        // acting moderator (the owner-ruled guardrail's general rule): not as the reporter of a report they then
         // resolved, nor as the author of content they removed themselves.
         if (outcome.ReporterUserId is int reporter && reporter != modId)
             await NotifyBestEffortAsync(() => notifications.NotifyReportResolvedAsync(reporter, reportId),
                 "ReportResolved", reportId);
 
-        // D7: "reporters always learn the outcome" (spec §5.21) — every distinct sibling reporter, each
-        // with their OWN report id, so D4's dedup never collapses two reporters' rows (and the unique
+        // Owner ruling: "reporters always learn the outcome" (spec §5.21) — every distinct sibling reporter, each
+        // with their OWN report id, so the owner-ruled dedup never collapses two reporters' rows (and the unique
         // index makes it exactly-once per reporter).
         foreach ((long siblingReportId, int siblingReporter) in outcome.SiblingReporters)
         {
@@ -355,7 +355,7 @@ public class ServerModerationWriteService(
         int modId = ActiveUser.RequireModerator();
         AccountStatusEnum newStatus = ToAccountStatus(action);
 
-        // No sibling closing (owner ruling D7): the account changes, the reported artifact does not, and
+        // No sibling closing (owner ruling): the account changes, the reported artifact does not, and
         // every other report still asks a live question.
         (int targetUserId, int? reporterUserId, bool standingBan) = await InResolveTransactionAsync(async () =>
         {
@@ -368,7 +368,7 @@ public class ServerModerationWriteService(
             User targetUser = await writeDb.Users.SingleOrDefaultAsync(u => u.Id == targetId)
                 ?? throw new ModerationValidationException([NoAccountToActOn]);
 
-            // A standing ban answers this report (derived — roadmap.md decision row 20, refined by the
+            // A standing ban answers this report (derived, refined by the
             // WU-ModerationIntegrity review fixes): the report resolves against the ban already in place,
             // with no status write, no stamp bump and no second 74. Refusing it, as the moderator-
             // initiated path does, would leave every other report about a banned account closable only
@@ -406,7 +406,7 @@ public class ServerModerationWriteService(
             await NotifyAccountActionAsync(targetUserId, action, modId);
 
         // Spec §5.21 "reporters always learn the outcome": the member who filed the report hears it was
-        // resolved with action taken (81, report id) — never the acting moderator (D4 guardrail).
+        // resolved with action taken (81, report id) — never the acting moderator (owner-ruled guardrail).
         if (reporterUserId is int reporter && reporter != modId)
             await NotifyBestEffortAsync(() => notifications.NotifyReportResolvedAsync(reporter, reportId),
                 "ReportResolved", reportId);
@@ -454,7 +454,7 @@ public class ServerModerationWriteService(
         await writeDb.SaveChangesAsync();
         await BumpSecurityStampIfEjectingAsync(targetUser, newStatus);
 
-        // Guardrail (owner ruling D4): this report is moderator-filed (ReporterUserId == modId), so it
+        // Guardrail (owner ruling): this report is moderator-filed (ReporterUserId == modId), so it
         // must NOT send ReportReceived (80) or ReportResolved (81). Those are null-sourced now, so
         // drop-self no longer protects this path — wiring them here would mail the moderator receipts
         // for their own action. Only the target's account notification (72/73/74) is sent.
@@ -481,10 +481,10 @@ public class ServerModerationWriteService(
         if (targetUser.AccountStatus == AccountStatusEnum.Active)
             throw new ModerationValidationException(["This account is already active."]);
 
-        // Service §2.1.3(b): the only writer of Active, and the only way out of Banned. The audit row is
+        // The only writer of Active, and the only way out of Banned. The audit row is
         // the moderator-initiated shape (layer2-services.md §"Account actions"), reason "Other" — the
         // administrative-row precedent — and opened and resolved together, so ActiveReportCount is
-        // untouched. No stamp bump (nothing to eject) and no notification (no type exists — tracker F14).
+        // untouched. No stamp bump (nothing to eject) and no notification (no type exists).
         DateTime now = DateTime.UtcNow;
         ApplyStatus(targetUser, AccountStatusEnum.Active, suspendedUntilUtc: null);
         writeDb.Reports.Add(new Report
@@ -505,7 +505,7 @@ public class ServerModerationWriteService(
         await writeDb.SaveChangesAsync();
     }
 
-    // ── Group rescue (owner ruling D13 edge (b), WU-UserDeletion 2026-10-13) ──────
+    // ── Group rescue (owner ruling, WU-UserDeletion 2026-10-13) ──────
 
     private const string GroupStillHasAdmin =
         "This group still has an admin. A moderator can only assign an admin to a group that has none.";
@@ -515,7 +515,7 @@ public class ServerModerationWriteService(
 
     public async Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes)
     {
-        // Exactly three guards (D13): moderator, admin-less group, target already a member. Anything
+        // Exactly three guards (owner ruling): moderator, admin-less group, target already a member. Anything
         // else — a self-target included — is allowed on purpose. The rest are input checks.
         int modId = ActiveUser.RequireModerator();
 
@@ -531,7 +531,7 @@ public class ServerModerationWriteService(
             throw new ModerationValidationException(["Those notes are too long."]);
 
         // Without this guard the method would override a functioning group's leadership — a far larger
-        // power than the rescue D13 grants. Member-to-member transfer of a living admin role stays absent.
+        // power than the owner-ruled rescue grants. Member-to-member transfer of a living admin role stays absent.
         if (await writeDb.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.Role == GroupRole.Admin))
             throw new ModerationValidationException([GroupStillHasAdmin]);
 
@@ -540,14 +540,14 @@ public class ServerModerationWriteService(
             ?? throw new ModerationValidationException([NotAGroupMember]);
 
         // A role change on an existing row, not a membership change: GroupsJoined does not move, and its
-        // recompute (rows, never roles) agrees (D24). Two moderators racing can leave two admins — benign
-        // under D23's posture, so no lock.
+        // recompute (rows, never roles) agrees (owner ruling). Two moderators racing can leave two admins — benign
+        // under the owner-ruled posture, so no lock.
         member.Role = GroupRole.Admin;
 
         // The Report row is the moderation ledger (§"Account actions" — the Group shape): moderator-filed
         // (ReporterUserId == ModeratorUserId), opened and resolved together, so no counter call (groups
         // have none). Reason "Other" with mandatory notes: no misconduct reason fits an administrative
-        // assignment. ReportedUserId is the founder snapshot (D8's Group arm) — NULL whenever the founder
+        // assignment. ReportedUserId is the founder snapshot (the owner-ruled Group arm) — NULL whenever the founder
         // deleted their account, which is the scenario this action exists for.
         DateTime now = DateTime.UtcNow;
         writeDb.Reports.Add(new Report
@@ -567,15 +567,15 @@ public class ServerModerationWriteService(
 
         await writeDb.SaveChangesAsync();
 
-        // "The promoted user is notified" (D13): null-sourced, so the moderator is never named (a default
-        // under D5's threat model, open as roadmap decision row 23). A moderator who assigned themselves
-        // gets nothing about their own act (the D4 guardrail's general rule).
+        // "The promoted user is notified" (owner ruling): null-sourced, so the moderator is never named (a default
+        // under the owner-ruled threat model). A moderator who assigned themselves
+        // gets nothing about their own act (the owner-ruled guardrail's general rule).
         if (targetUserId != modId)
             await NotifyBestEffortAsync(() => notifications.NotifyGroupAdminAssignedAsync(targetUserId, groupId),
                 "GroupAdminAssigned", groupId);
     }
 
-    // ── Submission approval (Feature 48) ─────────────────────────────────────────
+    // ── Submission approval ─────────────────────────────────────────
 
     private const string SubmissionAlreadyHandled = "This submission was already handled.";
 
@@ -587,7 +587,7 @@ public class ServerModerationWriteService(
     public async Task ApproveStoryAsync(int storyId)
     {
         // The moderator is not recorded on the story, and the outcome notification is null-sourced
-        // (D5); the id only keeps a moderator approving their own story from notifying themselves.
+        // (owner ruling); the id only keeps a moderator approving their own story from notifying themselves.
         int modId = ActiveUser.RequireModerator();
 
         var story = await writeDb.Stories
@@ -604,7 +604,7 @@ public class ServerModerationWriteService(
             .SingleOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Story {storyId} was not found.");
 
-        // D1 guards, all user-facing (400) rather than the InvalidOperationException → 401 they
+        // Owner-ruled guards, all user-facing (400) rather than the InvalidOperationException → 401 they
         // replaced. Order: already handled → taken down → unpublishable target → non-live author.
         if (story.StoryStatusId != StoryStatusEnum.PendingApproval)
             throw new ModerationValidationException([SubmissionAlreadyHandled]);
@@ -621,7 +621,7 @@ public class ServerModerationWriteService(
                 "(In Progress, Complete or Open Beta). Reject it so the author can fix it."
             ]);
 
-        // Live-author guard (D1 sub-edge, owner-stated). Null AuthorId = deleted (D13 hard delete
+        // Live-author guard (owner-stated). Null AuthorId = deleted (the owner-ruled hard delete
         // leaves the FK SetNull). A null-dated suspension counts as live-suspended — deliberately
         // stricter than CanalaveSignInManager (it fails closed). WU-ModerationIntegrity's transition
         // table made a null-dated suspension unwritable, so that arm only matters for an older row.
@@ -648,7 +648,7 @@ public class ServerModerationWriteService(
                             && !s.IsTakenDown)
                 .ExecuteUpdateAsync(u => u
                     .SetProperty(s => s.StoryStatusId, approvedStatus)
-                    // D2: first publication only — a previously published story keeps its date.
+                    // Owner ruling: first publication only — a previously published story keeps its date.
                     .SetProperty(s => s.PublishedDate, s => s.PublishedDate ?? now));
             if (affected == 0)
                 throw new ModerationValidationException([SubmissionAlreadyHandled]);
@@ -661,7 +661,7 @@ public class ServerModerationWriteService(
             await tx.CommitAsync();
         });
 
-        if (authorId != modId) // no receipt for the moderator's own act (D4 guardrail)
+        if (authorId != modId) // no receipt for the moderator's own act (owner-ruled guardrail)
             await NotifyBestEffortAsync(() => notifications.NotifyStoryApprovedAsync(authorId, storyId),
                 "StoryApproved", storyId);
     }
@@ -679,12 +679,12 @@ public class ServerModerationWriteService(
         if (story.StoryStatusId != StoryStatusEnum.PendingApproval)
             throw new ModerationValidationException([SubmissionAlreadyHandled]);
         // Rejecting a taken-down row would overwrite the takedown's own TakedownReason/TakedownDate
-        // and leave a Rejected story under the takedown — the overlap D1 rules out. The queue never
+        // and leave a Rejected story under the takedown — the overlap an owner ruling rules out. The queue never
         // lists such a row (GetPendingSubmissionsAsync keeps the IsTakenDown filter on).
         if (story.IsTakenDown)
             throw new ModerationValidationException([SubmissionTakenDown]);
 
-        // Rejected is reachable only from PendingApproval (D1) — enforced by the conditional update
+        // Rejected is reachable only from PendingApproval (owner ruling) — enforced by the conditional update
         // itself, so a race with an approve, a withdraw or a takedown can't reject a row it no longer
         // applies to. No live-author guard here: a moderator must always be able to clear the queue.
         DateTime now = DateTime.UtcNow;
@@ -698,12 +698,12 @@ public class ServerModerationWriteService(
         if (affected == 0)
             throw new ModerationValidationException([SubmissionAlreadyHandled]);
 
-        if (story.AuthorId is int author && author != modId) // never the acting moderator (D4 guardrail)
+        if (story.AuthorId is int author && author != modId) // never the acting moderator (owner-ruled guardrail)
             await NotifyBestEffortAsync(() => notifications.NotifyStoryRejectedAsync(author, storyId),
                 "StoryRejected", storyId);
     }
 
-    // ── Story-approval trust (WU-StoryLifecycle, D1) ──────────────────────────────
+    // ── Story-approval trust (WU-StoryLifecycle, owner ruling) ──────────────────────────────
 
     public async Task SetCanAutoApproveAsync(int targetUserId, bool canAutoApprove, short reasonId, string reason)
     {
@@ -794,11 +794,11 @@ public class ServerModerationWriteService(
     }
 
     /// <summary>
-    /// Service §2.1.2's guard: locks the report row (<c>FOR UPDATE</c>, inside the caller's transaction)
+    /// The guard: locks the report row (<c>FOR UPDATE</c>, inside the caller's transaction)
     /// and returns it tracked. Missing → <see cref="KeyNotFoundException"/> (404); not Open/UnderReview →
     /// <see cref="ModerationValidationException"/> (400). The lock serializes a second moderator, who
     /// blocks, then reads the committed status and is refused — so the counter moves only on the actual
-    /// transition, with no concurrency token (D30 is pending). Materialized with <c>ToListAsync</c>, never
+    /// transition, with no concurrency token. Materialized with <c>ToListAsync</c>, never
     /// composed further: EF would wrap the locking query as a subquery.
     /// </summary>
     private async Task<Report> LockResolvableReportAsync(long reportId)
@@ -832,11 +832,11 @@ public class ServerModerationWriteService(
     };
 
     /// <summary>
-    /// The account-status transition table (service §2.1.3; <c>layer2-services.md</c> §"Moderation
+    /// The account-status transition table (<c>layer2-services.md</c> §"Moderation
     /// Services"), checked before any mutation. A <em>live</em> suspension is <c>Suspended</c> with an end
-    /// date still in the future. Banned is left only via Reinstate (literal §2.1.3). Two refusals are
-    /// derived, not owner text (<c>roadmap.md</c> decision row 20): Warn on a live suspension (the same
-    /// silent lowering §2.1.3 names for a ban) and Ban on Banned (a duplicate type-74 row, since D4
+    /// date still in the future. Banned is left only via Reinstate. Two refusals are
+    /// derived, not owner text: Warn on a live suspension (the same
+    /// silent lowering named for a ban) and Ban on Banned (a duplicate type-74 row, since an owner ruling
     /// exempts 74 from dedup). The report-driven path never reaches the Ban-on-Banned arm: there, a
     /// standing ban answers the report instead (see <see cref="ApplyAccountActionAsync"/>).
     /// </summary>
@@ -898,7 +898,7 @@ public class ServerModerationWriteService(
     /// <summary>
     /// Writes the status. <c>SuspendedUntilUtc</c> is set only when the resulting status is
     /// <c>Suspended</c> and cleared otherwise, so "set only while Suspended" holds for every row a
-    /// moderator action writes (service §2.1.3(c)).
+    /// moderator action writes.
     /// </summary>
     private static void ApplyStatus(User target, AccountStatusEnum newStatus, DateTime? suspendedUntilUtc)
     {
@@ -927,7 +927,7 @@ public class ServerModerationWriteService(
     /// <summary>
     /// The post-commit half of both account-action entry points: the target's 72/73/74. A
     /// report-driven action can land on the acting moderator (a report against their own story); like
-    /// every band call site, they get no notification about their own act (the D4 guardrail's general
+    /// every band call site, they get no notification about their own act (the owner-ruled guardrail's general
     /// rule). The moderator-initiated path already refuses a self-target.
     /// </summary>
     private async Task NotifyAccountActionAsync(int targetUserId, ModeratorActionType action, int actingModeratorId)
@@ -955,7 +955,7 @@ public class ServerModerationWriteService(
     }
 
     /// <summary>
-    /// The account answerable for a reported artifact (owner ruling D8): <c>User</c> → that user if the
+    /// The account answerable for a reported artifact (owner ruling): <c>User</c> → that user if the
     /// row exists; <c>Message</c> → its sender; Story/Comment/BlogPost/Recommendation → the author; <c>Group</c>
     /// → its founder (<c>groups.creator_id</c>, since WU-UserDeletion). NULL =
     /// no row, or an anonymous/deleted author. Read on the unfiltered write context with projections (no
@@ -977,8 +977,8 @@ public class ServerModerationWriteService(
             .Where(b => b.BlogPostId == (int)id).Select(b => new { b.AuthorId }).SingleOrDefaultAsync())?.AuthorId,
         ReportedEntityType.Recommendation => (await writeDb.Recommendations
             .Where(r => r.RecommendationId == (int)id).Select(r => new { r.RecommenderId }).SingleOrDefaultAsync())?.RecommenderId,
-        // D8's seventh-type amendment: the founder, read directly — never a lookup of current admins,
-        // which would break the snapshot rule and return nothing in D13's admin-less scenario. NULL once
+        // The owner-ruled seventh-type amendment: the founder, read directly — never a lookup of current admins,
+        // which would break the snapshot rule and return nothing in the admin-less scenario. NULL once
         // the founder deleted their account: expected, the one designed NULL.
         ReportedEntityType.Group => (await writeDb.Groups
             .Where(g => g.GroupId == (int)id).Select(g => new { g.CreatorId }).SingleOrDefaultAsync())?.CreatorId,
@@ -1044,7 +1044,7 @@ public class ServerModerationWriteService(
     /// </list>
     /// Throws <see cref="KeyNotFoundException"/> either way so a hidden target and an absent one are
     /// indistinguishable. A <c>Message</c> is visible only to a participant of its conversation, so
-    /// a non-participant (or an anonymous reporter) is refused like an absent id (tracker B17).
+    /// a non-participant (or an anonymous reporter) is refused like an absent id.
     /// </summary>
     private async Task RequireReportableTargetAsync(ReportedEntityType type, long id)
     {
@@ -1096,7 +1096,7 @@ public class ServerModerationWriteService(
             ReportedEntityType.Recommendation =>
                 await readDb.Recommendations.AnyAsync(r => r.RecommendationId == (int)id),
             // Messages are participant-scoped: "visible" means the reporter is a participant of the
-            // message's conversation (tracker B17). Message ids are sequential longs, so without this
+            // message's conversation. Message ids are sequential longs, so without this
             // any signed-in user could put a stranger's private message in front of moderators. A
             // null reporter matches no participant row.
             ReportedEntityType.Message => await readDb.PrivateMessages.AnyAsync(m =>
@@ -1111,7 +1111,7 @@ public class ServerModerationWriteService(
     /// <summary>
     /// Atomically increments (positive delta) or decrements (negative delta) the
     /// <c>ActiveReportCount</c> column on the target entity — the single authority on mutating it.
-    /// The column is a cache of the target's open-report <c>COUNT(*)</c> (owner ruling D7). No-op for
+    /// The column is a cache of the target's open-report <c>COUNT(*)</c> (owner ruling). No-op for
     /// <c>Message</c> (PrivateMessage has no counter column). Uses ExecuteUpdateAsync (set-based, no
     /// load) on the unfiltered write context, so taken-down content gets its counter adjusted correctly.
     /// </summary>
@@ -1173,7 +1173,7 @@ public class ServerModerationWriteService(
         entity.TakedownDate = DateTime.UtcNow;
         entity.TakedownReason = reason;
 
-        // Owner ruling D3, removal trigger 5: a taken-down recommendation can't be shown as a reminder
+        // Owner ruling: a taken-down recommendation can't be shown as a reminder
         // or collect credit, so every reader's attribution naming it is staged for deletion — committed
         // by the caller's SaveChangesAsync with the takedown. A takedown reversal doesn't restore them.
         if (type == ReportedEntityType.Recommendation)
@@ -1186,9 +1186,9 @@ public class ServerModerationWriteService(
     /// Hard-deletes the target entity (illegal content path — CSAM, piracy). Returns the author's
     /// user id before deletion when possible (or <c>null</c>), and for a Story its cover path, read
     /// before the delete because the cascade removes the listing row that names it. The caller deletes
-    /// that blob after commit, outside the retry (owner ruling D14). The <c>reports</c> rows survive it
-    /// (they carry no FK to their target) and are closed by the caller (D7).
-    /// <para><b>TPT dependents go first (owner ruling D10).</b> A Story's chapter comments and a blog
+    /// that blob after commit, outside the retry (owner ruling). The <c>reports</c> rows survive it
+    /// (they carry no FK to their target) and are closed by the caller (owner ruling).
+    /// <para><b>TPT dependents go first (owner ruling).</b> A Story's chapter comments and a blog
     /// post's comments and polls are deleted through their base rows by <see cref="TptDelete"/> — no
     /// cascade from a content parent reaches a TPT base row, and the parent → child FKs are RESTRICT,
     /// so the save would otherwise fail. That SQL runs at once while the <c>Remove</c> waits for the
@@ -1208,7 +1208,7 @@ public class ServerModerationWriteService(
 
             if (type == ReportedEntityType.Story)
             {
-                // Captured before the delete (D14): the listing row that names the cover cascades away.
+                // Captured before the delete (owner ruling): the listing row that names the cover cascades away.
                 coverPath = await writeDb.StoryListings
                     .Where(l => l.StoryId == (int)id)
                     .Select(l => l.CoverArtRelativeUrl)

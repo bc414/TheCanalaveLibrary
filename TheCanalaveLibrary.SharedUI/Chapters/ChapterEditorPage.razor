@@ -116,7 +116,7 @@ else
                            OnRestore="RestoreDraftAsync" />
         </div>
 
-        @* ── Import from file (Feature 63, WU38d — modes 1/2). New chapter: the parsed draft
+        @* ── Import from file (WU38d — modes 1/2). New chapter: the parsed draft
              loads straight into the editor. Existing chapter: the author chooses replace-editor
              vs add-as-new-version (AddAlternateVersionAsync). Parse never commits anything. *@
         <div class="mb-4">
@@ -242,7 +242,7 @@ else
         // Load story rating for the form's floor/primary invariant UI (skipped when restored).
         if (StoryRating is null)
         {
-            // A taken-down story's edit read reaches its author (owner ruling D15: for the story
+            // A taken-down story's edit read reaches its author (owner ruling: for the story
             // editor's delete); its chapters stay closed to editing, as before (IsTakenDown echo).
             StoryEditDTO? story = await StoryReadService.GetStoryForEditAsync(StoryId);
             if (story is null || story.IsTakenDown)
@@ -448,7 +448,7 @@ else
         StateHasChanged();
     }
 
-    // ── File import (Feature 63, WU38d — modes 1/2) ───────────────────────────────
+    // ── File import (WU38d — modes 1/2) ───────────────────────────────
 
     private ImportedChapterDraft? _importedDraft;
 

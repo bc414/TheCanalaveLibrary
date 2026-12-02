@@ -21,7 +21,7 @@ namespace TheCanalaveLibrary.Server;
 ///
 /// <para><see cref="GetSettingsAsync"/> LEFT-JOINs settings onto types and resolves each field on its
 /// own: a missing row or a NULL column means "use that field's default" (sparse-override model,
-/// Feature 43; per field since owner ruling D19).</para>
+/// per field since an owner ruling).</para>
 /// </summary>
 public class ServerNotificationReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
@@ -81,7 +81,7 @@ public class ServerNotificationReadService(
 
         // ── First pass: materialize the page ──────────────────────────────────────
         // LEFT JOINs:
-        //   • UserNotificationSettings (sparse per field, D19) → effective Collapsed per type: the
+        //   • UserNotificationSettings (sparse per field, owner ruling) → effective Collapsed per type: the
         //     row's Collapsed when the row exists AND that column is non-NULL, else the type default.
         //   • Users on SourceUserId (int?) → SourceUserName; null when source deleted
         //     (SET NULL policy) or type has no actor field.
@@ -182,7 +182,7 @@ public class ServerNotificationReadService(
                 .ToArrayAsync();
         }
 
-        // LEFT JOIN UserNotificationSettings onto NotificationTypes, resolved per field (D19): a
+        // LEFT JOIN UserNotificationSettings onto NotificationTypes, resolved per field (owner ruling): a
         // missing row OR a NULL column → that field follows the type default (and its *IsDefault
         // flag is true); a non-NULL column is the user's override for that field alone.
         return await (

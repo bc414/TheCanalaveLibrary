@@ -3,7 +3,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// The single source of tag-hierarchy roll-up semantics. Any consumer that needs "this tag plus
 /// its children" — story filtering today, a discovery mart or an Explore axis tomorrow — asks
-/// here rather than reimplementing the rule (hidden-deferrals-tracker B12 complaint 2, the drift
+/// here rather than reimplementing the rule (the drift
 /// that let the two halves of the tag model diverge in the first place).
 ///
 /// <para><b>Contract:</b> the returned map is a cached process-local snapshot. It is refreshed on

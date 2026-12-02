@@ -8,8 +8,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// <see cref="GroupAdminRescuePanel"/> — a moderator's remedy for an admin-less group (owner ruling D13
-/// edge (b), WU-UserDeletion 2026-10-13). The panel lists the group's members, needs a member and notes
+/// <see cref="GroupAdminRescuePanel"/> — a moderator's remedy for an admin-less group (owner ruling,
+/// WU-UserDeletion 2026-10-13). The panel lists the group's members, needs a member and notes
 /// before it submits, calls <see cref="IModerationWriteService.AssignGroupAdminAsync"/> with exactly
 /// what was picked, and raises <c>OnAssigned</c> so the page reloads. A refusal ("moved under the
 /// panel") goes to the host through <c>OnStale</c> when one is wired (the host reloads the group;

@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Story Arcs service contract (Feature 8, WU45). Arcs are author-defined
+/// Read side of the Story Arcs service contract (WU45). Arcs are author-defined
 /// contiguous chapter-number ranges; gaps between arcs are legal (those chapters belong to no arc).
 /// </summary>
 public interface IStoryArcReadService

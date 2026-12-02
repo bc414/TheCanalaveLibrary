@@ -27,7 +27,7 @@ public record ChapterReadingDto(
     string? VersionName,
     /// <summary>This version's provenance (<c>ChapterContent.PublishDate</c>): when it became publicly
     /// readable; null while the chapter has never been published (an author's own draft). Not the
-    /// chapter's publish anchor — that is <c>Chapter.FirstPublishedDate</c> (D2).</summary>
+    /// chapter's publish anchor — that is <c>Chapter.FirstPublishedDate</c> (owner ruling).</summary>
     DateTime? PublishDate,
     int? PreviousChapterNumber,
     int? NextChapterNumber,
@@ -45,14 +45,14 @@ public record ChapterReadingDto(
     /// <summary>
     /// The viewer's <c>UserStoryInteraction.IsCompleted</c> for this story (false for anonymous
     /// viewers or no row). Feeds <c>CommentSection.UserHasCompletedStory</c> — the F26
-    /// spoiler-reveal completion gate (A3, 2026-07-24; layer2-services.md
+    /// spoiler-reveal completion gate (2026-07-24; layer2-services.md
     /// §"<c>IsCompleted</c> auto-producer").
     /// </summary>
     bool ViewerHasCompletedStory = false,
     /// <summary>
     /// <c>Story.StoryStatusId == StoryStatusEnum.Completed</c>. Gates the reading page's
     /// <c>MarkCompletedAsync</c> trigger — the auto-producer only fires on Completed stories,
-    /// never ongoing ones (A3, 2026-07-24).
+    /// never ongoing ones (2026-07-24).
     /// </summary>
     bool StoryIsComplete = false
 );

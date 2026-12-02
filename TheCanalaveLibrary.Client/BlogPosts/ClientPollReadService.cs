@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Client;
 
 /// <summary>
 /// WASM-side <see cref="IPollReadService"/>: HttpClient wrapper over
-/// Server/BlogPosts/PollEndpoints.cs (Feature 37). Same DTOs, same method contracts — only the
+/// Server/BlogPosts/PollEndpoints.cs. Same DTOs, same method contracts — only the
 /// transport differs (the Layer-5 body-swap). The viewer-relative projection (results visibility,
 /// voter-name blanking) is computed server-side either way; the client never re-derives it.
 /// </summary>

@@ -15,7 +15,7 @@ public sealed record StoryExportModel(
     string AuthorName,
     Rating Rating,
     string? LongDescriptionHtml,
-    /// <summary>First publication on this site; null = never published (D2) — only the author can
+    /// <summary>First publication on this site; null = never published (owner ruling) — only the author can
     /// export such a story.</summary>
     DateTime? PublishDate,
     DateTime LastUpdatedDate,

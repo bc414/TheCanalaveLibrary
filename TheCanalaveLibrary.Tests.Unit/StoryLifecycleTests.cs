@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// <see cref="StoryLifecycle"/> — the author transition table (owner ruling D1, WU-StoryLifecycle;
+/// <see cref="StoryLifecycle"/> — the author transition table (owner ruling, WU-StoryLifecycle;
 /// rule of record <c>layer2-services.md</c> §"Story Lifecycle"). Exhaustive over every
 /// current × target × trusted combination (plus an undefined target), checked against a literal
 /// table of the legal moves written out independently below, then the routing/no-op/message cases

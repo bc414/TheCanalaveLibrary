@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Core;
 /// How a <see cref="SpotlightSlot"/> entitlement was granted (magic enum — tiny, stable,
 /// app-coupled; stored as <c>smallint</c> via <c>HasConversion&lt;short&gt;()</c>).
 /// <para><see cref="Donation"/> is the reserved seam for the deferred donation/payment pipeline
-/// (see <c>audit/Spotlight.md</c> "Deferred") — no grant path produces it yet;
+/// (owner ruling) — no grant path produces it yet;
 /// <c>ServerSpotlightSlotAllocator</c> throws for it until that pipeline lands.</para>
 /// </summary>
 public enum SpotlightSlotSource : short
@@ -28,7 +28,7 @@ public enum SpotlightSlotStatus : short
 
     /// <summary>Consumed by a <see cref="CommunitySpotlight"/> placement. Terminal, except that an
     /// author's deletion of the story before the booked block starts returns the slot to
-    /// <see cref="Available"/> (owner ruling D15, <c>SpotlightPlacementRelease</c>).</summary>
+    /// <see cref="Available"/> (owner ruling, <c>SpotlightPlacementRelease</c>).</summary>
     Redeemed = 1,
 
     /// <summary>Withdrawn by a moderator before redemption (terminal).</summary>

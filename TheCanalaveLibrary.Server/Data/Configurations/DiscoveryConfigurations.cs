@@ -91,7 +91,7 @@ public sealed class UserStoryInteractionFilterSettingConfiguration : IEntityType
     public void Configure(EntityTypeBuilder<UserStoryInteractionFilterSetting> builder)
     {
         // A user has one setting per filter/mode: the natural composite key, matching
-        // DefaultUserStoryInteractionFilterSettingConfiguration (schema audit §2.7; the surrogate id it
+        // DefaultUserStoryInteractionFilterSettingConfiguration (the surrogate id it
         // replaced had no reader). user_id leads, so the per-user reads still use the key's prefix.
         builder.HasKey(e => new { e.UserId, e.SearchModeKey, e.UserStoryInteractionFilterKey });
     }

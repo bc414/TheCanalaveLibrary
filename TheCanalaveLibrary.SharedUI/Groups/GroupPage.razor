@@ -21,7 +21,7 @@
    judgment as StoryPage's _usiState (deterministic per viewer, re-fetch is flicker-free).
    WU32.
 
-   Story↔folder membership (WU-GroupsL5b, 2026-07-24 — closes hidden-deferrals B6): the folder
+   Story↔folder membership (WU-GroupsL5b, 2026-07-24): the folder
    tree now renders each folder's actual stories (title + link) for EVERY viewer — visibility was
    never gated, only the group/folder write actions are (settled WU32: RequireAdminAsync). Admins
    additionally get a per-story "move to folder" control (StoryDeck's CardOverlay slot — see
@@ -123,7 +123,7 @@ else
                 <p class="text-sm text-(--color-text) leading-relaxed max-w-2xl">@Group.Description</p>
             }
 
-            @* Owner ruling D13 edge (b): an admin-less group waits for a site moderator. Affordance only —
+            @* Owner ruling: an admin-less group waits for a site moderator. Affordance only —
                AssignGroupAdminAsync's guards are the control. A refusal reloads the group and keeps its
                message here, where the panel was: the reload may hide the panel (error-handling.md). *@
             @if (_viewerIsModerator && _rescueRefusal is not null)
@@ -137,10 +137,10 @@ else
         </div>
 
         @* One ReportDialog host per page, at page level so the stories and the blog section both reach it
-           (tracker B17; the WU34 one-host rule). *@
+           (the WU34 one-host rule). *@
         <ReportDialog @ref="_reportDialog" />
 
-        @* The sole admin's Leave confirms first (D13's recommended rider: warn rather than cure). *@
+        @* The sole admin's Leave confirms first (the owner ruling's recommended rider: warn rather than cure). *@
         <ConfirmDialog @bind-IsOpen="_confirmLastAdminLeaveOpen" Title="Leave as the only admin?" IsDestructive="true"
                        ConfirmText="Leave group" CancelText="Stay" OnConfirm="HandleLeaveAsync">
             <p class="text-(--color-text)">
@@ -225,8 +225,8 @@ else
                         <div class="flex flex-col gap-3">
                             @foreach (BlogPostListingDto post in BlogPosts)
                             {
-                                @* Report (tracker B17): signed-in viewers only; IsOwner hides it on
-                                   the viewer's own post. No EditHref: group-post edits are B25. *@
+                                @* Report: signed-in viewers only; IsOwner hides it on
+                                   the viewer's own post. No EditHref. *@
                                 <BlogPostCard Post="post"
                                               IsOwner="@(_currentUserId is not null && post.AuthorId == _currentUserId)"
                                               OnReport="@(_currentUserId is not null
@@ -308,7 +308,7 @@ else
     private int? _currentUserId;
 
     // Resolved from the AuthState cascade at runtime, never persisted (render mode rule): shows the
-    // admin-less rescue panel (D13 edge (b)) to site moderators.
+    // admin-less rescue panel (owner ruling) to site moderators.
     private bool _viewerIsModerator;
 
     // The rescue panel's last refusal ("moved under the panel"), shown after the reload it triggered.
@@ -324,7 +324,7 @@ else
     private string? _folderError;
     private bool _folderErrorIsSessionExpired;
 
-    // The sole admin's Leave confirm (D13's warn-on-last-admin-leave rider).
+    // The sole admin's Leave confirm (the owner ruling's warn-on-last-admin-leave rider).
     private bool _confirmLastAdminLeaveOpen;
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _interactionStates =
         new Dictionary<int, UserStoryInteractionStateDto>();
@@ -362,8 +362,8 @@ else
     private bool _confirmRemoveOpen;
 
     // Open Graph/Twitter meta (WU-Seo). No cover field on GroupDetailDto — falls back to the
-    // site-default raster (SeoDefaults.OgFallbackImagePath; audit/Seo.md, resolved — was an SVG
-    // re-use, tracker item E4).
+    // site-default raster (SeoDefaults.OgFallbackImagePath; was an SVG
+    // re-use).
     private string? OgDescription => Group is null ? null : SocialDescriptionHelper.Clean(Group.Description);
     private string OgImageUrl => PublicUrlProvider.AbsoluteImageUrl(null, SeoDefaults.OgFallbackImagePath);
     private string OgUrl => PublicUrlProvider.AbsolutePageUrl($"/group/{GroupId}");
@@ -526,8 +526,8 @@ else
     }
 
     /// <summary>
-    /// Leave, warned first when the viewer is the group's only admin (owner ruling D13's rider: the
-    /// group would wait admin-less for a moderator). <c>LeaveAsync</c> itself is unchanged — D13 rejects
+    /// Leave, warned first when the viewer is the group's only admin (the owner ruling's rider: the
+    /// group would wait admin-less for a moderator). <c>LeaveAsync</c> itself is unchanged — the owner ruling rejects
     /// auto-promotion and self-claim, so the warning is the whole remedy on this side.
     /// </summary>
     private async Task HandleLeaveClickedAsync()

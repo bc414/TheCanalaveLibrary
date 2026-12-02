@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates TagEndpoints' status codes back into the service contract's typed exceptions so
-/// components behave identically on either side of the interface — the shared MA-008 shape
+/// components behave identically on either side of the interface — the shared shape
 /// (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
 /// TagValidationException (TagDirectoryDesktop shows its message inline).
 /// </para>
@@ -39,7 +39,7 @@ public sealed class ClientTagWriteService(HttpClient http) : ClientTagReadServic
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of TagEndpoints') — the
-    /// shared MA-008 shape.</summary>
+    /// shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new TagValidationException(string.Join(" ", errs)));
 }

@@ -68,7 +68,7 @@ public sealed class TempBlobStore : IDisposable
 
 /// <summary>
 /// Wraps a real store but throws on <see cref="DeleteAsync"/> — the "storage is down" fault the inline
-/// delete sites must survive (owner ruling D14: best-effort, Warning, the sweep collects the orphan).
+/// delete sites must survive (owner ruling: best-effort, Warning, the sweep collects the orphan).
 /// Saves and enumeration go through to the inner store.
 /// </summary>
 public sealed class ThrowingDeleteImageStorageService(IImageStorageService inner) : IImageStorageService

@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Which producer an <see cref="OutboundEmailWork"/> item came from, and so which
-/// <see cref="IOutboundEmailComposer"/> turns its id into mail (owner ruling D18,
+/// <see cref="IOutboundEmailComposer"/> turns its id into mail (owner ruling,
 /// WU-PrivateMessageEmail 2026-10-13). The pipeline itself knows nothing about either domain: a new
 /// kind is a new member here plus a composer registration, never a change to the buffer or flusher.
 /// </summary>

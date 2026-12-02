@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for WU38a's account-status login enforcement (folded in from the
-/// previously-deferred follow-up noted in <c>workplan.md</c> after WU39 — see
+/// previously-deferred follow-up after WU39 — see
 /// <c>canalave-conventions/security.md</c> "Account-Status Enforcement").
 ///
 /// <para><b>What's tested:</b>

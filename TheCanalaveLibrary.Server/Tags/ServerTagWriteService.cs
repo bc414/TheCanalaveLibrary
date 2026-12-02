@@ -39,8 +39,8 @@ public class ServerTagWriteService(
         writeDb.Tags.Add(tag);
         await writeDb.SaveChangesAsync();
         // Broad invalidation — ANY tag write, not just ParentTagId changes. Tag writes are rare
-        // moderator actions, so the narrow trigger's only reward is a subtle way to be wrong
-        // (hidden-deferrals-tracker B12's own framing). After commit, never before: pre-commit
+        // moderator actions, so the narrow trigger's only reward is a subtle way to be wrong.
+        // After commit, never before: pre-commit
         // invalidation lets a concurrent reader re-cache the old rows.
         tagHierarchyCache.Invalidate();
 

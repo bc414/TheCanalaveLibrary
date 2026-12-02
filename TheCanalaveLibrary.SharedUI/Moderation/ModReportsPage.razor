@@ -6,7 +6,7 @@
 @inject ILogger<ModReportsPage> Logger
 @inject IModerationWriteService ModerationService
 
-@* Moderator report queue (WU34 Feature 47). Desktop-only.
+@* Moderator report queue (WU34). Desktop-only.
    Displays open/under-review reports ordered by TargetActiveReportCount descending.
    Each row shows the target entity label + link, the reporter, reason, and action buttons.
    Resolved reports are toggled via the "Show resolved" checkbox.
@@ -146,7 +146,7 @@
                     No action
                 </button>
                 @* A User-typed report is resolved with an account action, never a removal: the service
-                   refuses it (owner ruling D7 — no bulk-closing a user's reports — and D47(a)'s floor:
+                   refuses it (owner ruling — no bulk-closing a user's reports — and the floor:
                    removal must be unreachable for a target it cannot act on), so the control is hidden. *@
                 @if (_activeReport.EntityType != ReportedEntityType.User)
                 {

@@ -9,8 +9,6 @@ namespace TheCanalaveLibrary.SharedUI;
 /// Following automatically). AccentColor values are var(--color-tab-*) token references since
 /// the Phase A lock (2026-07-10); color VALUES live in app.css @theme. Labels and slugs are
 /// tab-specific (plural forms for Favorites/Private Favorites).
-///
-/// IconPath values must not change without updating audit/UserStoryInteractions.md Feature 17 first.
 /// </summary>
 public static class BookshelfTabVisuals
 {

@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="IUserSettingsService"/> (Features 20 + 3, self-referential
+/// Layer-5 API surface for <see cref="IUserSettingsService"/> (self-referential
 /// read+write — spec's sanctioned CQRS-lite exception, see the interface's own doc comment and
 /// <c>layer2-services.md</c> §"Self-Referential Editing Exception"). One endpoints class for the
 /// whole interface — there is no read/write split to mirror. Every method resolves the current user
@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Server;
 /// the shared helper.
 /// </para>
 /// <para>
-/// <b>Status-code seam resolved (MA-611, 2026-07-18).</b> <c>UpdateAuthorSettingsAsync</c>'s
+/// <b>Status-code seam resolved (2026-07-18).</b> <c>UpdateAuthorSettingsAsync</c>'s
 /// pinned-story ownership/visibility guard is a genuine business-rule rejection, not an auth failure —
 /// it now throws <see cref="UserSettingsValidationException"/> (a <c>CanalaveValidationException</c>)
 /// → <b>400</b> via <see cref="EndpointHelpers.ExecuteAsync"/>, the accurate status. Only the

@@ -9,12 +9,12 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        // WU-SiteDailyStat (Feature 62): CreatedUtc sources new_users/total_users; LastActiveUtc
+        // WU-SiteDailyStat: CreatedUtc sources new_users/total_users; LastActiveUtc
         // is signal-buffered (never a tracked write from request code — see UserActivityBuffer).
         builder.Property(u => u.CreatedUtc).HasDefaultValueSql("CURRENT_TIMESTAMP");
         builder.HasIndex(u => u.CreatedUtc).HasDatabaseName("ix_users_created_utc");
 
-        // Story-approval trust (WU-StoryLifecycle, D1). DB defaults are REQUIRED, not cosmetic:
+        // Story-approval trust (WU-StoryLifecycle, owner ruling). DB defaults are REQUIRED, not cosmetic:
         // SeedTool COPYs AspNetUsers with an explicit column list that omits both columns. The
         // sentinel must be TRUE for CanAutoApprove: EF omits a value equal to the sentinel and lets the
         // DB default fill it, so a false sentinel would turn an explicit false into true. EF Core 10
@@ -24,14 +24,14 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.ApprovedStorySubmissions).HasDefaultValue(0);
         builder.Property(u => u.CanAutoApprove).HasDefaultValue(true).HasSentinel(true);
 
-        // New-message email preference (owner ruling D18, WU-PrivateMessageEmail): the same bool-true
+        // New-message email preference (owner ruling, WU-PrivateMessageEmail): the same bool-true
         // shape. The DB default also backfills existing users on when the column is added, and covers
         // SeedTool's COPY, which omits the column like the two above.
         builder.Property(u => u.EmailOnNewMessage).HasDefaultValue(true).HasSentinel(true);
 
-        // A suspension end date exists only while Suspended (schema audit §2.6; service audit
-        // §2.1.3(c), kept by ServerModerationWriteService.ApplyStatus). One direction only: whether
-        // Suspended requires a date is §2.1.3(a)'s call, not the schema's.
+        // A suspension end date exists only while Suspended (kept by
+        // ServerModerationWriteService.ApplyStatus). One direction only: whether
+        // Suspended requires a date is the service's call, not the schema's.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_users_suspension",
             $"account_status = {(short)AccountStatusEnum.Suspended} OR suspended_until_utc IS NULL"));
@@ -120,7 +120,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasForeignKey(b => b.AuthorId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Polls are content (owner ruling D11): an embedded poll survives its owner anonymized, with
+        // Polls are content (owner ruling): an embedded poll survives its owner anonymized, with
         // its options and other users' votes. Was a convention-only CASCADE that took them all.
         builder.HasMany<BasePoll>()
             .WithOne(p => p.Owner)
@@ -172,7 +172,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasForeignKey(r => r.ModeratorUserId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Pinned Story (Feature 33 / WU40): the user's single self-chosen calling-card story.
+        // Pinned Story (WU40): the user's single self-chosen calling-card story.
         // SetNull — deleting the story silently unpins it. No inverse nav on Story (the
         // Story→User authorship relationship is already mapped via u.Stories/AuthorId above).
         builder.HasOne(u => u.PinnedStory)
@@ -211,11 +211,11 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // UserNameIndex/EmailIndex (same property set) — flipping EmailIndex from Identity's
         // default non-unique to UNIQUE. That is deliberate site policy (one account per email),
         // and Program.cs sets options.User.RequireUniqueEmail = true so UserManager validates it
-        // BEFORE the DB constraint throws (MA-103, ratified 2026-07-18).
+        // BEFORE the DB constraint throws (ratified 2026-07-18).
         builder.HasIndex(e => e.NormalizedUserName).IsUnique();
         builder.HasIndex(e => e.NormalizedEmail).IsUnique();
 
-        // Feature 53 / WU39: filtered — most users never generate a code (lazy, on first use).
+        // WU39: filtered — most users never generate a code (lazy, on first use).
         builder.HasIndex(e => e.VerificationCode).IsUnique()
             .HasFilter("\"verification_code\" IS NOT NULL");
 

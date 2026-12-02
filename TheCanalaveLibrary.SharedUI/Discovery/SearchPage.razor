@@ -30,7 +30,7 @@
    plain assignment to the same properties. Per-viewer interaction states (_states) stay ephemeral
    and are reloaded on hydration.
 
-   Two routes (decision row 13):
+   Two routes (owner ruling):
    - /discover — the ordinary search surface. Carries NO filter state in the URL, ever. Filters
      instead survive navigation device-locally via DiscoveryFilterStore (localStorage, ids only).
    - /discover/selection/{SelectionId:int}/{*Slug} — a public SavedTagSelection's permalink,
@@ -44,8 +44,8 @@
 
 @* PageTitle + h1 added by the WU-A11y browser pass (2026-07-31) — axe flagged both
    document-title and page-has-heading-one missing here. sr-only, not a visible header row: this
-   page has no existing header band, and adding one is a visual-design decision (Phase-3 L4 sweep
-   territory), not a structural fix. A screen-reader-only h1 satisfies the same landmark/heading
+   page has no existing header band, and adding one is a visual-design decision, not a
+   structural fix. A screen-reader-only h1 satisfies the same landmark/heading
    need without it. *@
 <PageTitle>Discover</PageTitle>
 <h1 class="sr-only">Discover</h1>
@@ -147,7 +147,7 @@ else if (_selectionUnavailable)
     /// </summary>
     [Parameter] public string? Slug { get; set; }
 
-    // Reader-setting default (WU-DiscoveryOverrideUI, closes tracker item B7's "stubbed to a
+    // Reader-setting default (WU-DiscoveryOverrideUI, closes the "stubbed to a
     // constant 20" clause). Resolved from ReaderSettingsDto.DefaultPaginationSize in
     // OnInitializedAsync for authenticated viewers; anonymous viewers keep this default.
     private int _randomBatchSize = 20;
@@ -230,7 +230,7 @@ else if (_selectionUnavailable)
         // random-mode batch size and the sorted page size; DefaultSearchSort seeds the initial sort.
         // Anonymous viewers keep the hardcoded fallbacks (20, Sort=Random from _filter's field
         // initializer). A later device-local restore (OnAfterRenderAsync) still wins over the sort —
-        // it runs after this and only applies when it narrows differently (decision row 13) — but
+        // it runs after this and only applies when it narrows differently (owner ruling) — but
         // never over the sizes: the snapshot stores ids only.
         //
         // Best-effort (layer3.5-structure.md, the page-size seed): a failed read keeps the anonymous
@@ -250,7 +250,7 @@ else if (_selectionUnavailable)
         }
         if (reader is not null)
         {
-            // The same setting sizes a sorted page (tracker B16): it rides _filter.PageSize into the
+            // The same setting sizes a sorted page: it rides _filter.PageSize into the
             // first sorted load and, through the panel's InitialFilter echo, every Apply after it.
             if (reader.DefaultPaginationSize > 0)
             {
@@ -294,7 +294,7 @@ else if (_selectionUnavailable)
         }
     }
 
-    // ── Permalink seeding (decision row 13) ────────────────────────────────────────────────────────
+    // ── Permalink seeding (owner ruling) ───────────────────────────────────────────────────────────
 
     private async Task SeedFromSelectionAsync(int selectionId)
     {
@@ -319,13 +319,13 @@ else if (_selectionUnavailable)
         _excludedTagChips = _selection.ExcludedTags;
     }
 
-    // ── Device-local filter restore (decision row 13) ──────────────────────────────────────────────
+    // ── Device-local filter restore (owner ruling) ─────────────────────────────────────────────────
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // Waits for interactivity: localStorage needs JS, which is unavailable during prerender.
         // The restored filter therefore arrives as a LATE seed — which is exactly what the panel's
-        // MA-402 re-seed-until-first-interaction guard exists to absorb.
+        // re-seed-until-first-interaction guard exists to absorb.
         if (!firstRender || _restoreAttempted) return;
         _restoreAttempted = true;
 

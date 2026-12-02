@@ -8,8 +8,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="NotificationSettingsPage"/> (F43) — the page's first bUnit coverage,
-/// added with its "Private messages" section (owner ruling D18, WU-PrivateMessageEmail 2026-10-13: the
+/// Render tests for <see cref="NotificationSettingsPage"/> — the page's first bUnit coverage,
+/// added with its "Private messages" section (owner ruling, WU-PrivateMessageEmail 2026-10-13: the
 /// page is the one home of every optional email, each section read from its owning domain's service).
 /// Pins that the section renders an Email toggle and no Collapsed toggle, reflects and writes
 /// Messaging's value (never a notification setting), rolls back and explains a refused write, and

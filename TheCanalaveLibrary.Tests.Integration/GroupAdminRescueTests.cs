@@ -8,19 +8,19 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// <see cref="IModerationWriteService.AssignGroupAdminAsync"/> — the moderator's remedy for an admin-less
-/// group (owner ruling D13 edge (b), WU-UserDeletion 2026-10-13).
+/// group (owner ruling, WU-UserDeletion 2026-10-13).
 ///
 /// <para><b>What's tested:</b> both routes to an admin-less group (the founder deletes their account;
 /// the last admin leaves); the happy path (the member becomes Admin; one opened-and-resolved
 /// <c>Report</c> row with the Group target, reason "Other", the notes, reporter == moderator, and the
 /// founder snapshot as <c>ReportedUserId</c> — NULL on the deletion route; type 62 to the promoted user,
-/// null-sourced and anchored on the group; <c>GroupsJoined</c> unmoved — D24; <c>AdminCount</c> 0 → 1);
+/// null-sourced and anchored on the group; <c>GroupsJoined</c> unmoved (owner ruling); <c>AdminCount</c> 0 → 1);
 /// the type-62 row read back through <see cref="INotificationReadService"/> with the group's name and
 /// link, an M-audience group included (the enricher's Group kind);
 /// exactly three guards (a group that still has an admin, a non-member target, a non-moderator or
 /// anonymous caller) and the input checks (blank and over-long notes, an unknown group), each writing
 /// nothing; no fourth guard (a moderator may assign themselves, and is not notified of their own act);
-/// <c>Group</c> stays out of report submission (D47's floor); the queue's "Show resolved" and the
+/// <c>Group</c> stays out of report submission; the queue's "Show resolved" and the
 /// founder's history label the ledger row with the group's name.</para>
 ///
 /// <para><b>Seeding (testing.md "FK parents"):</b> users via <c>SeedUserAsync</c>; the group through
@@ -84,7 +84,7 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
         report.ReportStatusId.Should().Be(ReportStatusEnum.ResolvedActionTaken);
         report.DateResolved.Should().Be(report.DateReported, "opened and resolved together");
         report.ReportedUserId.Should().BeNull(
-            "the founder snapshot (D8's Group arm) — NULL once the founder deleted their account, by design");
+            "the founder snapshot (the owner ruling's Group arm) — NULL once the founder deleted their account, by design");
 
         var notification = await db.Notifications
             .Where(n => n.NotificationTypeId == NotificationTypeEnum.GroupAdminAssigned)
@@ -92,11 +92,11 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
             .SingleAsync();
         notification.RecipientUserId.Should().Be(_memberId);
         notification.SourceUserId.Should().BeNull(
-            "the moderator is never named (a default under D5's threat model; roadmap decision row 23)");
+            "the moderator is never named (a default under the de-identification ruling's threat model)");
         notification.RelatedEntityId.Should().Be(groupId);
 
         (await GroupsJoinedAsync(_memberId)).Should().Be(groupsJoinedBefore,
-            "a role change on an existing row is not a membership change (D24)");
+            "a role change on an existing row is not a membership change");
         (await GetDetailAsync(groupId)).AdminCount.Should().Be(1);
     }
 
@@ -112,13 +112,13 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await db.Reports.Where(r => r.ReportedEntityType == ReportedEntityType.Group && r.ReportedEntityId == groupId)
                 .Select(r => r.ReportedUserId).SingleAsync())
-            .Should().Be(_creatorId, "the founder is a snapshot, not the current admins (D8's seventh-type amendment)");
+            .Should().Be(_creatorId, "the founder is a snapshot, not the current admins");
     }
 
     [Fact]
     public async Task TheNotification_ReadsBackWithTheGroupsNameAndLink_EvenForAnMAudienceGroup()
     {
-        // D13: the promoted user "must be able to find out". Without NotificationEnricher's 62 → Group arm the
+        // Owner ruling: the promoted user "must be able to find out". Without NotificationEnricher's 62 → Group arm the
         // row reaches the bell, the inbox and the email with no title and no link (WU-UserDeletion review fixes).
         int groupId = await CreateGroupWithMemberAsync();
         await LeaveAsync(groupId, _creatorId);
@@ -248,12 +248,12 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
         using IServiceScope check = Factory.Services.CreateScope();
         ApplicationDbContext db = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await db.GroupMembers.Where(m => m.GroupId == groupId && m.UserId == _modId).Select(m => m.Role).SingleAsync())
-            .Should().Be(GroupRole.Admin, "D13 lists exactly three guards; a self-target is not one");
+            .Should().Be(GroupRole.Admin, "the user-deletion ruling lists exactly three guards; a self-target is not one");
         (await db.Notifications.AnyAsync(n => n.NotificationTypeId == NotificationTypeEnum.GroupAdminAssigned))
             .Should().BeFalse("the acting moderator is never a recipient of a notification about their own act");
     }
 
-    // ── Group stays ledger-only (D47's floor) ────────────────────────────────────
+    // ── Group stays ledger-only ──────────────────────────────────────────────────
 
     [Fact]
     public async Task SubmitReport_AgainstAGroup_IsRefused_GroupIsLedgerOnly()
@@ -265,7 +265,7 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
         Func<Task> act = () => scope.ServiceProvider.GetRequiredService<IReportSubmissionService>()
             .SubmitReportAsync(new SubmitReportRequest(ReportedEntityType.Group, groupId, 1, "inappropriate name"));
 
-        // Amendment: ModerationIntegrity B1 made the allow-set refusal a ModerationValidationException (400).
+        // Amendment: ModerationIntegrity made the allow-set refusal a ModerationValidationException (400).
         await act.Should().ThrowAsync<ModerationValidationException>().WithMessage("*cannot be reported*");
     }
 
@@ -286,7 +286,7 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
         row.EntityId.Should().Be(groupId);
         row.TargetLabel.Should().Be($"Group: {groupName}", "without the Group arm the queue would drop the row");
         row.TargetUrl.Should().Be($"/group/{groupId}");
-        row.Status.Should().Be(ReportStatusEnum.ResolvedActionTaken, "born resolved — D47(a)'s floor: no action offered");
+        row.Status.Should().Be(ReportStatusEnum.ResolvedActionTaken, "born resolved — no action offered");
 
         (await reads.GetReportQueueAsync(includeResolved: false))
             .Should().NotContain(r => r.EntityType == ReportedEntityType.Group);

@@ -1,8 +1,8 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of Feature 53's WU39 verification workflow (settled 2026-07-24,
-/// audit/Moderation.md F53). Colocated in the Stories cluster — not Moderation — per the
+/// Read side of the WU39 verification workflow (settled 2026-07-24).
+/// Colocated in the Stories cluster — not Moderation — per the
 /// <c>ISpotlightSlotAllocator</c> precedent (a mod-gated feature service lives with its feature,
 /// not folded into <see cref="IModerationReadService"/>); only the mod review tab UI lives in
 /// Moderation. CQRS-lite: write inherits read.

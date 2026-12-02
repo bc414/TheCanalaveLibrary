@@ -3,8 +3,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// In-memory fakes for the services injected by <see cref="RelatedStoriesSection"/> (Feature 61,
-/// WU-RelatedStories). Used exclusively by <see cref="RelatedStoriesSectionTests"/>.
+/// In-memory fakes for the services injected by <see cref="RelatedStoriesSection"/>
+/// (WU-RelatedStories). Used exclusively by <see cref="RelatedStoriesSectionTests"/>.
 /// </summary>
 
 internal sealed class FakeCoOccurrenceReadService : ICoOccurrenceReadService

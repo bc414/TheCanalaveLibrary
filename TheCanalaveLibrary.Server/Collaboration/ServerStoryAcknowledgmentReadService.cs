@@ -24,8 +24,8 @@ public class ServerStoryAcknowledgmentReadService(
 
         // Kind (g): credits are exactly as visible as their story. The query below filters on the
         // bare StoryId FK and StoryAcknowledgment carries no filter of its own, so without this a
-        // draft/taken-down/M-unrevealed story's credits were readable by id (service audit §2.6,
-        // WU-AccessGateSweep2).
+        // draft/taken-down/M-unrevealed story's credits were readable by id
+        // (WU-AccessGateSweep2).
         if (!await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, storyId))
             return [];
 
@@ -94,6 +94,6 @@ public class ServerStoryAcknowledgmentReadService(
     }
 
     /// <summary>Shared by the write service too (protected, avoids double-capturing ActiveUser).
-    /// Delegates to the shared <see cref="ActiveUserContextExtensions.RequireUserId"/> guard (MA-210).</summary>
+    /// Delegates to the shared <see cref="ActiveUserContextExtensions.RequireUserId"/> guard.</summary>
     protected int RequireAuthenticatedUser() => ActiveUser.RequireUserId();
 }

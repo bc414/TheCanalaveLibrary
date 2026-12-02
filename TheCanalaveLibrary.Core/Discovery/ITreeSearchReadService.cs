@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Automatic Tree Search (Feature 59): live recursive-CTE traversal over the precomputed
+/// Automatic Tree Search: live recursive-CTE traversal over the precomputed
 /// <c>user_story_tree_search_entries</c> edge-list mart (rebuilt daily by the L8 worker —
 /// `layer8-data-marts.md`). Rating (SFW/M) and the active viewer's interaction exclusions are
 /// applied at the presentation join AFTER traversal — a mature story may act as a silent bridge
@@ -28,7 +28,7 @@ public interface ITreeSearchReadService
     /// tag/FTS/interaction/rating predicate <c>/discover</c> uses — before sorting (Random or
     /// ByDegree), capping on the FILTERED set, and hydrating via
     /// <see cref="IStoryReadService.GetListingsByIdsAsync"/>. Tags/FTS/interaction exclusion never
-    /// run inside the recursive CTE — see the audit note for why (silent-bridge correctness).</para>
+    /// run inside the recursive CTE (silent-bridge correctness).</para>
     ///
     /// <para>Throws the same <see cref="ArgumentException"/>s as <see cref="TraverseAsync"/> for a
     /// malformed <paramref name="request"/>.</para>

@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="ClientGroupReadService"/> / <see cref="ClientGroupWriteService"/>
-/// (F38/F39/F40, WU-GroupsL5, 2026-07-24) — constructed directly over a canned
+/// (WU-GroupsL5, 2026-07-24) — constructed directly over a canned
 /// <see cref="HttpMessageHandler"/>, no host. Mirrors <c>ClientTagServiceTests</c>: pins the
 /// Layer-5 boundary translation — request URL/verb shapes, the <see cref="PagedResult{T}"/>
 /// deconstruction back to tuples, and the status-code → contract-exception mapping, including the

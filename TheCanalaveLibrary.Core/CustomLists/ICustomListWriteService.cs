@@ -1,13 +1,13 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write side of the Custom Lists service contract (Feature 51, WU-CustomLists). Every method
+/// Write side of the Custom Lists service contract (WU-CustomLists). Every method
 /// requires an authenticated user; mutations of an existing list additionally require ownership
 /// (<see cref="UnauthorizedAccessException"/> otherwise). Domain failures throw
 /// <see cref="CustomListValidationException"/>. Adds are silent by design — no notification is sent
 /// to a story's author when their story is filed into a personal list (deliberately unlike
 /// <c>GroupStory</c> adds; part of the feature's private-shelf appeal). Creates — a new list and a
-/// clone — spend a <see cref="WriteActionKind.ContentCreate"/> token (owner ruling D20,
+/// clone — spend a <see cref="WriteActionKind.ContentCreate"/> token (owner ruling,
 /// WU-ThrottleCoverage); <see cref="CustomListValidations.MaxListsPerUser"/> still caps the total.
 /// </summary>
 public interface ICustomListWriteService : ICustomListReadService

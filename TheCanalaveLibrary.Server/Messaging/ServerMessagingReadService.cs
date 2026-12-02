@@ -17,7 +17,7 @@ public partial class ServerMessagingReadService(
 
     /// <summary>
     /// How a participant whose account was deleted reads: the site-wide "[deleted user]" placeholder
-    /// (owner ruling D13 edge (a); was "[deleted]" for a sender and "[unknown]" for a vanished other
+    /// (owner ruling; was "[deleted]" for a sender and "[unknown]" for a vanished other
     /// participant until WU-UserDeletion, 2026-10-13). Account deletion is the only way a participant
     /// vanishes. Internal so the write service's send echo reads the same.
     /// </summary>
@@ -25,7 +25,7 @@ public partial class ServerMessagingReadService(
 
     // A conversation whose other participant row is gone (account deletion is the only cause) carries
     // OtherParticipant = null — never a fabricated participant with id 0, which read as a real user
-    // and could become a /user/0 link (service audit §2.12; WU-ParityAndRemaining, 2026-10-13). The
+    // and could become a /user/0 link (WU-ParityAndRemaining, 2026-10-13). The
     // UI renders the default avatar and DeletedUserLabel's wording itself.
 
     /// <summary>
@@ -101,7 +101,7 @@ public partial class ServerMessagingReadService(
                 // EF's ROW_NUMBER window, where Postgres evaluates it on EVERY message row
                 // before row elimination — forcing a detoast per row and taking the hydration
                 // step from ~5 ms to ~10.5 ms on a 400-conversation / 8.5k-message inbox
-                // (WindowAgg 0.88 ms → 5.96 ms). See audit/Messaging.md §WU-MsgReadPath measurement.
+                // (WindowAgg 0.88 ms → 5.96 ms).
                 LastMessageDate = cp.Conversation.PrivateMessages
                     .OrderByDescending(m => m.DateSent)
                     .Select(m => (DateTime?)m.DateSent)
@@ -275,7 +275,7 @@ public partial class ServerMessagingReadService(
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        // Messaging-owned preference (owner ruling D18). Nullable projection so a missing row (an
+        // Messaging-owned preference (owner ruling). Nullable projection so a missing row (an
         // account deleted under a live session) is a 404, not a silent "off".
         bool? enabled = await readDb.Users
             .Where(u => u.Id == userId)

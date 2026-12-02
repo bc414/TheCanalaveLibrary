@@ -10,6 +10,8 @@ paths:
   - TheCanalaveLibrary.Server/Moderation/**
   - TheCanalaveLibrary.Server/Data/**
   - TheCanalaveLibrary.Server/Discovery/**
+  - TheCanalaveLibrary.Core/Moderation/*IModerationWriteService.cs
+  - TheCanalaveLibrary.Core/Identity/*User.cs
 ---
 
 # Stories
@@ -46,6 +48,8 @@ What the story lifecycle, author control over stories, the story save's tag vali
 - *The two accepted casualties, named rather than discovered later.* **(i) Recommendations** are other users' authored prose and cascade with the story ([StoryConfigurations.cs:52-53](TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs#L52-L53)). Accepted: a recommendation of a story nobody can open is not a readable artifact, and preserving it would require the tombstone this ruling rejects. **(ii) `StoryLineage`** rows naming the story as source cascade too — a derived work keeps existing but loses its attribution link upward. Accepted on the same ground; the surviving child story is untouched. (chosen 2026-08-07)
 - *Scope of `own` — primary author only.* `AuthorId` gates the delete, matching every existing story write gate ([ServerStoryWriteService.cs:99](TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs#L99), [ServerChapterWriteService.cs:301-302](TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs#L301-L302)). `CoAuthor` is credit and access, not ownership — it carries no role or permission column ([CoAuthor.cs](TheCanalaveLibrary.Core/Collaboration/CoAuthor.cs)) — and `BetaReader` less so. A co-author therefore cannot delete, and the primary author can delete work a co-author contributed to. That edge is real and is **not** a deferral: joint deletion rights presuppose a joint-ownership model that does not exist, and inventing one inside a delete button is the wrong place to design it. (chosen 2026-08-07)
 - *Deletion is unconditional, including under moderation.* An open report, a pending-approval status, or an active `IsTakenDown` does not block it, and no `you can't delete evidence` gate is added. The moderation record survives without the content: `Report` has no FK to `stories`, D8 added the reported-**user** column, and sanctions are account-level — so an author who deletes a reported story stays exactly as attributable and as sanctionable as before. Adding a gate would buy nothing and would contradict the position on its most load-bearing case (the author who wants the work gone *because* it drew attention). (chosen 2026-08-07)
+- **Use D10's shared base-row helper once, scoped to the whole story** — one statement over `base_comments` for the comment ids of *all* the story's chapters. Explicitly **not** a loop calling `DeleteChapterAsync` per chapter: that path also renumbers survivors and refreshes the word count ([ServerChapterWriteService.cs:328-358](TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs#L328-L358)), which is pure waste when the parent is going away, and it is O(chapters) transactions. (chosen 2026-08-07)
+- **Everything else cascades at the DB** — fifteen `Cascade` FKs off `stories` plus `ProfileBlogPost.StoryId → SetNull` ([StoryConfigurations.cs:17-100](TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs#L17-L100)), including listing/detail, chapters, tags, arcs, USI, series entries, custom-list entries, group stories, external links. No hand-enumeration in service code. (chosen 2026-08-07)
 - *Counters.* `ApprovedStorySubmissions` is **monotonic per D1** — deleting an approved story never decrements it and never revokes `CanAutoApprove`; a decrementable counter is farmable and that reasoning is unaffected by who does the deleting. (chosen 2026-08-07)
 
 ## Settled design — chapter presentation, manual read-marks, reorder/delete
@@ -55,7 +59,8 @@ What the story lifecycle, author control over stories, the story save's tag vali
 
 ## Story Arcs
 
-- **Model:** range-based (`StartChapterNumber`/`EndChapterNumber`) as built; the early `join table linking chapters` alternative from the source conversations was considered and rejected. (chosen 2026-07-12)
+- **Model:** range-based (`StartChapterNumber`/`EndChapterNumber`) as built; the early `join table linking chapters` alternative from the source conversations was considered and rejected. **`SortOrder` is eliminated** (redundant: non-overlapping ranges order by `StartChapterNumber`; ordinal `Arc X` labels are computed, not stored). (chosen 2026-07-12)
+- **Author UI:** separate arc-manager panel (not merged into chapter reorder UI): editable rows (Title/Start/End) + live read-only chapter-list preview highlighting each arc's span. Range fields are the source of truth; no drag-reorder of arcs (order follows ranges). (chosen 2026-07-12)
 
 ## Author lockout
 

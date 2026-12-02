@@ -39,8 +39,7 @@ public sealed record OutgoingMail(
 ///
 /// <para><b>Provider independence.</b> Every candidate transactional provider (Postmark, SES,
 /// Resend, SendGrid, Mailgun) exposes SMTP, so choosing one is a change to <c>Email:Smtp</c>
-/// configuration plus sending-domain DNS — never a code change behind this interface. See
-/// <c>roadmap.md</c> decision row 8 and tracker F4.</para>
+/// configuration plus sending-domain DNS — never a code change behind this interface.</para>
 /// </summary>
 public interface IMailTransport
 {

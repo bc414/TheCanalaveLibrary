@@ -8,8 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="IPollWriteService"/> / <see cref="IPollReadService"/> and
-/// <see cref="PollEditNotificationSweeper"/> (Feature 37, WU-Polls; settled 2026-07-12 —
-/// audit/BlogPosts.md F37).
+/// <see cref="PollEditNotificationSweeper"/> (WU-Polls; settled 2026-07-12).
 ///
 /// <b>Seeding plan (canalave-conventions/testing.md's integration rules):</b>
 /// <list type="bullet">
@@ -111,7 +110,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         SetActiveUser(userId);
         using IServiceScope scope = NewScope();
         IPollWriteService service = scope.ServiceProvider.GetRequiredService<IPollWriteService>();
-        // Every poll here is visible to its voter, so the D6 null (a withdrawal from a hidden poll —
+        // Every poll here is visible to its voter, so the owner ruling's null (a withdrawal from a hidden poll —
         // ParentVisibilityContractTests) never arises.
         PollDto? result = await service.VoteAsync(pollId, optionIds, anonymously);
         result.Should().NotBeNull();
@@ -687,7 +686,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         }
     }
 
-    // ── Ownerless polls (owner ruling D11: owner deleted → owner_id NULL = nobody) ──
+    // ── Ownerless polls (owner ruling: owner deleted → owner_id NULL = nobody) ──
 
     /// <summary>Simulates the owner's account deletion (SET NULL) without deleting a user.</summary>
     private async Task ClearOwnerAsync(int pollId)
@@ -708,7 +707,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task OwnerlessBlogPoll_IsManageableByNoOne_NeitherAUserNorAnonymous()
     {
-        // C# `null != null` is false: the pre-D11 gate (`UserId != OwnerId`) would have let an anonymous
+        // C# `null != null` is false: the pre-ruling gate (`UserId != OwnerId`) would have let an anonymous
         // caller through on an ownerless poll. NULL owner = nobody.
         int pollId = await CreateBlogPollAsync(await SeedBlogPostAsync(_authorId));
         await ClearOwnerAsync(pollId);
@@ -770,7 +769,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task Sweeper_WithAnAnonymizedVote_NotifiesOnlyLiveVoters_AndStamps()
     {
-        // Owner ruling D13 (WU-UserDeletion): a deleted voter's vote survives with user_id NULL. The
+        // Owner ruling (WU-UserDeletion): a deleted voter's vote survives with user_id NULL. The
         // sweep must not try to notify it (a NULL recipient fails the insert, and the poll would retry
         // forever) — the live voter alone is told.
         int blogPostId = await SeedBlogPostAsync(_authorId);
@@ -808,7 +807,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task MultiChoicePoll_ADeletedVoterWithTwoPicks_CountsTwoVoters_TheDocumentedUpperBound()
     {
-        // Pins the behavior tracker F17 records for the owner: nothing groups an anonymized voter's
+        // Pins the behavior: nothing groups an anonymized voter's
         // rows, so on an AllowMultiple poll one deleted voter who ticked k options counts k voters.
         int pollId = await CreateBlogPollAsync(await SeedBlogPostAsync(_authorId), NewDto(allowMultiple: true));
         PollDto seeded = await GetPollAsync(pollId, _authorId);
@@ -829,8 +828,8 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task Sweeper_OnAnOwnerlessEditedPoll_NotifiesVotersNullSourced_AndStamps()
     {
-        // The owner edited, then deleted their account before the quiet period ran out (D11). The
-        // notification goes out with no source — D4's "actor since deleted" null.
+        // The owner edited, then deleted their account before the quiet period ran out (owner ruling). The
+        // notification goes out with no source — an owner ruling's "actor since deleted" null.
         int blogPostId = await SeedBlogPostAsync(_authorId);
         int pollId = await CreateBlogPollAsync(blogPostId);
         PollDto seeded = await GetPollAsync(pollId, _authorId);

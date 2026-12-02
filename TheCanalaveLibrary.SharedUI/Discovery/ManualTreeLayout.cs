@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.SharedUI;
 
 /// <summary>
-/// Tidy-tree layout for the Manual Tree Search canvas (Feature 33 / WU40): a 2D top-down
+/// Tidy-tree layout for the Manual Tree Search canvas (WU40): a 2D top-down
 /// node-link diagram — root at top, children fanning out beneath, depth = row. Leaves take
 /// sequential horizontal slots; each parent centers over its own children — the classic rule
 /// that keeps every subtree non-overlapping without a global constraint pass.

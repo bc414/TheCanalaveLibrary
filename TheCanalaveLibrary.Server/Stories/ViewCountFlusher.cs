@@ -8,12 +8,12 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Drains the <see cref="ViewCountBuffer"/> into one batched upsert on <c>daily_story_stats</c>
-/// (Feature 45 L2 — the signal-buffering pattern's flush half; sibling of
+/// (L2 — the signal-buffering pattern's flush half; sibling of
 /// <see cref="ReadingProgressFlusher"/>). The table is migration-managed raw DDL with no EF model —
 /// an <b>accumulated stat table (ground truth, not a rebuildable mart)</b>; today's row per story
 /// gains the window's coalesced views, and lifetime total = SUM over the story's rows.
 ///
-/// Unlike R1's GREATEST/OR merge, the additive <c>+=</c> upsert is <b>not</b> idempotent under an
+/// Unlike the reading-progress flush's GREATEST/OR merge, the additive <c>+=</c> upsert is <b>not</b> idempotent under an
 /// execution-strategy replay after a lost commit-ack — an accepted rare over-count on a metric that
 /// is lossy/approximate by contract (and never a sort key).
 /// </summary>

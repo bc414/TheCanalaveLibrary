@@ -6,7 +6,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="StoryLineageBox"/> (Feature 10, WU42) — the public "story lineage"
+/// Render tests for <see cref="StoryLineageBox"/> (WU42) — the public "story lineage"
 /// display box on the story page. No @inject — data arrives fully computed via
 /// <see cref="StoryLineageDto"/> (the component trusts the read service's Approved-only,
 /// content-rating-filtered result; it does no filtering of its own).

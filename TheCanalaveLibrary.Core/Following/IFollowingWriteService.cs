@@ -27,7 +27,7 @@ public interface IFollowingWriteService : IFollowingReadService
     /// <paramref name="targetUserId"/>. Turning alerts <b>on</b> where they were off is a raise — it
     /// re-enrolls the caller in the target's fan-out — so it requires the target's profile to be
     /// visible (<see cref="KeyNotFoundException"/> otherwise); turning them off is a clear and always
-    /// succeeds (owner ruling D6, WU-AccessGateSweep2).
+    /// succeeds (owner ruling, WU-AccessGateSweep2).
     /// </summary>
     Task SetReceiveAlertsAsync(int targetUserId, bool receiveAlerts);
 

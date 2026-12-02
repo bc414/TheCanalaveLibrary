@@ -8,11 +8,11 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="IStoryLineageWriteService"/> / <see cref="IStoryLineageReadService"/>
-/// (Feature 10, WU42 — formerly "Story Relationships," renamed to disambiguate from
+/// (WU42 — formerly "Story Relationships," renamed to disambiguate from
 /// <c>StoryCharacterPairing</c> and <c>UserStoryInteraction</c>). Covers: cross-author request/
 /// approve/reject workflow, self-owned auto-approve (no self-notification), ownership gating on
 /// both sides of the link, re-request-after-rejection row reuse, cascade delete from either story,
-/// and the viewer-visible display rule for <see cref="StoryLineageDto"/> (mirrors Series' Feature 9
+/// and the viewer-visible display rule for <see cref="StoryLineageDto"/> (mirrors Series'
 /// mature-drop rule). Also covers <see cref="IStoryReadService.SearchStoriesByTitleAsync"/> (WU42),
 /// the reusable typeahead search backing the target picker.
 ///
@@ -375,7 +375,7 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task GetLineageForStory_MatureTargetHiddenFromMatureDisabledViewer_ExcludedFromDisplay()
     {
-        // Mirrors the Series Feature 9 mature-drop rule: a link is only ever returned when its
+        // Mirrors the Series mature-drop rule: a link is only ever returned when its
         // target survives the viewer's ContentRating filter (the join-not-bare-projection rule).
         int sourceStoryId = await SeedStoryAsync(authorId: _authorId);
         int matureTargetId = await SeedStoryAsync(authorId: _authorId, rating: Rating.M);

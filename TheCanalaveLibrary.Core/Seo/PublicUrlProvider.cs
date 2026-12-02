@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Core;
 /// <see cref="OptimisticSpriteReadService"/>. Each host constructs it with a different base:
 /// Server reads <c>Site:PublicBaseUrl</c>/<c>ImageStorage:PublicBaseUrl</c> from configuration
 /// (canonical — what a social crawler's single unauthenticated GET sees, per
-/// <c>audit/Seo.md</c>); Client constructs it from <c>NavigationManager.BaseUri</c> (interactive
+/// owner ruling); Client constructs it from <c>NavigationManager.BaseUri</c> (interactive
 /// re-render only — crawlers never reach the Client host, so exactness there doesn't matter).
 ///
 /// <para><paramref name="imageBaseUrl"/> defaults to <paramref name="siteBaseUrl"/> when null or

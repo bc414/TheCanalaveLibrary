@@ -5,6 +5,7 @@ paths:
   - TheCanalaveLibrary.SharedUI/Moderation/**
   - TheCanalaveLibrary.Server/Data/Configurations/**
   - TheCanalaveLibrary.Server/Profiles/**
+  - TheCanalaveLibrary.Server/Identity/*UserDeletionService.cs
 ---
 
 # Moderation

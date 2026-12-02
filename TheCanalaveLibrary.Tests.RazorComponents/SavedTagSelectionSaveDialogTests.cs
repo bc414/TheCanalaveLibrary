@@ -11,7 +11,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="SavedTagSelectionSaveDialog"/> (WU43, Feature 15). Covers: hidden for
+/// Render tests for <see cref="SavedTagSelectionSaveDialog"/> (WU43). Covers: hidden for
 /// anonymous viewers, Save disabled when the on-screen tag set is empty, Create called on submit with
 /// the entered fields, and validation errors surfaced via <c>InlineAlert</c>.
 /// Tier: RazorComponents (bUnit, no host or DB).

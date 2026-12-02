@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="IStoryArcWriteService"/> / <see cref="IStoryArcReadService"/>
-/// (Feature 8, WU45). Covers: arc CRUD + author-gating, the WU45 range rules (Start ≥ 1,
+/// (WU45). Covers: arc CRUD + author-gating, the WU45 range rules (Start ≥ 1,
 /// Start ≤ End, no overlap incl. touching-boundary cases, duplicate-title-per-story), the
 /// update-excludes-self overlap check, reading-order by StartChapterNumber (SortOrder was
 /// eliminated in WU45), and delete leaving covered chapters as plain gap chapters.

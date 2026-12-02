@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the public profile display (Feature 21 — User Profile Display).
+/// Read side of the public profile display (User Profile Display).
 /// <em>Not</em> the self-edit service; see <see cref="IUserSettingsService"/> for that.
 /// Server impl uses <c>ReadOnlyApplicationDbContext</c> (NoTracking).
 ///
@@ -54,8 +54,7 @@ public interface IUserProfileReadService
     /// <see cref="IStoryReadService.SearchStoriesByTitleAsync"/>. Empty/whitespace
     /// <paramref name="term"/> returns an empty list (no "browse all users" surface).
     ///
-    /// <para><b>Ignores <see cref="ProfileVisibility"/> deliberately</b> (settled,
-    /// <c>design/access-gating-first-principles.md</c> "UserPicker search ignores ProfileVisibility"):
+    /// <para><b>Ignores <see cref="ProfileVisibility"/> deliberately</b> (settled):
     /// addressing a user (crediting them, messaging them, granting them a Spotlight slot) is not the
     /// same as disclosing their profile, and the result row carries only username + avatar — data a
     /// <c>UserCard</c> already exposes wherever it renders. Excluding Private profiles would also

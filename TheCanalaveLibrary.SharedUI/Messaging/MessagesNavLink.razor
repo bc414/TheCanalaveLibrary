@@ -18,7 +18,7 @@
    [PersistentState] property then registers a persistence callback the framework cannot infer a
    render mode for, and ComponentStatePersistenceManager.InferRenderModes throws, 500ing the page.
    Note the AuthorizeView below wraps only the MARKUP: this component is instantiated for every
-   viewer, so the attribute form broke /Account/* for anonymous visitors too (H10, broken
+   viewer, so the attribute form broke /Account/* for anonymous visitors too (broken
    2026-07-13 → 2026-07-31). The RegisterOnPersisting overload takes an EXPLICIT render mode,
    which is the framework's sanctioned escape hatch for components that render in both static and
    interactive trees — the same treatment ReaderDisplayProvider carries, and the one documented

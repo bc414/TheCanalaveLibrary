@@ -61,7 +61,7 @@ public class ServerBlogPostReadService(
         bool isGroupPost = false;
         BlogPostKind kind = BlogPostKind.Profile; // which branch answered (the child table is the discriminator)
 
-        // Second branch (WU-AccessGate, bug B7): GroupBlogPosts — group-post permalinks
+        // Second branch (WU-AccessGate, bug per owner ruling): GroupBlogPosts — group-post permalinks
         // (/blog/{id}) 404'd for everyone because this read only knew ProfileBlogPosts. Loaded
         // with the GroupAudience filter bypassed so the visibility decision can honor a per-group
         // reveal below (the filtered-navigation join would drop the row before we could ask).
@@ -344,7 +344,7 @@ public class ServerBlogPostReadService(
                     p.BlogPostId, p.Title, p.Content, p.DateCreated, p.Rating, p.HasSpoilers, p.AuthorId))
                 .ToListAsync();
 
-        // AuthorId lets the group page hide Report on the viewer's own posts (tracker B17).
+        // AuthorId lets the group page hide Report on the viewer's own posts.
         BlogPostListingDto[] items = rows
             .Select(r => new BlogPostListingDto(
                 r.Item1, r.Item2, BlogPostText.MakeSnippet(r.Item3), r.Item4, r.Item5, r.Item6,

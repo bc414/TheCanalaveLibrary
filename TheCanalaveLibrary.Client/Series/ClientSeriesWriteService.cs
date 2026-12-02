@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates SeriesEndpoints' status codes back into the service contract's typed exceptions so
-/// components behave identically on either side of the interface — the shared MA-008 shape
+/// components behave identically on either side of the interface — the shared shape
 /// (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
 /// <see cref="SeriesValidationException"/>.
 /// </para>
@@ -56,7 +56,7 @@ public sealed class ClientSeriesWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of SeriesEndpoints') — the
-    /// shared MA-008 shape.</summary>
+    /// shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new SeriesValidationException([.. errs]));
 }

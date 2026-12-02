@@ -11,6 +11,19 @@ paths:
   - TheCanalaveLibrary.Server/Discovery/**
   - TheCanalaveLibrary.Server/Email/**
   - TheCanalaveLibrary.Server/UserStoryInteractions/**
+  - TheCanalaveLibrary.Core/Moderation/*IModerationWriteService.cs
+  - TheCanalaveLibrary.Core/Moderation/*IReportSubmissionService.cs
+  - TheCanalaveLibrary.Server/BlogPosts/*PollEditNotificationSweeper.cs
+  - TheCanalaveLibrary.Server/BlogPosts/*ServerBlogPostWriteService.cs
+  - TheCanalaveLibrary.Server/Chapters/*ServerChapterWriteService.cs
+  - TheCanalaveLibrary.Server/Collaboration/*ServerStoryAcknowledgmentWriteService.cs
+  - TheCanalaveLibrary.Server/Following/*ServerFollowingWriteService.cs
+  - TheCanalaveLibrary.Server/Recommendations/*ServerRecommendationWriteService.cs
+  - TheCanalaveLibrary.Server/Spotlight/*ServerSpotlightSlotAllocator.cs
+  - TheCanalaveLibrary.Server/Spotlight/*SpotlightGoLiveSweeper.cs
+  - TheCanalaveLibrary.Server/Stories/*ServerExternalVerificationWriteService.cs
+  - TheCanalaveLibrary.Server/Stories/*ServerStoryLineageWriteService.cs
+  - TheCanalaveLibrary.Server/Tags/*ServerFanonWriteService.cs
 ---
 
 # Notifications

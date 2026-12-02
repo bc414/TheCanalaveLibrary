@@ -11,7 +11,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// The validation 400 across the HTTP hop (service audit §2.7.1; WU-ParityAndRemaining, 2026-10-13;
+/// The validation 400 across the HTTP hop (WU-ParityAndRemaining, 2026-10-13;
 /// layer5-wasm.md §"The Error-Translation Contract"). The server half: <see cref="EndpointHelpers.ExecuteAsync"/>
 /// adds an <c>errors</c> string array beside <c>detail</c> for every <see cref="CanalaveValidationException"/>
 /// and for nothing else. The client half: <c>ClientHttpHelpers.ThrowIfWriteFailedAsync</c> feeds the

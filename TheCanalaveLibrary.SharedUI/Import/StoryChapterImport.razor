@@ -7,7 +7,7 @@
 @inject IChapterWriteService ChapterWriteService
 @inject ILogger<StoryChapterImport> Logger
 
-@* Bulk chapter import (Feature 63, WU38d — modes 3/4/5), embedded on the story edit page.
+@* Bulk chapter import (WU38d — modes 3/4/5), embedded on the story edit page.
    Explicit modes over one backend (settled): the author declares intent, so auto-detect splitting
    runs ONLY in the one-document mode — a single-chapter doc in the file-per-chapter mode can
    never be shredded. Mode 4 is suggest-then-refine: parse once, show the suggested split, the

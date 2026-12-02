@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write side of the Notifications feature cluster (Features 41, 42, 43). Inherits the read
+/// Write side of the Notifications feature cluster. Inherits the read
 /// interface so components/services that need both read and write can inject a single service.
 ///
 /// <para><b>Generation API — semantic methods only.</b> The only public generation surface is
@@ -15,20 +15,19 @@ namespace TheCanalaveLibrary.Core;
 /// <c>SaveChangesAsync</c>, inside a <c>try/catch</c> that logs and swallows. A notification
 /// failure must never roll back the caller's primary action.</para>
 ///
-/// <para><b>Actor-free methods (owner rulings D4/D5).</b> Methods with no source parameter create a
+/// <para><b>Actor-free methods (owner rulings).</b> Methods with no source parameter create a
 /// null-sourced row: no actor exists, or the actor (a moderator) must not be named to the recipient.
 /// <b>No method in the moderation band 70–82, nor the tag-adoption invitation (26), may take a
 /// moderator id parameter</b> — the type-level enforcement that stops a future call site from
 /// shipping a moderator's identity in <c>NotificationDto</c>. A null source never drop-selfs, so a
 /// caller must not route a self-caused moderator action through these (the guardrail:
 /// <c>ApplyAccountActionToUserAsync</c> never sends 80/81), and every caller skips the acting
-/// moderator as a recipient explicitly — the job drop-self did before D5 (layer2-services.md
+/// moderator as a recipient explicitly — the job drop-self did before the de-identification ruling (layer2-services.md
 /// §"Notification Generation").</para>
 ///
-/// <para><b>Semantic methods land with their triggering work-units.</b> Types seeded but not yet
-/// produced: tracker B24.</para>
+/// <para><b>Semantic methods land with their triggering work-units.</b></para>
 ///
-/// <para><b>Never for private messages</b> (owner ruling D18): there is no <c>NotifyNewMessageAsync</c>
+/// <para><b>Never for private messages</b> (owner ruling): there is no <c>NotifyNewMessageAsync</c>
 /// and never will be — PM email is Messaging-owned and shares only the transport
 /// (<c>cross-cutting.md</c> §"Two unread systems").</para>
 /// </summary>
@@ -52,7 +51,7 @@ public interface INotificationWriteService : INotificationReadService
     /// <summary>
     /// Sets the current user's preference override for <paramref name="notifType"/>.
     ///
-    /// <para><b>Sparse model, per field (owner ruling D19):</b> the two arguments are effective
+    /// <para><b>Sparse model, per field (owner ruling):</b> the two arguments are effective
     /// values. Each one equal to its type default is stored as NULL (NULL = use the default), so a
     /// later default change reaches that field; the override row is deleted when both are NULL and
     /// upserted otherwise.</para>
@@ -113,16 +112,16 @@ public interface INotificationWriteService : INotificationReadService
     /// </summary>
     Task NotifyRecommendationApprovedAsync(int recipientRecommenderId, int sourceStoryAuthorId, int storyId);
 
-    // ── Semantic generation methods (WU32 slice — group fan-out; D16) ────────────
+    // ── Semantic generation methods (WU32 slice — group fan-out; owner ruling) ────────────
 
     /// <summary>
     /// A story was added to a group. Sends <c>NewGroupStory = 60</c> to every member with
     /// <c>NotifyForNewStory = true</c> <b>except the story's author</b>, and
     /// <c>YourStoryAddedToGroup = 25</c> to the author when there is one — one event, one
     /// notification per person. Both carry <paramref name="groupStoryId"/>, the junction row's id
-    /// (owner ruling D16: the single most specific entity of the event — the enricher resolves the
+    /// (owner ruling: the single most specific entity of the event — the enricher resolves the
     /// group name and the story title from it; the members' 60 drops the story title while the story
-    /// is unpublished or taken down, tracker D21). The adder is the source, so drop-self keeps the
+    /// is unpublished or taken down). The adder is the source, so drop-self keeps the
     /// adder out of both. Called by <c>ServerGroupWriteService.AddStoryAsync</c> only when the story
     /// was actually added (never on the idempotent re-add path), best-effort post-commit.
     /// </summary>
@@ -144,12 +143,11 @@ public interface INotificationWriteService : INotificationReadService
 
     /// <summary>
     /// Sends <c>GroupAdminAssigned = 62</c> to <paramref name="recipientUserId"/>: a site moderator made
-    /// them an admin of a group that had none (owner ruling D13 edge (b) — "the promoted user is
+    /// them an admin of a group that had none (owner ruling — "the promoted user is
     /// notified"). <b>Null-sourced, and deliberately no moderator parameter</b>, so the type keeps the
-    /// moderator out of the row. This is a default under D5's threat model, not D5's ruling: D5 covers the
-    /// sanctioned or reporting user in the 70–82 band, and the promoted member is neither. Whether 62
-    /// should name the moderator is open to the owner (roadmap decision row 23).
-    /// <c>RelatedEntityId = groupId</c> (D16's single most specific anchor). Called by
+    /// moderator out of the row. This is a default under the de-identification ruling's threat model, not the ruling itself: it covers the
+    /// sanctioned or reporting user in the 70–82 band, and the promoted member is neither.
+    /// <c>RelatedEntityId = groupId</c> (the group fan-out ruling's single most specific anchor). Called by
     /// <c>ServerModerationWriteService.AssignGroupAdminAsync</c>, best-effort post-commit, which skips a
     /// moderator assigning themselves.
     /// </summary>
@@ -160,11 +158,11 @@ public interface INotificationWriteService : INotificationReadService
     /// <summary>
     /// Sends <c>NewChapterOnFollowedStory = 10</c> to every user whose interaction with
     /// <paramref name="storyId"/> has <c>IsFollowed</c> (no per-row opt-in; a hidden favorite does not
-    /// enter — no private-follow flag exists, D17). No rating filter on recipients (Personal plane).
+    /// enter — no private-follow flag exists, owner ruling). No rating filter on recipients (Personal plane).
     /// <c>RelatedEntityId = chapterId</c>; the author is the source, so a self-follow is dropped.
     /// Called by <c>IChapterWriteService.SetPublishedAsync</c> only on the call that stamps the
-    /// chapter's <c>FirstPublishedDate</c> (first publication only, permanently — D1/D2), and only
-    /// while the story is publicly published (a default — <c>roadmap.md</c> row 17).
+    /// chapter's <c>FirstPublishedDate</c> (first publication only, permanently — owner rulings), and only
+    /// while the story is publicly published (a default).
     /// </summary>
     Task NotifyNewChapterAsync(int storyId, int chapterId, int authorId);
 
@@ -192,11 +190,11 @@ public interface INotificationWriteService : INotificationReadService
     /// </summary>
     Task NotifyStoryAcknowledgedAsync(int acknowledgedUserId, int authorId, int storyId);
 
-    // ── Semantic generation methods (WU34 slice — moderation; actor-free, D4/D5) ──
+    // ── Semantic generation methods (WU34 slice — moderation; actor-free, owner rulings) ──
 
     /// <summary>
     /// Sends <c>ReportReceived = 80</c> to <paramref name="reporterUserId"/> confirming receipt.
-    /// Null-sourced (D4: at submission time no moderator exists — the old moderator-id parameter is
+    /// Null-sourced (owner ruling: at submission time no moderator exists — the old moderator-id parameter is
     /// what made the call pass the reporter as their own source, so drop-self deleted every receipt).
     /// <c>RelatedEntityId = reportId</c>, so two reports produce two receipts. Never sent on the
     /// moderator-initiated account-action path.
@@ -205,76 +203,76 @@ public interface INotificationWriteService : INotificationReadService
 
     /// <summary>
     /// Sends <c>ReportResolved = 81</c> (action taken) to <paramref name="reporterUserId"/>.
-    /// Null-sourced (D5). <c>RelatedEntityId = reportId</c>.
+    /// Null-sourced (owner ruling). <c>RelatedEntityId = reportId</c>.
     /// </summary>
     Task NotifyReportResolvedAsync(int reporterUserId, long reportId);
 
     /// <summary>
     /// Sends <c>ReportResolvedNoAction = 82</c> to <paramref name="reporterUserId"/>.
-    /// Null-sourced (D5). <c>RelatedEntityId = reportId</c>.
+    /// Null-sourced (owner ruling). <c>RelatedEntityId = reportId</c>.
     /// </summary>
     Task NotifyReportResolvedNoActionAsync(int reporterUserId, long reportId);
 
     /// <summary>
-    /// Sends <c>ContentRemoved = 70</c> to the content author. Null-sourced (D5).
+    /// Sends <c>ContentRemoved = 70</c> to the content author. Null-sourced (owner ruling).
     /// <c>RelatedEntityId = reportId</c> — the report row is this event's single anchor (a reported
     /// entity's own id would collapse story 5 with comment 5); the type stays non-navigating.
     /// </summary>
     Task NotifyContentRemovedAsync(int contentAuthorUserId, long reportId);
 
     /// <summary>
-    /// Sends <c>StoryApproved = 75</c> to the story author. Null-sourced (D5 — good news too).
+    /// Sends <c>StoryApproved = 75</c> to the story author. Null-sourced (owner ruling — good news too).
     /// <c>RelatedEntityId = storyId</c> (navigates to the story page).
     /// </summary>
     Task NotifyStoryApprovedAsync(int storyAuthorUserId, int storyId);
 
     /// <summary>
-    /// Sends <c>StoryRejected = 71</c> to the story author. Null-sourced (D5).
+    /// Sends <c>StoryRejected = 71</c> to the story author. Null-sourced (owner ruling).
     /// <c>RelatedEntityId = storyId</c> (navigates to the story page).
     /// </summary>
     Task NotifyStoryRejectedAsync(int storyAuthorUserId, int storyId);
 
     /// <summary>
-    /// Sends <c>ExternalAccountVerified = 76</c> to the user (Feature 53, WU39). Null-sourced (D5);
-    /// exempt from cross-existing dedup (D4 — no related entity). <c>RelatedEntityId = 0</c> (the
+    /// Sends <c>ExternalAccountVerified = 76</c> to the user (WU39). Null-sourced (owner ruling);
+    /// exempt from cross-existing dedup (owner ruling — no related entity). <c>RelatedEntityId = 0</c> (the
     /// account tier lives in Settings, a fixed route).
     /// </summary>
     Task NotifyExternalAccountVerifiedAsync(int userId);
 
     /// <summary>
-    /// Sends <c>ExternalAccountRejected = 77</c> to the user (Feature 53, WU39) so they can fix
-    /// and re-request. Null-sourced (D5); dedup-exempt (D4). <c>RelatedEntityId = 0</c>.
+    /// Sends <c>ExternalAccountRejected = 77</c> to the user (WU39) so they can fix
+    /// and re-request. Null-sourced (owner ruling); dedup-exempt (owner ruling). <c>RelatedEntityId = 0</c>.
     /// </summary>
     Task NotifyExternalAccountRejectedAsync(int userId);
 
     /// <summary>
-    /// Sends <c>ExternalLinkVerified = 78</c> to the story's author (Feature 53, WU39).
-    /// Null-sourced (D5). <c>RelatedEntityId = storyId</c> (navigates to the story page).
+    /// Sends <c>ExternalLinkVerified = 78</c> to the story's author (WU39).
+    /// Null-sourced (owner ruling). <c>RelatedEntityId = storyId</c> (navigates to the story page).
     /// </summary>
     Task NotifyExternalLinkVerifiedAsync(int storyAuthorUserId, int storyId);
 
     /// <summary>
-    /// Sends <c>ExternalLinkRejected = 79</c> to the story's author (Feature 53, WU39) so they can
-    /// fix and re-request. Null-sourced (D5). <c>RelatedEntityId = storyId</c>.
+    /// Sends <c>ExternalLinkRejected = 79</c> to the story's author (WU39) so they can
+    /// fix and re-request. Null-sourced (owner ruling). <c>RelatedEntityId = storyId</c>.
     /// </summary>
     Task NotifyExternalLinkRejectedAsync(int storyAuthorUserId, int storyId);
 
     /// <summary>
-    /// Sends <c>AccountWarning = 72</c> to <paramref name="targetUserId"/>. Null-sourced (D5);
-    /// dedup-exempt (D4 — two warnings while the first is unread are two rows).
+    /// Sends <c>AccountWarning = 72</c> to <paramref name="targetUserId"/>. Null-sourced (owner ruling);
+    /// dedup-exempt (owner ruling — two warnings while the first is unread are two rows).
     /// <c>RelatedEntityId = 0</c>.
     /// </summary>
     Task NotifyAccountWarningAsync(int targetUserId);
 
     /// <summary>
-    /// Sends <c>AccountSuspended = 73</c> to <paramref name="targetUserId"/>. Null-sourced (D5);
-    /// dedup-exempt (D4). <c>RelatedEntityId = 0</c>.
+    /// Sends <c>AccountSuspended = 73</c> to <paramref name="targetUserId"/>. Null-sourced (owner ruling);
+    /// dedup-exempt (owner ruling). <c>RelatedEntityId = 0</c>.
     /// </summary>
     Task NotifyAccountSuspendedAsync(int targetUserId);
 
     /// <summary>
-    /// Sends <c>AccountBanned = 74</c> to <paramref name="targetUserId"/>. Null-sourced (D5);
-    /// dedup-exempt (D4). <c>RelatedEntityId = 0</c>.
+    /// Sends <c>AccountBanned = 74</c> to <paramref name="targetUserId"/>. Null-sourced (owner ruling);
+    /// dedup-exempt (owner ruling). <c>RelatedEntityId = 0</c>.
     /// </summary>
     Task NotifyAccountBannedAsync(int targetUserId);
 
@@ -284,8 +282,8 @@ public interface INotificationWriteService : INotificationReadService
     /// Sends <c>SpotlightSlotGranted = 90</c> to <paramref name="awardeeUserId"/>, inline at
     /// grant time (called by <c>ServerSpotlightSlotAllocator.GrantSlotAsync</c> after its primary
     /// commit). <c>RelatedEntityId = 0</c> (the redemption page is a fixed route, not an entity), so
-    /// the type is exempt from cross-existing dedup (D4). Keeps its granting-moderator source: it sits
-    /// outside D5's stated 70–82 band (unruled — roadmap decision row 19).
+    /// the type is exempt from cross-existing dedup (owner ruling). Keeps its granting-moderator source: it sits
+    /// outside the de-identification ruling's stated 70–82 band.
     /// </summary>
     Task NotifySpotlightSlotGrantedAsync(int awardeeUserId, int grantingModeratorId);
 
@@ -295,7 +293,7 @@ public interface INotificationWriteService : INotificationReadService
     /// <c>RelatedEntityId = storyId</c>. Drop-self covers a sponsor spotlighting their own story,
     /// which the service already refuses, so this always delivers. <paramref name="sponsorUserId"/>
     /// is null when the sponsor's account was deleted before go-live (<c>SponsoringUserId</c> is
-    /// SET NULL) — D4's "actor since deleted" null, never a stand-in id, which the source FK would
+    /// SET NULL) — the null-source ruling's "actor since deleted" null, never a stand-in id, which the source FK would
     /// refuse (WU-NotificationCorrectness, 2026-10-12).
     /// </summary>
     Task NotifyStorySpotlightedAsync(int storyAuthorUserId, int? sponsorUserId, int storyId);
@@ -318,7 +316,7 @@ public interface INotificationWriteService : INotificationReadService
     /// blog post's id for blog-post polls (navigates to the post) or 0 for site polls (no
     /// per-poll page; the notification is informational). Drop-self covers the owner having
     /// voted on their own poll. <paramref name="pollOwnerUserId"/> is null when the owner's account
-    /// was deleted after the edit (owner ruling D11) — D4's "actor since deleted" null; their votes
+    /// was deleted after the edit (owner ruling) — the null-source ruling's "actor since deleted" null; their votes
     /// died with the account, so drop-self has nothing to protect.
     /// </summary>
     Task NotifyPollUpdatedAsync(int? pollOwnerUserId, IReadOnlyList<int> voterUserIds, int relatedEntityId);
@@ -352,8 +350,7 @@ public interface INotificationWriteService : INotificationReadService
     /// Sends <c>CommentReply = 34</c> to the parent comment's author when a reply is posted, in
     /// any comment context. <paramref name="contextEntityId"/> is the containing entity's id
     /// (chapterId / blogPostId / groupId / profileOwnerId) — current behavior, not a physical limit:
-    /// <c>RelatedEntityId</c> is <c>long</c> since WU-InertFeatures, and re-pointing this type at the
-    /// comment through the <c>BaseComments</c> TPT root is on D16's conformance list (tracker B23).
+    /// <c>RelatedEntityId</c> is <c>long</c> since WU-InertFeatures.
     /// Accepted dedup consequence: two unread replies from one user to the recipient's different
     /// comments in the same context collapse to one notification (matches the generic
     /// "replied to your comment" presenter text). The type is non-navigating
@@ -375,7 +372,7 @@ public interface INotificationWriteService : INotificationReadService
     ///   the flag is the signal). Type 15 goes to <c>IsFavorite || IsHiddenFavorite</c>: hidden
     ///   favorites included.</item>
     /// </list>
-    /// <para><b>The plane, not the flag, decides (owner ruling D17).</b> A hidden favorite suppresses
+    /// <para><b>The plane, not the flag, decides (owner ruling).</b> A hidden favorite suppresses
     /// public-plane consequences only — what <em>other people</em> see — never a notification
     /// delivered to the favoriter alone.</para>
     /// <c>RelatedEntityId = blogPostId</c> for all four types. Republish re-notifies (unread-dedup
@@ -389,7 +386,7 @@ public interface INotificationWriteService : INotificationReadService
     /// <summary>
     /// Tag-adoption invitation (WU-TagFanon, <c>TagUpdateSuggestion = 26</c>): a moderator linked
     /// a custom-name group to an official tag; the affected authors are invited to adopt it.
-    /// Null-sourced — the invitation is a moderation act, so the moderator is not named (D5's
+    /// Null-sourced — the invitation is a moderation act, so the moderator is not named (the de-identification ruling's
     /// routed sub-edge, taken per the owner's recommendation).
     /// <c>RelatedEntityId = targetTagId</c> — the notification deep-links to
     /// <c>/tag-adoptions/{tagId}</c>. The never-twice-per-(author, tag) rule is enforced by the

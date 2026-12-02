@@ -26,7 +26,7 @@ public class RecommendationSectionTests : BunitContext
     {
         Services.AddScoped<IRecommendationWriteService>(_ => _fakeService);
         Services.AddScoped<IUserStoryInteractionWriteService>(_ => _fakeInteractions);
-        // The section hosts its own ReportDialog (tracker B17), which injects IReportSubmissionService.
+        // The section hosts its own ReportDialog, which injects IReportSubmissionService.
         Services.AddScoped<IReportSubmissionService>(_ => _reports);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -289,7 +289,7 @@ public class RecommendationSectionTests : BunitContext
             "the author's note is displayed inline on the card");
     }
 
-    // ── Read It Later from a card (owner ruling D3, WU-InertFeatures) ─────────────
+    // ── Read It Later from a card (owner ruling, WU-InertFeatures) ─────────────
 
     [Fact]
     public async Task ReadItLater_Authenticated_CallsTheCardProducer_AndRaisesOnReadItLaterSaved()
@@ -317,7 +317,7 @@ public class RecommendationSectionTests : BunitContext
     public async Task ReadItLater_ClearedElsewhere_ReEnablesTheButton()
     {
         // The page's interaction panel can clear the same bit; a latched "saved" here left the button
-        // disabled over a story that was no longer saved, blocking D3's "a re-RIL after a clear starts
+        // disabled over a story that was no longer saved, blocking the owner ruling's "a re-RIL after a clear starts
         // a new one".
         _fakeService.SetGetForStoryResult([MakeRec(5)]);
         IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
@@ -379,7 +379,7 @@ public class RecommendationSectionTests : BunitContext
         cut.Find("a[href='/story/99/1?rec=5']");
     }
 
-    // ── Report (tracker B17) ──────────────────────────────────────────────────────
+    // ── Report ──────────────────────────────────────────────────────
 
     [Fact]
     public async Task Report_SignedIn_OpensTheSectionsOwnDialog_OnOthersRecsOnly_AndFilesARecommendationReport()

@@ -245,7 +245,7 @@ public class DataSeeder(
                 Rating = rating,
                 StoryStatusId = status,
                 WordCount = 0, // real value set when chapters land (SeedChaptersAsync)
-                // D2: NULL = never published — only published statuses carry a publish stamp
+                // Owner ruling: NULL = never published — only published statuses carry a publish stamp
                 // (the invariant the write paths keep). Pending stories carry the queue's
                 // sort key instead.
                 PublishedDate = StoryLifecycle.IsPublished(status) ? Now.AddDays(-60 + daysOld) : null,
@@ -393,7 +393,7 @@ public class DataSeeder(
         context.Stories.AddRange(stories);
         await context.SaveChangesAsync();
 
-        // Story-approval trust (WU-StoryLifecycle, D1): authors who own seeded published stories are
+        // Story-approval trust (WU-StoryLifecycle, owner ruling): authors who own seeded published stories are
         // recorded as approved, so their submits take the trust waiver. TestUser is left UNTRUSTED
         // on purpose even though it owns a published seed story, so a browser session can exercise
         // the first-submission (moderator queue) path.
@@ -435,7 +435,7 @@ public class DataSeeder(
                 WordCount = ChapterText.CountWords(html),
                 SortOrder = 1,
                 Rating = null, // inherit story rating (primary invariant)
-                // D2: both dates exist only once the chapter has been published.
+                // Owner ruling: both dates exist only once the chapter has been published.
                 PublishDate = published ? Now.AddDays(-40 + number) : null,
             };
             var chapter = new Chapter
@@ -595,7 +595,7 @@ public class DataSeeder(
                 StoryId = stories[0].StoryId, RecommenderId = users.Test.Id, StatusId = approved,
                 IsHiddenGem = false, IsHighlightedByAuthor = true, LikeCount = 1,
                 // One helpful mark, so TestUser's Recommender badge below has ground truth and
-                // survives the nightly recompute (owner ruling D21: a badge is a number; with no
+                // survives the nightly recompute (owner ruling: a badge is a number; with no
                 // success row it recomputes to 0 and the display hides it).
                 SuccessfulRecCount = 1,
                 DatePosted = Now.AddDays(-8),
@@ -793,8 +793,8 @@ public class DataSeeder(
             .OrderBy(c2 => c2.CommentId).FirstAsync();
         long commentId = reported.CommentId;
 
-        // Reports: keep target ActiveReportCount in sync by construction. ReportedUserId (owner ruling
-        // D8) is the account answerable for each target when it was reported — the story's author, the
+        // Reports: keep target ActiveReportCount in sync by construction. ReportedUserId (owner ruling)
+        // is the account answerable for each target when it was reported — the story's author, the
         // comment's author, the reported user — so /mod/users/{id} shows content reports too.
         Story reportedStory = stories[4];
         reportedStory.ActiveReportCount = 1;
@@ -877,7 +877,7 @@ public class DataSeeder(
         // badge row render a populated state; visible by default (DisplayOrder 1). Award
         // thresholds themselves are Integration-covered. EarnedCount matches the ground truth
         // seeded above (one RecommendationSuccess) — it used to be a free-standing 12, which the
-        // first recompute zeroed and the zero-count display filter (D21) then hid.
+        // first recompute zeroed and the zero-count display filter (owner ruling) then hid.
         context.UserBadges.Add(new UserBadge
         {
             UserId = users.Test.Id,

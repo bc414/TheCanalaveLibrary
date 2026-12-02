@@ -84,8 +84,8 @@ public static class StoryMappers
         actualStory.StoryListing.StoryTitle = tempStory.Title;
         actualStory.StoryListing.ShortDescription = tempStory.ShortDescription;
         actualStory.Rating = tempStory.Rating;
-        // StoryStatusId is never copied (WU-StoryLifecycle, D1) — status moves only through
-        // TransitionStatusAsync or moderator approve/reject. Neither is the cover (owner ruling D14):
+        // StoryStatusId is never copied (WU-StoryLifecycle, owner ruling) — status moves only through
+        // TransitionStatusAsync or moderator approve/reject. Neither is the cover (owner ruling):
         // an unconditional copy here once let any update whose DTO omitted it null the column, after
         // which UpdateStoryAsync deleted the live blob. The cover changes only through
         // UploadCoverArtAsync / RemoveCoverArtAsync.
@@ -130,8 +130,8 @@ public static class StoryMappers
         // The in-range check below is defensive only and never decides a rule: the WU37 pairing rules
         // (≥2 distinct members, every member in range, no member listed twice) are enforced upstream by
         // ServerStoryWriteService.ValidateStructuredTagGatesAsync before this mapper runs, and a
-        // violating DTO is refused there, not silently trimmed here (.claude/rules/features/stories.md
-        // §"Legality rules — enforced at service layer"; service audit §4 #5 resolved by enforcing, WU-ParityAndRemaining 2026-10-13).
+        // violating DTO is refused there, not silently trimmed here (resolved by enforcing,
+        // WU-ParityAndRemaining 2026-10-13).
         foreach (StoryCharacterPairingDto pairingDto in tempStory.StoryCharacterPairings)
         {
             StoryCharacterPairing pairing = new()

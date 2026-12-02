@@ -1,5 +1,4 @@
-# Accessibility mechanical gates (WU-A11y (Structure), 2026-07-31 — decision row 12 resolved;
-# see .claude/audit/Accessibility.md and roadmap.md §Resolved).
+# Accessibility mechanical gates (WU-A11y (Structure), 2026-07-31 — owner decision resolved).
 #
 # A separate script from check-design-tokens.ps1 rather than an extension of it: that script's
 # name and header both narrate a token-specific purpose, and a11y rules will churn independently
@@ -12,7 +11,7 @@
 #   - Keyboard operability / focus order — needs a rendered document with real Tab traversal.
 #     WU-A11y-Keyboard's scope (browser band), not a PowerShell gate's.
 #   - Contrast — needs computed CSS. Verified once via axe-DevTools per WU-A11y (Structure)'s
-#     browser pass, not mechanically gated going forward (see audit/Accessibility.md).
+#     browser pass, not mechanically gated going forward.
 #   - Heading order — needs a rendered document (conditional @if/@foreach branches make static
 #     heading-level tracking unreliable).
 #   - role="dialog" implies aria-modal — moot while aria-modal itself is deferred (gate B already

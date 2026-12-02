@@ -84,8 +84,7 @@ Standing rules:
   N≥2 scale-out story: `horizontal-scaling.md`.
 - **The dev S3 endpoint is Garage** (`.claude/rules/features/image-storage.md`). The client side is
   **the same AWS S3 SDK code** as Cloudflare R2 in prod — interchangeable only under the three
-  wire-format constraints centralized in `S3ImageStorageService.CreateClient`; rationale + R2
-  specifics: `audit/ImageStorage.md` "R2 interchangeability".
+  wire-format constraints centralized in `S3ImageStorageService.CreateClient`.
 - **ServiceDefaults** holds shared cross-cutting config (telemetry, health checks, resilience).
 
 **Dual-Configuration Strategy:** `dotnet ef` CLI cannot see AppHost's configuration. Design-time EF
@@ -152,8 +151,7 @@ The corrected lists (`.claude/rules/features/account-deletion.md`):
   profile comments, and on the messages of a conversation the deletion leaves empty.
 - **Blobs:** the profile picture's blob is deleted after the commit, best-effort, with the orphan
   sweep as the backstop (`.claude/rules/features/image-storage.md`). The covers of the user's stories
-  stay with the surviving stories; whether to strip them is owner-open (`roadmap.md` decision row 25,
-  tracker **F22**).
+  stay with the surviving stories.
 
 **Why poll votes survive when favorites cascade:** `.claude/rules/features/account-deletion.md`.
 
@@ -170,7 +168,7 @@ admin until a moderator assigns one on request): `.claude/rules/features/groups.
 change:
 1. **The anonymization must be genuine** (`.claude/rules/features/account-deletion.md`, rider (i)).
    A recommendation the story's author removed (`Rejected`, the sticky block record) refuses its
-   writer's delete; whether this rule reaches it is owner-open (tracker **F20**).
+   writer's delete.
 2. **No retained mapping, ever.** No `deleted_user → old_user_id` table, for support or any other
    purpose, and no softening of the hard delete into an anonymize-in-place.
 3. **Account-level fields go unconditionally** (rider (iii)). The obligation this puts on the
@@ -181,8 +179,7 @@ change:
 
 *Boundary, not ruled:* two polymorphic id columns keep the bare integer of a deleted account
 (`reports.reported_entity_id` on a `User` report; `notifications.related_entity_id` on the
-user-anchored types). Neither maps the id to the anonymized content, so rule 2 holds; whether they
-should be zeroed at deletion is owner-open (tracker **F19**).
+user-anchored types). Neither maps the id to the anonymized content, so rule 2 holds.
 
 **The deletion page's copy is the compliance surface** (`.claude/rules/features/account-deletion.md`):
 `DeletePersonalData.razor` enumerates this policy in the user's terms. **Change the policy, change the

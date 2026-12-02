@@ -14,7 +14,7 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="IChapterReadService.GetChapterForEditAsync"/>, which feeds the author-only editor
 /// form (<c>ChapterEditorPage.razor</c> — <c>[Authorize]</c>) and is gated with both
 /// <c>RequireAuthorization()</c> here and a story-authorship check inside the service itself
-/// (MA-301, fixed 2026-07-17).
+/// (fixed 2026-07-17).
 /// </para>
 /// <para>
 /// Writes all require an authenticated user (<c>RequireAuthorization()</c>, mirroring
@@ -24,7 +24,7 @@ namespace TheCanalaveLibrary.Server;
 /// inside the service itself (throwing <see cref="UnauthorizedAccessException"/>); Create/
 /// AddAlternateVersion/UpdateContent/SetPrimaryVersion/SetPublished previously carried no
 /// service-level ownership check, letting any authenticated caller mutate any story's chapters
-/// over HTTP (MA-301, fixed 2026-07-17).
+/// over HTTP (fixed 2026-07-17).
 /// </para>
 /// </summary>
 public static class ChapterEndpoints
@@ -67,7 +67,7 @@ public static class ChapterEndpoints
         // ExecuteAsync (unlike the other reads) because GetChapterForEditAsync enforces the
         // author gate and throws UnauthorizedAccessException for a non-author — the shared helper
         // translates that to 403 so ClientChapterReadService's 403→UnauthorizedAccessException
-        // mapping works over WASM (MA-301). Results.Json's null becomes an empty-body 200, which
+        // mapping works over WASM. Results.Json's null becomes an empty-body 200, which
         // ClientHttpHelpers.GetNullableFromJsonAsync tolerates.
         group.MapGet("/edit/{chapterContentId:long}",
                 (IChapterReadService chapters, long chapterContentId) =>

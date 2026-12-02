@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// <c>/mod/users/{UserId:int?}</c> renders two different surfaces off one route: a lookup view with
 /// no id, a per-user history + account-action view with one. The parameter was declared and never
-/// read from WU34 until WU-UserModeration wired it (tracker item B13), so these are the first tests
+/// read from WU34 until WU-UserModeration wired it, so these are the first tests
 /// to drive either branch.
 ///
 /// <para>The UTC-Kind regression test that used to live here moved to
@@ -50,7 +50,7 @@ public class ModUsersPageTests : BunitContext
         RecordingModerationWriteService writeService = new();
         Services.AddSingleton<IModerationReadService>(new StaticModerationReadService(history, UserReport));
         Services.AddSingleton<IModerationWriteService>(writeService);
-        // The reason picker reads the member-facing submission service since D9's split.
+        // The reason picker reads the member-facing submission service since the owner ruling's split.
         Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService
         {
             Reasons = [new ReportReasonDto(4, "Harassment", null)],
@@ -97,7 +97,7 @@ public class ModUsersPageTests : BunitContext
         cut.Markup.Should().Contain("3 active report(s)");
         cut.Markup.Should().Contain("Harassment");
 
-        // D8/B18 (WU-ModerationIntegrity): the history now reads ReportedUserId across every target
+        // Owner ruling (WU-ModerationIntegrity): the history now reads ReportedUserId across every target
         // type, so the scope caveat it used to carry is deleted, not narrowed.
         cut.Markup.Should().NotContain("not listed here");
 
@@ -208,7 +208,7 @@ public class ModUsersPageTests : BunitContext
         writeService.LastUserAction.Value.ReasonId.Should().Be(4, "the first seeded reason the fake offers");
     }
 
-    // ── Story-approval trust (WU-StoryLifecycle, D1) ──────────────────────────────
+    // ── Story-approval trust (WU-StoryLifecycle, owner ruling) ────────────────────
 
     [Fact]
     public void WithUserId_ShowsTrustLine()

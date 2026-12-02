@@ -45,7 +45,7 @@ public class ClientMessagingReadService(HttpClient http) : IMessagingReadService
             $"api/messaging/users/lookup?username={Uri.EscapeDataString(username)}");
 
     /// <summary>
-    /// The new-message email preference (owner ruling D18). Wrapped in <c>ExecuteAsync</c> server-side,
+    /// The new-message email preference (owner ruling). Wrapped in <c>ExecuteAsync</c> server-side,
     /// so a 401 becomes <see cref="SessionExpiredException"/> through the shared read translator.
     /// </summary>
     public async Task<bool> GetMyNewMessageEmailEnabledAsync()

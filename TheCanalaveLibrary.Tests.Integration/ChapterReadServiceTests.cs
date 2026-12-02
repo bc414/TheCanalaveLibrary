@@ -113,7 +113,7 @@ public class ChapterReadServiceTests(PostgresFixture postgres) : IntegrationTest
     {
         // Seed a fresh story with chapters in reverse-insert order to verify ordering is by
         // ChapterNumber, not insert order (relative-order assertion per testing.md discipline).
-        // Chapter writes gate on story authorship (MA-301): seed as the viewer-user, then read
+        // Chapter writes gate on story authorship: seed as the viewer-user, then read
         // back as anonymous.
         int freshStoryId = await SeedStoryAsync(_viewerUserId);
 
@@ -145,7 +145,7 @@ public class ChapterReadServiceTests(PostgresFixture postgres) : IntegrationTest
         _ = ch1; _ = ch2; _ = ch3; // suppress unused-variable warnings
     }
 
-    // --- Rating: NULL→story inheritance (Phase 0.5, WU26) ---
+    // --- Rating: NULL→story inheritance (WU26) ---
 
     [Fact]
     public async Task GetChapterForReadingAsync_NullRatedVersion_InheritsStoryRatingAsEffective()
@@ -177,7 +177,7 @@ public class ChapterReadServiceTests(PostgresFixture postgres) : IntegrationTest
     public async Task GetChapterForReadingAsync_IncludesPrevAndNextChapterNumbers()
     {
         // Seed a fresh story with 3 chapters; verify the middle one returns prev = 1, next = 3.
-        // Chapter writes gate on story authorship (MA-301): seed as the viewer-user, then read
+        // Chapter writes gate on story authorship: seed as the viewer-user, then read
         // back as anonymous (below, after the publish step).
         int freshStoryId = await SeedStoryAsync(_viewerUserId);
         SetActiveUser(_viewerUserId);
@@ -219,7 +219,7 @@ public class ChapterReadServiceTests(PostgresFixture postgres) : IntegrationTest
         middle.NextChapterNumber.Should().Be(3);
     }
 
-    // --- A3 (2026-07-24): ViewerHasCompletedStory / StoryIsComplete projection fields ---
+    // --- ViewerHasCompletedStory / StoryIsComplete projection fields ---
     // (the completion-gate wiring — see CompletionProducerTests for the auto-producer itself)
 
     [Fact]
@@ -311,7 +311,7 @@ public class ChapterReadServiceTests(PostgresFixture postgres) : IntegrationTest
 
     /// <summary>
     /// Creates and publishes a single Chapter-1 with an E-rated primary version, authored by
-    /// <c>_viewerUserId</c> (write-service gate, MA-301). Used by the A3 wiring tests, which only
+    /// <c>_viewerUserId</c> (write-service gate). Used by the wiring tests, which only
     /// need one readable chapter. Leaves the active user as <c>_viewerUserId</c> — callers switch
     /// the active user afterward for the actual read.
     /// </summary>
@@ -331,7 +331,7 @@ public class ChapterReadServiceTests(PostgresFixture postgres) : IntegrationTest
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Direct EF seed of an IsCompleted=true UserStoryInteraction row (A3 wiring tests).</summary>
+    /// <summary>Direct EF seed of an IsCompleted=true UserStoryInteraction row (wiring tests).</summary>
     private async Task SeedCompletedInteractionAsync(int userId, int storyId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

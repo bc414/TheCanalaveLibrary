@@ -4,14 +4,14 @@
 @inject ISpotlightReadService SpotlightReadService
 @inject IUserStoryInteractionWriteService Interactions
 
-@* The homepage Community Spotlight section (Feature 55, WU-Spotlight — audit/Spotlight.md).
+@* The homepage Community Spotlight section (WU-Spotlight).
    Coordination composite with sanctioned service injection (independent-concern rule, the
    NotificationBell precedent): the Home page is a device dispatcher only, and this section is
    slotted into both variants. Each placement is an ADDITIVE COMPOSITION of existing leaves —
    StoryCard beside the optional endorsing recommendation. No recommendation attached (or not
-   visible to this viewer) → the rec half simply stays blank, per the settled requirements.
-   The recommendation carries the Feature 30 reader entry points (Read It Later / Read now — owner
-   ruling D3) via ReadItLaterRecommendationCard. For a signed-in viewer the spotlight stories'
+   visible to this viewer) → the rec half simply stays blank (owner ruling).
+   The recommendation carries the reader entry points (Read It Later / Read now — owner
+   ruling) via ReadItLaterRecommendationCard. For a signed-in viewer the spotlight stories'
    interaction states are batch-loaded and handed to each StoryCard (WU-InertFeatures): the card's
    panel used to get no state at all, so its first flush wrote all-false over the viewer's real
    flags — and a card Read It Later beside it would have been flushed straight back. *@

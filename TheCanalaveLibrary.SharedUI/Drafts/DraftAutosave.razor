@@ -96,7 +96,7 @@
                 // unexpected exception here (e.g. a JS-interop failure inside Store.SaveAsync
                 // during a transient disconnect) would otherwise silently kill the draft-safety
                 // loop for the rest of the session — the exact failure class this component
-                // exists to prevent (MA-002).
+                // exists to prevent.
                 try
                 {
                     Dictionary<string, string?>? fields = await TryCaptureAsync();

@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// End-to-end coverage for the write-behind notification email fan-out (WU-NotifEmail, tracker B1):
+/// End-to-end coverage for the write-behind notification email fan-out (WU-NotifEmail):
 /// create-core enqueues → <see cref="OutboundEmailFlusher"/> hands the notification ids to
 /// <see cref="NotificationEmailComposer"/>, which resolves eligibility and composes, and sends the batch
 /// to <see cref="IMailTransport"/> (the pipeline was notification-only until WU-PrivateMessageEmail,
@@ -222,7 +222,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
         (await FlushAsync()).Should().Be(1);
     }
 
-    // ── Mid-batch SMTP death and cancellation (WU-NotificationCorrectness, R5) ────
+    // ── Mid-batch SMTP death and cancellation (WU-NotificationCorrectness) ────────
 
     [Fact]
     public async Task MidBatchDeath_RestoresOnlyTheUnsent_AndTheRetryDuplicatesNothing()
@@ -356,7 +356,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
             "one deferral in the batch that also sent, one in the batch that settled nothing — then it stops");
     }
 
-    // ── Shutdown drain (WU-NotificationCorrectness, R6) ──────────────────────────
+    // ── Shutdown drain (WU-NotificationCorrectness) ──────────────────────────────
 
     [Fact]
     public async Task DrainAll_DrainsPastTheFirstBatch_ToEmpty()
@@ -402,7 +402,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
         Transport.Sent.Should().BeEmpty();
     }
 
-    // ── D19: an override of one field never freezes the other (the point of the ruling) ──
+    // ── Owner ruling: an override of one field never freezes the other (the point of the ruling) ──
 
     [Fact]
     public async Task CollapsedOnlyOverride_DoesNotPinEmail_AgainstALaterDefaultFlip()
@@ -660,7 +660,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
     }
 
     /// <summary>
-    /// Writes a sparse override row directly, in canonical form (D19): <c>Collapsed</c> NULL (follow
+    /// Writes a sparse override row directly, in canonical form (owner ruling): <c>Collapsed</c> NULL (follow
     /// the default) and <c>EmailEnabled</c> NULL when it equals the type default. Deliberately NOT via
     /// <c>SetSettingAsync</c>: that method is self-scoped to the active user, and these tests need to
     /// set the *recipient's* preference while the *actor* is the one generating notifications.
@@ -685,7 +685,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Effective <c>EmailEnabled</c>, resolved per field (D19) straight from the tables.</summary>
+    /// <summary>Effective <c>EmailEnabled</c>, resolved per field (owner ruling) straight from the tables.</summary>
     private async Task<bool> EffectiveEmailEnabledAsync(int userId, NotificationTypeEnum type)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

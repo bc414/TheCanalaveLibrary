@@ -8,7 +8,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// The author side of the story lifecycle (WU-StoryLifecycle; owner rulings D1/D2): create always
+/// The author side of the story lifecycle (WU-StoryLifecycle; owner rulings): create always
 /// lands a Draft with no publish date, <see cref="IStoryWriteService.TransitionStatusAsync"/> applies
 /// the transition table against real Postgres (trust-waiver routing, the conditional-on-status write,
 /// the never-re-stamp publish date), and a property save never moves status. The pure table is
@@ -53,8 +53,8 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         int storyId = await CreateAsync(StoryStatusEnum.InProgress, originalPublished: new DateOnly(2019, 5, 4));
 
         Story story = await LoadAsync(storyId);
-        story.StoryStatusId.Should().Be(StoryStatusEnum.Draft, "a new story is always a Draft (D1)");
-        story.PublishedDate.Should().BeNull("NULL = never published on this site (D2)");
+        story.StoryStatusId.Should().Be(StoryStatusEnum.Draft, "a new story is always a Draft");
+        story.PublishedDate.Should().BeNull("NULL = never published on this site");
         story.OriginalPublishedDate.Should().Be(new DateOnly(2019, 5, 4),
             "the import's original date is kept as display-only provenance — and never backdates");
     }
@@ -165,7 +165,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
             .Should().ThrowAsync<KeyNotFoundException>();
     }
 
-    // ── Published-set moves, unpublish, republish (D2: never re-stamp) ──────────────
+    // ── Published-set moves, unpublish, republish (owner ruling: never re-stamp) ──────────────
 
     [Fact]
     public async Task PublishedMoves_UnpublishAndTrustedRepublish_KeepTheOriginalPublishDate()
@@ -186,7 +186,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         // SeedStoryAsync's PostApprovalStatus is InProgress, so the trusted resubmit lands there.
         (await TransitionAsync(storyId, StoryStatusEnum.PendingApproval)).Should().Be(StoryStatusEnum.InProgress);
         (await LoadAsync(storyId)).PublishedDate.Should().Be(original,
-            "republication is not a publication event — the story keeps its year-old date (D2)");
+            "republication is not a publication event — the story keeps its year-old date");
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
 
         Story story = await LoadAsync(storyId);
         story.StoryStatusId.Should().Be(StoryStatusEnum.PendingApproval,
-            "an in-queue edit is allowed and does not re-queue or publish (D1 sub-edge)");
+            "an in-queue edit is allowed and does not re-queue or publish");
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         draft.RejectionReason.Should().BeNull("the reason is only meaningful while the story is Rejected");
     }
 
-    // ── Takedown freezes status (D1's non-overlap, enforced — review fixes 2026-09-30) ──
+    // ── Takedown freezes status (the owner ruling's non-overlap, enforced — review fixes 2026-09-30) ──
 
     [Theory]
     [InlineData(StoryStatusEnum.InProgress, StoryStatusEnum.Draft)]           // unpublish
@@ -266,7 +266,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
     {
         // Without the freeze, the first row is step one of "unpublish → resubmit → in front of a
         // moderator", where approve would count toward trust and reject would overwrite the
-        // takedown's own reason — the overlap D1 confines rejection to pre-publication to avoid.
+        // takedown's own reason — the overlap the owner ruling confines rejection to pre-publication to avoid.
         int storyId = await SeedStoryAsync(_authorId, status: from);
         await UpdateStoryAsync(storyId, u => u
             .SetProperty(s => s.IsTakenDown, true)

@@ -7,8 +7,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for the A3 story-completion auto-producer (2026-07-24 — hidden-deferrals-tracker
-/// A3, closing the "spoiler gate fed a hardcoded false" deferral). Covers:
+/// Integration tests for the story-completion auto-producer (2026-07-24 — closing the "spoiler gate
+/// fed a hardcoded false" deferral). Covers:
 /// <list type="bullet">
 ///   <item><see cref="IUserStoryInteractionWriteService.MarkCompletedAsync"/> directly — idempotent,
 ///   anonymous no-op, stamps <c>CompletedDate</c>, transition-delta counters
@@ -120,7 +120,7 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
             "the user was never counted as in-progress, so the counter must not go negative");
     }
 
-    // ── MarkStartedAsync's StoriesInProgress delta (the bug this A3 work surfaced/fixed) ──────
+    // ── MarkStartedAsync's StoriesInProgress delta (the bug this work surfaced/fixed) ─────────
 
     [Fact]
     public async Task MarkStartedAsync_IncrementsStoriesInProgress_OnGenuineFlip()

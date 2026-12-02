@@ -142,7 +142,7 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
     }
 
     // ── The validation 400's error list (WU-ParityAndRemaining, 2026-10-13) ─────────
-    // Service audit §2.7.1: the server joined a validation exception's error list into Detail only, so
+    // The server joined a validation exception's error list into Detail only, so
     // WASM rebuilt a one-line list. For stories Detail is the fixed "Story validation failed.", so the
     // user saw that sentence instead of the real errors.
 
@@ -202,7 +202,7 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         body.RootElement.TryGetProperty("errors", out _).Should().BeFalse("an ArgumentException 400 stays detail-only");
     }
 
-    // ── GET /api/client-config (WU-ParityAndRemaining; service audit §2.7.3) ─────────
+    // ── GET /api/client-config (WU-ParityAndRemaining) ─────────
 
     [Fact]
     public async Task ClientConfig_IsAnonymous_AndCarriesTheServersSpriteRoot()

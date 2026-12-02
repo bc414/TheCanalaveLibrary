@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
-/// <summary>Unit tests for <see cref="LinkVerificationStatusHelper"/> (Feature 53, WU39) — the author-facing per-link status derivation, pure/no DbContext.</summary>
+/// <summary>Unit tests for <see cref="LinkVerificationStatusHelper"/> (WU39) — the author-facing per-link status derivation, pure/no DbContext.</summary>
 public class LinkVerificationStatusHelperTests
 {
     [Fact]

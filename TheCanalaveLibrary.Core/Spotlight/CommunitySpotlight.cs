@@ -4,8 +4,8 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// A Community Spotlight <b>placement</b> — one story (plus an optional endorsing recommendation)
-/// booked into one discrete calendar block on the homepage (Feature 55, WU-Spotlight; requirements
-/// record: <c>audit/Spotlight.md</c>). Created only by redeeming a <see cref="SpotlightSlot"/>
+/// booked into one discrete calendar block on the homepage (WU-Spotlight).
+/// Created only by redeeming a <see cref="SpotlightSlot"/>
 /// entitlement through <c>ISpotlightWriteService.RedeemSlotAsync</c>, which owns all eligibility
 /// rules (no self-spotlight, public story, per-story cooldown, block capacity).
 ///

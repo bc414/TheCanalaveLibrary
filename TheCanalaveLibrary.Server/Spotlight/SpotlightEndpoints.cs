@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="ISpotlightReadService"/> / <see cref="ISpotlightWriteService"/>
-/// (Feature 55, WU-Spotlight). Thin pass-throughs: no business logic here — validation and the
+/// (WU-Spotlight). Thin pass-throughs: no business logic here — validation and the
 /// block-capacity/cooldown/ownership checks live in the service (single enforcement point). The
 /// endpoint's only added job is exception→status translation via the shared
 /// <see cref="EndpointHelpers.ExecuteAsync"/> (layer5-wasm.md §"The Error-Translation

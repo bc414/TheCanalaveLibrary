@@ -5,8 +5,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="TagExpansionMap"/> — the pure value type that carries tag-hierarchy
-/// roll-up into <c>ServerStoryReadService.ApplyFilters</c> (WU-ApplyFiltersPurity, closes
-/// hidden-deferrals-tracker B12). Pure grouping/lookup logic, no DbContext, no DB.
+/// roll-up into <c>ServerStoryReadService.ApplyFilters</c>
+/// (WU-ApplyFiltersPurity). Pure grouping/lookup logic, no DbContext, no DB.
 ///
 /// <c>Expand</c>'s miss behavior is the highest-likelihood refactor bug this WU introduces: the
 /// retired per-request dictionary was keyed on the caller's own ids, so a miss was impossible. A

@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="IReportSubmissionService"/>). Uses <see cref="ReadOnlyApplicationDbContext"/>
 /// (no-tracking).
 ///
-/// <para><b>Role gate (owner ruling D9).</b> Every moderator-only read opens with the shared
+/// <para><b>Role gate (owner ruling).</b> Every moderator-only read opens with the shared
 /// <c>ActiveUser.RequireModerator()</c> — anonymous → <see cref="InvalidOperationException"/> (401),
 /// signed in without the role → <see cref="UnauthorizedAccessException"/> (403). It throws rather than
 /// returning empty: a mis-registered surface must look broken, not empty. The page's
@@ -101,9 +101,9 @@ public class ServerModerationReadService(
 
         // Step 3: stitch — drop report rows whose target no longer materializes (e.g. hard-deleted
         // between report submission and queue load). Not a rating-based drop — see Step 2. Such a row
-        // has no decision left in it: removal closes a target's siblings (D7) and account deletion
+        // has no decision left in it: removal closes a target's siblings (owner ruling) and account deletion
         // closes the reports on what it destroys (ReportLedger), so an *open* dropped row is a zombie
-        // from a path that does not close yet (tracker F13). The per-user history keeps these rows.
+        // from a path that does not close. The per-user history keeps these rows.
         return [..rows
             .Where(r =>
                 labelMap.TryGetValue(r.ReportedEntityType, out var dict) &&
@@ -155,7 +155,7 @@ public class ServerModerationReadService(
             join author in readDb.Users on s.AuthorId equals author.Id into authors
             from a in authors.DefaultIfEmpty()
             // Oldest submission first. SubmittedDate, not PublishedDate: PublishedDate is NULL for a
-            // story that has never been published (D2, WU-StoryLifecycle), and a resubmission after an
+            // story that has never been published (owner ruling, WU-StoryLifecycle), and a resubmission after an
             // unpublish (an author whose auto-approve was revoked) keeps its original date.
             orderby s.SubmittedDate, s.StoryId
             select new StorySubmissionQueueItemDto(
@@ -199,7 +199,7 @@ public class ServerModerationReadService(
 
         string label = user.UserName ?? $"User#{user.Id}";
 
-        // One predicate across every target type (owner ruling D8, tracker B18): ReportedUserId is the
+        // One predicate across every target type (owner ruling): ReportedUserId is the
         // account answerable for the artifact when the report was filed — the user for a User report,
         // the author or sender otherwise, and the target of every moderator-filed row. It replaced a
         // User-only predicate whose page had to warn that reports on the person's content were missing.
@@ -234,7 +234,7 @@ public class ServerModerationReadService(
                     .ToDictionary(g => g.Key, g => g.Select(r => r.ReportedEntityId).Distinct().ToList()));
 
         // Unlike the queue, rows are never dropped here: the Report row is the ledger and outlives its
-        // target (D8(b)), so a target that no longer materializes keeps its row, labelled as deleted.
+        // target (owner ruling), so a target that no longer materializes keeps its row, labelled as deleted.
         List<ReportQueueItemDto> reports = [..rows.Select(r =>
         {
             (string targetLabel, string? targetUrl, int count) =
@@ -281,7 +281,7 @@ public class ServerModerationReadService(
     /// rating preference (settled 2026-07-18; see <c>content-safety.md</c> §"Moderator review
     /// surfaces are work surfaces"). Every other target type here already carries no rating filter
     /// (Recommendation/BlogPost/Comment/User/Message), so this keeps all six content arms consistent. The
-    /// ledger-only <see cref="ReportedEntityType.Group"/> arm (owner ruling D13) lifts <c>GroupAudience</c> for
+    /// ledger-only <see cref="ReportedEntityType.Group"/> arm (owner ruling) lifts <c>GroupAudience</c> for
     /// the same reason.
     /// </summary>
     private static async Task<Dictionary<ReportedEntityType, Dictionary<long, (string Label, string? Url, int Count)>>>
@@ -391,7 +391,7 @@ public class ServerModerationReadService(
                     break;
                 case ReportedEntityType.Group:
                 {
-                    // Ledger-only rows (the assign-admin action, owner ruling D13): born resolved, so they
+                    // Ledger-only rows (the assign-admin action, owner ruling): born resolved, so they
                     // appear under "Show resolved" and in the per-user history. Without this arm Step 3
                     // would drop them silently. Groups have no ActiveReportCount (0).
                     var intIds = ids.Select(id => (int)id).ToList();

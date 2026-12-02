@@ -129,7 +129,7 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
         await reply.Should().NotThrowAsync();
     }
 
-    // ── Owner ruling D20's throttle half (WU-ThrottleCoverage, 2026-10-13) ───────────────────────
+    // ── An owner ruling's throttle half (WU-ThrottleCoverage, 2026-10-13) ────────────────────────
     // ContentCreate now reaches custom lists (create + clone), series and arcs; the three new kinds
     // (Vote, RepeatRequest, Reveal) each have a real call site. Each test gets a fresh limiter
     // (InitializeAsync builds a new factory), so the counts are natural.
@@ -160,7 +160,7 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
 
         int sourceId = await lists.CreateListAsync("Clone source", isPublic: false);
         await lists.CreateListAsync("Second list", isPublic: false);
-        await lists.CloneListAsync(sourceId); // a clone is a list create (D20)
+        await lists.CloneListAsync(sourceId); // a clone is a list create (owner ruling)
 
         Func<Task> overLimit = () => lists.CreateListAsync("One past the bucket", isPublic: false);
 

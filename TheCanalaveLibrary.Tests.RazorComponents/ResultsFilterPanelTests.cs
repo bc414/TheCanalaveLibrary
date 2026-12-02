@@ -16,7 +16,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 ///
 /// <b>Not tested here:</b> TagFilter include/exclude logic (covered by TagFilterTests);
 /// UserStoryInteractionFilter toggle logic (covered by UserStoryInteractionFilterTests);
-/// live visual rendering (Stage 6 sign-off required per WU8/WU13 precedent).
+/// live visual rendering (sign-off required per WU8/WU13 precedent).
 /// </summary>
 public class ResultsFilterPanelTests : BunitContext
 {
@@ -162,7 +162,7 @@ public class ResultsFilterPanelTests : BunitContext
         emitted.Page.Should().Be(1, "Apply always resets to page 1 regardless of InitialFilter.Page");
     }
 
-    // ── MA-402: late (async-resolved) InitialFilter re-syncs until first interaction ─────────
+    // ── Late (async-resolved) InitialFilter re-syncs until first interaction ─────────
 
     [Fact]
     public async Task InitialFilter_ArrivingAfterFirstRender_SeedsBuffersAndCheckboxes()
@@ -180,7 +180,7 @@ public class ResultsFilterPanelTests : BunitContext
 
         // The Ignore checkbox must now render checked (pre-fix it stayed unchecked forever)...
         cut.FindAll("input[type='checkbox']").Should().Contain(cb => cb.HasAttribute("checked"),
-            "the late-arriving default-exclusion seed must reflect in the interaction checkboxes (MA-402)");
+            "the late-arriving default-exclusion seed must reflect in the interaction checkboxes");
 
         // ...and Apply must emit the seeded exclusion. (#rfp-apply is the stable Apply id — the
         // interaction axis renders checkboxes, not buttons.)
@@ -204,10 +204,10 @@ public class ResultsFilterPanelTests : BunitContext
 
         await cut.Find("#rfp-apply").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         emitted!.TextQuery.Should().Be("torterra",
-            "after the user's first interaction the panel stops re-syncing from InitialFilter (MA-402)");
+            "after the user's first interaction the panel stops re-syncing from InitialFilter");
     }
 
-    // ── Page size (tracker B16): the dispatcher's, echoed, never frozen ──────────────
+    // ── Page size: the dispatcher's, echoed, never frozen ──────────────
 
     [Fact]
     public async Task Apply_EchoesTheInitialFiltersPageSize()
@@ -245,7 +245,7 @@ public class ResultsFilterPanelTests : BunitContext
         emitted.TextQuery.Should().Be("torterra", "the guard still protects what the user did touch");
     }
 
-    // ── Ship seeding parity (decision row 13, closes tracker B11) ────────────────────
+    // ── Ship seeding parity (owner ruling) ────────────────────
 
     private static StoryFilterDto ShipSeedFilter() => new()
     {
@@ -288,7 +288,7 @@ public class ResultsFilterPanelTests : BunitContext
     public void SeededShips_ReSyncOnLateParameterSet()
     {
         // The dispatcher resolves ship labels asynchronously, so the first render hands the panel
-        // empty lists. Without the MA-402 re-seed the axis would stay blank forever.
+        // empty lists. Without the re-seed the axis would stay blank forever.
         IRenderedComponent<ResultsFilterPanel> cut = Render<ResultsFilterPanel>(p => p
             .Add(c => c.InitialFilter, new StoryFilterDto()));
 
@@ -322,7 +322,7 @@ public class ResultsFilterPanelTests : BunitContext
             .Add(c => c.InitialExcludedShipNames, ["Brock"]));
 
         await cut.Find("#rfp-apply").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-        emitted!.IncludedShips.Should().BeEmpty("the user's removal wins over any later seed (MA-402)");
+        emitted!.IncludedShips.Should().BeEmpty("the user's removal wins over any later seed");
     }
 }
 

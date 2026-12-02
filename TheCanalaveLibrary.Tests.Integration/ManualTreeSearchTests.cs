@@ -6,7 +6,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="ServerManualTreeSearchReadService"/> (Feature 33 / WU40) —
+/// Integration tests for <see cref="ServerManualTreeSearchReadService"/> (WU40) —
 /// the stateless degree-1 pivots over LIVE tables that power the Explore and Deep Dive tabs —
 /// plus the Pinned Story write gate (<see cref="IUserSettingsService.UpdateAuthorSettingsAsync"/>)
 /// and the WU40 path-hop hydration on <see cref="ITreeSearchReadService.SearchAsync"/>.
@@ -470,7 +470,7 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         matureView.Stories.Select(d => d.EntityId).Should().BeEquivalentTo([sfw, mature]);
     }
 
-    // ── Pinned Story write gate (Phase 2) ──────────────────────────────────────────────────────
+    // ── Pinned Story write gate ────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task UpdateAuthorSettings_PinsOwnPublishedStory_AndRejectsForeignOrMissing()
@@ -492,7 +492,7 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         // but the gate lives server-side).
         Func<Task> pinForeign = () => settings.UpdateAuthorSettingsAsync(new AuthorSettingsDto(Rating.T, foreign));
         await pinForeign.Should().ThrowAsync<UserSettingsValidationException>(
-            "the ownership/visibility gate is a business rule → 400, not an auth failure (MA-611)");
+            "the ownership/visibility gate is a business rule → 400, not an auth failure");
 
         // Null unpins.
         await settings.UpdateAuthorSettingsAsync(new AuthorSettingsDto(Rating.T, null));

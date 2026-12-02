@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Drains the <see cref="UserActivityBuffer"/> into one batched upsert on <c>User.LastActiveUtc</c>
-/// (WU-SiteDailyStat, Feature 62 L2 — the signal-buffering pattern's flush half, layer2-services.md;
+/// (WU-SiteDailyStat — the signal-buffering pattern's flush half, layer2-services.md;
 /// sibling of <see cref="ReadingProgressFlusher"/>). <c>GREATEST</c> is Postgres's null-tolerant
 /// max — a first-ever ping (existing value NULL) just adopts the new stamp, so the merge is
 /// idempotent under an <c>EnableRetryOnFailure</c> replay.

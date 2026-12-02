@@ -7,10 +7,10 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="ProfileBanner"/> (WU30, Feature 21) covering the follow→vouch seam:
+/// Render tests for <see cref="ProfileBanner"/> (WU30) covering the follow→vouch seam:
 /// vouching is follow-gated, and <see cref="FollowButton"/> owns its own toggle (self-contained
 /// write), so the banner has to hear about a follow made in the same visit or the vouch affordance
-/// stays hidden until a reload — the staleness recorded in <c>audit/Following.md</c>.
+/// stays hidden until a reload.
 ///
 /// <b>What is NOT tested here:</b> the vouch dialog's EditorView (Quill is JS-backed — manual band)
 /// and service persistence (<c>FollowingWriteServiceTests</c>, Integration tier).

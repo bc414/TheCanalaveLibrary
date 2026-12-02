@@ -11,7 +11,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="AddToCustomListMenu"/> (Feature 51, WU-CustomLists) — the StoryCard
+/// Render tests for <see cref="AddToCustomListMenu"/> (WU-CustomLists) — the StoryCard
 /// caret-menu expander. Covers: hidden for anonymous viewers, on-demand membership load on expand,
 /// toggle rows calling Add/Remove with the right (listId, storyId), the create-and-add two-step,
 /// and validation errors surfaced via <c>InlineAlert</c>.

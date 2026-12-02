@@ -5,8 +5,8 @@
 @inject NavigationManager Nav
 @inject ILogger<ReadItLaterRecommendationCard> Logger
 
-@* Coordination composite — a read-only RecommendationCard plus its two Feature 30 reader entry points
-   (owner ruling D3), for the discovery hosts that show recommendations beside story cards (Explore,
+@* Coordination composite — a read-only RecommendationCard plus its two reader entry points
+   (owner ruling), for the discovery hosts that show recommendations beside story cards (Explore,
    Deep Dive, Community Spotlight). It owns the one write those hosts share — Read It Later from the
    card, which saves the story AND records this recommendation as how it was saved — so the three hosts
    don't each re-implement the login nudge, the call and the error slot. (RecommendationSection, which
@@ -16,7 +16,7 @@
    back to false (the panel-clobber closure, WU-InertFeatures).
    The saved state is the HOST's (IsReadItLaterSaved), never latched here: the panel beside the card
    can clear the same bit, and a latched "saved" would leave the button disabled over a story that is
-   no longer saved — blocking D3's "a re-RIL after a clear starts a new one" (review fixes). Holds a
+   no longer saved — blocking the owner ruling's "a re-RIL after a clear starts a new one" (review fixes). Holds a
    per-item error slot, so a host that swaps the Rec under one instance keys it on the rec id
    (layer3.5-structure.md §"@key"). *@
 

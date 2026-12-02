@@ -13,7 +13,7 @@ public enum PollStatus : short
 /// <summary>
 /// A voter shown in a poll's public voter list (Public / opted-in VoterChoice modes).
 /// <see cref="UserId"/> and <see cref="UserName"/> are both <c>null</c> for an anonymized vote — the
-/// voter deleted their account and the vote survived (owner ruling D13). The list renders it as
+/// voter deleted their account and the vote survived (owner ruling). The list renders it as
 /// "[deleted user]" rather than omitting it, so its length keeps matching the option's count.
 /// </summary>
 public record PollVoterDto(int? UserId, string? UserName);
@@ -34,7 +34,7 @@ public record PollOptionResultDto(
 /// Full display projection of a poll for any viewer. Viewer-relative fields
 /// (<see cref="ViewerVotedOptionIds"/>, <see cref="ResultsVisibleToViewer"/>) are computed
 /// server-side against <c>IActiveUserContext</c>. <see cref="OwnerId"/> and
-/// <see cref="OwnerUserName"/> are null when the owner's account was deleted (owner ruling D11);
+/// <see cref="OwnerUserName"/> are null when the owner's account was deleted (owner ruling);
 /// such a poll is owned by nobody.
 /// </summary>
 public record PollDto(

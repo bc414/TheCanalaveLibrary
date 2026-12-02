@@ -8,18 +8,18 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// The home of owner ruling D10's invariant (WU-TptHardDelete): <b>deleting a content parent leaves no
+/// The home of an owner ruling's invariant (WU-TptHardDelete): <b>deleting a content parent leaves no
 /// TPT base row behind</b> — no <c>base_comments</c> row for its comments, no <c>base_polls</c> row (or
 /// option, or vote) for its polls — on every delete path: chapter, profile / site / group blog post,
 /// and the moderation hard delete of a story or blog post. Plus the FK posture itself: each of the five
 /// content-parent → TPT-child FKs refuses a raw parent delete with 23001 (the only tests that catch a
 /// future migration silently reverting RESTRICT to CASCADE), and a catalog guard over
 /// <c>pg_constraint.confdeltype</c> for those five plus the two SET NULL FKs that must not flip
-/// (<c>parent_comment_id</c>, D12; the poll owner, D11).
+/// (<c>parent_comment_id</c> and the poll owner, both owner rulings).
 ///
 /// <para><b>Assertions read raw SQL.</b> "Zero surviving base rows" is counted with
 /// <c>SELECT COUNT(*) … WHERE id = ANY(@ids)</c> over ids captured before the delete. An EF query over
-/// <c>BaseComments</c> would throw while materializing an orphan (the very poison D10 describes) and
+/// <c>BaseComments</c> would throw while materializing an orphan (the very poison that ruling describes) and
 /// make a failing test unreadable.</para>
 ///
 /// <para><b>Seeding plan (canalave-conventions/testing.md's integration rules):</b>
@@ -138,7 +138,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task GroupPostDelete_ByItsAuthor_Succeeds_AndLeavesNoBaseComment_OrPollRows()
     {
-        // D10's group-post lifecycle case: before WU-TptHardDelete a group-post author could never
+        // The owner ruling's group-post lifecycle case: before WU-TptHardDelete a group-post author could never
         // delete their post (the profile-only path hit a 0-row stub delete → 500).
         int groupId = await CreateGroupAsync(_authorId);
         int postId = await CreateGroupPostAsync(groupId, _authorId);
@@ -177,7 +177,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
                 .ResolveWithRemovalAsync(reportId, "Illegal content.", hardDelete: true);
 
         (await CountBaseCommentsAsync(ids)).Should().Be(0,
-            "a story's hard delete must leave no base comment from any of its chapters (D10)");
+            "a story's hard delete must leave no base comment from any of its chapters");
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM stories WHERE story_id = {storyId}")).Should().Be(0);
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapters WHERE story_id = {storyId}")).Should().Be(0);
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapter_contents WHERE chapter_id = ANY({new[] { ch1, ch2 }})"))
@@ -281,9 +281,9 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
             ["fk_blog_post_polls_base_blog_posts_blog_post_id"]  = "r",
             ["fk_group_comments_groups_group_id"]                = "r",
             ["fk_group_blog_posts_groups_group_id"]              = "r",
-            // D12: the reparent mechanism — must stay SET NULL, never swept up into RESTRICT.
+            // Owner ruling: the reparent mechanism — must stay SET NULL, never swept up into RESTRICT.
             ["fk_base_comments_base_comments_parent_comment_id"] = "n",
-            // D11: a poll survives its owner.
+            // Owner ruling: a poll survives its owner.
             ["fk_base_polls_asp_net_users_owner_id"]             = "n",
         };
 
@@ -298,7 +298,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
                 actual[reader.GetString(0)] = reader.GetString(1);
 
         actual.Should().BeEquivalentTo(expected,
-            "confdeltype: r = RESTRICT, n = SET NULL (owner rulings D10, D11, D12)");
+            "confdeltype: r = RESTRICT, n = SET NULL (owner rulings)");
     }
 
     // ── Assertion helpers ────────────────────────────────────────────────────────
@@ -316,9 +316,9 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     private async Task AssertBlogPostGoneWithDependentsAsync(int postId, long[] commentIds, int pollId, int[] optionIds)
     {
         (await CountBaseCommentsAsync(commentIds)).Should().Be(0,
-            "no base_comments row may outlive its blog post (D10)");
+            "no base_comments row may outlive its blog post");
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_polls WHERE poll_id = {pollId}"))
-            .Should().Be(0, "no base_polls row may outlive its blog post (D10)");
+            .Should().Be(0, "no base_polls row may outlive its blog post");
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM poll_options WHERE poll_option_id = ANY({optionIds})"))
             .Should().Be(0, "options cascade off the deleted base_polls row");
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM poll_votes WHERE poll_option_id = ANY({optionIds})"))
@@ -339,7 +339,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
         PostgresException ex = (await act.Should().ThrowAsync<PostgresException>()).Which;
         ex.SqlState.Should().Be(PostgresErrorCodes.RestrictViolation);
         ex.ConstraintName.Should().Be(constraint,
-            "a CASCADE here would silently orphan the TPT base rows (D10)");
+            "a CASCADE here would silently orphan the TPT base rows");
     }
 
     // ── Seeding helpers ──────────────────────────────────────────────────────────
@@ -437,7 +437,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
         await db.SaveChangesAsync();
 
         int[] optionIds = [..poll.PollOptions.OrderBy(o => o.SortOrder).Select(o => o.PollOptionId)];
-        // A vote row carries its poll and the poll's mode (D23's composite FKs; single-choice here).
+        // A vote row carries its poll and the poll's mode (an owner ruling's composite FKs; single-choice here).
         db.PollVotes.Add(new PollVote { PollId = poll.PollId, PollOptionId = optionIds[0], UserId = _otherId });
         db.PollVotes.Add(new PollVote { PollId = poll.PollId, PollOptionId = optionIds[1], UserId = _thirdId });
         await db.SaveChangesAsync();

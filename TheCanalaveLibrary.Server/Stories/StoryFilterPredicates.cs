@@ -13,8 +13,8 @@ namespace TheCanalaveLibrary.Server;
 /// story-listing surfaces use — a second transcription of tag roll-up and interaction exclusion is
 /// precisely the drift this class exists to prevent.
 ///
-/// <para><b>Pure and synchronous</b> (the WU-ApplyFiltersPurity invariant, hidden-deferrals-tracker
-/// B12): no <c>DbContext</c>, no I/O, no ambient state. The hierarchy roll-up arrives as the
+/// <para><b>Pure and synchronous</b> (the WU-ApplyFiltersPurity invariant):
+/// no <c>DbContext</c>, no I/O, no ambient state. The hierarchy roll-up arrives as the
 /// <c>expansion</c> argument and the viewer as <c>viewerId</c>, so every result is a function of its
 /// inputs alone — reproducible, loggable, replayable. Callers resolve the map themselves (see
 /// <see cref="NamesTagIds"/>, which lets an unfiltered read skip the load entirely).</para>

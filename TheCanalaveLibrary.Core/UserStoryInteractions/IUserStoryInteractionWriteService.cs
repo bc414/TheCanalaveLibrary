@@ -15,13 +15,13 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     ///   <item>Removes the row entirely when all seven bits are false (sparse semantics).</item>
     ///   <item>Accepts every combination — spec §4's zero-coupling model forbids nothing
     ///   (ValidateCombination is an empty extension point for future restrictions).</item>
-    ///   <item><b>Guards raises only (owner ruling D6):</b> if any bit goes false→true (with no row,
+    ///   <item><b>Guards raises only (owner ruling):</b> if any bit goes false→true (with no row,
     ///   every true bit), the story must be visible to the caller, else
     ///   <see cref="KeyNotFoundException"/> and nothing is written — a mixed payload is refused
     ///   whole. Clears on the caller's existing row, including the all-false delete, always succeed,
     ///   even when the story is now hidden (rating, status or takedown). No row + all-false is a
     ///   silent no-op for any story id, real or not.</item>
-    ///   <item><b>Attribution removal (owner ruling D3, trigger 1):</b> when <c>IsReadItLater</c> goes
+    ///   <item><b>Attribution removal (owner ruling):</b> when <c>IsReadItLater</c> goes
     ///   true→false, the viewer's recommendation attribution for the story is deleted in the same unit
     ///   of work — the attribution describes how that bit was set, so it dies with it.</item>
     /// </list>
@@ -30,13 +30,13 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     Task SetUserStoryInteractionStateAsync(int storyId, UserStoryInteractionStateUpdate update);
 
     /// <summary>
-    /// The recommendation card's Read It Later button (Feature 30's durable entry point, owner ruling
-    /// D3). In <b>one</b> unit of work: upserts the viewer's interaction row for the recommendation's
+    /// The recommendation card's Read It Later button (recommendation attribution's durable entry point, owner ruling).
+    /// In <b>one</b> unit of work: upserts the viewer's interaction row for the recommendation's
     /// story with <c>IsReadItLater = true</c> (stamping <c>ReadItLaterDate</c> once; every other bit
     /// untouched — unlike <see cref="SetUserStoryInteractionStateAsync"/>'s six-bit absolute set) and,
     /// when this call flipped the bit false→true, records the recommendation as the attribution — unless
     /// one already exists (first wins) or the viewer is the story's author (the save still happens).
-    /// A raise, so the full story-visibility guard applies (D6).
+    /// A raise, so the full story-visibility guard applies (owner ruling).
     /// </summary>
     /// <exception cref="InvalidOperationException">The viewer is anonymous (the UI nudges to log in first).</exception>
     /// <exception cref="KeyNotFoundException">The recommendation does not exist, is not <c>Approved</c>,
@@ -48,10 +48,10 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     /// <paramref name="storyId"/>. Called by the reading page when Ch.1 reaches ≥90% scroll
     /// (WU26). Never clears other interaction flags. Anonymous viewers are silently ignored.
     /// On a genuine false→true flip (and only when not already completed), also applies the
-    /// <c>StoriesInProgress</c> transition-delta (A3, 2026-07-24) — this is the sole real-time
+    /// <c>StoriesInProgress</c> transition-delta — this is the sole real-time
     /// producer of that counter's increment; <see cref="MarkCompletedAsync"/>'s decrement depends
     /// on it having run first.
-    /// <para><b>Direct-link attribution (owner ruling D3):</b> <paramref name="attributedRecommendationId"/>
+    /// <para><b>Direct-link attribution (owner ruling):</b> <paramref name="attributedRecommendationId"/>
     /// is the <c>?rec=</c> a reader arrived with. In the same save, it becomes the viewer's attribution
     /// for the story when none exists yet and the recommendation is attributable (belongs to this story,
     /// <c>Approved</c>, not taken down, viewer not the story's author). The URL is untrusted and this is
@@ -62,7 +62,7 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
 
     /// <summary>
     /// Idempotent upsert that flips <c>IsCompleted = true</c> for the current viewer on
-    /// <paramref name="storyId"/> — the application-side producer for spec §5.12 (A3, 2026-07-24).
+    /// <paramref name="storyId"/> — the application-side producer for spec §5.12.
     /// Mirrors <see cref="MarkStartedAsync"/>: a durable direct write, never routed through the
     /// reading-progress signal buffer. Callers gate invocation to Completed stories only (an ongoing
     /// story's "caught up" state stays the existing query-time computation — never auto-set here);

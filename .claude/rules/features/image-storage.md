@@ -27,6 +27,8 @@ Who deletes a stored blob, why cover upload persists its own reference, why dev 
 - **Accepted consequence:** cover upload is an immediate commit, so form-cancel no longer reverts a cover — if that is wanted it is an explicit revert action to build, not an emergent property to preserve. (chosen 2026-08-07)
 - *Mechanism — inline sites, and why they run post-commit.* A blob delete cannot be rolled back, so it must never precede the commit it depends on; if the commit fails, no blob was touched, and if the blob delete fails, the sweeper collects it. That ordering is what makes the two owners compose instead of overlap. (chosen 2026-08-07)
 - **Read the reference set unfiltered** — the anti-join must run against the write context or `IgnoreQueryFilters`. A global query filter (takedown, story status, confidentiality) hides referenced rows and makes live covers look orphaned. This is the one failure mode that destroys real user data, and it is the regression test that matters most. (chosen 2026-08-07)
+- **Grace window** — never delete a blob whose store-reported last-modified is under 24h, so the sweep cannot race an in-flight upload whose column write has not landed. (chosen 2026-08-07)
+- **Log-only first cycle plus a per-cycle delete cap** — bounds the blast radius of a wrong predicate before it is trusted. (chosen 2026-08-07)
 - Direction is fixed: anti-join **the store against the database**, never the reverse. A row pointing at a missing blob is a different and non-destructive defect — log it, never act on it. (chosen 2026-08-07)
 
 ## Dev S3 endpoint is Garage, not the spec's MinIO

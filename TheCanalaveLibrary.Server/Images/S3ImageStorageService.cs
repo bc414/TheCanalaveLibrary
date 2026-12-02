@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Server;
 /// so entity rows never care which provider wrote them. In S3 mode those URLs are served by the
 /// <c>/uploads/{**key}</c> endpoint (ImageEndpoints.cs).
 ///
-/// <b>R2 interchangeability constraints (verified 2026-07-05, audit/ImageStorage.md):</b>
+/// <b>R2 interchangeability constraints (verified 2026-07-05):</b>
 /// <list type="bullet">
 /// <item><c>UseChunkEncoding = false</c> on every upload — R2 does not implement SigV4 streaming
 /// (aws-chunked) payloads, which the SDK otherwise emits by default; unchunked signed payloads
@@ -147,7 +147,7 @@ public class S3ImageStorageService(
     /// Pages <c>ListObjectsV2</c> once per upload prefix (<see cref="ImageUploadRules.KeyPrefixes"/>,
     /// never the whole bucket: sprites may share it) at <see cref="S3ImageStorageOptions.ListPageSize"/>
     /// keys a page, following the continuation token until the listing is no longer truncated. No span:
-    /// the orphan sweep's span covers the listing (owner ruling D14).
+    /// the orphan sweep's span covers the listing (owner ruling).
     /// </summary>
     public async IAsyncEnumerable<StoredImage> EnumerateAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)

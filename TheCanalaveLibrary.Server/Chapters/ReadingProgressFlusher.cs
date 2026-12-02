@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Drains the <see cref="ReadingProgressBuffer"/> into one batched PostgreSQL upsert
-/// (Feature 44 L2 — the signal-buffering pattern's flush half, layer2-services.md).
+/// (L2 — the signal-buffering pattern's flush half, layer2-services.md).
 ///
 /// Batch mechanics: <c>unnest(array...)</c> feeding <c>INSERT … ON CONFLICT DO UPDATE</c> — the
 /// PostgreSQL replacement for SQL-Server-era TVP+MERGE (<c>MERGE</c> would demand PG 15+; this

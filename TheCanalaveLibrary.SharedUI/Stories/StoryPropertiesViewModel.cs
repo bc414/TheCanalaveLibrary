@@ -21,7 +21,7 @@ public class StoryPropertiesViewModel : EditorFormViewModel
 
     public Rating Rating { get; set; }
 
-    // No StoryStatusId (WU-StoryLifecycle, D1): the live status is not a form field — it moves only
+    // No StoryStatusId (WU-StoryLifecycle, owner ruling): the live status is not a form field — it moves only
     // through StoryLifecyclePanel → IStoryWriteService.TransitionStatusAsync.
 
     [MaxLength(512)]
@@ -45,7 +45,7 @@ public class StoryPropertiesViewModel : EditorFormViewModel
     public List<StoryCharacterDto> SelectedCharacters { get; set; } = new();
     public List<StoryCharacterPairingDto> SelectedPairings { get; set; } = new();
 
-    // ── "Also posted on" external links + original dates (Feature 53 reframe, WU38d) ──
+    // ── "Also posted on" external links + original dates (reframe, WU38d) ──
     public List<StoryExternalLinkEditDto> ExternalLinks { get; set; } = new();
     public DateOnly? OriginalPublishedDate { get; set; }
     public DateOnly? OriginalLastUpdatedDate { get; set; }

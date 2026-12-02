@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="DeepDiveTab"/> (Feature 33 / WU40) — the bounded chain-of-trust
+/// Render tests for <see cref="DeepDiveTab"/> (WU40) — the bounded chain-of-trust
 /// paradigm. Covers: click-is-the-only-gesture auto-add, the anti-bounce guard, the four
 /// direction-labeled toggles gating future walks, and the floating info panel (non-blocking —
 /// no backdrop). Tier: RazorComponents (bUnit; panel drag/resize is JS-module territory — E2E).
@@ -63,7 +63,7 @@ public class DeepDiveTabTests : BunitContext
     public async Task PanelRecommendation_ReadItLater_CallsTheCardProducer()
     {
         // A spotlighted recommender's node carries the rec that earned the edge; its floating panel
-        // renders that rec with the Feature 30 entry points (owner ruling D3, WU-InertFeatures).
+        // renders that rec with the Recommendation Attribution entry points (owner ruling, WU-InertFeatures).
         _manualTree.StoryResult = new ManualTreeNeighborsDto
         {
             RecommendationFamily = new ManualTreeSectionDto<ManualTreeRecItemDto>(
@@ -104,7 +104,7 @@ public class DeepDiveTabTests : BunitContext
     [Fact]
     public async Task GemNode_CardReadItLater_TheStoryCardPanelBesideItAdoptsTheSave()
     {
-        // The panel-clobber closure (C11, the spec's "sharpest trap"): the panel beside the card must
+        // The panel-clobber closure (the spec's "sharpest trap"): the panel beside the card must
         // show the card's save, or its next six-bit flush writes IsReadItLater = false over it. Fails
         // if the tab stops refreshing its state entry on the card's OnSaved.
         IRenderedComponent<DeepDiveTab> cut = RenderUserRootWithGemNode((6, 3));

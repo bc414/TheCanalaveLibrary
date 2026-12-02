@@ -6,7 +6,7 @@
    Contract:
      - ViewModel carries field values + structured tag state + validation errors (set by the page).
      - OnValidSubmit fires when EditForm validation passes; the page then calls GetLongDescriptionAsync()
-       before mapping to the write DTO. The cover is NOT part of the submit (owner ruling D14): picking a
+       before mapping to the write DTO. The cover is NOT part of the submit (owner ruling): picking a
        file raises OnCoverSelected at once and "Remove cover" raises OnRemoveCover; the page uploads or
        removes through the write service, which persists the change itself. The page's writes never
        overlap: CoverUploadBusy disables the picker, "Remove cover" and the submit while a cover call
@@ -40,7 +40,7 @@
     </div>
 
     @* ── Rating + Status when published (side by side on wider screens) ─────────
-       The story's live status is NOT a form field (WU-StoryLifecycle, D1): it moves only through
+       The story's live status is NOT a form field (WU-StoryLifecycle, owner ruling): it moves only through
        StoryLifecyclePanel. This select is PostApprovalStatus — what the story becomes when it is
        published — so it only matters (and only shows) while the story isn't published yet. *@
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -196,7 +196,7 @@
         </div>
     </div>
 
-    @* ── "Also posted on" external links + original dates (Feature 53 reframe, WU38d) ── *@
+    @* ── "Also posted on" external links + original dates (reframe, WU38d) ── *@
     <div class="flex flex-col gap-2">
         <p class="text-sm font-semibold text-(--color-text)">Also posted on</p>
         <p class="text-xs text-(--color-text-muted)">

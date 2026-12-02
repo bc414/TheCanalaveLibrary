@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for the fanonization pipeline (WU-TagFanon Groups 6–8): dashboard grouping +
+/// Integration tests for the fanonization pipeline (WU-TagFanon): dashboard grouping +
 /// threshold + normalization, the moderator link-and-notify act (never the same author twice per
 /// tag), author adoption (in-place, nuance/priority/pairings survive, collisions skip), and
 /// reversible dismissal. Tier: Integration (Testcontainers Postgres).
@@ -253,7 +253,7 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
                     n.NotificationTypeId == NotificationTypeEnum.TagUpdateSuggestion
                     && n.RelatedEntityId == _targetTagId
                     && n.SourceUserId == null))
-                .Should().Be(2, "one type-26 invitation per author, RelatedEntityId = target tag, null-sourced (D5 sub-edge: the moderator is not named)");
+                .Should().Be(2, "one type-26 invitation per author, RelatedEntityId = target tag, null-sourced (the moderator is not named)");
         }
 
         // Author A reads theirs, then a re-sweep runs — nobody is re-notified (the never-twice
@@ -282,7 +282,7 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
     }
 
     /// <summary>
-    /// Service audit §2.12 (WU-ParityAndRemaining, 2026-10-13): the invite sweep runs on the write
+    /// WU-ParityAndRemaining (2026-10-13): the invite sweep runs on the write
     /// context, which carries no query filters, so its doc's "the IsTakenDown filter stays active" was
     /// false and a moderator-removed story drew an adoption invitation. The exclusion is now an explicit
     /// <c>!IsTakenDown</c> in the author query.
@@ -378,10 +378,10 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task LinkGroupAsync_TheLinkingModeratorsOwnUse_GetsNoInvitation()
     {
-        // The D4 guardrail's general rule (layer2-services.md §"Notification Generation"): 26 is
-        // null-sourced (D5), so drop-self no longer keeps the canonizing moderator out of the fan-out
+        // The guardrail's general rule (owner ruling, layer2-services.md §"Notification Generation"): 26 is
+        // null-sourced, so drop-self no longer keeps the canonizing moderator out of the fan-out
         // when they used the name themselves — the call site must. Their adoption state is still
-        // stamped, as it was before D5.
+        // stamped, as it was before.
         string name = $"Self{Guid.NewGuid():N}"[..12];
         await SeedClusterStoryAsync(_modId, name);
         await SeedClusterStoryAsync(_authorA, name);

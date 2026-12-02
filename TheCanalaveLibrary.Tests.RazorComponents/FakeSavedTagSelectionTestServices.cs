@@ -84,7 +84,7 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
     /// original hardcoded value for every test that doesn't care about this field.</summary>
     public DefaultSortOrder DefaultSearchSort { get; set; } = DefaultSortOrder.DatePublished;
 
-    /// <summary>How many times a page read the viewer's settings (tracker B16: anonymous viewers must
+    /// <summary>How many times a page read the viewer's settings (anonymous viewers must
     /// never call it — the WASM client's read is auth-required).</summary>
     public int GetMySettingsCalls { get; private set; }
 

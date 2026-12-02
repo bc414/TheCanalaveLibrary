@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Notifications feature cluster (Features 42, 43).
+/// Read side of the Notifications feature cluster.
 /// All methods are self-scoped: they operate on the currently authenticated user's
 /// notifications and settings, sourced from <c>IActiveUserContext</c>. Anonymous callers
 /// receive safe zero/empty responses (no exception).
@@ -45,9 +45,9 @@ public interface INotificationReadService
 
     /// <summary>
     /// Returns all notification types with the current user's effective preferences, resolved
-    /// per field (owner ruling D19): the <c>UserNotificationSetting</c> column when it is non-NULL,
+    /// per field (owner ruling): the <c>UserNotificationSetting</c> column when it is non-NULL,
     /// otherwise that field's <c>NotificationType</c> default. Ordered by category then type.
-    /// Used by the Feature 43 settings page (WU33).
+    /// Used by the notification settings page (WU33).
     /// </summary>
     Task<NotificationSettingDto[]> GetSettingsAsync();
 }

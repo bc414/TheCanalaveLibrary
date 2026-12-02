@@ -20,7 +20,7 @@ public class CommentSectionGroupTests : BunitContext
     public CommentSectionGroupTests()
     {
         Services.AddScoped<ICommentWriteService>(_ => _fakeService);
-        // ReportDialog (inside CommentSection) injects IReportSubmissionService (D9 split).
+        // ReportDialog (inside CommentSection) injects IReportSubmissionService (owner ruling's split).
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
         JSInterop.Mode = JSRuntimeMode.Loose;
     }

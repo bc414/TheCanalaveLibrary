@@ -1,8 +1,8 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Custom Lists service contract (Feature 51, WU-CustomLists — settled design:
-/// <c>audit/CustomLists.md</c> §"Settled design"). Custom lists are named, shareable story
+/// Read side of the Custom Lists service contract (WU-CustomLists — settled design,
+/// owner ruling). Custom lists are named, shareable story
 /// collections: private lists are owner-only; public lists are viewable by anyone (including
 /// anonymous viewers — same posture as public profile tabs) and cloneable by authenticated users.
 /// Story visibility inside a list always rides the read context's content-rating/takedown filters —

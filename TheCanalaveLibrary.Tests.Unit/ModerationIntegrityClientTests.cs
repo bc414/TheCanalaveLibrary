@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// <summary>
 /// The Unit-tier half of WU-ModerationIntegrity (2026-09-30):
 /// <list type="bullet">
-///   <item>The shared <see cref="ActiveUserContextExtensions.RequireModerator"/> guard (owner ruling D9 —
+///   <item>The shared <see cref="ActiveUserContextExtensions.RequireModerator"/> guard (owner ruling —
 ///   one copy, one pair of exception semantics for every role gate).</item>
 ///   <item><see cref="ClientReportSubmissionService"/>, the WASM twin of the member-facing interface
 ///   split out of the mod surface: routes, 400 → <see cref="ModerationValidationException"/> (a duplicate
@@ -150,12 +150,12 @@ public class ModerationIntegrityClientTests
             .Which.Errors.Should().Equal("This account is already active.");
     }
 
-    // ── ClientModerationWriteService.AssignGroupAdminAsync (WU-UserDeletion, D13 edge (b)) ──
+    // ── ClientModerationWriteService.AssignGroupAdminAsync (WU-UserDeletion, owner ruling) ──
 
     [Fact]
     public async Task AssignGroupAdminAsync_PostsTheAssignAdminRoute_WithTheTargetAndNotesInAJsonBody()
     {
-        // The one moderation client method with a JSON body (the notes are free text — tracker D9), so the
+        // The one moderation client method with a JSON body (the notes are free text), so the
         // wire names are pinned here: the endpoint binds AssignGroupAdminRequest from exactly these.
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientModerationWriteService svc = new(NewClient(handler));

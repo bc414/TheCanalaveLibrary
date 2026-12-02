@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Recommendations service contract (Features 27–30).
+/// Read side of the Recommendations service contract.
 /// No-tracking projections; per-viewer fields (<c>IsLikedByCurrentUser</c>,
 /// <c>IsOwnRecommendation</c>) computed via filtered Include on the read side.
 /// </summary>
@@ -43,7 +43,7 @@ public interface IRecommendationReadService
 
     /// <summary>
     /// The "was this recommendation helpful?" prompt for <paramref name="storyId"/> (spec §5.6, owner
-    /// ruling D3): the recommendation the viewer's attribution names, as a full DTO, because the widget
+    /// ruling): the recommendation the viewer's attribution names, as a full DTO, because the widget
     /// shows it as a reminder — the Read It Later may have been long ago. Read by the reading page at
     /// the Ch.1 ≥90% moment. Returns the recommendation only when all four gates hold, else null:
     /// <list type="number">

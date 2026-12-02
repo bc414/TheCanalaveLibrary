@@ -8,7 +8,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// End-to-end coverage for private-message email (owner ruling D18, WU-PrivateMessageEmail 2026-10-13):
+/// End-to-end coverage for private-message email (owner ruling, WU-PrivateMessageEmail 2026-10-13):
 /// a send enqueues → <see cref="OutboundEmailFlusher"/> hands the message ids to
 /// <see cref="PrivateMessageEmailComposer"/>, which mails <b>one email per unread run</b> and stamps
 /// <c>ConversationParticipant.LastNotifiedTimestamp</c> after the send. Also the preference
@@ -198,9 +198,9 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task ABannedRecipient_IsMailedOncePerConversation_AndNeverAgain()
     {
-        // Account status is not a gate: a built default awaiting the owner (roadmap.md decision row 28
-        // (e)). What bounds it is the run rule. A recipient who cannot sign in never reads, so the run
-        // never reopens. Changing the default must fail this test and be argued for.
+        // Account status is not a gate: a built default. What bounds it is the run rule. A recipient
+        // who cannot sign in never reads, so the run never reopens. Changing the default must fail
+        // this test and be argued for.
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
@@ -208,7 +208,7 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
                 .ExecuteUpdateAsync(s => s.SetProperty(u => u.AccountStatus, AccountStatusEnum.Banned));
         }
         int conversationId = await StartAsync();
-        (await FlushAsync()).Should().Be(1, "a restricted account is mailed like any other (decision row 28 (e))");
+        (await FlushAsync()).Should().Be(1, "a restricted account is mailed like any other");
 
         for (int i = 0; i < 3; i++)
         {
@@ -342,7 +342,7 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
         get.StatusCode.Should().Be(HttpStatusCode.OK);
         (await EmailOnNewMessageAsync(_recipientId)).Should().BeTrue("a GET is what link scanners follow; it changes nothing");
         (await get.Content.ReadAsStringAsync()).Should().Contain("href=\"/notifications/settings\"",
-            "the page that holds the message-email toggle (D18's standing rider), not /settings");
+            "the page that holds the message-email toggle (the owner ruling's standing rider), not /settings");
 
         HttpResponseMessage post = await client.PostAsync(path, null);
         post.StatusCode.Should().Be(HttpStatusCode.OK);

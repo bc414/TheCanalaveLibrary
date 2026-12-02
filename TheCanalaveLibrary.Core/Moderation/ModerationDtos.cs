@@ -8,9 +8,9 @@ public record SubmitReportRequest(
     string? Notes);
 
 /// <summary>
-/// Body of <c>POST /api/moderation/groups/{groupId}/assign-admin</c> (owner ruling D13 edge (b)). A JSON
-/// body, not the query string the older moderator actions use: the notes are free text, and tracker D9
-/// records why free text in a URL is a latent risk (WU-UserDeletion, 2026-10-13).
+/// Body of <c>POST /api/moderation/groups/{groupId}/assign-admin</c> (owner ruling). A JSON
+/// body, not the query string the older moderator actions use: the notes are free text, and
+/// free text in a URL is a latent risk (WU-UserDeletion, 2026-10-13).
 /// </summary>
 public record AssignGroupAdminRequest(int TargetUserId, string Notes);
 
@@ -48,7 +48,7 @@ public record ModeratorActionRequest(
 /// <summary>
 /// One user's moderation record for <c>/mod/users/{UserId}</c> — current account standing plus every
 /// report this user was answerable for when it was filed.
-/// <para><see cref="Reports"/> reads <c>Report.ReportedUserId</c> (owner ruling D8, tracker B18): reports
+/// <para><see cref="Reports"/> reads <c>Report.ReportedUserId</c> (owner ruling): reports
 /// about the account itself <em>and</em> about content they wrote or messages they sent, every target
 /// type, each row carrying its own <see cref="ReportQueueItemDto.EntityType"/>. Moderator-filed actions
 /// (warn/suspend/ban, auto-approve, reinstate) appear too. A row whose target has since been deleted is
@@ -61,11 +61,11 @@ public record UserModerationHistoryDto(
     string? AvatarUrl,
     AccountStatusEnum AccountStatus,
     /// <summary>Set only while <see cref="AccountStatus"/> is <c>Suspended</c> — every moderator action
-    /// clears it otherwise (service §2.1.3); UTC.</summary>
+    /// clears it otherwise; UTC.</summary>
     DateTime? SuspendedUntilUtc,
     int ActiveReportCount,
     IReadOnlyList<ReportQueueItemDto> Reports,
-    /// <summary>Story-approval trust (WU-StoryLifecycle, D1): moderator approvals recorded for this
+    /// <summary>Story-approval trust (WU-StoryLifecycle, owner ruling): moderator approvals recorded for this
     /// author. Monotonic.</summary>
     int ApprovedStorySubmissions = 0,
     /// <summary>Whether the trust waiver is in force (a moderator may revoke/restore it).</summary>

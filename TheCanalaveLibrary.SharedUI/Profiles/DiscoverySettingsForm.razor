@@ -1,10 +1,10 @@
 @namespace TheCanalaveLibrary.SharedUI
 
-@* Discovery filter-override sub-form (WU-DiscoveryOverrideUI, closes tracker item B7, spec §8.7).
+@* Discovery filter-override sub-form (WU-DiscoveryOverrideUI, spec §8.7).
    No @inject: the matrix is passed in by SettingsPage (parameter-driven, bUnit-testable in
    isolation — the convention every SettingsPage sub-form follows). Each toggle raises OnToggle
    immediately — no Save button, same instant-save-per-row convention as NotificationSettingsPage
-   (the settled precedent for this shape, audit/Discovery.md §"Note on search-result narrowing").
+   (the settled precedent for this shape, owner ruling).
    Reuses UserStoryInteractionFilter.LabelFor so the wording matches the live filter panel exactly
    for the same interaction kind. *@
 

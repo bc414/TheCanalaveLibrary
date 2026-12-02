@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write side of the messaging service (Feature 49). Inherits read methods and adds mutations.
+/// Write side of the messaging service. Inherits read methods and adds mutations.
 /// Inject this in components or pages that need to send messages or manage conversations.
 /// All methods require an authenticated user; unauthenticated callers receive
 /// <see cref="InvalidOperationException"/>.
@@ -50,7 +50,7 @@ public interface IMessagingWriteService : IMessagingReadService
 
     /// <summary>
     /// Turns the current user's new-message email on or off (<c>User.EmailOnNewMessage</c>; owner
-    /// ruling D18). Self-scoped and idempotent. The one-click unsubscribe link in the email can only
+    /// ruling). Self-scoped and idempotent. The one-click unsubscribe link in the email can only
     /// turn it off; this is the only way back on. Throws <see cref="InvalidOperationException"/> when
     /// anonymous.
     /// </summary>

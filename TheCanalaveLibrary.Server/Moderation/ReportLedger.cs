@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Report-ledger housekeeping for targets destroyed outside moderation — owner ruling D7's sub-edge,
+/// Report-ledger housekeeping for targets destroyed outside moderation — an owner ruling's sub-edge,
 /// picked by WU-ModerationIntegrity (2026-09-30): close the reports <b>at the source</b>, in the
 /// transaction that destroys their target, never by a later reconciler. Reports carry no FK to their
 /// polymorphic target, so they outlive it; the queue drops rows whose target no longer materializes,
@@ -22,7 +22,7 @@ internal static class ReportLedger
     /// outcome texts (81, 82) would claim a moderator review that never happened.
     /// <c>ResolvedNoAction</c> with a NULL moderator is the honest ledger entry: no moderation action
     /// happened, and <c>ResolvedActionTaken</c> would read as a prior sanction in the per-user history
-    /// (D8's ban signal). The NULL moderator plus the note tell it apart from a moderator's "no".</para>
+    /// (an owner ruling's ban signal). The NULL moderator plus the note tell it apart from a moderator's "no".</para>
     /// </summary>
     public static async Task<int> CloseForDestroyedTargetsAsync(ApplicationDbContext db,
         ReportedEntityType type, IReadOnlyCollection<long> ids, string note)

@@ -39,7 +39,7 @@ public class StoryMappersTests
         story.StoryDetail.PostApprovalStatus.Should().Be(dto.PostApprovalStatus);
         story.Rating.Should().Be(dto.Rating);
         story.StoryStatusId.Should().Be(default(StoryStatusEnum),
-            "the mapper never copies status — a lifecycle move is not a property edit (WU-StoryLifecycle, D1)");
+            "the mapper never copies status — a lifecycle move is not a property edit (WU-StoryLifecycle, owner ruling)");
     }
 
     [Fact]
@@ -76,11 +76,11 @@ public class StoryMappersTests
         story.StoryListing.StoryTitle.Should().Be("Updated Title");
         story.Rating.Should().Be(Rating.M);
         story.StoryStatusId.Should().Be(StoryStatusEnum.InProgress,
-            "StoryUpdateDTO.StoryStatusId is a read echo — the mapper must ignore it (WU-StoryLifecycle, D1)");
+            "StoryUpdateDTO.StoryStatusId is a read echo — the mapper must ignore it (WU-StoryLifecycle, owner ruling)");
     }
 
     /// <summary>
-    /// The inverse hazard of owner ruling D14, at mapper level: the mapper once copied the cover
+    /// The inverse hazard of the owner ruling, at mapper level: the mapper once copied the cover
     /// unconditionally from the DTO, so an update that said nothing about the cover nulled the column
     /// (and UpdateStoryAsync then deleted the live blob). The cover is off every write DTO now, and a
     /// property edit must leave it exactly as it was — even when the edit arrives as a StoryEditDTO,
@@ -102,7 +102,7 @@ public class StoryMappersTests
         story.StoryListing.StoryTitle.Should().Be("Edited");
         story.StoryListing.CoverArtRelativeUrl.Should().Be(
             "/uploads/stories/1/cover-11111111-1111-1111-1111-111111111111.png",
-            "a property edit cannot set, clear or delete the cover (owner ruling D14)");
+            "a property edit cannot set, clear or delete the cover (owner ruling)");
     }
 
     [Fact]

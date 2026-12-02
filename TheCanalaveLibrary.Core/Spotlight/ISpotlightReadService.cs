@@ -1,8 +1,8 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Community Spotlight cluster (Feature 55, WU-Spotlight — requirements record:
-/// <c>audit/Spotlight.md</c>; conventions: <c>layer2-services.md</c> §"Community Spotlight").
+/// Read side of the Community Spotlight cluster (WU-Spotlight — conventions:
+/// <c>layer2-services.md</c> §"Community Spotlight").
 /// Composes <c>IStoryReadService</c>/<c>IRecommendationReadService</c> for presentation
 /// projections; the viewer's <c>ContentRating</c>/<c>IsTakenDown</c> filters shape every read.
 /// </summary>

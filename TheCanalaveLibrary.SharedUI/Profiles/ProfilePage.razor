@@ -21,7 +21,7 @@
 @inject ILogger<ProfilePage> Logger
 @using Microsoft.Extensions.Logging
 
-@* Dispatcher — Feature 21 (User Profile Display), WU30.
+@* Dispatcher — User Profile Display, WU30.
    Route: /user/{UserId:int}/{*Tab}  (default tab = "profile").
    [AllowAnonymous] — public page; ProfileVisibility is enforced by GetProfileHeaderAsync.
 
@@ -155,7 +155,7 @@ else
                         </section>
                     }
 
-                    @* External-account verification code (Feature 53, WU39) — a public nonce, not
+                    @* External-account verification code (WU39) — a public nonce, not
                        gated by profile privacy; shown to everyone including anonymous visitors, so
                        anyone can cross-check it against an external profile carrying the same
                        text. Doubles as a "find me on TCL" discovery nudge. *@
@@ -189,7 +189,7 @@ else
                         <div class="flex flex-col gap-3">
                             @foreach (var post in BlogPosts)
                             {
-                                @* Report (tracker B17): signed-in non-owners only — the report
+                                @* Report: signed-in non-owners only — the report
                                    endpoint requires auth, and the card hides it on own posts. *@
                                 <BlogPostCard Post="@post"
                                              IsOwner="@_isOwner"
@@ -228,7 +228,7 @@ else
                 @* Tag Selections tab (WU43) — public (IsPublic) selections only, full-width grid, no
                    filter sidebar (small, unpaginated set — same shape as Series). Still no public
                    browse/gallery surface: this tab lists a given owner's selections, and each card
-                   links to that selection's own permalink (decision row 13), which is what makes a
+                   links to that selection's own permalink (owner ruling), which is what makes a
                    shared selection runnable rather than merely visible. *@
                 @if (TagSelectionItems is null || TagSelectionItems.Count == 0)
                 {
@@ -289,7 +289,7 @@ else
             }
             else if (_tab == ProfileTab.Lists)
             {
-                @* Lists tab (WU-CustomLists, Feature 51) — public (IsPublic) custom lists only,
+                @* Lists tab (WU-CustomLists) — public (IsPublic) custom lists only,
                    full-width, no filter sidebar (small, unpaginated set — same shape as Series).
                    Each card links to the list's own /lists/{id} page, where viewing/cloning lives. *@
                 @if (PublicListItems is null || PublicListItems.Count == 0)
@@ -356,7 +356,7 @@ else
 
     private const int BlogPageSize = 20;
 
-    // The VIEWER's DefaultPaginationSize for the story tabs (tracker B16), resolved in
+    // The VIEWER's DefaultPaginationSize for the story tabs, resolved in
     // OnInitializedAsync before the first listing load, on both render passes; anonymous viewers keep
     // 20. Blog paging stays BlogPageSize: it is not a story-listing surface.
     private int _storyPageSize = new StoryFilterDto().PageSize;
@@ -389,10 +389,10 @@ else
 
     // Tag Selections tab (WU43) — public (IsPublic) selections only, always the full list, same
     // shape as Series. No public browse/gallery surface exists — this tab is the sole discovery
-    // path for a shared selection (audit/Tags.md Feature 15).
+    // path for a shared selection.
     [PersistentState] public IReadOnlyList<SavedTagSelectionDetailDto>? TagSelectionItems { get; set; }
 
-    // Lists tab (WU-CustomLists, Feature 51) — public (IsPublic) custom lists only, always the
+    // Lists tab (WU-CustomLists) — public (IsPublic) custom lists only, always the
     // full list, same shape as Series/TagSelections. Each links to its own /lists/{id} page.
     [PersistentState] public IReadOnlyList<CustomListSummaryDto>? PublicListItems { get; set; }
 
@@ -438,7 +438,7 @@ else
     };
 
     /// <summary>
-    /// Permalink for a public saved selection (decision row 13). Follows the story-slug contract:
+    /// Permalink for a public saved selection (owner ruling). Follows the story-slug contract:
     /// the id is the source of truth and the slug is decorative, regenerated from the current
     /// nickname at render time — so renaming a selection never breaks a link someone already
     /// shared, and no slug column is needed.

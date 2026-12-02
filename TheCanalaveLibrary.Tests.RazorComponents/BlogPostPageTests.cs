@@ -128,7 +128,7 @@ public class BlogPostPageTests : BunitContext
     public void NonProfilePost_Author_SeesNoEditLink(BlogPostKind kind)
     {
         // /blog/{id}/edit is the profile-post editor; the profile update path answers not-found for a
-        // group or site id (owner ruling D10's per-subtype lifecycle), so the link would dead-end.
+        // group or site id (the owner ruling's per-subtype lifecycle), so the link would dead-end.
         AuthenticateAs(AuthorId);
         var cut = RenderPage(MakePost(kind: kind));
 
@@ -316,7 +316,7 @@ public class BlogPostPageTests : BunitContext
         public Task<PollDto?> GetPollAsync(int pollId) => Task.FromResult<PollDto?>(null);
     }
 
-    // ── Report post (tracker B17) ─────────────────────────────────────────────────
+    // ── Report post ───────────────────────────────────────────────────────────────
 
     private static IElement? ReportPostButton(IRenderedComponent<BlogPostPage> cut) =>
         cut.FindAll("button").FirstOrDefault(b => b.TextContent.Trim() == "Report post");
@@ -347,7 +347,7 @@ public class BlogPostPageTests : BunitContext
 
     [Theory]
     [InlineData(BlogPostKind.Group, true)]
-    [InlineData(BlogPostKind.Site, false)] // staff announcements: an open owner call (tracker F27)
+    [InlineData(BlogPostKind.Site, false)] // staff announcements
     public void ReportPost_ByPostKind(BlogPostKind kind, bool offered)
     {
         AuthenticateAs(ViewerId);

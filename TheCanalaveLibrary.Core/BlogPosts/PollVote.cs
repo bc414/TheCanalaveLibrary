@@ -2,14 +2,14 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// One vote: a user's pick of one poll option. A multi-select vote is one row per picked option.
-/// <para><b>Keyed by a surrogate <see cref="PollVoteId"/></b> (owner ruling D13, WU-UserDeletion
+/// <para><b>Keyed by a surrogate <see cref="PollVoteId"/></b> (owner ruling, WU-UserDeletion
 /// 2026-10-13). <see cref="UserId"/> is nullable: a deleted account's votes survive anonymized
 /// (<c>ON DELETE SET NULL</c>), because a poll is a point-in-time record and cascading its votes
 /// rewrote the published result. One live vote per (option, user) is enforced by the unique index
 /// <c>ix_poll_votes_poll_option_id_user_id</c>, which keeps Postgres's default NULLS DISTINCT so any
 /// number of anonymized rows can share an option (<c>layer1-data-model.md</c> §"Column
 /// Conventions").</para>
-/// <para><b>Single-choice is a database constraint</b> (owner ruling D23, WU-PollVoteIntegrity
+/// <para><b>Single-choice is a database constraint</b> (owner ruling, WU-PollVoteIntegrity
 /// 2026-10-13): one live vote per voter on a poll with <c>AllowMultiple = false</c>. The row carries
 /// <see cref="PollId"/> (kept honest by the composite FK <c>(poll_id, poll_option_id)</c> →
 /// <c>poll_options</c>) and the poll's <see cref="AllowMultiple"/> (kept honest by the composite FK

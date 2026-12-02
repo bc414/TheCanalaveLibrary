@@ -14,7 +14,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 ///
 /// <b>What is NOT tested here:</b> The actual service persistence (covered by
 /// <c>FollowingWriteServiceTests</c> in the Integration tier). Tailwind token rendering remains
-/// manual sign-off for Stage 6.
+/// manual sign-off.
 /// </summary>
 public class FollowButtonTests : BunitContext
 {
@@ -131,7 +131,7 @@ public class FollowButtonTests : BunitContext
 
     // ── refused writes (WU-AccessGateSweep2 browser pass) ─────────────────────────
     // The profile went Private after the page loaded: follow and alerts-on are guarded raises (owner
-    // ruling D6), so the server answers 404 → KeyNotFoundException. Before the fix the exception
+    // ruling), so the server answers 404 → KeyNotFoundException. Before the fix the exception
     // escaped the handler and the page error boundary replaced the whole profile page.
 
     [Fact]

@@ -4,11 +4,11 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for Series (Feature 9, WU41). Mirrors
+/// Server-side read implementation for Series (WU41). Mirrors
 /// <see cref="ServerGroupReadService"/>'s shape. A series row itself has no visibility filter — its
 /// member stories are individually subject to the read context's <c>ContentRating</c>/<c>IsTakenDown</c>
-/// filters when a caller hydrates ids into display DTOs. See <c>audit/Stories.md</c> Feature 9 WU41
-/// settled note for the raw-vs-filtered counting rule this service implements.
+/// filters when a caller hydrates ids into display DTOs. See WU41
+/// for the raw-vs-filtered counting rule (owner ruling) this service implements.
 /// </summary>
 public class ServerSeriesReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
@@ -42,7 +42,7 @@ public class ServerSeriesReadService(
                 AuthorName = s.Author != null ? s.Author.UserName : null,
                 s.DateCreated,
                 // Raw membership order — the page hydrates via IStoryReadService.GetListingsByIdsAsync,
-                // which silently drops ids the viewer can't see (see Feature 9 WU41 settled note).
+                // which silently drops ids the viewer can't see (see WU41, owner ruling).
                 OrderedStoryIds = s.SeriesEntries
                     .OrderBy(se => se.OrderIndex)
                     .Select(se => se.StoryId)
@@ -74,7 +74,7 @@ public class ServerSeriesReadService(
                 s.SeriesId,
                 s.Name,
                 s.Description,
-                s.SeriesEntries.Count, // raw count — see Feature 9 WU41 settled note
+                s.SeriesEntries.Count, // raw count (owner ruling) — see WU41
                 s.AuthorId,
                 s.Author != null ? s.Author.UserName : null,
                 s.DateCreated))
@@ -101,7 +101,7 @@ public class ServerSeriesReadService(
         {
             // Explicit join through Stories applies the viewer's ContentRating/IsTakenDown read
             // filters — Position/Count/Prev/Next must reflect only what the viewer can actually
-            // reach (Feature 9 WU41 settled note, audit/Stories.md).
+            // reach (WU41, owner ruling).
             var members = await (
                 from se in readDb.SeriesEntries
                 join s in readDb.Stories on se.StoryId equals s.StoryId

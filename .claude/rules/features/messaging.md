@@ -10,6 +10,7 @@ paths:
   - TheCanalaveLibrary.SharedUI/Notifications/**
   - TheCanalaveLibrary.SharedUI/Messaging/**
   - TheCanalaveLibrary.Client/Messaging/**
+  - TheCanalaveLibrary.Core/Identity/*User.cs
 ---
 
 # Messaging

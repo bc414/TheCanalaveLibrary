@@ -45,7 +45,7 @@ public class FakeUserStoryInteractionWriteService : IUserStoryInteractionWriteSe
         Task.FromResult<IReadOnlyList<int>>([]);
 
     // (storyId, direct-link recommendation id) — the second half is the ?rec= attribution carrier
-    // (owner ruling D3), null when the reader arrived without one.
+    // (owner ruling), null when the reader arrived without one.
     public List<(int StoryId, int? RecommendationId)> MarkStartedCalls { get; } = [];
     public Task MarkStartedAsync(int storyId, int? attributedRecommendationId = null)
     {

@@ -1,4 +1,4 @@
-// What scripts/check.mjs counts as the code, and when it remembers a pass (DF-0001).
+// What scripts/check.mjs counts as the code, and when it remembers a pass.
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

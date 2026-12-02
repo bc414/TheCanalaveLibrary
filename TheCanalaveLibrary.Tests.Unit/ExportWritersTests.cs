@@ -188,7 +188,7 @@ public class ExportWritersTests
         md.Should().Contain("Line one  \nline two.", "Markdown hard break is two trailing spaces + newline");
     }
 
-    // ── Never-published story (owner ruling D2, WU-StoryLifecycle) ─────────────────
+    // ── Never-published story (owner ruling, WU-StoryLifecycle) ─────────────────
     // PublishDate is NULL until a story first goes live; only its author can export it then.
 
     [Fact]

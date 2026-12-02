@@ -142,7 +142,7 @@ public class StoryWriteServiceTests(PostgresFixture postgres) : IntegrationTestB
             .Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
-    // --- MA-201: stored XSS regression — LongDescription was previously saved unsanitized ---
+    // --- Stored XSS regression — LongDescription was previously saved unsanitized ---
 
     [Fact]
     public async Task CreateStoryAsync_SanitizesScriptTag_InLongDescription()

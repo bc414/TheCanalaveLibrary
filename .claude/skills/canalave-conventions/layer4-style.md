@@ -34,8 +34,7 @@ element role in its comments. That they are locked, and the contrast policy for 
 
 Every visual element has exactly one **element role**; the element role determines its ground,
 border, ink, and states. The seven element roles and the choices ratified about them are in
-`.claude/rules/layers/style.md`; their game-metaphor rationale and a full per-component audit are in
-`.claude/design/surface-registry.md`.
+`.claude/rules/layers/style.md`.
 
 > **Terminology note:** this file's "role" and HTML's `role="dialog"`/`role="group"`/etc. ARIA
 > attribute are unrelated vocabularies that happen to share a word. This file says **"element
@@ -173,9 +172,8 @@ split: interaction icons are small, single-color glyphs the site itself owns and
 
 **Leaf stays dumb (panel supplies, leaf renders):** `UserStoryInteractionButton` is the pattern — it
 has no knowledge of `InteractionTypeEnum` and injects no service. The `InteractionTypeEnum →
-(IconPath, AccentColor, Label)` mapping is **locked** in `audit/UserStoryInteractions.md` Feature 16
-and transcribed verbatim into `UserStoryInteractionVisuals`. See `audit/UserStoryInteractions.md`
-Feature 16 and `audit/Sprites.md` Feature 3.
+(IconPath, AccentColor, Label)` mapping is **locked** and transcribed verbatim into
+`UserStoryInteractionVisuals`.
 
 All paths use the default SVG `nonzero` fill rule (no `fill-rule` attribute change needed). Compound
 paths use winding direction deliberately: CW subpaths fill positively; a CCW subpath inside a CW outer
@@ -278,12 +276,11 @@ Components look these up; why they never invent a state is in `.claude/rules/lay
 - **Verified and gated:** form inputs have an associated `<label>` (`for=`/`id=` or wrapping) or an
   `aria-label`; images carry `alt`; modals carry an ARIA role and an accessible name. Enforced by
   `scripts/check-a11y.ps1` (CI).
-- **Still forward-looking, not yet verified — WU-A11y-Keyboard's scope (see `audit/Accessibility.md`):** interactive elements are
+- **Still forward-looking, not yet verified — WU-A11y-Keyboard's scope:** interactive elements are
   keyboard-navigable (reachable and operable via Tab/Enter/Space, not just clickable) and the
   global focus-visible ring is not suppressed.
 
-Neither clause is a full WCAG AA verification per component — that stays out of scope by design
-(`audit/Accessibility.md` "Settled").
+Neither clause is a full WCAG AA verification per component — that stays out of scope by design.
 
 **`aria-invalid` is a deliberate non-goal**, not an oversight — WCAG AA's 3.3.1 is satisfied by
 the error text being programmatically associated (`aria-describedby`), and axe-core has no rule

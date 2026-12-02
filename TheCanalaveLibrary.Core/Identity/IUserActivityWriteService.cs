@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Buffered recorder for <see cref="User.LastActiveUtc"/> pings (WU-SiteDailyStat, Feature 62 L2 —
+/// Buffered recorder for <see cref="User.LastActiveUtc"/> pings (WU-SiteDailyStat, L2 —
 /// the signal-buffering pattern, layer2-services.md "Signal Buffering"). Contract: eventually
 /// durable, may lose the last flush interval's ping on a crash, not read-your-own-write.
 ///

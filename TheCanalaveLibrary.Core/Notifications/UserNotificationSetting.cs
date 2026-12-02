@@ -3,7 +3,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// A user's sparse override of one notification type's two settable fields.
 ///
-/// <para><b>Sparse per field (owner ruling D19).</b> Each column is NULL when the user follows the
+/// <para><b>Sparse per field (owner ruling).</b> Each column is NULL when the user follows the
 /// type's default for that field, and the effective value is resolved per field: the column when
 /// non-NULL, otherwise <see cref="NotificationType.DefaultEmailEnabled"/> /
 /// <see cref="NotificationType.DefaultCollapsed"/>. The row exists only while at least one column is

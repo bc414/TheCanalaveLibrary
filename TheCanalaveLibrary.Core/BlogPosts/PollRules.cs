@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Dependency-free poll lifecycle/visibility rules (Feature 37). Lives in Core so both the server
+/// Dependency-free poll lifecycle/visibility rules. Lives in Core so both the server
 /// services and unit tests share one implementation — parallel to <c>ChapterText.CountWords</c>.
 /// </summary>
 public static class PollRules

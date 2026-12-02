@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Hosted driver for the daily <c>site_daily_stats</c> upsert (Feature 62, WU-SiteDailyStat,
+/// Hosted driver for the daily <c>site_daily_stats</c> upsert (WU-SiteDailyStat,
 /// layer8-data-marts.md). Unlike <see cref="DiscoveryMartWorker"/>, this does not swap staging
 /// tables — it upserts one row per completed UTC day via <see cref="SiteDailyStatAggregator"/>.
 ///

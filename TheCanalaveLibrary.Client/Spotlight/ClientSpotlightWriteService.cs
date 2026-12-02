@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Client;
 /// same-origin requests.
 /// <para>
 /// Translates SpotlightEndpoints' status codes back into the service contract's typed exceptions —
-/// the shared MA-008 shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400
+/// the shared shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400
 /// reconstructs <see cref="SpotlightValidationException"/> via its single-string constructor
 /// (round-trips the joined message verbatim, no re-wrapping into a list needed).
 /// </para>
@@ -25,7 +25,7 @@ public sealed class ClientSpotlightWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of SpotlightEndpoints') — the
-    /// shared MA-008 shape.</summary>
+    /// shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new SpotlightValidationException([.. errs]));
 }

@@ -18,7 +18,7 @@ public interface IGroupWriteService : IGroupReadService
 
     /// <summary>
     /// Creates a new group. The caller is automatically added as an Admin member, and the creator's
-    /// <c>UserStats.GroupsJoined</c> moves +1 — creating counts as joining (owner ruling D24).
+    /// <c>UserStats.GroupsJoined</c> moves +1 — creating counts as joining (owner ruling).
     /// <c>CreatorId</c> is server-stamped from <see cref="IActiveUserContext.UserId"/>.
     /// Sanitizes <c>dto.Description</c> before persisting.
     /// </summary>
@@ -42,7 +42,7 @@ public interface IGroupWriteService : IGroupReadService
     /// <summary>
     /// Adds the current user to the group as a Member. Idempotent — no-op when already a member,
     /// including under a concurrent double join (an <c>ON CONFLICT DO NOTHING</c> insert; the
-    /// <c>GroupsJoined</c> +1 runs only for the insert that landed — owner ruling D23).
+    /// <c>GroupsJoined</c> +1 runs only for the insert that landed — owner ruling).
     /// Only callable if the group is visible to the current user (audience filter).
     /// </summary>
     /// <exception cref="KeyNotFoundException">Group not found (or not visible to current user).</exception>
@@ -51,8 +51,8 @@ public interface IGroupWriteService : IGroupReadService
 
     /// <summary>
     /// Removes the current user from the group. Idempotent — no-op when not a member. The last admin may
-    /// leave: the group then waits admin-less until a site moderator assigns one (owner ruling D13 edge
-    /// (b) — <c>IModerationWriteService.AssignGroupAdminAsync</c>); nothing here auto-promotes. The group
+    /// leave: the group then waits admin-less until a site moderator assigns one (owner ruling
+    /// — <c>IModerationWriteService.AssignGroupAdminAsync</c>); nothing here auto-promotes. The group
     /// page warns the sole admin first.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Group not found.</exception>
@@ -65,7 +65,7 @@ public interface IGroupWriteService : IGroupReadService
     /// Adds a story to the group (member action). Enforces the content-rating waterfall:
     /// tier 2 (<c>story.Rating &gt; group.MaxContentRating</c>) and optionally tier 3
     /// (<c>story.Rating &gt; folder.MaxRating</c>) when <c>dto.GroupFolderId</c> is set. Idempotent: a
-    /// group's stories are a set (unique <c>(GroupId, StoryId)</c>, owner ruling D23), so adding a story
+    /// group's stories are a set (unique <c>(GroupId, StoryId)</c>, owner ruling), so adding a story
     /// already in the group, including a concurrent double add, does nothing (no folder assignment, no
     /// notification).
     /// </summary>

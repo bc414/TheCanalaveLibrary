@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Server;
 /// <b>Security model:</b> every profile and group mutation probes its own subtype's child set and checks
 /// the row's <c>AuthorId</c> against <c>IActiveUserContext.UserId</c>, throwing
 /// <see cref="UnauthorizedAccessException"/> on mismatch or on an authorless post (owned by nobody); an
-/// id of another subtype is <see cref="KeyNotFoundException"/> (owner ruling D10). Site announcements
+/// id of another subtype is <see cref="KeyNotFoundException"/> (owner ruling). Site announcements
 /// are moderator-gated instead (see their section). The UI <c>@if (isOwner)</c> affordance is
 /// convenience only; the service gate is the actual control (settled WU24, <c>identity-and-authorization.md</c>
 /// §"Active-User-Conditional Handling").
@@ -104,7 +104,7 @@ public class ServerBlogPostWriteService(
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
 
-        // One probe on the PROFILE child set (owner ruling D10's per-subtype lifecycle): a group or site
+        // One probe on the PROFILE child set (an owner ruling's per-subtype lifecycle): a group or site
         // id is not found here, so it never runs the base-table half of the update below. The prior
         // published state (WU-B2) rides the same projection — it detects the false→true transition.
         var existing = await writeDb.ProfileBlogPosts
@@ -168,7 +168,7 @@ public class ServerBlogPostWriteService(
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Deleting a blog post requires an authenticated user.");
 
-        // Probe the PROFILE child set (owner ruling D10's per-subtype lifecycle; layer2-services.md
+        // Probe the PROFILE child set (an owner ruling's per-subtype lifecycle; layer2-services.md
         // §"Scalar projections on nullable FK columns"): a group or site id is not found here — it used
         // to reach a profile_blog_posts stub delete that affected 0 rows and surfaced as a 500.
         var existing = await writeDb.ProfileBlogPosts
@@ -185,13 +185,13 @@ public class ServerBlogPostWriteService(
 
         await DeleteWithDependentsAsync(blogPostId);
 
-        // Decrement BlogPostsWritten post-commit (D22; layer2-services.md §"UserStats Updates").
+        // Decrement BlogPostsWritten post-commit (owner ruling; layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == authorId)
             .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten - 1));
     }
 
     /// <summary>
-    /// The one delete shape for every blog-post subtype (owner ruling D10): the post's comments and
+    /// The one delete shape for every blog-post subtype (owner ruling): the post's comments and
     /// polls through their base rows, then the post through <c>base_blog_posts</c> — all
     /// <see cref="TptDelete.BlogPostAsync"/>, in one transaction under the execution strategy (a bare
     /// <c>BeginTransactionAsync</c> throws under <c>EnableRetryOnFailure</c>). The delegate tracks
@@ -220,7 +220,7 @@ public class ServerBlogPostWriteService(
             throw new InvalidOperationException("Liking a blog post requires an authenticated user.");
 
         // An existing like row makes this call an unlike — a clear on the caller's own row, which
-        // is never visibility-guarded (owner ruling D6). The row's FK already proves the post exists.
+        // is never visibility-guarded (owner ruling). The row's FK already proves the post exists.
         bool alreadyLiked = await writeDb.BlogPostLikes
             .AnyAsync(l => l.BlogPostId == blogPostId && l.UserId == userId);
 
@@ -258,7 +258,7 @@ public class ServerBlogPostWriteService(
 
         // LikeCount stays on the base table — updated via base DbSet as an atomic ±1 delta
         // (layer2-services.md counter rule — a C#-computed absolute is a read-then-write with a
-        // lost-update window under concurrent likes by different users; MA-705). The clamp keeps
+        // lost-update window under concurrent likes by different users). The clamp keeps
         // the old Math.Max(0, …) guard against pre-existing drift.
         int delta = nowLiked ? 1 : -1;
         await writeDb.BlogPosts
@@ -338,13 +338,12 @@ public class ServerBlogPostWriteService(
         return post.BlogPostId;
     }
 
-    // ── Group-post lifecycle (owner ruling D10, WU-TptHardDelete) ────────────────────
+    // ── Group-post lifecycle (owner ruling, WU-TptHardDelete) ────────────────────
     // Author-only, gated on the GROUP child set (a profile or site id is not found). No membership
     // recheck: the author owns their row and may have left the group — the EditCommentAsync /
     // DeleteCommentAsync precedent. No rating-vs-audience check on update: it mirrors create exactly
-    // (the waterfall ruling is worksheet D43, pending). No fan-out and no rate limit, mirroring the
-    // profile and site update paths. No BlogPostsWritten move: group create does not move it either
-    // (which posts that counter counts is owner-open — tracker F16).
+    // (the waterfall ruling is pending). No fan-out and no rate limit, mirroring the
+    // profile and site update paths. No BlogPostsWritten move: group create does not move it either.
 
     public async Task UpdateGroupBlogPostAsync(UpdateGroupBlogPostDto dto)
     {
@@ -410,7 +409,7 @@ public class ServerBlogPostWriteService(
     // Deliberately NOT UserStats.BlogPostsWritten-tracked — that counter feeds community-content
     // badges; site announcements are staff output, not community contribution. (Only the profile
     // create/delete paths move it today; group posts do not, and the recompute counts every
-    // base_blog_posts row — the disagreement is owner-open, tracker F16.)
+    // base_blog_posts row.)
 
     public async Task<int> CreateSiteBlogPostAsync(CreateSiteBlogPostDto dto)
     {
@@ -495,7 +494,7 @@ public class ServerBlogPostWriteService(
         if (!exists)
             throw new KeyNotFoundException($"Site announcement {blogPostId} not found.");
 
-        // The same shape as every blog-post delete (owner ruling D10): comments and polls through
+        // The same shape as every blog-post delete (owner ruling): comments and polls through
         // their base rows, then the post. No counter — site posts are not BlogPostsWritten-tracked.
         await DeleteWithDependentsAsync(blogPostId);
     }

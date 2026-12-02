@@ -27,7 +27,7 @@
             <time datetime="@Message.DateSent.ToString("O")">
                 @Message.DateSent.ToString("MMM d, yyyy h:mm tt")
             </time>
-            @* Report (tracker B17) — the other party's messages only, host-wired *@
+            @* Report — the other party's messages only, host-wired *@
             @if (!Message.IsOwnMessage && OnReport.HasDelegate)
             {
                 <button type="button"
@@ -44,7 +44,7 @@
 @code {
     [Parameter, EditorRequired] public MessageDto Message { get; set; } = null!;
 
-    /// <summary>Report this message — raises its id (tracker B17). Never rendered on the viewer's
+    /// <summary>Report this message — raises its id. Never rendered on the viewer's
     /// own message.</summary>
     [Parameter] public EventCallback<long> OnReport { get; set; }
 }

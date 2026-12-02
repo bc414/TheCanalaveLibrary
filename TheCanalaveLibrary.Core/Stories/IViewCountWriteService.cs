@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Records story views (Feature 45). <b>Durability contract: eventually-durable.</b> Views are a
+/// Records story views. <b>Durability contract: eventually-durable.</b> Views are a
 /// loss-tolerant signal — "a view is a view", no per-user tracking — buffered in-process and
 /// batch-flushed into <c>daily_story_stats</c> (per-story/day; lifetime total = SUM). The last few
 /// seconds of views can be lost on a hard crash. Anonymous viewers count (deliberately no auth gate).

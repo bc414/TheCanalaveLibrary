@@ -10,11 +10,11 @@ namespace TheCanalaveLibrary.Server;
 /// <para><b>Private create-core (<see cref="CreateCoreAsync"/>).</b> All <c>Notify*Async</c>
 /// methods are thin wrappers over this single private method, which owns the two universal
 /// invariants: <b>drop-self</b> (an actor is never notified of their own action — conditional on
-/// there being an actor: a null source drops nobody, owner ruling D4) and <b>dedup</b> (skip a
+/// there being an actor: a null source drops nobody, owner ruling) and <b>dedup</b> (skip a
 /// recipient who already holds an unread notification for the same type + source + related entity,
-/// except for the D4-exempt types that have no related entity). Dedup is advisory — it holds for
-/// sequential callers only, and two concurrent same-key creates may both insert, accepted per D23
-/// (see <see cref="CreateCoreAsync"/>). There is <em>no</em> public generic
+/// except for the owner-ruling-exempt types that have no related entity). Dedup is advisory — it holds for
+/// sequential callers only, and two concurrent same-key creates may both insert, accepted per an
+/// owner ruling (see <see cref="CreateCoreAsync"/>). There is <em>no</em> public generic
 /// <c>CreateAsync</c> that bypasses these invariants — see <c>layer2-services.md</c>
 /// §"Notification Generation" for the rationale.</para>
 ///
@@ -33,7 +33,7 @@ namespace TheCanalaveLibrary.Server;
 /// After the notification rows commit, their ids go onto the shared <see cref="OutboundEmailBuffer"/>
 /// as <see cref="OutboundEmailKind.Notification"/> items and <see cref="OutboundEmailWorker"/> drains
 /// them out-of-band (the pipeline is shared with private-message email since WU-PrivateMessageEmail,
-/// 2026-10-13; owner ruling D18). Hooking the fan-out here rather
+/// 2026-10-13; owner ruling). Hooking the fan-out here rather
 /// than at each semantic method inherits both invariants for free — only rows that survived
 /// drop-self and dedup, and were actually inserted, become candidates for email. Eligibility
 /// (per-type <c>EmailEnabled</c>, confirmed address, still-unread) is resolved at drain time by
@@ -49,7 +49,7 @@ public class ServerNotificationWriteService(
     : ServerNotificationReadService(readDbFactory, activeUser), INotificationWriteService
 {
     /// <summary>
-    /// Owner ruling D4: types whose target is the recipient's account itself carry
+    /// Owner ruling: types whose target is the recipient's account itself carry
     /// <c>RelatedEntityId = 0</c>, and with a null (or constant) source the dedup key would degenerate
     /// to "one unread row per type per user" — a second warning while the first is unread would
     /// vanish. These skip the cross-existing dedup step entirely; within-batch dedup still applies.
@@ -91,7 +91,7 @@ public class ServerNotificationWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        // The sparse per-field rule itself (D19) lives in NotificationSettingUpsert — shared with the
+        // The sparse per-field rule itself (owner ruling) lives in NotificationSettingUpsert — shared with the
         // one-click unsubscribe endpoint, which writes for a user resolved from a signed token
         // rather than from IActiveUserContext and so cannot come through this self-scoped method.
         //
@@ -148,23 +148,23 @@ public class ServerNotificationWriteService(
         CreateCoreAsync(NotificationTypeEnum.RecommendationApproved, sourceStoryAuthorId,
             [(recipientRecommenderId, storyId)]);
 
-    // ── Semantic generation methods (WU32 slice — group fan-out; D16) ────────────
+    // ── Semantic generation methods (WU32 slice — group fan-out) ─────────────────
 
     /// <inheritdoc/>
     public async Task NotifyNewGroupStoryAsync(int groupId, int groupStoryId, int? storyAuthorId, int sourceUserId)
     {
         // Fan-out to members with NotifyForNewStory = true (type NewGroupStory = 60). The story's
-        // author is excluded: they get the more specific 25 below — one event, one notification
-        // (service audit §2.8). The adder is dropped by the create-core's drop-self rule.
+        // author is excluded: they get the more specific 25 below — one event, one notification.
+        // The adder is dropped by the create-core's drop-self rule.
         List<int> memberIds = await writeDb.GroupMembers
             .Where(m => m.GroupId == groupId && m.NotifyForNewStory
                         && (storyAuthorId == null || m.UserId != storyAuthorId))
             .Select(m => m.UserId)
             .ToListAsync();
 
-        // D16: both types anchor on the GroupStory junction row — the single most specific entity
-        // of the event; the enricher resolves group name + story title from it, by recipient
-        // (tracker D21): 60 through GroupStory, which drops the story title while the story is
+        // Owner ruling: both types anchor on the GroupStory junction row — the single most specific entity
+        // of the event; the enricher resolves group name + story title from it, by recipient:
+        // 60 through GroupStory, which drops the story title while the story is
         // unpublished or taken down; 25 through OwnGroupStory, as stored.
         if (memberIds.Count > 0)
             await CreateCoreAsync(NotificationTypeEnum.NewGroupStory, sourceUserId,
@@ -192,7 +192,7 @@ public class ServerNotificationWriteService(
 
     /// <inheritdoc/>
     public Task NotifyGroupAdminAssignedAsync(int recipientUserId, int groupId) =>
-        // Null source (a default under D5's threat model, open as decision row 23; D13): the assigning
+        // Null source (a default under an owner ruling's threat model): the assigning
         // moderator is never named. Cross-existing dedup
         // applies — a second unread "made admin of this group" for the same group would say nothing new.
         CreateCoreAsync(NotificationTypeEnum.GroupAdminAssigned, sourceUserId: null,
@@ -217,13 +217,13 @@ public class ServerNotificationWriteService(
     {
         // Story followers — presence of IsFollowed is the signal (no per-row opt-in on a story
         // follow; ReceiveAlerts belongs to user-to-user follows). Personal plane: no rating filter.
-        // A hidden favorite does not enter — there is no private-follow flag (D17).
+        // A hidden favorite does not enter — there is no private-follow flag (owner ruling).
         List<int> followerIds = await writeDb.UserStoryInteractions
             .Where(i => i.StoryId == storyId && i.IsFollowed)
             .Select(i => i.UserId)
             .ToListAsync();
 
-        // RelatedEntityId = chapterId: the chapter joins up to its story (D16-conformant). The author
+        // RelatedEntityId = chapterId: the chapter joins up to its story (conformant to an owner ruling). The author
         // is the source, so an author following their own story is dropped.
         if (followerIds.Count > 0)
             await CreateCoreAsync(NotificationTypeEnum.NewChapterOnFollowedStory, authorId,
@@ -253,10 +253,10 @@ public class ServerNotificationWriteService(
             sourceUserId: authorId,
             targets: [(acknowledgedUserId, storyId)]);
 
-    // ── Semantic generation methods (WU34 slice — moderation; null-sourced, D4/D5) ─
+    // ── Semantic generation methods (WU34 slice — moderation; null-sourced) ──────
     //
     // Every method in this band passes sourceUserId: null — the acting moderator is never disclosed
-    // to the recipient (D5), and none of these methods accepts a moderator id (type-level
+    // to the recipient (owner ruling), and none of these methods accepts a moderator id (type-level
     // enforcement). The Report row (or ReviewedByModeratorUserId) keeps the real moderator.
 
     /// <inheritdoc/>
@@ -403,7 +403,7 @@ public class ServerNotificationWriteService(
                 .Where(i => i.StoryId == sid && i.IsFollowed)
                 .Select(i => i.UserId)
                 .ToListAsync();
-            // D17: every favoriter state counts — public, hidden-from-visitors, and private-only. A
+            // Owner ruling: every favoriter state counts — public, hidden-from-visitors, and private-only. A
             // hidden favorite suppresses public-plane consequences only; this notification goes to
             // the favoriter alone, so withholding it would just punish choosing privacy.
             storyFavoriters = await writeDb.UserStoryInteractions
@@ -439,7 +439,7 @@ public class ServerNotificationWriteService(
 
     /// <inheritdoc/>
     public Task NotifyTagAdoptionSuggestedAsync(IReadOnlyList<int> recipientAuthorIds, int targetTagId) =>
-        // Null-sourced: the invitation is a moderation act (D5's routed sub-edge).
+        // Null-sourced: the invitation is a moderation act.
         CreateCoreAsync(NotificationTypeEnum.TagUpdateSuggestion, sourceUserId: null,
             recipientAuthorIds.Select(id => (id, (long)targetTagId)).ToArray());
 
@@ -448,7 +448,7 @@ public class ServerNotificationWriteService(
     /// <summary>
     /// Inserts <c>Notification</c> rows for the given <paramref name="targets"/>, enforcing:
     /// <list type="bullet">
-    ///   <item><b>Drop-self (conditional, D4):</b> a target is skipped only when there IS an actor
+    ///   <item><b>Drop-self (conditional, owner ruling):</b> a target is skipped only when there IS an actor
     ///   and the recipient is that actor (<c>sourceUserId is int s &amp;&amp; recipientId == s</c>). A
     ///   null source — no actor — drops nobody.</item>
     ///   <item><b>Within-batch dedup:</b> duplicate <c>recipientId</c> values in
@@ -459,7 +459,7 @@ public class ServerNotificationWriteService(
     ///   Skipped entirely for <see cref="CrossExistingDedupExempt"/>. <b>Advisory, a policy rather
     ///   than a constraint:</b> it is a check-then-insert with no unique index, so it guarantees only
     ///   sequential callers; two concurrent creates with the same key may both insert. Accepted under
-    ///   D23's classification test — no reader is wrong (each row is a real event, the count counts
+    ///   an owner ruling's classification test — no reader is wrong (each row is a real event, the count counts
     ///   rows, mark-read and the 60-day cleanup absorb it), only the anti-flood intent is
     ///   disappointed (<c>layer2-services.md</c> §"Notification Generation" → "Dedup").</item>
     /// </list>
@@ -470,11 +470,11 @@ public class ServerNotificationWriteService(
     /// <param name="sourceUserId">
     /// The actor whose action triggered the notification, or <c>null</c> for no actor
     /// (system-sourced, self-caused, or de-identified — the moderation band and type 26). A type with
-    /// a real actor must always pass it: null removes drop-self's protection (D4 guardrail).
+    /// a real actor must always pass it: null removes drop-self's protection (an owner ruling's guardrail).
     /// </param>
     /// <param name="targets">
     /// Each element is <c>(recipientId, relatedEntityId)</c> — the single most specific entity of the
-    /// event, interpreted per type (D16); <c>0</c> = none.
+    /// event, interpreted per type (owner ruling); <c>0</c> = none.
     /// </param>
     private async Task CreateCoreAsync(
         NotificationTypeEnum type,
@@ -485,7 +485,7 @@ public class ServerNotificationWriteService(
         Dictionary<int, long> deduped = new(); // recipientId → relatedEntityId
         foreach (var (recipientId, relatedEntityId) in targets)
         {
-            if (sourceUserId is int source && recipientId == source) continue; // drop self (D4)
+            if (sourceUserId is int source && recipientId == source) continue; // drop self (owner ruling)
             deduped.TryAdd(recipientId, relatedEntityId);
         }
 
@@ -494,7 +494,7 @@ public class ServerNotificationWriteService(
         // Step 2 — cross-existing dedup: skip recipients who already hold an unread notification of
         // this type + source + related entity. RelatedEntityId is in the key so two notifications
         // about *different* targets both arrive — for the moderation band that target is the report
-        // id (D4), so two removals of one author's items are two rows. The D4-exempt types have no
+        // id (owner ruling), so two removals of one author's items are two rows. The owner-ruling-exempt types have no
         // related entity at all (0) and skip this step: two warnings must be two rows.
         HashSet<(int recipientId, long relatedEntityId)> alreadyNotified = [];
         if (!CrossExistingDedupExempt.Contains(type))

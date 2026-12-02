@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write side of Feature 37 (Polls). Per-context creation methods (site vs blog post) follow the
+/// Write side of Polls. Per-context creation methods (site vs blog post) follow the
 /// per-context method pattern (<c>layer2-services.md</c> "Group Comments — Per-Context Method
 /// Pattern") — the two contexts differ in their authorization check.
 ///
@@ -44,7 +44,7 @@ public interface IPollWriteService : IPollReadService
     /// <paramref name="voteAnonymously"/> is honored only when the poll's anonymity mode is
     /// <c>VoterChoice</c>. Returns the refreshed viewer-relative poll.
     /// <para>
-    /// Kind (g), raise only (owner ruling D6): adding a vote, or flipping the anonymity of a kept
+    /// Kind (g), raise only (owner ruling): adding a vote, or flipping the anonymity of a kept
     /// one, requires the parent blog post to be visible to the caller. A <b>pure withdrawal</b> —
     /// dropping some or all of the caller's existing votes, nothing else — is a clear and succeeds
     /// even when the post is now hidden; the response is a read and stays gated, so it is
@@ -57,12 +57,12 @@ public interface IPollWriteService : IPollReadService
     /// <exception cref="KeyNotFoundException">Poll not found, or (anything but a withdrawal) its parent post is not visible to the caller.</exception>
     /// <exception cref="PollValidationException">Poll not open; option not on this poll; several options on a
     /// single-choice poll; or the poll or the caller's own votes changed between the load and the save
-    /// (another tab, the owner's edit). The database holds single-choice and the vote mode (owner ruling
-    /// D23), and a lost race is never a 500: when the caller's votes already stand exactly as asked (their
+    /// (another tab, the owner's edit). The database holds single-choice and the vote mode (owner ruling),
+    /// and a lost race is never a 500: when the caller's votes already stand exactly as asked (their
     /// own double submit) the call succeeds, and otherwise it is this refusal.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     /// <exception cref="WriteRateLimitExceededException">The caller's <see cref="WriteActionKind.Vote"/>
-    /// bucket is empty (owner ruling D20). Every call spends a token, a retraction included, before
+    /// bucket is empty (owner ruling). Every call spends a token, a retraction included, before
     /// any other check.</exception>
     Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously);
 }

@@ -33,7 +33,7 @@ public class ServerFollowingWriteService(
     /// each bumping the target's public <c>UserStats.FollowerCount</c> and firing a notification, and
     /// in the vouch case persisting attacker-authored HTML onto a profile the actor cannot open.
     /// <para>
-    /// Raises only (owner ruling D6): <see cref="FollowAsync"/>, <see cref="VouchAsync"/> and
+    /// Raises only (owner ruling): <see cref="FollowAsync"/>, <see cref="VouchAsync"/> and
     /// <see cref="SetReceiveAlertsAsync"/> switching alerts on. The clears —
     /// <see cref="UnfollowAsync"/>, <see cref="RemoveVouchAsync"/>, alerts off — are deliberately
     /// unguarded, a recorded conformance enrolled in <c>ParentVisibilityContractTests</c>.
@@ -115,7 +115,7 @@ public class ServerFollowingWriteService(
         if (row is null)
             throw new FollowingValidationException(["Cannot set alert preference — you are not following this user."]);
 
-        // Kind (g), raise only (owner ruling D6): switching alerts back on re-enrolls the actor in
+        // Kind (g), raise only (owner ruling): switching alerts back on re-enrolls the actor in
         // the target's notification fan-out — the same entanglement FollowAsync's guard refuses for
         // a profile the actor can no longer see. Switching them off is a clear and stays unguarded.
         if (receiveAlerts && !row.ReceiveAlerts)
@@ -142,7 +142,7 @@ public class ServerFollowingWriteService(
         if (alreadyVouched) return; // idempotent — already vouched is a no-op
 
         // Constraint check on writeDb for consistency (layer2-services.md "Write-Side Reads").
-        // Check-then-act by design: the 5-limit is a stated-soft policy (owner ruling D23) — a
+        // Check-then-act by design: the 5-limit is a stated-soft policy (owner ruling) — a
         // concurrent overshoot is bounded and the next vouch at the limit is refused.
         int currentCount = await writeDb.Vouches.CountAsync(v => v.VouchingUserId == actorId);
         if (currentCount >= FollowingConstants.MaxVouchesPerUser)
@@ -151,7 +151,7 @@ public class ServerFollowingWriteService(
         // Sanitize the rich-text vouch note before persisting (sanitize-once-on-save).
         string? sanitizedText = vouchText is not null ? sanitizer.Sanitize(vouchText) : null;
 
-        // The idempotency half is declarative (D23): a concurrent double vouch used to pass the
+        // The idempotency half is declarative (owner ruling): a concurrent double vouch used to pass the
         // AnyAsync above twice and 500 on pk_vouches. Now the loser's insert lands 0 rows.
         Vouch vouch = new()
         {

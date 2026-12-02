@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// Auth rides the same-origin Identity cookie — WASM's fetch-backed HttpClient sends it automatically.
 /// <para>
 /// Translates SavedTagSelectionEndpoints' status codes back into the service contract's typed
-/// exceptions — the shared MA-008 shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>);
+/// exceptions — the shared shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>);
 /// 400 reconstructs <see cref="SavedTagSelectionValidationException"/>.
 /// </para>
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class ClientSavedTagSelectionWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of SavedTagSelectionEndpoints')
-    /// — the shared MA-008 shape.</summary>
+    /// — the shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response,
             errs => new SavedTagSelectionValidationException([.. errs]));

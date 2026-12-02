@@ -107,7 +107,7 @@
     /// Show the ship filter axis (WU-TagFanon). Default follows <see cref="ShowTagFilter"/> — a
     /// surface narrowing by tags almost certainly wants ships too. Ships are never part of a
     /// SavedTagSelection and have no URL representation, but they DO seed — from
-    /// <see cref="InitialFilter"/> plus the display names below (decision row 13).
+    /// <see cref="InitialFilter"/> plus the display names below (owner ruling).
     /// </summary>
     [Parameter] public bool ShowShipFilter { get; set; } = true;
 
@@ -150,7 +150,7 @@
     /// <summary>
     /// Optional initial filter state. When provided, pre-populates all axis buffers so the panel
     /// reflects an existing query (e.g. the user navigated back or deep-linked a filtered URL).
-    /// Re-synced on every parameter set until the user's first interaction (MA-402) — the
+    /// Re-synced on every parameter set until the user's first interaction — the
     /// dispatchers resolve the §8.7 default-exclusion seed in an async OnInitializedAsync, so a
     /// one-time snapshot would freeze on the pre-seed (empty) filter forever.
     /// </summary>
@@ -171,7 +171,7 @@
     [Parameter] public IReadOnlyList<TagChipDto> InitialExcludedTags { get; set; } = [];
 
     /// <summary>
-    /// Display labels for <c>InitialFilter.IncludedShips</c>, index-aligned (decision row 13). The
+    /// Display labels for <c>InitialFilter.IncludedShips</c>, index-aligned (owner ruling). The
     /// ships themselves ride on <see cref="InitialFilter"/>; only their labels need resolving,
     /// because <c>ShipFilter</c> builds labels from picked chips and cannot rebuild them from bare
     /// member ids. Dispatcher-resolved via <c>ITagReadService.GetTagChipsByIdsAsync</c>, same
@@ -207,13 +207,13 @@
     private IReadOnlyList<ShipFilterDto> _seedExcludedShips = [];
 
     // Re-sync from Initial* on every parameter set UNTIL the user's first interaction, then stop —
-    // the TreeSearchControls pattern (MA-402). A one-time OnInitialized snapshot is wrong here:
+    // the TreeSearchControls pattern. A one-time OnInitialized snapshot is wrong here:
     // SearchPage/TreeSearchPage resolve the default-exclusion seed inside an async
     // OnInitializedAsync, so the synchronous first render hands this panel the pre-seed filter and
     // the interaction checkboxes would never reflect the defaults actually applied to the query.
     private bool _userHasInteracted;
 
-    // Page size is the dispatcher's, resolved from the viewer's DefaultPaginationSize (tracker B16):
+    // Page size is the dispatcher's, resolved from the viewer's DefaultPaginationSize:
     // the panel only echoes it on Apply. No control here edits it, so it tracks InitialFilter on
     // every parameter set, ahead of the interaction guard below (layer3.5-structure.md §"Seed state
     // vs. live fetch in filter components").

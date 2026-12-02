@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// Render tests for the story↔folder membership behavior added to <see cref="GroupPage"/>
-/// (WU-GroupsL5b, 2026-07-24 — closes hidden-deferrals B6). Scoped to this new behavior, not a
+/// (WU-GroupsL5b, 2026-07-24). Scoped to this new behavior, not a
 /// full GroupPage regression suite: folder contents are visible to every viewer (never gated —
 /// only the admin write actions are, per the settled WU32 <c>RequireAdminAsync</c> decision); the
 /// per-story assign/remove overlay and the per-folder unassign control render admin-only and
@@ -43,7 +43,7 @@ public class GroupPageTests : BunitContext
         };
 
         Services.AddScoped<IGroupWriteService>(_ => _groupService);
-        // The admin-less rescue panel (D13 edge (b)) reads members and writes through the moderation service.
+        // The admin-less rescue panel (owner ruling) reads members and writes through the moderation service.
         Services.AddScoped<IGroupReadService>(_ => _groupService);
         Services.AddScoped<IModerationWriteService>(_ => _moderationService);
         Services.AddScoped<IStoryReadService>(_ => _storyService);
@@ -249,7 +249,7 @@ public class GroupPageTests : BunitContext
         _groupService.RemoveStoryCalls.Should().ContainSingle().Which.Should().Be(UnfiledGroupStoryId);
     }
 
-    // ── The admin-less group (owner ruling D13 edge (b), WU-UserDeletion) ─────────
+    // ── The admin-less group (owner ruling, WU-UserDeletion) ──────────────────────
 
     private const string RescueHeading = "This group has no admin";
 
@@ -344,7 +344,7 @@ public class GroupPageTests : BunitContext
         cut.Markup.Should().NotContain("Leave as the only admin?");
     }
 
-    // ── Blog-post Report (tracker B17) ─────────────────────────────────────────────
+    // ── Blog-post Report ───────────────────────────────────────────────────────────
 
     [Fact]
     public void BlogPosts_ReportShowsOnOthersPosts_NotOnTheViewersOwn()

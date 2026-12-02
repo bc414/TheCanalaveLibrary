@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server implementation of <see cref="ITreeSearchReadService"/> (Feature 59, Automatic Tree
+/// Server implementation of <see cref="ITreeSearchReadService"/> (Automatic Tree
 /// Search): one live recursive CTE over the <c>user_story_tree_search_entries</c> edge-list mart.
 ///
 /// <para><b>Traversal shape</b> (layer8-data-marts.md §"The Automatic Tree Search consumer"):
@@ -17,11 +17,11 @@ namespace TheCanalaveLibrary.Server;
 /// (<c>ix_tree_search_story_edge</c> / <c>ix_tree_search_user_edge</c>) with a per-node
 /// fan-out <c>LIMIT</c> — the wide-mode supernode guard (deep mode is structurally protected by
 /// the ≤5 caps on HiddenGem/AuthorSpotlight). The PG14+ <c>CYCLE</c> clause prunes revisits and
-/// materializes the path natively — no hand-rolled visited tracking. AD3's narrow mart is what
+/// materializes the path natively — no hand-rolled visited tracking. The narrow mart (owner ruling) is what
 /// makes this static SQL: edge selection is <c>edge_type = ANY(@edges)</c>, not dynamic JOIN
 /// composition.</para>
 ///
-/// <para><b>Filters at the presentation join (AD7), never in traversal:</b> visibility, the
+/// <para><b>Filters at the presentation join (owner ruling), never in traversal:</b> visibility, the
 /// viewer's content rating, and the viewer's effective §8.7 exclusions for the AutoTreeSearch
 /// mode. A mature story can therefore be a silent bridge node — used as a connector, never
 /// returned. Traversal returns story IDs only; edge-owner identity is never exposed.</para>
@@ -45,7 +45,7 @@ public class ServerTreeSearchReadService(
     internal const int MaxDegreesCeiling = 8;
 
     /// <summary>The only edge sets that may materialize paths: the truly-capped chain-of-trust
-    /// edges, where a single shortest path is meaningful (AD1/AD2).</summary>
+    /// edges, where a single shortest path is meaningful (owner ruling).</summary>
     internal static readonly IReadOnlySet<TreeSearchEdgeType> PathCapableEdges =
         new HashSet<TreeSearchEdgeType> { TreeSearchEdgeType.HiddenGem, TreeSearchEdgeType.AuthorSpotlight };
 

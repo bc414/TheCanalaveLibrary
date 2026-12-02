@@ -8,13 +8,13 @@
 @using TheCanalaveLibrary.Core
 @using Microsoft.AspNetCore.Components.Authorization
 
-@* Series detail page — public, read-only (WU41, Feature 9). Slug is cosmetic — only SeriesId (int)
+@* Series detail page — public, read-only (WU41). Slug is cosmetic — only SeriesId (int)
    is the key. Single layout (no Desktop/Mobile split, unlike GroupPage) — StoryDeck is already
    responsive on its own and this page has no complex multi-column chrome to branch on, same
    single-layout shape as BlogPostPage/GroupsPage.
    [SeriesDetailDto.OrderedStoryIds] is the raw membership set; hydrated here via
    IStoryReadService.GetListingsByIdsAsync, which reorders to match and silently drops ids the
-   viewer can't see (content-rating/takedown filters) — see audit/Stories.md Feature 9 WU41 note.
+   viewer can't see (content-rating/takedown filters) — an owner ruling.
    Author-only Edit link — the server gate in ServerSeriesWriteService is the real authority. *@
 
 @if (_isLoading)
@@ -110,7 +110,7 @@ else
     private int _loadedSeriesId = int.MinValue; // sentinel; no real SeriesId equals this
 
     // Open Graph/Twitter meta (WU-Seo). No cover field on SeriesDetailDto — falls back to the
-    // site-default image (see audit/Seo.md "Open" re: SVG re-use).
+    // site-default image.
     private string? OgDescription => Series is null ? null : SocialDescriptionHelper.Clean(Series.Description);
     private string OgImageUrl => PublicUrlProvider.AbsoluteImageUrl(null, SeoDefaults.OgFallbackImagePath);
     private string OgUrl => PublicUrlProvider.AbsolutePageUrl(Series is null
@@ -145,8 +145,8 @@ else
         }
         else
         {
-            // Missing series → real 404 (render-and-layout.md §"NavigationManager.NotFound()";
-            // MA-202 sweep). The inline "Series not found" branch remains as the interactive-mode
+            // Missing series → real 404 (render-and-layout.md §"NavigationManager.NotFound()").
+            // The inline "Series not found" branch remains as the interactive-mode
             // fallback markup.
             Nav.NotFound();
         }

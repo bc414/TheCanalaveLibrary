@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for the static Moderation model invariants (WU34 — Feature 46).
+/// Unit tests for the static Moderation model invariants (WU34).
 ///
 /// <para><b>What's tested:</b>
 /// <list type="bullet">
@@ -33,9 +33,9 @@ public class ModerationValidationsTests
             ReportedEntityType.BlogPost,
             ReportedEntityType.Recommendation,
             ReportedEntityType.Message,
-            // Ledger-only (owner ruling D13, D47's floor): written only by the moderator assign-admin
+            // Ledger-only (owner ruling): written only by the moderator assign-admin
             // action, and deliberately ABSENT from ServerModerationWriteService.AllowedReportTargets until
-            // D47(b) decides what a moderator can do with a member-filed Group report.
+            // the owner decides what a moderator can do with a member-filed Group report.
             ReportedEntityType.Group,
         ];
 

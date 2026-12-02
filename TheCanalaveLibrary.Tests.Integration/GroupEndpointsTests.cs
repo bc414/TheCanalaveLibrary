@@ -9,12 +9,11 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="GroupEndpoints"/> (F38/F39/F40, WU-GroupsL5, 2026-07-24) — the
+/// Integration tests for <see cref="GroupEndpoints"/> (WU-GroupsL5, 2026-07-24) — the
 /// Layer-5 HTTP surface over the Groups services, exercised through <c>Factory.CreateClient()</c> so
 /// routing, model binding, and the exception→status translation all run for real. Service-level
 /// behavior (the content-rating waterfall, admin/member gate semantics) is already covered by
-/// <see cref="GroupServiceTests"/>; these tests pin the HTTP boundary the L5 grid-mark reconciliation
-/// (2026-07-24) claims — status codes, the <see cref="PagedResult{T}"/> envelope, and folder-write
+/// <see cref="GroupServiceTests"/>; these tests pin the HTTP boundary — status codes, the <see cref="PagedResult{T}"/> envelope, and folder-write
 /// routes specifically, since <see cref="GroupFolderManagementPage"/> is their only UI consumer and
 /// this tier is what verifies them over the wire without a browser.
 /// Tier: Integration.
@@ -132,7 +131,7 @@ public class GroupEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         });
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
-            "folder creation is admin-only — a plain member must be rejected, mirroring MA-702's " +
+            "folder creation is admin-only — a plain member must be rejected, mirroring the " +
             "edge-gate pattern for the service's own RequireAdminAsync throw");
     }
 
@@ -296,7 +295,7 @@ public class GroupEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         (await db.GroupFolders.CountAsync(f => f.GroupId == groupId)).Should().Be(3, "nothing was deleted");
     }
 
-    // ── Story↔folder assignment — the D3.1 fix, over the wire ────────────────────
+    // ── Story↔folder assignment — the fix, over the wire ─────────────────────────
 
     [Fact]
     public async Task PutStoryFolder_CrossGroupFolder_Returns404()
@@ -318,7 +317,7 @@ public class GroupEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
             await client.PutAsync($"/api/groups/stories/{groupStoryId}/folder/{folderBId}", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound,
-            "D3.1: a folder belonging to a different group must be rejected exactly like a " +
+            "a folder belonging to a different group must be rejected exactly like a " +
             "nonexistent one, over HTTP as well as at the service layer");
     }
 

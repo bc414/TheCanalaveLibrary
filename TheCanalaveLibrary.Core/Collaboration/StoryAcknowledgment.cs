@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// An author's credit to another registered user for helping with a story — e.g. beta reading,
-/// planning, cover art, editing, or inspiration (Feature 22/50, WU-StatBadgeProducers). Consent-
+/// planning, cover art, editing, or inspiration (WU-StatBadgeProducers). Consent-
 /// gated: the credited user must <see cref="StoryAcknowledgmentStatus.Accepted">accept</see> before
 /// it counts toward <c>UserStat.AcknowledgedAsBetaReaderCount</c> or feeds the <c>BetaReader</c>
 /// badge — this is what keeps the credit from being farmable by two colluding accounts.

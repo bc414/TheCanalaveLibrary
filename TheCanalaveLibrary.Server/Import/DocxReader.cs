@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// DOCX → HTML via Mammoth (WU38d) — semantic conversion, the same philosophy as the allowlist:
 /// styles map to meaning, presentation junk is discarded. A downloaded Google Doc is a .docx —
-/// identical path. Style map targets the import contract (audit/Import.md): source
+/// identical path. Style map targets the import contract: source
 /// <c>Heading 1→h2</c>, deeper headings→<c>h3</c>, page breaks→<c>hr</c> (the mode-4 split
 /// marker). Images come out as inline base64 <c>img</c>s and are counted+dropped by
 /// <see cref="ImportHtmlNormalizer"/>. Mammoth's own conversion messages surface as

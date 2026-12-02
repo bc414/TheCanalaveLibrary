@@ -1,9 +1,9 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of Feature 37 (Polls). All projections are viewer-relative: results visibility and
-/// the viewer's own votes are computed server-side (see <see cref="PollDto"/>). Requirements:
-/// <c>audit/BlogPosts.md</c> Feature 37 (settled 2026-07-12).
+/// Read side of Polls. All projections are viewer-relative: results visibility and
+/// the viewer's own votes are computed server-side (see <see cref="PollDto"/>). Requirements
+/// settled 2026-07-12.
 /// </summary>
 public interface IPollReadService
 {

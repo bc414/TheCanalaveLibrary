@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="ICustomListReadService"/> /
-/// <see cref="ICustomListWriteService"/> (Feature 51, WU-CustomLists). Thin pass-throughs:
+/// <see cref="ICustomListWriteService"/> (WU-CustomLists). Thin pass-throughs:
 /// validation and ownership checks live in the service (single enforcement point); the endpoint's
 /// only added job is exception→status translation via the shared
 /// <see cref="EndpointHelpers.ExecuteAsync"/> (layer5-wasm.md §"The Error-Translation

@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// No-op stand-in for <see cref="IModerationWriteService"/> for tests that render a moderator page
 /// but do not exercise its actions. (Component trees containing <c>ReportDialog</c> register
 /// <see cref="FakeReportSubmissionService"/> instead — the dialog injects the narrow
-/// <see cref="IReportSubmissionService"/> since owner ruling D9's split.) Reads return empty; writes
+/// <see cref="IReportSubmissionService"/> since the owner ruling's split.) Reads return empty; writes
 /// throw <see cref="NotImplementedException"/> so any unexpected invocation is surfaced immediately.
 /// </summary>
 public class FakeModerationWriteService : IModerationWriteService

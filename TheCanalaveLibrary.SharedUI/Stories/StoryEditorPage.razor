@@ -18,13 +18,13 @@
 @* Story create/edit page — Pattern 1 edit side (identity-and-authorization.md "Two content-editing patterns, by content weight").
    View side is StoryPage / WU25. This page owns routing, auth, data-load, the cover calls, and
    DTO-mapping. StoryPropertiesForm is a presentational child (no inject, bUnit-testable).
-   The cover is never on a write DTO (owner ruling D14): in edit mode a picked file is uploaded and
+   The cover is never on a write DTO (owner ruling): in edit mode a picked file is uploaded and
    persisted at once (UploadCoverArtAsync) and "Remove cover" clears it (RemoveCoverArtAsync); in
    create mode the picked file waits for CreateStoryAsync's id. Form-cancel does not revert a cover.
    Its four writes (a cover call, the save, a status change, the delete) never overlap (see
-   CoverChangeBlocked). Edit mode ends with "Delete story" (owner ruling D15, WU-AuthorStoryDelete):
+   CoverChangeBlocked). Edit mode ends with "Delete story" (owner ruling, WU-AuthorStoryDelete):
    StoryDeleteDialog confirms against the SAVED title and offers Unpublish instead and a download first.
-   A taken-down story opens delete-only: a notice and the Delete story section, nothing else (D15: a
+   A taken-down story opens delete-only: a notice and the Delete story section, nothing else (owner ruling: a
    takedown never blocks the author's delete; WU-AuthorStoryDelete review fixes, 2026-10-13). *@
 
 <PageTitle>@(StoryId.HasValue ? "Edit Story" : "New Story")</PageTitle>
@@ -46,12 +46,12 @@ else
 
         @if (_takenDown && StoryId.HasValue)
         {
-            @* ── A taken-down story (owner ruling D15; WU-AuthorStoryDelete review fixes, 2026-10-13). The
+            @* ── A taken-down story (owner ruling; WU-AuthorStoryDelete review fixes, 2026-10-13). The
                author's edit read still returns it, so its Delete story section is reachable; nothing
                else is offered: its status is frozen under the takedown, its export 404s, and no form or
                draft backup renders (a backup left from before the takedown is inert — ids are never
-               reused). StoryId.HasValue too: the router reuses this instance for /story/new (tracker
-               D18), which must never inherit the flag. ─────────────── *@
+               reused). StoryId.HasValue too: the router reuses this instance for /story/new, which must
+               never inherit the flag. ─────────────── *@
             <div class="mb-6">
                 <InlineAlert Variant="InlineAlertVariant.Warning"
                              Message="A moderator has taken this story down, so it's hidden from readers and can't be edited. You can still delete it." />
@@ -67,7 +67,7 @@ else
                                OnRestore="RestoreDraftAsync" />
             </div>
 
-            @* ── Publication lifecycle (WU-StoryLifecycle, D1) — edit mode only (a new story is
+            @* ── Publication lifecycle (WU-StoryLifecycle, owner ruling) — edit mode only (a new story is
                always a Draft and has no id to transition yet). The status updates IN PLACE: never
                NavigateTo this same route here — a same-route navigation on this Quill-hosting page is
                the WASM removeChild crash the save path's forceLoad works around. ─────────────── *@
@@ -103,7 +103,7 @@ else
                                  SubmitLabel="@(StoryId.HasValue ? "Save Changes" : "Create Story")"
                                  OnValidSubmit="HandleValidSubmit" />
 
-            @* ── Bulk chapter import (Feature 63, WU38d) — edit mode only (needs a story id) ── *@
+            @* ── Bulk chapter import (WU38d) — edit mode only (needs a story id) ── *@
             if (StoryId.HasValue)
             {
                 @* Chapter reorder/delete + arc management (WU45) — edit-mode-only panels; the write
@@ -119,7 +119,7 @@ else
                     <StoryChapterImport StoryId="@StoryId.Value" />
                 </div>
 
-                @* Story Lineage management lives on its own owner-wide page (Feature 10, WU42 settled
+                @* Story Lineage management lives on its own owner-wide page (WU42 settled
                    decision) — this is just a discoverable redirect from the editing context. *@
                 <div class="mt-4">
                     <a href="/story-lineages" class="text-sm text-(--color-action-ink) hover:underline">
@@ -139,7 +139,7 @@ else
 
         @if (StoryId.HasValue)
         {
-            @* Author story delete (owner ruling D15, WU-AuthorStoryDelete) — last on the page, behind a
+            @* Author story delete (owner ruling, WU-AuthorStoryDelete) — last on the page, behind a
                typed-title confirm. The server is the authority (author-only, any moderation state). *@
             <section class="mt-10 flex flex-col gap-2 rounded-xl border border-(--color-border) bg-(--color-surface) p-4"
                      aria-labelledby="story-delete-heading">
@@ -190,7 +190,7 @@ else
     // A moderator took the story down (the edit DTO's IsTakenDown echo): the page renders delete-only.
     private bool _takenDown;
 
-    // Cover state (owner ruling D14). Edit mode uploads on pick, so only the busy flag lives here; create
+    // Cover state (owner ruling). Edit mode uploads on pick, so only the busy flag lives here; create
     // mode has no story id yet, so the picked file waits in _pendingCoverFile until CreateStoryAsync.
     private const long MaxCoverBytes = 10 * 1024 * 1024; // ImageUploadRules.MaxBytes (server-side)
     private bool _coverUploadBusy;
@@ -206,7 +206,7 @@ else
     // dialog), and each handler re-checks, for an event that beat the re-render.
     private bool CoverChangeBlocked => _coverUploadBusy || _viewModel.IsLoading || _transitioning || _deleting;
 
-    // Author story delete (owner ruling D15, WU-AuthorStoryDelete). _savedTitle is the PERSISTED title —
+    // Author story delete (owner ruling, WU-AuthorStoryDelete). _savedTitle is the PERSISTED title —
     // the dialog's confirmation string — captured at load, so an unsaved title edit in the form never
     // becomes what the author must type (the save path reloads the page, which recaptures it).
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
@@ -216,7 +216,7 @@ else
     private readonly List<string> _deleteErrors = [];
     private bool _deleteErrorIsSessionExpired;
 
-    // Lifecycle state (WU-StoryLifecycle, D1), loaded from the edit DTO's read echoes. A new story
+    // Lifecycle state (WU-StoryLifecycle, owner ruling), loaded from the edit DTO's read echoes. A new story
     // is always Draft. _savedPostApprovalStatus is the PERSISTED value — the form's select edits
     // _viewModel.PostApprovalStatus, which only reaches the server on Save (and Save reloads).
     private StoryStatusEnum _currentStatus = StoryStatusEnum.Draft;
@@ -273,7 +273,7 @@ else
 
             PopulateViewModelFromEdit(editData);
 
-            // Delete-only (owner ruling D15): no form renders, so its lookups are not loaded.
+            // Delete-only (owner ruling): no form renders, so its lookups are not loaded.
             if (_takenDown)
             {
                 _isLoading = false;
@@ -447,7 +447,7 @@ else
                 int newStoryId = await StoryWriteService.CreateStoryAsync(createDto);
 
                 // Upload the picked cover now that the story has an id. UploadCoverArtAsync persists it
-                // itself (owner ruling D14), so there is no second UpdateStoryAsync. Known gap, unchanged
+                // itself (owner ruling), so there is no second UpdateStoryAsync. Known gap, unchanged
                 // here: if this upload fails, the story exists but the page stays on /story/new.
                 if (_pendingCoverFile is { } coverFile)
                 {
@@ -478,7 +478,7 @@ else
     }
 
     /// <summary>
-    /// A cover file was picked (owner ruling D14). Edit mode: upload it now — the service persists it
+    /// A cover file was picked (owner ruling). Edit mode: upload it now — the service persists it
     /// and deletes the old blob — and show the returned path without a save. Create mode: there is no
     /// story id yet, so hold the file until <see cref="HandleValidSubmit"/> has created the story.
     /// </summary>
@@ -541,7 +541,7 @@ else
         }
     }
 
-    // ── Author story delete (owner ruling D15, WU-AuthorStoryDelete) ─────────────────────────────
+    // ── Author story delete (owner ruling, WU-AuthorStoryDelete) ─────────────────────────────
 
     private void OpenDeleteDialog()
     {
@@ -613,7 +613,7 @@ else
     }
 
     /// <summary>The dialog's reversible out: close it and run the lifecycle panel's own unpublish
-    /// (published → Draft, D1), which updates the status in place and reports through the panel's
+    /// (published → Draft, owner ruling), which updates the status in place and reports through the panel's
     /// alerts. No reload, so unsaved form edits survive.</summary>
     private async Task HandleUnpublishInsteadAsync()
     {

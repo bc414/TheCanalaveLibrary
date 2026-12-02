@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Periodic drain worker for the view-count buffer (Feature 45 L2 — sibling of
+/// Periodic drain worker for the view-count buffer (L2 — sibling of
 /// <see cref="ReadingProgressFlushWorker"/>; same cadence, shutdown-drain, and singleton-worker
 /// discipline). Excluded from the integration-test host (TestAppFactory) — tests flush
 /// deterministically via <see cref="ViewCountFlusher"/>.

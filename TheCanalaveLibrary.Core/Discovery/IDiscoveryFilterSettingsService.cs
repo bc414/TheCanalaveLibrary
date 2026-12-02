@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Self-referential read+write service for a user editing their own §8.7 per-search-mode
-/// default-exclusion overrides (WU-DiscoveryOverrideUI, closes tracker item B7). The sanctioned
+/// default-exclusion overrides (WU-DiscoveryOverrideUI, owner ruling). The sanctioned
 /// CQRS-lite exception — applicable only because reader and writer are identical by definition,
 /// same rationale as <see cref="IUserSettingsService"/>. See <c>layer2-services.md</c>
 /// §"Self-Referential Editing Exception."

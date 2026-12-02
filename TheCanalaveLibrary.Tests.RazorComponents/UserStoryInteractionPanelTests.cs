@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 ///
 /// <b>Not tested here:</b> The 2-second debounce flush and service persistence (covered by
 /// <c>UserStoryInteractionServiceTests</c> in the Integration tier). Tailwind visual rendering
-/// requires human sign-off for Stage 6.
+/// requires human sign-off.
 /// </summary>
 public class UserStoryInteractionPanelTests : BunitContext
 {
@@ -249,7 +249,7 @@ public class UserStoryInteractionPanelTests : BunitContext
     [Fact]
     public void Idle_AdoptsAChangedStateParameter()
     {
-        // A recommendation card beside this panel saved the story for later (owner ruling D3); the
+        // A recommendation card beside this panel saved the story for later (owner ruling); the
         // host re-read the state and passes it down. Without adopting it, the panel's next six-bit
         // flush would write IsReadItLater = false over the card's save.
         IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
@@ -348,7 +348,7 @@ public class UserStoryInteractionPanelTests : BunitContext
     [Fact]
     public async Task RefusedFlush_RollsBackAndShowsTheRefusalInline()
     {
-        // The story was hidden after the page loaded (a raise stays guarded — owner ruling D6), so
+        // The story was hidden after the page loaded (a raise stays guarded — owner ruling), so
         // the server refuses with 404 → KeyNotFoundException. Before the fix the exception escaped
         // the handler and the page error boundary replaced the whole story page.
         _fakeService.SetStateThrows = new KeyNotFoundException();

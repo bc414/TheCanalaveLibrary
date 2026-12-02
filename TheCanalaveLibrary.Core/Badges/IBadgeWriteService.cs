@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write interface for the badge feature (Feature 50, WU36). Handles synchronous inline award
+/// Write interface for the badge feature (WU36). Handles synchronous inline award
 /// checks (called best-effort from other write services after a qualifying event) and user-driven
 /// curation of which earned badges are displayed on their profile and UserCards.
 /// </summary>

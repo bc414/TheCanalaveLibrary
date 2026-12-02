@@ -112,7 +112,7 @@ public class ServerFanonWriteService(
     /// filters (layer2-services.md §"Scalar projections" → "The write context carries no query
     /// filters"), so the takedown exclusion is the explicit <c>!IsTakenDown</c> below. This doc used to
     /// claim an "IsTakenDown filter" stayed active; there was none, and moderator-removed stories drew
-    /// adoption invites (service audit §2.12; fixed WU-ParityAndRemaining, 2026-10-13).
+    /// adoption invites (fixed WU-ParityAndRemaining, 2026-10-13).
     /// </summary>
     private async Task<int> NotifyNewAuthorsCoreAsync(FanonLink link, TagTypeEnum axis)
     {
@@ -167,10 +167,11 @@ public class ServerFanonWriteService(
         // Best-effort post-commit (layer2-services.md §"Notification Generation").
         try
         {
-            // Null-sourced: the invitation is a moderation act, so the moderator is not named (D5). A
+            // Null-sourced: the invitation is a moderation act, so the moderator is not named (owner ruling). A
             // null source drops no one, so the acting moderator — when they used the name themselves —
-            // is left out explicitly: no invitation about their own act (layer2-services.md, the D4
-            // guardrail's general rule). Their adoption state is still stamped above, as before D5.
+            // is left out explicitly: no invitation about their own act (layer2-services.md, the owner-ruled
+            // guardrail's general rule). Their adoption state is still stamped above, as before the
+            // de-identification ruling.
             List<int> recipients = fresh.Where(a => a != ActiveUser.UserId).ToList();
             if (recipients.Count > 0)
                 await notifications.NotifyTagAdoptionSuggestedAsync(recipients, link.TargetTagId);

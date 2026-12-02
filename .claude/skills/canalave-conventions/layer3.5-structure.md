@@ -124,7 +124,7 @@ text is cleared whenever the dialog opens.
 
 **Escape-key dismissal is deferred, not blocking.** `Modal` carries an ARIA `role="dialog"` and an
 accessible name, but deliberately **no focus trap, no `aria-modal`, and no Escape handling** — that
-is WU-A11y-Keyboard's scope (see `audit/Accessibility.md`). Do not add `aria-modal="true"` to a
+is WU-A11y-Keyboard's scope. Do not add `aria-modal="true"` to a
 `Modal` consumer ahead of that WU: it tells assistive tech the background is inert, which isn't true
 until the trap exists.
 
@@ -441,16 +441,13 @@ contributors, whose reach is merged into the mart's indistinguishable `Favorite`
 chain-of-trust path (Hidden Gem, Author Spotlight) carries no anonymized contributor — every hop is a
 public, human-conferred, curated act (a self-designated gem, or an author publicly rewarding a
 recommender) — so identity is safe and informative to show. The same reasoning is why Manual Tree
-Search (below) renders every node with a real name; see `audit/Discovery.md` Feature 33's WU40
-settled note for the full privacy-model analysis.
+Search (below) renders every node with a real name.
 
 ### Manual Tree Search — Explore & Deep Dive
 
-Feature 33 is **two distinct interactive paradigms**, not one graph view — both share the
+Manual Tree Search is **two distinct interactive paradigms**, not one graph view — both share the
 `TreeSearchPage` shell's root resolution and both are entirely client-driven, stateless-pivot
-(each node selection is a fresh server query; no traversal state persisted server-side). Full
-design rationale — the edge × direction boundedness table, the Pinned Story edge, and the
-service-layer gap analysis — lives in `audit/Discovery.md` Feature 33's WU40 settled note.
+(each node selection is a fresh server query; no traversal state persisted server-side).
 
 **Privacy note (do not reintroduce anonymization here):** every edge available in manual is a
 genuinely public action (manual excludes hidden favorites entirely, unlike Automatic). Every node
@@ -525,7 +522,7 @@ traversal. Deep Dive's defining trait is momentum where Explore's is deliberaten
   toggles. Deeper cycles / cross-branch duplicates remain allowed (dedup stays per-node, per the
   path-reflecting design).
 - **Edge whitelist** — exactly the four (edge, direction) pairs whose immediate result is ≤1 or
-  ≤5 (full boundedness table in `audit/Discovery.md` F33).
+  ≤5.
 
 #### Pinned Story (`User.PinnedStoryId`)
 

@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for Saved Tag Selections (Feature 15, WU43). Mirrors
+/// Server-side read implementation for Saved Tag Selections (WU43). Mirrors
 /// <see cref="ServerSeriesReadService"/>'s shape (protected <c>ActiveUser</c>/<c>ReadDbFactory</c> so
 /// the derived write service can reuse them without double-capturing the constructor parameter — see
 /// <c>layer2-services.md</c> §"CS9107/CS9124"). Tag chips are hydrated via a raw-`Tag`-row join so
@@ -60,7 +60,7 @@ public class ServerSavedTagSelectionReadService(
         if (!await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, userId))
             return [];
 
-        // Two queries for the whole tab, never one pair per selection (MA-408): headers in date
+        // Two queries for the whole tab, never one pair per selection: headers in date
         // order, then every selection's entries joined to Tag in a single pass, grouped in memory.
         // HydrateDetailAsync stays the single-selection path; its owner-or-public gate is subsumed
         // here by the IsPublic filter below.

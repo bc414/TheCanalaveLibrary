@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="PollEditDto.CanSave"/> (Feature 37) — tier-2 validation, mirrors
+/// Unit tests for <see cref="PollEditDto.CanSave"/> — tier-2 validation, mirrors
 /// <see cref="BlogPostValidationsTests"/>. Tier: Unit.
 /// </summary>
 public class PollEditDtoTests

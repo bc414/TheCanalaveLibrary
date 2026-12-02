@@ -14,7 +14,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// from the query string, letting any caller read another user's hidden favorites by passing
 /// <c>?includePrivate=true</c>. The flag is now derived server-side
 /// (<c>activeUser.UserId == userId</c>) and the query-string value is ignored — same derivation
-/// pattern as the MA-602 profile fix. Tier: Integration.
+/// pattern as the profile fix. Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
 public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
@@ -81,7 +81,7 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
             "the owner always sees their own hidden favorites");
     }
 
-    // ── Feature 30 entry points (owner ruling D3, WU-InertFeatures) ──────────────
+    // ── Recommendation Attribution entry points (owner ruling, WU-InertFeatures) ──
 
     [Fact]
     public async Task ReadItLaterFromRecommendation_Anonymous_Returns401()

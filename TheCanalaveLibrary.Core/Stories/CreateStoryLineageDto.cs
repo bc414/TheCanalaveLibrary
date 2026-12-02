@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Data required to request a new <see cref="StoryLineage"/> link (Feature 10, WU42). The caller
+/// Data required to request a new <see cref="StoryLineage"/> link (WU42). The caller
 /// must own <see cref="SourceStoryId"/> — enforced server-side, not here. When the caller also owns
 /// <see cref="TargetStoryId"/> the link is created already <see cref="StoryLineageStatus.Approved"/>;
 /// otherwise it starts <see cref="StoryLineageStatus.Pending"/> and the target author is notified.

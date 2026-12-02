@@ -69,7 +69,7 @@ public sealed class ServerTagHierarchyCache(
     /// <summary>
     /// Drops the snapshot so the next read reloads. Called after every successful
     /// <see cref="ServerTagWriteService"/> write (broad trigger — any Tag write, not just
-    /// ParentTagId changes: trivially correct and nearly free, per B12's own framing), and by
+    /// ParentTagId changes: trivially correct and nearly free), and by
     /// <c>IntegrationTestBase.ResetSharedHostState</c> for per-test isolation.
     /// </summary>
     public void Invalidate() => _snapshot = null;
@@ -88,7 +88,7 @@ public sealed class ServerTagHierarchyCache(
         // Same predicate as the retired per-request ExpandWithChildrenAsync, minus the ids.Contains
         // narrowing — this loads every child row once instead of only the caller's named ids.
         // ix_tags_parent_tag_id exists (EF FK convention); at 136 rows the planner correctly prefers
-        // a seq scan (measured 0.02 ms, WU-TagFanon — audit/Tags.md L6 paragraph).
+        // a seq scan (measured 0.02 ms, WU-TagFanon).
         var rows = await readDb.Tags
             .Where(t => t.ParentTagId != null)
             .Select(t => new { Parent = t.ParentTagId!.Value, t.TagId })

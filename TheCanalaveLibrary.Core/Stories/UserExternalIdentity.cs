@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// The account tier of Feature 53's two-tier verification model (WU39, settled 2026-07-24,
-/// audit/Moderation.md F53). One row per (user, platform) — a durable fact, established once and
+/// The account tier of the two-tier verification model (WU39, settled 2026-07-24).
+/// One row per (user, platform) — a durable fact, established once and
 /// reused across every story that user links on that platform: "TCL user U controls external
 /// profile P on platform X."
 ///

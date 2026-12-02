@@ -116,11 +116,10 @@ public class ServerCommentWriteService(
     internal const string ReplyToReplyMessage = "Replies can only be made to top-level comments.";
 
     /// <summary>
-    /// One-level threading, enforced here rather than only in the UI (worksheet D12's "Left open"
-    /// paragraph, homed in service audit §2.12; WU-ParityAndRemaining, 2026-10-13 —
-    /// layer2-services.md §"Group Comments — Per-Context Method Pattern"). A reply's parent must itself
+    /// One-level threading, enforced here rather than only in the UI (WU-ParityAndRemaining,
+    /// 2026-10-13 — layer2-services.md §"Group Comments — Per-Context Method Pattern"). A reply's parent must itself
     /// be top-level. <c>CommentSection</c> withholds Reply from replies, but a direct API call could
-    /// create a depth-3 reply that no read path renders, and D12's reparent then promoted it to root
+    /// create a depth-3 reply that no read path renders, and the owner-ruled reparent then promoted it to root
     /// when its parent was deleted. Each post method calls this after its own same-context parent
     /// check, so the parent is known to exist; the anonymous projection keeps "row missing" apart from
     /// "column null" (layer2-services.md §"Scalar projections").
@@ -201,8 +200,7 @@ public class ServerCommentWriteService(
             .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + 1));
 
         // Best-effort post-commit notifications (WU-B2): story author (NewStoryComment) + parent
-        // author on replies (CommentReply, relatedId = context chapterId — current behavior; re-pointing
-        // it at the comment via the BaseComments root is on D16's conformance list, tracker B23 — the old
+        // author on replies (CommentReply, relatedId = context chapterId — current behavior; the old
         // "RelatedEntityId is int" reason stopped being true at WU-InertFeatures' bigint widen).
         // Reply/container-suppress + null-skip rules:
         // layer2-services.md §"Comment & blog-post semantic methods".
@@ -366,7 +364,7 @@ public class ServerCommentWriteService(
 
         // Best-effort post-commit notification (WU-B2): replies only — a group wall has no single
         // comment-owner and no NotifyForNewComment membership flag, so top-level group comments
-        // generate nothing (settled 2026-07-25, audit/Groups.md). Reply relatedId = context groupId.
+        // generate nothing (settled 2026-07-25). Reply relatedId = context groupId.
         try
         {
             int? parentAuthorId = await GetParentAuthorIdAsync(dto.ParentCommentId);
@@ -494,8 +492,8 @@ public class ServerCommentWriteService(
         bool textChanged = sanitizedText != comment.CommentText;
         bool spoilerChanged = dto.IsSpoiler is bool spoiler && chapterComment!.IsSpoiler != spoiler;
 
-        // An identical re-save writes nothing: "(edited)" marks a real change only (service audit
-        // §2.12; layer2-services.md §"Group Comments — Per-Context Method Pattern").
+        // An identical re-save writes nothing: "(edited)" marks a real change only
+        // (layer2-services.md §"Group Comments — Per-Context Method Pattern").
         if (!textChanged && !spoilerChanged) return;
 
         comment.CommentText = sanitizedText;
@@ -532,7 +530,7 @@ public class ServerCommentWriteService(
                     "You can only delete your own comments, or comments on your own stories.");
         }
 
-        // Hard delete, invisible by design — no tombstone, no placeholder (owner ruling D12; rule:
+        // Hard delete, invisible by design — no tombstone, no placeholder (owner ruling; rule:
         // cross-cutting.md §"Delete Policy Summary"). DB FKs handle the rest:
         //  • ParentCommentId SET NULL  → replies become flat top-level comments.
         //  • CommentLike CASCADE       → likes removed.
@@ -565,7 +563,7 @@ public class ServerCommentWriteService(
         // Kind (g), raise only: a new like must be refused when the content hosting the comment is
         // invisible — and, because writeDb bypasses BaseComment's IsTakenDown filter, when the
         // comment itself has been removed by a moderator. An existing like row makes this call an
-        // unlike, a clear on the caller's own row, which is never guarded (owner ruling D6); there
+        // unlike, a clear on the caller's own row, which is never guarded (owner ruling); there
         // the answer decides only what the response may carry (below).
         bool contextVisible = await IsCommentContextVisibleAsync(commentId);
         if (existingLike is null && !contextVisible)
@@ -605,8 +603,8 @@ public class ServerCommentWriteService(
 
         // Re-read the landed value (layer2-services.md §"Counter mutation rule"): "loaded value +
         // delta" was a pre-update read, wrong whenever another like landed in between — the same
-        // MA-705 fix the blog-post sibling already had. Unclamped: only drift can make it negative,
-        // and the reconciler heals that (a floor would hide it — owner ruling D24's reasoning).
+        // fix the blog-post sibling already had. Unclamped: only drift can make it negative,
+        // and the reconciler heals that (a floor would hide it — an owner ruling's reasoning).
         int landed = await writeDb.BaseComments
             .Where(c => c.CommentId == commentId)
             .Select(c => c.LikeCount)

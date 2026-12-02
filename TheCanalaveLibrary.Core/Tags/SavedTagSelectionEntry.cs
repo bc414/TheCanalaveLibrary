@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// A single tag entry in a <see cref="SavedTagSelection"/> (Feature 15, WU43). Flat across every
+/// A single tag entry in a <see cref="SavedTagSelection"/> (WU43). Flat across every
 /// <see cref="TagTypeEnum"/> — a saved selection is ONE unified combination spanning all tag types, not
 /// a per-type artifact; each entry's type is recovered from its own <see cref="Tag"/> row when
 /// hydrating chips. See <c>layer2-services.md</c> §"Saved Tag Selections Persist Only the Tag Axis".

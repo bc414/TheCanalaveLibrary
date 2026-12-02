@@ -6,7 +6,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Request-shape rules of Automatic Tree Search (F59, `layer8-data-marts.md` §"The Automatic
+/// Request-shape rules of Automatic Tree Search (`layer8-data-marts.md` §"The Automatic
 /// Tree Search consumer") — exercised through the public <c>TraverseAsync</c> surface: the
 /// service validates BEFORE touching any dependency, so invalid requests must throw
 /// <see cref="ArgumentException"/> and valid ones must get past validation (proven by hitting

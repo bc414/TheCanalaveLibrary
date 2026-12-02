@@ -3,8 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// TPT root for site-wide and blog-post polls (Feature 37; requirements settled 2026-07-12 —
-/// see <c>audit/BlogPosts.md</c> Feature 37).
+/// TPT root for site-wide and blog-post polls (requirements settled 2026-07-12, owner ruling).
 /// <para>
 /// <b>Lifecycle:</b> <see cref="DateOpened"/> may be in the future (scheduled open — not votable
 /// until then). <see cref="DateClosed"/> is nullable: null = indefinite, open until the owner
@@ -29,7 +28,7 @@ public abstract class BasePoll
     public int PollId { get; set; }
 
     /// <summary>
-    /// The poll's creator. Null = the owner's account was deleted (owner ruling D11: polls are
+    /// The poll's creator. Null = the owner's account was deleted (owner ruling: polls are
     /// content and survive anonymized). Ownership never matches null — compare with a pattern
     /// (<c>OwnerId is int ownerId &amp;&amp; …</c>), never <c>int? == int?</c>.
     /// </summary>

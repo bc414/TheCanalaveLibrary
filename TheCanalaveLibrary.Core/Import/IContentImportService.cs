@@ -1,8 +1,8 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Chapter import (Feature 63, WU38d): parses uploaded files into sanitized chapter drafts.
-/// One backend, five explicit UI modes (audit/Import.md "Settled") — the caller declares intent
+/// Chapter import (WU38d): parses uploaded files into sanitized chapter drafts.
+/// One backend, five explicit UI modes — the caller declares intent
 /// by choosing the method, so auto-detect splitting can never shred a doc the author meant as one
 /// chapter. Every returned draft's HTML has passed <c>IHtmlSanitizationService</c> (the single
 /// trust boundary; the allowlist is the fidelity contract, layer2-services.md §"Export &amp;

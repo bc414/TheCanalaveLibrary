@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for Custom Lists (Feature 51, WU-CustomLists). Mirrors
+/// Server-side read implementation for Custom Lists (WU-CustomLists). Mirrors
 /// <see cref="ServerSavedTagSelectionReadService"/>'s shape (protected <c>ActiveUser</c>/
 /// <c>ReadDbFactory</c> so the derived write service can reuse them — see <c>layer2-services.md</c>
 /// §"CS9107/CS9124"). Story visibility rides the read context's content-rating/takedown named query

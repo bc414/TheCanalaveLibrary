@@ -10,7 +10,7 @@ public sealed class BaseBlogPostConfiguration : IEntityTypeConfiguration<BaseBlo
     {
         builder.ToTable("base_blog_posts");
 
-        // RESTRICT (D10): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
+        // RESTRICT (owner ruling): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
         builder.HasMany(b => b.BlogPostComments)
             .WithOne(c => c.BlogPost)
             .HasForeignKey(c => c.BlogPostId)
@@ -64,7 +64,7 @@ public sealed class BasePollConfiguration : IEntityTypeConfiguration<BasePoll>
             .HasForeignKey(o => o.PollId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // The single-choice rule's mode anchor (owner ruling D23, WU-PollVoteIntegrity 2026-10-13): each
+        // The single-choice rule's mode anchor (owner ruling, WU-PollVoteIntegrity 2026-10-13): each
         // vote row carries (poll_id, allow_multiple) as a composite FK to this key. The FK has no ON
         // UPDATE action, so allow_multiple cannot change while any vote references it — the config
         // lock's AllowMultiple half lives in the data, not in UpdatePollAsync's hasVotes read.
@@ -81,7 +81,7 @@ public sealed class BasePollConfiguration : IEntityTypeConfiguration<BasePoll>
             .HasFilter("last_edited_at IS NOT NULL")
             .HasDatabaseName("ix_base_polls_last_edited_at");
 
-        // TPT Inheritance setup. A poll never closes before it opens (schema audit §2.6). Declared on
+        // TPT Inheritance setup. A poll never closes before it opens. Declared on
         // the base table's ToTable: EF puts it on base_polls only (probed WU-SchemaHardening), not on
         // the child tables, which lack the columns. ServerPollWriteService checks the effective open
         // date first, so a bad pair is a PollValidationException, not this constraint's 500.
@@ -104,7 +104,7 @@ public sealed class BlogPostPollConfiguration : IEntityTypeConfiguration<BlogPos
     {
         // Explicit pairing with BaseBlogPost.Polls (ICollection<BlogPostPoll>) — kills the
         // spurious shadow-FK relationship the old ICollection<BasePoll> typing created.
-        // RESTRICT (D10): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
+        // RESTRICT (owner ruling): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
         // (A cascade here removed only the blog_post_polls child row and orphaned base_polls; deleting
         // the base_polls row instead takes the child row, options and votes with it.)
         builder.HasOne(p => p.BlogPost)
@@ -125,7 +125,7 @@ public sealed class PollOptionConfiguration : IEntityTypeConfiguration<PollOptio
         // An option's sort order must be unique within that poll
         builder.HasIndex(e => new { e.PollId, e.SortOrder }).IsUnique();
         // Target of the vote row's composite FK (poll_id, poll_option_id), which keeps a vote's
-        // PollId equal to its option's (owner ruling D23, WU-PollVoteIntegrity 2026-10-13). Neither
+        // PollId equal to its option's (owner ruling, WU-PollVoteIntegrity 2026-10-13). Neither
         // column ever changes after insert, so EF's read-only key default is right here.
         builder.HasAlternateKey(e => new { e.PollId, e.PollOptionId });
         // Future indexes for querying...
@@ -147,18 +147,18 @@ public sealed class BlogPostLikeConfiguration : IEntityTypeConfiguration<BlogPos
 
 public sealed class PollVoteConfiguration : IEntityTypeConfiguration<PollVote>
 {
-    /// <summary>The single-choice guard index (owner ruling D23). Named here for the service's catch.</summary>
+    /// <summary>The single-choice guard index (owner ruling). Named here for the service's catch.</summary>
     public const string SingleChoiceIndex = "ix_poll_votes_single_choice_poll_id_user_id";
 
-    /// <summary>One live vote per (option, user) (owner ruling D13). Named here for the service's catch.</summary>
+    /// <summary>One live vote per (option, user) (owner ruling). Named here for the service's catch.</summary>
     public const string OptionUserIndex = "ix_poll_votes_poll_option_id_user_id";
 
-    /// <summary>The vote → poll mode FK (owner ruling D23's ConfigLocked rider). Named here for the service's catch.</summary>
+    /// <summary>The vote → poll mode FK (the owner ruling's ConfigLocked rider). Named here for the service's catch.</summary>
     public const string PollModeForeignKey = "fk_poll_votes_base_polls_poll_id_allow_multiple";
 
     public void Configure(EntityTypeBuilder<PollVote> builder)
     {
-        // Surrogate key (owner ruling D13, WU-UserDeletion 2026-10-13): user_id is nullable so a deleted
+        // Surrogate key (owner ruling, WU-UserDeletion 2026-10-13): user_id is nullable so a deleted
         // account's votes survive anonymized, and a nullable column cannot be part of a PK.
         builder.HasKey(e => e.PollVoteId);
 
@@ -169,7 +169,7 @@ public sealed class PollVoteConfiguration : IEntityTypeConfiguration<PollVote>
             .IsUnique()
             .HasDatabaseName(OptionUserIndex);
 
-        // Single-choice is a constraint (owner ruling D23, WU-PollVoteIntegrity 2026-10-13): one live vote
+        // Single-choice is a constraint (owner ruling, WU-PollVoteIntegrity 2026-10-13): one live vote
         // per voter on a poll with allow_multiple = false. The guard is generated from the row's own
         // (kept-honest) poll_id and allow_multiple, so no writer sets it and none can set it wrong. STORED:
         // Postgres 18 makes a bare GENERATED column virtual, and a virtual column cannot be indexed. NULLS
@@ -187,7 +187,7 @@ public sealed class PollVoteConfiguration : IEntityTypeConfiguration<PollVote>
             .HasPrincipalKey(o => new { o.PollId, o.PollOptionId })
             .OnDelete(DeleteBehavior.Cascade);
 
-        // The ConfigLocked rider (D23): (poll_id, allow_multiple) → base_polls' alternate key, ON DELETE
+        // The ConfigLocked rider (owner ruling): (poll_id, allow_multiple) → base_polls' alternate key, ON DELETE
         // CASCADE and no ON UPDATE action. A vote can only carry the poll's current mode, and the poll's
         // mode cannot change while a vote references it (23503). The vote INSERT's FK check takes FOR KEY
         // SHARE on the poll row and an UPDATE of a unique-keyed column takes FOR UPDATE, so a first vote
@@ -198,7 +198,7 @@ public sealed class PollVoteConfiguration : IEntityTypeConfiguration<PollVote>
             .HasConstraintName(PollModeForeignKey)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // SET NULL, not CASCADE (D13): a poll is a point-in-time record, and nothing denormalizes its
+        // SET NULL, not CASCADE (owner ruling): a poll is a point-in-time record, and nothing denormalizes its
         // tally, so cascading a voter's rows rewrote a closed poll's published result. The FK's own
         // index (ix_poll_votes_user_id) backs this SET NULL scan and "my votes".
         builder.HasOne(pv => pv.User).WithMany(u => u.PollVotes)

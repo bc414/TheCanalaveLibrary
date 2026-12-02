@@ -20,7 +20,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// exercised on every request. The <c>/uploads/{**key}</c> serving endpoint is browser-verified
 /// under the Aspire AppHost instead (Program.cs reads ImageStorage:Provider eagerly, before
 /// WebApplicationFactory config overrides apply — same quirk as the connection string, see
-/// TestAppFactory). <c>EnumerateAsync</c> (owner ruling D14, WU-BlobCleanup) is covered here too: the
+/// TestAppFactory). <c>EnumerateAsync</c> (owner ruling, WU-BlobCleanup) is covered here too: the
 /// stored-path shape and last-modified time, the upload-prefix scope, and continuation paging.
 /// </summary>
 public class S3ImageStorageServiceTests(GarageFixture garage) : IClassFixture<GarageFixture>
@@ -120,7 +120,7 @@ public class S3ImageStorageServiceTests(GarageFixture garage) : IClassFixture<Ga
         await act.Should().NotThrowAsync();
     }
 
-    // ── EnumerateAsync (owner ruling D14, WU-BlobCleanup) — the bucket is shared across this class,
+    // ── EnumerateAsync (owner ruling, WU-BlobCleanup) — the bucket is shared across this class,
     //    so these assert "contains" / "does not contain", never an exact listing. ──────────────────
 
     private static async Task<List<StoredImage>> EnumerateAllAsync(S3ImageStorageService service)

@@ -11,7 +11,7 @@
      · Rejected/Removed — dashed border + "removed by the story author" strip
    Pure leaf: no service injection. All writes are optional EventCallbacks gated by HasDelegate
    (recommender vs. author vs. anonymous viewer wire only what they own), Report included. Live cards can also carry
-   the two Feature 30 reader entry points (Read It Later / Read now — owner ruling D3), host-wired. *@
+   the two reader entry points (Read It Later / Read now — owner ruling), host-wired. *@
 
 <div class="relative rounded-xl border @CardBorderClass p-4 bg-(--color-surface)">
 
@@ -204,7 +204,7 @@
             </button>
         }
 
-        @* Report (tracker B17) — others' recommendations only, host-wired for signed-in viewers *@
+        @* Report — others' recommendations only, host-wired for signed-in viewers *@
         @if (!Rec.IsOwnRecommendation && OnReport.HasDelegate)
         {
             <button type="button"
@@ -216,7 +216,7 @@
         }
     </div>
 
-    @* ── Reader entry points (Feature 30, owner ruling D3) — live recommendations only ──────────
+    @* ── Reader entry points (owner ruling) — live recommendations only ──────────
        Read It Later saves the story AND records this recommendation as how it was saved (the
        attribution); Read now is the same-session direct link — its attribution is persisted only
        once the reader gets 90% through Chapter 1. Both are host-wired: the button is
@@ -263,12 +263,12 @@
     [Parameter] public EventCallback<int> OnUnblock { get; set; }
 
     /// <summary>
-    /// Report this recommendation — raises the recommendation id (tracker B17). Never rendered on the
+    /// Report this recommendation — raises the recommendation id. Never rendered on the
     /// viewer's own recommendation; the host wires it only for signed-in viewers.
     /// </summary>
     [Parameter] public EventCallback<int> OnReport { get; set; }
 
-    // Feature 30 reader entry points (owner ruling D3). The host decides what a click means: an
+    // Reader entry points (owner ruling). The host decides what a click means: an
     // anonymous viewer gets a login nudge, a signed-in one the RIL-from-card write.
     /// <summary>Read It Later from this card — raises the recommendation id.</summary>
     [Parameter] public EventCallback<int> OnReadItLater { get; set; }

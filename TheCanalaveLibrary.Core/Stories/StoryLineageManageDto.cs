@@ -3,7 +3,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// One outgoing lineage link owned by the caller (the caller owns <see cref="SourceStoryId"/>),
 /// shown with its current <see cref="Status"/> on the owner-wide management page
-/// (<c>/story-lineages</c>, Feature 10 WU42). Includes both titles regardless of status/visibility
+/// (<c>/story-lineages</c>, WU42). Includes both titles regardless of status/visibility
 /// filters — the owner may manage a link even if the target has since gone mature/taken-down for
 /// them (an elevated, owner-scoped read, distinct from the public-display path in
 /// <see cref="StoryLineageDto"/>).
@@ -35,7 +35,7 @@ public record StoryLineageIncomingRequestDto(
     string TypeName);
 
 /// <summary>
-/// Aggregated data for the owner-wide <c>/story-lineages</c> management page (Feature 10, WU42) —
+/// Aggregated data for the owner-wide <c>/story-lineages</c> management page (WU42) —
 /// mirrors <c>MySeriesPage</c>'s single-fetch shape. <see cref="Outgoing"/> spans every story the
 /// caller owns (as source); <see cref="IncomingRequests"/> spans every story the caller owns (as
 /// target) with a Pending request waiting on them.

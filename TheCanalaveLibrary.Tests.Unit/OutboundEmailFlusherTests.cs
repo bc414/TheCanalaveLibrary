@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// <see cref="OutboundEmailFlusher"/> constructed directly over stub composers and a stub transport —
-/// the domain-free routing and failure rules of the shared outbound email pipeline (owner ruling D18,
+/// the domain-free routing and failure rules of the shared outbound email pipeline (owner ruling,
 /// WU-PrivateMessageEmail 2026-10-13): per-kind routing, one send for every kind, unroutable items
 /// dropped, a registration bug refused at construction, and the after-send hook contract (taken mails
 /// only, the processed head of an aborted batch, never a restore on its failure, never a cancelled

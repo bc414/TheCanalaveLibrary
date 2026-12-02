@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Server;
 /// translation, via the shared <see cref="EndpointHelpers.ExecuteAsync"/> (layer5-wasm.md
 /// §"The Error-Translation Contract").
 /// <para>
-/// Reads are public — recommendations cannot have spoilers (audit/Recommendations.md), mirroring
+/// Reads are public — recommendations cannot have spoilers, mirroring
 /// the public story page's recommendation display. <see cref="IRecommendationReadService.GetRecommendedStoryIdsAsync"/>,
 /// <see cref="IRecommendationReadService.GetHiddenGemStoryIdsAsync"/>, and
 /// <see cref="IRecommendationReadService.GetHelpfulPromptAsync"/> resolve the viewer
@@ -29,14 +29,14 @@ namespace TheCanalaveLibrary.Server;
 /// <c>ExecuteAsync</c>.
 /// </para>
 /// <para>
-/// <b>Status-code seam resolved (MA-505, 2026-07-18).</b>
+/// <b>Status-code seam resolved (2026-07-18).</b>
 /// <see cref="IRecommendationWriteService.SetHiddenGemAsync"/> and
 /// <see cref="IRecommendationWriteService.SetHighlightedByAuthorAsync"/>'s reject-at-limit business
 /// rules (5 Hidden Gems / 5 spotlighted-per-story) now throw
 /// <see cref="RecommendationValidationException"/> → <b>400</b> (the accurate status) rather than
 /// falling into the <see cref="InvalidOperationException"/> → 401 auth safety net. Only the genuine
 /// unauthenticated-caller guard still maps to 401. <c>ClientRecommendationWriteService</c> already
-/// reconstructs <see cref="RecommendationValidationException"/> from a 400 body (shared MA-008 shape),
+/// reconstructs <see cref="RecommendationValidationException"/> from a 400 body (the shared shape),
 /// so no client change was needed.
 /// </para>
 /// </summary>
@@ -170,8 +170,8 @@ public static class RecommendationEndpoints
                     }))
             .RequireAuthorization();
 
-        // The helpful prompt's X (owner ruling D3): deletes the caller's own attribution for this rec.
-        // (The old on-load attribution POST was retired with D3 — attribution is now written only by the
+        // The helpful prompt's X (owner ruling): deletes the caller's own attribution for this rec.
+        // (The old on-load attribution POST was retired with that ruling — attribution is now written only by the
         // Read It Later card button and the Ch.1 90% MarkStarted call; see UserStoryInteractionEndpoints.)
         group.MapPost("/{recommendationId:int}/helpful-prompt/dismiss",
                 (IRecommendationWriteService recs, int recommendationId) =>

@@ -155,10 +155,10 @@ public class ServerStoryReadService(
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         var row = await readDb.Stories // Using a direct projection for optimal query generation
             // elevated read: an author edits their own story regardless of their personal rating
-            // setting — the mature-off-author lockout was bug B5 (WU-AccessGate Phase 1). Safe:
+            // setting — the mature-off-author lockout was a bug (owner ruling, WU-AccessGate Phase 1). Safe:
             // the ownership comparison below is the gate; non-authors get null either way.
             // IsTakenDown too (WU-AuthorStoryDelete review fixes, 2026-10-13): the author reads their
-            // own taken-down content (content-safety.md §"Content Removal"), and owner ruling D15 puts
+            // own taken-down content (content-safety.md §"Content Removal"), and an owner ruling puts
             // the delete on this surface under any takedown. The DTO echoes IsTakenDown, and the editor
             // then offers only the delete. A non-author still gets null for it below, as before.
             .IgnoreQueryFilters(["ContentRating", "IsTakenDown"])
@@ -175,13 +175,13 @@ public class ServerStoryReadService(
                 Title = s.StoryListing != null ? s.StoryListing.StoryTitle : string.Empty,
                 ShortDescription = s.StoryListing != null ? s.StoryListing.ShortDescription : null,
                 Rating = s.Rating,
-                // Read echoes for the lifecycle panel (WU-StoryLifecycle, D1) — UpdateStoryAsync
-                // ignores both. The rejection reason rides the takedown columns (tracker D6).
+                // Read echoes for the lifecycle panel (WU-StoryLifecycle, owner ruling) — UpdateStoryAsync
+                // ignores both. The rejection reason rides the takedown columns.
                 StoryStatusId = s.StoryStatusId,
                 RejectionReason = s.StoryStatusId == StoryStatusEnum.Rejected ? s.TakedownReason : null,
-                // Read echo (StoryEditDTO, owner ruling D14) — never read by the write path.
+                // Read echo (StoryEditDTO, owner ruling) — never read by the write path.
                 CoverArtRelativeUrl = s.StoryListing != null ? s.StoryListing.CoverArtRelativeUrl : null,
-                // Read echo (owner ruling D15): the editor shows a taken-down story delete-only.
+                // Read echo (owner ruling): the editor shows a taken-down story delete-only.
                 IsTakenDown = s.IsTakenDown,
                 LongDescription = s.StoryDetail != null ? s.StoryDetail.LongDescription : null,
                 PostApprovalStatus = s.StoryDetail != null ? s.StoryDetail.PostApprovalStatus : default,
@@ -444,7 +444,7 @@ public class ServerStoryReadService(
         // null = no narrowing (the /discover path); EMPTY = narrow to nothing. The empty case must
         // NOT fall through to an unnarrowed query — an empty shelf/profile tab renders empty, never
         // the whole library (browser-caught 2026-07-25; every bookshelf tab with zero candidates
-        // was listing every story, and it silently undid WU-RecLifecycle's D1 filter on the profile
+        // was listing every story, and it silently undid WU-RecLifecycle's filter on the profile
         // Recommendations tab).
         if (restrictToStoryIds is not null)
             query = query.Where(s => restrictToStoryIds.Contains(s.StoryId));
@@ -548,8 +548,7 @@ public class ServerStoryReadService(
     /// Resolves ship-shape validation and the tag-hierarchy expansion map for a filter, in that
     /// order — malformed ship input must still throw before any cache/DB work, exactly as the
     /// former <c>ApplyFiltersAsync</c> did. The map is skipped entirely when the filter names no
-    /// tag ids: unfiltered browse pays nothing (the honest half of hidden-deferrals-tracker B12
-    /// §3), and only filtered reads can ever trigger a (cached) hierarchy load.
+    /// tag ids: unfiltered browse pays nothing, and only filtered reads can ever trigger a (cached) hierarchy load.
     /// </summary>
     private async Task<TagExpansionMap> ResolveExpansionAsync(StoryFilterDto filter)
     {

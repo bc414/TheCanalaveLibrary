@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// A user-created, saved selection of tags for reuse in searching (Feature 15, WU43). Persists only
+/// A user-created, saved selection of tags for reuse in searching (WU43). Persists only
 /// the tag include/exclude axis of a discovery filter — never text/sort/interaction-exclusion state.
 /// See <c>layer2-services.md</c> §"Saved Tag Selections Persist Only the Tag Axis" for the full
 /// rationale. Moved from <c>Core/Models/</c> to <c>Core/Tags/</c> WU43 (legacy technical-layer folder

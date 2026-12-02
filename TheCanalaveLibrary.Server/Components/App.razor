@@ -50,7 +50,7 @@
 
 <!-- Reading-progress scroll tracker (ChapterReadingPage, WU26) -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/reading-progress.js"></script>
-<!-- Story view-ping trigger: first scroll or 5s dwell, never page load (StoryPage, Feature 45) -->
+<!-- Story view-ping trigger: first scroll or 5s dwell, never page load (StoryPage) -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/view-ping.js"></script>
 <!-- Sprite onerror fallback chain: animated webp → static png → unknown.png (TagChip, CharacterEntry) -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/sprite-fallback.js"></script>
@@ -64,7 +64,7 @@
      Pan/zoom/panel-drag run client-side only; the SignalR circuit never sees per-frame events. -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/manual-tree-search.js"></script>
 
-<!-- Device-local /discover filter restore (SearchPage, SharedUI/Discovery/ — decision row 13).
+<!-- Device-local /discover filter restore (SearchPage, SharedUI/Discovery/ — owner ruling).
      Ids only; display data rehydrates server-side and unseeable entities prune on load. -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/discovery-filter.js"></script>
 
@@ -97,7 +97,7 @@
     // Per-request CSP nonce minted by SecurityHeadersMiddleware — see <ImportMap> above.
     private string? CspNonce => HttpContext.Items[SecurityHeadersMiddleware.NonceItemKey] as string;
 
-    // Global InteractiveAuto — the Global Flip landed here (.claude/rules/cross-cutting/product.md;
+    // Global InteractiveAuto — the Global Flip landed here (owner ruling;
     // layer5-wasm.md §"Render-Mode Strategy").
     // First visit: server circuit while the WASM bundle downloads; revisits: WebAssembly. The
     // AcceptsInteractiveRouting() guard stays — Identity pages ([ExcludeFromInteractiveRouting])

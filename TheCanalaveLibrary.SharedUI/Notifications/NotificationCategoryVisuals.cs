@@ -17,8 +17,8 @@ namespace TheCanalaveLibrary.SharedUI;
 /// <para>New glyphs (24×24 viewBox, nonzero fill) are defined here for the five categories
 /// with no existing equivalent: SiteNews, YourStories, YourProfile, Collaborations, Groups, YourReports.</para>
 ///
-/// <para>L4 visual tokens (Tailwind classes on the rendering components) remain Stage 1 pending
-/// visual sign-off — see <c>.claude/audit/Notifications.md</c>.</para>
+/// <para>L4 visual tokens (Tailwind classes on the rendering components) remain pending visual
+/// sign-off.</para>
 /// </summary>
 public static class NotificationCategoryVisuals
 {

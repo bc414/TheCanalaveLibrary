@@ -4,16 +4,16 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for Polls (Feature 37). Projects viewer-relative
+/// Server-side read implementation for Polls. Projects viewer-relative
 /// <see cref="PollDto"/>s: results visibility (<see cref="PollRules.ResultsVisible"/>) is enforced
 /// here — when not visible to the viewer, tallies are zeroed and voter names emptied
 /// <b>server-side</b>, so the UI never receives numbers it shouldn't show. Voter names are
 /// likewise blanked for <c>Anonymous</c>-mode polls regardless of what the votes carry.
-/// <para><b>Anonymized votes (owner ruling D13).</b> A deleted account's votes survive with a NULL
+/// <para><b>Anonymized votes (owner ruling).</b> A deleted account's votes survive with a NULL
 /// <c>UserId</c>. They count in every tally, lock the config like any vote, appear in the public voter
 /// list as a null-id entry (after the live names) so the list's length matches the count, and count
 /// one voter each in <see cref="PollDto.TotalVoterCount"/> — exact for single-choice polls, an upper
-/// bound for <c>AllowMultiple</c> (tracker F17). "Has the viewer voted" compares
+/// bound for <c>AllowMultiple</c>. "Has the viewer voted" compares
 /// <c>UserId == viewerId</c>, which never matches NULL.</para>
 /// </summary>
 public class ServerPollReadService(
@@ -44,7 +44,7 @@ public class ServerPollReadService(
         // Kind (g): a poll is exactly as visible as the post that hosts it. BasePoll carries no
         // query filter and this query never joins BaseBlogPost, so nothing else can enforce it —
         // without this the poll's name, description and full option list leaked for unpublished,
-        // M-rated-unrevealed and taken-down posts (hidden-deferrals-tracker.md D2).
+        // M-rated-unrevealed and taken-down posts.
         if (!await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, blogPostId))
             return [];
 
@@ -82,10 +82,10 @@ public class ServerPollReadService(
             {
                 p.PollId, p.PollName, p.Description, p.DateOpened, p.DateClosed,
                 p.AllowMultiple, p.ResultsVisibility, p.AnonymityMode, p.OwnerId,
-                OwnerUserName = p.Owner != null ? p.Owner.UserName : null, // null = owner deleted (D11)
+                OwnerUserName = p.Owner != null ? p.Owner.UserName : null, // null = owner deleted (owner ruling)
                 IsArchived = p is SitePoll && ((SitePoll)p).IsArchived,
                 BlogPostId = p is BlogPostPoll ? (int?)((BlogPostPoll)p).BlogPostId : null,
-                // Distinct live voters plus one per anonymized row (D13). A bare Distinct over the
+                // Distinct live voters plus one per anonymized row (owner ruling). A bare Distinct over the
                 // nullable column would fold every deleted voter into a single NULL "voter".
                 TotalVoterCount = p.PollOptions
                         .SelectMany(o => o.Votes).Where(v => v.UserId != null)
@@ -104,7 +104,7 @@ public class ServerPollReadService(
                     {
                         o.PollOptionId, o.Text, o.SortOrder,
                         VoteCount = o.Votes.Count(),
-                        // Live names first, then anonymized votes (D13: rendered, never omitted).
+                        // Live names first, then anonymized votes (owner ruling: rendered, never omitted).
                         // IsAnonymous hides a vote whatever its UserId.
                         PublicVoters = o.Votes
                             .Where(v => !v.IsAnonymous)
@@ -123,7 +123,7 @@ public class ServerPollReadService(
         {
             PollStatus status = PollRules.StatusFor(r.DateOpened, r.DateClosed, now);
             // Pattern, never `UserId == OwnerId`: two nulls compare equal in C#, so an anonymous viewer
-            // would "own" an ownerless poll (owner ruling D11) and see AfterVote/AfterClose tallies.
+            // would "own" an ownerless poll (owner ruling) and see AfterVote/AfterClose tallies.
             bool isOwner = r.OwnerId is int ownerId && ActiveUser.UserId == ownerId;
             bool resultsVisible = PollRules.ResultsVisible(
                 r.ResultsVisibility, status,

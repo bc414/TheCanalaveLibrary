@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="NotificationCleanupSweeper"/> (Feature 57): read
+/// Integration tests for <see cref="NotificationCleanupSweeper"/>: read
 /// notifications older than <c>RetentionPeriod</c> are deleted; unread rows and younger read
 /// rows survive. The timer worker (<see cref="NotificationCleanupWorker"/>) is removed by
 /// <see cref="TestAppFactory"/>; tests drive the sweep body directly (the

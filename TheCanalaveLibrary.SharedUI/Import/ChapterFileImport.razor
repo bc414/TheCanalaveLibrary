@@ -3,7 +3,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @inject IContentImportService ImportService
 
-@* Single-file chapter import (Feature 63, WU38d — modes 1/2). Parses ONE file into ONE sanitized
+@* Single-file chapter import (WU38d — modes 1/2). Parses ONE file into ONE sanitized
    draft and raises OnImported — the consuming page decides what to do with it (load into the
    editor, or commit as an alternate version). Never splits (that's the bulk modes' job —
    StoryChapterImport). EPUBs are refused here by the service (whole-book format). *@

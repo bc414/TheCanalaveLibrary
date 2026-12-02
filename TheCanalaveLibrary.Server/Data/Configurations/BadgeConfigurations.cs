@@ -14,8 +14,8 @@ public sealed class BadgeConfiguration : IEntityTypeConfiguration<Badge>
             .OnDelete(DeleteBehavior.Restrict);
 
         // No-tiers model (WU-StatBadgeProducers): each badge is earned at ≥1 and displays its
-        // UserBadge.EarnedCount. RecommenderSilver (formerly threshold 50) is retired outright —
-        // see audit/Badges.md "Tier paradigm — RETIRED site-wide". Descriptions describe the
+        // UserBadge.EarnedCount. RecommenderSilver (formerly threshold 50) is retired outright.
+        // Descriptions describe the
         // qualifying EVENT, not a count threshold.
         builder.HasData(
             new { BadgeKey = SiteBadges.BetaReader, DisplayName = "Beta Reader", Description = "Acknowledged as a beta reader on others' stories.", IconBaseUrl = "icons/badges/beta.png", SortOrder = 1 },

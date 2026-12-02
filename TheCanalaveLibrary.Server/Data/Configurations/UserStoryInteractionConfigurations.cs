@@ -59,12 +59,12 @@ public sealed class UserStoryInteractionDateConfiguration : IEntityTypeConfigura
 }
 
 /// <summary>
-/// The attribution partition (Feature 30). Both FKs cascade, deliberately (owner ruling D3 —
-/// <c>layer2-services.md</c> §"Attribution (Feature 30)"):
+/// The attribution partition. Both FKs cascade, deliberately (owner ruling —
+/// <c>layer2-services.md</c> §"Attribution"):
 /// <list type="bullet">
 /// <item><b>→ the USI row</b> (composite PK, configured on <see cref="UserStoryInteractionConfiguration"/>):
 /// the attribution is metadata on the <c>IsReadItLater</c> bit, so it is coupled to the interaction.
-/// Do <b>not</b> decouple it to users+stories — the FK failures the service audit saw came from a
+/// Do <b>not</b> decouple it to users+stories — the FK failures came from a
 /// placeholder on-load caller, not from this coupling.</item>
 /// <item><b>→ the recommendation</b> (below): CASCADE is the faithful translation of the 2025 intent.
 /// The SQL-Server DDL's <c>NO ACTION</c> was a multi-cascade-path workaround for an intended

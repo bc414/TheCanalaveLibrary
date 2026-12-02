@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Server;
 /// part of the Feature-44 signal-buffer pipeline — manual marks are durable intent
 /// (layer2-services.md §"Signal Buffering": buffers are for loss-tolerant signals only).
 /// <para>
-/// <b>Kind (g) applies to mark-read only (owner ruling D6, WU-AccessGateSweep2).</b> A read-mark is
+/// <b>Kind (g) applies to mark-read only (owner ruling, WU-AccessGateSweep2).</b> A read-mark is
 /// durable intent about content the user actually read, so <i>raising</i> one is refused for a
 /// chapter they cannot see: marking a guessed draft chapter wrote a <c>UserChapterInteraction</c>
 /// row and cascaded into <c>MarkStartedAsync</c>/<c>MarkCompletedAsync</c> against the hidden
@@ -42,7 +42,7 @@ public class ServerChapterReadMarkWriteService(
     {
         int userId = activeUser.RequireUserId();
 
-        // Mark-unread is a clear: no guard, no chapter lookup (D6).
+        // Mark-unread is a clear: no guard, no chapter lookup (owner ruling).
         if (!isRead)
         {
             await ClearChapterAsync(userId, chapterId);
@@ -57,7 +57,7 @@ public class ServerChapterReadMarkWriteService(
             {
                 c.ChapterId,
                 c.StoryId,
-                // A3: is this chapter the story's last published chapter? (mirrors ChapterReadingDto's
+                // Is this chapter the story's last published chapter? (mirrors ChapterReadingDto's
                 // NextChapterNumber-is-null check). Combined with StoryStatusId below to gate the
                 // MarkCompletedAsync trigger to Completed stories only.
                 IsLastPublished = !c.Story.Chapters.Any(other => other.IsPublished && other.ChapterNumber > c.ChapterNumber),
@@ -95,7 +95,7 @@ public class ServerChapterReadMarkWriteService(
         // "Read it elsewhere" implies reading began; idempotent, never clears other flags.
         await usiWrite.MarkStartedAsync(chapter.StoryId);
 
-        // A3 (2026-07-24): auto-complete on reaching the final chapter of a Completed story.
+        // Auto-complete on reaching the final chapter of a Completed story.
         // Gated to Completed stories only — an ongoing story's completion stays un-set (its
         // "caught up" state is the existing query-time computation, layer2-services.md).
         if (chapter.IsLastPublished && chapter.StoryStatusId == StoryStatusEnum.Completed)
@@ -106,14 +106,14 @@ public class ServerChapterReadMarkWriteService(
     {
         int userId = activeUser.RequireUserId();
 
-        // Mark-all-unread is a clear: no story existence check, no guard (D6).
+        // Mark-all-unread is a clear: no story existence check, no guard (owner ruling).
         if (!isRead)
         {
             await ClearStoryAsync(userId, storyId);
             return;
         }
 
-        // A3: StoryStatusId gates the MarkCompletedAsync trigger below (fetched alongside the
+        // StoryStatusId gates the MarkCompletedAsync trigger below (fetched alongside the
         // existence check rather than a second round-trip).
         var story = await writeDb.Stories
             .Where(s => s.StoryId == storyId)
@@ -162,14 +162,14 @@ public class ServerChapterReadMarkWriteService(
 
         await usiWrite.MarkStartedAsync(storyId);
 
-        // A3 (2026-07-24): mark-all covers every published chapter by definition (chapterIds is
+        // Mark-all covers every published chapter by definition (chapterIds is
         // built from IsPublished above and guarded non-empty), so it always reaches the final
         // chapter — gate to Completed stories only, same as the single-chapter path.
         if (story.StoryStatusId == StoryStatusEnum.Completed)
             await usiWrite.MarkCompletedAsync(storyId);
     }
 
-    // ── Clears (D6: never visibility-guarded, never existence-checked) ───────────────────────
+    // ── Clears (owner ruling: never visibility-guarded, never existence-checked) ───────────────────────
 
     /// <summary>
     /// Flips the caller's own row for <paramref name="chapterId"/> to unread. Absent row ⇒ already

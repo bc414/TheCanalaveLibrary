@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 ///
 /// Not tested here: EditorView rich-text interaction (JS interop; JS runtime not available in bUnit
 /// without a JS interpreter), TagSelector typeahead (async search, covered in TagSelectorTests),
-/// visual Tailwind layout (human Stage 6 sign-off).
+/// visual Tailwind layout (human sign-off).
 /// Tier: RazorComponents (bUnit).
 /// </summary>
 public class StoryPropertiesFormTests : BunitContext
@@ -45,7 +45,7 @@ public class StoryPropertiesFormTests : BunitContext
     [Fact]
     public void Form_Renders_TitleInput_ShortDescriptionTextarea_AndRatingSelect()
     {
-        // Merged from three one-field render tests (H7). AllFields_HaveAccessibleNames below checks
+        // Merged from three one-field render tests. AllFields_HaveAccessibleNames below checks
         // naming, not presence, so the presence checks stay here.
         IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(
             p => p.Add(f => f.ViewModel, MakeValidViewModel()));
@@ -57,7 +57,7 @@ public class StoryPropertiesFormTests : BunitContext
         cut.FindAll("select").Should().HaveCountGreaterThan(0);
     }
 
-    // ── WU-StoryLifecycle (D1): status is off the property path ───────────────────
+    // ── WU-StoryLifecycle (owner ruling): status is off the property path ───────────────────
 
     [Fact]
     public void Form_NeverRendersALiveStatusSelect()
@@ -109,7 +109,7 @@ public class StoryPropertiesFormTests : BunitContext
         cut.FindAll("input[type='file']").Should().NotBeEmpty();
     }
 
-    // ── Cover: raised at once, never part of the submit (owner ruling D14, WU-BlobCleanup) ────────
+    // ── Cover: raised at once, never part of the submit (owner ruling, WU-BlobCleanup) ────────
 
     [Fact]
     public void PickingACoverFile_RaisesOnCoverSelected_WithThatFile()
@@ -304,7 +304,7 @@ public class StoryPropertiesFormTests : BunitContext
         AccessibleNameAssertions.AllFieldsHaveAccessibleNames(cut);
     }
 
-    // ── "Also posted on" per-link verification (Feature 53, WU39) ────────────────
+    // ── "Also posted on" per-link verification (WU39) ────────────────
 
     private static readonly ExternalPlatformDto Ao3Platform = new(1, "Archive of Our Own", "archiveofourown.org");
 

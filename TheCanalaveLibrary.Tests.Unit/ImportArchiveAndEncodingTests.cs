@@ -8,7 +8,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Service audit §2.12's two import defects (WU-ParityAndRemaining, 2026-10-13):
+/// Two import defects (WU-ParityAndRemaining, 2026-10-13):
 /// <list type="bullet">
 /// <item><b>Archive bound</b> (security.md §"Archive imports (EPUB / DOCX)"). <see cref="ArchiveGuard"/>
 /// counts real decompressed bytes and entries, with small limits passed in so no 100 MB fixture is

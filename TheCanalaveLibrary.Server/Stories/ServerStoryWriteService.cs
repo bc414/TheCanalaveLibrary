@@ -32,24 +32,24 @@ public class ServerStoryWriteService(
 
         Story newStoryDB = newStoryDTO.ToStory();
         newStoryDB.AuthorId = authorId;
-        // A new story is always Draft, server-stamped like AuthorId (WU-StoryLifecycle, D1) — status
+        // A new story is always Draft, server-stamped like AuthorId (WU-StoryLifecycle, owner ruling) — status
         // is not on the DTO; lifecycle moves go through TransitionStatusAsync.
         newStoryDB.StoryStatusId = StoryStatusEnum.Draft;
         // Sanitize all user HTML before persisting, once, on save (layer2-services.md §"User HTML
         // Is Sanitized Once, On Save" — same rule ServerSeriesWriteService already follows for
-        // Series.Description; MA-201 fix).
+        // Series.Description).
         newStoryDB.StoryDetail.LongDescription = newStoryDTO.LongDescription is not null
             ? sanitizer.Sanitize(newStoryDTO.LongDescription)
             : null;
         // Server-stamped like AuthorId — the mapper deliberately covers only IEditableStoryProperties,
         // so without this the entity default (DateTime.MinValue → Postgres "-infinity") reached the
         // DB (browser pass 2026-07-01). PublishedDate is deliberately NOT stamped here: a new story is
-        // a Draft, and NULL means "never published on this site" (owner ruling D2). It is stamped
+        // a Draft, and NULL means "never published on this site" (owner ruling). It is stamped
         // only on the first move into the published set (TransitionStatusAsync / moderator approve).
         newStoryDB.LastUpdatedDate = DateTime.UtcNow;
-        // "Also posted on" links + original dates (Feature 53 reframe, WU38d) — outside the
+        // "Also posted on" links + original dates (External Story Links & Verification reframe, WU38d) — outside the
         // IEditableStoryProperties mapper on purpose (links are child rows, not story properties).
-        // OriginalPublishedDate is display-only provenance and never backdates PublishedDate (D2).
+        // OriginalPublishedDate is display-only provenance and never backdates PublishedDate (owner ruling).
         newStoryDB.OriginalPublishedDate = newStoryDTO.OriginalPublishedDate;
         newStoryDB.OriginalLastUpdatedDate = newStoryDTO.OriginalLastUpdatedDate;
         foreach (StoryExternalLinkEditDto link in DedupedLinks(newStoryDTO.ExternalLinks))
@@ -107,21 +107,21 @@ public class ServerStoryWriteService(
 
         await ValidateStructuredTagGatesAsync(dto, writeDb);
 
-        // Never changes status (WU-StoryLifecycle, D1): the mapper does not copy StoryStatusId, and
+        // Never changes status (WU-StoryLifecycle, owner ruling): the mapper does not copy StoryStatusId, and
         // dto.StoryStatusId is a read echo. An in-queue (PendingApproval) edit is allowed and stays
-        // PendingApproval — the moderator approves the row as it stands (D1 sub-edge, owner rec).
-        // Never touches the cover either (owner ruling D14): it is on neither the DTO nor the mapper,
+        // PendingApproval — the moderator approves the row as it stands (owner rec).
+        // Never touches the cover either (owner ruling): it is on neither the DTO nor the mapper,
         // so a property edit cannot set, clear or delete it. UploadCoverArtAsync and
         // RemoveCoverArtAsync own the cover and its blob.
         storyToUpdate.UpdateStoryEditableProperties(dto);
-        // Sanitize on save, same as CreateStoryAsync above (MA-201 fix).
+        // Sanitize on save, same as CreateStoryAsync above.
         storyToUpdate.StoryDetail.LongDescription = dto.LongDescription is not null
             ? sanitizer.Sanitize(dto.LongDescription)
             : null;
         // Server-stamped on every successful property edit (same rationale as the create stamp above).
         storyToUpdate.LastUpdatedDate = DateTime.UtcNow;
 
-        // "Also posted on" sync (Feature 53 reframe, WU38d): match on (platform, URL) — unchanged
+        // "Also posted on" sync (External Story Links & Verification reframe, WU38d): match on (platform, URL) — unchanged
         // rows keep their VerificationStatus; rows missing from the DTO are deleted; new rows start
         // Unverified. Editing a verified link's URL is therefore delete+add → Unverified again
         // (settled: verification is per exact link).
@@ -187,8 +187,8 @@ public class ServerStoryWriteService(
 
         // A taken-down story's status is frozen until a moderator reverses the takedown. Without
         // this an author could unpublish it over the API, resubmit it, and put it back in front of a
-        // moderator — the takedown/rejection overlap D1 confines rejection to pre-publication to avoid
-        // (layer2-services.md §"Story Lifecycle"). The editor can't load such a story anyway.
+        // moderator — the takedown/rejection overlap the owner ruling confines rejection to pre-publication
+        // to avoid (layer2-services.md §"Story Lifecycle"). The editor can't load such a story anyway.
         if (story.IsTakenDown)
             throw new StoryValidationException(
                 ["This story was taken down by a moderator, so its status can't change unless the takedown is reversed."]);
@@ -218,7 +218,7 @@ public class ServerStoryWriteService(
         int affected;
         if (StoryLifecycle.IsPublished(result))
         {
-            // D2: stamp on first publication only — COALESCE keeps an earlier stamp, so a
+            // Owner ruling: stamp on first publication only — COALESCE keeps an earlier stamp, so a
             // republished story keeps its original date (republication is not a publication event).
             affected = await guarded.ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.StoryStatusId, result)
@@ -248,15 +248,14 @@ public class ServerStoryWriteService(
         Story story = await LoadStoryForCoverChangeAsync(storyId, "You can only upload a cover for your own story.");
 
         // Write blob → persist column → best-effort delete the old blob; never delete first (owner
-        // ruling D14; ServerUserSettingsService.UploadProfilePictureAsync has the same shape). A failed
+        // ruling; ServerUserSettingsService.UploadProfilePictureAsync has the same shape). A failed
         // save leaves the new blob orphaned: no compensating delete, because that is the orphan sweep's
         // class.
         string? oldPath = story.StoryListing.CoverArtRelativeUrl;
         string newPath = await imageStorage.SaveAsync(content, contentType, ImageKind.Cover, storyId);
 
         story.StoryListing.CoverArtRelativeUrl = newPath;
-        // Stamped like every successful property edit (UpdateStoryAsync) — a derived choice, flagged in
-        // audit/Stories.md F4; D2's publish-anchor rules may revisit what bumps LastUpdatedDate.
+        // Stamped like every successful property edit (UpdateStoryAsync) — a derived choice.
         story.LastUpdatedDate = DateTime.UtcNow;
         await writeDb.SaveChangesAsync();
 
@@ -274,7 +273,7 @@ public class ServerStoryWriteService(
         if (oldPath is null)
             return; // nothing to clear — no write, no stamp
 
-        // Persist first, then delete the blob (D14): a failed delete leaves an orphan, never a row
+        // Persist first, then delete the blob (owner ruling): a failed delete leaves an orphan, never a row
         // naming a missing blob.
         story.StoryListing.CoverArtRelativeUrl = null;
         story.LastUpdatedDate = DateTime.UtcNow;
@@ -285,13 +284,13 @@ public class ServerStoryWriteService(
 
     public async Task DeleteStoryAsync(int storyId)
     {
-        // Owner ruling D15 (WU-AuthorStoryDelete): a true hard delete by the primary author, under any
+        // Owner ruling (WU-AuthorStoryDelete): a true hard delete by the primary author, under any
         // moderation state. Order and rationale: layer2-services.md §"Author story deletion". No
         // IWriteRateLimitService call — deletes are unthrottled (security.md §"Write Throttling").
         int userId = ActiveUser.RequireUserId();
 
         // The gate is a projection on the unfiltered write context, so a taken-down, pending or
-        // reported story passes it: D15 adds no moderation gate. A NULL author (the account was
+        // reported story passes it: the owner ruling adds no moderation gate. A NULL author (the account was
         // deleted) matches nobody — int? != int is true for null.
         var gate = await writeDb.Stories
             .Where(s => s.StoryId == storyId)
@@ -319,7 +318,7 @@ public class ServerStoryWriteService(
                 // parents").
                 writeDb.ChangeTracker.Clear();
 
-                // Captured inside the transaction, before the row delete (owner ruling D14, rule 2): the
+                // Captured inside the transaction, before the row delete (owner ruling): the
                 // cascade removes the listing row that names the cover. Only a rolled-back attempt is
                 // retried, so a retry recaptures the same path.
                 coverPath = await writeDb.StoryListings
@@ -327,8 +326,8 @@ public class ServerStoryWriteService(
                     .Select(l => l.CoverArtRelativeUrl)
                     .FirstOrDefaultAsync(ct);
 
-                // Every chapter comment and reply of the story, one statement through base_comments (D10
-                // at story scope), after locking the story's chapters so no comment can land before the
+                // Every chapter comment and reply of the story, one statement through base_comments (owner
+                // ruling, at story scope), after locking the story's chapters so no comment can land before the
                 // story delete. chapter_comments.chapter_id is RESTRICT, so the story delete below would
                 // fail while one remained.
                 await TptDelete.StoryCommentsAsync(writeDb, storyId);
@@ -337,7 +336,7 @@ public class ServerStoryWriteService(
                 slotsReturned = await spotlightRelease.ReleaseUnstartedForStoryAsync(storyId, DateTime.UtcNow);
 
                 // Story is not TPT, so the LINQ set delete is legal. Everything else cascades at the
-                // database (D15: no hand-enumeration), daily_story_stats included through its raw-DDL FK.
+                // database (owner ruling: no hand-enumeration), daily_story_stats included through its raw-DDL FK.
                 // The author predicate rides the WHERE, and 0 rows means another delete won the race:
                 // throw inside the delegate so the transaction rolls back and this call answers as a
                 // sequential re-delete does.
@@ -349,8 +348,8 @@ public class ServerStoryWriteService(
             },
             async ct => !await writeDb.Stories.AnyAsync(s => s.StoryId == storyId, ct));
 
-        // After the strategy returns, never inside the retried delegate (D14): best-effort, and the
-        // orphan sweep collects a blob this misses. No counter moves (D15/D21; ApprovedStorySubmissions
+        // After the strategy returns, never inside the retried delegate (owner ruling): best-effort, and the
+        // orphan sweep collects a blob this misses. No counter moves (owner rulings; ApprovedStorySubmissions
         // is a monotonic record of a decision).
         if (coverPath is not null)
         {
@@ -374,7 +373,7 @@ public class ServerStoryWriteService(
     /// column lives there), <see cref="KeyNotFoundException"/> when the story does not exist and
     /// <see cref="UnauthorizedAccessException"/> unless the caller is its author. An authorless story
     /// (its author deleted their account) is therefore 403, not 404: the old <c>(int?)</c> projection
-    /// read a NULL author as "not found" (service audit §2.12, closed WU-BlobCleanup). Moderation
+    /// read a NULL author as "not found" (closed WU-BlobCleanup). Moderation
     /// actions never call this path.
     /// </summary>
     private async Task<Story> LoadStoryForCoverChangeAsync(int storyId, string notAuthorMessage)
@@ -446,12 +445,11 @@ public class ServerStoryWriteService(
     /// <summary>
     /// Server-side gate checks that require DB reads.
     /// CanSave() handles client-verifiable rules; this handles rules that trust only server Tag state.
-    /// The first block makes the DTO's tag types the database's (WU-ParityAndRemaining, 2026-10-13;
-    /// service audit §2.12): <c>CanSave</c> ran on the DTO's declared <c>TagTypeEnum</c>, so a forged
+    /// The first block makes the DTO's tag types the database's (WU-ParityAndRemaining, 2026-10-13):
+    /// <c>CanSave</c> ran on the DTO's declared <c>TagTypeEnum</c>, so a forged
     /// type passed its required Setting/Genre rule and Primary-Genre cap, and a missing id reached the
     /// database as a raw FK 500. Once this passes, <c>CanSave</c>'s type rules and the mapper's
-    /// ContentWarning coercion were applied to the true types (.claude/rules/features/stories.md
-    /// §"Legality rules — enforced at service layer").
+    /// ContentWarning coercion were applied to the true types.
     /// </summary>
     private static async Task ValidateStructuredTagGatesAsync(
         IEditableStoryProperties dto, ApplicationDbContext writeDb)

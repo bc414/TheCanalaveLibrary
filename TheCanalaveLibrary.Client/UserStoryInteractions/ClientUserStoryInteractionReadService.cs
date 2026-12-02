@@ -41,7 +41,7 @@ public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStory
     }
 
     // includePrivate is NOT sent over the wire — the server derives it from the auth cookie
-    // (hidden favorites are owner-only; MA-602 pattern, endpoint-authz sweep 2026-07-18). The
+    // (hidden favorites are owner-only; endpoint-authz sweep 2026-07-18). The
     // parameter survives for interface parity with the server impl.
     public async Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId, bool includePrivate) =>
         await Http.GetFromJsonAsync<List<int>>(
@@ -56,7 +56,7 @@ public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStory
     /// factory (the exact type the server's <c>GetBookshelfStoryIdsAsync</c> throws for 400).
     /// 401/403/404 are the shared helper's standard arms (WU-ErrorHandling2, 2026-07-30 —
     /// previously its own private 401 → <c>InvalidOperationException</c> arm, predating
-    /// <see cref="SessionExpiredException"/> — this closes tracker item D5's "shipped behavior
+    /// <see cref="SessionExpiredException"/> — this closes the "shipped behavior
     /// change" for this cluster).
     /// </summary>
     protected static Task ThrowIfFailedAsync(HttpResponseMessage response) =>

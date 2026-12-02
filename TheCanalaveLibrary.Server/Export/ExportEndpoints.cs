@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Server;
 /// §"File Downloads Bypass the Circuit"). No <c>[Authorize]</c>: the anchor navigation carries the
 /// auth cookie, and the read services' content-rating filter is the permission model
 /// ("export = what you can read") — invisible stories yield <c>null</c> → 404.
-/// <para>Both routes carry the <see cref="RateLimitPolicy"/> concurrency limiter (owner ruling D20,
+/// <para>Both routes carry the <see cref="RateLimitPolicy"/> concurrency limiter (owner ruling,
 /// WU-ThrottleCoverage): generating a document is expensive and never commits, so no token bucket
 /// sees it (security.md §"Write Throttling", the cost classes). A rejection is the edge limiters'
 /// plain-text 429, which an anchor download shows as text.</para>

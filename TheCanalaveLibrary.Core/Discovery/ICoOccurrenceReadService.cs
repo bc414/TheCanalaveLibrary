@@ -10,7 +10,7 @@ public sealed record RelatedStoryScoreDto
 }
 
 /// <summary>
-/// Also Favorited / Also Recommended (Feature 61): ranked reads of the story→story
+/// Also Favorited / Also Recommended: ranked reads of the story→story
 /// co-occurrence result marts <c>also_favorited_scores</c> / <c>also_recommended_scores</c>
 /// (raw-SQL, rebuilt daily — `layer8-data-marts.md`). The mart IS the cache (L7 dissolved
 /// 2026-07-06): reads go straight to the indexed table; the viewer's rating filter and §8.7

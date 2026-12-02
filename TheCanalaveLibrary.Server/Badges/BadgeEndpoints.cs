@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="IBadgeReadService"/> / <see cref="IBadgeWriteService"/>
-/// (Feature 50, WU36). Thin pass-throughs — no business logic here.
+/// (WU36). Thin pass-throughs — no business logic here.
 /// <para>
 /// <b>Caller-vs-target is enforced here, at the HTTP boundary, not in the service.</b>
 /// <c>ServerBadgeReadService</c>/<c>ServerBadgeWriteService</c> take an explicit <c>userId</c> and
@@ -16,8 +16,7 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="IActiveUserContext"/> and never accepts it as a client-supplied parameter — same
 /// pattern as <c>UserSettingsEndpoints</c> ("no userId parameter ever crosses HTTP"). This closes the
 /// IDOR that let any authenticated caller pass an arbitrary <c>userId</c> to read another user's
-/// hidden-badge curation view or overwrite another user's <c>DisplayOrder</c> (MA-601, fixed
-/// 2026-07-17).
+/// hidden-badge curation view or overwrite another user's <c>DisplayOrder</c>.
 /// </para>
 /// <para>
 /// <b><c>AwardAsync</c> is deliberately unmapped.</b> Awards are earned, never user-initiated: the
@@ -27,10 +26,10 @@ namespace TheCanalaveLibrary.Server;
 /// caller mint any catalogue badge for themselves (Patron, Architect, …), a privilege-escalation
 /// surface, not just dead code. Same decision and rationale as <c>NotificationEndpoints</c>'
 /// unmapped generation methods; <c>ClientBadgeWriteService.AwardAsync</c> throws
-/// <see cref="NotSupportedException"/> accordingly (MA-601 hardening, 2026-07-17).
+/// <see cref="NotSupportedException"/> accordingly.
 /// </para>
 /// <para>
-/// <b>Status-code seam resolved (MA-611, 2026-07-18).</b> <c>SetDisplayOrderAsync</c>'s unowned-key
+/// <b>Status-code seam resolved.</b> <c>SetDisplayOrderAsync</c>'s unowned-key
 /// rejection (a requested display key the caller hasn't earned) is a business rule, not an auth
 /// failure — it now throws <see cref="BadgeValidationException"/> (a <c>CanalaveValidationException</c>)
 /// → <b>400</b> via the shared <see cref="EndpointHelpers.ExecuteAsync"/>, the accurate status.
@@ -60,7 +59,7 @@ public static class BadgeEndpoints
         // Curation reorder. [FromBody] pins the bare List<string> to the JSON body — minimal APIs
         // otherwise bind a bare List<T>/T[] parameter from the query string (SeriesEndpoints'
         // "/order" route hits the same trap). No wrapper DTO minted (layer5-wasm.md "Avoid").
-        // userId is the caller's own id, never client-supplied (MA-601).
+        // userId is the caller's own id, never client-supplied.
         group.MapPut("/display-order",
                 (IBadgeWriteService badges, IActiveUserContext activeUser, [FromBody] List<string> orderedVisibleKeys) =>
                     EndpointHelpers.ExecuteAsync(async () =>
@@ -73,8 +72,8 @@ public static class BadgeEndpoints
         return app;
     }
 
-    // Auth safety net with the shared ActiveUser.RequireUserId() semantics (a private copy, tracker
-    // H41) — in practice RequireAuthorization() above already guarantees this, so the InvalidOperationException
+    // Auth safety net with the shared ActiveUser.RequireUserId() semantics (a private copy)
+    // — in practice RequireAuthorization() above already guarantees this, so the InvalidOperationException
     // path (mapped to 401 by EndpointHelpers.ExecuteAsync) is a defense-in-depth backstop.
     private static int RequireUserId(IActiveUserContext activeUser) =>
         activeUser.UserId ?? throw new InvalidOperationException("This operation requires an authenticated user.");

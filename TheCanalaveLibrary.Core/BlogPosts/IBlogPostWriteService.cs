@@ -3,7 +3,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// Write side of the Blog Posts service contract. Inherits the read interface so callers that need
 /// both read and write inject only the narrowest applicable interface (layer2-services.md
-/// §"CQRS-Lite with Inheritance"). Lifecycle methods are <b>per subtype</b> (owner ruling D10):
+/// §"CQRS-Lite with Inheritance"). Lifecycle methods are <b>per subtype</b> (owner ruling):
 /// profile and group posts are author-only, site announcements moderator-gated, and each method
 /// answers <see cref="KeyNotFoundException"/> for an id of another subtype. A moderator's removal of
 /// any blog post is <c>IModerationWriteService.ResolveWithRemovalAsync</c>.
@@ -52,7 +52,7 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// <see cref="BlogPostLikeResultDto"/> with the updated denormalized <c>LikeCount</c> and the
     /// caller's new like state. No notification generated (anti-addictive design — §6 <c>BlogPostLike</c>).
     /// A new like requires the post to be visible to the caller; an unlike (the caller already holds
-    /// a like row) is a clear and always succeeds, even on a post that is now hidden (owner ruling D6).
+    /// a like row) is a clear and always succeeds, even on a post that is now hidden (owner ruling).
     /// The response is a read and stays gated: an unlike on a post hidden from the caller returns
     /// <c>(LikeCount: 0, IsLiked: false)</c>, never the hidden post's current count.
     /// </summary>
@@ -76,7 +76,7 @@ public interface IBlogPostWriteService : IBlogPostReadService
 
     /// <summary>
     /// Updates an existing <see cref="GroupBlogPost"/>'s Title, Content, Rating and HasSpoilers (owner
-    /// ruling D10's group-post lifecycle). Author-only; an authorless post is owned by nobody. Group
+    /// ruling's group-post lifecycle). Author-only; an authorless post is owned by nobody. Group
     /// membership is <b>not</b> rechecked — the author owns their row and may have left the group.
     /// <c>IsPublished</c> is not editable (group posts publish on create). Re-sanitizes
     /// <c>dto.Content</c>. No fan-out.

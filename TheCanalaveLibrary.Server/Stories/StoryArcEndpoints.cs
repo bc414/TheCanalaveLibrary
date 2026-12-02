@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="IStoryArcReadService"/> / <see cref="IStoryArcWriteService"/>
-/// (Feature 8, WU45). Thin pass-throughs: no business logic here — the range/title validation and
+/// (WU45). Thin pass-throughs: no business logic here — the range/title validation and
 /// the author-only gate live in <see cref="ServerStoryArcWriteService"/> (single enforcement point).
 /// Every write handler wraps in the shared <see cref="EndpointHelpers.ExecuteAsync"/> for
 /// exception→status translation (layer5-wasm.md §"The Error-Translation Contract").
@@ -21,7 +21,7 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="InvalidOperationException"/> otherwise, translated to 401), and additionally enforces
 /// story-author ownership via <see cref="UnauthorizedAccessException"/> (403). No
 /// <c>RequireRateLimiting(...)</c> — <c>CreateArcAsync</c> is throttled in the service
-/// (<c>WriteActionKind.ContentCreate</c>, owner ruling D20), which covers both transports.
+/// (<c>WriteActionKind.ContentCreate</c>, owner ruling), which covers both transports.
 /// </para>
 /// </summary>
 public static class StoryArcEndpoints

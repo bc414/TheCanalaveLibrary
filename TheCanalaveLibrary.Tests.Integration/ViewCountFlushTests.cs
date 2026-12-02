@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for the view-count signal buffer's flush path (Feature 45 L2): buffered view
+/// Integration tests for the view-count signal buffer's flush path: buffered view
 /// pings land as one batched upsert into <c>daily_story_stats</c> (per-story/day accumulation;
 /// migration-managed raw DDL, no EF model), and the lifetime total surfaces through
 /// <see cref="IStoryReadService.GetStoryTotalViewsAsync"/> as SUM over the story's rows. The timer

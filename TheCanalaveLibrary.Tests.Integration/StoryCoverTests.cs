@@ -7,10 +7,10 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Owner ruling D14's sub-ruling (WU-BlobCleanup): cover upload persists its own reference. Write blob →
+/// An owner ruling's sub-ruling (WU-BlobCleanup): cover upload persists its own reference. Write blob →
 /// persist column → best-effort delete the old blob, all inside <c>UploadCoverArtAsync</c>; clearing is
 /// its own call (<c>RemoveCoverArtAsync</c>); and <c>UpdateStoryAsync</c> can no longer touch the cover.
-/// The inverse-hazard test matters most: before D14 an update that said nothing about the cover nulled
+/// The inverse-hazard test matters most: before the owner ruling an update that said nothing about the cover nulled
 /// the column and deleted the live blob. The write service is built over a <see cref="TempBlobStore"/>, so
 /// file assertions see only this test's files. Tier: Integration.
 /// </summary>
@@ -94,7 +94,7 @@ public sealed class StoryCoverTests(PostgresFixture postgres) : IntegrationTestB
         string path = await UploadAsync(Writes(), _storyId);
 
         (string? cover, DateTime lastUpdated) = await ReadStoredAsync(_storyId);
-        cover.Should().Be(path, "the upload commits its own reference (D14)");
+        cover.Should().Be(path, "the upload commits its own reference");
         lastUpdated.Should().BeAfter(before, "a cover change stamps LastUpdatedDate like any property edit");
         _store.Exists(path).Should().BeTrue();
 
@@ -144,7 +144,7 @@ public sealed class StoryCoverTests(PostgresFixture postgres) : IntegrationTestB
         await Writes().UpdateStoryAsync(edit);
 
         (await ReadStoredAsync(_storyId)).Cover.Should().Be(path,
-            "an update says nothing about the cover, so the cover stays — the D14 inverse-hazard regression");
+            "an update says nothing about the cover, so the cover stays — the inverse-hazard regression");
         _store.Exists(path).Should().BeTrue("and its blob is never deleted by a property edit");
     }
 
@@ -198,7 +198,7 @@ public sealed class StoryCoverTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task AnAuthorlessStory_IsUnauthorized_NotKeyNotFound()
     {
-        // Service audit §2.12's banned (int?) item: the old projection read a NULL author (the author
+        // The banned (int?) item: the old projection read a NULL author (the author
         // deleted their account) as "no such story".
         int authorless = await SeedStoryAsync(authorId: null);
 

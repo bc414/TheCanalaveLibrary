@@ -1,6 +1,6 @@
 @namespace TheCanalaveLibrary.SharedUI
 
-@* Badge curation sub-form (Feature 50, WU36). Parameter-driven leaf — no @inject, bUnit-testable
+@* Badge curation sub-form (WU36). Parameter-driven leaf — no @inject, bUnit-testable
    in isolation following the existing *SettingsForm pattern. Emits the ordered list of visible
    badge keys when the user saves; the dispatcher calls IBadgeWriteService.SetDisplayOrderAsync.
    Empty-state when no badges earned. Visible badges support move-up/move-down; hidden badges

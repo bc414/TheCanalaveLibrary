@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Base of the per-feature validation-exception family (MA-008 unification, 2026-07-18). One
+/// Base of the per-feature validation-exception family (unification, 2026-07-18). One
 /// property shape (Errors) and one base type lets ExceptionPresenter, EndpointHelpers, and the
 /// client-side status translation handle every feature's validation rejection identically —
 /// previously 13 drifted shapes matched by a name-suffix hack. Derived types keep their

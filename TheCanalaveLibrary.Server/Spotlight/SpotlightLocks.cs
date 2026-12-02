@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The Community Spotlight cluster's one Postgres advisory lock (Feature 55). Every transaction that
+/// The Community Spotlight cluster's one Postgres advisory lock. Every transaction that
 /// creates or releases a placement's hold on a slot takes it first, so their check-then-act reads run
 /// serialized: <see cref="ServerSpotlightWriteService.RedeemSlotAsync"/> (block capacity and the
 /// per-story cooldown are count-then-insert) and

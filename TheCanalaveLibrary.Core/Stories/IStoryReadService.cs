@@ -21,9 +21,9 @@ public interface IStoryReadService
 
     /// <summary>
     /// Gets the data required to edit a story: its editable properties plus read echoes (status,
-    /// rejection reason, and the cover — owner ruling D14 keeps the cover off the write DTO). Author
+    /// rejection reason, and the cover — an owner ruling keeps the cover off the write DTO). Author
     /// only (<see cref="UnauthorizedAccessException"/> otherwise). A taken-down story is returned to its
-    /// author with <see cref="StoryEditDTO.IsTakenDown"/> set (owner ruling D15: the delete stays
+    /// author with <see cref="StoryEditDTO.IsTakenDown"/> set (owner ruling: the delete stays
     /// reachable under a takedown); null means the story does not exist or, for anyone but its author,
     /// is taken down (the same answer as a missing id).
     /// </summary>
@@ -133,14 +133,14 @@ public interface IStoryReadService
     Task<IReadOnlyList<int>> GetStoryIdsByAuthorAsync(int authorId);
 
     /// <summary>
-    /// The seeded external-platform lookup (Feature 53 reframe, WU38d) — feeds the story form's
+    /// The seeded external-platform lookup (WU38d) — feeds the story form's
     /// "Also posted on" dropdown and its paste-a-URL platform auto-detection (DomainPattern).
     /// </summary>
     Task<IReadOnlyList<ExternalPlatformDto>> GetExternalPlatformsAsync();
 
     /// <summary>
     /// Lifetime total views of a story — <c>SUM</c> over its <c>daily_story_stats</c> rows
-    /// (Feature 45; the per-story/day accumulation the view buffer flushes into). Fetched
+    /// (the per-story/day accumulation the view buffer flushes into). Fetched
     /// on-demand only (the story-card dropdown reveal) — deliberately not part of any listing
     /// projection, and <b>never a sort key</b> (non-sortable informational metric by design).
     /// Approximate by contract: buffered views land within the flush interval.

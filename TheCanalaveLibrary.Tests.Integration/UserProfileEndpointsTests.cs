@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// Integration tests for <see cref="UserProfileEndpoints"/> — the Layer-5 HTTP surface over
 /// <see cref="IUserProfileReadService"/>, exercised through <c>Factory.CreateClient()</c> so the
-/// endpoint's own logic (not just the service) runs for real. Regression coverage for MA-602: the
+/// endpoint's own logic (not just the service) runs for real. Regression coverage: the
 /// endpoint used to trust a client-supplied <c>includePrivate</c> query bool instead of deriving it
 /// from <see cref="IActiveUserContext"/>, letting anyone (including anonymous) read another user's
 /// private profile data by passing <c>?includePrivate=true</c>. Tier: Integration.
@@ -208,10 +208,10 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task SearchUsers_PrivateProfile_IsStillReturned()
     {
-        // Settled (WU-StatBadgeProducers, design/access-gating-first-principles.md): addressing a
-        // user is not disclosing their profile — the search deliberately ignores ProfileVisibility,
-        // preserving the shipped behavior of FindUserByUsernameAsync (Messaging) and the Spotlight
-        // grant flow, both of which already resolve a Private user today.
+        // Settled (WU-StatBadgeProducers): addressing a user is not disclosing their profile — the
+        // search deliberately ignores ProfileVisibility, preserving the shipped behavior of
+        // FindUserByUsernameAsync (Messaging) and the Spotlight grant flow, both of which already
+        // resolve a Private user today.
         int userId = await SeedUserAsync("PrivateButFindable");
         await SetProfileVisibilityAsync(userId, ProfileVisibility.Private);
 

@@ -3,8 +3,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="INotificationReadService"/> / <see cref="INotificationWriteService"/>
-/// (Features 41/42/43). Thin pass-throughs: no business logic here — the service is the single
+/// Layer-5 API surface for <see cref="INotificationReadService"/> / <see cref="INotificationWriteService"/>.
+/// Thin pass-throughs: no business logic here — the service is the single
 /// enforcement point.
 /// <para>
 /// <b>Scope — component-reachable surface only.</b> <see cref="INotificationWriteService"/> also

@@ -20,7 +20,7 @@ public class ServerChapterWriteService(
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         // Load story rating + author for invariant checks and the author gate (identity-and-authorization.md
-        // "Security vs affordance" — only the story's author may add chapters to it; MA-301).
+        // "Security vs affordance" — only the story's author may add chapters to it).
         var story = await writeDb.Stories
             .Where(s => s.StoryId == dto.StoryId)
             .Select(s => new { s.AuthorId, s.Rating })
@@ -41,8 +41,8 @@ public class ServerChapterWriteService(
         string? sanitizedBottom  = string.IsNullOrWhiteSpace(dto.BottomAuthorsNote) ? null : sanitizer.Sanitize(dto.BottomAuthorsNote);
         int wordCount            = ChapterText.CountWords(sanitizedText);
 
-        // One transaction for the number read, both inserts and the primary pointer (service audit
-        // §2.12). The two saves used to commit separately, so a failure between them left a chapter
+        // One transaction for the number read, both inserts and the primary pointer. The two saves
+        // used to commit separately, so a failure between them left a chapter
         // whose PrimaryContentId stayed NULL for good. The throttle charge, the author gate and
         // validation stay outside the delegate, so an execution-strategy retry never charges twice.
         IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
@@ -87,7 +87,7 @@ public class ServerChapterWriteService(
                     Rating           = dto.Rating,
                     VersionName      = dto.VersionName,
                     // Null: the chapter is created unpublished (below), so this version isn't publicly
-                    // readable yet. SetPublishedAsync stamps it on the chapter's first publish (D2).
+                    // readable yet. SetPublishedAsync stamps it on the chapter's first publish (owner ruling).
                     PublishDate      = null
                 };
 
@@ -124,7 +124,7 @@ public class ServerChapterWriteService(
         }
 
         // Recompute Story.WordCount (published primary versions only — a new chapter is a draft, so
-        // this is delta 0 until SetPublishedAsync). Post-commit, the D22 posture.
+        // this is delta 0 until SetPublishedAsync). Post-commit, the owner-ruled posture.
         await RefreshStoryWordCountAsync(dto.StoryId);
 
         return chapterId;
@@ -136,7 +136,7 @@ public class ServerChapterWriteService(
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         // Load story rating + author for the floor invariant (alternate versions are not primary —
-        // no primary invariant) and the author gate (MA-301).
+        // no primary invariant) and the author gate.
         var storyInfo = await writeDb.Chapters
             .Where(c => c.ChapterId == chapterId)
             .Select(c => new { c.Story.AuthorId, c.Story.Rating })
@@ -176,7 +176,7 @@ public class ServerChapterWriteService(
             WordCount        = wordCount,
             Rating           = dto.Rating,
             VersionName      = dto.VersionName,
-            // Per-version provenance (D2): an alternate of an already-published chapter is publicly
+            // Per-version provenance (owner ruling): an alternate of an already-published chapter is publicly
             // readable at once (ServerChapterReadService serves every version of a published
             // chapter), so it is stamped now; one on an unpublished chapter waits for its first
             // publish. Never touches Chapter.FirstPublishedDate — adding a version is an update.
@@ -187,7 +187,7 @@ public class ServerChapterWriteService(
         await writeDb.SaveChangesAsync();
 
         // VersionCount was the codebase's last tracked `++` — a read-modify-write that loses one of two
-        // concurrent increments. Atomic and post-commit like every sibling counter (owner ruling D22;
+        // concurrent increments. Atomic and post-commit like every sibling counter (owner ruling;
         // layer2-services.md §"Counter mutation rule"). The tracked `chapter` keeps its stale value,
         // which nothing saves: EF writes only modified properties.
         await writeDb.Chapters
@@ -260,7 +260,7 @@ public class ServerChapterWriteService(
             throw new ChapterValidationException(
                 [$"To make this the default version, the story must be rated {effectiveRating} first, or change the version's rating to inherit/match the story's rating ({storyRating})."]);
 
-        // Deliberately touches NO date (owner ruling D2): promoting a version is an update, never a
+        // Deliberately touches NO date (owner ruling): promoting a version is an update, never a
         // publish event. The chapter's publish anchor is Chapter.FirstPublishedDate, which the read
         // side now uses instead of the primary version's PublishDate — that swap is what closed the
         // "promote an alternate → chapter looks newly published" bump vector.
@@ -283,13 +283,13 @@ public class ServerChapterWriteService(
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
         // The new-chapter fan-out fires on the chapter's FIRST publication only — exactly the call
-        // that performs the FirstPublishedDate null→non-null stamp below (D2's anchor; D1's anti-bump
-        // rider: first publication only, permanently, per artifact). Republish never qualifies.
+        // that performs the FirstPublishedDate null→non-null stamp below (the anchor and the anti-bump
+        // rider, owner rulings: first publication only, permanently, per artifact). Republish never qualifies.
         bool firstPublication = isPublished && !chapter.IsPublished && chapter.FirstPublishedDate is null;
 
         if (isPublished && !chapter.IsPublished)
         {
-            // D2 chapter anchor: stamped on the FIRST publish only and never moved — unpublish and
+            // Chapter anchor (owner ruling): stamped on the FIRST publish only and never moved — unpublish and
             // republish both keep it (??=). Every version still unstamped becomes publicly readable
             // at this moment, so each gets its per-version provenance date too — tracked, so the
             // stamps commit in the same SaveChanges as the flag. Unpublish touches no date.
@@ -305,15 +305,15 @@ public class ServerChapterWriteService(
         chapter.IsPublished = isPublished;
         await writeDb.SaveChangesAsync();
 
-        // Story.WordCount counts published chapters only (service audit §2.4.3), so the publish and
+        // Story.WordCount counts published chapters only, so the publish and
         // unpublish transitions are where a chapter's words enter and leave it — and the author's
         // WordsWritten by the same delta. Idempotent: a no-change call refreshes to delta 0.
         // (Story.ChapterCount is not a stored column — projections compute it from
         // Chapters.Count(IsPublished) — so there is no chapter count to maintain.)
         await RefreshStoryWordCountAsync(chapter.StoryId);
 
-        // New-chapter fan-out (type 10), best-effort post-commit. Default, not an owner ruling
-        // (roadmap.md row 17): only while the story itself is publicly published — the explicit status
+        // New-chapter fan-out (type 10), best-effort post-commit. Default, not an owner ruling:
+        // only while the story itself is publicly published — the explicit status
         // predicate, NOT StoryVisibilityGuard, whose author clause would call a Draft "visible" to the
         // publishing author. A chapter first-published while its story is unpublished therefore never
         // notifies: its anchor is already stamped when the story later goes live.
@@ -416,7 +416,7 @@ public class ServerChapterWriteService(
                 ?? throw new KeyNotFoundException($"Chapter {chapterId} not found.");
             int deletedNumber = chapter.ChapterNumber; // read here: a reorder may land after the gate
 
-            // The chapter's comments go first, through their base rows (owner ruling D10): no cascade
+            // The chapter's comments go first, through their base rows (owner ruling): no cascade
             // from chapters can reach base_comments, and chapter_comments.chapter_id is RESTRICT, so
             // the chapter delete below would fail while any comment remains. One set-based statement;
             // replies are ChapterComments of the same chapter, so the set is closed (TptDelete's doc).
@@ -497,7 +497,7 @@ public class ServerChapterWriteService(
     }
 
     // Recomputes Story.WordCount as the sum of the primary ChapterContent's WordCount over the
-    // story's PUBLISHED chapters (service audit §2.4.3, WU-CounterSymmetry — drafts contribute 0).
+    // story's PUBLISHED chapters (WU-CounterSymmetry — drafts contribute 0).
     // Called after any operation that may change that total: publish/unpublish, and a create, edit,
     // primary switch or delete (each a delta 0 for a draft). An absolute recompute, not a ±delta, so
     // it has no lost update to lose (layer2-services.md §"Counter mutation rule"). Also moves the

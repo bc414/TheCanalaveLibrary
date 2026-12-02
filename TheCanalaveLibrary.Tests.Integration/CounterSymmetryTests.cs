@@ -7,10 +7,10 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// The check-then-act sites owner ruling D23 hardens (WU-CounterSymmetry): <c>JoinAsync</c>, the vouch
+/// The check-then-act sites an owner ruling hardens (WU-CounterSymmetry): <c>JoinAsync</c>, the vouch
 /// insert, every <c>ServerUserStoryInteractionWriteService</c> create site and its date partition — each
-/// now an <c>INSERT … ON CONFLICT DO NOTHING</c> — plus the lineage approve guard (orchestrator amendment
-/// U1, a conditional <c>WHERE status = Pending</c>).
+/// now an <c>INSERT … ON CONFLICT DO NOTHING</c> — plus the lineage approve guard (a conditional
+/// <c>WHERE status = Pending</c>).
 /// <para>
 /// Each race is made deterministic with <see cref="InterleavingCommandInterceptor"/> (testing.md
 /// §"Testing a check-then-act guard: interleave, don't race"): the competing row lands on a separate
@@ -46,7 +46,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         await SeedUserStatAsync(_readerId);
     }
 
-    // ── group_members (D23 + D24) ────────────────────────────────────────────────
+    // ── group_members (owner rulings) ────────────────────────────────────────────
 
     [Fact]
     public async Task Join_ACompetingJoinLandingBeforeTheInsert_IsANoOp_AndTheLoserCountsNothing()
@@ -81,7 +81,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
             .Should().Be(0, "the +1 runs only for the insert that landed a row — the winner owns the one count");
     }
 
-    // ── vouches (D23's idempotency half) ─────────────────────────────────────────
+    // ── vouches (the owner ruling's idempotency half) ────────────────────────────
 
     [Fact]
     public async Task Vouch_ACompetingVouchLandingBeforeTheInsert_IsANoOp_AndSendsNoSecondNotification()
@@ -111,7 +111,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
             .Should().Be(0, "only the vouch that landed notifies — the competing raw insert sent none, so the loser must not either");
     }
 
-    // ── user_story_interactions + its date partition (D23 "stated minimum") ─────
+    // ── user_story_interactions + its date partition (owner ruling) ─────────────
 
     [Fact]
     public async Task SetState_ACompetingFirstFavorite_IsAdopted_NotA500_AndTheFlipIsNotCountedTwice()
@@ -225,7 +225,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     {
         // A partition only disappears with its parent (FK cascade). Here the parent is deleted between the
         // partition's ensure-insert and its read, so the write cannot land: it fails as a concurrency
-        // conflict (tracker D11's update-vs-delete case) instead of re-creating an orphan partition.
+        // conflict (the update-vs-delete case) instead of re-creating an orphan partition.
         await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, HasStarted = true });
 
         SetActiveUser(_readerId);
@@ -335,10 +335,10 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         row.IsReadItLater.Should().BeTrue();
         row.InteractionDatePartition!.ReadItLaterDate.Should().NotBeNull();
         (await db.UserStoryRecommendationSources.CountAsync(s => s.UserId == _readerId))
-            .Should().Be(0, "the bit was already set by the winner, so this card did not set it (D3's defining sentence)");
+            .Should().Be(0, "the bit was already set by the winner, so this card did not set it (the owner ruling's defining sentence)");
     }
 
-    // ── Atomic counters: VersionCount (D22) and the like toggles' landed value (service §2.4.6) ──
+    // ── Atomic counters: VersionCount (owner ruling) and the like toggles' landed value ──
 
     [Fact]
     public async Task AddAlternateVersion_AConcurrentIncrementLandingBeforeTheSave_IsNotLost()
@@ -393,7 +393,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         interceptor.Fired.Should().BeTrue();
 
         result.IsLiked.Should().BeTrue();
-        result.LikeCount.Should().Be(2, "the response re-reads the landed value (MA-705's fix, applied to this sibling)");
+        result.LikeCount.Should().Be(2, "the response re-reads the landed value (the blog-post like's fix, applied to this sibling)");
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         result.LikeCount.Should().Be(2, "the response re-reads the landed value, not 'loaded value + delta'");
     }
 
-    // ── Lineage approve (orchestrator amendment U1) ─────────────────────────────
+    // ── Lineage approve ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ApproveLineage_Twice_TheSecondIsRefused_AndCountsAndNotifiesOnce()

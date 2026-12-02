@@ -20,7 +20,7 @@ public class StoryDetailsDTO
     public string? LongDescription { get; set; }
     public int WordCount { get; set; }
     /// <summary>First publication on this site; null = never published (only the author can see
-    /// such a story — D2).</summary>
+    /// such a story — owner ruling).</summary>
     public DateTime? PublishDate { get; set; }
     public DateTime LastUpdatedDate { get; set; }
     public DateOnly? OriginalPublishDate { get; set; }
@@ -33,8 +33,7 @@ public class StoryDetailsDTO
 
     /// <summary>
     /// Canonical URL slug (<see cref="StoryDetail.Slug"/>), added for <c>og:url</c> resolution
-    /// (WU-Seo). Not itself a redirect mechanism — the route's slug segment stays cosmetic
-    /// (addendum #16, still unbuilt); this only lets a canonical URL be constructed.
+    /// (WU-Seo). Not itself a redirect mechanism; this only lets a canonical URL be constructed.
     /// </summary>
     public string? Slug { get; set; }
 
@@ -48,7 +47,7 @@ public class StoryDetailsDTO
     public IReadOnlyList<PairingDisplayEntry> Pairings { get; set; } = [];
 
     /// <summary>
-    /// "Also posted on" links (Feature 53 reframe, WU38d) — rendered low-key near the bottom of the
+    /// "Also posted on" links (WU38d) — rendered low-key near the bottom of the
     /// story page (after chapters, before recommendations). Verified links show a checkmark.
     /// </summary>
     public IReadOnlyList<StoryExternalLinkDto> ExternalLinks { get; set; } = [];

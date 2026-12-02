@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// <b>The seam</b> between "who may spotlight" and "what a spotlight is" (settled 2026-07-11 —
-/// <c>audit/Spotlight.md</c>): slots are granted here, redeemed via
+/// owner ruling): slots are granted here, redeemed via
 /// <see cref="ISpotlightWriteService"/>. Today the only grant source is a moderator award
 /// (<see cref="SpotlightSlotSource.ModAward"/>, from <c>/mod/spotlight</c>); the deferred
 /// donation/payment pipeline becomes a second caller with

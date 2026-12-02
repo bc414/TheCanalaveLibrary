@@ -7,8 +7,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// <see cref="StoryDeleteDialog"/> — the author story delete's confirm (owner ruling D15,
-/// WU-AuthorStoryDelete 2026-10-13). D15's RazorComponents test: the destructive action stays disabled
+/// <see cref="StoryDeleteDialog"/> — the author story delete's confirm (owner ruling,
+/// WU-AuthorStoryDelete 2026-10-13). The ruling's RazorComponents test: the destructive action stays disabled
 /// until the typed title matches, and the dialog offers its two outs (Unpublish instead, a download)
 /// first. Also: the match is exact (case-sensitive; whitespace runs collapsed, since the label shows the
 /// title collapsed — review fixes, 2026-10-13), a busy dialog refuses every action, the typed text clears
@@ -110,7 +110,7 @@ public class StoryDeleteDialogTests : BunitContext
     public async Task ATakenDownStory_OffersNeitherOut_ButStillDeletes()
     {
         // Review fixes (2026-10-13): a taken-down story's status is frozen (no unpublish) and its export
-        // 404s (no download), so one line says so in their place; the delete itself is unchanged (D15).
+        // 404s (no download), so one line says so in their place; the delete itself is unchanged (owner ruling).
         IRenderedComponent<StoryDeleteDialog> cut = RenderDialog(canUnpublish: true, isTakenDown: true);
 
         cut.FindAll("button[aria-label='Unpublish this story instead of deleting it']").Should().BeEmpty();
@@ -130,7 +130,7 @@ public class StoryDeleteDialogTests : BunitContext
 
         cut.Find("[role=dialog]").GetAttribute("aria-label").Should().Be("Delete this story permanently?");
         cut.Find("[data-testid=story-delete-warning]").TextContent.Should().Contain(Title).And.Contain("can't be undone");
-        // D15: comments, recommendations and readers' progress, named in the copy.
+        // Owner ruling: comments, recommendations and readers' progress, named in the copy.
         cut.Markup.Should().Contain("every comment and reply").And.Contain("recommendations of it")
             .And.Contain("reading progress");
         cut.Find("label[for=story-delete-confirm]").TextContent.Should().Contain(Title,
@@ -165,7 +165,7 @@ public class StoryDeleteDialogTests : BunitContext
         hrefs.Should().NotBeEmpty().And.OnlyContain(h => h != null && h.StartsWith($"/api/stories/{StoryId}/export/"));
         hrefs.Should().Contain($"/api/stories/{StoryId}/export/epub");
         cut.Markup.Should().Contain("only the chapters that are published",
-            "the export takes published chapters only (decision row 27 (d)); the copy must not promise more");
+            "the export takes published chapters only; the copy must not promise more");
     }
 
     [Fact]

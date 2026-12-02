@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for public profile display (Feature 21, WU30).
+/// Server-side read implementation for public profile display (WU30).
 /// All queries go through <see cref="ReadOnlyApplicationDbContext"/> (NoTracking).
 ///
 /// <see cref="GetProfileHeaderAsync"/>: loads the banner DTO from User, UserStat, UserBadge+Badge,
@@ -151,7 +151,7 @@ public class ServerUserProfileReadService(
             .FirstOrDefaultAsync();
         if (row is null) return null;
 
-        // Same visibility gate as GetProfileHeaderAsync (MA-602 hardening, 2026-07-17): the bio is
+        // Same visibility gate as GetProfileHeaderAsync (hardening, 2026-07-17): the bio is
         // profile content, and the /bio endpoint is directly reachable over HTTP — a Private
         // profile's bio must not leak when the header itself is hidden. The owner always passes.
         if (activeUser.UserId != userId)

@@ -51,11 +51,11 @@ public class StoryPageTests : BunitContext
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
         // ChapterList (WU45) injects the manual read-mark write service.
         Services.AddSingleton<IChapterReadMarkWriteService>(new FakeChapterReadMarkWriteService());
-        // RelatedStoriesSection (Feature 61) injects these; left at empty defaults so the section
+        // RelatedStoriesSection injects these; left at empty defaults so the section
         // renders nothing (BothEmpty) — see RelatedStoriesSectionTests for its own coverage.
         Services.AddScoped<ICoOccurrenceReadService>(_ => new FakeCoOccurrenceReadService());
         Services.AddScoped<IDiscoveryDefaultsReadService>(_ => new FakeDiscoveryDefaultsReadService());
-        // RecommendationSection hosts its own ReportDialog (tracker B17).
+        // RecommendationSection hosts its own ReportDialog.
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
         // RichTextView and the view-ping registration use JS interop.
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -117,7 +117,7 @@ public class StoryPageTests : BunitContext
         _auth.SetAuthorized($"user-{userId}")
              .SetClaims(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
 
-    // ── Publish date (D2: NULL = never published on this site) ─────────────────────
+    // ── Publish date (owner ruling: NULL = never published on this site) ─────────────────────
 
     [Fact]
     public void StoryPage_PublishedStory_RendersItsPublishDate()
@@ -334,7 +334,7 @@ public class StoryPageTests : BunitContext
     [Fact]
     public async Task StoryPage_RecommendationCardReadItLater_TheInteractionPanelAdoptsTheSave()
     {
-        // Owner ruling D3 + the panel-clobber closure (WU-InertFeatures): the card writes the same
+        // Owner ruling + the panel-clobber closure (WU-InertFeatures): the card writes the same
         // IsReadItLater bit the page's panel owns, so the page re-reads the state and hands it down.
         Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
         AuthenticateAs(7);

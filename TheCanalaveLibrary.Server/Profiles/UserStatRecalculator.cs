@@ -8,18 +8,18 @@ namespace TheCanalaveLibrary.Server;
 public sealed record UserStatRecalcResult(int RowsInserted, long CountersCorrected);
 
 /// <summary>
-/// Recomputes <c>UserStat</c>'s denormalized counters from ground truth (Feature 58,
-/// WU-UserStatRecalc) to correct the drift the real-time post-commit <c>ExecuteUpdateAsync</c>
-/// increment path (<c>layer2-services.md</c> "UserStats Updates" — owner ruling D22, "post-commit,
+/// Recomputes <c>UserStat</c>'s denormalized counters from ground truth
+/// (WU-UserStatRecalc) to correct the drift the real-time post-commit <c>ExecuteUpdateAsync</c>
+/// increment path (<c>layer2-services.md</c> "UserStats Updates" — owner ruling, "post-commit,
 /// recompute-corrected") can accumulate — a failure between a primary commit and its counter
 /// statement, a flip delta double-applied under concurrency, a bug in one call site, a manual DB fix
-/// that skipped the counter. This recompute is the counter's definition (D21): a wired path that
+/// that skipped the counter. This recompute is the counter's definition (owner ruling): a wired path that
 /// permanently disagrees with it is the defect. Its content-table sibling is
 /// <see cref="ContentCounterRecalculator"/>, which the worker runs first.
 /// Set-based raw SQL, one pair of <c>UPDATE ... FROM</c> statements per counter (mirrors
 /// <see cref="SiteDailyStatAggregator"/>'s style), never a per-user loop.
 ///
-/// <b>Scope is deliberately partial</b> — see <c>audit/Profiles.md</c> Feature 58 for the settled
+/// <b>Scope is deliberately partial</b> — the settled
 /// IN/DEFER/DROP counter split:
 /// <list type="bullet">
 /// <item>14 already-wired counters, recomputed with the <b>exact</b> formula their write service
@@ -35,8 +35,8 @@ public sealed record UserStatRecalcResult(int RowsInserted, long CountersCorrect
 /// <c>AcknowledgedAsInspirationCount</c> (Approved "Inspired By" <c>StoryLineage</c> rows toward the
 /// target author, anti-self-link guarded) — mirror their wired formulas exactly, same discipline as
 /// the 14 above.</item>
-/// <item>Deferred, not recomputed: <c>SpotlightCount</c> — producer deferred to tracker item B8
-/// (Spotlight donation pipeline); recomputing it to 0 would mask the missing producer, not correct
+/// <item>Deferred, not recomputed: <c>SpotlightCount</c> — its producer
+/// (the Spotlight donation pipeline) is not built; recomputing it to 0 would mask the missing producer, not correct
 /// drift.</item>
 /// <item><c>ActiveReportCount</c> was dropped from <c>UserStat</c> entirely (orphaned duplicate,
 /// never written) — nothing to recompute.</item>

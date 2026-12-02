@@ -361,7 +361,7 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
             .Should().NotBeNull();
     }
 
-    // ── D17: hidden favorites are favoriters on the personal plane (WU-InertFeatures) ──
+    // ── Owner ruling: hidden favorites are favoriters on the personal plane (WU-InertFeatures) ──
 
     [Fact]
     public async Task PublishTransition_EveryFavoriterState_GetsExactlyOneType15()
@@ -487,7 +487,7 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
         dto.TargetTitle.Should().NotBeNullOrEmpty();
     }
 
-    // Tracker D8 (WU-TrackerFixes 2026-10-13): a notification minted while the post was visible stops
+    // WU-TrackerFixes (2026-10-13): a notification minted while the post was visible stops
     // naming it once its non-author recipients can no longer open it; the author's own 33 keeps it.
 
     public enum PostHiding { AuthorGoesPrivate, PostUnpublished }
@@ -546,7 +546,7 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
     [InlineData(false)]
     public async Task Enrichment_PollUpdated_OnAGroupPost_NamesItOnlyWhilePublished(bool isPublished)
     {
-        // BlogPostDirect's group-post branch (tracker D8): a group post carries no profile privacy, so
+        // BlogPostDirect's group-post branch: a group post carries no profile privacy, so
         // only its publish state decides. The row is seeded directly; the poll-edit sweep is covered
         // by PollServiceTests.
         int voterId = await SeedUserAsync("Voter");

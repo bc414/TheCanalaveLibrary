@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Client;
 /// <summary>
 /// WASM-side <see cref="ISpotlightSlotAllocator"/>: HttpClient wrapper over
 /// SpotlightSlotAllocatorEndpoints (Global Flip — <c>ModSpotlightPage</c> injects the allocator
-/// directly). Status→exception translation is the shared MA-008 shape
+/// directly). Status→exception translation is the shared shape
 /// (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
 /// <see cref="SpotlightValidationException"/>.
 /// </summary>

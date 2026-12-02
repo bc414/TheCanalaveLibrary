@@ -6,7 +6,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render/behavior tests for <see cref="ImportReviewPanel"/> (Feature 63, WU38d) — the
+/// Render/behavior tests for <see cref="ImportReviewPanel"/> (WU38d) — the
 /// interactive review step of bulk chapter import: rename, merge-into-previous, remove,
 /// reorder, warnings display, and the commit callback carrying the final drafts in display
 /// order. Tier: RazorComponents (bUnit; the panel is injection-free by design).

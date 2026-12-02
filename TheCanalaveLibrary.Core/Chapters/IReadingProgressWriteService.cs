@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Tracks per-user chapter reading progress (Feature 44). <b>Durability contract:
+/// Tracks per-user chapter reading progress. <b>Durability contract:
 /// eventually-durable.</b> Progress is a loss-tolerant signal — writes may be buffered and
 /// batch-flushed, so the last few seconds of pings can be lost on a hard crash and are not
 /// read-your-own-write visible until a flush. Callers must not treat a completed call as

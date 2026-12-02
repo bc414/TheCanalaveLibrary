@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for the Community Spotlight cluster (Feature 55, WU-Spotlight):
+/// Integration tests for the Community Spotlight cluster (WU-Spotlight):
 /// grant seam (<see cref="ISpotlightSlotAllocator"/>), redemption validation + booking
 /// (<see cref="ISpotlightWriteService"/>), homepage/active reads, block availability,
 /// go-live sweep (<see cref="SpotlightGoLiveSweeper"/>), and FK behaviors.
@@ -341,7 +341,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
             ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Notification story = await db.Notifications.SingleAsync(n =>
                 n.RecipientUserId == _authorId && n.NotificationTypeId == NotificationTypeEnum.StorySpotlighted);
-            story.SourceUserId.Should().BeNull("a deleted actor is a null source (D4), never a stand-in id");
+            story.SourceUserId.Should().BeNull("a deleted actor is a null source, never a stand-in id");
             (await db.Notifications.AnyAsync(n =>
                     n.RecipientUserId == recommenderId && n.NotificationTypeId == NotificationTypeEnum.RecommendationSpotlighted))
                 .Should().BeTrue();

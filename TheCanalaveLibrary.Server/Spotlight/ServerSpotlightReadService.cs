@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server read implementation for the Community Spotlight cluster (Feature 55, WU-Spotlight).
+/// Server read implementation for the Community Spotlight cluster (WU-Spotlight).
 ///
 /// <para><b>Join-through-the-filtered-DbSet rule:</b> every read that surfaces a story joins
 /// <c>readDb.Stories</c> explicitly, so the viewer's <c>ContentRating</c>/<c>IsTakenDown</c>

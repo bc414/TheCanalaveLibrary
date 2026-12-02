@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Core;
 /// <see cref="DefaultUserStoryInteractionFilterSetting"/>.
 /// </summary>
 /// <remarks>Keyed by the natural triple (UserId, SearchModeKey, UserStoryInteractionFilterKey), like its
-/// default-matrix sibling; the surrogate id was dropped in WU-SchemaHardening (schema audit §2.7).</remarks>
+/// default-matrix sibling; the surrogate id was dropped in WU-SchemaHardening.</remarks>
 public partial class UserStoryInteractionFilterSetting
 {
     public int UserId { get; set; }

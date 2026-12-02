@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="IStoryLineageReadService"/> / <see cref="IStoryLineageWriteService"/>
-/// (Feature 10, WU42). Thin pass-throughs: no business logic here — validation and the source/target
+/// (WU42). Thin pass-throughs: no business logic here — validation and the source/target
 /// ownership gates live in <see cref="ServerStoryLineageWriteService"/> (single enforcement point).
 /// Every write handler wraps in the shared <see cref="EndpointHelpers.ExecuteAsync"/> for
 /// exception→status translation (layer5-wasm.md §"The Error-Translation Contract").
@@ -24,7 +24,7 @@ namespace TheCanalaveLibrary.Server;
 /// the relevant side of the link (source for request/delete, target for approve/reject) via
 /// <see cref="UnauthorizedAccessException"/>, translated to 403. No <c>RequireRateLimiting(...)</c> —
 /// a request that notifies is throttled in the service (<c>WriteActionKind.RepeatRequest</c>, owner
-/// ruling D20), which covers both transports.
+/// ruling), which covers both transports.
 /// </para>
 /// </summary>
 public static class StoryLineageEndpoints

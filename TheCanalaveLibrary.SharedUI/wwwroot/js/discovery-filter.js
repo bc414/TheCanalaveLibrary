@@ -1,4 +1,4 @@
-// Device-local /discover filter restore (decision row 13 — roadmap.md §Resolved). The last
+// Device-local /discover filter restore (owner ruling). The last
 // applied filter survives navigating to a story and back, a reload, and circuit teardown, and
 // behaves identically under InteractiveServer and WASM.
 //

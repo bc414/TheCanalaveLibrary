@@ -9,7 +9,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="RelatedStoriesSection"/> (Feature 61, WU-RelatedStories). Covers:
+/// Render tests for <see cref="RelatedStoriesSection"/> (WU-RelatedStories). Covers:
 /// both decks render from the faked co-occurrence + hydration services; the co-occurrence score
 /// never appears in rendered markup; the interaction filter is hidden for anonymous viewers and
 /// shown for authenticated ones; toggling the filter re-queries with the new exclusion set; a

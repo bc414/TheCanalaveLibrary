@@ -9,7 +9,7 @@ public partial class ConversationParticipant
     public DateTime? LastReadTimestamp { get; set; }
 
     /// <summary>
-    /// The private-message email watermark (owner ruling D18, WU-PrivateMessageEmail): the
+    /// The private-message email watermark (owner ruling, WU-PrivateMessageEmail): the
     /// <c>DateSent</c> of the newest other-party message the last new-message email to this participant
     /// covered. NULL = never mailed. The current unread run counts as notified while this is set and
     /// later than <see cref="LastReadTimestamp"/>; reading the conversation (or replying, which stamps

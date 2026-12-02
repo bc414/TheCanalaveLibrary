@@ -9,8 +9,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// Integration tests for <see cref="ServerTreeSearchReadService.SearchAsync"/> (WU44) — the
 /// Automatic Tree Search UI composition: Source (raw-reached rCTE) × Filter (<c>ApplyFilters</c>
 /// via <see cref="IStoryReadService.FilterCandidateIdsAsync"/>) × Sort (Random/ByDegree). See
-/// `audit/Discovery.md` Feature 59 and `layer2-services.md` "Tree Search — Automatic Tab
-/// Composition" for the design this proves.
+/// `layer2-services.md` "Tree Search — Automatic Tab Composition" for the design this proves.
 ///
 /// <b>Per-test seeding plan:</b> each test builds its own small favorite-graph via the base
 /// helpers + direct <c>ApplicationDbContext</c> rows (mirrors <c>DiscoveryMartTests</c>), then

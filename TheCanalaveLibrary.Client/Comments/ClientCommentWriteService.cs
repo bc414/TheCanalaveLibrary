@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// cookie — WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates CommentEndpoints' status codes back into the service contract's typed exceptions so
-/// components behave identically on either side of the interface — the shared MA-008 shape
+/// components behave identically on either side of the interface — the shared shape
 /// (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
 /// <see cref="CommentValidationException"/> and 429 reconstructs WriteRateLimitExceededException
 /// (<see cref="WriteActionKind.Comment"/>, this service's only throttled kind) — the shared helper
@@ -67,7 +67,7 @@ public sealed class ClientCommentWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of CommentEndpoints') — the
-    /// shared MA-008 shape, including the 429 write-throttle reconstruction.</summary>
+    /// shared shape, including the 429 write-throttle reconstruction.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response,
             errs => new CommentValidationException([.. errs]));

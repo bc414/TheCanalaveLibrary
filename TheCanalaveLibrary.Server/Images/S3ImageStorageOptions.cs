@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>Local</c>). Under Aspire the AppHost injects all of these as env vars pointing at the
 /// Garage container; in production they point at Cloudflare R2
 /// (<c>ServiceUrl = https://&lt;account-id&gt;.r2.cloudflarestorage.com</c>, <c>Region = auto</c>,
-/// credentials from an R2 API token). See audit/ImageStorage.md "R2 interchangeability".
+/// credentials from an R2 API token).
 /// </summary>
 public sealed class S3ImageStorageOptions
 {

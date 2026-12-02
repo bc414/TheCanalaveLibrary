@@ -127,7 +127,7 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     /// path creates one at registration (<c>UserStatRecalculator</c> is the real first populator),
     /// so every counter producer, an <c>ExecuteUpdateAsync</c>, is a <b>silent no-op</b> without it.
     /// Call it before exercising any counter-touching path. Hoisted from nine private copies by
-    /// WU-TrackerFixes (2026-10-13; tracker H7).
+    /// WU-TrackerFixes (2026-10-13).
     /// </summary>
     protected async Task SeedUserStatAsync(int userId, Action<UserStat>? configure = null)
     {
@@ -157,7 +157,7 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
             AuthorId        = authorId,
             Rating          = rating,
             StoryStatusId   = status,
-            // Models the D2 invariant (WU-StoryLifecycle): only a published status carries a
+            // Models the owner ruling's invariant (WU-StoryLifecycle): only a published status carries a
             // publish stamp; NULL = never published.
             PublishedDate   = StoryLifecycle.IsPublished(status) ? DateTime.UtcNow : null,
             SubmittedDate   = status == StoryStatusEnum.PendingApproval ? DateTime.UtcNow : null,

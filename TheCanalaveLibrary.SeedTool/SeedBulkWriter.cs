@@ -36,7 +36,7 @@ public sealed class SeedBulkWriter(NpgsqlConnection connection)
             FROM chapter_contents cc
             WHERE cc.chapter_id = c.chapter_id AND cc.sort_order = 1 AND c.primary_content_id IS NULL
             """);
-        // Story-approval trust (WU-StoryLifecycle, D1): a seed author who owns published stories is
+        // Story-approval trust (WU-StoryLifecycle, owner ruling): a seed author who owns published stories is
         // recorded as approved, so their submits take the trust waiver. Scoped to this tool's own
         // users — the Full dev seed's TestUser is deliberately left untrusted.
         await ExecuteAsync("""
@@ -219,7 +219,7 @@ public sealed class SeedBulkWriter(NpgsqlConnection connection)
             await writer.StartRowAsync();
             await writer.WriteAsync(row.UserId, NpgsqlDbType.Integer);
             await writer.WriteAsync(row.NotificationTypeId, NpgsqlDbType.Smallint);
-            // Both columns are nullable since D19: NULL = follow the type default for that field.
+            // Both columns are nullable (owner ruling): NULL = follow the type default for that field.
             if (row.EmailEnabled is bool email) await writer.WriteAsync(email, NpgsqlDbType.Boolean);
             else await writer.WriteNullAsync();
             if (row.Collapsed is bool collapsed) await writer.WriteAsync(collapsed, NpgsqlDbType.Boolean);
@@ -402,7 +402,7 @@ public sealed class SeedBulkWriter(NpgsqlConnection connection)
 
     private async Task CopyStoriesAsync(List<SeedStoryRow> stories)
     {
-        // D2 (WU-StoryLifecycle): published_date is NULL = never published, so only statuses in the
+        // Owner ruling (WU-StoryLifecycle): published_date is NULL = never published, so only statuses in the
         // published set (2..7) carry it; PendingApproval rows carry submitted_date (the queue's sort
         // key) instead. SeedGraph keeps PublishedUtc non-null as its date anchor — only the writer
         // nulls it.
@@ -474,7 +474,7 @@ public sealed class SeedBulkWriter(NpgsqlConnection connection)
     {
         // primary_content_id stays NULL here — the circular FK is closed by the UPDATE after
         // chapter_contents lands (same two-step as DataSeeder / the write services).
-        // first_published_date (D2 chapter anchor): the single version's publish date for a published
+        // first_published_date (chapter anchor, owner ruling): the single version's publish date for a published
         // chapter, NULL for an unpublished one — keeps IsPublished ⇒ FirstPublishedDate != null.
         Dictionary<long, DateTime> publishUtcByContentId = contents.ToDictionary(c => c.Id, c => c.PublishUtc);
         await using NpgsqlBinaryImporter writer = await connection.BeginBinaryImportAsync(
@@ -497,7 +497,7 @@ public sealed class SeedBulkWriter(NpgsqlConnection connection)
 
     private async Task CopyChapterContentsAsync(List<SeedChapterContentRow> contents, List<SeedChapterRow> chapters)
     {
-        // publish_date is per-version provenance (D2): NULL while the version's chapter has never
+        // publish_date is per-version provenance (owner ruling): NULL while the version's chapter has never
         // been published.
         HashSet<int> unpublishedChapterIds = chapters.Where(c => !c.IsPublished).Select(c => c.Id).ToHashSet();
         const string copy = """

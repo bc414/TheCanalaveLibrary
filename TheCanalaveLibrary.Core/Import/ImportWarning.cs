@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Category of a lossy or noteworthy event during import (Feature 63, WU38d). Unrepresentable
+/// Category of a lossy or noteworthy event during import (WU38d). Unrepresentable
 /// source formatting is stripped <b>with a warning</b>, never silently — the allowlist is the
 /// fidelity contract and the author gets told what didn't survive it.
 /// </summary>

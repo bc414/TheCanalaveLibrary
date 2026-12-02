@@ -9,7 +9,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Regression test for a runtime bug found via browser verification during WU41 (Feature 9):
+/// Regression test for a runtime bug found via browser verification during WU41:
 /// <see cref="SeriesCreateEditPage"/> maps two <c>@page</c> routes ("/series/new" and
 /// "/series/{SeriesId:int}/edit") onto the same component type. After creating a series,
 /// <c>HandleSubmitAsync</c> navigates from "/series/new" into "/series/{newId}/edit" — Blazor's
@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// (which loaded the create-mode blank state) never re-fires; only <c>OnParametersSetAsync</c>
 /// sees the new <c>SeriesId</c>. Pre-fix, the edit page rendered as if still in create mode (no
 /// name, no member list, no add-story picker). Same dispatcher-reload class of bug as
-/// <c>ProfilePageTests.TabSwitch_OnSameInstance_ReloadsTabPayload</c> (WU-ComponentSoundness F1);
+/// <c>ProfilePageTests.TabSwitch_OnSameInstance_ReloadsTabPayload</c> (WU-ComponentSoundness);
 /// this test mirrors that one's technique — <c>cut.Render(...)</c> re-sets parameters on the same
 /// rendered instance, exactly what the router does on a same-instance navigation.
 ///
@@ -120,8 +120,8 @@ public class SeriesCreateEditPageTests : BunitContext
     }
 
     /// <summary>
-    /// WU-ThrottleCoverage (2026-10-13): series create spends a <c>ContentCreate</c> token (owner ruling
-    /// D20), and the page's catch-all used to answer every non-validation failure with a fixed "An
+    /// WU-ThrottleCoverage (2026-10-13): series create spends a <c>ContentCreate</c> token (owner ruling),
+    /// and the page's catch-all used to answer every non-validation failure with a fixed "An
     /// unexpected error occurred" — so a throttled author was never told to wait. The catch now follows
     /// the <c>ExceptionPresenter</c> catch-site pattern.
     /// </summary>

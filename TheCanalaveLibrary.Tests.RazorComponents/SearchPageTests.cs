@@ -18,7 +18,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// - "Give me more" appends another random batch (accumulation path).
 ///
 /// Not tested: Tailwind layout, live §8.7 defaults pre-applied (host/DB; Integration tier),
-/// L4 visual sign-off (human, Stage 6).
+/// L4 visual sign-off (human).
 /// Tier: RazorComponents (bUnit, no host or DB).
 /// </summary>
 public class SearchPageTests : BunitContext
@@ -48,9 +48,9 @@ public class SearchPageTests : BunitContext
         Services.AddScoped<ITagReadService>(_ => new FakeTagReadService());
         // TagChip and TagSelector inject ISpriteReadService for sprite URL resolution.
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
-        // ReportDialog (inside the page) injects IReportSubmissionService (D9 split).
+        // ReportDialog (inside the page) injects IReportSubmissionService (owner ruling's split).
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
-        // Permalink route resolution (decision row 13). Empty by default: the bare /discover route
+        // Permalink route resolution (owner ruling). Empty by default: the bare /discover route
         // never calls it.
         Services.AddScoped<ISavedTagSelectionReadService>(_ => _selectionReadService);
         // TagFilter's save/load flyouts render only for an authenticated viewer (WU43) — the
@@ -163,7 +163,7 @@ public class SearchPageTests : BunitContext
             "clicking 'Give me more' appends the next batch to the accumulated deck");
     }
 
-    // ── Saved-selection permalink (decision row 13) ──────────────────────────────
+    // ── Saved-selection permalink (owner ruling) ──────────────────────────────
 
     private static TagChipDto MakeChip(int id, string name) =>
         new() { TagId = id, TagName = name, TagTypeId = TagTypeEnum.Genre };
@@ -242,7 +242,7 @@ public class SearchPageTests : BunitContext
         cut.Markup.Should().NotContain("isn't available");
     }
 
-    // ── Reader-setting defaults (WU-DiscoveryOverrideUI, closes tracker item B7) ─────
+    // ── Reader-setting defaults (WU-DiscoveryOverrideUI) ─────
 
     [Fact]
     public void Anonymous_RandomBatch_UsesHardcodedBatchSizeOfTwenty()
@@ -300,7 +300,7 @@ public class SearchPageTests : BunitContext
             .Should().Contain("Give me more", "an inapplicable default sort falls back to random mode");
     }
 
-    // ── Sorted page size (tracker B16) ───────────────────────────────────────────
+    // ── Sorted page size ───────────────────────────────────────────
 
     [Fact]
     public async Task Authenticated_SortedPages_UseTheReaderSettingsPageSize_OnLoadAndOnApply()

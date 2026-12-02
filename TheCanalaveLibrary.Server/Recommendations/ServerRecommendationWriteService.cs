@@ -284,7 +284,7 @@ public class ServerRecommendationWriteService(
         // Kind (g), raise only: liking requires seeing. writeDb also bypasses the Recommendation
         // IsTakenDown filter, so without this a moderator-removed rec on a hidden story stayed
         // likeable. An existing like row makes this call an unlike, a clear on the caller's own
-        // row, which is never guarded (owner ruling D6); there the answer decides only what the
+        // row, which is never guarded (owner ruling); there the answer decides only what the
         // response may carry (below). Same predicate as RequireRecommendationVisibleAsync — the
         // rec's StoryId is already loaded.
         bool storyVisible;
@@ -329,8 +329,8 @@ public class ServerRecommendationWriteService(
 
         // Re-read the landed value (layer2-services.md §"Counter mutation rule"): "loaded value +
         // delta" was a pre-update read, wrong whenever another like landed in between — the same
-        // MA-705 fix the blog-post sibling already had. Unclamped: only drift can make it negative,
-        // and the reconciler heals that (a floor would hide it — owner ruling D24's reasoning).
+        // fix the blog-post sibling already had. Unclamped: only drift can make it negative,
+        // and the reconciler heals that (a floor would hide it — an owner ruling's reasoning).
         int landed = await writeDb.Recommendations
             .Where(r => r.RecommendationId == recommendationId)
             .Select(r => r.LikeCount)
@@ -473,9 +473,9 @@ public class ServerRecommendationWriteService(
         // Flag invariant: leaving Live clears both curation flags (slots freed, not auto-restored).
         rec.IsHiddenGem = false;
         rec.IsHighlightedByAuthor = false;
-        // D3 removal trigger 5: a removed rec can't be displayed, so it can't be reminded or collect
+        // Removal trigger (owner ruling): a removed rec can't be displayed, so it can't be reminded or collect
         // credit — every reader's attribution naming it goes in this same save. UnblockAsync does not
-        // restore them (accepted by D3).
+        // restore them (accepted by owner ruling).
         await RecommendationAttribution.StageSweepAsync(writeDb, recommendationId);
         await writeDb.SaveChangesAsync();
         // Silent — no notification (matches the moderation model's silent-rejection stance).
@@ -497,7 +497,7 @@ public class ServerRecommendationWriteService(
                 "RecommendationApproved", recommendationId);
     }
 
-    // ── Attribution (Feature 30; owner ruling D3 — layer2-services.md §"Attribution") ─
+    // ── Attribution (owner ruling — layer2-services.md §"Attribution") ─
 
     public async Task RecordSuccessAsync(int recommendationId)
     {
@@ -524,7 +524,7 @@ public class ServerRecommendationWriteService(
             return;
         }
 
-        // The credit gate (service audit §2.4.1, unblocked by D3): credit requires the caller's own
+        // The credit gate (owner ruling): credit requires the caller's own
         // attribution for exactly this recommendation on its story — the row a card Read It Later or a
         // 90%-read direct link created — and a rec that is still displayable. Without it the success was
         // a faucet: any signed-in reader could credit any visible rec. Refused as not-found (kind (g)).
@@ -535,7 +535,7 @@ public class ServerRecommendationWriteService(
         if (attribution is null || rec.StatusId != ApprovedStatusId || rec.IsTakenDown)
             throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
-        // Record + consume in one save (D3 trigger 3 — the answered prompt never reappears).
+        // Record + consume in one save (owner ruling — the answered prompt never reappears).
         writeDb.RecommendationSuccesses.Add(new RecommendationSuccess
         {
             UserId           = userId,
@@ -546,7 +546,7 @@ public class ServerRecommendationWriteService(
 
         // Atomic delta after the insert commits (layer2-services.md counter rule — a tracked ++
         // is a read-modify-write that loses updates when concurrent readers trigger the same
-        // recommendation; MA-502). Ordering matters: if the insert had thrown (composite-PK race),
+        // recommendation). Ordering matters: if the insert had thrown (composite-PK race),
         // this increment never runs.
         await writeDb.Recommendations
             .Where(r => r.RecommendationId == recommendationId)
@@ -572,7 +572,7 @@ public class ServerRecommendationWriteService(
                     us => us.RecommendationSuccessesEarned + 1));
 
             // Read the new total and award/keep EarnedCount in step. No tiers (RecommenderSilver
-            // retired — see audit/Badges.md "Tier paradigm — RETIRED site-wide"): a badge is
+            // retired): a badge is
             // earned at ≥1 and displays this count.
             int total = await writeDb.UserStats
                 .Where(us => us.UserId == recommenderId.Value)
@@ -596,7 +596,7 @@ public class ServerRecommendationWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        // The X control: a clear of the caller's own row (D6 — never guarded), idempotent. Keyed by the
+        // The X control: a clear of the caller's own row (owner ruling — never guarded), idempotent. Keyed by the
         // recommendation rather than the story so a stale prompt can't delete a newer attribution.
         await writeDb.UserStoryRecommendationSources
             .Where(s => s.UserId == userId && s.SourceRecommendationId == recommendationId)

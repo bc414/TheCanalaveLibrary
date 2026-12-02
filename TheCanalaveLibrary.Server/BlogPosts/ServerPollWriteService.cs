@@ -8,8 +8,7 @@ using TheCanalaveLibrary.Server.Data.Configurations;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation for Polls (Feature 37; requirements settled 2026-07-12 —
-/// <c>audit/BlogPosts.md</c> F37).
+/// Server-side write implementation for Polls (owner ruling, requirements settled 2026-07-12).
 /// <para>
 /// <b>Security model:</b> site polls are gated on the shared <c>ActiveUser.RequireModerator()</c>
 /// (Moderator or Admin — Admin does not inherit Moderator); blog-post polls on
@@ -20,14 +19,14 @@ namespace TheCanalaveLibrary.Server;
 /// <b>Config lock:</b> once any vote exists, <c>AllowMultiple</c>/<c>ResultsVisibility</c>/
 /// <c>AnonymityMode</c>/<c>DateOpened</c> are frozen (<see cref="PollValidationException"/> on
 /// mismatch) — prevents retroactive anonymity exposure and multi→single vote invalidation. The
-/// <c>AllowMultiple</c> half is also held by the data (owner ruling D23's <c>ConfigLocked</c> rider,
+/// <c>AllowMultiple</c> half is also held by the data (an owner ruling's <c>ConfigLocked</c> rider,
 /// WU-PollVoteIntegrity 2026-10-13): each vote row's FK <c>(poll_id, allow_multiple)</c> →
 /// <c>base_polls</c> has no ON UPDATE action, so an edit that races the first vote is refused by the
 /// database and answered here as the same lock error. The other three fields are the service check
-/// only (tracker F21).
+/// only.
 /// </para>
 /// <para>
-/// <b>Single-choice is a constraint</b> (D23): the vote row's generated guard
+/// <b>Single-choice is a constraint</b> (owner ruling): the vote row's generated guard
 /// <c>single_choice_poll_id</c> is unique with <c>user_id</c>. <see cref="VoteAsync"/>'s diff is the
 /// friendly path. A vote that loses a race to the schema is never a 500: it succeeds when the voter's rows
 /// already stand exactly as asked (their own double submit), and is otherwise a
@@ -288,7 +287,7 @@ public class ServerPollWriteService(
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Voting requires an authenticated user.");
-        // Owner ruling D20: every call spends one token — a vote, a change and a retraction are this
+        // Owner ruling: every call spends one token — a vote, a change and a retraction are this
         // one method. Before any DB work, so a vote on a missing or hidden poll spends one too.
         rateLimit.EnsureAllowed(WriteActionKind.Vote, userId);
 
@@ -310,7 +309,7 @@ public class ServerPollWriteService(
         // display never has stray flags to honor.
         bool isAnonymous = poll.AnonymityMode == PollAnonymityMode.VoterChoice && voteAnonymously;
 
-        // Load first, diff, then decide (owner ruling D6 — identity-and-authorization.md §"Raises
+        // Load first, diff, then decide (owner ruling — identity-and-authorization.md §"Raises
         // vs clears"). Replace semantics: the new set fully supersedes the viewer's votes on this
         // poll (empty = retract all). Kept rows also refresh IsAnonymous — re-voting is how a
         // VoterChoice voter flips their own visibility.
@@ -327,7 +326,7 @@ public class ServerPollWriteService(
             && existing.Where(v => picked.Contains(v.PollOptionId)).All(v => v.IsAnonymous == isAnonymous);
 
         // Kind (g), raise only: you cannot vote on a poll hanging off a post you cannot see. This is
-        // the write half of D2 and the more damaging one — a vote on someone's draft sets
+        // the write half and the more damaging one — a vote on someone's draft sets
         // ConfigLocked, which freezes AllowMultiple/ResultsVisibility/AnonymityMode before the
         // author ever publishes. writeDb is unfiltered, so the existence check above proves nothing
         // about visibility; the guard needs the read context. Same message as a missing poll
@@ -354,7 +353,7 @@ public class ServerPollWriteService(
             vote.IsAnonymous = isAnonymous;
         // A new row carries the poll's mode as read above. The mode FK refuses it if the owner changed the
         // mode since (possible only before the first vote), and the generated guard refuses a second live
-        // row on a single-choice poll (owner ruling D23).
+        // row on a single-choice poll (owner ruling).
         List<PollVote> added = picked.Except(existing.Select(v => v.PollOptionId))
             .Select(optionId => new PollVote
             {
@@ -376,7 +375,7 @@ public class ServerPollWriteService(
                 writeDb.Entry(vote).State = EntityState.Detached;
 
             // Lost to a request that left exactly what this one asked for (the voter's own double submit:
-            // two tabs, a client retry): the vote stands as cast, so this is a success, as D23's
+            // two tabs, a client retry): the vote stands as cast, so this is a success, as an owner ruling's
             // create-create rows count a racing duplicate as already done. Any other result is a refusal.
             if (!await VotesStandAsRequestedAsync(pollId, userId, picked, isAnonymous))
                 throw new PollValidationException(VoteRaceMessage);
@@ -494,7 +493,7 @@ public class ServerPollWriteService(
     /// <summary>
     /// Loads the poll (tracked, with options) and enforces the manage gate: site polls →
     /// moderator/admin; blog-post polls → owner. Throws KeyNotFound / UnauthorizedAccess.
-    /// An ownerless blog-post poll (owner deleted, D11) is manageable by no one.
+    /// An ownerless blog-post poll (owner deleted, owner ruling) is manageable by no one.
     /// </summary>
     private async Task<BasePoll> LoadAuthorizedPollWithOptionsAsync(int pollId)
     {
@@ -511,7 +510,7 @@ public class ServerPollWriteService(
         else
         {
             // Pattern, never `UserId != OwnerId`: null != null is false in C#, so an anonymous caller
-            // would pass this gate on an ownerless poll (owner ruling D11 — NULL owner = nobody).
+            // would pass this gate on an ownerless poll (owner ruling — NULL owner = nobody).
             if (poll.OwnerId is not int ownerId || ActiveUser.UserId != ownerId)
                 throw new UnauthorizedAccessException("You can only manage your own polls.");
         }

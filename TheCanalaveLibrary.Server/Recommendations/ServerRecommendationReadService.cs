@@ -50,7 +50,7 @@ public class ServerRecommendationReadService(
         // The ownership probe lifts ContentRating: visibility was settled by the guard above (which
         // honors a reveal), and the filter would otherwise hide the author's own M story from a
         // mature-off author who revealed it — they passed the guard but could not see the
-        // NeedsRevision/Rejected recs they must act on (service audit §2.12; WU-ParityAndRemaining).
+        // NeedsRevision/Rejected recs they must act on (WU-ParityAndRemaining).
         bool isStoryAuthor = currentUserId != null && await readDb.Stories
             .IgnoreQueryFilters(["ContentRating"]) // elevated read: ownership probe; visibility already established by the guard above
             .AnyAsync(s => s.StoryId == storyId && s.AuthorId == currentUserId);
@@ -207,7 +207,7 @@ public class ServerRecommendationReadService(
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        // Gate 1 — the viewer's attribution for this story (how their Read It Later bit was set, D3).
+        // Gate 1 — the viewer's attribution for this story (how their Read It Later bit was set, owner ruling).
         int? recId = await readDb.UserStoryRecommendationSources
             .Where(src => src.UserId == userId && src.StoryId == storyId)
             .Select(src => (int?)src.SourceRecommendationId)
@@ -248,7 +248,7 @@ public class ServerRecommendationReadService(
         if (!await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, userId))
             return [];
 
-        // Approved-only (D1 fix, WU-RecLifecycle): the siblings above all filter by status and the
+        // Approved-only (fix, WU-RecLifecycle): the siblings above all filter by status and the
         // interface doc promises it; without this, NeedsRevision/Rejected story-ids would leak onto
         // the public profile tab. Applies to the owner viewing their own profile too — owner
         // visibility into hidden recs lives in GetMyRecommendationsNeedingAttentionAsync.

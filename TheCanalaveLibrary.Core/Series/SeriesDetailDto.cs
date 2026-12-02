@@ -6,9 +6,8 @@ namespace TheCanalaveLibrary.Core;
 /// <see cref="StoryDetailsDTO.AuthorName"/>). <see cref="OrderedStoryIds"/> is the raw (unfiltered)
 /// membership set in <c>OrderIndex</c> order — the page hydrates it via
 /// <see cref="IStoryReadService.GetListingsByIdsAsync"/>, which reorders to match and silently drops
-/// ids the viewer can't see (content-rating/takedown filters). See Feature 9 WU41 settled note in
-/// <c>audit/Stories.md</c> for why Count-ish fields here are raw while
-/// <see cref="StorySeriesMembershipDto"/>'s Position/Count are viewer-filtered.
+/// ids the viewer can't see (content-rating/takedown filters). Count-ish fields here are raw while
+/// <see cref="StorySeriesMembershipDto"/>'s Position/Count are viewer-filtered (owner ruling).
 /// </summary>
 public record SeriesDetailDto(
     int SeriesId,

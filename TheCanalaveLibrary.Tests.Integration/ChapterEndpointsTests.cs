@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// HTTP-surface tests for <see cref="ChapterEndpoints"/> — exercised through
 /// <c>Factory.CreateClient()</c> so the endpoint's exception→status translation runs for real, not
-/// just the service. Regression coverage for the MA-301 edit-read gate: the browser pass found that
+/// just the service. Regression coverage for the edit-read gate: the browser pass found that
 /// <c>GET /api/chapters/edit/{id}</c> returned 500 (unhandled <see cref="UnauthorizedAccessException"/>)
 /// instead of 403 for a non-author, because the read route was the one endpoint not wrapped in
 /// <c>EndpointHelpers.ExecuteAsync</c> — a wire-level gap the service-level
@@ -32,7 +32,7 @@ public class ChapterEndpointsTests(PostgresFixture postgres) : IntegrationTestBa
         _otherUserId = await SeedUserAsync("other");
         _storyId     = await SeedStoryAsync(_authorId, rating: Rating.E);
 
-        // Create a chapter as the author (write path gates on story authorship, MA-301).
+        // Create a chapter as the author (write path gates on story authorship).
         SetActiveUser(_authorId);
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IChapterWriteService write = scope.ServiceProvider.GetRequiredService<IChapterWriteService>();
@@ -56,7 +56,7 @@ public class ChapterEndpointsTests(PostgresFixture postgres) : IntegrationTestBa
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
             "a non-author must get a translated 403 over HTTP, not an unhandled 500 — so " +
-            "ClientChapterReadService's 403→UnauthorizedAccessException mapping fires under WASM (MA-301)");
+            "ClientChapterReadService's 403→UnauthorizedAccessException mapping fires under WASM");
     }
 
     [Fact]

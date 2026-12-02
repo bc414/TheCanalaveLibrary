@@ -5,7 +5,7 @@
 @inject IMessagingWriteService WriteService
 @inject NavigationManager Nav
 
-@* Page for private messaging (Feature 49).
+@* Page for private messaging.
    Holds all state + handles all mutations. Renders the MessagesDesktop two-pane layout
    (mobile single-pane variant deleted 2026-07-18, WU-ResponsiveMerge — single responsive tree).
 
@@ -105,7 +105,7 @@ else
         </section>
     </div>
 
-    @* Reporting a message (tracker B17): the page is [Authorize], so every viewer may report. *@
+    @* Reporting a message: the page is [Authorize], so every viewer may report. *@
     <ReportDialog @ref="_reportDialog" />
 
     @* Compose modal renders as a fixed overlay; position is independent of layout. *@

@@ -4,8 +4,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="GroupFolderValidations.NameErrors"/> (WU-SchemaHardening, service audit
-/// §2.10): before it, a blank folder name persisted and a name over the column's 100 characters raised a
+/// Unit tests for <see cref="GroupFolderValidations.NameErrors"/> (WU-SchemaHardening):
+/// before it, a blank folder name persisted and a name over the column's 100 characters raised a
 /// raw <c>DbUpdateException</c> (a 500). Tier: Unit (a pure static helper, no host or database).
 /// </summary>
 public class GroupFolderValidationsTests

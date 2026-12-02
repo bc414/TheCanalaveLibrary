@@ -321,7 +321,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         int id = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        await SeedAttributionAsync(_authorUserId, _storyId, id); // D3: the success needs the reader's attribution
+        await SeedAttributionAsync(_authorUserId, _storyId, id); // owner ruling: the success needs the reader's attribution
         await CallRecordSuccessAsync(id);
 
         Recommendation? rec = await LoadRecAsync(id);
@@ -334,7 +334,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         int id = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        await SeedAttributionAsync(_authorUserId, _storyId, id); // D3: the success needs the reader's attribution
+        await SeedAttributionAsync(_authorUserId, _storyId, id); // owner ruling: the success needs the reader's attribution
         await CallRecordSuccessAsync(id);
         await CallRecordSuccessAsync(id); // second call for same user — idempotent
 
@@ -355,7 +355,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
         // Record success as a different user (not the recommender) to avoid the self-farm guard.
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        await SeedAttributionAsync(_authorUserId, _storyId, recId); // D3: the success needs the reader's attribution
+        await SeedAttributionAsync(_authorUserId, _storyId, recId); // owner ruling: the success needs the reader's attribution
         await CallRecordSuccessAsync(recId);
 
         int earned = await LoadRecommendationSuccessesEarned(_recommenderUserId);
@@ -369,7 +369,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        await SeedAttributionAsync(_authorUserId, _storyId, recId); // D3: the success needs the reader's attribution
+        await SeedAttributionAsync(_authorUserId, _storyId, recId); // owner ruling: the success needs the reader's attribution
         await CallRecordSuccessAsync(recId);
         await CallRecordSuccessAsync(recId); // same reader, same rec — idempotent
 
@@ -389,8 +389,8 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         // Switch to author first to avoid the "already recorded" idempotency path for the recommender.
         // Actually: self-record means the READER is the recommender. Submit as recommender, then
         // call RecordSuccess still as the recommender — the guard checks caller userId vs rec.RecommenderId.
-        // (D3: the recommender holds an attribution to their own rec here — an unruled edge, roadmap
-        // row 18; SuccessfulRecCount moves but the badge counter's anti-self-farm check still holds.)
+        // (the recommender holds an attribution to their own rec here — an unruled edge; SuccessfulRecCount
+        // moves but the badge counter's anti-self-farm check still holds.)
         await SeedAttributionAsync(_recommenderUserId, _storyId, recId);
         await CallRecordSuccessAsync(recId);
 
@@ -437,7 +437,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        await SeedAttributionAsync(_authorUserId, _storyId, recId); // D3: the success needs the reader's attribution
+        await SeedAttributionAsync(_authorUserId, _storyId, recId); // owner ruling: the success needs the reader's attribution
         await CallRecordSuccessAsync(recId); // takes counter to 1 — award fires immediately
 
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -478,7 +478,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        await SeedAttributionAsync(_authorUserId, _storyId, recId); // D3: the success needs the reader's attribution
+        await SeedAttributionAsync(_authorUserId, _storyId, recId); // owner ruling: the success needs the reader's attribution
         await CallRecordSuccessAsync(recId); // takes counter to 2
 
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -708,7 +708,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
             "curation flags may only ever be true on live recommendations");
     }
 
-    // ── D3: RecordSuccessAsync requires and consumes the attribution (WU-InertFeatures) ──
+    // ── Owner ruling: RecordSuccessAsync requires and consumes the attribution (WU-InertFeatures) ──
 
     [Fact]
     public async Task RecordSuccess_WithoutAnAttribution_IsRefused_AndCreditsNothing()
@@ -720,7 +720,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         Func<Task> act = () => CallRecordSuccessAsync(recId);
 
         await act.Should().ThrowAsync<KeyNotFoundException>(
-            "service audit §2.4.1: credit without an attribution was a faucet — any signed-in reader " +
+            "credit without an attribution was a faucet — any signed-in reader " +
             "could credit any visible recommendation");
         (await LoadRecAsync(recId))!.SuccessfulRecCount.Should().Be(0);
         (await LoadRecommendationSuccessesEarned(_recommenderUserId)).Should().Be(0);
@@ -754,7 +754,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         await CallRecordSuccessAsync(recId);
 
         (await AttributionExistsAsync(_authorUserId, _storyId)).Should().BeFalse(
-            "D3 trigger 3: an answered prompt never reappears");
+            "an answered prompt never reappears");
         using IServiceScope scope = Factory.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserStoryInteractions
             .AnyAsync(i => i.UserId == _authorUserId && i.StoryId == _storyId && i.IsReadItLater))
@@ -851,12 +851,12 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         await CallRemoveAsync(recId);
 
         (await AttributionExistsAsync(readerA, _storyWithAuthorId)).Should().BeFalse(
-            "D3 trigger 5: a removed rec can't be reminded or credited");
+            "a removed rec can't be reminded or credited");
         (await AttributionExistsAsync(readerB, _storyWithAuthorId)).Should().BeFalse();
 
         await CallUnblockAsync(recId);
         (await AttributionExistsAsync(readerA, _storyWithAuthorId)).Should().BeFalse(
-            "accepted by D3: unblocking does not restore destroyed attributions");
+            "accepted by the owner ruling: unblocking does not restore destroyed attributions");
     }
 
     [Fact]
@@ -866,7 +866,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         int reader = await SeedUserAsync();
         await SeedAttributionAsync(reader, _storyId, recId);
 
-        await CallDeleteAsync(recId); // the recommender deletes their own rec (D3 trigger 4: FK cascade)
+        await CallDeleteAsync(recId); // the recommender deletes their own rec (owner ruling: FK cascade)
 
         (await AttributionExistsAsync(reader, _storyId)).Should().BeFalse();
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -951,7 +951,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     }
 
     /// <summary>
-    /// Seeds a reader's attribution the way the real producers leave it (owner ruling D3): the reader
+    /// Seeds a reader's attribution the way the real producers leave it (owner ruling): the reader
     /// saved the story to Read It Later from the recommendation's card, so a USI row with
     /// <c>IsReadItLater = true</c> exists (the FK parent — testing.md "FK parents") and the sources
     /// row names the recommendation.

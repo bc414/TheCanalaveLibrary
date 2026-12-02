@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Core;
 /// Server-only write-time probe: checks whether a sprite asset physically exists for a given
 /// (theme slug, sprite identifier) pair. Used exclusively at mod-write time in
 /// <c>ServerTagWriteService</c> — never called at render time (rendering is optimistic + browser
-/// <c>onerror</c> fallback). See <c>audit/Sprites.md</c> L2 and <c>layer2-services.md</c>
+/// <c>onerror</c> fallback). See <c>layer2-services.md</c>
 /// §"Sprite URLs Are Resolved At Render Time."
 ///
 /// <para>MVP implementation: <see cref="LocalSpriteAssetProbe"/> — <c>File.Exists</c> against

@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="SiteDailyStatAggregator"/> (Feature 62, WU-SiteDailyStat) —
+/// Integration tests for <see cref="SiteDailyStatAggregator"/> (WU-SiteDailyStat) —
 /// one dated event of every counted kind is seeded on a target UTC day (plus one deliberately
 /// outside the day's range, to prove boundary filtering), the aggregator upserts, and every column
 /// on the resulting <c>site_daily_stats</c> row is asserted. A second pass proves the upsert
@@ -58,7 +58,7 @@ public class SiteDailyStatAggregatorTests(PostgresFixture postgres) : Integratio
         await db.Database.ExecuteSqlAsync($"UPDATE stories SET published_date = {InDay}, word_count = 500 WHERE story_id = {_storyS1Id}");
         await db.Database.ExecuteSqlAsync($"UPDATE stories SET published_date = {Day.AddDays(-10).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)}, word_count = 300 WHERE story_id = {storyS2Id}");
 
-        // --- total_stories / total_words exclusions (WU-CounterSymmetry, service audit §2.4.6):
+        // --- total_stories / total_words exclusions (WU-CounterSymmetry):
         // total_words uses total_stories' own predicate, so none of these three may count. A Draft
         // (never published), a taken-down story (published before the window, so it never touches
         // new_stories either), and a story first published AFTER the day.
@@ -70,7 +70,7 @@ public class SiteDailyStatAggregatorTests(PostgresFixture postgres) : Integratio
         await db.Database.ExecuteSqlAsync($"UPDATE stories SET published_date = {Day.AddDays(1).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc)}, word_count = 4000 WHERE story_id = {laterId}");
 
         // --- new_chapters / new_words: one published chapter on S1 today, 500 words. Counted on the
-        // chapter-level anchor Chapter.FirstPublishedDate (D2, WU-StoryLifecycle), not the version's
+        // chapter-level anchor Chapter.FirstPublishedDate (owner ruling, WU-StoryLifecycle), not the version's
         // PublishDate ---
         Chapter chapter = new()
         {
@@ -227,13 +227,13 @@ public class SiteDailyStatAggregatorTests(PostgresFixture postgres) : Integratio
         rowCount.Should().Be(1, "ON CONFLICT (stat_date) DO UPDATE — same day never produces a second row");
     }
 
-    // ── Publish-date sourcing (owner ruling D2, WU-StoryLifecycle) ────────────────────
+    // ── Publish-date sourcing (owner ruling, WU-StoryLifecycle) ────────────────────
 
     [Fact]
     public async Task UpsertDayAsync_PromotingANewerVersion_DoesNotReCountTheChapter()
     {
         // An OLD chapter (first published 10 days before the window) gets a new version written
-        // today and promoted to primary. Before D2 the aggregator keyed on the primary version's
+        // today and promoted to primary. Before the owner ruling the aggregator keyed on the primary version's
         // publish_date, so this counted as a "new chapter" today with the new version's words.
         using (IServiceScope scope = Factory.Services.CreateScope())
         {

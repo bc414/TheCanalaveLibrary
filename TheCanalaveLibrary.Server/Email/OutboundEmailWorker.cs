@@ -12,8 +12,8 @@ namespace TheCanalaveLibrary.Server;
 /// entire point, and a longer window means more messages share one SMTP connection. Anything much
 /// longer would make the Mailpit verification loop tedious without buying real efficiency. Each tick
 /// moves at most one batch (<see cref="OutboundEmailFlusher.MaxBatchSize"/>): bounded work per
-/// cycle is deliberate. Private-message email inherits it rather than adding a second knob (owner
-/// ruling D18 left the interval to the build): a message waits 0–30 s for the next tick, so a
+/// cycle is deliberate. Private-message email inherits it rather than adding a second knob (the owner
+/// ruling left the interval to the build): a message waits 0–30 s for the next tick, so a
 /// recipient who reads it before then is never mailed.</para>
 ///
 /// <para><b>Only registered on the <c>Email:Provider = "Smtp"</c> branch</b> (Program.cs). An

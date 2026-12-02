@@ -6,7 +6,7 @@
 @inject IToastService Toasts
 @inject ILogger<GroupAdminRescuePanel> Logger
 
-@* The moderator's remedy for an admin-less group (owner ruling D13 edge (b), WU-UserDeletion
+@* The moderator's remedy for an admin-less group (owner ruling, WU-UserDeletion
    2026-10-13): pick a member, write why, and make them the admin. GroupPage renders this only for a
    Moderator/Admin viewer and only while the group has no admin — affordance only; the service's three
    guards (moderator, zero admins, target already a member) are the control. Container + Control +

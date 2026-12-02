@@ -5,7 +5,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server.Data.Configurations;
 
 /// <summary>
-/// Spotlight cluster (Feature 55, WU-Spotlight). Relationships configured elsewhere (exactly-once
+/// Spotlight cluster (WU-Spotlight). Relationships configured elsewhere (exactly-once
 /// rule): Story → CommunitySpotlights (Cascade) in <see cref="StoryConfiguration"/>;
 /// User → CommunitySpotlights via <c>SponsoringUserId</c> (SetNull) in
 /// <c>IdentityConfigurations</c>. Everything slot-related is configured here.

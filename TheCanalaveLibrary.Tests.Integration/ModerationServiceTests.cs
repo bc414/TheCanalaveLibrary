@@ -9,29 +9,29 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="IModerationWriteService"/> and the supporting notification
-/// flow (WU34 — Features 46/47/48).
+/// flow (WU34).
 ///
 /// <para><b>What's tested:</b>
 /// <list type="bullet">
-///   <item><c>SubmitReportAsync</c> (now on <see cref="IReportSubmissionService"/>, owner ruling D9):
+///   <item><c>SubmitReportAsync</c> (now on <see cref="IReportSubmissionService"/>, owner ruling):
 ///   creates Report row, increments <c>ActiveReportCount</c>.</item>
 ///   <item>Invalid target type throws immediately (allow-set gate) — a
 ///   <c>ModerationValidationException</c> since WU-ModerationIntegrity.</item>
-///   <item>The report-lifecycle integrity rules WU-ModerationIntegrity built (D7 sibling closing,
+///   <item>The report-lifecycle integrity rules WU-ModerationIntegrity built (owner-ruled sibling closing,
 ///   status guards, dedup, <c>ReportedUserId</c>, the account-status table, the read gates) are in
 ///   <see cref="ModerationIntegrityTests"/>.</item>
 ///   <item><c>ResolveNoActionAsync</c>: status → ResolvedNoAction, count decremented, notification sent.</item>
 ///   <item><c>ResolveWithRemovalAsync</c> (soft takedown): sets <c>IsTakenDown=true</c>, drops from
 ///   public reads, remains visible with <c>IgnoreQueryFilters(["IsTakenDown"])</c>.</item>
-///   <item>The moderation notification band (owner rulings D4/D5, WU-InertFeatures): every row in
+///   <item>The moderation notification band (owner rulings, WU-InertFeatures): every row in
 ///   70–82 is null-sourced (no moderator id ever reaches the recipient); <c>ReportReceived</c> is
 ///   delivered again, carrying the report id; 70/80/81/82 carry report ids so two outcomes never
 ///   collapse; account actions (72–74) are exempt from cross-existing dedup; the moderator-initiated
-///   account action sends no report receipts (the D4 guardrail); story-outcome dedup still collapses
+///   account action sends no report receipts (the owner-ruled guardrail); story-outcome dedup still collapses
 ///   an identical unread pair across null sources.</item>
 ///   <item><c>ApproveStoryAsync</c>: sets <c>StoryStatusId = PostApprovalStatus</c>, stamps
 ///   <c>PublishedDate</c> on first publication, adds 1 to the author's monotonic
-///   <c>ApprovedStorySubmissions</c>, fires <c>StoryApproved</c> — and (WU-StoryLifecycle, D1)
+///   <c>ApprovedStorySubmissions</c>, fires <c>StoryApproved</c> — and (WU-StoryLifecycle, owner ruling)
 ///   refuses with <c>ModerationValidationException</c> when the row is no longer pending (double
 ///   approve, author withdraw), its <c>PostApprovalStatus</c> is not an entry status, or its author is
 ///   deleted/banned/suspended; an unknown story is <c>KeyNotFoundException</c>.</item>
@@ -201,7 +201,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             n.RecipientUserId == _reporterId &&
             n.NotificationTypeId == NotificationTypeEnum.StoryRejected).ToListAsync();
         rows.Should().HaveCount(2, "each distinct RelatedEntityId should produce its own notification");
-        rows.Should().OnlyContain(n => n.SourceUserId == null, "D5: the moderation band is null-sourced");
+        rows.Should().OnlyContain(n => n.SourceUserId == null, "the moderation band is null-sourced");
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             "a null source matches a null source (IS NULL), so an identical unread pair still dedups");
     }
 
-    // ── The moderation notification band (owner rulings D4/D5, WU-InertFeatures) ──
+    // ── The moderation notification band (owner rulings, WU-InertFeatures) ──
 
     [Fact]
     public async Task SubmitReportAsync_DeliversANullSourcedReceipt_CarryingTheReportId()
@@ -244,7 +244,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         Notification receipt = await db.Notifications.SingleAsync(n =>
             n.RecipientUserId == _reporterId && n.NotificationTypeId == NotificationTypeEnum.ReportReceived);
         receipt.SourceUserId.Should().BeNull(
-            "D4: the receipt has no actor — passing the reporter as their own source is what made " +
+            "the receipt has no actor — passing the reporter as their own source is what made " +
             "drop-self delete every receipt before this WU");
         receipt.RelatedEntityId.Should().Be(reportId);
     }
@@ -340,7 +340,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         List<Notification> warnings = await db.Notifications.Where(n =>
             n.RecipientUserId == targetId && n.NotificationTypeId == NotificationTypeEnum.AccountWarning).ToListAsync();
         warnings.Should().HaveCount(2,
-            "D4: account actions have no related entity (0), so they are exempt from cross-existing " +
+            "account actions have no related entity (0), so they are exempt from cross-existing " +
             "dedup — two warnings are two rows");
         warnings.Should().OnlyContain(n => n.SourceUserId == null && n.RelatedEntityId == 0);
     }
@@ -360,7 +360,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             (n.NotificationTypeId == NotificationTypeEnum.ReportReceived
              || n.NotificationTypeId == NotificationTypeEnum.ReportResolved));
         modGotReceipt.Should().BeFalse(
-            "D4 guardrail: the mod-filed report has ReporterUserId == ModeratorUserId, and a null " +
+            "the owner-ruled guardrail: the mod-filed report has ReporterUserId == ModeratorUserId, and a null " +
             "source no longer drop-selfs — wiring 80/81 here would mail the moderator about their own action");
         (await db.Notifications.AnyAsync(n => n.RecipientUserId == targetId
             && n.NotificationTypeId == NotificationTypeEnum.AccountWarning)).Should().BeTrue();
@@ -403,7 +403,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext verify = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await verify.UserStoryRecommendationSources.AnyAsync(s => s.SourceRecommendationId == recId))
-            .Should().BeFalse("owner ruling D3, trigger 5: a taken-down rec can't be reminded or collect credit");
+            .Should().BeFalse("owner ruling: a taken-down rec can't be reminded or collect credit");
         (await verify.UserStoryInteractions.AnyAsync(i => i.UserId == readerId && i.IsReadItLater))
             .Should().BeTrue("the sweep removes the attribution, never the reader's Read It Later");
     }
@@ -418,7 +418,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         long reportA = await SeedReportAsync(ReportedEntityType.Story, reportedStory, _reporterId);
         long reportB = await SeedReportAsync(ReportedEntityType.Story, removedStory, _reporterId);
         // A second reporter: one reporter holds at most one open report per target (the partial unique
-        // index, service §2.4.4(c)).
+        // index).
         long reportC = await SeedReportAsync(ReportedEntityType.Story, reportedStory, await SeedUserAsync("SecondReporter"));
         int approveMe = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
         int rejectMe = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
@@ -447,12 +447,12 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             NotificationTypeEnum.AccountSuspended,
         ]);
         band.Should().OnlyContain(n => n.SourceUserId == null,
-            "D5: the acting moderator is never disclosed to the recipient — the id would ship in " +
+            "the acting moderator is never disclosed to the recipient — the id would ship in " +
             "NotificationDto over a WASM-reachable endpoint");
     }
 
-    // ── The acting moderator is never a recipient (the D4 guardrail's general rule, review fixes) ──
-    // Before D5 every band call passed the moderator as source, so drop-self kept their own acts out of
+    // ── The acting moderator is never a recipient (the owner-ruled guardrail's general rule, review fixes) ──
+    // Before the de-identification ruling every band call passed the moderator as source, so drop-self kept their own acts out of
     // their bell. A null source drops nobody, so each call site must skip them explicitly.
 
     [Fact]
@@ -484,7 +484,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         modTypes.Should().NotContain([NotificationTypeEnum.ReportResolved, NotificationTypeEnum.ReportResolvedNoAction],
             "the moderator resolved these reports themselves — a receipt would mail them their own act");
         modTypes.Count(t => t == NotificationTypeEnum.ReportReceived).Should().Be(2,
-            "filing is the member act D4 restored the receipt for; only the resolution is the moderator's own");
+            "filing is the member act the owner ruling restored the receipt for; only the resolution is the moderator's own");
         (await verify.Notifications.AnyAsync(n => n.RecipientUserId == authorId
             && n.NotificationTypeId == NotificationTypeEnum.ContentRemoved)).Should().BeTrue(
             "everyone else still hears the outcome");
@@ -594,7 +594,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         notified.Should().BeTrue();
     }
 
-    // ── Report queue / pending submissions are work surfaces (decision row 1, 2026-07-18) ────
+    // ── Report queue / pending submissions are work surfaces (owner ruling, 2026-07-18) ────
 
     [Fact]
     public async Task GetReportQueueAsync_ShowsMRatedStoryReport_ToModWithMatureOff()
@@ -652,7 +652,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         Func<Task> act = () => GetMod().ClaimReportAsync(reportId);
 
         // Authenticated-but-not-a-mod is forbidden (403), not unauthenticated (401) — matches
-        // Spotlight/SiteSettings/Poll's identical role gates (MA-123/MA-701).
+        // Spotlight/SiteSettings/Poll's identical role gates.
         await act.Should().ThrowAsync<UnauthorizedAccessException>()
             .WithMessage("*Moderator*");
     }
@@ -764,7 +764,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         int targetId = await SeedUserAsync("NeverReported");
         short reasonId = await GetFirstReasonIdAsync();
 
-        // Relative to now: a suspension's end date must be in the future (service §2.1.3(a)).
+        // Relative to now: a suspension's end date must be in the future.
         DateTime until = DateTime.UtcNow.Date.AddDays(60);
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await GetMod().ApplyAccountActionToUserAsync(
@@ -780,7 +780,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         Report report = await db.Reports.SingleAsync(r =>
             r.ReportedEntityType == ReportedEntityType.User && r.ReportedEntityId == targetId);
         report.ReporterUserId.Should().Be(_modId);
-        report.ReportedUserId.Should().Be(targetId, "D8: every producer records who the report is about");
+        report.ReportedUserId.Should().Be(targetId, "every producer records who the report is about");
         report.ModeratorUserId.Should().Be(_modId,
             "ReporterUserId == ModeratorUserId is what marks a report as moderator-initiated — " +
             "there is no separate moderation-action table");
@@ -825,7 +825,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         int targetId = await SeedUserAsync("HistorySubject");
         await SeedReportAsync(ReportedEntityType.User, targetId, _reporterId, reportedUserId: targetId);
 
-        // A report against a story this user wrote NOW appears (owner ruling D8, tracker B18): the
+        // A report against a story this user wrote NOW appears (owner ruling): the
         // history reads ReportedUserId across every target type. It used to be user-targeted only.
         int storyId = await SeedStoryAsync(targetId);
         await SeedReportAsync(ReportedEntityType.Story, storyId, _reporterId, reportedUserId: targetId);
@@ -856,7 +856,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         (await GetMod().GetUserModerationHistoryAsync(999_999)).Should().BeNull();
     }
 
-    // ── Story approval guards + trust record (WU-StoryLifecycle, owner ruling D1) ────────
+    // ── Story approval guards + trust record (WU-StoryLifecycle, owner ruling) ────────
 
     [Fact]
     public async Task ApproveStoryAsync_StampsPublishedDate_AndRecordsOneApproval()
@@ -871,14 +871,14 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         (Story story, User author) = await LoadStoryAndAuthorAsync(storyId, authorId);
         story.StoryStatusId.Should().Be(StoryStatusEnum.Completed);
         story.PublishedDate.Should().NotBeNull().And.BeOnOrAfter(before,
-            "D2: the first publication stamps PublishedDate (it was NULL while pending)");
+            "the first publication stamps PublishedDate (it was NULL while pending)");
         author.ApprovedStorySubmissions.Should().Be(1);
     }
 
     [Fact]
     public async Task ApproveStoryAsync_KeepsAnEarlierPublishedDate()
     {
-        // A story that was published, pulled back and resubmitted keeps its original date (D2).
+        // A story that was published, pulled back and resubmitted keeps its original date (owner ruling).
         int authorId = await SeedUserAsync("Returning");
         int storyId = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
         DateTime original = new(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc);
@@ -983,7 +983,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task ApproveStoryAsync_DeletedAuthor_Throws()
     {
-        // D13 hard delete leaves the FK SetNull — an anonymized story can't be approved.
+        // The owner-ruled hard delete leaves the FK SetNull — an anonymized story can't be approved.
         int storyId = await SeedPendingStoryAsync(await SeedUserAsync("Gone"), StoryStatusEnum.InProgress);
         await UpdateStoryAsync(storyId, s => s.SetProperty(x => x.AuthorId, (int?)null));
 
@@ -1052,7 +1052,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         Report report = await db.Reports.SingleAsync(r =>
             r.ReportedEntityType == ReportedEntityType.User && r.ReportedEntityId == targetId);
         report.ReporterUserId.Should().Be(_modId);
-        report.ReportedUserId.Should().Be(targetId, "D8: every producer records who the report is about");
+        report.ReportedUserId.Should().Be(targetId, "every producer records who the report is about");
         report.ModeratorUserId.Should().Be(_modId, "ReporterUserId == ModeratorUserId marks it moderator-initiated");
         report.ReportStatusId.Should().Be(ReportStatusEnum.ResolvedActionTaken);
         report.ActionTaken.Should().Be("Auto-approve revoked: Spam after approval.");
@@ -1229,7 +1229,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
 
         otherModApproves.Fired.Should().BeTrue();
         (Story story, _) = await LoadStoryAndAuthorAsync(storyId, authorId);
-        story.StoryStatusId.Should().Be(StoryStatusEnum.InProgress, "published work is never rejected (D1)");
+        story.StoryStatusId.Should().Be(StoryStatusEnum.InProgress, "published work is never rejected");
         story.TakedownReason.Should().BeNull("the losing reject writes nothing");
     }
 
@@ -1309,7 +1309,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         return scope.ServiceProvider.GetRequiredService<IModerationWriteService>();
     }
 
-    /// <summary>The member-facing submission interface (owner ruling D9's split).</summary>
+    /// <summary>The member-facing submission interface (owner ruling's split).</summary>
     private IReportSubmissionService GetSubmission()
     {
         IServiceScope scope = Factory.Services.CreateScope();
@@ -1424,7 +1424,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             AuthorId = authorId,
             Rating = rating,
             StoryStatusId = StoryStatusEnum.PendingApproval,
-            // D2: a pending story has never been published; the queue's date is SubmittedDate.
+            // Owner ruling: a pending story has never been published; the queue's date is SubmittedDate.
             PublishedDate = null,
             SubmittedDate = submittedDate ?? DateTime.UtcNow,
             LastUpdatedDate = DateTime.UtcNow,

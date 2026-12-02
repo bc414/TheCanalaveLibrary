@@ -40,8 +40,8 @@ IResourceBuilder<RedisResource> cache = builder.AddRedis("cache")
     .WithLifetime(ContainerLifetime.Persistent);
 
 // Garage (S3-compatible dev blob store; Cloudflare R2 in prod - same AWS SDK code + wire
-// format, different endpoint, see audit/ImageStorage.md). Supersedes the spec's MinIO (OSS
-// archived 2026-02; settled 2026-07-05, middle_plan Resolved). v2.3.0's --single-node
+// format, different endpoint). Supersedes the spec's MinIO (OSS
+// archived 2026-02; settled 2026-07-05 by owner ruling). v2.3.0's --single-node
 // --default-bucket bootstraps layout + access key + bucket from the GARAGE_DEFAULT_* env vars,
 // zero interactive setup. S3 API on 3900 (no web console; inspect via
 // `docker exec canalave-garage /garage bucket info canalave-images`).

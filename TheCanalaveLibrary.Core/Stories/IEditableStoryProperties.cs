@@ -13,11 +13,11 @@ public interface IEditableStoryProperties
     public string? ShortDescription { get; set; }
     public Rating Rating { get; set; }
 
-    // StoryStatusId is deliberately NOT here (WU-StoryLifecycle, D1): status is never a property
+    // StoryStatusId is deliberately NOT here (WU-StoryLifecycle, owner ruling): status is never a property
     // edit. Lifecycle moves go through IStoryWriteService.TransitionStatusAsync (author) or the
     // moderator approve/reject path — layer2-services.md §"Story Lifecycle".
 
-    // CoverArtRelativeUrl is deliberately NOT here (owner ruling D14, WU-BlobCleanup): no write DTO
+    // CoverArtRelativeUrl is deliberately NOT here (owner ruling, WU-BlobCleanup): no write DTO
     // carries a blob path. IStoryWriteService.UploadCoverArtAsync sets the cover (and persists it),
     // RemoveCoverArtAsync clears it — layer2-services.md §"Image Storage — blob ownership and cleanup".
 

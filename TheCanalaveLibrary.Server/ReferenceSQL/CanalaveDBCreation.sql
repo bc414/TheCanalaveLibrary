@@ -1298,7 +1298,7 @@ CREATE TABLE BlogPostLikes (
 );
 GO
 
--- (FeatureContributions table removed 2026-07-18 — Feature 56 was cut; see audit/BlogPosts.md.)
+-- (FeatureContributions table removed 2026-07-18 — the feature was cut by owner ruling.)
 
 -- Table for story import verification
 DROP TABLE IF EXISTS StoryImports;
@@ -1522,7 +1522,7 @@ ALTER TABLE BetaReaders ADD CONSTRAINT FK_StoryBetaReaders_User FOREIGN KEY (Bet
 -- StoryAcknowledgments
 ALTER TABLE StoryAcknowledgments ADD CONSTRAINT FK_StoryAcknowledgments_Story FOREIGN KEY (StoryID) REFERENCES Stories(StoryID) ON DELETE CASCADE;
 ALTER TABLE StoryAcknowledgments ADD CONSTRAINT FK_StoryAcknowledgments_User FOREIGN KEY (AcknowledgedUserID) REFERENCES AspNetUsers(Id) ON DELETE CASCADE;
--- (FeatureContributions FKs removed 2026-07-18 — Feature 56 was cut.)
+-- (FeatureContributions FKs removed 2026-07-18 — the feature was cut by owner ruling.)
 -- StoryImports
 ALTER TABLE StoryImports ADD CONSTRAINT FK_StoryImports_Story FOREIGN KEY (StoryID) REFERENCES Stories(StoryID) ON DELETE CASCADE;
 -- Private Messaging

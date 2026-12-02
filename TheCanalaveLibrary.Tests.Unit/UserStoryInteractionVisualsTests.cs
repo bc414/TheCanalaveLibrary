@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="UserStoryInteractionVisuals"/> (WU16). Verifies that the locked
-/// audit/UserStoryInteractions.md (2026-06-22) table is transcribed correctly:
+/// (2026-06-22) table is transcribed correctly:
 /// all six entries return non-empty IconPath + AccentColor + Label; AccentColors match
 /// the locked values; PrivateFavorite reuses Favorite's IconPath (color alone signals privacy).
 /// </summary>
@@ -51,7 +51,7 @@ public class UserStoryInteractionVisualsTests
         info.Label.Should().NotBeNullOrWhiteSpace($"{type} must have a non-empty label");
     }
 
-    // ── Locked accent colors (verbatim from audit table 2026-06-22) ──────────────
+    // ── Locked accent colors (verbatim from the 2026-06-22 table) ──────────────
 
     [Theory]
     [InlineData(UserStoryInteractionTypeEnum.Favorite, "var(--color-interaction-favorite)")]

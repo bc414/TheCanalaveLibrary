@@ -144,17 +144,16 @@ else
             }
 
             @* Edit only for profile posts: /blog/{id}/edit is the profile-post editor, and the
-               profile update path answers not-found for a group or site id (owner ruling D10's
-               per-subtype lifecycle). Group/site edit affordances are tracker B25. *@
+               profile update path answers not-found for a group or site id (the owner-ruled
+               per-subtype lifecycle). *@
             @if (isAuthor && Post.Kind == BlogPostKind.Profile)
             {
                 <a href="/blog/@Post.BlogPostId/edit"
                    class="text-sm text-(--color-action-ink) hover:underline">Edit</a>
             }
 
-            @* Report (tracker B17): signed-in non-authors only — the report endpoint requires auth.
-               Same Control recipe as BlogPostCard's footer Report. Not on a site announcement:
-               whether staff announcements are reportable is an open owner call (tracker F27),
+            @* Report: signed-in non-authors only — the report endpoint requires auth.
+               Same Control recipe as BlogPostCard's footer Report. Not on a site announcement,
                the same boundary that leaves NewsPage's cards unwired. *@
             @if (_currentUserId is not null && !isAuthor && Post.Kind != BlogPostKind.Site)
             {
@@ -172,7 +171,7 @@ else
 
     <ReportDialog @ref="_reportDialog" />
 
-    @* ── Polls (Feature 37) — blocks after the post content, before comments.
+    @* ── Polls — blocks after the post content, before comments.
          Authors manage polls in the edit page; here they render vote-only. ──── *@
     @if (Polls is { Length: > 0 })
     {
@@ -247,8 +246,8 @@ else
     private int _loadedBlogPostId = int.MinValue; // sentinel; no real BlogPostId equals this
 
     // Open Graph/Twitter meta (WU-Seo). No cover field on BlogPostDto — falls back to the
-    // site-default raster (SeoDefaults.OgFallbackImagePath; audit/Seo.md, resolved — was an SVG
-    // re-use, tracker item E4). Content is sanitized HTML.
+    // site-default raster (SeoDefaults.OgFallbackImagePath; was an SVG
+    // re-use). Content is sanitized HTML.
     private string? OgDescription => Post is null ? null : SocialDescriptionHelper.Clean(Post.Content);
     private string OgImageUrl => PublicUrlProvider.AbsoluteImageUrl(null, SeoDefaults.OgFallbackImagePath);
     private string OgUrl => PublicUrlProvider.AbsolutePageUrl($"/blog/{BlogPostId}");

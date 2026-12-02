@@ -85,7 +85,7 @@ public class PrivacySettingsFormTests : BunitContext
     }
 
     /// <summary>
-    /// Owner ruling D18 puts the new-message email preference "beside <c>AllowPrivateMessages</c> —
+    /// An owner ruling puts the new-message email preference "beside <c>AllowPrivateMessages</c> —
     /// where a user looks for it", and its one toggle on <c>/notifications/settings</c>. The privacy
     /// form's "Private messages" control therefore carries a pointer to that page, announced as the
     /// select's description, and no second toggle (WU-PrivateMessageEmail review fixes, 2026-10-13).

@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Upload guardrails for chapter import (Feature 63, WU38d — security.md discipline: caps +
+/// Upload guardrails for chapter import (WU38d — security.md discipline: caps +
 /// sniffing on every user-supplied file). Review state lives in circuit memory, so these caps are
 /// also what protects the circuit.
 /// </summary>

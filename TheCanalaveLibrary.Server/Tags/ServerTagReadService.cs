@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 // ISpriteReadService is intentionally NOT injected here — sprite URL resolution moved into
 // render components (TagChip, TagSelector) that receive a ThemeContext cascading value.
 // TagChipDto now carries the raw SpriteIdentifier; see layer2-services.md §"Sprite URLs Are
-// Resolved At Render Time" and audit/Tags.md.
+// Resolved At Render Time".
 public class ServerTagReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory) : ITagReadService
 {

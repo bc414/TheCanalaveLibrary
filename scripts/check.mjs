@@ -2,8 +2,8 @@
 //   node scripts/check.mjs           the full check, unless the code already passed one
 //   node scripts/check.mjs --full    the full check whatever passed before
 // A full check is the build, the three test tiers, the three code gates and the hooks' tests. On code a
-// full check already passed, only the doc-hygiene gate runs: what counts as the code is DF-0001 in
-// DEFAULTS.md. The record of the last pass is .claude/run/check-passed.json, gitignored.
+// full check already passed, only the doc-hygiene gate runs. The record of the last pass is
+// .claude/run/check-passed.json, gitignored.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

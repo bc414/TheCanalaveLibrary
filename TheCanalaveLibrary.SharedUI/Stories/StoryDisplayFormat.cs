@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.SharedUI;
 
 /// <summary>
 /// The single source for story display formatting — word-count string, status label, rating
-/// label (MA-209). Replaces the switch tables formerly triplicated across
+/// label. Replaces the switch tables formerly triplicated across
 /// StoryCard/StoryDesktop/StoryMobile; the badge CLASS half of those tables already lives in
 /// <see cref="StatusBadges"/> (labels here, tint recipes there).
 ///

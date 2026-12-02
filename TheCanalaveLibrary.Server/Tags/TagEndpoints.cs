@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 /// Layer-5 API surface for <see cref="ITagReadService"/> / <see cref="ITagWriteService"/>.
 /// Thin pass-throughs: no business logic here — validation and the mod/admin gate live in the
 /// service (single enforcement point). Exception→status translation is
-/// <see cref="EndpointHelpers.ExecuteAsync"/>'s (MA-407 — this class carried the original
+/// <see cref="EndpointHelpers.ExecuteAsync"/>'s (this class carried the original
 /// private 3-case copy): TagValidationException → 400 (ProblemDetails.Detail carries the message
 /// verbatim — it is user-facing), UnauthorizedAccessException → 403,
 /// KeyNotFoundException → 404. The write routes carry a <c>RequireAuthorization()</c> floor

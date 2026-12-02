@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="IContentImportService"/> (Feature 63, chapter import) — one
+/// Layer-5 API surface for <see cref="IContentImportService"/> (chapter import) — one
 /// endpoints class for the whole interface, no read/write split (single-purpose parsing service,
 /// mirroring the interface's own shape, same as <c>UserSettingsEndpoints</c>' self-referential
 /// case). Every route is authenticated: importing content is an authoring action, only reachable
@@ -61,7 +61,7 @@ public static class ContentImportEndpoints
     {
         RouteGroupBuilder group = app.MapGroup("/api/content-import");
 
-        // "ImportParse" (BB-02/MA-309, 2026-07-18): a server-wide concurrency limiter on the three
+        // "ImportParse": a server-wide concurrency limiter on the three
         // file-parse routes — Mammoth/EPUB/AngleSharp work is the app's most expensive
         // attacker-influenced compute and parse-then-discard never reaches the commit-side
         // IWriteRateLimitService token bucket. Registered in Program.cs; selection by COST per

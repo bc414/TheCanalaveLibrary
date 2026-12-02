@@ -3,7 +3,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// How the one-document-many-chapters mode (mode 4) splits a parsed document into chapter drafts.
 /// Strategies describe the NORMALIZED document (import normalization maps source Heading 1→h2,
-/// Heading 2+→h3 — see <c>audit/Import.md</c>), so "top heading" = <c>h2</c>, "sub-heading" =
+/// Heading 2+→h3), so "top heading" = <c>h2</c>, "sub-heading" =
 /// <c>h3</c>. Splitting runs ONLY in mode 4 — a single-chapter doc in any other mode can never be
 /// accidentally shredded (settled: explicit modes, common backend).
 /// </summary>

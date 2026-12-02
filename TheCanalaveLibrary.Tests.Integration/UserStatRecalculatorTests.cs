@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="UserStatRecalculator"/> (Feature 58, WU-UserStatRecalc). Each
+/// Integration tests for <see cref="UserStatRecalculator"/> (WU-UserStatRecalc). Each
 /// test seeds ground-truth rows directly via <see cref="ApplicationDbContext"/>, runs one
 /// recalculation pass, and asserts the resulting <c>UserStat</c> counters — never via the
 /// real-time <c>ExecuteUpdateAsync</c> write-service path, so a passing test proves the
@@ -369,9 +369,8 @@ public class UserStatRecalculatorTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task RecalculateAllAsync_LeavesSpotlightCountUntouched()
     {
-        // Only SpotlightCount remains deferred (WU-StatBadgeProducers re-filed it under tracker B8)
-        // — AcknowledgedAsBetaReaderCount/AcknowledgedAsInspirationCount are now recomputed, covered
-        // by the tests below.
+        // Only SpotlightCount remains deferred — AcknowledgedAsBetaReaderCount/AcknowledgedAsInspirationCount
+        // are now recomputed, covered by the tests below.
         int userId = await SeedUserAsync("Deferred");
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
@@ -385,7 +384,7 @@ public class UserStatRecalculatorTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope readScope = Factory.Services.CreateScope();
         ApplicationDbContext read = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await read.UserStats.SingleAsync(s => s.UserId == userId)).SpotlightCount.Should().Be(
-            7, "producer deferred to tracker B8 — recomputing to 0 would mask that, not correct drift");
+            7, "its producer is not built — recomputing to 0 would mask that, not correct drift");
     }
 
     [Fact]

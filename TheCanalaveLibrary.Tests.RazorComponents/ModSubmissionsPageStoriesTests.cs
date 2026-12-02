@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// <see cref="ModSubmissionsPage"/>'s Stories tab after WU-StoryLifecycle (owner rulings D1/D2):
+/// <see cref="ModSubmissionsPage"/>'s Stories tab after WU-StoryLifecycle (owner rulings):
 /// the "submitted" date is the nullable <c>SubmittedDate</c>, and a guard refusal from approve or
 /// reject (<see cref="ModerationValidationException"/> — e.g. another moderator or an author
 /// withdraw got there first) shows its message AND reloads the queue so a handled row disappears —

@@ -32,9 +32,9 @@ public enum ReportedEntityType : short
     Message = 5,
 
     /// <summary>
-    /// A group — <b>ledger-only</b> (owner ruling D13, with D47's floor; WU-UserDeletion 2026-10-13). Only
+    /// A group — <b>ledger-only</b> (owner ruling; WU-UserDeletion 2026-10-13). Only
     /// the moderator assign-admin action writes it, as an opened-and-resolved audit row. It is not in
-    /// report submission's allow-set, and no "report this group" control exists until D47(b) decides
+    /// report submission's allow-set, and no "report this group" control exists until it is decided
     /// what a moderator can do with one (<c>layer2-services.md</c> §"Account actions" — the Group shape).
     /// </summary>
     Group = 6,
@@ -96,7 +96,7 @@ public enum ReportStatusEnum : short
 }
 
 /// <summary>
-/// Author-verification state of a <c>StoryExternalLink</c> (Feature 53, WU38d). New links start
+/// Author-verification state of a <c>StoryExternalLink</c> (WU38d). New links start
 /// <c>Unverified</c>; moderators flip to <c>Verified</c> (story page shows the checkmark) or
 /// <c>Rejected</c> via the WU39 workflow. Editing a verified link's URL resets it to Unverified.
 /// </summary>
@@ -122,7 +122,7 @@ public enum NotificationCategoryEnum : short
 
 /// <summary>
 /// The notification catalogue's discriminator: one member per seeded <c>NotificationType</c> row.
-/// <para><b>Private messages deliberately have no member</b> (owner ruling D18, 2026-08-07): a private
+/// <para><b>Private messages deliberately have no member</b> (owner ruling, 2026-08-07): a private
 /// message is durable correspondence, not a notification event, and PM email is Messaging-owned,
 /// sharing only the transport (<c>cross-cutting.md</c> §"Two unread systems";
 /// <c>layer2-services.md</c> §"Private-Message Email"). Do not add one.</para>
@@ -171,7 +171,7 @@ public enum NotificationTypeEnum : short
     //Groups
     NewGroupStory = 60,
     NewGroupBlogPost = 61,
-    GroupAdminAssigned = 62, // A moderator made you an admin of an admin-less group (D13 edge (b); null-sourced — decision row 23)
+    GroupAdminAssigned = 62, // A moderator made you an admin of an admin-less group (owner ruling; null-sourced)
     
     //Moderation
     //Notifications for the user *receiving* a moderation action
@@ -182,7 +182,7 @@ public enum NotificationTypeEnum : short
     AccountBanned = 74,    // Your account has been permanently banned
     StoryApproved = 75,    // Your story submission was approved
 
-    //External-link verification (Feature 53, WU39, settled 2026-07-24)
+    //External-link verification (WU39, settled 2026-07-24)
     ExternalAccountVerified = 76, // A moderator confirmed your external platform account
     ExternalAccountRejected = 77, // A moderator could not confirm your external platform account
     ExternalLinkVerified = 78,    // A moderator confirmed one of your "also posted on" links
@@ -193,12 +193,12 @@ public enum NotificationTypeEnum : short
     ReportResolved = 81,  // "Your report about '...' has been resolved."
     ReportResolvedNoAction = 82,  // "Your report about '...' has been resolved."
 
-    //Community Spotlight (Feature 55, WU-Spotlight)
+    //Community Spotlight (WU-Spotlight)
     SpotlightSlotGranted = 90,      // You were awarded a Community Spotlight slot (inline at grant)
     StorySpotlighted = 91,          // Your story is featured on the Community Spotlight (at go-live, worker)
     RecommendationSpotlighted = 92, // Your recommendation is featured beside a spotlighted story (at go-live, worker)
 
-    //Polls (Feature 37, WU-Polls)
+    //Polls (WU-Polls)
     PollUpdated = 100, // A poll you voted on was materially edited (30-min quiet-period batch, worker)
 }
 
@@ -252,7 +252,7 @@ public enum DefaultSortOrder : short
                         // popularity metric) — surfaces opt in via AvailableSorts; never on /discover.
 }
 
-// Polls (Feature 37, WU-Polls) -------------------------------------------------
+// Polls (WU-Polls) -------------------------------------------------
 
 /// <summary>
 /// When a poll's tallies are visible to a viewer. Stored as <c>short</c> (HasConversion).

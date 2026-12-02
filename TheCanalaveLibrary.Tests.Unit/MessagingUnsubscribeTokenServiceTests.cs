@@ -6,10 +6,10 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Round-trip and rejection coverage for <see cref="MessagingUnsubscribeTokenService"/> (owner ruling
-/// D18, WU-PrivateMessageEmail 2026-10-13), mirroring <see cref="UnsubscribeTokenServiceTests"/>. Uses
+/// Round-trip and rejection coverage for <see cref="MessagingUnsubscribeTokenService"/> (owner ruling,
+/// WU-PrivateMessageEmail 2026-10-13), mirroring <see cref="UnsubscribeTokenServiceTests"/>. Uses
 /// <see cref="EphemeralDataProtectionProvider"/> (an in-memory key ring). The cross-purpose cases are
-/// the point of D18's "one purpose per owning feature": over one shared key ring, a notification link
+/// the point of the owner ruling's "one purpose per owning feature": over one shared key ring, a notification link
 /// must never read as a message link, and the reverse. Tier: Unit.
 /// </summary>
 public class MessagingUnsubscribeTokenServiceTests

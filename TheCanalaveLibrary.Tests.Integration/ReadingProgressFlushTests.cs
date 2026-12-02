@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for the reading-progress signal buffer's flush path (Feature 44 L2):
+/// Integration tests for the reading-progress signal buffer's flush path:
 /// buffered pings are invisible to the DB until <see cref="ReadingProgressFlusher.FlushAsync"/>
 /// runs, then land as one batched <c>unnest … ON CONFLICT</c> upsert with high-water progress,
 /// latest timestamp, and sticky <c>IsRead</c>. The timer worker is removed by
@@ -163,7 +163,7 @@ public class ReadingProgressFlushTests(PostgresFixture postgres) : IntegrationTe
 
         total.Should().Be(3);
         items.Select(i => i.StoryId).Should().Equal(
-            storyB, storyA, storyC); // most-recently-read first; never-pinged last (NULLS LAST, R5)
+            storyB, storyA, storyC); // most-recently-read first; never-pinged last (NULLS LAST)
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────

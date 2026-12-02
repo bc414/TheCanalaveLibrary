@@ -18,7 +18,7 @@
    - "Pick fires a callback" contract: the input clears after every pick; the CALLER owns any
      persistent selection state (TagSelector's chip list, StoryTitlePicker's action). This is what
      eliminates the Blazored Value/ValueChanged clear-the-selection dance that caused the crash.
-   Overlay role styling mirrors UserMenu's flyout panel (surface-registry.md: Overlay). *@
+   Overlay role styling mirrors UserMenu's flyout panel. *@
 
 <div class="relative"
      @onfocusout="HandleFocusOut">
@@ -116,7 +116,7 @@
 
         _open = true;
         _searching = true;
-        // Clear the previous term's results up front (MA-005): while the new search is in flight,
+        // Clear the previous term's results up front: while the new search is in flight,
         // Enter must not select from the stale previous result set.
         _results = [];
         _highlight = 0;
@@ -143,7 +143,7 @@
         catch (Exception ex)
         {
             // Caller-supplied SearchMethod failed (most plausibly a transient HTTP error under the
-            // WASM runtime, MA-005). Degrade to the empty "no results" row instead of letting the
+            // WASM runtime). Degrade to the empty "no results" row instead of letting the
             // throw escape the input handler and trip the hosting island's error boundary.
             Logger.LogWarning(ex, "Typeahead search failed for term of length {TermLength}", _term.Length);
             if (!token.IsCancellationRequested)

@@ -7,8 +7,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="DiscoverySettingsForm"/> (WU-DiscoveryOverrideUI, closes tracker
-/// item B7). Parameter-driven leaf — no @inject — so these test rendering and the OnToggle
+/// Render tests for <see cref="DiscoverySettingsForm"/> (WU-DiscoveryOverrideUI).
+/// Parameter-driven leaf — no @inject — so these test rendering and the OnToggle
 /// contract in isolation, independent of SettingsPage or the real
 /// <see cref="IDiscoveryFilterSettingsService"/>. What each row's fields mean (system default vs.
 /// effective value, which modes/keys are included) is the service's job — covered by

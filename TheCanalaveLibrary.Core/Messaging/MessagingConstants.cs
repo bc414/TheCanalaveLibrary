@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Tuning constants for the Messaging feature (Feature 49).
+/// Tuning constants for the Messaging feature.
 /// </summary>
 public static class MessagingConstants
 {

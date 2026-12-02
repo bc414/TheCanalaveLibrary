@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// <see cref="ContentCounterRecalculator"/> (owner ruling D21, WU-CounterSymmetry): every one of its
+/// <see cref="ContentCounterRecalculator"/> (owner ruling, WU-CounterSymmetry): every one of its
 /// 11 counter specs gets one row whose value drifted while ground truth exists (the match-and-correct
 /// pass) and one whose value drifted with no ground truth at all (the zero-unmatched pass). The ground
 /// truth is seeded through EF; the drift is applied afterwards with raw <c>UPDATE</c>s, the way a lost

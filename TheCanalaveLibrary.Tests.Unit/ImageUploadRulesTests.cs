@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// <see cref="ImageUploadRules.IsGeneratedKey"/> and <see cref="ImageUploadRules.KeyPrefixes"/> — the
-/// orphan sweep's scope guard (owner ruling D14, WU-BlobCleanup). The sweep deletes only a key that
+/// orphan sweep's scope guard (owner ruling, WU-BlobCleanup). The sweep deletes only a key that
 /// passes, so the predicate must accept exactly what <see cref="ImageUploadRules.BuildKey"/> emits and
 /// nothing else: a too-loose predicate deletes files that are not ours (a sprite in a shared bucket, a
 /// hand-placed file), a too-strict one only leaves orphans. Tier: Unit.

@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Core;
 /// </summary>
 public static class SiteSettingKeys
 {
-    // ── Community Spotlight (Feature 55, WU-Spotlight — audit/Spotlight.md) ─────────
+    // ── Community Spotlight (WU-Spotlight) ─────────
 
     /// <summary>Days per booking block on the spotlight calendar grid.</summary>
     public const string SpotlightBlockDurationDays = "Spotlight.BlockDurationDays";
@@ -33,7 +33,7 @@ public static class SiteSettingKeys
     public const string SpotlightMonthlyGrantCap = "Spotlight.MonthlyGrantCap";
     public const int SpotlightMonthlyGrantCapDefault = 12;
 
-    // ── Fanonization (WU-TagFanon — audit/Tags.md) ─────────────────────────────────
+    // ── Fanonization (WU-TagFanon) ─────────────────────────────────
 
     /// <summary>Minimum distinct-author reach for a custom-name group to appear on the /fanon
     /// dashboard. Applies identically to public and moderator views — a group not significant

@@ -6,7 +6,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// <see cref="AnonPrefs"/>, the anonymous viewer's consent cookie (Feature 66). Found and fixed by
+/// <see cref="AnonPrefs"/>, the anonymous viewer's consent cookie. Found and fixed by
 /// WU-ThrottleCoverage (2026-10-13) while it guarded the anonymous reveal branch: <c>Read</c> returned one
 /// shared static instance for every request with no (or a malformed) cookie, and the consent endpoints
 /// mutate what <c>Read</c> returns. So the first cookieless visitor to press "Always show mature content"

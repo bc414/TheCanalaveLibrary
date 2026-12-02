@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// One parsed chapter candidate (Feature 63, WU38d). <see cref="Html"/> is ALREADY sanitized
+/// One parsed chapter candidate (WU38d). <see cref="Html"/> is ALREADY sanitized
 /// through <c>IHtmlSanitizationService</c> — the import pipeline's single trust boundary — so it
 /// is safe to preview via <c>RichTextView</c> and to hand to the chapter write service (which
 /// re-sanitizes on save; harmless). <see cref="Title"/> is the detected title (delimiter text /

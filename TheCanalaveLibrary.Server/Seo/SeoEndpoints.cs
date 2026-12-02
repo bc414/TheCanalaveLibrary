@@ -5,23 +5,23 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Site-level crawlability surface (Feature 64, WU-AccessGate; audit/Seo.md).
+/// Site-level crawlability surface (WU-AccessGate).
 ///
 /// <b>robots.txt</b> — served as an endpoint (not a wwwroot static file) because the
 /// <c>Sitemap:</c> line must be an ABSOLUTE url per the robots spec, and the one sanctioned
-/// absolute-URL seam is <see cref="IPublicUrlProvider"/> (never request-derived — Cloudflare
-/// proxy rationale in audit/Seo.md). Search crawlers are welcome; named AI-training crawlers are
+/// absolute-URL seam is <see cref="IPublicUrlProvider"/> (never request-derived, owner ruling — Cloudflare
+/// proxy rationale). Search crawlers are welcome; named AI-training crawlers are
 /// disallowed (settled 2026-07-19 — matches the AO3/FFN/Fimfiction class norm and fanfic-author
 /// expectations). /api, /Account, /content-gate, and /status-code are excluded from crawling for
 /// everyone — no crawler has business in JSON, auth flows, consent POST targets, or re-execute
 /// targets.
 ///
 /// <b>sitemap.xml</b> — every publicly-visible published story, INCLUDING M-rated (index-all,
-/// decision row 11: M pages are gated, never de-listed; the interstitial is the indexable
+/// owner ruling: M pages are gated, never de-listed; the interstitial is the indexable
 /// artifact). Elevated read: ContentRating bypassed, IsTakenDown kept. Single sitemap file —
 /// the 50k-URL spec cap is orders of magnitude away; revisit with an index file if ever near.
 ///
-/// <b>Canonical-slug 301</b> — the spec'd-but-never-built redirect (addendum #16): a story URL
+/// <b>Canonical-slug 301</b> — the spec'd-but-never-built redirect: a story URL
 /// with a stale/wrong slug segment 301s to the canonical slug. Implemented as middleware (full
 /// documents only — SPA navs never hit the server per-nav) so the redirect is a true 301 before
 /// any rendering; the slug lookup is a PK-indexed scalar read. Slug comparison is
@@ -158,7 +158,7 @@ public static class SeoEndpoints
             foreach (var p in profilePostRows) AppendUrl($"/blog/{p.BlogPostId}", p.LastUpdatedDate);
             foreach (var p in groupPostRows) AppendUrl($"/blog/{p.BlogPostId}", p.LastUpdatedDate);
 
-            // WU-TagFanon 6.6: the public fanon pages join the sitemap (community reference
+            // WU-TagFanon: the public fanon pages join the sitemap (community reference
             // surfaces; the personal /tag-adoptions plane stays out).
             AppendUrl("/fanon", lastmod: null);
             AppendUrl("/fanon/characters", lastmod: null);

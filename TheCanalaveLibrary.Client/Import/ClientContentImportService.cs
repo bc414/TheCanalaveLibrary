@@ -24,8 +24,8 @@ namespace TheCanalaveLibrary.Client;
 /// <para>
 /// Every JSON read goes through <c>ClientHttpHelpers</c> (web JSON options). The re-split's earlier
 /// hand-rolled read deserialized with the case-sensitive default options, so the server's camelCase
-/// <c>title</c>/<c>html</c> never bound and every draft came back blank (service audit §2.7.4;
-/// WU-ParityAndRemaining).
+/// <c>title</c>/<c>html</c> never bound and every draft came back blank
+/// (WU-ParityAndRemaining).
 /// </para>
 /// </summary>
 public sealed class ClientContentImportService(HttpClient http) : IContentImportService

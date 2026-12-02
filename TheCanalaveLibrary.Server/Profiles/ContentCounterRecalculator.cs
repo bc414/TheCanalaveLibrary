@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Server;
 public sealed record ContentCounterRecalcResult(long CountersCorrected);
 
 /// <summary>
-/// Recomputes the denormalized counters that live on content tables — the reconciler owner ruling D21
+/// Recomputes the denormalized counters that live on content tables — the reconciler an owner ruling
 /// requires for every counter with ground truth but none of its own (WU-CounterSymmetry). The
 /// <c>user_stats</c> columns have theirs in <see cref="UserStatRecalculator"/>; this is the sibling for
 /// the other eleven:
@@ -16,14 +16,14 @@ public sealed record ContentCounterRecalcResult(long CountersCorrected);
 /// <item><c>like_count</c> on <c>base_comments</c>, <c>base_blog_posts</c> and <c>recommendations</c>
 /// — the like rows.</item>
 /// <item><c>recommendations.successful_rec_count</c> — the success rows. It mirrors the wired +1 per
-/// success row, with no self-exclusion at rec level (<c>roadmap.md</c> row 18).</item>
+/// success row, with no self-exclusion at rec level.</item>
 /// <item><c>chapters.version_count</c> — the version rows.</item>
-/// <item><c>stories.word_count</c> — the primary versions of the story's <b>published</b> chapters
-/// (service audit §2.4.3), the same expression as
+/// <item><c>stories.word_count</c> — the primary versions of the story's <b>published</b> chapters,
+/// the same expression as
 /// <c>ServerChapterWriteService.RefreshStoryWordCountAsync</c>.</item>
 /// <item><c>active_report_count</c> on <c>"AspNetUsers"</c>, <c>stories</c>, <c>base_comments</c>,
 /// <c>base_blog_posts</c> and <c>recommendations</c> — the Open/UnderReview reports on that target
-/// (owner ruling D7's expression; it reads the partial index <c>ix_reports_open_target</c>).
+/// (an owner ruling's expression; it reads the partial index <c>ix_reports_open_target</c>).
 /// <c>Message</c> reports have no column.</item>
 /// </list>
 ///
@@ -77,7 +77,7 @@ public sealed class ContentCounterRecalculator(ApplicationDbContext context)
         GROUP BY c.story_id
         """;
 
-    // ── active_report_count ×5 — D7: COUNT(*) of Open (0) / UnderReview (1) reports per target ────
+    // ── active_report_count ×5 — owner ruling: COUNT(*) of Open (0) / UnderReview (1) reports per target ────
 
     private static string OpenReportsAgg(ReportedEntityType type) =>
         $"""

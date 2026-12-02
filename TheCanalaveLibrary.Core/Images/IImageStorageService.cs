@@ -13,7 +13,7 @@ public enum ImageKind
 
 /// <summary>
 /// Write-side blob storage for user-uploaded images (cover art, profile pictures) — minted WU12, a
-/// cross-cutting cluster (Core/Images/) with no owning feature; see audit/ImageStorage.md. Distinct
+/// cross-cutting cluster (Core/Images/) with no owning feature. Distinct
 /// from <c>ISpriteReadService</c>, which only RESOLVES keys for git-managed static assets — this
 /// service WRITES new blobs and returns the relative path the entity then stores verbatim
 /// (<c>StoryListing.CoverArtRelativeUrl</c>, <c>User.ProfilePictureRelativeUrl</c>). Never returns a
@@ -43,8 +43,7 @@ public interface IImageStorageService
     /// <c>users/</c>) — never anything else the store holds, such as sprites in a shared bucket — and
     /// never materializes the store: S3 pages <c>ListObjectsV2</c>, Local walks the folders lazily.
     /// Each item carries the store-reported last-modified time. Added for the orphan sweep (owner
-    /// ruling D14, WU-BlobCleanup 2026-10-13), as a recorded amendment to this frozen interface; see
-    /// audit/ImageStorage.md "Contract".
+    /// ruling, WU-BlobCleanup 2026-10-13), as a recorded amendment to this frozen interface.
     /// </summary>
     IAsyncEnumerable<StoredImage> EnumerateAsync(CancellationToken cancellationToken = default);
 }

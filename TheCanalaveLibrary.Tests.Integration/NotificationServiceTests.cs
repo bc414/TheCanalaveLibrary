@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="INotificationWriteService"/> and
-/// <see cref="INotificationReadService"/> (WU22 — Features 41/42/43).
+/// <see cref="INotificationReadService"/> (WU22).
 ///
 /// <para><b>What's tested:</b>
 /// <list type="bullet">
@@ -201,9 +201,9 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task EffectiveCollapsed_WithAnEmailOnlyOverride_FollowsADefaultFlip_AtTheFeedAndTheSettingsRead()
     {
-        // D19's third read site (the feed) and the settings read, with a row PRESENT whose collapsed
+        // The owner ruling's third read site (the feed) and the settings read, with a row PRESENT whose collapsed
         // column is NULL — the case the no-row test above cannot see. A coalesce fixed at one site and
-        // missed at the other is the realistic failure (worksheet D19, Tests). Every seeded type
+        // missed at the other is the realistic failure. Every seeded type
         // defaults Collapsed = false, so the default is flipped to make a wrong coalesce visible.
         await CallNotifyNewFollowerAsync(_recipientId, _actorId);
         SetActiveUser(_recipientId);
@@ -362,7 +362,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
             "both fields at default must delete the override row, not keep an all-NULL one");
     }
 
-    // ── D19: sparse per field (WU-NotificationCorrectness) ───────────────────────
+    // ── Owner ruling: sparse per field (WU-NotificationCorrectness) ──────────────
 
     [Fact]
     public async Task SetSettingAsync_EachFieldCollapsesToNullOnItsOwn_RowGoesOnlyWhenBothAreDefault()
@@ -469,7 +469,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
             .Should().Be(NotificationSettingUpsert.UnsubscribeResult.Applied);
     }
 
-    // ── D23 applied: the settings upsert never 500s on a concurrent insert (R7) ──
+    // ── Owner ruling applied: the settings upsert never 500s on a concurrent insert ──
 
     [Fact]
     public async Task Unsubscribe_ACompetingRowLandingBeforeTheInsert_StillSucceeds()
@@ -671,7 +671,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         first.Should().BeLessThan(second, "ties on (IsRead, DateCreated) are broken by ascending id");
     }
 
-    // ── D4: a null source = no actor (WU-InertFeatures) ──────────────────────────
+    // ── Owner ruling: a null source = no actor (WU-InertFeatures) ────────────────
 
     [Fact]
     public async Task NullSourcedNotification_IsDeliveredToTheRecipient_NotDropped()
@@ -728,7 +728,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
             .Should().Be(2, "D4: account actions are exempt from cross-existing dedup");
     }
 
-    // ── A1: related_entity_id is bigint ───────────────────────────────────────────
+    // ── related_entity_id is bigint ───────────────────────────────────────────────
 
     [Fact]
     public async Task RelatedEntityId_AboveIntRange_RoundTripsThroughTheFeed()

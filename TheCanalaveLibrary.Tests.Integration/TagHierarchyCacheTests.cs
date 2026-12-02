@@ -6,9 +6,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="ServerTagHierarchyCache"/> (WU-ApplyFiltersPurity, closes
-/// hidden-deferrals-tracker B12) — cold load from real rows, warm reuse across DI scopes, and
-/// write-invalidation through the real <see cref="ITagWriteService"/> for create/update(re-parent)/
+/// Integration tests for <see cref="ServerTagHierarchyCache"/> (WU-ApplyFiltersPurity) — cold
+/// load from real rows, warm reuse across DI scopes, and write-invalidation through the real <see cref="ITagWriteService"/> for create/update(re-parent)/
 /// delete. Needs real Postgres (EF projection + real write service + real DI graph).
 ///
 /// <see cref="IntegrationTestBase.ResetSharedHostState"/> invalidates the cache before every test
@@ -73,7 +72,7 @@ public class TagHierarchyCacheTests(PostgresFixture postgres) : IntegrationTestB
         }
 
         // A filtered read on the parent BEFORE the child exists warms the cache with a map that has
-        // no entry for the not-yet-created child — the scenario B12 complaint 1 calls out.
+        // no entry for the not-yet-created child.
         int[] idsBeforeChild = await QueryIdsAsync(authorId, new StoryFilterDto { IncludedTagIds = [parentTagId] });
         idsBeforeChild.Should().BeEmpty();
 
@@ -107,8 +106,8 @@ public class TagHierarchyCacheTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task UpdateTagAsync_ReParenting_MakesTheReparentedTagsStoriesVisibleToTheNewParentFilter()
     {
-        // B12 complaint 1's own example: a story invisible to a parent filter becomes visible after
-        // UpdateTagAsync re-parents its tag — proving reproducibility isn't lost by the cache.
+        // A story invisible to a parent filter becomes visible after UpdateTagAsync re-parents its
+        // tag — proving reproducibility isn't lost by the cache.
         int modId = await SeedUserAsync("Mod");
         int authorId = await SeedUserAsync("Author");
         string s = Guid.NewGuid().ToString("N")[..8];

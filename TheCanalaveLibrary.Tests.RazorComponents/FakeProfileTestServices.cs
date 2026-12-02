@@ -56,7 +56,7 @@ internal sealed class FakeStoryReadService : IStoryReadService
     /// (BookshelvesPageTests). Default empty preserves the original no-op behavior.</summary>
     public (StoryListingDto[] Items, int TotalCount) ListingsResult { get; set; } = ([], 0);
 
-    /// <summary>The filter the last <see cref="GetListingsAsync"/> call received (tracker B16: the
+    /// <summary>The filter the last <see cref="GetListingsAsync"/> call received (the
     /// page-size tests check the dispatcher's resolved <c>PageSize</c> reaches the read).</summary>
     public StoryFilterDto? LastListingsFilter { get; private set; }
 
@@ -85,7 +85,7 @@ internal sealed class FakeStoryReadService : IStoryReadService
     public Task<IReadOnlyList<int>> GetStoryIdsByAuthorAsync(int authorId) => Task.FromResult<IReadOnlyList<int>>([]);
     public Task<IReadOnlyList<StoryTitleSearchDto>> SearchStoriesByTitleAsync(string term) => Task.FromResult<IReadOnlyList<StoryTitleSearchDto>>([]);
 
-    /// <summary>Configurable knob for StoryViewStats tests (Feature 45 on-demand reveal).</summary>
+    /// <summary>Configurable knob for StoryViewStats tests (on-demand reveal).</summary>
     public long TotalViews { get; set; }
     public Task<long> GetStoryTotalViewsAsync(int storyId) => Task.FromResult(TotalViews);
 
@@ -141,7 +141,7 @@ internal sealed class FakeBlogPostReadService : IBlogPostReadService
     public Task<(BlogPostListingDto[] Items, int TotalCount)> GetByAuthorAsync(int authorId, int page, int pageSize, bool includeUnpublished = false) =>
         Task.FromResult(AuthorResult);
     public Task<BlogPostEditDto?> GetForEditAsync(int blogPostId) => Task.FromResult<BlogPostEditDto?>(null);
-    /// <summary>Configurable knob for GroupPageTests' blog section (tracker B17). Default empty.</summary>
+    /// <summary>Configurable knob for GroupPageTests' blog section. Default empty.</summary>
     public (BlogPostListingDto[] Items, int TotalCount) GroupResult { get; set; } = ([], 0);
     public Task<(BlogPostListingDto[] Items, int TotalCount)> GetByGroupAsync(int groupId, int page, int pageSize) =>
         Task.FromResult(GroupResult);

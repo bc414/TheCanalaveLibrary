@@ -1,6 +1,6 @@
 @namespace TheCanalaveLibrary.SharedUI
 
-@* Author settings sub-form (WU30; Pinned Story added in WU40 / Feature 33).
+@* Author settings sub-form (WU30; Pinned Story added in WU40).
    No @inject — current values + the pinnable-story options are passed in as parameters
    (the SettingsPage dispatcher loads the caller's own published stories); OnSave raises the
    updated DTO. PinnedStoryId is a hot FK column on User edited through this form — see
@@ -26,7 +26,7 @@
             </select>
         </div>
 
-        @* Pinned Story (Feature 33): the author's single calling-card story, surfaced first in
+        @* Pinned Story: the author's single calling-card story, surfaced first in
            discovery's Authored sections and walked by Deep Dive tree search. Options are the
            caller's own published stories, loaded by the dispatcher. Hidden entirely when the
            user has nothing pinnable — an empty dropdown would only confuse. *@

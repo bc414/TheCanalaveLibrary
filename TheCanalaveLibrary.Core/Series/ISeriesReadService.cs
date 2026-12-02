@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Series service contract (Feature 9, WU41). Series are author-defined canonical
+/// Read side of the Series service contract (WU41). Series are author-defined canonical
 /// reading orders over the author's own stories. No visibility filter of its own — a series row is
 /// visible to everyone (its member stories are individually subject to the usual
 /// <c>ContentRating</c>/<c>IsTakenDown</c> filters when hydrated for display).

@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.SharedUI;
 
 /// <summary>
-/// The locked icon/label mapping from audit/UserStoryInteractions.md (2026-06-22), with
+/// The locked icon/label mapping (2026-06-22), with
 /// AccentColor carried as var(--color-interaction-*) references since the Phase A token lock
 /// (2026-07-10) — the actual color VALUES live in app.css @theme (single source; they follow
 /// theme overrides and the contrast tooling). Do not reintroduce hex here; change the token.

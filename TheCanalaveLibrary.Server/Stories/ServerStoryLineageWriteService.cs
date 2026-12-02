@@ -5,10 +5,10 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation for Story Lineage (Feature 10, WU42). Inherits the read path via
+/// Server-side write implementation for Story Lineage (WU42). Inherits the read path via
 /// primary-constructor chaining, mirroring <see cref="ServerSeriesWriteService"/>. Ownership rule:
 /// requesting/deleting requires owning the <b>source</b> story; approving/rejecting requires owning
-/// the <b>target</b> story (see <c>audit/Stories.md</c> Feature 10 settled note).
+/// the <b>target</b> story.
 ///
 /// <para><b>Producer of <c>UserStat.AcknowledgedAsInspirationCount</c> (WU-StatBadgeProducers)</b> —
 /// type id 1 ("Inspired By") only, counted toward the TARGET story's author (the person who
@@ -94,7 +94,7 @@ public class ServerStoryLineageWriteService(
             throw new StoryLineageValidationException(
                 ["A lineage link of this type to this story already exists."]);
 
-        // Owner ruling D20: a request that notifies the target's author spends a RepeatRequest token —
+        // Owner ruling: a request that notifies the target's author spends a RepeatRequest token —
         // a first request too, because deleting a Rejected link and asking again leaves no trace of
         // the repeat. Self-owned links never draw the bucket. After validation (what is charged is the
         // notification, known only here) and BEFORE the tracked mutation below: a refusal must not
@@ -205,7 +205,7 @@ public class ServerStoryLineageWriteService(
         // Kept as a Rejected row (not deleted) for the audit trail and so a later re-request reuses
         // the composite key. The row is NOT a spam guard: the source author can delete it and ask
         // again. Re-request notification spam is bounded by the RepeatRequest bucket in
-        // RequestLineageAsync (owner ruling D20). No notification (silent rejection, matching the
+        // RequestLineageAsync (owner ruling). No notification (silent rejection, matching the
         // moderation model).
         link.StatusId = StoryLineageStatus.Rejected;
         await writeDb.SaveChangesAsync();

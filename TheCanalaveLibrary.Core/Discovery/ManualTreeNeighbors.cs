@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Pivot request for a STORY anchor in Manual Tree Search (Feature 33 / WU40). Direction is
+/// Pivot request for a STORY anchor in Manual Tree Search (WU40). Direction is
 /// enforced by the type system — this request can only ever ask story→user questions; the
 /// user→story questions live on <see cref="UserNeighborsRequest"/>. One pivot = one service
 /// call returning every requested section (<see cref="ManualTreeNeighborsDto"/>).
@@ -16,7 +16,7 @@ public sealed record StoryNeighborsRequest
     public required int StoryId { get; init; }
 
     /// <summary>story → its author (1). Toggleable — never hardcoded on (Author×Pinned would
-    /// otherwise be an unavoidable identity round-trip; see `audit/Discovery.md` F33).</summary>
+    /// otherwise be an unavoidable identity round-trip).</summary>
     public bool IncludeAuthor { get; init; } = true;
 
     public bool IncludeRecommendations { get; init; } = true;
@@ -62,7 +62,7 @@ public sealed record UserNeighborsRequest
     ///
     /// <para>There is deliberately NO counterpart on <see cref="StoryNeighborsRequest"/>: a story
     /// anchor has no story-valued section to narrow (Author and Favoriters are users; every
-    /// Recommendation-family row's story IS the anchor). See <c>audit/Discovery.md</c> F33.</para>
+    /// Recommendation-family row's story IS the anchor).</para>
     /// </summary>
     public StoryFilterDto? Filter { get; init; }
 

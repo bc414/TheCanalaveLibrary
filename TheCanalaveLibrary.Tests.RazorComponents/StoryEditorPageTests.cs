@@ -10,7 +10,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// <see cref="StoryEditorPage"/>'s lifecycle handler (WU-StoryLifecycle, owner ruling D1; added by the
+/// <see cref="StoryEditorPage"/>'s lifecycle handler (WU-StoryLifecycle, owner ruling; added by the
 /// review fixes, 2026-09-30). <see cref="StoryLifecyclePanelTests"/> proves the panel asks for the
 /// right TARGET; this proves the page then applies the RESULTING status the server returns — a
 /// trusted author's submit asks for <c>PendingApproval</c> and lands published — re-rendering the
@@ -19,10 +19,10 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// a 403 renders the forbidden state. The transition itself is Integration-covered
 /// (<c>StoryLifecycleTests</c>). The 2026-09-30 browser pass added two page regressions: the rejection
 /// reason reaches the panel (it rendered the field's name), and a refused save leaves the Quill-owned
-/// editor markup alone (it killed the circuit). Since WU-BlobCleanup (owner ruling D14): the cover is an
+/// editor markup alone (it killed the circuit). Since WU-BlobCleanup (owner ruling): the cover is an
 /// immediate commit outside the save, a 403 on it renders the forbidden state, and (its review fixes) a
 /// cover call never overlaps a save or a status change, in either order. Since WU-AuthorStoryDelete (owner
-/// ruling D15): the delete confirms against the SAVED title, clears the draft backup and leaves for the
+/// ruling): the delete confirms against the SAVED title, clears the draft backup and leaves for the
 /// author's Authored tab with a full document load; a refusal stays in the dialog; Unpublish instead runs in
 /// place; the delete is a fourth write that never overlaps the others (the dialog itself:
 /// <see cref="StoryDeleteDialogTests"/>); and (its review fixes) a taken-down story opens delete-only.
@@ -213,7 +213,7 @@ public class StoryEditorPageTests : BunitContext
         cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(1);
     }
 
-    // ── Cover: an immediate commit, never part of the save (owner ruling D14, WU-BlobCleanup) ──────
+    // ── Cover: an immediate commit, never part of the save (owner ruling, WU-BlobCleanup) ──────
 
     private static readonly byte[] CoverBytes = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3, 4];
     private const string OldCover = "/uploads/stories/7/cover-11111111-1111-1111-1111-111111111111.png";
@@ -225,7 +225,7 @@ public class StoryEditorPageTests : BunitContext
     [Fact]
     public void EditMode_PickingACover_UploadsAtOnce_AndShowsIt_WithNoSaveAndNoUpdate()
     {
-        // D14's RazorComponents test: the editor renders the newly uploaded cover without a save.
+        // The owner ruling's RazorComponents test: the editor renders the newly uploaded cover without a save.
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
         cut.FindAll("img[alt='Current cover']").Should().BeEmpty();
 
@@ -379,7 +379,7 @@ public class StoryEditorPageTests : BunitContext
 
         _writes.Calls.Should().Equal(
             ["Create", $"Upload:{_writes.CreatedStoryId}:image/png:{CoverBytes.Length}"],
-            "UploadCoverArtAsync persists the cover, so the old second UpdateStoryAsync is gone (owner ruling D14)");
+            "UploadCoverArtAsync persists the cover, so the old second UpdateStoryAsync is gone (owner ruling)");
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public class StoryEditorPageTests : BunitContext
         _writes.Calls.Should().Equal(["Create"]);
     }
 
-    // ── Author story delete (owner ruling D15, WU-AuthorStoryDelete 2026-10-13) ─────────────────────
+    // ── Author story delete (owner ruling, WU-AuthorStoryDelete 2026-10-13) ─────────────────────
 
     private const int AuthorUserId = 5;
     private const string SavedTitle = "Lifecycle Story"; // RenderEditor's StoryEditDTO.Title
@@ -478,7 +478,7 @@ public class StoryEditorPageTests : BunitContext
         await OpenDeleteAsync(cut);
         await cut.Find("button[aria-label='Unpublish this story instead of deleting it']").ClickAsync(new());
 
-        _writes.Requested.Should().Equal([StoryStatusEnum.Draft], "D1's published → Draft, the reversible out");
+        _writes.Requested.Should().Equal([StoryStatusEnum.Draft], "the lifecycle ruling's published → Draft, the reversible out");
         _writes.Calls.Should().BeEmpty("no delete and no reload-triggering save");
         cut.FindAll("[role=dialog]").Should().BeEmpty();
         ShownStatus(cut).Should().Be(StoryDisplayFormat.StatusLabel(StoryStatusEnum.Draft));
@@ -556,7 +556,7 @@ public class StoryEditorPageTests : BunitContext
     [Fact]
     public async Task ATakenDownStory_OpensDeleteOnly_AndItsDeleteLeavesForTheAuthorsStories()
     {
-        // Review fixes (2026-10-13), owner ruling D15: a takedown never blocks the author's delete, and the
+        // Review fixes (2026-10-13), owner ruling: a takedown never blocks the author's delete, and the
         // delete lives on this page. The edit read reaches the author with IsTakenDown set, and the page
         // shows a notice and the Delete story section — no form, no lifecycle panel (the status is frozen),
         // no chapter panels — and the dialog offers neither out.
@@ -586,7 +586,7 @@ public class StoryEditorPageTests : BunitContext
     public void TheCreateRoute_OnAReusedInstance_NeverShowsTheTakedownState()
     {
         // The router reuses this instance between /story/{id}/edit and /story/new without re-running
-        // OnInitializedAsync (tracker D18), so the taken-down flag survives the navigation; the create
+        // OnInitializedAsync, so the taken-down flag survives the navigation; the create
         // route must still show the form, never the takedown notice.
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress, isTakenDown: true);
 

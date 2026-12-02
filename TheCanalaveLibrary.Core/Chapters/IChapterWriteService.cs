@@ -50,7 +50,7 @@ public interface IChapterWriteService : IChapterReadService
 
     /// <summary>
     /// Publishes or unpublishes a chapter (author only). The first publish stamps the chapter's
-    /// <c>FirstPublishedDate</c> (D2's publish anchor, never moved afterwards) and each still-unstamped
+    /// <c>FirstPublishedDate</c> (the publish anchor, never moved afterwards; owner ruling) and each still-unstamped
     /// version's <c>PublishDate</c>; unpublish touches no date. Refreshes <c>Story.WordCount</c> and the
     /// author's <c>WordsWritten</c> (published chapters only), so publishing adds the chapter's words and
     /// unpublishing removes them; a call that changes nothing refreshes to a delta of 0. There is no
@@ -59,7 +59,7 @@ public interface IChapterWriteService : IChapterReadService
     /// <c>FirstPublishedDate</c> stamp fires <see cref="INotificationWriteService.NotifyNewChapterAsync"/>
     /// best-effort after its commit — once per chapter, ever (republishing, adding or promoting a
     /// version and editing never notify) — and only while the story is publicly published and not
-    /// taken down (a default, <c>roadmap.md</c> row 17).</para>
+    /// taken down (a default).</para>
     /// </summary>
     /// <exception cref="KeyNotFoundException">Chapter not found.</exception>
     Task SetPublishedAsync(int chapterId, bool isPublished);
@@ -82,7 +82,7 @@ public interface IChapterWriteService : IChapterReadService
     /// Deletes a chapter and renumbers every later chapter down by one (WU45). The chapter's
     /// comments (replies and likes included) are deleted first through their <c>base_comments</c>
     /// rows (<c>TptDelete.ChapterCommentsAsync</c>) — <c>chapter_comments.chapter_id</c> is RESTRICT
-    /// and no cascade from a chapter reaches a TPT base row (owner ruling D10). Contents and read
+    /// and no cascade from a chapter reaches a TPT base row (owner ruling). Contents and read
     /// state then cascade with the chapter; <c>Chapter.PrimaryContentId</c>'s Restrict FK
     /// is released first (mirror of the two-step create). StoryArc bounds shrink in the same
     /// transaction; an arc emptied by the deletion is auto-deleted. Refreshes

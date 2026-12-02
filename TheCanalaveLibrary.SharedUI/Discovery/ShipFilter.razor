@@ -5,7 +5,7 @@
    stories containing a single pairing whose members cover every picked character, optionally
    constrained to romantic/platonic, include or exclude. AND across added ships, mirroring the
    tag axis. Member ids inherit hierarchy roll-up server-side. Ships are never persisted in
-   SavedTagSelection and carry no URL representation (settled F15 scope + decision row 13).
+   SavedTagSelection and carry no URL representation (settled scope + owner ruling).
 
    Injection is for the inline character typeahead ONLY — live fetch-on-user-input lives where the
    input is. Seed state (Initial*) is resolved by the page dispatcher and handed down; this
@@ -13,7 +13,7 @@
    typeahead to TagSelector; this component inlines its own. See layer3.5-structure.md
    §"Seed state vs. live fetch in filter components".
 
-   Seeded ships re-sync on every parameter set until the user's first ship edit (MA-402, the same
+   Seeded ships re-sync on every parameter set until the user's first ship edit (the same
    guard ResultsFilterPanel uses) — the dispatcher resolves member display names asynchronously, so
    a one-time OnInitialized snapshot would freeze on the empty pre-resolve lists. *@
 
@@ -121,7 +121,7 @@
     private readonly List<string> _includedNames = [];
     private readonly List<string> _excludedNames = [];
 
-    // Stops the re-seed loop once the user edits ships themselves (MA-402).
+    // Stops the re-seed loop once the user edits ships themselves.
     private bool _userHasInteracted;
 
     protected override void OnParametersSet()

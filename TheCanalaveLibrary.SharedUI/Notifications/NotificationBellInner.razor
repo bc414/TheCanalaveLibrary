@@ -31,7 +31,7 @@
    MainLayout chrome, and MainLayout is the AuthorizeRouteView DefaultLayout, so it also renders
    on the static-SSR Identity pages for signed-in visitors — where App.razor's
    AcceptsInteractiveRouting() yields no render mode, the persistence callback has none to infer,
-   and ComponentStatePersistenceManager.InferRenderModes throws, 500ing the page (H10, broken
+   and ComponentStatePersistenceManager.InferRenderModes throws, 500ing the page (broken
    2026-07-15 → 2026-07-31). The RegisterOnPersisting overload takes an EXPLICIT render mode —
    the framework's sanctioned escape hatch, same treatment ReaderDisplayProvider carries. *@
 

@@ -7,8 +7,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for the user-activity signal buffer's flush path (WU-SiteDailyStat, Feature
-/// 62 L2): buffered pings land as one batched upsert into <c>User.LastActiveUtc</c>. The timer
+/// Integration tests for the user-activity signal buffer's flush path (WU-SiteDailyStat):
+/// buffered pings land as one batched upsert into <c>User.LastActiveUtc</c>. The timer
 /// worker is removed by <see cref="TestAppFactory"/>; flushes here are deterministic (testing.md).
 /// Tier: Integration (Testcontainers Postgres).
 /// </summary>

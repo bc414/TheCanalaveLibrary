@@ -10,14 +10,14 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// The author story delete — owner ruling D15 (WU-AuthorStoryDelete, 2026-10-13):
+/// The author story delete — owner ruling (WU-AuthorStoryDelete, 2026-10-13):
 /// <see cref="IStoryWriteService.DeleteStoryAsync"/> is a hard delete by the primary author, under any
 /// moderation state, through one transaction (story-scope <c>TptDelete</c>, the Spotlight slot return,
-/// the story row) with everything else left to the database's cascades. D15's own test list, plus the
+/// the story row) with everything else left to the database's cascades. The ruling's own test list, plus the
 /// gate, the lost-race and circuit-tracker cases, and (review fixes, 2026-10-13) the chapter lock against
 /// a mid-delete comment, a lost commit acknowledgement, and the taken-down story's edit read that the
 /// editor's delete-only state needs. The cover blob's inline delete is in
-/// <see cref="BlobCleanupTests"/> (D14's inline sites); the HTTP status mapping in
+/// <see cref="BlobCleanupTests"/> (an owner ruling's inline sites); the HTTP status mapping in
 /// <see cref="StoryEndpointsTests"/>. Tier: Integration.
 /// <para><b>Per-test seeding and FK parents.</b> <see cref="InitializeAsync"/> seeds the author, a reader
 /// and a moderator (<c>SeedUserAsync</c>) and the author's story (<c>SeedStoryAsync</c>, InProgress).
@@ -51,7 +51,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         _storyId = await SeedStoryAsync(_authorId);
     }
 
-    // ── D15's tests ──────────────────────────────────────────────────────────────
+    // ── The owner ruling's tests ─────────────────────────────────────────────────
 
     [Fact]
     public async Task Delete_AStoryWithChaptersCommentsAndReplies_LeavesNoBaseComment_AndNoChapterOrContent()
@@ -67,7 +67,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         await DeleteAsAsync(_authorId, _storyId);
 
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_id = ANY({ids})"))
-            .Should().Be(0, "no base_comments row may outlive its story (D10, at story scope)");
+            .Should().Be(0, "no base_comments row may outlive its story (at story scope)");
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM comment_likes WHERE comment_id = ANY({ids})")).Should().Be(0);
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM stories WHERE story_id = {_storyId}")).Should().Be(0);
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapters WHERE story_id = {_storyId}")).Should().Be(0);
@@ -126,9 +126,9 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         (await db.SeriesEntries.AnyAsync(e => e.StoryId == _storyId)).Should().BeFalse();
         (await db.GroupStories.AnyAsync(g => g.StoryId == _storyId)).Should().BeFalse();
         (await db.Recommendations.AnyAsync(r => r.RecommendationId == recId)).Should().BeFalse(
-            "D15's accepted casualty (i): another user's recommendation goes with the story");
+            "the story-deletion ruling's accepted casualty (i): another user's recommendation goes with the story");
         (await db.StoryLineages.AnyAsync(l => l.SourceStoryId == _storyId)).Should().BeFalse(
-            "D15's accepted casualty (ii): the lineage link goes");
+            "the story-deletion ruling's accepted casualty (ii): the lineage link goes");
         (await db.CoAuthors.AnyAsync(c => c.StoryId == _storyId)).Should().BeFalse();
 
         // The containers and the derived work are other users' own and stay.
@@ -168,7 +168,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task Delete_RemovesTheStatRows_AndTheSiteAggregatorStopsCountingTheirViews()
     {
-        // D15: "the one test that catches a cascade-only implementation". D15's premise was that the table
+        // Owner ruling: "the one test that catches a cascade-only implementation". The ruling's premise was that the table
         // has no FK; it carries ON DELETE CASCADE (InitialSchema's raw DDL), so the cascade is what passes it.
         int survivor = await SeedStoryAsync(_readerId);
         DateOnly day = SiteDailyStatWorker.PreviousCompletedUtcDay(DateTime.UtcNow);
@@ -197,7 +197,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
 
         Func<Task> byCoAuthor = () => DeleteAsAsync(_readerId, _storyId);
         await byCoAuthor.Should().ThrowAsync<UnauthorizedAccessException>(
-            "CoAuthor is credit and access, not ownership (D15)");
+            "CoAuthor is credit and access, not ownership");
 
         Func<Task> anonymous = () => DeleteAsAsync(null, _storyId);
         await anonymous.Should().ThrowAsync<InvalidOperationException>();
@@ -211,7 +211,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task Delete_OfAnAuthorlessStory_IsRefused()
     {
-        // A story whose author deleted their account survives anonymized (D13) and is owned by nobody.
+        // A story whose author deleted their account survives anonymized (owner ruling) and is owned by nobody.
         int orphan = await SeedStoryAsync(authorId: null);
 
         Func<Task> act = () => DeleteAsAsync(_authorId, orphan);
@@ -235,13 +235,13 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         await DeleteAsAsync(_authorId, storyId);
 
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM stories WHERE story_id = {storyId}")).Should().Be(0,
-            "deletion is unconditional under moderation (D15)");
+            "deletion is unconditional under moderation");
         using IServiceScope scope = Factory.Services.CreateScope();
         Report report = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Reports
             .AsNoTracking().SingleAsync(r => r.ReportId == reportId);
         (report.ReportStatusId, report.ReportedEntityId, report.ReportedUserId)
             .Should().Be((ReportStatusEnum.Open, (long)storyId, (int?)_authorId),
-                "the ledger survives and keeps the author answerable; its status is owner-open (tracker F13)");
+                "the ledger survives and keeps the author answerable; its status stays Open");
     }
 
     [Fact]
@@ -257,10 +257,10 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         var author = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
             .Where(u => u.Id == _authorId).Select(u => new { u.ApprovedStorySubmissions, u.CanAutoApprove }).SingleAsync();
         (author.ApprovedStorySubmissions, author.CanAutoApprove).Should().Be((1, true),
-            "a record of a decision, monotonic (D1): deleting an approved story is not farming trust back");
+            "a record of a decision, monotonic: deleting an approved story is not farming trust back");
     }
 
-    // ── D15's sub-ruling: an unstarted booking's slot comes back ─────────────────
+    // ── The owner ruling's sub-ruling: an unstarted booking's slot comes back ────
 
     [Fact]
     public async Task Delete_WithAFutureBlockPlacement_ReturnsTheSlotToRedeemable()
@@ -287,7 +287,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         await DeleteAsAsync(_authorId, _storyId);
 
         (await SlotStatusAsync(slotId)).Should().Be(SpotlightSlotStatus.Redeemed,
-            "a block that has started counts as started (decision row 27 (a))");
+            "a block that has started counts as started");
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM community_spotlights WHERE slot_id = {slotId}")).Should().Be(0);
     }
 
@@ -337,7 +337,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
             .GetNotificationsAsync(1, 20);
         NotificationDto row = feed.Should().ContainSingle(n => n.RelatedEntityId == _storyId).Subject;
         (row.TargetTitle, row.TargetUrl).Should().Be(((string?)null, (string?)null),
-            "a dangling RelatedEntityId resolves to no title and no link, never a throw (D15's accepted dangle)");
+            "a dangling RelatedEntityId resolves to no title and no link, never a throw (the story-deletion ruling's accepted dangle)");
     }
 
     // ── Concurrency and the circuit ──────────────────────────────────────────────
@@ -503,7 +503,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task TheEditRead_OfATakenDownStory_ReachesItsAuthorFlagged_AndAnyoneElseGetsTheMissingAnswer()
     {
-        // D15: the delete lives on the edit surface and a takedown never blocks it, so the author's edit
+        // Owner ruling: the delete lives on the edit surface and a takedown never blocks it, so the author's edit
         // read lifts the takedown (content-safety.md: the author reads their own taken-down content) and
         // echoes it, for the editor's delete-only state. Anyone else gets null, as for a missing id: a 403
         // would confirm a hidden id exists (non-disclosure).

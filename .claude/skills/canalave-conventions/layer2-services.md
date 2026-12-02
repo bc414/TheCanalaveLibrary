@@ -306,7 +306,7 @@ the reasons a change to them must keep:
 **Everything else cascades at the database; no hand-enumeration in service code.**
 **`daily_story_stats` cascades too**, through the `REFERENCES
 stories ON DELETE CASCADE` its raw DDL carries (`layer1-data-model.md` §"Migrations" → the re-append
-list), so the site aggregator stops counting the story's views without an explicit delete. D15's text
+list), so the site aggregator stops counting the story's views without an explicit delete. The ruling's text
 said that table had no FK and needed a raw `DELETE`; the premise was false and the redundant statement
 is not written.
 
@@ -488,9 +488,8 @@ viewer's session. Nothing about the permalink widens what the entity persists.
 
 `GetSelectionDetailAsync` stays authenticated (owner-or-public, for Load/copy). The permalink is fed
 by a **separate anonymous-callable read** that enforces both `IsPublic` **and** the owner's
-`ProfileVisibility` server-side — Class A access control, not a UX nicety
-(`design/access-gating-first-principles.md`). Gate failure and "no such selection" are the same
-contractual `null`: never distinguish them in the response.
+`ProfileVisibility` server-side — Class A access control, not a UX nicety.
+Gate failure and "no such selection" are the same contractual `null`: never distinguish them in the response.
 
 **Device-local filter restore is not a competing persistence mechanism.** The "transient viewer
 intent" ruling above is about what a *named, server-side, shareable artifact* carries. `/discover`
@@ -523,7 +522,7 @@ directly. See `layer4-style.md` §"Avatars Are Stored URLs, Not Sprite Keys".
 `ISpriteReadService`; `IImageStorageService.SaveAsync` (Core/Images/) is the write-side counterpart that
 turns an uploaded file into the relative key stored on the entity. **Local uploads are runtime data,
 never build-time static web assets:** `.claude/rules/layers/services.md`, Local uploads are runtime
-data. See `audit/ImageStorage.md` for the full contract and URL conventions, and the next section for
+data. See the next section for
 who deletes a blob.
 
 If multipart is ever added, R2 requires all parts except the last be equal-sized.
@@ -544,13 +543,13 @@ carries it out:
    reversible. **A row that survives keeps its blob:** stories survive their author's deletion
    anonymized, so their covers stay.
 3. **The daily sweep** (`ImageOrphanSweeper`, the backstop). Its constraints, all mandatory; those
-   marked *(D14)* are the owner's text, the rest are build choices.
-   - *(D14)* **Grace window:** a blob whose store-reported last-modified time is under 24 h old is never
+   marked *(owner ruling)* are the owner's text, the rest are build choices.
+   - *(owner ruling)* **Grace window:** a blob whose store-reported last-modified time is under 24 h old is never
      deleted, so the sweep cannot race an upload whose column write has not landed yet.
    - **Scope:** only the upload prefixes (`stories/`, `users/`), and only a key in the exact
      shape `ImageUploadRules.BuildKey` emits (`ImageUploadRules.IsGeneratedKey`). Sprites may share the
      prod bucket; anything else is counted as foreign and never deleted.
-   - *(D14)* **Blast radius:** a log-only first cycle (dry run), and a per-cycle cap on deletes.
+   - *(owner ruling)* **Blast radius:** a log-only first cycle (dry run), and a per-cycle cap on deletes.
    - **Cap and cadence:** the cap is `MaxDeletesPerCycle`. The dry run runs at each process start, and the first real cycle
      follows it an hour later, then one every 24 h (`ImageOrphanSweepWorker.DelayAfterCycle`). An hour,
      not a day: a process restarted at least daily (a deploy, a crash, a reboot) would otherwise never
@@ -665,7 +664,7 @@ the story from the write context and, at add time, applies only the kind-(g) **c
 `StoryVisibilityGuard.IsStoryPublishedAsync` (rating axis lifted on purpose) plus tiers 2/3. That is
 deliberate: the rating axis at add time belongs to tier 2, which reports its own
 `ContentRatingExceededException`, and a viewer-ceiling guard would pre-empt it with a not-found (the
-rationale comment in `AddStoryAsync`; `audit/Groups.md` F38–F40). Tiers 2/3 are
+rationale comment in `AddStoryAsync`). Tiers 2/3 are
 explicit `if` guards in the write service.
 
 **Folder `MaxRating` ≤ group `MaxContentRating`:** the folder-create path (admin-only) enforces that
@@ -677,7 +676,7 @@ exception specific to the group content model, not a general cross-cutting conce
 
 **Group names are unique, byte-wise.** `ix_groups_group_name` is
 UNIQUE. `CreateGroupAsync` and a renaming `UpdateGroupAsync` pre-check the trimmed name with `==`
-(exactly the index's comparison; case-insensitive names are D29, pending) and refuse a taken name with
+(exactly the index's comparison) and refuse a taken name with
 `GroupValidationException` (400) instead of the raw 23505 500. A concurrent create or rename that passes
 the pre-check hits the index; that save catches 23505 **on this index's name only**, answers the same
 refusal and detaches the rejected entity (the folder backstop's shape below). **A group and its first
@@ -692,8 +691,8 @@ admin commit in one save:** `.claude/rules/features/groups.md`, Creating a group
   level) have distinct names. The database enforces it: `ix_group_folders_group_id_parent_folder_id_name`
   is UNIQUE **NULLS NOT DISTINCT**, so two top-level folders can no longer share a name. Create and
   rename pre-check it with `==` (Postgres `=`, byte-wise), exactly the index's comparison. Do **not**
-  lower-case one side: case-insensitive names are D29 (pending), and an app-level case-insensitive check
-  over a case-sensitive index is the race service §2.12 reports for saved selections. Renaming a folder
+  lower-case one side: an app-level case-insensitive check
+  over a case-sensitive index is the race reported for saved selections. Renaming a folder
   to its own name is a no-op.
 - **Race backstop.** A concurrent create or rename that passes the pre-check hits the index.
   Each save catches 23505 **on that index's name only** (a `private const` mirroring
@@ -703,15 +702,14 @@ admin commit in one save:** `.claude/rules/features/groups.md`, Creating a group
   group's id both throw `KeyNotFoundException("Folder {id} not found.")`, so the answer
   never discloses that the id exists elsewhere (`identity-and-authorization.md`'s non-disclosure rule).
   No operation moves a folder to a new parent, so no cycle can form; `ck_group_folders_no_self` forbids
-  the one-row cycle anyway. The same-group guarantee is the service's: a composite same-group FK is D33
-  (pending).
+  the one-row cycle anyway. The same-group guarantee is the service's.
 - **Delete moves sub-folders to the top level.** The self-FK is `ON DELETE SET NULL`
   (`.claude/rules/layers/data-model.md`, Delete Policy Summary). If a sub-folder's name equals an
   existing top-level name (byte-wise), `DeleteFolderAsync` throws `GroupValidationException` naming each
   one, and deletes nothing. The database's SET NULL moves the sub-folders up; it runs after the parent
   row is gone, so a sub-folder that shares its deleted parent's name may take the parent's top-level
   name. The same 23505 catch covers a top-level folder created between the check and the delete.
-  **Rejecting rather than auto-renaming is a default, not an owner ruling.** It follows D23's
+  **Rejecting rather than auto-renaming is a default, not an owner ruling.** It follows the check-then-act ruling's
   loud-failure posture, mutates nothing the admin did not ask for, and is a one-method change.
 
 ## Group Comments — Per-Context Method Pattern
@@ -772,7 +770,7 @@ User-deletion survival set ratification). The remedy is
 the group has no admin — without it the method would override a functioning group's leadership; the
 target is already a member — a rescue does not invent a membership. A refusal on the rescue panel
 means the group moved under the panel, so the page reloads the group and keeps the message
-(`error-handling.md`). The request channel for "on request" is out of band (message a moderator) until D47.
+(`error-handling.md`). The request channel for "on request" is out of band (message a moderator) until what a moderator can do with a Group report is decided.
 
 ## Notification Generation
 
@@ -816,16 +814,16 @@ method's recipient query — not a per-type setting.
 **A null source means "no actor"**: `.claude/rules/features/notifications.md`, System/self-sourced
 notifications (drop-self, the guardrail, the two nulls).
 - **The general rule for the de-identified band.** Where
-  D5 forces a null source on a type that *has* a real actor (70–82 and 26, below), the call site does
+  the de-identification ruling forces a null source on a type that *has* a real actor (70–82 and 26, below), the call site does
   drop-self's job explicitly: **the acting moderator is never a recipient of a notification about
   their own act.** Every such call site compares the recipient with the acting moderator's id and
   skips the match — a moderator resolving a report they filed through the ordinary Report button
   gets no 81/82; removing their own content, no 70; approving or rejecting their own story, no
   75/71; verifying their own account or link, no 76–79; a report-driven account action on
   themselves, no 72–74; canonizing a fanon name they used, no 26. This restores exactly what drop-self
-  did before D5 — de-identification changes what the row says, never who receives it. `ReportReceived`
+  did before the de-identification ruling — de-identification changes what the row says, never who receives it. `ReportReceived`
   (80) is the exception that proves it: its "actor" is the reporter themselves, a self-caused event
-  D4 restored on purpose.
+  an owner ruling restored on purpose.
 - **Display of the two nulls:** actor-free types compose actor-free text ("Your account has been
   suspended"), and the presenter's `?? "Someone"` fallback survives only for types that genuinely had
   an actor since deleted.
@@ -839,19 +837,18 @@ notifications (drop-self, the guardrail, the two nulls).
 (`.claude/rules/features/notifications.md`, De-identify moderation notifications). So is
 `TagUpdateSuggestion` (26 — a moderator's adoption invitation is a moderation act). The `Report` row
 (and `ReviewedByModeratorUserId` on the verification rows) remains the internal ledger.
-`SpotlightSlotGranted` (90) sits outside D5's stated band and keeps its
-granting-moderator source (unruled — roadmap decision row 19). Until the row is ruled, no surface
+`SpotlightSlotGranted` (90) sits outside the de-identification ruling's stated band and keeps its
+granting-moderator source. No surface
 renders that name: `NotificationPresenter`'s 90 arm is actor-free, so the copy pre-empts neither
-answer. A presenter arm must not settle an
-open attribution question by itself. **`GroupAdminAssigned` (62)** sits in the Groups band but is a
-moderator act. D5 does not reach it by its own terms: D5 rules that the acting moderator's identity is
+answer. A presenter arm must not settle the
+attribution question by itself. **`GroupAdminAssigned` (62)** sits in the Groups band but is a
+moderator act. The de-identification ruling does not reach it by its own terms: it rules that the acting moderator's identity is
 never disclosed "to the sanctioned or reporting user", and scopes itself to 70–82; the promoted member
 is neither, and 62 is outside the band. The build null-sources it anyway — Claude's pick under
-D5's threat model (a named moderator is a retaliation target, and the name buys the recipient nothing
-actionable), not an owner ruling — and routes the question to the owner as **roadmap decision row
-23**, the sibling of row 19. Until it is ruled: `NotifyGroupAdminAssignedAsync(recipientUserId,
-groupId)` takes no moderator parameter and writes a null source; `RelatedEntityId` is the group (D16's
-single most specific anchor), and the presenter arm is actor-free. A moderator who is a member may assign themselves (D13
+the de-identification ruling's threat model (a named moderator is a retaliation target, and the name buys the recipient nothing
+actionable), not an owner ruling — and routes the question to the owner. Until it is ruled: `NotifyGroupAdminAssignedAsync(recipientUserId,
+groupId)` takes no moderator parameter and writes a null source; `RelatedEntityId` is the group (the group fan-out ruling's
+single most specific anchor), and the presenter arm is actor-free. A moderator who is a member may assign themselves (the user-deletion ruling
 lists exactly three guards, and a self-target is not one of them); the call site then skips the
 notification, per the general rule above.
 
@@ -868,7 +865,7 @@ band is enumerated per type:
   dedup.** They have no related entity (the target is the account itself), so two warnings while the
   first is unread must produce two rows. The exemption set lives in `ServerNotificationWriteService`;
   any future dedup unique index must respect it and the null source.
-- **Cross-existing dedup is advisory: a policy, not a constraint** (D23's classification test
+- **Cross-existing dedup is advisory: a policy, not a constraint** (the check-then-act ruling's classification test
   applied). It is a check-then-insert with no unique index behind it, so
   it holds only for sequential callers. Two concurrent creates with the same key can both insert, and
   that is accepted. No reader is wrong when it happens: every row is a real event, the unread count
@@ -897,8 +894,7 @@ outside `StoryLifecycle.IsPublished`'s set, or `IsTakenDown`), using the status 
 table stores exactly two user-settable fields per type — `EmailEnabled` (the email side-channel; see
 "Outbound email pipeline" below) and `Collapsed` (display override for the panel — a per-user override of
 `NotificationType.DefaultCollapsed`). NULL for either field means "use the type's default."
-No in-app mute column exists; that toggle was deliberately dropped from spec §5.18 (recorded in
-`audit/Notifications.md`).
+No in-app mute column exists; that toggle was deliberately dropped from spec §5.18.
 
 **Sparse per field, not per row** (`.claude/rules/features/notifications.md`, UserNotificationSetting
 granularity). The settings page submits both effective values on every toggle, so under a row-level
@@ -1229,7 +1225,7 @@ override row is deleted, so absence means "use default"; a divergent value is on
 Factory Per Method" → "Set-based writes leave the circuit's tracked copies stale"). Row-level here,
 per-column on the notification table: `.claude/rules/features/notifications.md`, UserNotificationSetting
 granularity. Surfaces on `/settings` (`DiscoverySettingsForm.razor`), not
-`ResultsFilterPanel` — see `audit/Discovery.md` §"Note on search-result narrowing" for why.
+`ResultsFilterPanel`.
 
 ### Optional caller-supplied exclusions — `ICoOccurrenceReadService`
 
@@ -1287,8 +1283,7 @@ are one copy, `StoryFilterPredicates.ApplyFilters` (`Server/Stories/`), shared w
 ## Tree Search — Automatic Tab Composition
 
 `ITreeSearchReadService.SearchAsync` composes the tree-search walk (a recursive CTE over the
-`user_story_tree_search_entries` mart) with the discovery filters. Full first-principles resolution:
-`audit/Discovery.md` Feature 59.
+`user_story_tree_search_entries` mart) with the discovery filters.
 
 **Two axes, not one.** Edge types + degrees are *reachability* parameters (intrinsic to the walk —
 they decide whether/how-far a story is connected) and stay on `TreeSearchRequest`. Rating,
@@ -1362,7 +1357,7 @@ there is deliberately no corrective sweeper (§"Check-then-act posture").
 reconciles optimistic state without a re-read. No notification fires on a recommendation like —
 anti-addictive design (§6.11), same as `CommentLike`.
 
-### Attribution (Feature 30) — metadata on the Read-It-Later bit
+### Attribution — metadata on the Read-It-Later bit
 
 What the attribution (`UserStoryRecommendationSource`, keyed on the USI composite PK) means, why it
 stays coupled to the interaction, why the recommendation FK cascades and is never RESTRICT, and why
@@ -1410,7 +1405,7 @@ time covers a deletion between RIL and read); no `RecommendationSuccess` exists 
 only: **Yes** → `RecordSuccessAsync`; **X** → `DismissHelpfulPromptAsync` (a clear of the caller's own
 row: no visibility guard, idempotent). There is no "No thanks" — X is the decline.
 
-**`RecordSuccessAsync` requires and consumes the sources row** (service audit §2.4.1's credit-faucet
+**`RecordSuccessAsync` requires and consumes the sources row** (the credit-faucet
 fix). Beyond the existing visibility guard, it requires the caller's sources row for that rec and the
 rec `Approved ∧ ¬IsTakenDown`, else `KeyNotFoundException` (non-disclosure); the success row and the
 sources-row delete commit in one `SaveChangesAsync`.
@@ -1453,18 +1448,18 @@ and pairings must reference *which* one (stable `StoryCharacterId`).
 Character never routes to `StoryTag`. A pairing is not a catalog tag (no `Tag` row; its name derives
 from its members).
 
-### Table naming — disambiguation from story↔story lineage (Feature 10)
+### Table naming — disambiguation from story↔story lineage
 
 | Concept | Entity | Note |
 |---|---|---|
 | Character-in-story | `StoryCharacter` | Per-story; links to `Tag` (Character type) |
 | Ship/pairing of characters | `StoryCharacterPairing` | Per-story; NOT a catalog tag |
 | Members of a pairing | `StoryCharacterPairingMember` | First-class join |
-| **Story-to-story** link | `StoryLineage` | Feature 10; unrelated; leave untouched |
-| Story lineage type | `StoryLineageType` | Feature 10; unrelated; leave untouched |
+| **Story-to-story** link | `StoryLineage` | unrelated; leave untouched |
+| Story lineage type | `StoryLineageType` | unrelated; leave untouched |
 
 The `Story…Pairing` prefix marks the concept as per-story and eliminates grep collision with the
-Feature-10 `StoryLineage`/`StoryLineageType` entities. Member identifiers of `StoryLineage` still
+`StoryLineage`/`StoryLineageType` entities. Member identifiers of `StoryLineage` still
 carry "Relationship" (`StoryLineage.RelationshipTypeId`, nav `RelationshipType`,
 `StoryLineageType`'s PK) because renaming them means a column-rename migration; deferred as cosmetic.
 
@@ -1525,7 +1520,7 @@ a single lookup, no CTE). Rules:
   intended behavior of a persisted artifact, not a bug.
 - **Ship filter** (`StoryFilterDto` pairing axis) inherits roll-up on its member character ids; ship
   filters are transient viewer intent, **never** persisted in `SavedTagSelection` (tag-axis-only,
-  settled F15 scope).
+  settled scope).
 
 ### Reference-Data Caching — the tag-hierarchy precedent
 
@@ -1620,8 +1615,7 @@ the wall's owner (`.claude/rules/features/comments.md`).
   dedicated `MessagingPermissionException` (403) was not copied: a new exception type would need its
   own `EndpointHelpers` arm and client reconstruction for no behavioral gain.
 - **Reads are not gated by it.** `GetUserProfileCommentsAsync` is `ProfileVisibility`-gated only;
-  the UI hides the wall for `Nobody`. Whether `Nobody` should also withhold existing wall comments at
-  the API is unruled.
+  the UI hides the wall for `Nobody`.
 
 ## Conversation Archiving Is Sticky, Never Auto-Cleared
 
@@ -1719,10 +1713,10 @@ last_notified_timestamp < @stamp`. A recipient who reads between compose and sta
 unstamped and the retry mails, which makes it exactly-once at N=1. At N≥2 two nodes that drain the
 same run in one window can both mail (`horizontal-scaling.md` §6); claim-before-send is not built.
 
-**Why not D18's literal formula.** D18 says to mail "when a message from the other party is newer
+**Why not the owner ruling's literal formula.** The ruling says to mail "when a message from the other party is newer
 than the recipient's `LastReadTimestamp` **and** newer than `LastNotifiedTimestamp`, then stamp".
 Read literally, that mails again on every drain cycle that sees a new message during one unread run,
-which contradicts D18's own stated outcomes ("a 20-message burst … produces one email"; "a standing
+which contradicts the ruling's own stated outcomes ("a 20-message burst … produces one email"; "a standing
 unread state is never re-poked"). The run predicate above produces exactly those outcomes and still
 gates only on watermarks, never on a proxy row's `IsRead`.
 
@@ -1769,7 +1763,7 @@ This is a narrow, named exception to the CQRS-lite split (`Core/Profiles/IUserSe
   service or a source switch.
 - Server impl uses `ReadOnlyApplicationDbContext` (`NoTracking`), never the write DbContext.
 
-**Variant: explicit `userId`, self-scope enforced at the edge — badge curation** (service audit §4).
+**Variant: explicit `userId`, self-scope enforced at the edge — badge curation**.
 The third self-referential shape, beside the no-`userId` `IUserSettingsService` and the
 `includePrivate` predicate above.
 `IBadgeReadService.GetMyBadgesForCurationAsync(int userId)` and
@@ -1828,8 +1822,8 @@ moderator approval does.
 
 **Moderator transitions — only from `PendingApproval`.** Approve → `PostApprovalStatus`, re-validated with
 `IsEntryStatus` (closes the approve-into-`Draft` hole). Reject → `Rejected`. Confining rejection to
-pre-publication is what D1 relies on to keep the two invisibility mechanisms from overlapping, so the
-non-overlap is **enforced, not assumed** (derived from D1's rationale): **a taken-down story's status
+pre-publication is what the approval-queue ruling relies on to keep the two invisibility mechanisms from overlapping, so the
+non-overlap is **enforced, not assumed** (derived from that ruling's rationale): **a taken-down story's status
 is frozen until the takedown is reversed.**
 `TransitionStatusAsync` refuses every author move on an `IsTakenDown` row (without this, an author could
 unpublish a taken-down story over the API, resubmit it, and put it in front of a moderator), approve and
@@ -1862,7 +1856,7 @@ only** — when *this version* became publicly readable (stamped on first chapte
 version still null, and at creation for an alternate added to an already-published chapter). No
 discovery or recency surface reads it. Invariants, enforced by CHECK constraints
 (`layer1-data-model.md` §"CHECK constraints"): published status ⇒ `PublishedDate != null`;
-`IsPublished ⇒ FirstPublishedDate != null`. (D2 wrote
+`IsPublished ⇒ FirstPublishedDate != null`. (The published-date ruling wrote
 `IsPublished == (FirstPublishedDate != null)`, which cannot hold together with "never moved" and the
 legal chapter unpublish.) `OriginalPublishedDate`/`ChapterContent.OriginalPublishDate` are never
 copied into a site-local column.
@@ -1893,7 +1887,7 @@ Three interfaces in `Core/Moderation/`, server impls in `Server/Moderation/`:
 - **`IModerationReadService`** — the moderator queues and the per-user history.
 - **`IModerationWriteService : IModerationReadService`** — the moderator actions.
 
-The split is P1's "inject the narrowest interface" applied at the type level, so a public page never
+The split is "inject the narrowest interface" applied at the type level, so a public page never
 compiles against the hard-delete/ban surface — a compile-time discipline, **not** a runtime control
 (`.claude/rules/layers/services.md` §"Mod-only read gating posture"). One concrete class,
 `ServerModerationWriteService`, implements all three; it is registered once and all three interfaces
@@ -1939,11 +1933,11 @@ increment or decrement at a call site.
 
 - **Primary write first, counter second** (`.claude/rules/layers/services.md` §"Counter
   transactionality wording").
-- **One open report per reporter per target (service §2.4.4(c)).** The partial unique index
+- **One open report per reporter per target.** The partial unique index
   `ix_reports_open_reporter_target` enforces it; the service checks first and also catches the
   index's `23505` on save (the race), answering both with `ModerationValidationException`. Once that
   report is resolved the reporter may file again. Anonymous reports are not deduped: a NULL reporter
-  is distinct in the index. The index is also what makes D7's "notify every sibling reporter"
+  is distinct in the index. The index is also what makes the sibling-report ruling's "notify every sibling reporter"
   exactly-once by construction.
 - **A `Message` target is visible only to a participant of its conversation** (kind (g)):
   `.claude/rules/features/moderation.md`.
@@ -1971,7 +1965,7 @@ the Group arm's founder snapshot (`groups.creator_id`, often NULL), never the me
 - **The per-user history** outlives its targets, so a row whose target no longer materializes is kept
   and labelled `[deleted {type}]` with no link.
 
-### Resolve paths — lock, guard, then transition (service §2.1.2)
+### Resolve paths — lock, guard, then transition
 
 `ResolveNoActionAsync`, `ResolveWithRemovalAsync` and `ApplyAccountActionAsync` each run inside one
 execution-strategy transaction (the Spotlight template: `CreateExecutionStrategy().ExecuteAsync`,
@@ -2000,17 +1994,17 @@ What `ResolveWithRemovalAsync` closes, why, and the consequences accepted:
 Reports carry no FK to their polymorphic target, so a report outlives a target destroyed outside
 moderation — and the queue silently drops rows whose target no longer materializes, leaving them Open,
 invisible and unresolvable. **Close them where the target is destroyed, in that transaction, never by
-a later reconciler** (D13's "clean up at the source where the source is knowable and transactional";
+a later reconciler** (the user-deletion ruling's "clean up at the source where the source is knowable and transactional";
 the counter reconciler recomputes counts, not statuses). The helper is
 `ReportLedger.CloseForDestroyedTargetsAsync(db, type, ids, note)`: one `ExecuteUpdateAsync` setting
 `ResolvedNoAction`, a NULL moderator, `DateResolved = now` and the note.
 **No notification and no counter call** — the counters die with their rows, and both outcome texts
 (81, 82) would claim a moderator review that never happened. `ResolvedNoAction` with a NULL moderator is
-the honest ledger entry: `ResolvedActionTaken` would read as a prior sanction in D8's history (the ban
+the honest ledger entry: `ResolvedActionTaken` would read as a prior sanction in the reported-user ruling's history (the ban
 signal), and the NULL moderator plus the note distinguish it from a moderator's "no".
-- **Not wired (owner-open):** the author self-delete sites (comment, recommendation, blog post, site
-  post, chapter, the D15 story delete) and the TPT child comments a hard delete destroys. Each is a
-  one-line call once the owner rules on author-delete report status.
+- **Not wired:** the author self-delete sites (comment, recommendation, blog post, site
+  post, chapter, the story delete) and the TPT child comments a hard delete destroys. Each is a
+  one-line call.
 
 ### Account actions — target resolution and the report-as-audit-record rule
 
@@ -2034,9 +2028,9 @@ consequences bind all new work:
    **The second row shape — a moderator action on a group.** `AssignGroupAdminAsync` (§"Group
    Membership and Role Model") files the same opened-and-resolved row with a `Group` target, reason
    **Other** (no misconduct reason fits an administrative assignment) with **mandatory notes**. No
-   `ActiveReportCount` call: groups have no counter. **`Group` is a ledger-only `ReportedEntityType`
-   until D47:** it is not in `SubmitReportAsync`'s allow-set and no "report this group" control exists,
-   because nothing defines what a moderator could do with a member-filed Group report (D47(b), pending)
+   `ActiveReportCount` call: groups have no counter. **`Group` is a ledger-only `ReportedEntityType` until what a moderator can do with a Group report is decided:**
+   it is not in `SubmitReportAsync`'s allow-set and no "report this group" control exists,
+   because nothing defines what a moderator could do with a member-filed Group report
    and such rows would be queue zombies. Every Group row is born resolved, so the queue offers no action on it.
 2. **The action's target user is resolved from the report, not assumed to be the report's target:**
    `.claude/rules/features/moderation.md`.
@@ -2046,7 +2040,7 @@ reporter the outcome — spec §5.21 "reporters always learn the outcome"). Insi
 counter step runs after the security-stamp bump: `UserManager` writes every column of the tracked
 user, so a `User`-target decrement made before it would be overwritten with the loaded value.
 
-**The account-status transition table (service §2.1.3).** Enforced in both `ApplyAccountAction*`
+**The account-status transition table.** Enforced in both `ApplyAccountAction*`
 entry points before any mutation. A *live* suspension is `Suspended` with `SuspendedUntilUtc > now`.
 
 | Action | Allowed from | Refused |
@@ -2078,13 +2072,13 @@ entry points before any mutation. A *live* suspension is `Suspended` with `Suspe
 
 ### Exception translation in these files
 
-The 401-instead-of-404/400 class (service §2.12) is fixed **at the throw sites**, not in the shared
+The 401-instead-of-404/400 class is fixed **at the throw sites**, not in the shared
 `EndpointHelpers` table: a client-supplied id that does not exist is `SingleOrDefaultAsync(...) ??
 throw new KeyNotFoundException(...)` (404), and a business rule is the feature's validation exception —
-`ModerationValidationException`, or `ExternalVerificationValidationException` for Feature 53 (400).
+`ModerationValidationException`, or `ExternalVerificationValidationException` (400).
 `InvalidOperationException → 401` stays the auth safety net (`ActiveUserContextExtensions` says "do not
-change it"; `layer5-wasm.md` §"The Error-Translation Contract"); precedent
-`modernization-audit/deferred-work.md` §4 (MA-505/MA-611, the typed `*ValidationException` route).
+change it"; `layer5-wasm.md` §"The Error-Translation Contract"); precedent:
+the typed `*ValidationException` route.
 
 ## Synchronous Inline Badge Awards
 
@@ -2094,8 +2088,7 @@ the primary operation. `AwardAsync` is **idempotent** (no-op if already earned);
 need a separate "has badge" check first.
 
 **No tiers.** A badge is earned at **≥1** and displays its `UserBadge.EarnedCount`. The tier paradigm had no design
-provenance (traced to a single unrequested AI transcript turn, never revisited — see
-`audit/Badges.md` "Tier paradigm — RETIRED site-wide") and a published threshold is definitionally a
+provenance (traced to a single unrequested AI transcript turn, never revisited) and a published threshold is definitionally a
 grind target. Anti-farm protection now lives at the **gate** (the event itself must require another
 person's cooperation — an acknowledgment accepted, a lineage link approved), not at a count.
 
@@ -2147,8 +2140,7 @@ second, separately committed `ExecuteUpdateAsync` *after* the primary write's `S
   contract (§"Records of a decision are not counters").
 
 The reconcilers are `UserStatRecalculator` for `user_stats` and `ContentCounterRecalculator` for the
-content counters. Both run from the daily `UserStatRecalculationWorker` (§"Recalculation worker
-(F58)").
+content counters. Both run from the daily `UserStatRecalculationWorker` (§"Recalculation worker").
 
 ### Counter recompute principle
 
@@ -2213,7 +2205,7 @@ status flip**, in one transaction, **because** no recompute exists to heal a spl
 the counter family where the post-commit contract deliberately does not apply. Full lifecycle
 context: §"Story Lifecycle".
 
-### Recalculation worker (F58) — mirror the wired formula
+### Recalculation worker — mirror the wired formula
 
 A recompute aggregate must reproduce the **exact** semantics the real-time delta path maintains, not
 just "COUNT the obvious rows" — otherwise the worker fights the increment path and "corrects" a
@@ -2232,9 +2224,8 @@ disagreement means the wired path computes a different function than the recompu
 oscillates instead of converging. The fix goes in the write path; a floor-at-zero clamp hides the
 symptom and leaves the oscillation, so it is rejected (`.claude/rules/features/groups.md` §"Does
 creating a group count as joining?"). The test shape is `testing.md` §"Counter convergence".
-- **One permanent disagreement is open and is not fixed by this rule alone: `BlogPostsWritten`.**
-  The wired path counts profile posts only, and the recompute counts every post. Which posts the
-  counter's question covers is an owner question, so neither side changes until it is answered. D21
+- **One permanent disagreement is not fixed by this rule alone: `BlogPostsWritten`.**
+  The wired path counts profile posts only, and the recompute counts every post. The counter-recompute ruling
   ratified the existing `user_stats` aggregates as compliant, so an answer that narrows the recompute
   must say explicitly that it redefines the question.
 
@@ -2288,7 +2279,7 @@ write triggered from the reading page at Ch.1 ≥90% scroll — deliberately byp
 `ReadingProgressBuffer`/`ReadingProgressFlusher`, because that buffer's contract is *loss-tolerant,
 high-frequency, coalescable* signals only ("deliberate actions… take the durable direct-write path,
 never this buffer"). Story completion is just as durable and load-bearing (it drives the Completed
-bookshelf tab, `StoriesRead`/`StoriesInProgress`, and the F26 spoiler-reveal gate), so
+bookshelf tab, `StoriesRead`/`StoriesInProgress`, and the spoiler-reveal gate), so
 `MarkCompletedAsync` is built the same way. **The reading-progress buffer/flusher are never touched
 by this producer.**
 
@@ -2335,22 +2326,22 @@ future writer that assigns `AllowMultiple` on a tracked
 poll fails loudly in EF, which is the intended tripwire.
 
 **Not covered — the other three locked fields.** `AnonymityMode`, `ResultsVisibility` and `DateOpened`
-also freeze at the first vote, but only through the `hasVotes` check-then-act. D23's rider names
+also freeze at the first vote, but only through the `hasVotes` check-then-act. The check-then-act ruling's rider names
 `AllowMultiple` only. Under the classification test `ResultsVisibility` and `DateOpened` read as
 policies (no tally or name is wrong when they move), but an `AnonymityMode` flip that races a first
 vote can publish the name of a voter who voted under `Anonymous`. That is arguably a constraint; the same
-FK would cover it with one more column. Owner-open.
+FK would cover it with one more column.
 
-**Stated-soft limits (D23's conditional, written down so it is not left implied).** D23 said D21
-"owes recompute paths for `IsHiddenGem`, `IsHighlightedByAuthor`, and vouch counts", and that if D21
-declines to fund them the three families are "stated-soft with no corrective". D21 never mentions the
+**Stated-soft limits (the check-then-act ruling's conditional, written down so it is not left implied).** That ruling said the counter-recompute ruling
+"owes recompute paths for `IsHiddenGem`, `IsHighlightedByAuthor`, and vouch counts", and that if it
+declines to fund them the three families are "stated-soft with no corrective". The counter-recompute ruling never mentions the
 limits: its build scope lists seven counters and none of them is a limit. The build read that
 omission as the decline. **That reading is an inference, not an owner ruling**, so the owner can still
 fund a corrective. None of the three has a denormalized value to recompute: each check reads a live
 `COUNT(*)` every time. So they are **stated-soft with no corrective**:
 - Overshoot is bounded by the number of concurrent requests. It persists until the owner removes one.
 - The next action at the limit is correctly rejected, so enforcement heals itself.
-- There is **no corrective sweeper**. The reason is an analogy to D21, not a D21 ruling. D21 rejected
+- There is **no corrective sweeper**. The reason is an analogy to the counter-recompute ruling, not something it ruled. That ruling rejected
   letting the recalc delete zero-count badge rows because that "hands a background worker the power to
   destroy user-visible state". An un-designating sweeper would do the same to a gem, a highlight or a
   vouch.
@@ -2394,10 +2385,9 @@ config: connection strings, provider switches — things only an operator change
   spotlight knobs) — there is no central "all settings" page; a knob without a feature surface has
   no reason to exist.
 
-## Community Spotlight — Slot Allocator Seam + Block Booking (Feature 55)
+## Community Spotlight — Slot Allocator Seam + Block Booking
 
-Which sources govern the spotlight's requirements: `.claude/rules/features/spotlight.md`;
-`audit/Spotlight.md` holds the requirements record.
+Which sources govern the spotlight's requirements: `.claude/rules/features/spotlight.md`.
 
 **Two entities, two concerns** (`Core/Spotlight/`): `SpotlightSlot` is the *entitlement* (who was
 granted the right to spotlight, by which source, redeemed or not); `CommunitySpotlight` is the
@@ -2448,7 +2438,7 @@ class doc. A block that is live at the moment of deletion counts as started; tha
 reading of "has not started" vs "already aired", flagged for the owner. `SpotlightPlacementRelease`
 shares the caller's write context and so runs inside the caller's transaction, under the booking lock
 (`DEFAULTS.md`). Deliberately **not** a member of `ISpotlightWriteService`: that interface is
-WASM-registered, and whether a server-only member may sit on one is unruled. The monthly grant cap
+WASM-registered. The monthly grant cap
 counts `Status != Revoked`, so a returned slot is not a new grant and the cap is unaffected. Only the
 author delete calls it: the moderator hard delete still leaves the slot `Redeemed`, and nobody tells
 the sponsor a slot came back — both unruled.

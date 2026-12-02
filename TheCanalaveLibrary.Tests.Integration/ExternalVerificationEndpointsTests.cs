@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// HTTP-surface tests for the mod-only edge gates on <see cref="ExternalVerificationEndpoints"/>
-/// (Feature 53, WU39) — mirrors <c>ModerationEndpointsTests</c>: moderator routes carry the named
+/// (WU39) — mirrors <c>ModerationEndpointsTests</c>: moderator routes carry the named
 /// <c>AuthorizationPolicies.RequireModerator</c> policy, so an authenticated non-mod caller is
 /// rejected 403 at the edge, and an anonymous caller is rejected 401, before the service (and its
 /// own <c>RequireModerator()</c> defense-in-depth gate) ever runs. No rows are seeded — the edge
@@ -26,7 +26,7 @@ public class ExternalVerificationEndpointsTests(PostgresFixture postgres) : Inte
         HttpResponseMessage response = await client.GetAsync("/api/external-verification/pending-accounts");
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
-            "the RequireModerator policy blocks non-mods at the edge (MA-702 pattern)");
+            "the RequireModerator policy blocks non-mods at the edge");
     }
 
     [Fact]

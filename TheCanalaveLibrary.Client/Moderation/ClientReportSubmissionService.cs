@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Client;
 
 /// <summary>
 /// WASM-side <see cref="IReportSubmissionService"/> — the member-facing half of the Moderation cluster
-/// that <c>ReportDialog</c> injects (owner ruling D9's split, WU-ModerationIntegrity 2026-09-30). HttpClient
+/// that <c>ReportDialog</c> injects (owner ruling's split, WU-ModerationIntegrity 2026-09-30). HttpClient
 /// wrapper over <c>GET api/moderation/report-reasons</c> and <c>POST api/moderation/reports</c>; same DTOs
 /// and contracts as the server class, only the transport differs (the Layer-5 body-swap).
 /// <para>Status mapping via <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>: 400 →

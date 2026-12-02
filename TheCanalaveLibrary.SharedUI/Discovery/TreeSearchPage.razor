@@ -17,7 +17,7 @@
    Resolves the root entity, seeds §8.7 AutoTreeSearch defaults, and runs an initial traversal
    with sensible control defaults (or query-param-seeded ones). Mobile composite deleted
    2026-07-18 (WU-ResponsiveMerge — single responsive tree). Manual tab
-   is a placeholder — Feature 33 / WU40 fills it into this same shell.
+   is a placeholder — WU40 fills it into this same shell.
 
    URL state (spec §5.26): root/anchor lives in the route; degrees/edges/sort live in the query
    string (SupplyParameterFromQuery) and are pushed back via NavigateTo(replace: true) on Apply —
@@ -274,8 +274,8 @@ else
             _rootNotFound = RootStory is null;
         }
 
-        // Missing root → real 404 (render-and-layout.md §"NavigationManager.NotFound()"; MA-404,
-        // bundled with the MA-202/304 sweep). The inline branch remains as fallback markup.
+        // Missing root → real 404 (render-and-layout.md §"NavigationManager.NotFound()").
+        // The inline branch remains as fallback markup.
         if (_rootNotFound) Nav.NotFound();
         if (_rootNotFound || _requiresLogin) return;
 

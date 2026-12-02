@@ -1,6 +1,6 @@
 namespace TheCanalaveLibrary.Core;
 
-// DTOs for Feature 53's WU39 verification workflow (settled 2026-07-24, audit/Moderation.md F53).
+// DTOs for the WU39 verification workflow (settled 2026-07-24).
 // Two tiers: account (UserExternalIdentity) and per-link (StoryExternalLink.VerificationStatus,
 // reused from WU38d).
 

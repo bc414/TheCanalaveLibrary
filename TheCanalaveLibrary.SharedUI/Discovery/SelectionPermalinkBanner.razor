@@ -1,6 +1,6 @@
 @namespace TheCanalaveLibrary.SharedUI
 
-@* Header shown on a saved-selection permalink (/discover/selection/{id}/{*slug}, decision row 13).
+@* Header shown on a saved-selection permalink (/discover/selection/{id}/{*slug}, owner ruling).
    Names the shared artifact the results are filtered by, and offers the adoption path.
 
    Injection-free wrapper: the adopt action's @inject ISavedTagSelectionWriteService lives in
@@ -10,8 +10,7 @@
    AuthorizeView").
 
    Anonymous viewers get a log-in affordance rather than a missing or dead control — a permalink is
-   reachable logged-out by design, so "nothing here for you" is the wrong answer
-   (access-gating-audit B1/B2).
+   reachable logged-out by design, so "nothing here for you" is the wrong answer.
 
    Outer Margin Rule: root has no m-* — parent controls spacing. *@
 

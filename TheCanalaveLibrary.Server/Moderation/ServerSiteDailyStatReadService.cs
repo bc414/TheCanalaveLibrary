@@ -4,12 +4,12 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for the <c>/mod/stats</c> dashboard (Feature 62). Plain LINQ
+/// Server-side read implementation for the <c>/mod/stats</c> dashboard. Plain LINQ
 /// over <see cref="ReadOnlyApplicationDbContext"/> — <c>SiteDailyStat</c> is the one Layer-8 table
 /// with an EF model, so this reads exactly like every other read service (no raw SQL here; only
 /// the aggregator's writes are raw SQL — see layer8-data-marts.md §"site_daily_stats").
 /// <para>Both reads are moderator-only and gate here with the shared
-/// <c>activeUser.RequireModerator()</c> (owner ruling D9's sweep, WU-ModerationIntegrity 2026-09-30):
+/// <c>activeUser.RequireModerator()</c> (an owner ruling's sweep, WU-ModerationIntegrity 2026-09-30):
 /// <c>ModStatsPage</c>'s <c>[Authorize]</c> does not protect the circuit, and the endpoint policy is
 /// only the edge half.</para>
 /// </summary>

@@ -7,8 +7,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for the "Also posted on" links row (Feature 53, WU39 display model, settled
-/// 2026-07-24, audit/Moderation.md F53): a reviewed link (<c>IsReviewed</c>) shows a muted
+/// Render tests for the "Also posted on" links row (WU39 display model, settled
+/// 2026-07-24): a reviewed link (<c>IsReviewed</c>) shows a muted
 /// "reviewed · author's account: &lt;handle&gt;" sub-line linking to the confirmed profile —
 /// deliberately NO checkmark. A non-reviewed link renders as a plain single line with no sub-line
 /// and no label — never-requested/pending/rejected are indistinguishable to the reader by design
@@ -40,12 +40,12 @@ public class StoryExternalLinksRowTests : BunitContext
         // RecommendationSection injects the USI write service for the card Read It Later (WU-InertFeatures).
         Services.AddScoped<IUserStoryInteractionWriteService>(_ => new FakeUserStoryInteractionWriteService());
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
-        // RelatedStoriesSection (Feature 61, nested in the page) injects these; left at
+        // RelatedStoriesSection (nested in the page) injects these; left at
         // their empty defaults so the section renders nothing (BothEmpty).
         Services.AddScoped<ICoOccurrenceReadService>(_ => new FakeCoOccurrenceReadService());
         Services.AddScoped<IUserStoryInteractionReadService>(_ => new FakeRelatedStoriesInteractionReadService());
         Services.AddScoped<IDiscoveryDefaultsReadService>(_ => new FakeDiscoveryDefaultsReadService());
-        // RecommendationSection hosts its own ReportDialog (tracker B17).
+        // RecommendationSection hosts its own ReportDialog.
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
         JSInterop.Mode = JSRuntimeMode.Loose;
     }

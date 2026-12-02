@@ -1,4 +1,4 @@
-// Story view-ping trigger (Feature 45). Fires the .NET callback ONCE per registration on the
+// Story view-ping trigger. Fires the .NET callback ONCE per registration on the
 // first of: 5-second dwell timer, or first scroll — never on raw page load (filters bots and
 // bounces). One instance per page; dispose() cleans up before the next story registers.
 window.viewPing = (function () {

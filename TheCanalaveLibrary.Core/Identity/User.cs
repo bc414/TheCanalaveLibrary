@@ -28,7 +28,7 @@ public class ReaderSettings
     public DefaultSortOrder DefaultSearchSort { get; set; } = DefaultSortOrder.DatePublished;
 
     /// <summary>
-    /// Default sort for the <c>SavedTagSelectionLoadFlyout</c> list (WU43, Feature 15) — stored in the
+    /// Default sort for the <c>SavedTagSelectionLoadFlyout</c> list (WU43) — stored in the
     /// existing warm-settings JSON blob, no migration. Seeds the flyout's initial sort; the user can
     /// still change it per-open without persisting.
     /// </summary>
@@ -84,7 +84,7 @@ public class User : IdentityUser<int>
     public DateTime? SuspendedUntilUtc { get; set; }
     public int ActiveReportCount { get; set; }
 
-    // --- Story-approval trust (owner ruling D1, WU-StoryLifecycle) ---
+    // --- Story-approval trust (owner ruling, WU-StoryLifecycle) ---
     // An author with ApprovedStorySubmissions >= 1 AND CanAutoApprove publishes without entering
     // the moderator queue. Both are RECORDS OF A DECISION, not derived counters: the count records
     // moderator approvals (monotonic — never decremented by deletion, takedown or revoke; no
@@ -93,7 +93,7 @@ public class User : IdentityUser<int>
     public int ApprovedStorySubmissions { get; set; }
     public bool CanAutoApprove { get; set; } = true;
 
-    // --- Site-stats sourcing (WU-SiteDailyStat, Feature 62) ---
+    // --- Site-stats sourcing (WU-SiteDailyStat) ---
     // CreatedUtc sources new_users/total_users; every row is stamped at insert (the column has been in
     // InitialSchema since the 2026-07-18 collapse). LastActiveUtc is stamped for
     // AUTHENTICATED requests only via the Signal Buffering pattern (layer2-services.md) — never a
@@ -107,8 +107,8 @@ public class User : IdentityUser<int>
     public ReaderSettings ReaderSettings { get; set; } = new ReaderSettings();
     public PrivacySettings PrivacySettings { get; set; } = new PrivacySettings();
 
-    // --- New-message email preference (owner ruling D18, WU-PrivateMessageEmail) ---
-    // Messaging-owned (D18); its only deliberate writers are
+    // --- New-message email preference (owner ruling, WU-PrivateMessageEmail) ---
+    // Messaging-owned (owner ruling); its only deliberate writers are
     // IMessagingWriteService.SetMyNewMessageEmailEnabledAsync and the messaging unsubscribe endpoint
     // (/unsubscribe/messages/{token}), both set-based. Identity's full-row UserManager updates also
     // rewrite it with whatever their User instance holds, so a circuit-scoped caller loads that
@@ -116,8 +116,8 @@ public class User : IdentityUser<int>
     // stale"; ServerModerationWriteService.LoadTargetUserAsync). A
     // scalar column, not a field inside the PrivacySettings JSON beside AllowPrivateMessages:
     // UpdatePrivacySettingsAsync replaces that JSON group wholesale from the privacy form, which
-    // would reset this on every privacy save. Default on (a derived default, roadmap decision row 28
-    // (a)); the bool-true shape of layer1-data-model.md §"Column Conventions" — the initializer is
+    // would reset this on every privacy save. Default on (a derived default);
+    // the bool-true shape of layer1-data-model.md §"Column Conventions" — the initializer is
     // the load-bearing half (HasDefaultValue(true).HasSentinel(true) in IdentityConfigurations).
     public bool EmailOnNewMessage { get; set; } = true;
     public AuthorSettings AuthorSettings { get; set; } = new AuthorSettings();
@@ -126,20 +126,20 @@ public class User : IdentityUser<int>
     public bool PrefersAnimatedSprites { get; set; } = true;
     public bool AllowDiscoveryFromHiddenFavorites { get; set; } = false;
 
-    // --- Pinned Story (Feature 33 / WU40) ---
+    // --- Pinned Story (WU40) ---
     // The user's single self-chosen "calling card" story — the bounded (1) user→story connector
     // that lets the Author Spotlight chain self-sustain in Deep Dive tree search, mirroring how
     // AuthoredBy(story→author) does for the Hidden Gem chain. Exactly one by construction (a
     // scalar FK, not a flag on Story — structurally cannot multi-set). Edited via the Author
     // settings sub-form; service enforces the story is the user's own and publicly visible.
-    // ON DELETE SET NULL: a deleted story silently unpins. See audit/Discovery.md Feature 33.
+    // ON DELETE SET NULL: a deleted story silently unpins.
     public int? PinnedStoryId { get; set; }
     public virtual Story? PinnedStory { get; set; }
     
     public int ThemeId { get; set; }
     public Theme Theme { get; set; } = null!;
 
-    // --- External-link verification (Feature 53 / WU39) ---
+    // --- External-link verification (WU39) ---
     // Site-wide public code, lazily generated on first use (see PublicVerificationCode +
     // ServerExternalVerificationWriteService.EnsureMyVerificationCodeAsync). Displayed at the
     // bottom of the user's own public profile; the same code is reused across every external
@@ -191,5 +191,5 @@ public class User : IdentityUser<int>
     public virtual ICollection<UserExternalIdentity> UserExternalIdentityModeratorUsers { get; set; } = new List<UserExternalIdentity>();
     // No Roles navigation: user↔role is Identity's many-to-many via asp_net_user_roles. A direct
     // ICollection<ApplicationRole> nav made EF model a spurious one-to-many, minting a phantom
-    // user_id shadow-FK column + index on asp_net_roles (removed 2026-07-18, MA-102).
+    // user_id shadow-FK column + index on asp_net_roles (removed 2026-07-18).
 }

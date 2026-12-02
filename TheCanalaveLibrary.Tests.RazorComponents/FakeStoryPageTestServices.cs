@@ -34,7 +34,7 @@ internal sealed class FakeChapterReadService : IChapterReadService
         Task.FromResult<IReadOnlyList<ChapterExportDto>>([]);
 }
 
-// ── Story lineage (read, Feature 10/WU42) ─────────────────────────────────────────────────────
+// ── Story lineage (read, WU42) ─────────────────────────────────────────────────────
 
 internal sealed class FakeStoryLineageReadService : IStoryLineageReadService
 {
@@ -66,7 +66,7 @@ internal sealed class FakeStoryArcReadService : IStoryArcReadService
         Task.FromResult<IReadOnlyList<StoryArcDto>>([]);
 }
 
-// ── View counting (write, Feature 45) ─────────────────────────────────────────────────────────
+// ── View counting (write) ─────────────────────────────────────────────────────────
 
 internal sealed class FakeViewCountWriteService : IViewCountWriteService
 {

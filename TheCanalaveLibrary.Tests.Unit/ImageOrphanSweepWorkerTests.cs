@@ -4,11 +4,11 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// <see cref="ImageOrphanSweepWorker"/>'s schedule (owner ruling D14's "log-only first cycle"; WU-BlobCleanup
+/// <see cref="ImageOrphanSweepWorker"/>'s schedule (owner ruling's "log-only first cycle"; WU-BlobCleanup
 /// review fixes, 2026-10-13). The worker loop itself has no automated test (<c>TestAppFactory</c> removes
 /// it, as every worker), so its one decision is a public static seam: what the next wait is after a cycle.
 /// The defect this pins: with the dry run first and the next cycle a full day later, a process restarted
-/// at least daily never deleted anything, and D14's backstop was inert. Tier: Unit (static, no host).
+/// at least daily never deleted anything, and the owner ruling's backstop was inert. Tier: Unit (static, no host).
 /// </summary>
 public class ImageOrphanSweepWorkerTests
 {

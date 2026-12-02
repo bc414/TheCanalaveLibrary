@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="SpotlightBlocks"/> — the pure block-grid math behind Community
-/// Spotlight booking (Feature 55, WU-Spotlight). Tier: Unit (directly constructed, no host/DB).
+/// Spotlight booking (WU-Spotlight). Tier: Unit (directly constructed, no host/DB).
 /// </summary>
 public class SpotlightBlocksTests
 {

@@ -5,7 +5,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Consent endpoints for the mature-content gate (Feature 66, WU-AccessGate; content-safety.md
+/// Consent endpoints for the mature-content gate (WU-AccessGate; content-safety.md
 /// §"The Three-Plane Access Model"). All three are FULL-DOCUMENT flows (plain form POST /
 /// forceLoad GET → redirect) by architectural necessity, not preference: a circuit's viewer
 /// context is frozen after first read (ServerActiveUserContext caches per scope), and the auth
@@ -22,8 +22,8 @@ public static class ContentGateEndpoints
 
         // "View this story" / "View this group" / view-this-post — durable per-item consent.
         // Signed-in → UserContentReveal row (cross-device, revocable in /settings), recorded by
-        // ContentRevealRecorder, which drops an undefined type, spends a Reveal token (owner ruling
-        // D20) and drops a target the viewer may not see exactly like a missing one — the predicate
+        // ContentRevealRecorder, which drops an undefined type, spends a Reveal token (owner ruling)
+        // and drops a target the viewer may not see exactly like a missing one — the predicate
         // the /settings list titles with, so neither the redirect nor the list is an existence
         // oracle. Anonymous → prefs-cookie reveal list (180d sliding, LRU-capped), exempt — it writes
         // only the viewer's own cookie; an undefined type is skipped. Every no-op still redirects.
@@ -58,7 +58,7 @@ public static class ContentGateEndpoints
 
         // "Always show mature content" (and the settings toggle's transport): flips the global
         // Discovery-plane setting. Signed-in → DB write + RefreshSignInAsync so the claim is
-        // reissued IMMEDIATELY (closes MA-605 — no more works-at-next-login); anonymous → the
+        // reissued IMMEDIATELY (no more works-at-next-login); anonymous → the
         // prefs-cookie mature flag.
         group.MapPost("/mature", async (
             HttpContext http,

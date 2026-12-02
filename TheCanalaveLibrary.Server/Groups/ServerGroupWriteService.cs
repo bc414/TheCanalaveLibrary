@@ -30,7 +30,7 @@ public class ServerGroupWriteService(
     private const string GroupNameIndex = "ix_groups_group_name";
 
     /// <summary>The refusal for a name another group already holds (byte-wise, the index's
-    /// comparison; case-insensitive names are D29, pending).</summary>
+    /// comparison).</summary>
     internal static string GroupNameTakenMessage(string name) => $"A group named “{name}” already exists.";
 
     // ── Group CRUD ────────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ public class ServerGroupWriteService(
             throw new InvalidOperationException("Creating a group requires an authenticated user.");
 
         // Group creation makes content every user sees on /groups — the exact "abuse-prone
-        // create" shape security.md's throttle rule covers (MA-508, 2026-07-18).
+        // create" shape security.md's throttle rule covers.
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, creatorId);
 
         List<string> errors = dto.CanSave();
@@ -52,9 +52,9 @@ public class ServerGroupWriteService(
             ? sanitizer.Sanitize(dto.Description)
             : null;
 
-        // A taken name is a refusal, not the unique index's raw 500 (service audit §2.12). `==` is
+        // A taken name is a refusal, not the unique index's raw 500. `==` is
         // Postgres `=`, byte-wise — exactly ix_groups_group_name's comparison (layer2-services.md
-        // §"Group Rating Waterfall" → "Group names are unique"; D29 owns case-insensitivity).
+        // §"Group Rating Waterfall" → "Group names are unique").
         string name = dto.GroupName.Trim();
         if (await writeDb.Groups.AnyAsync(g => g.GroupName == name))
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
@@ -71,7 +71,7 @@ public class ServerGroupWriteService(
         };
         // The creator is the first Admin member, added through the navigation so the group and its
         // admin commit in ONE SaveChanges (one implicit transaction). Two saves left an admin-less
-        // group behind when the second failed (service audit §2.12).
+        // group behind when the second failed.
         GroupMember creatorMembership = new()
         {
             UserId     = creatorId,
@@ -94,10 +94,10 @@ public class ServerGroupWriteService(
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
         }
 
-        // Creating a group counts as joining it (owner ruling D24): the creator's row IS a
+        // Creating a group counts as joining it (owner ruling): the creator's row IS a
         // group_members row, and the recompute (COUNT(*) FROM group_members) counts it. Without this
         // +1, create-then-leave drove GroupsJoined to −1. Post-commit, after the member row saves
-        // (D22; layer2-services.md §"UserStats Updates").
+        // (owner ruling; layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == creatorId)
             .ExecuteUpdateAsync(s => s.SetProperty(us => us.GroupsJoined, us => us.GroupsJoined + 1));
 
@@ -164,7 +164,7 @@ public class ServerGroupWriteService(
                 throw new KeyNotFoundException($"Group {groupId} not found.");
         }
 
-        // Idempotent — no-op if already a member. One declarative upsert (owner ruling D23): the old
+        // Idempotent — no-op if already a member. One declarative upsert (owner ruling): the old
         // AnyAsync-then-Add let two concurrent joins both pass the check, and the loser's insert hit
         // pk_group_members as a raw 500. The column values come from a C#-built entity so its
         // initializers stay the single source of defaults; the columns have no DB default except
@@ -232,11 +232,10 @@ public class ServerGroupWriteService(
         // published at all: a Draft, PendingApproval, Rejected or taken-down story could be filed
         // into a group and its author notified via NotifyNewGroupStoryAsync.
         // Not closed for the story's own author: the guard reads the StoryStatus filter, which exempts
-        // the author, so an author can still file their own unpublished story (whether they may is
-        // owner-open: roadmap decision row 31, tracker F28; WU-DocCorrections found it). The members'
-        // 60s do not name such a story: the notification enricher drops the story title for every
-        // recipient but its author while it is unpublished or taken down (tracker D21,
-        // WU-D21Confidentiality).
+        // the author, so an author can still file their own unpublished story (WU-DocCorrections found
+        // it). The members' 60s do not name such a story: the notification enricher drops the story
+        // title for every recipient but its author while it is unpublished or taken down
+        // (WU-D21Confidentiality).
         await using (ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync())
         {
             if (!await StoryVisibilityGuard.IsStoryPublishedAsync(readDb, ActiveUser, dto.StoryId))
@@ -248,7 +247,7 @@ public class ServerGroupWriteService(
             throw new ContentRatingExceededException(
                 $"Story rating {story.Rating} exceeds this group's maximum content rating {group.MaxContentRating}.");
 
-        // A group's stories are a set (owner ruling D23). This check is the fast path for the common
+        // A group's stories are a set (owner ruling). This check is the fast path for the common
         // re-add; the unique index ix_group_stories_group_id_story_id is the backstop for the concurrent
         // double add that passes it (caught below). Either way an already-added story is a no-op.
         bool alreadyAdded = await writeDb.GroupStories
@@ -284,9 +283,9 @@ public class ServerGroupWriteService(
         }
 
         // Notifications (best-effort post-commit) — only on a real add. Before the early returns above,
-        // any member could re-add an already-added story and re-fire the whole fan-out (service audit
-        // §2.8). An authorless story still notifies members; only the author's own type 25 needs
-        // an author. Both types anchor on the GroupStory row (owner ruling D16).
+        // any member could re-add an already-added story and re-fire the whole fan-out. An authorless
+        // story still notifies members; only the author's own type 25 needs an author. Both types
+        // anchor on the GroupStory row (owner ruling).
         try
         {
             await notifications.NotifyNewGroupStoryAsync(
@@ -352,7 +351,7 @@ public class ServerGroupWriteService(
 
     // ── Folder management ─────────────────────────────────────────────────────────
 
-    // Folder rules (schema audit §2.4, service audit §2.10, WU-SchemaHardening): names are validated
+    // Folder rules (WU-SchemaHardening): names are validated
     // and unique among siblings byte-wise, a parent is in the same group, and a delete moves the
     // sub-folders to the top level. layer2-services.md §"Group Folder Integrity".
 
@@ -375,7 +374,7 @@ public class ServerGroupWriteService(
         string name = dto.Name.Trim();
 
         // The parent must be a folder of this group. A nonexistent id and another group's id get the same
-        // answer (the D3.1 shape in AssignStoryToFolderInternalAsync), so the response never discloses
+        // answer (the shape in AssignStoryToFolderInternalAsync), so the response never discloses
         // that the id exists elsewhere. Before WU-SchemaHardening any id was stored unchecked.
         if (dto.ParentFolderId is int parentId
             && !await writeDb.GroupFolders.AnyAsync(f => f.GroupFolderId == parentId && f.GroupId == dto.GroupId))
@@ -460,7 +459,7 @@ public class ServerGroupWriteService(
         // The sub-folders move to the top level (the self-FK's ON DELETE SET NULL; spec §Group Tables).
         // Top-level names are unique, so a sub-folder named like an existing top-level folder would make
         // the database refuse the whole delete. Refuse it here first, naming each clash, and delete
-        // nothing. Refusing rather than renaming is a default, not an owner ruling (roadmap row 22).
+        // nothing. Refusing rather than renaming is a default, not an owner ruling.
         var children = await writeDb.GroupFolders
             .Where(f => f.ParentFolderId == groupFolderId)
             .OrderBy(f => f.SortOrder).ThenBy(f => f.GroupFolderId)
@@ -473,7 +472,7 @@ public class ServerGroupWriteService(
                 .Where(f => f.GroupId == folder.GroupId && f.ParentFolderId == null && f.GroupFolderId != groupFolderId)
                 .Select(f => new { f.Name, f.SortOrder })
                 .ToListAsync();
-            // Ordinal: the unique index compares byte-wise (case-insensitive names are D29, pending).
+            // Ordinal: the unique index compares byte-wise.
             HashSet<string> topLevelNames = topLevel.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
             List<string> collisions = children
                 .Where(c => topLevelNames.Contains(c.Name))
@@ -594,8 +593,7 @@ public class ServerGroupWriteService(
             .FirstOrDefaultAsync(f => f.GroupFolderId == groupFolderId);
         if (folder is null) throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
 
-        // D3.1 (modernization-audit/deferred-work.md §7 "Missing cross-entity ownership
-        // validation"): a folder id from a DIFFERENT group must be rejected exactly like a
+        // A folder id from a DIFFERENT group must be rejected exactly like a
         // nonexistent one — same exception, same message shape — so the response never discloses
         // whether the id exists in another group. Without this, an admin of Group A could file
         // Group A's story into Group B's folder just by knowing/guessing its id (2026-07-24).

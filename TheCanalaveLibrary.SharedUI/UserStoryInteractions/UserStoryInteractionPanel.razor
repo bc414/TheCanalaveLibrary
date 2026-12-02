@@ -11,9 +11,9 @@
    does NOT inject the read service (N+1 rule). Null State is treated as all-false.
    IsOwnStory true renders an Edit link instead of buttons per spec §5.30.5.
    Button order = UserStoryInteractionTypeEnum declaration order (Favorite → PrivateFavorite → Follow →
-   Complete → ReadLater → Ignore) per the locked audit table (2026-06-22).
+   Complete → ReadLater → Ignore).
    A refused flush (the story was hidden after the page loaded — raises stay guarded, owner ruling
-   D6 — or a throttle / expired session) rolls the buttons back to the last server-accepted state and
+   — or a throttle / expired session) rolls the buttons back to the last server-accepted state and
    shows the refusal inline; it never escapes the handler (it would replace the whole page with the
    error boundary — WU-AccessGateSweep2 browser pass, layer3-logic.md §"Optimistic Updates").
    After a flush the server accepted it raises OnStateSaved with the state it sent, so a host that
@@ -76,7 +76,7 @@
     {
         // Adopt the parent's State on first render, and again whenever the parent passes a CHANGED
         // value while this panel has no pending local toggle. The second half is what keeps a
-        // sibling's write from being clobbered (WU-InertFeatures, owner ruling D3): a recommendation
+        // sibling's write from being clobbered (WU-InertFeatures, owner ruling): a recommendation
         // card's Read It Later saves the story outside this panel, and the host re-reads the state and
         // passes it down; without adopting it, this panel's next six-bit flush would write
         // IsReadItLater = false over the card's save (and delete its attribution). An unchanged value
@@ -169,7 +169,7 @@
         }
         catch (Exception ex)
         {
-            // A refusal — the story was hidden after this page loaded (a raise stays guarded, D6),
+            // A refusal — the story was hidden after this page loaded (a raise stays guarded, owner ruling),
             // a throttle, an expired session — must not escape: it would trip the page error
             // boundary. Roll the buttons back to what the server last accepted, unless a newer
             // toggle has started (its own flush decides), and say why inline.
@@ -224,8 +224,8 @@
         _debounce?.Dispose();
 
         // Flush-on-dispose: a toggle inside the debounce window is durable user intent (axiom 7 —
-        // "durable-direct for intent"); toggle-then-navigate-away must not silently drop the write
-        // (MA-401). The write is an absolute-state set, so racing an in-flight flush is idempotent.
+        // "durable-direct for intent"); toggle-then-navigate-away must not silently drop the write.
+        // The write is an absolute-state set, so racing an in-flight flush is idempotent.
         if (_flushPending)
         {
             _flushPending = false;

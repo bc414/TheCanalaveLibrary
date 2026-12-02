@@ -73,7 +73,7 @@ These have documented rationale and rejected alternatives. **Do not propose alte
 
 ## Code Organization
 
-**Vertical (folder-per-feature) is the hard rule.** Group by feature per `folder_clusters.md`, never by technical layer. One flat namespace per project: `TheCanalaveLibrary.Core`, `.Server`, `.Client`, `.SharedUI` — a file that moves folders never changes its namespace. A cross-cutting cluster is legitimate when its *feature is a shared concern* that no single consuming feature owns.
+**Vertical (folder-per-feature) is the hard rule.** Group by feature, never by technical layer. One flat namespace per project: `TheCanalaveLibrary.Core`, `.Server`, `.Client`, `.SharedUI` — a file that moves folders never changes its namespace. A cross-cutting cluster is legitimate when its *feature is a shared concern* that no single consuming feature owns.
 
 Cross-cutting clusters and their scope:
 - **`Lookups/`** — seeded reference data (themes, report reasons, etc.) every cluster queries by FK; no single owning feature.
@@ -106,7 +106,7 @@ Cross-cutting clusters and their scope:
 - **`Seo/`** — `IPublicUrlProvider` (Core: absolute-URL resolution) + `<SocialMetaTags>` (SharedUI:
   the shared `<HeadContent>` block for Open Graph/Twitter/description tags). Consumed by every
   shareable content page; no single feature owns it. See `render-and-layout.md`
-  §"Social Meta Tags (Open Graph)" and `audit/Seo.md`.
+  §"Social Meta Tags (Open Graph)".
 - **`SiteSettings/`** — `ISiteSettingsReadService`/`ISiteSettingsWriteService`: DB-backed,
   mod-editable runtime tuning values. No owning feature — any feature with a "mods tune this without
   a deploy" knob consumes it. Distinct from `Profiles/` user settings and from `appsettings` deploy config. See

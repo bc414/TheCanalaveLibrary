@@ -6,7 +6,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Zero-count counter-backed badges are hidden at display (owner ruling D21, WU-CounterSymmetry): a
+/// Zero-count counter-backed badges are hidden at display (owner ruling, WU-CounterSymmetry): a
 /// <c>UserBadge</c> whose <c>EarnedCount</c> recomputed to 0 stays in the table — the recalc never
 /// deletes it — but every display projection drops it when its key is counter-backed
 /// (<see cref="SiteBadges.CounterBackedKeys"/>). A manual grant carries <c>EarnedCount = 0</c> by

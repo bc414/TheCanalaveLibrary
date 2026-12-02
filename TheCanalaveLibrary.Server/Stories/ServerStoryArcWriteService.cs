@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation for Story Arcs (Feature 8, WU45). Author-gated CRUD with the
+/// Server-side write implementation for Story Arcs (WU45). Author-gated CRUD with the
 /// WU45 range rules enforced here (deliberately business logic, not DB constraints): Start ≥ 1,
 /// Start ≤ End, no overlap with any other arc of the same story, unique title per story. An arc
 /// range MAY extend past the story's current last chapter (authors plan future volumes); the

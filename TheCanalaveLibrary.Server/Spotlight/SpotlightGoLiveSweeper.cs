@@ -4,11 +4,11 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The go-live sweep body (Feature 55, WU-Spotlight): placements whose window has opened
+/// The go-live sweep body (WU-Spotlight): placements whose window has opened
 /// (<c>StartDate &lt;= now &lt; EndDate</c>) and which haven't been announced
 /// (<c>GoLiveNotifiedUtc IS NULL</c>) get their <c>StorySpotlighted</c> /
 /// <c>RecommendationSpotlighted</c> notifications, then the idempotency stamp. Notifications
-/// fire at go-live, never at booking (settled 2026-07-11 — <c>audit/Spotlight.md</c>).
+/// fire at go-live, never at booking (settled 2026-07-11, owner ruling).
 ///
 /// <para>Separate from <see cref="SpotlightGoLiveWorker"/> so integration tests drive the sweep
 /// deterministically (the <c>SiteDailyStatAggregator</c> pattern; <c>TestAppFactory</c> removes
@@ -46,7 +46,7 @@ public sealed class SpotlightGoLiveSweeper(
             {
                 // Sponsor is the notification source (drop-self: a sponsor who attached their own
                 // recommendation isn't notified about it). A deleted sponsor (SET NULL) passes
-                // through as a null source — D4's "actor since deleted" — so both notifications still
+                // through as a null source — an owner ruling's "actor since deleted" — so both notifications still
                 // deliver. It used to be a stand-in 0, which the source FK refused: the placement was
                 // never stamped, re-failed every sweep for its whole window, and nobody was told.
                 int? sourceUserId = placement.SponsoringUserId;

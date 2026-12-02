@@ -9,7 +9,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render and interaction tests for <see cref="BadgeSettingsForm"/> (Feature 50, WU36).
+/// Render and interaction tests for <see cref="BadgeSettingsForm"/> (WU36).
 /// Covers: empty-state message; visible/hidden badge sections; Hide/Show toggle; move-up
 /// reordering; Save callback emits ordered visible keys; Busy disables save button.
 /// BadgeSettingsForm has no @inject (parameter-driven leaf) — no DI setup needed.
@@ -47,7 +47,7 @@ public class BadgeSettingsFormTests : BunitContext
     [Fact]
     public void VisibleAndHiddenBadges_EachGetTheirPartitionsAffordance()
     {
-        // One render with a badge in each partition (merged from three single-badge tests, H7).
+        // One render with a badge in each partition (merged from three single-badge tests).
         IRenderedComponent<BadgeSettingsForm> cut = Render<BadgeSettingsForm>(p =>
             p.Add(f => f.EarnedBadges,
             [

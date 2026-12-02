@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The notification cleanup sweep body (Feature 57): read notifications older than
+/// The notification cleanup sweep body: read notifications older than
 /// <see cref="RetentionPeriod"/> are deleted set-based. Unread notifications are kept
 /// indefinitely — the user hasn't seen them yet, and the unread count must stay truthful.
 ///
@@ -18,7 +18,7 @@ public sealed class NotificationCleanupSweeper(
     ApplicationDbContext writeDb,
     ILogger<NotificationCleanupSweeper> logger)
 {
-    /// <summary>How long read notifications are kept (grid_axes.md #57). Public so
+    /// <summary>How long read notifications are kept. Public so
     /// integration tests age rows relative to the real constant.</summary>
     public static readonly TimeSpan RetentionPeriod = TimeSpan.FromDays(60);
 

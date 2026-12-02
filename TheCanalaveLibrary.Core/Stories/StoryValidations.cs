@@ -44,7 +44,7 @@ public static class StoryValidations
             errorReasons.Add("Your story cannot have more than 2 Primary Genre tags");
         }
 
-        //3. Enum binding (D1 defect (d)): an out-of-range short binds silently into either enum.
+        //3. Enum binding: an out-of-range short binds silently into either enum.
         // Any DEFINED PostApprovalStatus is accepted here — entry-set membership is checked only at
         // submit and at moderator approve, so a legacy published story whose value is e.g. OnHiatus
         // still saves (layer2-services.md §"Story Lifecycle").
@@ -63,7 +63,7 @@ public static class StoryValidations
     public static (bool, List<string>) CanSubmitForApproval(this IEditableStoryProperties story)
     {
         // Entry-set membership (InProgress / Completed / OpenBeta) — the same predicate the server's
-        // transition table and moderator approve use (StoryLifecycle; WU-StoryLifecycle, D1).
+        // transition table and moderator approve use (StoryLifecycle; WU-StoryLifecycle, owner ruling).
         if (StoryLifecycle.IsEntryStatus(story.PostApprovalStatus))
             return (true, []);
 

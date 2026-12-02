@@ -4,11 +4,10 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation for Series (Feature 9, WU41). Inherits the read path via
+/// Server-side write implementation for Series (WU41). Inherits the read path via
 /// primary-constructor chaining, mirroring <see cref="ServerGroupWriteService"/>. A series holds only
 /// the owner's own stories — every membership mutation checks
-/// <c>Story.AuthorId == Series.AuthorId == ActiveUser.UserId</c> (WU41 settled decision; see
-/// <c>audit/Stories.md</c> Feature 9). Sanitizes <see cref="Series.Description"/> once on save.
+/// <c>Story.AuthorId == Series.AuthorId == ActiveUser.UserId</c> (WU41 settled decision, owner ruling). Sanitizes <see cref="Series.Description"/> once on save.
 /// </summary>
 public class ServerSeriesWriteService(
     ApplicationDbContext writeDb,

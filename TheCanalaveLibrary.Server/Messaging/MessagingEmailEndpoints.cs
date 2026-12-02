@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The unsubscribe surface for private-message email (owner ruling D18, WU-PrivateMessageEmail
+/// The unsubscribe surface for private-message email (owner ruling, WU-PrivateMessageEmail
 /// 2026-10-13). Two routes over one <see cref="MessagingUnsubscribeTokenService"/> token, the same
 /// shape as the notification routes (<see cref="NotificationEmailEndpoints"/>) because both follow one
 /// convention (<c>security.md</c> §"One-click unsubscribe tokens"), not because they share code:

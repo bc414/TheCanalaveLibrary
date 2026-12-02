@@ -19,11 +19,11 @@ public partial class Story : IModeratableContent
     public Rating Rating { get; set; }
     public StoryStatusEnum StoryStatusId { get; set; }
     public int WordCount { get; set; }
-    // ViewCount deliberately absent (R2): a high-frequency mutable counter on the hot read row is a
+    // ViewCount deliberately absent: a high-frequency mutable counter on the hot read row is a
     // write-amplification trap. Views accumulate in daily_story_stats (per-story/day, raw-SQL table,
     // no EF model); lifetime total = SUM — see IStoryReadService.GetStoryTotalViewsAsync.
     /// <summary>
-    /// When the story first went live on this site — NULL = never published (owner ruling D2).
+    /// When the story first went live on this site — NULL = never published (owner ruling).
     /// Stamped on the first transition into the published set and never re-stamped: a story
     /// unpublished and republished keeps its original date. Never copied from
     /// <see cref="OriginalPublishedDate"/> (imports never backdate). Invariant, kept by code:
@@ -78,7 +78,7 @@ public partial class Story : IModeratableContent
     public virtual ICollection<StoryArc> StoryArcs { get; set; } = new List<StoryArc>();
     public virtual ICollection<StoryCharacterPairing> StoryCharacterPairings { get; set; } = new List<StoryCharacterPairing>();
     public virtual ICollection<StoryCharacter> StoryCharacters { get; set; } = new List<StoryCharacter>();
-    // "Also posted on" links (Feature 53 reframe, WU38d) — many per story, remodeled from the
+    // "Also posted on" links (WU38d) — many per story, remodeled from the
     // old 1-to-1 StoryImport.
     public virtual ICollection<StoryExternalLink> ExternalLinks { get; set; } = new List<StoryExternalLink>();
     public virtual ICollection<StoryLineage> StoryLineageSourceStories { get; set; } = new List<StoryLineage>();

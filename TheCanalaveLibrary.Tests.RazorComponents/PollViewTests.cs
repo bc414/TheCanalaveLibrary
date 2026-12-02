@@ -7,14 +7,14 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// <see cref="PollView"/>'s handling of a vote result (WU-AccessGateSweep2 review fixes). Under owner
-/// ruling D6 a pure vote withdrawal on a poll whose post was hidden after the page loaded still
+/// <see cref="PollView"/>'s handling of a vote result (WU-AccessGateSweep2 review fixes). Under an owner
+/// ruling, a pure vote withdrawal on a poll whose post was hidden after the page loaded still
 /// lands, and <see cref="IPollWriteService.VoteAsync"/> returns <c>null</c> rather than the hidden
 /// poll's content. The component must hand that null to its parent — which drops the poll, exactly
 /// as after a delete — instead of dereferencing it. L3 <c>@code</c> EventCallback logic, so this tier
 /// (<c>testing.md</c>). The service behavior itself is Integration
 /// (<c>ParentVisibilityContractTests</c>). Also the voter list's rendering: live voters link to their
-/// profile, and an anonymized vote (owner ruling D13 — the voter deleted their account) reads
+/// profile, and an anonymized vote (owner ruling — the voter deleted their account) reads
 /// "[deleted user]" as plain text.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
@@ -103,7 +103,7 @@ public class PollViewTests : BunitContext
     [Fact]
     public void AnonymizedVoter_RendersDeletedUser_AsPlainText_AndKeepsTheCount()
     {
-        // Owner ruling D13 (WU-UserDeletion): a deleted account's vote survives with a null UserId. The
+        // Owner ruling (WU-UserDeletion): a deleted account's vote survives with a null UserId. The
         // voter list renders it as "[deleted user]" rather than omitting it, so the list's length keeps
         // matching the option's count — and it is never a link (there is no profile to go to).
         PollDto poll = VotedPoll(70) with

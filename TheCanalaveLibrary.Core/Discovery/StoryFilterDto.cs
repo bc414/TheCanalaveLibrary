@@ -65,8 +65,7 @@ public sealed record StoryFilterDto
     /// <summary>
     /// Results per page. Seeded by the page dispatcher from the viewer's
     /// <c>ReaderSettingsDto.DefaultPaginationSize</c> (signed-in viewers; anonymous viewers keep 20);
-    /// <c>ResultsFilterPanel</c> echoes it on Apply. Server-side bounds are worksheet D20's bounds
-    /// half (pending).
+    /// <c>ResultsFilterPanel</c> echoes it on Apply.
     /// </summary>
     public int PageSize { get; init; } = 20;
 

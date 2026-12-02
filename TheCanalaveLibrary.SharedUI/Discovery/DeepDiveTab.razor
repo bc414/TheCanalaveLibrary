@@ -3,7 +3,7 @@
 @inject IUserStoryInteractionReadService InteractionReadService
 @inject ManualTreeStore TreeStore
 
-@* Deep Dive — Manual Tree Search's bounded chain-of-trust paradigm (Feature 33 / WU40).
+@* Deep Dive — Manual Tree Search's bounded chain-of-trust paradigm (WU40).
    Momentum where Explore is deliberateness: CLICKING A NODE IS THE ONLY GESTURE — it selects the
    node (info display) AND auto-adds its whitelisted bounded connections (each ≤5 or 1, so
    bulk-add is always safe). No separate "add" step, no "Explore more" button, no blocking modal.
@@ -70,7 +70,7 @@
                     }
                     @if (_openRec is { } rec)
                     {
-                        @* Read It Later / Read now (owner ruling D3); the save refreshes the story's state
+                        @* Read It Later / Read now (owner ruling); the save refreshes the story's state
                            so the panel above can't flush it back. Keyed like the StoryCard above. *@
                         <ReadItLaterRecommendationCard @key="rec.RecommendationId"
                                                        Rec="rec"
@@ -326,7 +326,7 @@
     private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) =>
         _states = new Dictionary<int, UserStoryInteractionStateDto>(_states) { [saved.StoryId] = saved };
 
-    // After the panel's recommendation card saves its story for later (owner ruling D3): refresh that
+    // After the panel's recommendation card saves its story for later (owner ruling): refresh that
     // story's state entry so the StoryCard panel adopts the saved bit rather than flushing it back to
     // false (the panel-clobber closure, WU-InertFeatures). The recommended story may not be the open
     // story (a user node's rec), in which case the entry is simply added.

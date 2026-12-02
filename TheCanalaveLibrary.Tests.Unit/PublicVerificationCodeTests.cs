@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
-/// <summary>Unit tests for <see cref="PublicVerificationCode"/> (Feature 53, WU39) — pure format transform, no DbContext.</summary>
+/// <summary>Unit tests for <see cref="PublicVerificationCode"/> (WU39) — pure format transform, no DbContext.</summary>
 public class PublicVerificationCodeTests
 {
     [Fact]

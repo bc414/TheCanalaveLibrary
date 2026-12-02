@@ -8,8 +8,8 @@
 /*
  * Design tokens — role-based manifest (Phase A of the design-solidification plan, 2026-07-10).
  * Every token belongs to one of the seven element roles (Canvas / Wayfinding / Container /
- * Content Surface / Control / Indicator / Overlay) — see layer4-style.md §"Element Roles" and
- * .claude/design/surface-registry.md. Values below are the Phase A gate candidates; tuned live
+ * Content Surface / Control / Indicator / Overlay) — see layer4-style.md §"Element Roles".
+ * Values below are the Phase A gate candidates; tuned live
  * against /dev/design-gallery before locking.
  * Fonts are site chrome only; RichTextView/EditorView content uses the reader's own settings
  * (layer4-style.md "Reader Settings as CSS").
@@ -124,12 +124,12 @@
    and animate- utilities (93 files use them) for a user with the OS-level setting. Deliberately
    incomplete, and documented as such rather than silently narrow: this covers CSS transitions and
    animations only. It does NOT cover animated sprite .webp images (SpriteIdentifier resolution,
-   layer4-style.md/folder_clusters.md "Sprites") — animated images ignore CSS animation properties
+   layer4-style.md) — animated images ignore CSS animation properties
    entirely, so an anonymous visitor with OS-level reduce-motion still gets animated sprites; that
    axis is owned by the PrefersAnimated profile setting (defaults true), which this rule cannot
    reach. Seeding PrefersAnimated from this media query would need a matchMedia service, which
    render-and-layout.md bans absolutely (no IDeviceDetectionService-style client-hint plumbing).
-   Accepted gap — logged in hidden-deferrals-tracker.md, not silently narrowed. */
+   Accepted gap — not silently narrowed. */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -150,8 +150,7 @@ body {
 }
 
 /* Hand-written CSS migrated from the old wwwroot/app.css. Bootstrap-variable-dependent rules
-   (--bs-secondary-color, .form-floating, .form-check-input) were dropped — see forward_plan.md
-   Phase C. */
+   (--bs-secondary-color, .form-floating, .form-check-input) were dropped. */
 h1:focus {
     outline: none;
 }

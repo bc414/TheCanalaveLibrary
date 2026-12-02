@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="ClientExternalVerificationReadService"/> /
-/// <see cref="ClientExternalVerificationWriteService"/> (Feature 53, WU39) — constructed directly
+/// <see cref="ClientExternalVerificationWriteService"/> (WU39) — constructed directly
 /// over a canned <see cref="HttpMessageHandler"/>, no host. Mirrors <c>ClientGroupServiceTests</c>:
 /// pins the Layer-5 boundary — request URL/verb shapes and the status-code → contract-exception
 /// mapping. Tier: Unit.

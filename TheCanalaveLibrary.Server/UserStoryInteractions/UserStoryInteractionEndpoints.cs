@@ -10,8 +10,8 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="IUserStoryInteractionReadService.GetFavoriteStoryIdsAsync"/> takes an explicit
 /// <c>userId</c> and feeds the PUBLIC profile Favorites tab (an <c>[AllowAnonymous]</c> page), so
 /// its endpoint is <c>AllowAnonymous</c> (WU-AccessGate Phase 1 — the group-level gate made the
-/// tab 401-crash on the anonymous WASM pass, the recurring MA-302 split-brain class). Privacy is
-/// enforced in the service: hidden favorites are owner-only (MA-602 server-derived
+/// tab 401-crash on the anonymous WASM pass, the recurring split-brain class). Privacy is
+/// enforced in the service: hidden favorites are owner-only (server-derived
 /// <c>includePrivate</c>), and the owner's <c>ProfileVisibility</c> gates the whole read.
 /// <para>
 /// Thin pass-throughs: no business logic here. <see cref="EndpointHelpers.ExecuteAsync"/>
@@ -58,8 +58,8 @@ public static class UserStoryInteractionEndpoints
                 Results.Ok(await interactions.GetBookshelfStoryIdsAsync(tab))));
 
         // includePrivate is derived server-side (owner-only hidden favorites) — never accepted from
-        // the client, same pattern as UserProfileEndpoints' includePrivate derivation (MA-602;
-        // endpoint-authz sweep 2026-07-18). AllowAnonymous overrides the group gate: this read
+        // the client, same pattern as UserProfileEndpoints' includePrivate derivation
+        // (endpoint-authz sweep 2026-07-18). AllowAnonymous overrides the group gate: this read
         // feeds the public profile Favorites tab (see type doc comment).
         group.MapGet("/favorites/{userId:int}",
                 async (IUserStoryInteractionReadService interactions, IActiveUserContext activeUser, int userId) =>
@@ -79,7 +79,7 @@ public static class UserStoryInteractionEndpoints
                 return Results.NoContent();
             }));
 
-        // ?recommendationId= is the direct-link attribution the reader arrived with (owner ruling D3) —
+        // ?recommendationId= is the direct-link attribution the reader arrived with (owner ruling) —
         // optional, untrusted, silently ignored by the service when it can't be attributed.
         group.MapPost("/{storyId:int}/started",
             (IUserStoryInteractionWriteService interactions, int storyId, int? recommendationId) =>
@@ -89,7 +89,7 @@ public static class UserStoryInteractionEndpoints
                     return Results.NoContent();
                 }));
 
-        // The recommendation card's Read It Later button (D3's durable entry point): one targeted
+        // The recommendation card's Read It Later button (the owner ruling's durable entry point): one targeted
         // single-bit write plus the attribution, never the six-bit panel set.
         group.MapPost("/read-it-later/from-recommendation/{recommendationId:int}",
             (IUserStoryInteractionWriteService interactions, int recommendationId) =>
@@ -99,7 +99,7 @@ public static class UserStoryInteractionEndpoints
                     return Results.NoContent();
                 }));
 
-        // Mirrors /started (A3, 2026-07-24) — MarkCompletedAsync is likewise a direct DbContext
+        // Mirrors /started (2026-07-24) — MarkCompletedAsync is likewise a direct DbContext
         // write, not a buffered signal, so 204 No Content like an ordinary write.
         group.MapPost("/{storyId:int}/completed",
             (IUserStoryInteractionWriteService interactions, int storyId) =>

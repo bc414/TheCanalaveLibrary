@@ -3,8 +3,8 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// One item in the flat render-item list produced by <see cref="ChapterListSegmenter"/> (WU45).
 /// The chapter list is ONE flat sequence — arc headers and collapse expanders are siblings of
-/// chapter rows, not containers around them (validated against Fimfiction's own flat DOM; see
-/// audit/Chapters.md "WU45 settled design"). The component walks this list in order and applies
+/// chapter rows, not containers around them (validated against Fimfiction's own flat DOM;
+/// owner ruling). The component walks this list in order and applies
 /// its ephemeral view-state (collapsed arcs, revealed runs) at render time.
 /// </summary>
 public abstract record ChapterListItem;

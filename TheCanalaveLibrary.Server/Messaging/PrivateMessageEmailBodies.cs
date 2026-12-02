@@ -3,7 +3,7 @@ using System.Net;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Subject/body composition for private-message email (owner ruling D18: Messaging owns the body;
+/// Subject/body composition for private-message email (owner ruling: Messaging owns the body;
 /// WU-PrivateMessageEmail 2026-10-13). Pure functions — no send logic, no DI — so the exact rendered
 /// shape is unit-testable without a live SMTP connection, exactly as <see cref="NotificationEmailBodies"/>
 /// is for notification mail.
@@ -12,8 +12,7 @@ namespace TheCanalaveLibrary.Server;
 /// message or the conversation subject (which allows 2048 characters), so neither can reach a mail.
 /// Otherwise anyone able to start a conversation could have the site deliver arbitrary text to any
 /// confirmed address — a spam relay — and a message's privacy would rest on the recipient's mail
-/// provider. A derived choice awaiting the owner's confirmation (<c>roadmap.md</c> decision row 28
-/// (b)).</para>
+/// provider. A derived choice.</para>
 ///
 /// <para><b>Deliberate design-system exception.</b> These bodies are table-based HTML with inline
 /// styles and literal hex colours — the opposite of <c>layer4-style.md</c>'s element-role rules.

@@ -7,8 +7,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="IGroupWriteService"/> (WU32) — Groups feature cluster
-/// (Features 38/39/40). Covers: group CRUD, join/leave idempotency, creator-as-admin,
+/// Integration tests for <see cref="IGroupWriteService"/> (WU32) — Groups feature cluster.
+/// Covers: group CRUD, join/leave idempotency, creator-as-admin,
 /// content-rating waterfall rejection (tiers 2 and 3), admin-only folder ops, group comments,
 /// GroupAudience visibility filter, group blog posts, notification fan-out.
 ///
@@ -234,9 +234,9 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
-    // GroupsJoined — owner rulings D24 (creating counts as joining) and D23 (join upsert).
+    // GroupsJoined — owner rulings (creating counts as joining; the join upsert).
     // Each test seeds UserStat rows for both users (SeedUserAsync never creates one, and the
-    // post-commit ExecuteUpdateAsync silently no-ops without it) and ends with D24's convergence
+    // post-commit ExecuteUpdateAsync silently no-ops without it) and ends with the owner ruling's convergence
     // assertion: a recompute pass corrects nothing (testing.md §"Counter convergence").
     // ─────────────────────────────────────────────────────────────────────────────
 
@@ -247,7 +247,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         SetActiveUser(_userId);
         await CreateGroupAsync(new CreateGroupDto { GroupName = "Counted" });
 
-        (await GroupsJoinedAsync(_userId)).Should().Be(1, "the creator's member row is a membership (D24)");
+        (await GroupsJoinedAsync(_userId)).Should().Be(1, "the creator's member row is a membership");
         await AssertRecomputeAgreesAsync();
     }
 
@@ -259,7 +259,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Left" });
         await LeaveGroupAsync(groupId);
 
-        (await GroupsJoinedAsync(_userId)).Should().Be(0, "create +1, leave −1 — before D24 this was −1");
+        (await GroupsJoinedAsync(_userId)).Should().Be(0, "create +1, leave −1 — before the owner ruling this was −1");
         await AssertRecomputeAgreesAsync();
     }
 
@@ -330,7 +330,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         return await db.UserStats.Where(us => us.UserId == userId).Select(us => us.GroupsJoined).SingleAsync();
     }
 
-    /// <summary>D24's convergence assertion: the wired GroupsJoined and the recompute agree, so a
+    /// <summary>The owner ruling's convergence assertion: the wired GroupsJoined and the recompute agree, so a
     /// pass corrects nothing (and inserts no row — both users were seeded).</summary>
     private async Task AssertRecomputeAgreesAsync()
     {
@@ -457,7 +457,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
 
     // ─────────────────────────────────────────────────────────────────────────────
     // Story↔folder assignment (WU-GroupsL5b, 2026-07-24) — previously zero coverage; folds in
-    // the D3.1 cross-group-ownership fix.
+    // the cross-group-ownership fix.
     // ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -504,7 +504,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [Fact]
     public async Task AssignStoryToFolder_CrossGroupFolder_ThrowsKeyNotFound()
     {
-        // D3.1 (modernization-audit/deferred-work.md §7): AssignStoryToFolderInternalAsync must
+        // AssignStoryToFolderInternalAsync must
         // reject a folder id that belongs to a DIFFERENT group — same exception as a genuinely
         // nonexistent folder, so the response never discloses that the id exists elsewhere.
         SetActiveUser(_userId);
@@ -625,7 +625,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         (BlogPostListingDto[] items, int total) = await GetGroupBlogPostsAsync(groupId, page: 1, pageSize: 10);
         total.Should().Be(1);
         items.Should().ContainSingle(p => p.BlogPostId == blogPostId && p.Title == "Group Post");
-        // The group page hides Report on the viewer's own post by this (tracker B17).
+        // The group page hides Report on the viewer's own post by this.
         items.Single().AuthorId.Should().Be(_userId, "listing rows carry their author");
     }
 
@@ -705,7 +705,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
             "story author should receive YourStoryAddedToGroup when someone else adds their story");
     }
 
-    // ── D16: both group-story types anchor on the GroupStory row (WU-InertFeatures) ──
+    // ── Owner ruling: both group-story types anchor on the GroupStory row (WU-InertFeatures) ──
 
     [Fact]
     public async Task AddStory_BothTypesCarryTheGroupStoryId_AndEnrichToGroupAndStory()
@@ -734,7 +734,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
             Notification toMember = await db.Notifications.SingleAsync(n =>
                 n.RecipientUserId == memberId && n.NotificationTypeId == NotificationTypeEnum.NewGroupStory);
             toMember.RelatedEntityId.Should().Be(groupStoryId,
-                "D16: the junction row is the single most specific entity of the event");
+                "the junction row is the single most specific entity of the event");
             Notification toAuthor = await db.Notifications.SingleAsync(n =>
                 n.RecipientUserId == _otherUserId && n.NotificationTypeId == NotificationTypeEnum.YourStoryAddedToGroup);
             toAuthor.RelatedEntityId.Should().Be(groupStoryId);
@@ -748,7 +748,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         dto.TargetUrl.Should().Be($"/group/{groupId}");
         dto.TargetContextTitle.Should().Be(storyTitle);
 
-        // Removing the GroupStory row leaves the notification title-less (accepted by D16).
+        // Removing the GroupStory row leaves the notification title-less (accepted by the owner ruling).
         SetActiveUser(_userId);
         using (IServiceScope scope = Factory.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<IGroupWriteService>().RemoveStoryAsync(groupStoryId);
@@ -777,7 +777,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         List<NotificationTypeEnum> types = await db.Notifications
             .Where(n => n.RecipientUserId == _otherUserId).Select(n => n.NotificationTypeId).ToListAsync();
         types.Should().Equal([NotificationTypeEnum.YourStoryAddedToGroup],
-            "one event, one notification: the author is excluded from the 60 fan-out (service audit §2.8)");
+            "one event, one notification: the author is excluded from the 60 fan-out");
     }
 
     [Fact]
@@ -855,9 +855,9 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [InlineData(StoryStatusEnum.InProgress, true)]
     public async Task AddStory_AnotherUsersUnpublishedOrTakenDownStory_IsRefusedAsNotFound(StoryStatusEnum status, bool takenDown)
     {
-        // The confidentiality guard (kind (g)) had no test (audit/Groups.md, WU-DocCorrections). It refuses
-        // a non-author; the author's own unpublished story is decision row 31 / tracker F28, not pinned here.
-        // Tracker D21's notification tests rely on this boundary: a non-author's 60 can only name a hidden
+        // The confidentiality guard (kind (g)) had no test (WU-DocCorrections). It refuses
+        // a non-author; the author's own unpublished story is not pinned here.
+        // The notification tests rely on this boundary: a non-author's 60 can only name a hidden
         // story that was public when it was filed.
         int memberId = await SeedUserAsync("guard-member");
         SetActiveUser(_userId);

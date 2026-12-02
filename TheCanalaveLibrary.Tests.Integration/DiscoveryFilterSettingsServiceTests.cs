@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="ServerDiscoveryFilterSettingsService"/>
-/// (WU-DiscoveryOverrideUI, closes tracker item B7 — spec §8.7). Exercises the write half
+/// (WU-DiscoveryOverrideUI, spec §8.7). Exercises the write half
 /// <see cref="ServerDiscoveryDefaultsReadService"/> never carried: the settings-page matrix read
 /// and the sparse override upsert/delete (mirrors
 /// <c>ServerNotificationWriteService.SetSettingAsync</c>'s contract exactly).

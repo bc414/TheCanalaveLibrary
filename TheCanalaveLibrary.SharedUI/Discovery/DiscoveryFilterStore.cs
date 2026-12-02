@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.SharedUI;
 
 /// <summary>
 /// Typed wrapper over discovery-filter.js (localStorage) — device-local restore of the last applied
-/// <c>/discover</c> filter (decision row 13). Scoped; injected by <c>SearchPage</c> only — the same
+/// <c>/discover</c> filter (owner ruling). Scoped; injected by <c>SearchPage</c> only — the same
 /// thin-JS-seam pattern as <see cref="DraftStore"/> and <see cref="ManualTreeStore"/>, so the write
 /// never touches the circuit and a corrupt/legacy payload reads as absent rather than throwing.
 /// <para>

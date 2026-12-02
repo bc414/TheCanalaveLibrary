@@ -9,12 +9,12 @@ namespace TheCanalaveLibrary.Server;
 /// the notification endpoints at WU-PrivateMessageEmail (2026-10-13), when a second owner of an
 /// unsubscribe route arrived. Presentation infrastructure only: each feature keeps its own token
 /// service and its own one action (<c>security.md</c> §"One-click unsubscribe tokens" — "shared
-/// convention, not shared code", owner ruling D18).
+/// convention, not shared code", owner ruling).
 ///
 /// <para><b>Why raw HTML instead of a Razor page.</b> These pages must render for a signed-out
 /// visitor arriving cold from a mail client, and must keep working when the interactive stack does
 /// not. A self-contained response has no render mode, no circuit, no auth dependency, and no layout
-/// to fail. That is not a hypothetical: tracker H10 had every layout-bearing static-SSR page —
+/// to fail. That is not a hypothetical: a bug had every layout-bearing static-SSR page —
 /// the whole Identity funnel — returning a raw 500 for eighteen days (2026-07-13 → 07-31) because
 /// one chrome component in <c>MainLayout</c> registered persistent state with no render mode to
 /// infer. These pages would have been immune. The trade is that they do not carry the site's design
@@ -26,7 +26,7 @@ namespace TheCanalaveLibrary.Server;
 public static class UnsubscribeLandingPage
 {
     /// <summary>
-    /// Site-relative route of the one page that holds every optional email setting (D18's standing
+    /// Site-relative route of the one page that holds every optional email setting (the owner ruling's standing
     /// rider), linked from every landing page.
     /// </summary>
     public const string EmailSettingsPath = "/notifications/settings";

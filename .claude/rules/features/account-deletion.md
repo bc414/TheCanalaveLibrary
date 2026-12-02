@@ -7,6 +7,9 @@ paths:
   - TheCanalaveLibrary.Server/BlogPosts/**
   - TheCanalaveLibrary.SharedUI/BlogPosts/**
   - TheCanalaveLibrary.Core/Messaging/**
+  - TheCanalaveLibrary.Server/Messaging/*ServerMessaging*Service.cs
+  - TheCanalaveLibrary.SharedUI/Messaging/*ConversationListItem.razor
+  - TheCanalaveLibrary.SharedUI/Messaging/*MessageThread.razor
 ---
 
 # Account deletion

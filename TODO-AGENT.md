@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0003
+next id: TA-0078
 
 ## Entries
 
@@ -19,4 +19,473 @@ next id: TA-0003
 - why: B5's fix, `Owner-elevated read/edit`, was built for edit and the own-list read only, so a mature-off author meets the interstitial on their own M story
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs
 - source: .claude/rules/features/stories.md
+- added: 2026-12-01
+
+### TA-0003 · feature · The app builds into one deploy bundle that runs the production server
+- do: the app publishes as one deploy bundle (Aspire's docker-compose output) that runs the server on the droplet on a patched .NET 10 servicing runtime against the managed database, the image bucket and the email provider; the bundle names every setting production needs, never points two databases at one image bucket, and a production start missing a required setting fails naming it
+- why: no production deploy path exists; publishing from the AppHost keeps one description of the topology, and the host's runtime is the one fix the package scan cannot see (was tracker E3, tracker F2)
+- code: AppHost/AppHost.cs, TheCanalaveLibrary.Server/Program.cs, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-01
+
+### TA-0004 · feature · Production migrations run as a gated deploy step
+- do: in production, schema migrations run only as a deploy step of their own, after a fresh database backup and after the same migrations applied cleanly to a copy of that backup
+- why: a failed migration on the only environment would hit members' data, and proving it on a copy of the backup is the cheap check chosen in place of a staging environment (was tracker F2, tracker F7)
+- code: TheCanalaveLibrary.Server/Migrations, TheCanalaveLibrary.Server/Data/DataSeeder.cs
+- added: 2026-12-01
+
+### TA-0005 · ruling · Erasing an image also purges it from the CDN
+- do: once a CDN caches images, every terminal deletion that erases one (the illegal-content hard delete, the author's story delete, the account deletion's avatar) also purges it from the CDN, so the image stops being served when its row is gone
+- why: uploads are served `max-age=31536000, immutable`, so an edge copy would outlive the deleted blob for a year
+- code: TheCanalaveLibrary.Server/Images, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs
+- source: .claude/rules/features/image-storage.md
+- added: 2026-12-01
+
+### TA-0006 · feature · Production answers a health check an outside pinger can reach
+- do: production answers an unauthenticated health check that reports only whether the server is up and reveals nothing else about it
+- why: the health endpoints are mapped in Development only, so an uptime pinger has nothing to watch (was tracker F7)
+- code: ServiceDefaults/Extensions.cs, TheCanalaveLibrary.Server/Program.cs
+- added: 2026-12-01
+
+### TA-0007 · feature · A skill holds the production operations
+- do: a skill holds the procedures a session follows on production: restart, redeploy, roll back, rebuild the droplet with its telemetry container's dashboards and configuration, and restore from backup with `ImageStorage:OrphanSweep:Enabled` off until the restored rows and the bucket are reconciled
+- why: no procedure for operating production exists, a procedure's home is a skill, and a restore with the sweep on would delete every blob written after the backup (was tracker F7)
+- code: AppHost/AppHost.cs, TheCanalaveLibrary.Server/Images/ImageOrphanSweepWorker.cs
+- added: 2026-12-01
+
+### TA-0008 · ruling · Production telemetry goes to a Grafana LGTM container on the droplet
+- do: production sends its logs, traces and metrics to one `grafana/otel-lgtm` container on the droplet, queried over SSH with no endpoint exposed
+- why: the OTLP exporter waits on `OTEL_EXPORTER_OTLP_ENDPOINT`, which nothing sets outside development (was tracker F2)
+- code: ServiceDefaults/Extensions.cs, AppHost/AppHost.cs
+- source: .claude/rules/layers/hosting.md
+- added: 2026-12-01
+
+### TA-0009 · ruling · A deleted account's auth and IP log lines do not outlive a fixed window
+- do: production telemetry keeps no auth or IP log line of a deleted account beyond a fixed retention window, and the account-deletion page names that window where it now says the server logs are not erased
+- why: account deletion erases the account's own fields, but its log lines would stay in the telemetry store for as long as it keeps anything, and the deletion page is where the ruling is visible to the member (was tracker E11, tracker F3)
+- code: ServiceDefaults/Extensions.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/DeletePersonalData.razor, TheCanalaveLibrary.Tests.Integration/StaticSsrPageRenderTests.cs
+- source: .claude/rules/features/account-deletion.md
+- added: 2026-12-01
+
+### TA-0010 · feature · Covers and avatars are served at the size their slot needs
+- do: story covers and avatars are stored at the sizes their display slots use beside the 2048px original, every listing serves the nearest size through `srcset`/`sizes`, and each size is deleted with its original and never looks orphaned to the sweep
+- why: every listing grid downloads the 2048px original into a 24–144px slot; sizes made at upload need no paid CDN feature and work on local storage and R2 alike (was tracker B14)
+- code: TheCanalaveLibrary.Server/Images, TheCanalaveLibrary.SharedUI/Stories, TheCanalaveLibrary.SharedUI/Profiles
+- added: 2026-12-01
+
+### TA-0011 · ruling · CI guards master once the site is live
+- do: once the site is live or a collaborator joins, CI runs on every push to master and fails on any known-vulnerable package
+- why: a broken master becomes an outage once master is what is deployed; the hard gate also waits on the ImageSharp decision, TO-0006 (was tracker E3)
+- code: .github/workflows/ci.yml
+- source: .claude/rules/layers/hosting.md
+- added: 2026-12-01
+
+### TA-0012 · feature · The server's deployment-time hardening behind Cloudflare
+- do: in production the server takes a client's IP only from `CF-Connecting-IP` on requests from Cloudflare's ranges, sends HSTS with a one-year max-age and includeSubDomains, puts a Turnstile check on registration, and a browse of the real domain with CSP enforced shows no violation
+- why: behind Cloudflare every request otherwise carries a Cloudflare IP, so per-IP limits and IP logs mean nothing, and registration has no bot damping (was tracker E3)
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Security, TheCanalaveLibrary.Server/Identity/Pages, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-01
+
+### TA-0013 · ruling · User uploads are served from their own origin
+- do: user-uploaded images are served from their own public host (the image bucket behind a Cloudflare custom domain) rather than the app's origin, every absolute image URL and `og:image` points there, and CSP `img-src` names that host in place of `'self'`
+- why: user bytes then leave the cookie-bearing origin, and `ImageStorage:PublicBaseUrl` already exists as the seam for the switch (was tracker E3)
+- code: TheCanalaveLibrary.Server/Images/ImageEndpoints.cs, TheCanalaveLibrary.Server/Security/CspPolicy.cs, TheCanalaveLibrary.Server/Program.cs, .claude/skills/canalave-conventions/security.md
+- source: .claude/rules/features/seo.md
+- added: 2026-12-01
+
+### TA-0014 · ruling · Verified crawlers are served full content in production
+- do: once the origin admits only Cloudflare and the server trusts only Cloudflare's forwarded headers, production serves verified crawlers full content (`Seo:TrustVerifiedBots` on), checked against Cloudflare's real verified-bot header
+- why: until then a direct-to-origin request could forge the header, so the elevation stays off (was tracker B9)
+- code: TheCanalaveLibrary.Server/Seo/VerifiedBotMiddleware.cs, TheCanalaveLibrary.Server/Program.cs
+- source: .claude/rules/features/content-gate.md
+- added: 2026-12-01
+
+### TA-0015 · ruling · A poll's anonymity mode cannot change once it has a vote
+- do: once a poll has a vote, the database refuses any change to its anonymity mode, so an owner's edit racing the first vote cannot put a name on a vote cast anonymously
+- why: only `UpdatePollAsync`'s vote check freezes the mode, so an edit crossing the first vote lands, though the public voter list depends on it as the tallies depend on the vote mode the database already freezes (was roadmap row 24, tracker F21)
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/BlogPostConfigurations.cs
+- source: .claude/rules/layers/services.md
+- added: 2026-12-01
+
+### TA-0016 · ruling · Deleting an account also deletes the covers of the stories it authored
+- do: an account deletion removes the cover of every story the account authored: the surviving anonymized stories lose their cover in the deletion's transaction, the cover images are deleted after it commits, and the deletion page says covers go
+- why: the deletion deletes only the avatar, while worksheet D14's answer also collects the cover of every story the user authored; stories surviving anonymized do not need their covers (was roadmap row 25, tracker F22)
+- code: TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/DeletePersonalData.razor, TheCanalaveLibrary.Tests.Integration/StaticSsrPageRenderTests.cs, .claude/skills/canalave-conventions/cross-cutting.md
+- source: dbebcde
+- added: 2026-12-01
+
+### TA-0017 · feature · Adding a story to a group is throttled
+- do: adding a story to a group spends a write-throttle bucket, so neither a run of adds nor a remove and re-add of one story can flood the story's author and the group's members with notifications
+- why: each add notifies the story's author, who never opted in, and nothing bounds an admin's remove and re-add loop; the unthrottled-write enumeration flags it as unruled (was roadmap row 26, tracker F23, worksheet D20)
+- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Security/ServerWriteRateLimitService.cs, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-01
+
+### TA-0018 · ruling · An author can reach the delete of their own taken-down story
+- do: an author reaches the delete-only editor of their own taken-down story from the site, without knowing its address
+- why: the delete-only editor exists, but the Authored tab, the story page and the takedown notification all lead elsewhere, so the author's delete is unreachable once the story is taken down (was roadmap row 27, tracker F24)
+- code: TheCanalaveLibrary.SharedUI/Stories, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
+- source: .claude/rules/features/stories.md
+- added: 2026-12-01
+
+### TA-0019 · ruling · A group's data names no story its viewer cannot open
+- do: the group data a viewer receives names no story that viewer cannot open: another author's Draft, PendingApproval or Rejected story, or a taken-down one, is absent from its story list and its folders; a story hidden only by the viewer's mature-content setting stays, for the count-line disclosure
+- why: the group endpoint sends every filed story's id unfiltered, so an author's own draft filed into a group reaches every viewer's data though the page shows it to no one (was roadmap row 31, tracker F28)
+- code: TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Tests.Integration/GroupServiceTests.cs
+- source: .claude/rules/features/content-gate.md
+- added: 2026-12-01
+
+### TA-0020 · ruling · The credit and lineage pages show no title of another author's story the viewer cannot open
+- do: a pending credit or lineage request shows the credited user or the lineage target no title of a story they cannot open, an unpublished or taken-down one included; and the requester's outgoing lineage list shows a target story that has since been unpublished, rejected or taken down without its title, the row staying so the request can still be withdrawn, while the requester's own source story keeps its title
+- why: the request lists read both sides of every link with the status and takedown filters lifted, so a hidden story's title reaches the other author, though tracker D21's fix took it out of the notifications (was roadmap row 32, tracker F29, tracker D22)
+- code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageReadService.cs, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
+- source: .claude/rules/features/content-gate.md
+- added: 2026-12-01
+
+### TA-0021 · ruling · Long-form text has a length cap, so an unthrottled edit stays bounded
+- do: a chapter's text, a comment, a private message and every other free-text body an edit can rewrite has a length cap, checked on create and on every edit and refused past it with a validation error naming the limit, so the edits `security.md` leaves unthrottled cost no more than a bounded create
+- why: no text body has a cap, so an edit re-sanitizes and re-counts an unbounded body at a create's cost, and the rule makes the edit exemption void until the caps land (was worksheet D20)
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Comments, TheCanalaveLibrary.Server/Messaging, TheCanalaveLibrary.Server/BlogPosts, .claude/skills/canalave-conventions/security.md
+- source: .claude/rules/layers/security.md
+- added: 2026-12-01
+
+### TA-0022 · feature · Every size a caller supplies has a ceiling
+- do: no request can ask for unbounded work: a listing's page size, a random draw's batch size, a tree search's result cap, an id list and a saved tag selection's entries each have a ceiling no page of the site needs to pass, and a request body past the largest payload its endpoint takes is refused; a read clamps an oversized size to its ceiling, while a write over a cap is refused with a validation error naming the limit
+- why: page size, batch size, result cap and id lists are taken as sent, so one anonymous request can make the server load the whole catalogue; clamping keeps a read answering, and a refusal tells a writer what to cut (was worksheet D20, tracker D17)
+- code: TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Core/Discovery/TreeSearchRequest.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Program.cs
+- added: 2026-12-01
+
+### TA-0023 · bug · A reading-progress ping outside 0 to 1 is stored as sent
+- do: a reading-progress ping is clamped to between 0 and 1 before it is buffered, and a ping that is not a finite number is dropped, so no ping can leave a chapter's progress above complete, below zero or not a number; with pings bounded, the database also refuses a stored progress outside 0 to 1
+- why: the ping endpoint and its buffer take any float and the flush keeps the greatest value, and since both .NET's `Math.Max` and Postgres's `GREATEST` let NaN win, one bad ping fixes that row's progress for good; the database bound waits on the clamp, since the flush writes a whole batch in one statement and one bad value would fail every row (was worksheet D20, tracker D14)
+- code: TheCanalaveLibrary.Server/Chapters/ServerReadingProgressWriteService.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressBuffer.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressFlusher.cs, TheCanalaveLibrary.Server/Data/Configurations/ChapterConfigurations.cs, .claude/skills/canalave-conventions/layer1-data-model.md
+- added: 2026-12-01
+
+### TA-0024 · feature · A saved tag selection or custom list reached by id shows only what its owner's profile tab would
+- do: every path to a saved tag selection or a custom list by id (its page, its permalink, its stories, its copy or clone) gives the owner their own, and anyone else only a public one whose owner's profile that viewer may see; every refusal of a selection, of a missing one, a private one or a hidden profile's, reads the same, the copy message included, and a hidden profile's list is refused exactly as a missing one is (a private list's refusal is TA-0030)
+- why: the selection permalink checks the owner's profile visibility while the by-id detail, the list reads and copy or clone do not, and the selection copy answers `no longer exists` and `not public` apart, so a hidden profile's collections and a private selection's existence leak; following the profile tab and the permalink keeps one rule (was worksheet D25, worksheet D26, tracker F11 item 1, tracker F11 item 4)
+- code: TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionReadService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs
+- added: 2026-12-01
+
+### TA-0025 · feature · A read of the viewer's own data answers an anonymous caller with its empty state
+- do: every read of the signed-in viewer's own data answers a caller with no signed-in viewer with its empty state (an empty list, nothing, or the defaults), never an exception; the settings, the new-message email preference, the discovery filter matrix and the two fanon adoption reads answer like the custom-list, saved-selection, spotlight and reveal reads already do
+- why: the same anonymous call answers three ways today, an empty state, the 401 type, or for the fanon reads the signed-in-but-forbidden 403 type; the empty state is what most of them and their callers already use, and it never takes down an anonymous render (was worksheet D27, tracker H41 item 3)
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Server/Discovery/ServerDiscoveryFilterSettingsService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, .claude/skills/canalave-conventions/identity-and-authorization.md
+- added: 2026-12-01
+
+### TA-0026 · feature · Group names are unique regardless of case
+- do: a group create or rename whose name differs from an existing group's only by letter case is refused with the name-taken message, and the database holds that uniqueness so two racing creates cannot both pass
+- why: group names share one site-wide namespace and are compared byte for byte, so two groups can differ only by case, an opening for impersonation; names scoped to one user collide only with their owner's own and stay as they are (was worksheet D29)
+- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/GroupConfigurations.cs, TheCanalaveLibrary.Tests.Integration/GroupCreateIntegrityTests.cs, TheCanalaveLibrary.Tests.Integration/GroupFolderIntegrityTests.cs, .claude/skills/canalave-conventions/layer2-services.md
+- added: 2026-12-01
+
+### TA-0028 · ruling · The database refuses a group folder holding another group's story
+- do: the database refuses any row that files a story of one group into a folder of another, so the same-group invariant holds against every writer, not only the one write path that checks it
+- why: the folder-story join carries no group, so only the assign path's check keeps a group's page from listing another group's story in its folder, and a reader relies on it; the rule puts such an invariant in the database (was worksheet D33)
+- code: TheCanalaveLibrary.Server/Data/Configurations/GroupConfigurations.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
+- source: .claude/rules/layers/services.md
+- added: 2026-12-01
+
+### TA-0029 · polish · The antiforgery exemptions give their real reason
+- do: every comment that justifies disabling antiforgery on a cookie-authenticated endpoint as `a stateless API call` names the auth cookie's `SameSite=Lax` (DF-0014) as what stands in for the token
+- why: these calls ride the auth cookie and are not stateless, and a reader taking that reason at face value could disable antiforgery where the cookie would not protect (was worksheet D38)
+- code: TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Server/Profiles/UserSettingsEndpoints.cs
+- added: 2026-12-01
+
+### TA-0030 · ruling · A private custom list answers anyone but its owner as a missing one, its clone included
+- do: every by-id path to a custom list, its clone included, answers anyone but its owner for a private list exactly as for a list that does not exist, so a clone refusal no longer tells `not public` apart from `no longer exists`
+- why: the rule keeps a private list's existence unobservable, and the list reads already answer a private list as a missing one, but cloning answers a private list `That list is not public.` and a missing one `The list you're cloning no longer exists.` (was worksheet D26, tracker F11 item 2)
+- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs
+- source: .claude/rules/features/content-gate.md
+- added: 2026-12-01
+
+### TA-0031 · polish · Animated sprites hold still for a visitor whose system asks for reduced motion
+- do: every animated sprite renders its static form for a visitor whose browser reports `prefers-reduced-motion: reduce`, signed in or not and with no script, while other visitors keep their animated-sprites setting
+- why: the reduced-motion CSS stills transitions and animations but not an animated image, and the only switch is the signed-in `PrefersAnimatedSprites`, on by default, so an anonymous visitor who asked their system for less motion still gets moving sprites (was tracker A9)
+- code: TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.Server/Styles/app.css
+- added: 2026-12-01
+
+### TA-0032 · feature · An Admin can make an account a moderator on the live site
+- do: production can make one configured account an Admin without the development seeder, and an Admin can grant and revoke the Moderator role on any account from the site
+- why: roles are granted only by the development seeder and production's admin seeding is commented out, so the live site would have no one able to moderate, and appointing a moderator would mean rebuilding the database (was tracker B19)
+- code: TheCanalaveLibrary.Server/Data/DataSeeder.cs, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- added: 2026-12-01
+
+### TA-0033 · ruling · Every notification points at the most specific entity of its event
+- do: every notification type a producer mints names, as its related entity, the single most specific entity of its event, so its title and link resolve to that entity: the recommendation for the recommendation and Hidden Gem types, the comment for the comment and reply types, the lineage or external-link row for those types, and the poll for a poll update; a pairing with no key of its own, such as a lineage link, is given one
+- why: these types still name the story, the recommender, the comment's context or nothing, so their notifications cannot open what they announce, and the re-point is cheapest before live rows carry the old meanings (was tracker B23)
+- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs
+- source: .claude/rules/features/notifications.md
+- added: 2026-12-01
+
+### TA-0034 · ruling · An author can delete their own blog post from the site
+- do: an author can delete their own blog post of every kind (profile, group, site announcement) from the site after a confirmation, and the account-deletion page names that delete among the content to delete first instead of saying blog posts can't be deleted
+- why: the delete routes work but nothing on the site calls them, so an author cannot remove a post before deleting their account, which the deletion ruling requires so that anonymized content does not still identify its author (was tracker B25)
+- code: TheCanalaveLibrary.SharedUI/BlogPosts, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/DeletePersonalData.razor, TheCanalaveLibrary.Tests.Integration/StaticSsrPageRenderTests.cs
+- source: .claude/rules/features/account-deletion.md
+- added: 2026-12-01
+
+### TA-0035 · ruling · The reads the index matrix left unmeasured or unindexed are measured, and indexed where they scan
+- do: every index the L6 cells claim is present in the live database's `pg_indexes`, and each of these reads is measured on a realistic seeded volume, private messages and reports included, and given the index its plan shows it lacks: the story-title search, the tags-by-type list, a story's recommendations by status and author highlight, a member's own recommendations by status and date (their recommended and Hidden Gem stories, their Spotlight pick candidates, the tree search's recommender neighbours), a user's incoming vouches by date, a member's inbox by archive state, an author's series by date, the blog-post, group and profile comment listings, an author's and a group's blog-post listings, the group listing under the audience filter, a group's members by join date, a group's folder tree by sort order, a series' stories in order, a story's incoming lineage links by status, a member's unread-notification count, the chapter reads, a story's favoriters and the profile-blog publish fan-out's reads of a story's followers, favoriters and read-it-later readers, and the report reads the three moderation indexes serve
+- why: these cells were marked verified on a design or by analogy with a measured sibling, or their missing or mis-ordered index was found on paper only, and no live `pg_indexes` check has run since six declared indexes were found collapsed to one, while the standing rule settles an index only by measurement (was tracker C1, tracker C2, tracker C3, tracker C4, tracker C5, tracker C6, worksheet D32, WU-0003 Parked)
+- code: TheCanalaveLibrary.Server/Data/Configurations, TheCanalaveLibrary.SeedTool, TheCanalaveLibrary.PerfBaseline
+- source: .claude/rules/layers/data-model.md
+- added: 2026-12-01
+
+### TA-0036 · feature · A chapter's first publication moves its story's Updated date
+- do: publishing a chapter for the first time stamps its story's Updated date, and republishing a chapter that was unpublished leaves the date where it is
+- why: the date moves only on a story-details edit, so the story page's Updated line and the exports ignore new chapters, the commonest reason a story changes; first publication alone, since republication is not a publication event (was tracker D7)
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
+- added: 2026-12-01
+
+### TA-0037 · bug · A moderator's free-text reason never travels in a URL
+- do: every moderation action that carries a moderator's free text (a report's removal reason and no-action notes, the account action, the user action, reinstate, reject and the auto-approve switch) sends it in the request body, never in the query string
+- why: a reason of up to 1,024 characters, sometimes naming the user or quoting the content, lands in a URL that proxies and access logs record, while every other write sends free text in a JSON body (was tracker D9)
+- code: TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Core/Moderation/ModerationDtos.cs, TheCanalaveLibrary.Tests.Unit/ModerationIntegrityClientTests.cs
+- added: 2026-12-01
+
+### TA-0038 · bug · A verification decision applies only to a request still pending
+- do: a moderator's approve or reject of an external account or story-link verification acts only on a request still pending; on one already decided it changes nothing, sends no notification and tells the moderator it was already handled
+- why: the four actions overwrite the status unconditionally, so a double click or a second moderator sends the author a second outcome notification, and a reject over a verified account silently un-verifies it (was tracker D10)
+- code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
+- added: 2026-12-01
+
+### TA-0039 · bug · Two racing requests for the same write never answer a 500
+- do: when two requests race the same create or delete (a follow, unfollow, vouch removal, group leave, comment, recommendation or blog-post like and unlike, a custom-list or series story add, the reading-attribution row, the interaction row's cleanup), a moderator's admin assignment races the member leaving, or two chapter creates on one story race for the next number, each answers as it would alone or with the refusal it would get after the other, never a 500; an interaction write whose row the same user's concurrent clear deleted lands on a re-created row, so the write that finishes last wins
+- why: each site checks and then inserts, or loads and then removes or updates, so the race's loser hits a key or saves zero rows and answers a 500, though the data stays right (was tracker D11)
+- code: TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Tests.Integration/CounterSymmetryTests.cs
+- added: 2026-12-01
+
+### TA-0040 · feature · Two writes started together on one circuit never show the generic error
+- do: on the circuit, a write started while another is still running (a double-clicked Join, Leave or any other write button) runs after the first or is ignored as a repeat, and neither shows the generic error
+- why: every write on a circuit shares one scoped write context, so a second handler querying while the first awaits throws `A second operation was started on this context instance`, and buttons with no busy state leave the window open; the outcome is chosen and the mechanism left to the build, since a re-entry check, per-circuit serialization and a context per write each reach differently (was tracker D12)
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
+- added: 2026-12-01
+
+### TA-0041 · bug · A paged listing never skips or repeats a row across its pages
+- do: every offset-paged read orders by keys that end in a unique key, so rows tied on every sort key keep one order from page to page and none is skipped or shown twice
+- why: tied rows come back in an arbitrary order per query, so offset paging can skip one row and repeat another; only the notification feed's ordering was fixed (was tracker D13)
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
+- added: 2026-12-01
+
+### TA-0042 · bug · Removing a row and adding it back on one circuit never fails
+- do: on one circuit, removing a natural-keyed row and adding the same one again (a blog-post like, unlike, like again, and every other such row a service deletes set-based and adds through the change tracker) succeeds each time
+- why: a set-based delete leaves the circuit's earlier tracked copy in the write context, so adding the same key throws `already being tracked` and the viewer gets the generic error until the circuit ends; only the discovery-settings toggle was fixed (was tracker D15)
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations
+- added: 2026-12-01
+
+### TA-0043 · feature · An import commits all of its chapters or none
+- do: committing an import creates every chapter it holds or none of them, spending the write throttle once for the whole import, so an import of more than five chapters is never cut short and a commit retried after a refusal never duplicates a chapter
+- why: the page creates one chapter per call and each call spends a content-create token, so the sixth create is refused with five committed and a retry creates those five again; one charge per import keeps imports throttled while the import's own limits bound its size (was tracker D16)
+- code: TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Core/Import/ImportLimits.cs, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-01
+
+### TA-0044 · feature · A user's saved tag selections have a count cap
+- do: a create or copy of a saved tag selection that would take its owner past a per-user count of selections is refused with a validation error naming the limit
+- why: saved selections spend no throttle bucket, the surface being covered by the per-selection entry cap instead, so nothing bounds how many a user saves; a count cap like custom lists' bounds them without the bucket that classification declined (was tracker D17)
+- code: TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-01
+
+### TA-0045 · ruling · The story, blog-post, announcement and group editors reload when the route changes in place
+- do: any in-place move between the routes of the story, blog-post, site-announcement or group editor (edit to create, create to edit, or one edit route to another) shows the form for the new route, with nothing carried over from the route before, so a save from the create form never makes a copy of the item edited before and a save from an edit form never overwrites that item with another form's fields
+- why: the four editors load only on first render and the router reuses the instance, so `/story/11/edit` then `/story/new` shows story 11 in the New form, and saving it creates a duplicate (was tracker D18)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.Tests.RazorComponents/StoryEditorPageTests.cs
+- source: .claude/rules/layers/components.md
+- added: 2026-12-01
+
+### TA-0046 · bug · Chapter, blog-post and account deletes survive a racing insert and a lost commit acknowledgement
+- do: a chapter, blog-post or account delete that races a new comment, poll or wall post on what it deletes never answers a 500, and one whose commit landed but whose acknowledgement was lost answers success and runs its post-commit work, as the story delete already does
+- why: only the story delete locks its children's parents first and checks a replay for success, so the others answer a 500 when a child lands mid-delete, and a replayed delete answers not found and skips its post-commit work (was tracker D19)
+- code: TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs
+- added: 2026-12-01
+
+### TA-0047 · ruling · A component's restored state never comes back over a newer value
+- do: every persisted property a page or child component reassigns after it first loads keeps its newer value through the component's next parameter set, as `MessagesPage`'s conversation list already does
+- why: after a full load .NET 10 supplies the restored snapshot again on the next parameter set and overwrites what the component assigned since, so an action's result vanishes until a reload; only `MessagesPage` was fixed (was tracker D20)
+- code: TheCanalaveLibrary.SharedUI, TheCanalaveLibrary.Tests.RazorComponents
+- source: .claude/rules/layers/components.md
+- added: 2026-12-01
+
+### TA-0049 · ruling · A story no longer rejected keeps no stale rejection reason in its takedown columns
+- do: once a rejected story leaves `Rejected`, its takedown reason and date hold no rejection's reason or date, while the rejection's reason and date survive in the moderation history, recorded the way a moderator's action on a user who was never reported is; the author's editor still shows the reason while the story is `Rejected`
+- why: a rejection writes its reason and date into the takedown columns and nothing clears them, the stale pseudo-history the current-state rule forbids, while clearing them alone would lose the reason's only record (was tracker D6)
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Core/Stories/Story.cs
+- source: .claude/rules/features/moderation.md
+- added: 2026-12-01
+
+### TA-0050 · bug · A malformed request or an unknown lookup id answers 400, never 500
+- do: an API request whose body cannot be read answers 400 in every environment, and a request naming a lookup id that does not exist (a report's reason id, and every other lookup id a request body carries) is refused with a validation error naming the field, never a 500
+- why: the API exception handler answers any unhandled exception 500, so a body the binder cannot read (thrown on the Development host) and a report with reason id 0 (a foreign-key failure on insert) both answer 500 and write an Error line an alert would watch (was tracker E8)
+- code: TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- added: 2026-12-01
+
+### TA-0051 · feature · A database race a service handles writes no Error log line
+- do: a constraint violation a service catches and answers as designed (an add that was already done, a duplicate or stale request refused) writes no Error log line, while a database failure nothing handles still logs one Error line with its stack
+- why: EF Core logs every failed command and save at Error before the service's catch runs, so each handled race (group story and folder writes, duplicate reports and recommendations, poll votes and mode changes) is an Error line an alerting rule would watch, though the logging conventions keep Error for failures not handled by design; accepting the lines as documented noise was dropped since an alert on Error would then fire on races (was tracker E10)
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-01
+
+### TA-0052 · ruling · The last five refusals shown as toasts show inline
+- do: copying a tag selection from a profile's Tag Selections tab, adopting a selection from its permalink banner, deleting a series, revoking an acknowledgment and removing a lineage each show a refusal inline beside the control that caused it, never as a toast, showing a user-facing exception's own message and otherwise the generic one, with an unexpected failure logged at Error
+- why: the error-handling ruling keeps toasts for transient system events and lets only typed user-facing exceptions show their message, but these five still toast their refusal, the permalink banner showing the raw exception message and three logging nothing (was tracker E12)
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Discovery/SelectionAdoptButton.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
+- source: .claude/rules/layers/error-handling.md
+- added: 2026-12-01
+
+### TA-0053 · ruling · An expired session never takes a page down through its interaction-mark read
+- do: on WASM, a viewer whose session expired after the page loaded sees every page and section that reads their interaction marks whole, its cards unmarked, when that read is refused: the group, bookshelves, custom list, series, tree search, story and related-stories pages, the discovery tabs and the community spotlight, as search and the profile's story tabs already do
+- why: these reads let an expired session's 401 reach the page's or section's error boundary, which the error-handling ruling keeps for the unexpected and never for an expected refusal (was tracker E13)
+- code: TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionReadService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/Discovery, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
+- source: .claude/rules/layers/error-handling.md
+- added: 2026-12-01
+
+### TA-0054 · ruling · An expired session's refusal of an interaction-mark read reaches the page as the session-expired refusal
+- do: on WASM, a read of the viewer's interaction marks, for one story or for many, refused for an expired session throws the session-expired refusal, as the bookshelf read and the client's other gated reads do, never a bare HTTP error
+- why: the single-story and by-ids mark reads take the cookie handler's bare 401 through `GetFromJsonAsync` untranslated, so it surfaces as an `HttpRequestException`, while the API-boundary ruling has every 401 reconstructed client-side as the session-expired refusal (was tracker E13)
+- code: TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionReadService.cs
+- source: .claude/rules/layers/api-boundary.md
+- added: 2026-12-01
+
+### TA-0055 · polish · Dialogs, menus and the typeahead work from the keyboard and announce their state
+- do: every modal dialog holds keyboard focus inside itself while open, its rich-text editor included, returns focus to the control that opened it when it closes, closes on Escape ahead of any flyout behind it, and only then is announced as modal, while every flyout still closes as it does today; the typeahead is announced as a combobox with its list and options; every toggle and disclosure button announces its pressed or expanded state as true or false; a comment's edited date reaches keyboard and screen-reader users, not only a hover title; a keyboard-only pass reaches every control in order, the comment edit form's spoiler checkbox right after the editor; and an axe scan of the sign-in and register pages finds no violation
+- why: the shared modal deliberately has no focus trap or modal flag yet, the typeahead has no combobox roles, and buttons bound to a bool render their pressed or expanded state as an empty or missing attribute, so keyboard and screen-reader users lose their place in dialogs and hear no toggle state; the sign-in pages went unscanned while they answered 500 (was tracker F6b, tracker H16, workplan Planned: WU-A11y-Keyboard)
+- code: TheCanalaveLibrary.SharedUI/Dialogs/Modal.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/dismiss.js, TheCanalaveLibrary.SharedUI/Controls/CanalaveTypeahead.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, scripts/check-a11y.ps1
+- added: 2026-12-01
+
+### TA-0056 · ruling · The site's terms state an author's control over their own stories
+- do: the terms of service the site serves state that an author may delete their own story at any time, irreversibly, and that the site does not undertake to keep a story its author withdrew
+- why: D15 owes its author-control position to the site's terms and help copy, and no terms or help page exists yet; the terms themselves wait on TO-0008 (was tracker F3)
+- code: TheCanalaveLibrary.SharedUI/Pages, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
+- source: .claude/rules/features/stories.md
+- added: 2026-12-01
+
+### TA-0057 · ruling · Raising a Hidden Gem or an author spotlight needs the recommendation's story to be visible
+- do: designating one's own recommendation a Hidden Gem, and an author spotlighting a recommendation on their story, are refused like a missing recommendation when the caller cannot see its story, by rating, status or takedown; removing either flag is always allowed
+- why: both raises check only ownership, so a gem on a story hidden from its recommender still notifies the story's author and a spotlight lands on a taken-down story, while the raises-vs-clears rule gives every flag raise the full parent guard (was tracker F10 item 2)
+- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Tests.Integration/ParentVisibilityContractTests.cs, .claude/skills/canalave-conventions/identity-and-authorization.md
+- source: .claude/rules/layers/services.md
+- added: 2026-12-01
+
+### TA-0058 · feature · A profile wall closed to comments shows its comments to no one but its owner
+- do: when a profile's owner allows comments from nobody, the wall's comments go to its owner alone, through the page and the API alike, and any other viewer gets none
+- why: the page hides such a wall from everyone but its owner while the comment read returns it to anyone who may see the profile, so the setting is an affordance and not a control; following what the page already shows keeps one meaning (was tracker F10 item 4)
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- added: 2026-12-01
+
+### TA-0059 · feature · A blog-post create form offers a publish choice its save ignores
+- do: no blog-post create form offers a publish choice its save ignores: creating a profile post says it is saved as a draft to publish from its editor, and creating a group post, which publishes at once, offers no draft choice
+- why: both create forms show the shared form's Publish checkbox, but a profile post is always created as a draft and a group post always published, so a ticked box saves a draft and an unticked one publishes; hiding the choice keeps each kind's create as built (was tracker F12)
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
+- added: 2026-12-01
+
+### TA-0060 · feature · A report on content its author deletes is closed, not left open
+- do: an author's own delete of reported content (a comment, a recommendation, a blog post with its comments, a chapter's comments, a story with its chapters' comments) and the moderation hard delete's removal of the comments under what it deletes close every open or claimed report on what they destroy, in the delete's own transaction, the way the account deletion closes the reports on what it destroys
+- why: only the account deletion closes such reports, so every other delete leaves them open, dropped from the queue and never resolvable; closing them as the account deletion does keeps one rule for every destroyed target (was tracker F13)
+- code: TheCanalaveLibrary.Server/Moderation/ReportLedger.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- added: 2026-12-01
+
+### TA-0061 · ruling · The blog-posts-written counter counts what its recompute counts
+- do: a user's blog-posts-written count moves on every create and delete of a post they authored, profile, group and site posts alike, the moderation hard delete included, so the nightly recompute corrects nothing after any of them
+- why: the live path moves it for profile posts only while the recompute, ratified unchanged with the other user-stat aggregates, counts every authored post, so each nightly pass rewrites the count of every group poster and moderator; the counter rulings make the recompute the definition and put the fix in the write path (was tracker F16)
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
+- source: .claude/rules/layers/services.md
+- added: 2026-12-01
+
+### TA-0062 · ruling · A recommender can erase a recommendation the story's author removed
+- do: a recommender can delete their own recommendation that the story's author removed: its text is erased so nothing they wrote survives, while the row stays so the author's block on a new recommendation still holds; the account-deletion page offers that delete instead of saying such a recommendation is kept
+- why: the delete refuses a removed recommendation, so its text outlives an account deletion though authors must be able to delete their own content first; erasing the text and keeping the row honours that and the removed recommendation's occupied slot alike (was tracker F20)
+- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/DeletePersonalData.razor, .claude/skills/canalave-conventions/cross-cutting.md
+- source: .claude/rules/features/account-deletion.md
+- added: 2026-12-01
+
+### TA-0063 · ruling · Two-factor sign-in and passkeys work end to end
+- do: a member can turn on two-factor sign-in with an authenticator app, sign in with its code and with a recovery code, reset and turn it off, and add, rename and remove a passkey and sign in with it, each flow driven end to end on the running site
+- why: the identity ruling keeps these flows because Brian intends to support them, yet no test tier or browser pass has ever driven one, so keeping them rests on the code looking intact; neither needs an outside provider (was tracker H9, MA-610)
+- code: TheCanalaveLibrary.Server/Identity/Pages, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
+- source: .claude/rules/features/identity.md
+- added: 2026-12-01
+
+### TA-0064 · polish · The moderation pages name a submission's status and a reported comment in plain words
+- do: a story submission's card names the status it publishes as in the words the author's lifecycle panel uses, and a reported comment's label in the report queue and a user's moderation history reads as its text, never its stored markup, with no tag cut in half
+- why: the card prints the status enum's raw name (`InProgress`), and the comment label is cut from the stored HTML at 80 characters, so moderators read `<p>…</p>` and a cut can split a tag (was tracker H15 item 1, tracker H20 item 1)
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs
+- added: 2026-12-01
+
+### TA-0065 · bug · A moderation panel carries nothing over from the row or the action before
+- do: opening another submission's reject panel clears the queue's earlier refusal message, and switching the account-action panel from one action to another (Ban to Reinstate, Warn to Suspend) starts it with an empty reason and no suspension date, on the report queue and on a user's moderation page alike
+- why: the queue's `already handled` message stays beside the next row's panel, reading as if that row was handled, and both hosts reuse one panel instance across actions, so a ban's typed rationale lands in a reinstatement's audit row unless the moderator clears it (was tracker H15 item 2, tracker H20 item 2)
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- added: 2026-12-01
+
+### TA-0066 · ruling · A refused write on the notification pages or the tag adoptions page shows inline
+- do: a refused write on the notification settings page (a category toggle), the notifications page (mark read, mark all read) and the tag adoptions page (undismiss), an expired session's included, shows its message inline, with the sign-in link where one applies, never the page's error boundary, and a refused category toggle shows the setting as it was
+- why: the three handlers have no catch, so on WASM an expired session's refusal replaces the whole page, while the error-handling ruling keeps boundaries for the unexpected and has a write handler show its refusal inline; the category toggle also keeps its optimistic state after a refusal (was tracker H17, tracker H36)
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor
+- source: .claude/rules/layers/error-handling.md
+- added: 2026-12-01
+
+### TA-0067 · ruling · A freshly seeded development database's user stats match its content
+- do: the development seed's user stats, follower and followed counts included, equal what the nightly recompute derives from the seeded rows, every seeded user has a stats row, and a recompute run straight after a reset corrects nothing
+- why: the seed hand-sets approximate counters while its class doc promises counters matching the content, so a fresh workbench shows wrong profile stats until the first nightly pass and an unfollow can drive a seeded follower count to −1, misleading any browser check of a counter (was tracker H18, tracker H24)
+- code: TheCanalaveLibrary.Server/Data/DataSeeder.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
+- source: .claude/rules/layers/services.md
+- added: 2026-12-01
+
+### TA-0068 · bug · The story editor's arcs panel follows a chapter delete or reorder without a reload
+- do: after a chapter is deleted or reordered in the story editor, its Story Arcs panel lists the chapters under their new numbers at once, so an arc edit never works from numbers the server has already shifted
+- why: the chapter manager and the arcs panel each load their own chapter list, so after a delete the arcs panel keeps the deleted chapter under its old number until a full reload, while the server shifted the arc ranges in the delete's transaction (was tracker H22 item 1)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- added: 2026-12-01
+
+### TA-0069 · bug · An optional rich-text field left empty is stored as empty
+- do: an optional rich-text field that holds no visible text (a chapter's top and bottom author's notes, a vouch's text, a profile bio) is stored as no value, whatever empty markup its editor hands back, so the reading page shows no empty note box
+- why: an untouched editor hands back `<p><br></p>`, which the chapter save stores as a note, so the reading page draws two empty note boxes; the required fields already refuse blank markup, and the vouch matches only that one exact string (was tracker H22 item 2)
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor, TheCanalaveLibrary.Core/RichText/RichTextContent.cs
+- added: 2026-12-01
+
+### TA-0070 · bug · HTML loaded into an open editor keeps its block structure
+- do: content loaded into an editor already on the page (an import's `into editor` mode, a draft restore) comes out as Quill converts a paste: a blockquote keeps its text inside it, and whitespace between blocks adds no empty paragraph
+- why: the load assigns the HTML raw, bypassing Quill's conversion, so a Markdown or pretty-printed import gains empty paragraphs and a blockquote holding a paragraph splits, saving a mangled chapter; the editor's first render converts and is unaffected (was tracker H25 item 1)
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/Import/ChapterFileImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
+- added: 2026-12-01
+
+### TA-0071 · bug · Saving a draft chapter never lands on Page not found
+- do: saving a chapter that is not published takes its author to the story's editor, where the draft is listed, instead of the reading page, which answers not found for an unpublished chapter; saving a published chapter still opens its reading page
+- why: the chapter save always navigates to the reading URL, and the reading page 404s an unpublished chapter even for its author, so every draft save succeeds and then shows Page not found (was tracker H25 item 2)
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-01
+
+### TA-0072 · bug · The moderator stats chart shows an unmeasured day as a gap
+- do: the active-users chart on the moderator stats page draws a day whose count was not measured as a gap or a hollow marker, never as zero
+- why: the aggregator stores no count for a day it cannot measure and the page plots that as 0, so the chart shows a drop to zero that never happened (was tracker H27)
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModStatsPage.razor
+- added: 2026-12-01
+
+### TA-0073 · polish · The story editor's cover control reports each outcome where the author is looking
+- do: a refused cover file's message shows beside the cover picker, removing a cover never reads `Uploading…`, the picker clears its file name after a refusal or a removal, and a status change clears an earlier cover refusal from the form
+- why: the refusal renders in the form's one alert above the Title field, out of view of the picker, one busy flag labels both upload and removal, nothing resets the file input, and a status transition leaves the form's error list as it was (was tracker H32)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- added: 2026-12-01
+
+### TA-0074 · bug · No card offers Report on the viewer's own story or own account
+- do: a story card for the viewer's own story and a user card for the viewer's own account offer no Report wherever they are listed (bookshelves, discovery, tree search, vouch lists), as the comment, blog-post, recommendation and message controls already do
+- why: the story deck knows which stories are the viewer's but still forwards Report to them, and the user card's hosts wire Report for every card, so a member is offered a report of their own work or account (was tracker H39)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Following/VouchList.razor, TheCanalaveLibrary.SharedUI/Discovery, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor
+- added: 2026-12-01
+
+### TA-0075 · polish · A refused folder move shows the story's real folder, and an editor's refusal alert stands clear of its form
+- do: when filing a story into a group folder is refused, the story's folder select shows the folder the story is actually in again; and the story, chapter, blog-post and site-announcement editors leave space between a refusal alert and the form below it, so its Sign in link never touches the first label
+- why: the group page reloads only after a successful file, so a refused one leaves the select on a folder the story is not in until a reload, and the four editors render the alert directly above the form with no space between (was tracker H40)
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor
+- added: 2026-12-01
+
+### TA-0076 · ruling · Every signed-in check on the server goes through the one shared guard
+- do: every server service and endpoint that refuses an anonymous caller takes the caller's id from the shared `RequireUserId` guard, with no private copy or inline repeat of its check, so how an anonymous caller is answered is decided in one place
+- why: the shared-guards ruling keeps one copy of each guard, yet the user-settings service and the badge endpoints keep private copies and the blog-post, comment, fanon, poll, interaction, group, story, spotlight and reveal writes repeat the check inline; the three read services' `RequireAuthenticatedUser` wrappers already call the shared guard (was tracker H41 item 1)
+- code: TheCanalaveLibrary.Core/Identity/ActiveUserContextExtensions.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Badges/BadgeEndpoints.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ServerContentRevealService.cs, TheCanalaveLibrary.Server/ContentGate/ContentRevealRecorder.cs
+- source: .claude/rules/layers/services.md
+- added: 2026-12-01
+
+### TA-0077 · bug · A word count just under a million reads as 1000K words
+- do: every word count the site shows is given in the largest unit it reaches once rounded, so a count just under a million reads `1.0M`, never `1000K` or `1000.0k`, on the story card, the story page, the chapter list and a profile's words-written stat alike
+- why: the thousands branch is picked before rounding, so those counts round up to a thousand thousands; the extract into one story formatter kept the quirk on purpose, and the chapter list and the profile stats block each keep their own copy of the formatter (was MA-209)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor
 - added: 2026-12-01

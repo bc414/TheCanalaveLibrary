@@ -5,14 +5,14 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// Write side of the Moderation feature cluster: the moderator actions. Inherits the read interface
 /// (CQRS-lite with write-inherits-read pattern). Report submission is not here — it is the member-facing
-/// <see cref="IReportSubmissionService"/> (owner ruling D9). Every member requires the Moderator or
+/// <see cref="IReportSubmissionService"/> (owner ruling). Every member requires the Moderator or
 /// Admin role, enforced in the service. Every outcome notification this interface sends is
-/// null-sourced (D5): the acting moderator is never named to the recipient, and never notified of
+/// null-sourced (owner ruling): the acting moderator is never named to the recipient, and never notified of
 /// their own act.
 /// </summary>
 public interface IModerationWriteService : IModerationReadService
 {
-    // ── Moderator queue actions (Feature 47) ─────────────────────────────────────
+    // ── Moderator queue actions ─────────────────────────────────────
 
     /// <summary>
     /// Claims a report for this moderator (<c>UnderReview</c> status).
@@ -21,18 +21,18 @@ public interface IModerationWriteService : IModerationReadService
 
     /// <summary>
     /// Resolves a report with no action taken. Decrements the target's
-    /// <c>ActiveReportCount</c> and notifies the reporter. Closes no other report (owner ruling D7:
+    /// <c>ActiveReportCount</c> and notifies the reporter. Closes no other report (owner ruling:
     /// one moderator's "no" is a ruling on one complaint).
     /// <para>Every resolve path locks the report row and refuses one that is no longer Open or
     /// UnderReview: <see cref="ModerationValidationException"/> ("already resolved"); an unknown report
-    /// id is <see cref="KeyNotFoundException"/> (service §2.1.2).</para>
+    /// id is <see cref="KeyNotFoundException"/>.</para>
     /// </summary>
     Task ResolveNoActionAsync(long reportId, string? actionNotes);
 
     /// <summary>
     /// Resolves a report with a content-removal action. Soft-hides the target (default) or
     /// hard-deletes it (illegal-content path, <paramref name="hardDelete"/> = true).
-    /// <para>Owner ruling D7: in the same transaction, closes every other Open/UnderReview report on the
+    /// <para>Owner ruling: in the same transaction, closes every other Open/UnderReview report on the
     /// same <c>(ReportedEntityType, ReportedEntityId)</c> target as <c>ResolvedActionTaken</c>, moves the
     /// target's <c>ActiveReportCount</c> by −(1 + reports closed), and notifies the reporter, every
     /// distinct sibling reporter, and the content author. A <c>User</c>-targeted report cannot be
@@ -59,7 +59,7 @@ public interface IModerationWriteService : IModerationReadService
     /// A Ban on an already-banned account is not refused here: the standing ban answers the report
     /// (resolved with action taken; no status write, stamp bump or second ban notification).
     /// Tells a member reporter the outcome (<c>ReportResolved</c>, report id). Closes no other report
-    /// (D7).</para>
+    /// (owner ruling).</para>
     /// </summary>
     Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
         string reason, DateTime? suspendedUntilUtc = null);
@@ -74,18 +74,18 @@ public interface IModerationWriteService : IModerationReadService
     /// by the moderator. Because the row opens and resolves together, <c>ActiveReportCount</c> is
     /// deliberately untouched (no +1/-1 pair). Same transition table as
     /// <see cref="ApplyAccountActionAsync"/>, and a second Ban is refused here (there is no report for a
-    /// standing ban to answer); sends no report receipt (the D4 guardrail).</para>
+    /// standing ban to answer); sends no report receipt (an owner ruling's guardrail).</para>
     /// </summary>
     Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId, ModeratorActionType action,
         string reason, DateTime? suspendedUntilUtc = null);
 
     /// <summary>
     /// Returns a Warned, Suspended or Banned user to <c>Active</c> and clears
-    /// <c>SuspendedUntilUtc</c> — the only path out of Banned, and the only writer of <c>Active</c>
-    /// (service §2.1.3(b)). Files a moderator-initiated <c>Report</c> as the audit record (reason
+    /// <c>SuspendedUntilUtc</c> — the only path out of Banned, and the only writer of <c>Active</c>.
+    /// Files a moderator-initiated <c>Report</c> as the audit record (reason
     /// "Other", <c>Notes = ActionTaken = reason</c>), same shape as
     /// <see cref="ApplyAccountActionToUserAsync"/>; <c>ActiveReportCount</c> is untouched. No security
-    /// stamp bump and no notification (no type exists — tracker F14).
+    /// stamp bump and no notification (no type exists).
     /// <para>Throws <see cref="UnauthorizedAccessException"/> for a non-moderator,
     /// <see cref="KeyNotFoundException"/> for an unknown user, and
     /// <see cref="ModerationValidationException"/> for a self-target, a blank or over-long reason, or a
@@ -93,7 +93,7 @@ public interface IModerationWriteService : IModerationReadService
     /// </summary>
     Task ReinstateUserAsync(int targetUserId, string reason);
 
-    // ── Group rescue (owner ruling D13 edge (b), WU-UserDeletion 2026-10-13) ──────
+    // ── Group rescue (owner ruling, WU-UserDeletion 2026-10-13) ──────
 
     /// <summary>
     /// Makes <paramref name="targetUserId"/> an admin of a group that has none — the moderator's remedy
@@ -104,7 +104,7 @@ public interface IModerationWriteService : IModerationReadService
     /// <para>Files a moderator-initiated <c>Report</c> as the audit record in the same save:
     /// <see cref="ReportedEntityType.Group"/> (ledger-only), reason "Other",
     /// <c>Notes = ActionTaken = notes</c>, <c>ReportedUserId = groups.creator_id</c> (often NULL),
-    /// opened and resolved together. No counter moves (<c>GroupsJoined</c> counts rows, not roles — D24).
+    /// opened and resolved together. No counter moves (<c>GroupsJoined</c> counts rows, not roles — owner ruling).
     /// Notifies the promoted user (<c>GroupAdminAssigned</c>, null-sourced) best-effort after commit.</para>
     /// <para>Throws <see cref="UnauthorizedAccessException"/> for a non-moderator
     /// (<see cref="InvalidOperationException"/> when anonymous), <see cref="KeyNotFoundException"/> for an
@@ -113,12 +113,12 @@ public interface IModerationWriteService : IModerationReadService
     /// </summary>
     Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes);
 
-    // ── Submission approval (Feature 48) ─────────────────────────────────────────
+    // ── Submission approval ─────────────────────────────────────────
 
     /// <summary>
-    /// Approves a <c>PendingApproval</c> story (WU-StoryLifecycle, D1): sets
+    /// Approves a <c>PendingApproval</c> story (WU-StoryLifecycle, owner ruling): sets
     /// <c>StoryStatusId = PostApprovalStatus</c>, stamps <c>PublishedDate</c> if the story was never
-    /// published (D2), and adds 1 to the author's monotonic <c>ApprovedStorySubmissions</c> — the
+    /// published (owner ruling), and adds 1 to the author's monotonic <c>ApprovedStorySubmissions</c> — the
     /// status flip and the increment commit in one transaction. Fires <c>StoryApproved</c>
     /// best-effort after commit.
     /// <para>Throws <see cref="KeyNotFoundException"/> for an unknown story, and
@@ -142,7 +142,7 @@ public interface IModerationWriteService : IModerationReadService
 
     /// <summary>
     /// Revokes (<paramref name="canAutoApprove"/> = false) or restores a user's
-    /// <c>CanAutoApprove</c> flag (WU-StoryLifecycle, D1). Files a moderator-initiated <c>Report</c>
+    /// <c>CanAutoApprove</c> flag (WU-StoryLifecycle, owner ruling). Files a moderator-initiated <c>Report</c>
     /// as the audit record, same shape as <see cref="ApplyAccountActionToUserAsync"/>. An unchanged
     /// value is a no-op that writes no row. No notification.
     /// <para>Throws <see cref="UnauthorizedAccessException"/> for a non-moderator,

@@ -5,7 +5,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Singleton in-process coalescing buffer for story view pings (Feature 45 L2 — the
+/// Singleton in-process coalescing buffer for story view pings (L2 — the
 /// signal-buffering pattern, layer2-services.md; sibling of <see cref="ReadingProgressBuffer"/>).
 /// Coalescing is a per-story <b>sum</b>: N views of a story in a flush window become one entry.
 /// <see cref="ViewCountFlushWorker"/> drains into <c>daily_story_stats</c> (per-story/day

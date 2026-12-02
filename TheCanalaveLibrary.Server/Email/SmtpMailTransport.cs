@@ -11,8 +11,8 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// MailKit/SMTP implementation of <see cref="IMailTransport"/> — the app's only real outbound-mail
 /// path. Sends over whatever <see cref="EmailOptions.Smtp"/> points at: the Mailpit dev inbox under
-/// the Aspire path, or the chosen provider's SMTP endpoint in production (decision row 8,
-/// `.claude/roadmap.md`). Selected by the <c>Email:Provider = "Smtp"</c> switch in Program.cs;
+/// the Aspire path, or the chosen provider's SMTP endpoint in production. Selected by the
+/// <c>Email:Provider = "Smtp"</c> switch in Program.cs;
 /// <see cref="NoOpMailTransport"/> stays registered when unconfigured.
 ///
 /// <para>This is the send body extracted verbatim from <c>SmtpEmailSender</c> at WU-NotifEmail

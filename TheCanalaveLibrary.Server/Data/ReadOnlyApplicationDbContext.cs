@@ -52,7 +52,7 @@ public class ReadOnlyApplicationDbContext : ApplicationDbContext
         // pending-submissions queue must see PendingApproval). Unlike the rating filter, this is
         // confidentiality, not consent — reveals and personalScope never bypass it. "Draft" covers
         // both a never-published story and one its author pulled back (unpublish is a legal author
-        // move since WU-StoryLifecycle, D1); Story.PublishedDate IS NULL tells them apart (D2).
+        // move since WU-StoryLifecycle, owner ruling); Story.PublishedDate IS NULL tells them apart (owner ruling).
         modelBuilder.Entity<Story>().HasQueryFilter("StoryStatus",
             s => (s.StoryStatusId != StoryStatusEnum.Draft
                   && s.StoryStatusId != StoryStatusEnum.PendingApproval

@@ -6,8 +6,7 @@ attacker-controllable.** Nothing the browser claims about itself is trusted; val
 server-side, at or below the service layer.
 
 Viewer access gating (the Class-A security-boundary vs Class-B mature-consent split, interstitials,
-gated-existence reads) is governed by `.claude/design/access-gating-first-principles.md`
-(authoritative model; surface inventory in `access-gating-audit.md`) — this file owns the
+gated-existence reads) is governed by its own model — this file owns the
 transport/hardening half, that model owns which reads a viewer may see at all.
 
 ## Upload Content Pipeline (sniff + re-encode)
@@ -28,10 +27,10 @@ actual bytes. Why the steps the class doc lists are there:
 Library: **SixLabors.ImageSharp, held at 3.1.12** (Split License — free below the
 small-business revenue threshold; a hobby fanfiction site qualifies. Re-check terms if the
 project ever takes money beyond donations). **Do not bump to 4.x or 3.2.x without the owner's
-call (`roadmap.md` decision row 21, tracker E9):** both lines run Six Labors' build-time license
+call:** both lines run Six Labors' build-time license
 check (`$(SixLaborsLicenseKey)` — a Release build fails without one, a Debug build only warns).
 3.2.0 shipped the 2026-10 security fixes *together with* that check, so the 3.1.x line gets no
-more security patches. Until the owner picks a key, a library swap or standing risk, the five
+more security patches. The five
 2026-10 advisories are accepted risk; see §"Dependency Vulnerability Scan Cadence". If the owner
 picks a key, take **4.1.2+**: 3.2.x carries the fixes but still fails the scan (the GitHub-reviewed
 ranges recorded on 2026-10-12 run to `<= 4.1.1`). Dependabot's 3.2.x minor-bump PR fails CI's
@@ -88,12 +87,12 @@ per `WriteActionKind`, whose limits are `ServerWriteRateLimitService.DefaultLimi
     refused call would leave the dirty entity for the circuit's next `SaveChanges`). A side
     benefit: failed validation never spends one of the five tokens.
   - **Why the bucket charges *every* notifying request, first requests included.** A state guard
-    ("one re-request per decline"), which D20 allows in place of the bucket
+    ("one re-request per decline"), which an owner ruling allows in place of the bucket
     (`.claude/rules/layers/security.md`), does not close the vector. `RevokeAsync` deletes a
     Declined credit and `DeleteLineageAsync` deletes a Rejected link, both from the UI, so
     revoke-then-request takes the fresh-insert branch and re-notifies with no evidence of the repeat
     left. The service cannot tell a first request from a repeat, so it charges both. Consequence the
-    owner may revisit (decision row 26): crediting a sixth collaborator in one sitting waits three
+    owner may revisit: crediting a sixth collaborator in one sitting waits three
     minutes.
   - **The reveal's target check is the viewer's confidentiality predicate, never ground truth**
     (`.claude/rules/features/content-gate.md`).
@@ -129,15 +128,15 @@ DF-0009). How a row is classified: `.claude/rules/layers/security.md`.
 | **Hard-capped** — Spotlight `RedeemSlotAsync`, badge `SetDisplayOrderAsync`, `EnsureMyVerificationCodeAsync` | `RedeemSlotAsync` is user-facing, not mod-only: the consumed grant is the rate limit, and grants are mod-gated (`ServerSpotlightSlotAllocator`). `SetDisplayOrderAsync` is a self-scoped reorder over owned badges. The verification code is idempotent. |
 | **Story status moves** — `TransitionStatusAsync` | Updates one row in place through the transition table and notifies nobody. It never re-stamps `PublishedDate` or `LastUpdatedDate`, so a loop cannot bump the story; a submit/withdraw loop re-stamps one queue row and never adds one. |
 | **Chapter publish** — `SetPublishedAsync` | The new-chapter fan-out fires once per chapter, on the `FirstPublishedDate` stamp, so it is bounded by chapter creates (`ContentCreate`); a republish never re-notifies. |
-| **Group curation** — `AddStoryAsync` | **Flagged, not exempt by ruling (decision row 26 / tracker F23).** Each add of a distinct story notifies every opted-in member (type 60) and the story's author (25), anchored on the new `GroupStory` row (`.claude/rules/features/notifications.md`), so dedup never merges two adds; an admin's remove + re-add mints a new row and re-notifies. What bounds it today: members opted in (`NotifyForNewStory`) and can leave, and each story can be in a group once. Folder CRUD is group-admin-only structural curation with no notification. |
-| **Saved tag selections** — `CreateAsync`, `UpdateAsync`, `CopyPublicSelectionAsync` | D20: covered by the caps half's per-selection entry cap (pending), not by a bucket. Unlike custom lists (100), **no per-user selection-count cap exists** (tracker D17). |
+| **Group curation** — `AddStoryAsync` | **Not exempt by ruling.** Each add of a distinct story notifies every opted-in member (type 60) and the story's author (25), anchored on the new `GroupStory` row (`.claude/rules/features/notifications.md`), so dedup never merges two adds; an admin's remove + re-add mints a new row and re-notifies. What bounds it today: members opted in (`NotifyForNewStory`) and can leave, and each story can be in a group once. Folder CRUD is group-admin-only structural curation with no notification. |
+| **Saved tag selections** — `CreateAsync`, `UpdateAsync`, `CopyPublicSelectionAsync` | Owner ruling: covered by the caps half's per-selection entry cap (not built), not by a bucket. Unlike custom lists (100), **no per-user selection-count cap exists**. |
 | **Server-internal** — the `ServerNotificationWriteService` fan-out, badge `AwardAsync` | Never user-invoked: notification producers are classified at their callers; `AwardAsync` is deliberately unmapped (`BadgeEndpoints`) and runs server-side only. |
 | **Buffered loss-tolerant signals** — reading progress, user activity | In-process buffers keyed per (user, chapter) / per user; a loop overwrites one buffer slot (`layer2-services.md` §"Signal Buffering"). |
 | **View ping** — `RecordViewAsync` (anonymous) | **Ratified unthrottled** (`.claude/rules/layers/security.md`). |
 | **Content gate, the other two** — anonymous reveal, `/content-gate/mature`, `/refresh-claims` | The anonymous reveal writes only the viewer's own cookie (LRU-capped at 50); the mature flip is a self-scoped setting plus a cookie reissue; refresh is idempotent. |
 | **Moderator/admin-gated** — all of `IModerationWriteService` (including `AssignGroupAdminAsync`, story approve/reject, `SetCanAutoApproveAsync`), EV approve/reject, `SetIntAsync` (`RequireModerator`), tag writes (`RequireModerator` + the `TagWrites` edge policy), Fanon `LinkGroupAsync` / `NotifyNewAuthorsAsync`, Spotlight `GrantSlotAsync` / `RevokeSlotAsync` (`RequireModerator`) | Mod actions are never throttled. **Fanon's author half** (`AdoptAsync`, `AdoptAllAsync`, `SetDismissedAsync`) is user-facing, not mod-gated: self-scoped to the caller's own stories, no notification; HTTP carries `TagWrites`, the circuit path is unthrottled. |
 | **Self-scoped settings and account** — profile / reader / privacy / author / appearance settings, filter settings, the new-message email preference (`SetMyNewMessageEmailEnabledAsync`), self account deletion | Self-scoped. Avatar upload is covered by `ImageUpload`. The email preference is one idempotent column write on the caller's own row and sends nothing. |
-| **Import `/resplit`**; **unsubscribe** | `/resplit` re-splits an already-parsed result (bounded by `ImportLimits`, no decode). Both unsubscribe groups (`/unsubscribe/{token}`, `/unsubscribe/messages/{token}`) carry the `Unsubscribe` edge policy (anonymous, per-IP). The import *commit* loops `CreateChapterAsync` under `ContentCreate`, so an import of more than five chapters partially commits and then refuses (tracker D16). |
+| **Import `/resplit`**; **unsubscribe** | `/resplit` re-splits an already-parsed result (bounded by `ImportLimits`, no decode). Both unsubscribe groups (`/unsubscribe/{token}`, `/unsubscribe/messages/{token}`) carry the `Unsubscribe` edge policy (anonymous, per-IP). The import *commit* loops `CreateChapterAsync` under `ContentCreate`, so an import of more than five chapters partially commits and then refuses. |
 
 ## HTTP Edge Rate Limiting
 
@@ -229,7 +228,7 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   `HttpContext` — a warn/suspend/ban is applied by a *moderator*, in a different DI scope and a
   different circuit, so nothing in the app can reach the target's session to reissue its cookie.
 
-## External story links — verified by a moderator's own browser (Feature 53)
+## External story links — verified by a moderator's own browser
 
 Both tiers confirmed by a moderator opening the URL in their own browser — **no server-side outbound HTTP / scraping, ever** (SSRF surface + Cloudflare/FFN blocking risk; permanently deferred, not a future phase of this feature).
 
@@ -246,9 +245,9 @@ every cookie.
 are retained — **never delete rows from `data_protection_keys`** (deleting = permanent loss of
 everything they protect).
 
-## One-click unsubscribe tokens (shared convention, owner ruling D18)
+## One-click unsubscribe tokens (shared convention, owner ruling)
 
-Every outbound non-transactional email carries a one-click unsubscribe. D18 makes the pattern a
+Every outbound non-transactional email carries a one-click unsubscribe. The owner's ruling makes the pattern a
 **shared convention, not shared code**: each owning feature mints its own token service and
 endpoint, and both conform to these rules.
 
@@ -291,17 +290,17 @@ pins carry extra rules:
   an HtmlSanitizer release that declares it; the 0.17 → 1.x jump is why. On every bump, also read
   AngleSharp's own repository advisories. They can land before the GitHub-reviewed database that
   the scan reads; GHSA-cgp3 did. Tests.RazorComponents (bUnit) pins the same AngleSharp version.
-- **ImageSharp stays at 3.1.12** until the owner rules on tracker E9 (§"Upload Content Pipeline").
+- **ImageSharp stays at 3.1.12** (§"Upload Content Pipeline").
 
 **The allow-list is the defence in depth.** Through 1.8.4, AngleSharp still writes `<`/`>` raw
 inside serialized attribute values; the advisory text names this as an ingredient, but the 1.5.0
 fix did not change it. So the allow-list remains the defence in depth (`layer2-services.md` §"User
 HTML Is Sanitized Once, On Save"): it admits no attribute except a scheme-checked `href`.
 
-**Accepted risk — ImageSharp 3.1.12, pending decision row 21 (tracker E9).** On 3.1.12 every
+**Accepted risk — ImageSharp 3.1.12.** On 3.1.12 every
 vector is unreachable through `ImageUploadProcessor`, the only ImageSharp consumer, while the three
-constraints in §"Upload Content Pipeline" Rules hold. The report-only scan keeps listing ImageSharp
-until E9 is decided. That is expected, not a regression.
+constraints in §"Upload Content Pipeline" Rules hold. The report-only scan keeps listing ImageSharp.
+That is expected, not a regression.
 
 **The scan cannot see the host runtime.** The Server, the only internet-facing consumer, never
 uses the `System.Security.Cryptography.Xml` package: .NET 10 prunes it, and the assembly comes from
@@ -313,7 +312,7 @@ has, so the host must run a patched .NET servicing release.
 
 ## Deployment-Time Hardening
 
-Security items that only make sense at deployment (tracker E3 holds the work). Each carries its
+Security items that only make sense at deployment. Each carries its
 constraint or reason:
 
 - **Cloudflare SSL/TLS mode Full (Strict)** — edge-to-origin hop encrypted and validated.

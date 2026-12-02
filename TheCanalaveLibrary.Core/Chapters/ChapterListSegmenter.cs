@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Core;
 /// to re-segment after a read-state mutation (InteractiveAuto: server circuit or WASM). Never
 /// fork this logic per host — that drift is exactly what this placement prevents.
 ///
-/// <para><b>The model (settled 2026-07-12, audit/Chapters.md "WU45 settled design"):</b> the
+/// <para><b>The model (owner ruling, settled 2026-07-12):</b> the
 /// chapter list is one flat ordered sequence. Every chapter is governed by exactly one collapse
 /// authority:</para>
 /// <list type="bullet">

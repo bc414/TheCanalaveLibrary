@@ -1,10 +1,9 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write side of the Saved Tag Selections service contract (Feature 15, WU43). Every method requires
+/// Write side of the Saved Tag Selections service contract (WU43). Every method requires
 /// an authenticated user (<see cref="IActiveUserContext.UserId"/>); update/delete additionally require
-/// ownership. No per-user cap (unlike <c>Vouch</c>'s 5) — deliberate, see <c>audit/Tags.md</c>
-/// Feature 15.
+/// ownership. No per-user cap (unlike <c>Vouch</c>'s 5) — deliberate.
 /// </summary>
 public interface ISavedTagSelectionWriteService
 {

@@ -16,7 +16,7 @@ namespace TheCanalaveLibrary.Client;
 /// rebuilds that exception through <c>ClientHttpHelpers.ThrowIfWriteFailedAsync</c>, the same shape as
 /// <c>ClientTreeSearchReadService.SearchAsync</c>; before WU-ParityAndRemaining (2026-10-13) a bare
 /// <c>EnsureSuccessStatusCode</c> turned it into an <see cref="HttpRequestException"/> and the message
-/// was lost on WASM (service audit §2.7.7). The story pivot and the node-display read stay
+/// was lost on WASM. The story pivot and the node-display read stay
 /// <c>EnsureSuccessStatusCode</c>: their endpoints are plain pass-throughs that never answer a typed
 /// 400, so any failure there is a client bug or a fault (layer5-wasm.md §"Reads with non-scalar
 /// parameters" → "Which translator a read uses").</para>

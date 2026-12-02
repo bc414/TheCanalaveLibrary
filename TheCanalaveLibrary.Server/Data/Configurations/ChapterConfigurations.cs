@@ -12,7 +12,7 @@ public sealed class ChapterConfiguration : IEntityTypeConfiguration<Chapter>
         // A story cannot have two chapters with the same number
         builder.HasIndex(e => new { e.StoryId, e.ChapterNumber }).IsUnique();
 
-        // A published chapter carries its first-publish anchor (owner ruling D2, WU-StoryLifecycle;
+        // A published chapter carries its first-publish anchor (owner ruling, WU-StoryLifecycle;
         // routed here to WU-SchemaHardening). One direction only: the anchor is never moved, so an
         // unpublished chapter keeps it.
         builder.ToTable(t => t.HasCheckConstraint(
@@ -36,7 +36,7 @@ public sealed class ChapterConfiguration : IEntityTypeConfiguration<Chapter>
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // RESTRICT (D10): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
+        // RESTRICT (owner ruling): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
         builder.HasMany(c => c.ChapterComments)
             .WithOne(cc => cc.Chapter)
             .HasForeignKey(cc => cc.ChapterId)

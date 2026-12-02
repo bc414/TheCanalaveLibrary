@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="IMessagingWriteService"/> (WU35, Feature 49).
+/// Integration tests for <see cref="IMessagingWriteService"/> (WU35).
 ///
 /// <b>Covered:</b> StartConversation (creates correct rows); validation guards (empty subject,
 /// self-message); AllowPrivateMessages gate (UsersOnly allows, Nobody blocks, Following requires
@@ -113,7 +113,7 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
             .Should().Be(0);
     }
 
-    // ── One unit of work (WU-NotificationCorrectness, service audit §2.8) ─────────
+    // ── One unit of work (WU-NotificationCorrectness) ─────────────────────────────
 
     [Fact]
     public async Task StartConversation_CommitsTheWholeGraphInOneSave()

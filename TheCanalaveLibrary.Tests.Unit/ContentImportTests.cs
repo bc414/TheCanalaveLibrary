@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for the chapter import pipeline (Feature 63, WU38d): the normalizer, the splitter,
+/// Unit tests for the chapter import pipeline (WU38d): the normalizer, the splitter,
 /// the service guards, and — the backbone — <b>round-trips through the WU38c export writers</b>
 /// (export a story → import the bytes → the allowlist content survives). Tier: Unit
 /// (directly-constructed Server services, no host/DB — testing.md).

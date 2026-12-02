@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Stamps <see cref="ItemKey"/> = true into <c>HttpContext.Items</c> when the request comes from
-/// a verified search crawler (Pattern B serving — WU-AccessGate; audit/Seo.md). Surfaced as
+/// a verified search crawler (Pattern B serving — WU-AccessGate). Surfaced as
 /// <c>IActiveUserContext.IsVerifiedBot</c>; gated pages serve full content + adult labels to
 /// verified bots instead of the consent interstitial.
 ///

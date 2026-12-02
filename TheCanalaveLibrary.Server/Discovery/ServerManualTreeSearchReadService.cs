@@ -5,10 +5,10 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Manual Tree Search pivots (Feature 33 / WU40) — stateless, degree-1 queries over LIVE tables.
+/// Manual Tree Search pivots (WU40) — stateless, degree-1 queries over LIVE tables.
 /// See <see cref="IManualTreeSearchReadService"/> for the contract and privacy model.
 ///
-/// <para><b>Design notes (audit/Discovery.md F33):</b> this service owns its own recommendation-
+/// <para><b>Design notes:</b> this service owns its own recommendation-
 /// family / favoriters / catalog queries rather than composing
 /// <c>IRecommendationReadService.GetForStoryAsync</c> — that method returns the full unpaged list
 /// with no flag composition, and honest per-section paging (count + page in SQL) is a settled

@@ -140,9 +140,9 @@
     // saved selection) to force TagSelector remount — see the @key comment above.
     private int _selectionGeneration;
 
-    // MA-402, the same guard ResultsFilterPanel uses. Seeds routinely arrive AFTER first render:
+    // The same guard ResultsFilterPanel uses. Seeds routinely arrive AFTER first render:
     // the dispatcher resolves §8.7 defaults asynchronously, and the device-local filter restore
-    // (decision row 13) only runs once JS interop is available, i.e. post-render. A first-render-only
+    // (owner ruling) only runs once JS interop is available, i.e. post-render. A first-render-only
     // seed would leave the selectors visibly empty while the query behind them was filtered —
     // exactly the mismatch found in browser verification of WU-DiscoveryFilterRestore.
     private bool _userHasInteracted;
@@ -231,7 +231,7 @@
     /// </summary>
     private async Task ApplySavedSelectionAsync(SavedTagSelectionDetailDto detail)
     {
-        // A deliberate user choice, so it outranks any later seed re-sync (MA-402).
+        // A deliberate user choice, so it outranks any later seed re-sync.
         _userHasInteracted = true;
 
         _included = TagTypes.ToDictionary(t => t, _ => new List<TagChipDto>());

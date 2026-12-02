@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="RecommendationHelpfulPrompt"/> — rebuilt for owner ruling D3
+/// Render tests for <see cref="RecommendationHelpfulPrompt"/> — rebuilt for an owner ruling
 /// (WU-InertFeatures): the prompt shows the recommendation itself as a reminder (read-only card:
 /// body and recommender), has exactly two controls — Yes (thumbs up) → <c>OnHelpful</c>, X →
 /// <c>OnDismiss</c> — and closes after either. "No thanks" is gone (X is the decline).

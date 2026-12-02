@@ -42,11 +42,11 @@ public partial class Report
 
     /// <summary>
     /// The account answerable for the reported artifact <b>at the moment the report was filed</b>
-    /// (owner ruling D8): the user for a <c>User</c> report, the sender for a <c>Message</c>, the author
+    /// (owner ruling): the user for a <c>User</c> report, the sender for a <c>Message</c>, the author
     /// for a Story/Comment/BlogPost/Recommendation, the founder (<c>groups.creator_id</c>) for a ledger-only
     /// <c>Group</c> row. A snapshot — never re-resolved, so nothing that later
     /// reassigns ownership rewrites report history. NULL = unknown, anonymized or deleted (FK
-    /// <c>ON DELETE SET NULL</c>; or a founderless <c>Group</c>, the one designed NULL — D13), never
+    /// <c>ON DELETE SET NULL</c>; or a founderless <c>Group</c>, the one designed NULL — owner ruling), never
     /// "has no owner". Makes a user's moderation history one predicate across every target type.
     /// </summary>
     public int? ReportedUserId { get; set; }

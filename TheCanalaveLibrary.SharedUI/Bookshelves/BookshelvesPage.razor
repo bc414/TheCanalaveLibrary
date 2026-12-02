@@ -145,7 +145,7 @@ else
     private BookshelfTab _tab;
     private int? _currentUserId;
 
-    // The viewer's DefaultPaginationSize (tracker B16), resolved once in OnInitializedAsync before
+    // The viewer's DefaultPaginationSize, resolved once in OnInitializedAsync before
     // the first listing load, on both render passes — a restored page must sit under a pager of the
     // same size. Every filter this page builds carries it; the panel echoes it on Apply.
     private int _pageSize = new StoryFilterDto().PageSize;

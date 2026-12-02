@@ -11,8 +11,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Regression guards for the accepted-risk posture on SixLabors.ImageSharp 3.1.12 (tracker E9;
-/// security.md §"Dependency Vulnerability Scan Cadence"). The 2026-10 advisories are fixed only in
+/// Regression guards for the accepted-risk posture on SixLabors.ImageSharp 3.1.12
+/// (security.md §"Dependency Vulnerability Scan Cadence"). The 2026-10 advisories are fixed only in
 /// license-key-gated releases, so the project stays on 3.1.12 because every vector is unreachable
 /// through <see cref="ImageUploadProcessor"/>. These tests feed the advisories' own payloads through
 /// the pipeline and fail if a later change makes a vector reachable: a TIFF decoder added to the

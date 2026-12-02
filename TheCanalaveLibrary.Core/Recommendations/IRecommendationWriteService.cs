@@ -64,7 +64,7 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// notification), publicly hidden, and sticky: the recommender cannot edit, delete, or
     /// resubmit — only <see cref="UnblockAsync"/> reverses it. Clears the revision note and both
     /// curation flags, and deletes every reader's attribution naming it in the same save (owner
-    /// ruling D3, trigger 5 — a recommendation that can't be displayed can't be reminded or credited;
+    /// ruling — a recommendation that can't be displayed can't be reminded or credited;
     /// unblocking does not restore them).
     /// </summary>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
@@ -88,7 +88,7 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// caller's new like state. No notification — anti-addictive design (§6.11).
     /// A new like requires the recommendation's story to be visible to the caller; an unlike (the
     /// caller already holds a like row) is a clear and always succeeds, even when the story is now
-    /// hidden (owner ruling D6). The response is a read and stays gated: an unlike under a hidden
+    /// hidden (owner ruling). The response is a read and stays gated: an unlike under a hidden
     /// story returns <c>(LikeCount: 0, IsLiked: false)</c>.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Recommendation not found, or (liking only) its story is not visible to the caller.</exception>
@@ -118,10 +118,10 @@ public interface IRecommendationWriteService : IRecommendationReadService
     Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted);
 
     /// <summary>
-    /// The helpful prompt's <b>Yes</b> (spec §5.6, owner ruling D3): records that the recommendation
+    /// The helpful prompt's <b>Yes</b> (spec §5.6, owner ruling): records that the recommendation
     /// helped the caller find the story — <c>SuccessfulRecCount</c> +1 and the recommender's badge
     /// credit — and consumes the caller's attribution in the same save, so the prompt never returns.
-    /// <b>Requires the caller's attribution for this recommendation</b> (the service audit's §2.4.1
+    /// <b>Requires the caller's attribution for this recommendation</b> (the
     /// credit-faucet fix): without one, or when the recommendation is not <c>Approved</c> or is taken
     /// down, it throws <see cref="KeyNotFoundException"/> and nothing changes. An already-recorded
     /// success is an idempotent no-op that still clears a lingering attribution row.
@@ -132,9 +132,9 @@ public interface IRecommendationWriteService : IRecommendationReadService
     Task RecordSuccessAsync(int recommendationId);
 
     /// <summary>
-    /// The helpful prompt's <b>X</b> — the decline (owner ruling D3): deletes the caller's attribution
+    /// The helpful prompt's <b>X</b> — the decline (owner ruling): deletes the caller's attribution
     /// naming <paramref name="recommendationId"/> so the prompt never returns. A clear of the caller's
-    /// own row, so no visibility guard runs (D6); a no-op when no such row exists.
+    /// own row, so no visibility guard runs (owner ruling); a no-op when no such row exists.
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task DismissHelpfulPromptAsync(int recommendationId);

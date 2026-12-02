@@ -4,8 +4,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The poll edit-notification sweep body (Feature 37, WU-Polls; settled 2026-07-12 —
-/// <c>audit/BlogPosts.md</c> F37): material edits to a voted-on poll stamp
+/// The poll edit-notification sweep body (WU-Polls; owner ruling, settled 2026-07-12):
+/// material edits to a voted-on poll stamp
 /// <c>BasePoll.LastEditedAt</c>; once a poll has been quiet for
 /// <see cref="QuietPeriod"/> (no further edit), its current voters get one
 /// <c>PollUpdated</c> notification for the whole burst, then <c>EditNotifiedAt</c> is stamped.
@@ -39,7 +39,7 @@ public sealed class PollEditNotificationSweeper(
                 p.PollId,
                 p.OwnerId,
                 BlogPostId = p is BlogPostPoll ? (int?)((BlogPostPoll)p).BlogPostId : null,
-                // Live voters only: an anonymized vote (owner ruling D13 — the voter deleted their
+                // Live voters only: an anonymized vote (owner ruling — the voter deleted their
                 // account) has no one to notify, and a NULL id would fail the recipient FK.
                 VoterIds = p.PollOptions
                     .SelectMany(o => o.Votes).Where(v => v.UserId != null)
@@ -55,8 +55,8 @@ public sealed class PollEditNotificationSweeper(
                 // Current voters only — a voter who retracted since the edit isn't notified.
                 // Voters may legitimately be empty (every vote sat on a since-deleted option);
                 // the stamp still lands so the poll doesn't rescan forever. OwnerId is null when the
-                // owner's account was deleted after the edit (D11): the notification goes out
-                // null-sourced (D4's "actor since deleted").
+                // owner's account was deleted after the edit (owner ruling): the notification goes out
+                // null-sourced (owner ruling: "actor since deleted").
                 if (poll.VoterIds.Length > 0)
                     await notifications.NotifyPollUpdatedAsync(
                         poll.OwnerId, poll.VoterIds, poll.BlogPostId ?? 0);

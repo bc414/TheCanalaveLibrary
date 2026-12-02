@@ -118,7 +118,7 @@ public class TagFilterTests : BunitContext
     [Fact]
     public async Task LateSeed_DoesNotClobberTheUsersOwnEdit()
     {
-        // MA-402: once the user has touched the axis, a later seed must lose.
+        // Once the user has touched the axis, a later seed must lose.
         TagFilterSelection? emitted = null;
         IRenderedComponent<TagFilter> cut = Render<TagFilter>(p => p
             .Add(c => c.TagTypes, [TagTypeEnum.Genre])

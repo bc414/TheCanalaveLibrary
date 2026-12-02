@@ -9,8 +9,7 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="IImageStorageService"/> implementation. Extracted (WU-S3Garage) so
 /// <c>LocalImageStorageService</c> and <c>S3ImageStorageService</c> cannot drift: identical
 /// allow-list, identical size cap, identical keys — which is what keeps a stored
-/// <c>/uploads/…</c> path interchangeable across implementations (audit/ImageStorage.md
-/// "Key convention").
+/// <c>/uploads/…</c> path interchangeable across implementations.
 /// </summary>
 public static class ImageUploadRules
 {
@@ -62,7 +61,7 @@ public static class ImageUploadRules
     /// <summary>
     /// The top-level key prefixes <see cref="BuildKey"/> writes under — the whole upload key space.
     /// <see cref="IImageStorageService.EnumerateAsync"/> lists these and nothing else: sprites may
-    /// share the production bucket and must never reach the orphan sweep (owner ruling D14).
+    /// share the production bucket and must never reach the orphan sweep (owner ruling).
     /// </summary>
     public static readonly IReadOnlyList<string> KeyPrefixes = ["stories/", "users/"];
 
@@ -81,7 +80,7 @@ public static class ImageUploadRules
     /// matching its folder, the guid in <see cref="Guid.ToString()"/>'s lowercase "D" format, and the
     /// extension one this service family writes. The orphan sweep deletes only keys that pass: anything
     /// else in the upload prefixes (a hand-placed file, a traversal-shaped name) is foreign, never ours
-    /// to delete (owner ruling D14).
+    /// to delete (owner ruling).
     /// </summary>
     public static bool IsGeneratedKey(string? key)
     {

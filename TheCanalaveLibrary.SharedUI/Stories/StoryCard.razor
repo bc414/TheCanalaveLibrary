@@ -57,11 +57,11 @@
                 <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
                         @onclick="() => InvokeAndClose(OnReport)">Report</button>
             }
-            @* Add-to-custom-list expander (Feature 51, WU-CustomLists) — self-contained composite
+            @* Add-to-custom-list expander (WU-CustomLists) — self-contained composite
                that owns its own write (AuthorizeView-gated inside; anonymous viewers see nothing).
                Keeps the menu open, same discipline as Download/StoryViewStats below. *@
             <AddToCustomListMenu StoryId="@Story.StoryId" />
-            @* Download section (Feature 54, WU38c) — expands to per-format anchor links.
+            @* Download section (WU38c) — expands to per-format anchor links.
                Anchors, not an EventCallback: downloads must bypass the circuit
                (layer2-services.md "File Downloads Bypass the Circuit"). Keeps the menu open,
                same discipline as StoryViewStats below. *@
@@ -73,7 +73,7 @@
             {
                 <StoryDownloadLinks StoryId="@Story.StoryId" ShowLabel="false" Class="px-3 py-1.5" />
             }
-            @* On-demand view-stats reveal (Feature 45) — non-sortable informational metric,
+            @* On-demand view-stats reveal — non-sortable informational metric,
                available to anyone, fetched only when asked (keeps the menu open to show it).
                Self-contained composite that owns its own read — same discipline as the
                interaction panel below (this card stays injection-free). *@
@@ -166,7 +166,7 @@
     private string StoryHref => $"/story/{Story.StoryId}";
     private string AuthorHref => $"/user/{Story.AuthorId}";
 
-    // ── Computed display properties (labels via StoryDisplayFormat — MA-209) ─────
+    // ── Computed display properties (labels via StoryDisplayFormat) ─────
 
     private string WordCountDisplay => StoryDisplayFormat.WordCount(Story.WordCount);
     private string StatusLabel => StoryDisplayFormat.StatusLabel(Story.StoryStatusId);

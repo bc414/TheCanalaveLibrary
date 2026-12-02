@@ -266,7 +266,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         post!.IsLikedByCurrentUser.Should().BeTrue();
     }
 
-    // ── Per-subtype lifecycle (owner ruling D10, WU-TptHardDelete) ───────────────
+    // ── Per-subtype lifecycle (owner ruling, WU-TptHardDelete) ───────────────────
 
     [Fact]
     public async Task DeleteBlogPost_WithAGroupPostId_ThrowsKeyNotFound_AndThePostSurvives()

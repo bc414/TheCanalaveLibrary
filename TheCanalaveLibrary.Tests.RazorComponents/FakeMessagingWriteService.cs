@@ -148,7 +148,7 @@ public class FakeMessagingWriteService : IMessagingWriteService
         return Task.CompletedTask;
     }
 
-    // ── New-message email preference (owner ruling D18) ────────────────────────────
+    // ── New-message email preference (owner ruling) ────────────────────────────────
 
     /// <summary>The stored preference <see cref="GetMyNewMessageEmailEnabledAsync"/> returns (default on,
     /// like <c>User.EmailOnNewMessage</c>).</summary>

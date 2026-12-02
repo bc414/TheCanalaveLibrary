@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Client;
 /// WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates StoryEndpoints' status codes back into the service contract's typed exceptions so
-/// components behave identically on either side of the interface — the shared MA-008 shape
+/// components behave identically on either side of the interface — the shared shape
 /// (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
 /// <see cref="StoryValidationException"/>.
 /// </para>
@@ -57,7 +57,7 @@ public sealed class ClientStoryWriteService(HttpClient http) : ClientStoryReadSe
         return (await response.Content.ReadFromJsonAsync<string>())!;
     }
 
-    /// <summary>Bodiless <c>DELETE api/stories/{id}/cover</c> → 204 (owner ruling D14: clearing a
+    /// <summary>Bodiless <c>DELETE api/stories/{id}/cover</c> → 204 (owner ruling: clearing a
     /// cover is its own call).</summary>
     public async Task RemoveCoverArtAsync(int storyId)
     {
@@ -65,8 +65,8 @@ public sealed class ClientStoryWriteService(HttpClient http) : ClientStoryReadSe
         await ThrowIfWriteFailedAsync(response);
     }
 
-    /// <summary>Bodiless <c>DELETE api/stories/{id}</c> → 204: the author story delete (owner ruling
-    /// D15). 401/403/404 come back as the contract's exceptions through the shared mapping.</summary>
+    /// <summary>Bodiless <c>DELETE api/stories/{id}</c> → 204: the author story delete (owner ruling).
+    /// 401/403/404 come back as the contract's exceptions through the shared mapping.</summary>
     public async Task DeleteStoryAsync(int storyId)
     {
         HttpResponseMessage response = await Http.DeleteAsync($"api/stories/{storyId}");
@@ -74,7 +74,7 @@ public sealed class ClientStoryWriteService(HttpClient http) : ClientStoryReadSe
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of StoryEndpoints') — the
-    /// shared MA-008 shape.</summary>
+    /// shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new StoryValidationException([.. errs]));
 }

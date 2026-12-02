@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read interface for the badge feature (Feature 50, WU36).
+/// Read interface for the badge feature (WU36).
 /// Returns earned badge data for the curation settings form.
 /// </summary>
 public interface IBadgeReadService

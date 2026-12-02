@@ -61,8 +61,7 @@ public class ServerFanonReadService(
         Dictionary<int, TagChipDto> targetChips = await ChipsByIdAsync(readDb, links.Select(l => l.TargetTagId).Distinct().ToList());
 
         // ── Two batched queries for the whole page's linked groups (never per-group: the
-        //    "Two-Pass Batch Enrichment" rule in layer2-services.md, and the defect shape
-        //    tracker MA-408 exists for). ──
+        //    "Two-Pass Batch Enrichment" rule in layer2-services.md). ──
         List<int> targetIds = links.Select(l => l.TargetTagId).Distinct().ToList();
 
         // (1) notified (target, user) pairs — serves BOTH the notified count and the

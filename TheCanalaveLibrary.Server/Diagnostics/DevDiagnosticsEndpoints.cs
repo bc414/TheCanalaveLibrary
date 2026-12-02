@@ -52,7 +52,7 @@ public static class DevDiagnosticsEndpoints
             if (author is null) return Results.NotFound("seed TestUser first");
 
             // AuthorId is server-stamped in CreateStoryAsync from IActiveUserContext — not passed here.
-            // So is status: the probe story is created as a Draft (WU-StoryLifecycle, D1), visible to
+            // So is status: the probe story is created as a Draft (WU-StoryLifecycle, owner ruling), visible to
             // its author only until it goes through TransitionStatusAsync.
             CreateStoryDTO dto = new()
             {
@@ -73,7 +73,7 @@ public static class DevDiagnosticsEndpoints
         });
 
         // Repointed to GetListingsAsync (WU-Home, 2026-07-28) — GetRecentListingsAsync was
-        // removed: its only stated purpose was a homepage hot-path that decision row 2 ruled out
+        // removed: its only stated purpose was a homepage hot-path that an owner ruling ruled out
         // (spec §5.3.3's "no sort by last updated" reasoning). Default StoryFilterDto sorts
         // DatePublished, the nearest equivalent unfiltered browse probe.
         devApi.MapGet("/wu12/listings/recent", async (int page, int pageSize, IStoryReadService readService) =>
@@ -115,7 +115,7 @@ public static class DevDiagnosticsEndpoints
             return Results.Ok(new { treeEdges, alsoFavorited, alsoRecommended });
         });
 
-        // F59 Automatic Tree Search. edges = comma-separated TreeSearchEdgeType names or values
+        // Automatic Tree Search. edges = comma-separated TreeSearchEdgeType names or values
         // (e.g. "HiddenGem,AuthorSpotlight" or "4,5"); sort = Random | ByDegree.
         devApi.MapGet("/discovery/tree-search", async (
             int? rootStoryId, int? rootUserId, int maxDegrees, string edges,
@@ -144,7 +144,7 @@ public static class DevDiagnosticsEndpoints
             }
         });
 
-        // F61 co-occurrence reads.
+        // Co-occurrence reads.
         devApi.MapGet("/discovery/also-favorited/{storyId:int}", async (
                 int storyId, int? take, ICoOccurrenceReadService coOccurrence, CancellationToken ct) =>
             Results.Ok(await coOccurrence.GetAlsoFavoritedAsync(storyId, take ?? 10, ct: ct)));
@@ -153,7 +153,7 @@ public static class DevDiagnosticsEndpoints
                 int storyId, int? take, ICoOccurrenceReadService coOccurrence, CancellationToken ct) =>
             Results.Ok(await coOccurrence.GetAlsoRecommendedAsync(storyId, take ?? 10, ct: ct)));
 
-        // WU-SiteDailyStat (Feature 62): on-demand upsert — the daily worker does this at 03:00
+        // WU-SiteDailyStat: on-demand upsert — the daily worker does this at 03:00
         // UTC; this lets a human trigger it right after seeding instead of waiting. date defaults
         // to "yesterday" UTC (the normal daily target); pass yyyy-MM-dd to upsert a specific day
         // (e.g. re-running today's partial day while iterating).

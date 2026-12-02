@@ -4,7 +4,7 @@
 @* Leaf component — "Part of series: X — Part N of M" box for the story page, with Previous/Next
    in-series navigation. No @inject. A story page renders one of these per StorySeriesMembershipDto
    returned by ISeriesReadService.GetMembershipsForStoryAsync — a story may be in more than one
-   series (WU41 settled decision; see audit/Stories.md Feature 9). Position/Count/Prev/Next are
+   series (WU41 settled decision, owner ruling). Position/Count/Prev/Next are
    already computed over viewer-visible members by the read service, so this component never needs
    to re-check visibility itself. *@
 

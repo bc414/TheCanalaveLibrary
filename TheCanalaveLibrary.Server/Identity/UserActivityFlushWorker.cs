@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Periodic drain worker for the user-activity buffer (WU-SiteDailyStat, Feature 62 L2 — sibling of
+/// Periodic drain worker for the user-activity buffer (WU-SiteDailyStat — sibling of
 /// <see cref="ReadingProgressFlushWorker"/>/<see cref="ViewCountFlushWorker"/>; same cadence,
 /// shutdown-drain, and singleton-worker discipline). Excluded from the integration-test host
 /// (TestAppFactory) — tests flush deterministically via <see cref="UserActivityFlusher"/>.

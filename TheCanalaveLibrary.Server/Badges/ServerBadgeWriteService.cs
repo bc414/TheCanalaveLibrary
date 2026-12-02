@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation for badges (Feature 50, WU36).
+/// Server-side write implementation for badges (WU36).
 /// Inherits the read path via primary-constructor chaining.
 ///
 /// <para><b>AwardAsync idempotency:</b> Checks for an existing row before inserting — no-op and

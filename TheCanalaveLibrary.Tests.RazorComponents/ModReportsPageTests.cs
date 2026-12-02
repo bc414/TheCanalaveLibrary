@@ -9,8 +9,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// <see cref="ModReportsPage"/>'s action panel (WU-ModerationIntegrity, 2026-09-30): a <c>User</c>-typed
 /// report is resolved with an account action, never a removal — the service refuses
-/// <c>ResolveWithRemovalAsync</c> for it (owner ruling D7 forbids bulk-closing a user's reports, and
-/// D47(a)'s floor says removal must be unreachable for a target it cannot act on) — so "Hide content"
+/// <c>ResolveWithRemovalAsync</c> for it (an owner ruling forbids bulk-closing a user's reports, and
+/// removal must be unreachable for a target it cannot act on) — so "Hide content"
 /// is not offered for one. The service refusal itself is Integration-covered
 /// (<c>ModerationIntegrityTests.RemovalOfAUserReport_IsRefused_AndTheReportStaysOpen</c>).
 /// Tier: RazorComponents (bUnit).

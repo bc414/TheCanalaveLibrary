@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="ISeriesReadService"/> / <see cref="ISeriesWriteService"/>
-/// (Feature 9, WU41). Thin pass-throughs: no business logic or auth logic here — validation and
+/// (WU41). Thin pass-throughs: no business logic or auth logic here — validation and
 /// the owner-only gate (<c>Series.AuthorId == Story.AuthorId == ActiveUser.UserId</c>) live in
 /// <see cref="ServerSeriesWriteService"/> (single enforcement point). Every write handler wraps in
 /// the shared <see cref="EndpointHelpers.ExecuteAsync"/> for exception→status translation
@@ -28,7 +28,7 @@ namespace TheCanalaveLibrary.Server;
 /// mutations additionally enforce ownership via <c>UnauthorizedAccessException</c>, translated to
 /// 403 by <see cref="EndpointHelpers.ExecuteAsync"/>. No <c>RequireRateLimiting(...)</c> —
 /// <c>CreateSeriesAsync</c> is throttled in the service (<c>WriteActionKind.ContentCreate</c>, owner
-/// ruling D20), which covers both transports; an edge policy would limit WASM callers twice.
+/// ruling), which covers both transports; an edge policy would limit WASM callers twice.
 /// </para>
 /// </summary>
 public static class SeriesEndpoints

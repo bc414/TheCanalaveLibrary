@@ -7,8 +7,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for recommendation attribution on the interaction write path (Feature 30, owner
-/// ruling D3, WU-InertFeatures): the attribution is metadata on the <c>IsReadItLater</c> bit.
+/// Integration tests for recommendation attribution on the interaction write path (owner
+/// ruling, WU-InertFeatures): the attribution is metadata on the <c>IsReadItLater</c> bit.
 /// <list type="bullet">
 ///   <item><b>RIL from the card</b> (<c>SetReadItLaterFromRecommendationAsync</c>): creates the USI row,
 ///   its date partition and the attribution in one unit of work — with <b>no pre-existing USI row</b>,
@@ -232,7 +232,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
     public async Task AnAlreadyCreditedRec_IsNotAttributable_OnEitherEntryPoint()
     {
         // The prompt's fourth gate (no success recorded) hides such a row forever, so minting one is the
-        // dormant row D3's author gate exists to prevent. The direct-link half is what let a reload of a
+        // dormant row the owner ruling's author gate exists to prevent. The direct-link half is what let a reload of a
         // ?rec= address re-mint a row after the reader had already answered Yes.
         using (IServiceScope seed = Factory.Services.CreateScope())
         {

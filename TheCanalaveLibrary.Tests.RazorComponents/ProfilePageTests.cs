@@ -10,7 +10,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// F1-soundness tests for <see cref="ProfilePage"/> (WU-ComponentSoundness).
+/// Soundness tests for <see cref="ProfilePage"/> (WU-ComponentSoundness).
 ///
 /// Verifies that in-place tab navigation (router-intercepted <c>&lt;a href&gt;</c>) correctly reloads
 /// the tab payload on the same component instance. Pre-fix, the load was in <c>OnInitializedAsync</c>
@@ -26,8 +26,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// that <c>OnParametersSetAsync</c> calls <c>LoadHeaderAsync</c> + <c>LoadTabPayloadAsync</c> when
 /// the Tab route parameter changes.
 ///
-/// <b>Not tested here:</b>  ChapterReadingPage F1 (JS-interop + multi-service; covered by manual
-/// boot gate), Tailwind layout (human sign-off for Stage 6), ProfileBanner/FollowButton interactions
+/// <b>Not tested here:</b>  ChapterReadingPage (JS-interop + multi-service; covered by manual
+/// boot gate), Tailwind layout (human sign-off), ProfileBanner/FollowButton interactions
 /// (see FollowButtonTests / VouchButtonTests).
 ///
 /// <b>Tier:</b> RazorComponents (bUnit, no host or DB).
@@ -105,7 +105,7 @@ public class ProfilePageTests : BunitContext
         // PublicUrlProvider is a pure Core class (no host dependency); a fixed test base is fine.
         Services.AddScoped<IPublicUrlProvider>(_ => new PublicUrlProvider("https://test.local"));
 
-        // The story tabs size their page from the viewer's DefaultPaginationSize (tracker B16).
+        // The story tabs size their page from the viewer's DefaultPaginationSize.
         Services.AddScoped<IUserSettingsService>(_ => _settingsService);
         // The story tabs' ResultsFilterPanel: TagSelector/ShipFilter inject ITagReadService, TagChip
         // ISpriteReadService.
@@ -116,11 +116,11 @@ public class ProfilePageTests : BunitContext
         _auth = this.AddAuthorization();
     }
 
-    // ── F1 lifecycle-reload test ──────────────────────────────────────────────────────────────
+    // ── Lifecycle-reload test ─────────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Verifies that switching the Tab route parameter on the same ProfilePage instance triggers a
-    /// reload of the tab payload via OnParametersSetAsync (the F1 soundness fix).
+    /// reload of the tab payload via OnParametersSetAsync (the soundness fix).
     ///
     /// Pre-fix: load ran only in OnInitializedAsync; switching tabs via the router-intercepted
     /// &lt;a href&gt; strips did not re-run that method, so the profile-tab bio text would linger on
@@ -155,7 +155,7 @@ public class ProfilePageTests : BunitContext
             "Profile tab bio text must not appear on the Blog tab after reload");
     }
 
-    // ── Story-tab page size (tracker B16) ────────────────────────────────────────────────────
+    // ── Story-tab page size ──────────────────────────────────────────────────────────────────
 
     [Fact]
     public void SignedInViewer_StoryTabs_AreSizedByTheViewersDefaultPaginationSize()
@@ -201,7 +201,7 @@ public class ProfilePageTests : BunitContext
             "an anonymous viewer has no settings, and the WASM settings read requires auth");
     }
 
-    // ── Blog-tab Report (tracker B17) ────────────────────────────────────────────────────────
+    // ── Blog-tab Report ──────────────────────────────────────────────────────────────────────
 
     private IRenderedComponent<ProfilePage> RenderBlogTab() =>
         Render<ProfilePage>(p => p

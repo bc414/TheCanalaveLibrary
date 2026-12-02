@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// </para>
 ///
 /// <para>
-/// <b>Raises vs clears (owner ruling D6, WU-AccessGateSweep2).</b> The refusals above are all
+/// <b>Raises vs clears (owner ruling, WU-AccessGateSweep2).</b> The refusals above are all
 /// <i>raises</i> — a write that creates state or flips a bit false→true. A <i>clear</i> or lower on
 /// the caller's own existing row is never visibility-guarded, on any axis, because it discloses and
 /// entangles nothing. The "Clears on the caller's own row always succeed" section mirrors the raise
@@ -28,7 +28,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// already unguarded — enrolment is the record. A clear's <i>response</i> is still a read: where it
 /// returns parent data (a like count, a refreshed poll) the hidden parent's state is not disclosed —
 /// those tests assert that too. Without those mirrors a future sweep for missing
-/// guards would re-add one to a clear, which is how the over-filtering lockout D6 corrected shipped.
+/// guards would re-add one to a clear, which is how the over-filtering lockout that ruling corrected shipped.
 /// </para>
 ///
 /// <para>
@@ -185,7 +185,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsTakenDown, true));
     }
 
-    // ══ Polls — the original D2 ══════════════════════════════════════════════════
+    // ══ Polls — the original case ════════════════════════════════════════════════
 
     [Fact]
     public async Task Polls_ByBlogPost_DraftParent_HiddenFromStranger()
@@ -198,7 +198,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         PollDto[] polls = await Resolve<IPollReadService>(scope).GetPollsForBlogPostAsync(postId);
 
-        polls.Should().BeEmpty("a poll on an unpublished draft must be invisible to non-authors (D2)");
+        polls.Should().BeEmpty("a poll on an unpublished draft must be invisible to non-authors");
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         PollDto? poll = await Resolve<IPollReadService>(scope).GetPollAsync(pollId);
 
-        poll.Should().BeNull("poll ids are enumerable, so by-id is the wider half of D2");
+        poll.Should().BeNull("poll ids are enumerable, so by-id is the wider half of the draft-poll leak");
     }
 
     [Fact]
@@ -717,7 +717,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
             "takedown is the one hiding reason that must not block a report");
     }
 
-    // A message's visibility is participation (tracker B17's rider, WU-TrackerFixes 2026-10-13). Message
+    // A message's visibility is participation (WU-TrackerFixes 2026-10-13). Message
     // ids are sequential, so before this an outsider could put any stranger's message in the queue.
 
     /// <summary>FK parents, inline: a conversation, both participants, then one message.</summary>
@@ -805,7 +805,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
             recId = rec.RecommendationId;
         }
 
-        // The reader holds a genuine attribution (owner ruling D3 made RecordSuccessAsync require one),
+        // The reader holds a genuine attribution (an owner ruling made RecordSuccessAsync require one),
         // so the STORY-visibility guard — not the attribution gate — is what refuses below.
         int readerId = await SeedUserAsync("pv-reader");
         await SeedAttributionAsync(readerId, storyId, recId);
@@ -831,7 +831,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     [Fact]
     public async Task Recommendations_ReadItLaterFromCard_DraftStory_Refused()
     {
-        // D3's RIL-from-card producer is a raise (D6): a rec on a story the reader can't see must not
+        // The owner-ruled RIL-from-card producer is a raise (owner ruling): a rec on a story the reader can't see must not
         // save the story or mint an attribution that would later feed RecordSuccessAsync credit.
         int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Draft);
         int recId = await SeedApprovedRecAsync(storyId);
@@ -867,7 +867,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     [Fact]
     public async Task Recommendations_DismissHelpfulPrompt_HiddenStory_Permitted()
     {
-        // D6: a clear of the caller's own row is never guarded — a reader whose story went hidden can
+        // Owner ruling: a clear of the caller's own row is never guarded — a reader whose story went hidden can
         // still remove their attribution.
         int storyId = await SeedStoryAsync(_authorId);
         int recId = await SeedApprovedRecAsync(storyId);
@@ -903,7 +903,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     }
 
     /// <summary>A reader's attribution as the real producers leave it: an RIL'd USI row (the FK
-    /// parent) plus the sources row naming the recommendation (owner ruling D3).</summary>
+    /// parent) plus the sources row naming the recommendation (owner ruling).</summary>
     private async Task SeedAttributionAsync(int userId, int storyId, int recId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -1064,8 +1064,8 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         visibleRows.Should().Be(1, "and must leave the legitimate story's views untouched");
     }
 
-    // ══ Clears on the caller's own row always succeed (D6, WU-AccessGateSweep2) ══════════════
-    // Owner ruling D6 (worksheet 2026-08-04): a raise keeps the full guard; a clear or lower on the
+    // ══ Clears on the caller's own row always succeed (owner ruling, WU-AccessGateSweep2) ════
+    // Owner ruling (2026-08-04): a raise keeps the full guard; a clear or lower on the
     // caller's own existing row is permitted on every axis — rating, status, takedown. Each test
     // creates the caller's row first and hides the parent afterwards, the realistic order
     // (favorited while visible, then taken down / unpublished / mature turned off).
@@ -1160,7 +1160,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         await SetUsiAsync(storyId, Usi());
 
         (await LoadUsiRowAsync(_strangerId, storyId)).Should().BeNull(
-            "an all-false update deleting the row is a clear — since D1 any author can unpublish, and "
+            "an all-false update deleting the row is a clear — since the owner ruling any author can unpublish, and "
             + "that must not freeze their readers' rows");
     }
 
@@ -1232,7 +1232,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         int favorites = await db.UserStats.Where(us => us.UserId == _authorId)
             .Select(us => us.FavoritesOnStories).FirstAsync();
         favorites.Should().Be(0,
-            "D6's accepted counter consequence — the favorite is genuinely withdrawn, even while hidden");
+            "the owner ruling's accepted counter consequence — the favorite is genuinely withdrawn, even while hidden");
     }
 
     // ── Chapter read-marks: mark-unread is a clear ────────────────────────────────────
@@ -1261,7 +1261,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         mark.ReadProgress.Should().Be(0f, "both fields move together (WU45)");
 
         (await LoadUsiRowAsync(_strangerId, storyId))!.HasStarted.Should().BeTrue(
-            "HasStarted stays non-clearable — D6 does not make it a clear");
+            "HasStarted stays non-clearable — the raises-vs-clears ruling does not make it a clear");
     }
 
     [Fact]
@@ -1439,7 +1439,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
         int[] options = await db.PollOptions.Where(o => o.PollId == pollId)
             .OrderBy(o => o.SortOrder).Select(o => o.PollOptionId).ToArrayAsync();
-        // A vote row carries its poll and the poll's mode (D23's composite FKs; single-choice here).
+        // A vote row carries its poll and the poll's mode (the owner-ruled composite FKs; single-choice here).
         db.PollVotes.Add(new PollVote { PollId = pollId, PollOptionId = options[0], UserId = _strangerId, IsAnonymous = false });
         await db.SaveChangesAsync();
         await db.Set<ProfileBlogPost>().Where(p => p.BlogPostId == postId)
@@ -1562,8 +1562,8 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         (await LoadReceiveAlertsAsync(_strangerId, _authorId)).Should().BeFalse("turning alerts off is a clear");
     }
 
-    // ── Conformance: sibling clears that were already unguarded (D6's enumeration) ────
-    // D6: "where a clear is already unguarded, that is now a recorded conformance rather than an
+    // ── Conformance: sibling clears that were already unguarded (the owner ruling's enumeration) ────
+    // Owner ruling: "where a clear is already unguarded, that is now a recorded conformance rather than an
     // accident". Each is enrolled here so a future sweep for missing guards cannot add one.
 
     [Fact]
@@ -1718,8 +1718,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     public async Task Recommendations_CurationFlagClears_TakenDownStory_Succeed()
     {
         // SetHiddenGemAsync(false) by the recommender and SetHighlightedByAuthorAsync(false) by the
-        // story author: both clears, both unguarded. (Their true raises carry no parent guard either —
-        // which guard should apply to them is unruled; tracker F10 item 2.)
+        // story author: both clears, both unguarded. (Their true raises carry no parent guard either.)
         int storyId = await SeedStoryAsync(_authorId);
         int recId;
         using (IServiceScope seedScope = Factory.Services.CreateScope())
@@ -1758,7 +1757,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
     // ══ Profile blog posts are profile-tab data (WU-AccessGateSweep2) ═══════════════════
     // A profile post by id respects its author's ProfileVisibility exactly as the by-author list
-    // does (access-gating-first-principles.md §5 row 1b; the F15 permalink precedent). Every child of
+    // does (the Saved Tag Selections permalink precedent). Every child of
     // BlogPostVisibilityGuard inherits it. Group and site posts carry no profile check.
 
     [Fact]

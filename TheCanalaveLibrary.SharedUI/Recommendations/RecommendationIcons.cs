@@ -4,9 +4,6 @@ namespace TheCanalaveLibrary.SharedUI;
 /// Shared SVG icon constants for the Recommendations/Hidden Gems domain.
 /// Owned by WU27 (bookshelves tab icons); consumed by WU29 (RecommendationCard).
 /// All paths are 24×24 viewBox, single-color fill (nonzero rule).
-///
-/// IconPath values must not change without updating audit/UserStoryInteractions.md
-/// Feature 17 bookshelf tab icon table first.
 /// </summary>
 public static class RecommendationIcons
 {
@@ -32,7 +29,7 @@ public static class RecommendationIcons
     public const string HiddenGemLabel = "Hidden Gems";
 
     /// <summary>
-    /// Thumbs-up glyph for the helpful prompt's Yes control (spec §5.6, owner ruling D3 — "Yes
+    /// Thumbs-up glyph for the helpful prompt's Yes control (spec §5.6, owner ruling — "Yes
     /// (thumbs up)"). 24×24 viewBox, nonzero fill; inherits <c>currentColor</c> from its control.
     /// </summary>
     public const string HelpfulIconPath =

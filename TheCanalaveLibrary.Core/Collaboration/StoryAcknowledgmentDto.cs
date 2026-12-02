@@ -12,5 +12,5 @@ public record StoryAcknowledgmentDto(
     string AcknowledgedUserName);
 
 /// <summary>The seeded acknowledgment-role lookup (Beta Reader / Planner / Cover Artist / Editor —
-/// role 5 "Inspiration" retired, see <c>audit/Stories.md</c>), for the credit-request form.</summary>
+/// role 5 "Inspiration" retired), for the credit-request form.</summary>
 public record AcknowledgmentRoleDto(short RoleId, string RoleName);

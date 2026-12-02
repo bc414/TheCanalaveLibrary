@@ -7,9 +7,9 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// The database's own guarantees, written around the service layer (WU-SchemaHardening, schema audit
-/// §2.4/§2.6/§2.7): every CHECK in <c>DocumentedChecks</c>, the group-folder
-/// self-FK and its NULLS NOT DISTINCT name index, <c>group_stories</c>' uniqueness (D23) and the filter
+/// The database's own guarantees, written around the service layer (WU-SchemaHardening):
+/// every CHECK in <c>DocumentedChecks</c>, the group-folder
+/// self-FK and its NULLS NOT DISTINCT name index, <c>group_stories</c>' uniqueness (owner ruling) and the filter
 /// settings' natural key. Each test runs one raw statement that a writer which skipped the service
 /// would run, and asserts the exact SQLSTATE and constraint name, so a later migration that drops or
 /// renames one fails here. The inventory test compares the catalog's CHECK set with the documented one:
@@ -100,7 +100,7 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         await ExpectViolationAsync(
             $"INSERT INTO chapters (story_id, chapter_number, title, is_published, version_count) VALUES ({storyId}, 1, 'Ch', true, 1)",
             PostgresErrorCodes.CheckViolation, "ck_chapters_first_published_date");
-        // An unpublished chapter may keep its anchor (D2: never moved).
+        // An unpublished chapter may keep its anchor (owner ruling: never moved).
         await ExecuteAsync(
             $"INSERT INTO chapters (story_id, chapter_number, title, is_published, version_count, first_published_date) VALUES ({storyId}, 2, 'Ch', false, 1, now())");
     }
@@ -187,7 +187,7 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
     [Fact]
     public async Task Users_SuspendedWithOrWithoutADate_IsAccepted()
     {
-        // One direction only: whether a suspension needs an end date is service §2.1.3(a)'s call.
+        // One direction only: whether a suspension needs an end date is the service's call.
         int userId = await SeedUserAsync("Suspended");
 
         await ExecuteAsync(

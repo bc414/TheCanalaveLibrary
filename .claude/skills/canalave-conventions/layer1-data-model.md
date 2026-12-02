@@ -233,7 +233,7 @@ pattern is `Story` (hot) → `StoryListing` (warm) → `StoryDetail` (cold blob)
 ## Fluent API Organization
 
 One `IEntityTypeConfiguration<T>` class per entity, named `{Entity}Configuration`. Files are grouped
-**one per folder-cluster** (per `folder_clusters.md`'s `Lookups/`, `Stories/`, `Identity/`, etc.), each
+**one per folder-cluster** (`Lookups/`, `Stories/`, `Identity/`, etc.), each
 file holding the config classes for that cluster's entities — e.g. `StoryConfigurations.cs`.
 
 **All config files are colocated in `TheCanalaveLibrary.Server/Data/Configurations/`** — *not* in the
@@ -300,8 +300,8 @@ emits `AddCheckConstraint`/`DropCheckConstraint` itself, the constraint lives in
 `Data/Configurations/` next to the FKs and indexes it guards, and a nuke-and-rebuild regenerates it.
 That is why CHECKs need **no** re-append entry: the registry above exists only for DDL the model cannot
 hold.
-- **Name:** lowercase `ck_<table>_<rule>`, like `pk_`/`fk_`/`ix_`. The schema audit's `CK_…` spelling
-  is the mixed-case defect it also reported.
+- **Name:** lowercase `ck_<table>_<rule>`, like `pk_`/`fk_`/`ix_`. The `CK_…` spelling
+  is a mixed-case defect.
 - **SQL:** snake_case column names; an enum value is interpolated from the C# enum
   (`$"account_status = {(short)AccountStatusEnum.Suspended} OR …"`), never typed as a bare number.
 - **TPT base:** declare it on the base type's `ToTable("base_…", …)`. EF puts it on the base table
@@ -314,12 +314,11 @@ hold.
   a CHECK.
 
 **Considered and not added** (each with its reason, so nobody re-proposes it blind):
-- `read_progress BETWEEN 0 AND 1` on `user_chapter_interactions` — encodes D20's pending bounds
-  (service §2.11's clamp-vs-reject), and the reading-progress flusher upserts a whole buffer batch in one
+- `read_progress BETWEEN 0 AND 1` on `user_chapter_interactions` — the reading-progress flusher upserts a whole buffer batch in one
   statement, so one bad value would fail every row in it.
 - `account_status = Suspended ⇒ suspended_until_utc IS NOT NULL` — whether an indefinite suspension is
-  legal is service §2.1.3(a)'s call, not a schema one.
-- Non-negativity on denormalized counters — rejected by schema §2.6 itself: a concurrent decrement race
+  legal is the service's call, not a schema one.
+- Non-negativity on denormalized counters — rejected: a concurrent decrement race
   would turn recompute-corrected drift (`.claude/rules/layers/services.md` §"Counter transactionality
   wording") into a user-facing 500.
 - `user_notification_settings`: `email_enabled IS NOT NULL OR collapsed IS NOT NULL` — the writers

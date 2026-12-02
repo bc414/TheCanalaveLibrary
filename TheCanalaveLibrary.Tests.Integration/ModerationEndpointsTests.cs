@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// HTTP-surface tests for the mod-only edge gates on <see cref="ModerationEndpoints"/> and
-/// <see cref="SiteSettingsEndpoints"/> (MA-702, endpoint-authz sweep 2026-07-18): moderator writes
+/// <see cref="SiteSettingsEndpoints"/> (endpoint-authz sweep 2026-07-18): moderator writes
 /// now carry the named <c>AuthorizationPolicies.RequireModerator</c> policy at the endpoint, so an
 /// authenticated non-mod caller is rejected 403 at the edge — before the service (and its own
 /// <c>RequireModerator()</c> defense-in-depth gate) ever runs. No report/setting rows are seeded:
@@ -31,10 +31,10 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
             "the RequireModerator policy blocks non-mods at the edge — the handler (and its DB lookup) " +
-            "must never run for a non-mod caller (MA-702, endpoint-authz sweep 2026-07-18)");
+            "must never run for a non-mod caller (endpoint-authz sweep 2026-07-18)");
     }
 
-    // ── WU-StoryLifecycle (D1) ──────────────────────────────────────────────────
+    // ── WU-StoryLifecycle (owner ruling) ────────────────────────────────────────
 
     [Fact]
     public async Task SetAutoApprove_AuthenticatedNonModerator_Returns403()
@@ -90,10 +90,10 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
             "site-setting writes carry the same edge RequireModerator policy — a non-mod must not " +
-            "reach the write service (MA-702, endpoint-authz sweep 2026-07-18)");
+            "reach the write service (endpoint-authz sweep 2026-07-18)");
     }
 
-    // ── WU-ModerationIntegrity (D9 sub-edge: statuses fixed at the throw sites) ────────
+    // ── WU-ModerationIntegrity (statuses fixed at the throw sites) ────────
 
     [Fact]
     public async Task ResolveNoAction_UnknownReport_Returns404_NotTheOld401()
@@ -173,7 +173,7 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         (await response.Content.ReadAsStringAsync()).Should().Contain("already active");
     }
 
-    // ── Group rescue (owner ruling D13 edge (b), WU-UserDeletion) ─────────────────
+    // ── Group rescue (owner ruling, WU-UserDeletion) ──────────────────────────────
 
     [Fact]
     public async Task AssignGroupAdmin_NonModerator_Returns403_AtTheEdge()

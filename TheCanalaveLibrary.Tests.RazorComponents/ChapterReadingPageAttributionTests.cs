@@ -10,8 +10,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="ChapterReadingPage"/>'s recommendation-attribution flow (Feature 30,
-/// owner ruling D3, WU-InertFeatures): nothing is written on page load — the <c>?rec=</c> direct-link
+/// Render tests for <see cref="ChapterReadingPage"/>'s recommendation-attribution flow
+/// (owner ruling, WU-InertFeatures): nothing is written on page load — the <c>?rec=</c> direct-link
 /// carrier rides <c>MarkStartedAsync</c> at the Ch.1 ≥90% moment, the helpful prompt is fetched only
 /// then, Yes records the success and X dismisses, and the widget closes after either. Also the
 /// scroll handler's caller gate on the durable marks (WU-ParityAndRemaining): an anonymous reader
@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <para>The page's comment thread is stubbed (<c>ComponentFactories.AddStub&lt;CommentSection&gt;</c>) —
 /// its own dependency closure is covered by <c>CommentSectionTests</c> and is irrelevant here.</para>
 /// Tier: RazorComponents (bUnit, no host or DB; the scroll callback is invoked directly — the JS
-/// scroll tracker itself is browser territory, tracker H14).
+/// scroll tracker itself is browser territory).
 /// </summary>
 public class ChapterReadingPageAttributionTests : BunitContext
 {
@@ -125,7 +125,7 @@ public class ChapterReadingPageAttributionTests : BunitContext
     public async Task TheRecCarrier_IsConsumedOnce_SoAReloadAfterXCannotBringThePromptBack()
     {
         // Review fixes: X deletes the attribution, but the address still carried ?rec= — a reload or Back
-        // re-minted the row at the next 90% and the dismissed prompt returned (what D3's X rules out).
+        // re-minted the row at the next 90% and the dismissed prompt returned (what the owner ruling's X rules out).
         SignIn();
         _recs.SetHelpfulPrompt(PromptRec());
         BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
@@ -164,7 +164,7 @@ public class ChapterReadingPageAttributionTests : BunitContext
     }
 
     /// <summary>
-    /// Service audit §2.7.6 (WU-ParityAndRemaining, 2026-10-13): MarkStarted/MarkCompleted are durable
+    /// WU-ParityAndRemaining (2026-10-13): MarkStarted/MarkCompleted are durable
     /// writes behind <c>RequireAuthorization</c>. Their contract makes an anonymous call a no-op, which
     /// held on the circuit; on WASM the endpoint's 401 became <see cref="SessionExpiredException"/>
     /// thrown out of this <c>[JSInvokable]</c> at a reader who never had a session. The page is the

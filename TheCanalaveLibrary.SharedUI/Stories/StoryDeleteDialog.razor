@@ -1,16 +1,16 @@
 @namespace TheCanalaveLibrary.SharedUI
 
-@* The author story delete's confirm dialog (owner ruling D15, WU-AuthorStoryDelete 2026-10-13) — rendered
+@* The author story delete's confirm dialog (owner ruling, WU-AuthorStoryDelete 2026-10-13) — rendered
    by StoryEditorPage in edit mode. Presentational: no @inject; the page owns the DeleteStoryAsync and
    unpublish calls, the busy flag and the error list, and passes them in.
 
    Built directly on Modal, not ConfirmDialog (layer3.5-structure.md "A confirm that needs more than
    Confirm/Cancel"): it needs a typed-title input, a delete button that stays disabled until the input
    matches, and two outs offered first. In order: the irreversibility copy naming what goes with the
-   story (D15: comments, recommendations, readers' progress); "Before you delete" — Unpublish instead
-   (published stories only; D1's reversible published → Draft) and a download of the story
+   story (owner ruling: comments, recommendations, readers' progress); "Before you delete" — Unpublish instead
+   (published stories only; the reversible published → Draft, an owner ruling) and a download of the story
    (StoryDownloadLinks: plain anchors, which bypass the circuit — and they export published chapters
-   only, which the copy says; roadmap.md decision row 27 (d)); the labelled title input; then the
+   only, which the copy says); the labelled title input; then the
    footer, Cancel before the filled-danger delete. For a taken-down story (IsTakenDown) neither out works,
    so one line says so in their place.
 
@@ -112,7 +112,7 @@
     [Parameter] public bool CanUnpublish { get; set; }
 
     /// <summary>A moderator has taken the story down: neither out works (its status is frozen and its
-    /// export 404s), so both are replaced by a line saying so. The delete itself is unchanged (D15).</summary>
+    /// export 404s), so both are replaced by a line saying so. The delete itself is unchanged (owner ruling).</summary>
     [Parameter] public bool IsTakenDown { get; set; }
 
     /// <summary>True while the page has a write in flight — disables every control.</summary>
@@ -133,7 +133,7 @@
     private string _typed = "";
     private bool _wasOpen;
 
-    /// <summary>Exact, ordinal (case-sensitive) match — a spec choice; D15 asks only for a typed title —
+    /// <summary>Exact, ordinal (case-sensitive) match — a spec choice; the owner ruling asks only for a typed title —
     /// after collapsing whitespace on both sides. The title shows in normal HTML flow, which renders any
     /// run of whitespace (a double space, a tab, a non-breaking space) as one space, and titles are stored
     /// as typed; so the author types what they see (WU-AuthorStoryDelete review fixes, 2026-10-13).</summary>

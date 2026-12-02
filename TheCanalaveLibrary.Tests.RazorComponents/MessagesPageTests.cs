@@ -9,7 +9,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="MessagesPage"/> (F49 L3-Logic/L3.5, WU-MsgArchive, 2026-07-26) —
+/// Render tests for <see cref="MessagesPage"/> (WU-MsgArchive, 2026-07-26) —
 /// the first page-level coverage for the messaging cluster. Pins the Inbox|Archived tab split,
 /// the on-demand archived fetch, the thread-header archive round trip, and the reply composer
 /// emptying after a sent reply but not a refused one (WU-UserDeletion browser pass, 2026-10-13).
@@ -29,7 +29,7 @@ public class MessagesPageTests : BunitContext
     public MessagesPageTests()
     {
         Services.AddScoped<IMessagingWriteService>(_ => _fakeService);
-        // The page hosts a ReportDialog for message reports (tracker B17).
+        // The page hosts a ReportDialog for message reports.
         Services.AddScoped<IReportSubmissionService>(_ => _reports);
         JSInterop.Mode = JSRuntimeMode.Loose;
         this.AddAuthorization().SetAuthorized("TestUser");
@@ -290,7 +290,7 @@ public class MessagesPageTests : BunitContext
             "a refused message keeps its text so the sender can fix it and send again");
     }
 
-    // ── Report a message (tracker B17) ────────────────────────────────────────────
+    // ── Report a message ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ReportOnTheOtherPartysMessage_OpensThePagesReportDialog_AndFilesAMessageReport()

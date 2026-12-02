@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Feature 62 — one immutable row per completed UTC day of site-wide aggregate counters.
+/// One immutable row per completed UTC day of site-wide aggregate counters.
 /// Append-only ground truth, <b>not</b> a rebuildable Layer-8 mart (see
 /// <c>layer8-data-marts.md</c> §"site_daily_stats" for the full reasoning): unlike the three
 /// discovery marts, this table is the one documented Layer-8 exception that gets a normal EF

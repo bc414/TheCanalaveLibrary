@@ -8,11 +8,11 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="ISeriesWriteService"/> / <see cref="ISeriesReadService"/>
-/// (Feature 9, WU41). Covers: series CRUD + owner-gating, duplicate-name rejection (per-author,
+/// (WU41). Covers: series CRUD + owner-gating, duplicate-name rejection (per-author,
 /// not global), membership add/remove/reorder (own-stories-only rule), cascade delete, and the
 /// viewer-visible-counting rule for <see cref="StorySeriesMembershipDto"/> (Position/Count/Prev/Next
-/// must reflect only members surviving the viewer's ContentRating filter — the settled decision
-/// recorded in <c>audit/Stories.md</c> Feature 9).
+/// must reflect only members surviving the viewer's ContentRating filter — the owner's settled
+/// decision).
 ///
 /// <b>Per-test seeding:</b> every test seeds users and stories via <c>SeedUserAsync</c> /
 /// <c>SeedStoryAsync</c>; Respawn resets the DB between every test — see testing.md.
@@ -385,7 +385,7 @@ public class SeriesServiceTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task GetMemberships_MatureMemberHiddenFromMatureDisabledViewer_ExcludedFromPositionCountAndNext()
     {
-        // The settled counting rule (audit/Stories.md Feature 9): Position/Count/Prev/Next reflect
+        // The settled counting rule (owner ruling): Position/Count/Prev/Next reflect
         // only members the *viewer* can see, not the raw SeriesEntry set. Series order: E, M, T.
         SetActiveUser(_authorId);
         int seriesId = await CreateSeriesAsync(new CreateSeriesDto { Name = "Mixed Rating Series" });

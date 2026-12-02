@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Deletes the TPT dependents of a content parent through their <b>base</b> rows — owner ruling D10
+/// Deletes the TPT dependents of a content parent through their <b>base</b> rows — owner ruling
 /// (WU-TptHardDelete, 2026-09-30). Rule: <c>layer1-data-model.md</c> §"Hard-deleting a content parent";
 /// transaction order: <c>layer2-services.md</c> §"Hard deletes of content parents".
 /// <para>
@@ -27,18 +27,18 @@ namespace TheCanalaveLibrary.Server;
 ///   <item>Reply sets are closed under each scope: all four <c>Post*CommentAsync</c> methods refuse a
 ///   parent comment from another scope, so every reply of a deleted comment is in the same set.</item>
 ///   <item>If a reply ever escaped its scope, <c>base_comments.parent_comment_id</c> is SET NULL
-///   (owner ruling D12) and reparents it to top level instead of failing the delete.</item>
+///   (owner ruling) and reparents it to top level instead of failing the delete.</item>
 /// </list>
 /// </para>
 /// <para>
 /// <b>Mechanics.</b> Parameterized raw SQL (<c>ExecuteSqlAsync</c> over a <see cref="FormattableString"/>),
 /// executed immediately, inside the <b>caller's</b> transaction. Never LINQ — <c>ExecuteDeleteAsync</c>
-/// is unsupported on a TPT base-type <c>DbSet</c>. Never materialized — D10(b) forbids loading the
+/// is unsupported on a TPT base-type <c>DbSet</c>. Never materialized — the owner ruling forbids loading the
 /// children only to <c>RemoveRange</c> them. Every statement is idempotent, so a retried
 /// execution-strategy delegate re-runs it safely.
 /// </para>
 /// <para>
-/// <b>No group-scope method.</b> No group-delete path exists (D47(b) is pending). A future group delete
+/// <b>No group-scope method.</b> No group-delete path exists. A future group delete
 /// adds <c>GroupDependentsAsync</c> here (group comments, then each group post through
 /// <see cref="BlogPostAsync"/>'s shape); until then the RESTRICT FKs on <c>group_comments</c> and
 /// <c>group_blog_posts</c> make such a path fail on its first group with content.
@@ -56,7 +56,7 @@ public static class TptDelete
     /// <summary>
     /// Deletes every comment on every chapter of one story through <c>base_comments</c> — the
     /// story-scope entry used by the moderation hard delete (<c>ApplyHardDeleteAsync</c>) and by the
-    /// author story delete (<c>ServerStoryWriteService.DeleteStoryAsync</c>, owner ruling D15). The
+    /// author story delete (<c>ServerStoryWriteService.DeleteStoryAsync</c>, owner ruling). The
     /// caller then deletes the story; its chapters cascade, and the RESTRICT on
     /// <c>chapter_comments.chapter_id</c> is satisfied because no comment row is left.
     /// <para>
@@ -88,7 +88,7 @@ public static class TptDelete
     /// <summary>
     /// Deletes every comment on one user's profile wall through <c>base_comments</c> — the account
     /// deletion's half of <c>user_profile_comments.profile_user_id</c>'s RESTRICT (the in-schema
-    /// precedent for D10's posture).
+    /// precedent for the owner ruling's posture).
     /// </summary>
     public static Task<int> ProfileWallCommentsAsync(ApplicationDbContext writeDb, int profileUserId) =>
         writeDb.Database.ExecuteSqlAsync($"""

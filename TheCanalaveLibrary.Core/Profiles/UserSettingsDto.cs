@@ -16,7 +16,7 @@ public record UserSettingsDto(
     // Profile section
     string? Tagline,
     string? ProfilePictureRelativeUrl,
-    // Appearance section (Feature 3)
+    // Appearance section
     int ThemeId,
     bool PrefersAnimatedSprites,
     // JSON group sub-records (Privacy also carries ShowMatureContent + AllowDiscoveryFromHiddenFavorites)

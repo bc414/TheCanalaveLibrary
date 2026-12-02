@@ -55,7 +55,7 @@ public static class StoryEndpoints
         // GetStoryForEditAsync enforces the author gate and throws UnauthorizedAccessException for
         // a non-author; the shared helper translates that to 403 so ClientStoryReadService's
         // 403→UnauthorizedAccessException mapping works over WASM (same wire shape as the
-        // ChapterEndpoints /edit route, MA-301 precedent).
+        // ChapterEndpoints /edit route).
         group.MapGet("/{storyId:int}/edit", (IStoryReadService stories, int storyId) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Json(await stories.GetStoryForEditAsync(storyId))))
@@ -124,7 +124,7 @@ public static class StoryEndpoints
         // Gated: bypasses the content-rating filter so authors always see their own mature stories
         // Anonymous-callable (WU-AccessGate Phase 1): feeds the PUBLIC profile Stories tab, which
         // 401-crashed on the anonymous WASM pass under the old RequireAuthorization gate (the
-        // recurring MA-302 split-brain class). Safe: the service gives non-owners the
+        // recurring split-brain class). Safe: the service gives non-owners the
         // rating-filtered set only (the ContentRating bypass stays keyed to viewer == author,
         // never the client-supplied id) and enforces the author's ProfileVisibility.
         group.MapGet("/by-author/{authorId:int}", async (IStoryReadService stories, int authorId) =>
@@ -169,7 +169,7 @@ public static class StoryEndpoints
                         : await UpdateAndRespondAsync(stories, dto)))
             .RequireAuthorization();
 
-        // Author lifecycle move (WU-StoryLifecycle, D1). Returns the RESULTING status (a trusted
+        // Author lifecycle move (WU-StoryLifecycle, owner ruling). Returns the RESULTING status (a trusted
         // author's submit lands published, an untrusted one lands PendingApproval). Illegal/undefined
         // targets and a lost-update race are StoryValidationException → 400; a non-author → 403.
         group.MapPost("/{storyId:int}/status", (IStoryWriteService stories, int storyId, StoryStatusEnum target) =>
@@ -188,10 +188,10 @@ public static class StoryEndpoints
             .RequireAuthorization()
             .DisableAntiforgery();
 
-        // Clearing a cover is its own operation (owner ruling D14), never a null in the update DTO.
+        // Clearing a cover is its own operation (owner ruling), never a null in the update DTO.
         // Author-only in the service (403). Bodiless, so it binds no form and the antiforgery middleware
         // (which checks form-binding endpoints only) asks for no token. Its CSRF posture is the rest of
-        // the cookie-authenticated JSON API's, which worksheet D38 has yet to record as policy.
+        // the cookie-authenticated JSON API's.
         group.MapDelete("/{storyId:int}/cover", (IStoryWriteService stories, int storyId) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
@@ -200,7 +200,7 @@ public static class StoryEndpoints
                 }))
             .RequireAuthorization();
 
-        // The author story delete (owner ruling D15, WU-AuthorStoryDelete): a hard delete, primary author
+        // The author story delete (owner ruling, WU-AuthorStoryDelete): a hard delete, primary author
         // only, under any moderation state. 204, or 401/403/404 through ExecuteAsync. Bodiless like the
         // cover DELETE above, so the same antiforgery note applies.
         group.MapDelete("/{storyId:int}", (IStoryWriteService stories, int storyId) =>

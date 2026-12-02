@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Tracker D21 (WU-D21Confidentiality, 2026-10-14): a notification never names or links a story outside
+/// (WU-D21Confidentiality, 2026-10-14): a notification never names or links a story outside
 /// the public window (Draft, PendingApproval, Rejected) or taken down, unless its recipient is the
 /// story's author. Rule: <c>layer2-services.md</c> §"Polymorphic RelatedEntityId" → "Story-family kinds
 /// by recipient". <see cref="NotificationEnricher"/>'s <c>Story</c>, <c>Chapter</c> and
@@ -18,8 +18,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <para><b>Per-test seeding:</b> <see cref="InitializeAsync"/> seeds the story's author and one other
 /// user (every non-author recipient). Stories come from <c>SeedStoryAsync</c>; groups, joins, adds,
 /// lineage requests and credits go through the real write services, so their FK parents exist. The
-/// rows of types whose producer is a stub (tracker B24), or whose producer is not the point of the
-/// test, are inserted directly (the D8 tests' shape): the enricher is what is under test. Respawn
+/// rows of types whose producer is a stub, or whose producer is not the point of the
+/// test, are inserted directly: the enricher is what is under test. Respawn
 /// resets the database between tests.</para>
 ///
 /// Tier: Integration (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
@@ -66,10 +66,10 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
     [Fact]
     public async Task NewGroupStory_AnAuthorsOwnDraftFiledIntoTheirGroup_IsNotNamedToAMember()
     {
-        // The tracker's probe. As built, AddStoryAsync accepts an author's own draft and the 60 fans out
-        // at add time; decision row 31 / tracker F28 is open on both. Its setup changes if the owner
-        // rules "no" (the add is refused) or "yes, tell members at publish time" (no 60 at add time);
-        // the unpublished-after-the-fan-out test below keeps covering the same lookup either way.
+        // The probe. As built, AddStoryAsync accepts an author's own draft and the 60 fans out at add
+        // time. Its setup changes if the add is refused or members are told at publish time (no 60 at
+        // add time); the unpublished-after-the-fan-out test below keeps covering the same lookup
+        // either way.
         SetActiveUser(_authorId);
         int groupId = await CreateGroupAsync("D21 Probe Group");
         int draftId = await SeedStoryAsync(authorId: _authorId, status: StoryStatusEnum.Draft);
@@ -120,8 +120,8 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
     {
         // The email composer shares the enricher, so the mail drops the title the bell drops. Same
         // setup as the probe above, so the same dependency: an author's own draft is accepted and the
-        // 60 fires at add time, both open under decision row 31 / tracker F28. A "no" or a "yes, at
-        // publish time" moves this test onto a story hidden after the fan-out, before the flush.
+        // 60 fires at add time. A refused add or a 60 at publish time moves this test onto a story
+        // hidden after the fan-out, before the flush.
         SetActiveUser(_authorId);
         int groupId = await CreateGroupAsync("D21 Mail Group");
         int draftId = await SeedStoryAsync(authorId: _authorId, status: StoryStatusEnum.Draft);
@@ -199,9 +199,9 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
     [Fact]
     public async Task StoryLineageRequested_FromADraftSource_DoesNotNameTheDraftToTheTargetsAuthor()
     {
-        // The source is only ownership-gated, so a draft can be the requester's source story. Whether
-        // such a request may exist at all is decision row 32 / tracker F29; if the owner refuses it,
-        // this setup changes (the request is rejected) and the Story-kind theory keeps covering 50.
+        // The source is only ownership-gated, so a draft can be the requester's source story. If such
+        // a request is refused, this setup changes (the request is rejected) and the Story-kind theory
+        // keeps covering 50.
         int draftId = await SeedStoryAsync(authorId: _authorId, status: StoryStatusEnum.Draft);
         int targetId = await SeedStoryAsync(authorId: _readerId);
         SetActiveUser(_authorId);
@@ -218,8 +218,8 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
     [Fact]
     public async Task NewStoryAcknowledgement_OnADraft_NamesTheStoryOnlyOnceItIsPublished()
     {
-        // As built, a credit on a draft is accepted. Whether it may be is decision row 32 / tracker
-        // F29; if the owner refuses it, this setup changes and the Story-kind theory keeps covering 52.
+        // As built, a credit on a draft is accepted. If it is refused, this setup changes and the
+        // Story-kind theory keeps covering 52.
         int draftId = await SeedStoryAsync(authorId: _authorId, status: StoryStatusEnum.Draft);
         string title = await TitleOfAsync(draftId);
         SetActiveUser(_authorId);

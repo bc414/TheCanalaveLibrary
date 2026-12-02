@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="IExternalVerificationReadService"/> /
-/// <see cref="IExternalVerificationWriteService"/> (Feature 53, WU39). Thin pass-throughs: no
+/// <see cref="IExternalVerificationWriteService"/> (WU39). Thin pass-throughs: no
 /// business logic here — validation and the mod/admin gate live in the service
 /// (<c>ServerExternalVerificationWriteService.RequireModerator</c>, the enforcement point of
 /// record). Every write handler wraps in <see cref="EndpointHelpers.ExecuteAsync"/> for
@@ -13,12 +13,12 @@ namespace TheCanalaveLibrary.Server;
 /// <para><b>Read auth.</b> The author-facing reads (platforms, my-accounts) are
 /// <c>RequireAuthorization()</c>-only — any signed-in user's own data. The two moderator-queue
 /// reads carry the named <see cref="AuthorizationPolicies.RequireModerator"/> policy here as the edge
-/// half; the service gates them too (<c>ActiveUser.RequireModerator()</c>, owner ruling D9 —
+/// half; the service gates them too (<c>ActiveUser.RequireModerator()</c>, owner ruling —
 /// WU-ModerationIntegrity 2026-09-30), so both handlers wrap in <c>ExecuteAsync</c> like the writes
 /// (layer5-wasm.md: every handler whose service can throw).</para>
 ///
 /// <para><b>Write auth.</b> Every mod-only write carries the same edge policy on top of the
-/// service's own <c>RequireModerator()</c> gate — defense in depth (MA-702 pattern). The service
+/// service's own <c>RequireModerator()</c> gate — defense in depth. The service
 /// gate remains authoritative: a signed-in non-mod who somehow reaches it gets
 /// <see cref="UnauthorizedAccessException"/> → 403; unauthenticated throws
 /// <see cref="InvalidOperationException"/> → 401 via <c>ExecuteAsync</c>'s auth-safety-net case.
@@ -43,7 +43,7 @@ public static class ExternalVerificationEndpoints
                 Results.Ok(await svc.GetMyExternalAccountsAsync()))
             .RequireAuthorization();
 
-        // ── Reads — moderator queues (edge policy + the service's own RequireModerator(), D9) ──
+        // ── Reads — moderator queues (edge policy + the service's own RequireModerator(), owner ruling) ──
 
         group.MapGet("/pending-accounts", (IExternalVerificationReadService svc) =>
                 EndpointHelpers.ExecuteAsync(async () =>

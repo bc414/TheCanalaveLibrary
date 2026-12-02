@@ -13,14 +13,14 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// backfill test in this suite: the Restrict-vs-Cascade FK handling is exactly the Postgres-specific
 /// invariant <c>canalave-conventions/testing.md</c> §"Integration tests run against real Postgres"
 /// was designed to protect. Without these tests, the only assurance was two manual end-to-end runs
-/// against throwaway fixture users (see <c>audit/Identity.md</c> WU1 verification note).
+/// against throwaway fixture users.
 ///
 /// <b>What's tested:</b> the four "Restrict" FKs that <see cref="UserDeletionService"/> must manually
 /// resolve before the user row can be deleted — <c>UserProfileComment.ProfileUserId</c>,
 /// <c>Notification.SourceUserId</c>, <c>FollowedUser.FollowedUserId</c>, and
 /// <c>Vouch.VouchedUserId</c> — plus the <c>UserStat</c> Cascade that the database handles, and
-/// (owner ruling D11, WU-TptHardDelete) a poll surviving its owner with NULL <c>owner_id</c>, its
-/// options and the other users' votes. Owner ruling D13's survival set (WU-UserDeletion): a voter's
+/// (owner ruling, WU-TptHardDelete) a poll surviving its owner with NULL <c>owner_id</c>, its
+/// options and the other users' votes. An owner ruling's survival set (WU-UserDeletion): a voter's
 /// votes survive anonymized and the poll read keeps its tally and voter-list length; the
 /// <c>poll_votes</c> unique index's NULLS DISTINCT; a conversation survives one participant's deletion
 /// and is deleted (its open message reports closed) with the last, including when the other
@@ -178,7 +178,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         commentExists.Should().BeFalse(
             "UserProfileComment rows whose ProfileUserId matches the deleted user must be removed");
 
-        // The base row too, read with raw SQL (owner ruling D10 — TptDelete.ProfileWallCommentsAsync): an
+        // The base row too, read with raw SQL (owner ruling — TptDelete.ProfileWallCommentsAsync): an
         // EF query over BaseComments would throw while materializing an orphan rather than report it.
         (await db.Database.SqlQuery<int>(
                 $"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_id = {commentId}")
@@ -215,7 +215,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
             .Should().Be(0);
     }
 
-    // ── Polls survive their owner anonymized (owner ruling D11) ──────────────────
+    // ── Polls survive their owner anonymized (owner ruling) ──────────────────────
 
     [Fact]
     public async Task DeleteUserAsync_PollOnTheirOwnPost_SurvivesAnonymized_WithOptionsAndOtherUsersVotes()
@@ -238,7 +238,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task DeleteUserAsync_PollTheyOwnOnSomeoneElsesPost_SurvivesAnonymized_AndThePostIsUntouched()
     {
-        // D11's literal test shape: the poll's owner and the post's author differ.
+        // The owner ruling's literal test shape: the poll's owner and the post's author differ.
         int pollOwnerId = await SeedUserAsync("pollOwner");
         int postAuthor  = await SeedUserAsync("postAuthor");
         int voterC      = await SeedUserAsync("voterC");
@@ -267,7 +267,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         await AssertPollSurvivedAnonymizedAsync(pollId, optionIds, [voterB, voterC]);
     }
 
-    // ── Poll votes survive anonymized (owner ruling D13, WU-UserDeletion) ─────────
+    // ── Poll votes survive anonymized (owner ruling, WU-UserDeletion) ─────────────
 
     [Fact]
     public async Task DeleteUserAsync_Voters_VotesSurviveAnonymized_TallyAndVoterListKeepTheirLength()
@@ -291,7 +291,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await db.PollVotes.Where(v => optionIds.Contains(v.PollOptionId)).Select(v => v.UserId).ToListAsync())
             .Should().BeEquivalentTo(new int?[] { v2, null, null },
-                "a deleted voter's row survives with user_id NULL (D13) — it used to CASCADE away");
+                "a deleted voter's row survives with user_id NULL — it used to CASCADE away");
         (await db.PollVotes.AnyAsync(v => v.UserId == v1 || v.UserId == v3))
             .Should().BeFalse("the anonymized rows no longer point at the deleted accounts");
 
@@ -342,7 +342,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         (await db.PollVotes.CountAsync(v => v.PollOptionId == optionId && v.UserId == null)).Should().Be(2);
     }
 
-    // ── Conversations (owner ruling D13 edge (a), WU-UserDeletion) ────────────────
+    // ── Conversations (owner ruling, WU-UserDeletion) ─────────────────────────────
 
     [Fact]
     public async Task DeleteUserAsync_OneOfTwoParticipants_ConversationSurvives_ReadingDeletedUser()
@@ -369,7 +369,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         SetActiveUser(b);
         IMessagingReadService messaging = scope.ServiceProvider.GetRequiredService<IMessagingReadService>();
         ConversationThreadDto thread = await messaging.GetConversationThreadAsync(conversationId, page: 1, pageSize: 20);
-        // No fabricated participant (service audit §2.12; WU-ParityAndRemaining): the UI renders the
+        // No fabricated participant (WU-ParityAndRemaining): the UI renders the
         // deleted state from null, never from a made-up id 0 that could become a /user/0 link.
         thread.OtherParticipant.Should().BeNull();
         thread.Messages.Where(m => m.SenderUserId is null).Should().HaveCount(2)
@@ -403,7 +403,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         var report = await db.Reports.Where(r => r.ReportId == reportId)
             .Select(r => new { r.ReportStatusId, r.ModeratorUserId, r.ActionTaken, r.DateResolved }).SingleAsync();
         report.ReportStatusId.Should().Be(ReportStatusEnum.ResolvedNoAction,
-            "the reported message is gone, so its report would otherwise be a queue zombie (D7)");
+            "the reported message is gone, so its report would otherwise be a queue zombie");
         report.ModeratorUserId.Should().BeNull();
         report.DateResolved.Should().NotBeNull();
         report.ActionTaken.Should().Contain("both participants");
@@ -445,7 +445,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         blockedOnTheLock.Should().BeTrue("A's deletion waits on the conversation lock B's deletion holds");
     }
 
-    // ── Groups (owner ruling D13 edge (b)) ───────────────────────────────────────
+    // ── Groups (owner ruling) ────────────────────────────────────────────────────
 
     [Fact]
     public async Task DeleteUserAsync_SoleGroupAdmin_GroupSurvivesWithNoAdmin()
@@ -471,7 +471,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
             var roles = await db.GroupMembers.Where(m => m.GroupId == groupId)
                 .Select(m => new { m.UserId, m.Role }).ToListAsync();
             roles.Should().ContainSingle().Which.Should().Be(new { UserId = member, Role = GroupRole.Member },
-                "the group is admin-less — a waiting state a moderator ends (D13 edge (b))");
+                "the group is admin-less — a waiting state a moderator ends");
 
             SetActiveUser(member);
             (await scope.ServiceProvider.GetRequiredService<IGroupReadService>().GetByIdAsync(groupId))!
@@ -479,7 +479,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         }
     }
 
-    // ── Account-level data goes unconditionally (D13 GDPR (iii)) ─────────────────
+    // ── Account-level data goes unconditionally (owner ruling) ───────────────────
 
     [Fact]
     public async Task DeleteUserAsync_DestroysExternalLoginsAndNotificationSettings()
@@ -517,7 +517,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var poll = await db.Polls.Where(p => p.PollId == pollId).Select(p => new { p.OwnerId }).SingleOrDefaultAsync();
-        poll.Should().NotBeNull("a poll is content and survives its owner (D11) — it used to CASCADE away");
+        poll.Should().NotBeNull("a poll is content and survives its owner — it used to CASCADE away");
         poll!.OwnerId.Should().BeNull();
         (await db.PollOptions.CountAsync(o => optionIds.Contains(o.PollOptionId))).Should().Be(optionIds.Length);
         (await db.PollVotes.Where(v => optionIds.Contains(v.PollOptionId)).Select(v => v.UserId).ToListAsync())
@@ -625,7 +625,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         await db.SaveChangesAsync();
 
         int[] optionIds = [..poll.PollOptions.OrderBy(o => o.SortOrder).Select(o => o.PollOptionId)];
-        // A vote row carries its poll and the poll's mode (D23's composite FKs; testing.md "FK parents").
+        // A vote row carries its poll and the poll's mode (an owner ruling's composite FKs; testing.md "FK parents").
         db.PollVotes.Add(new PollVote { PollId = poll.PollId, PollOptionId = optionIds[0], UserId = voterOne });
         db.PollVotes.Add(new PollVote { PollId = poll.PollId, PollOptionId = optionIds[1], UserId = voterTwo });
         await db.SaveChangesAsync();
@@ -655,7 +655,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        // A vote row carries its poll and the poll's mode (D23's composite FKs).
+        // A vote row carries its poll and the poll's mode (an owner ruling's composite FKs).
         var option = await db.PollOptions.Where(o => o.PollOptionId == pollOptionId)
             .Select(o => new { o.PollId, o.Poll.AllowMultiple }).SingleAsync();
         db.PollVotes.Add(new PollVote

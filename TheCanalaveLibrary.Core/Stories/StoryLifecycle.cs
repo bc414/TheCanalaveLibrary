@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// The story status transition table (owner ruling D1, built WU-StoryLifecycle 2026-09-30) as a
+/// The story status transition table (owner ruling, built WU-StoryLifecycle 2026-09-30) as a
 /// pure function the server applies — rule of record: <c>layer2-services.md</c> §"Story Lifecycle".
 /// <list type="bullet">
 /// <item><b>Published set</b> = <c>InProgress(2)..OpenBeta(7)</c> — every status that means "the

@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="IFollowingReadService"/> / <see cref="IFollowingWriteService"/>
-/// (Following + Vouches, Feature 19). Thin pass-throughs: no business logic or auth logic here — the
+/// (Following + Vouches). Thin pass-throughs: no business logic or auth logic here — the
 /// self-follow/self-vouch guards, the <see cref="FollowingConstants.MaxVouchesPerUser"/> limit, and
 /// the incoming-vouches viewer-scoping all live in <c>ServerFollowingReadService</c>/
 /// <c>ServerFollowingWriteService</c> (single enforcement point). Every write handler wraps in the
@@ -31,7 +31,7 @@ namespace TheCanalaveLibrary.Server;
 /// bucket.
 /// </para>
 /// <para>
-/// <b>Status-code seam resolved (MA-505, 2026-07-18).</b> <c>FollowAsync</c>/<c>VouchAsync</c>'s
+/// <b>Status-code seam resolved (2026-07-18).</b> <c>FollowAsync</c>/<c>VouchAsync</c>'s
 /// self-target guards and <c>SetReceiveAlertsAsync</c>'s "you don't follow this user" guard are
 /// genuine business-rule rejections, not auth failures — they now throw
 /// <see cref="FollowingValidationException"/> (a <c>CanalaveValidationException</c>), which the shared

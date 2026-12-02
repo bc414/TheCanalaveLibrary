@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The private-message half of the outbound email pipeline (owner ruling D18: Messaging owns PM email
+/// The private-message half of the outbound email pipeline (owner ruling: Messaging owns PM email
 /// end to end; WU-PrivateMessageEmail 2026-10-13). Given drained message ids, mails each participant
 /// whose current unread run has not been mailed yet — <b>one email per unread run, never a re-nag</b> —
 /// and, once the mail has left, stamps the run notified. Rules: <c>layer2-services.md</c>
@@ -17,11 +17,10 @@ namespace TheCanalaveLibrary.Server;
 ///   <c>LastReadTimestamp</c> (a read reopens the run);</item>
 ///   <item>an unread message from the other party exists — the predicate
 ///   <c>GetUnreadConversationCountAsync</c> uses;</item>
-///   <item>the row is not archived (archive mutes email too — decision row 28 (c));</item>
+///   <item>the row is not archived (archive mutes email too);</item>
 ///   <item>the user has <c>EmailOnNewMessage</c> on, a confirmed address, and an address.</item>
 /// </list>
-/// <para>Account status is not a gate — a built default awaiting the owner (<c>roadmap.md</c>
-/// decision row 28 (e)). <see cref="NotificationEmailComposer"/> makes the same choice for its own
+/// <para>Account status is not a gate — a built default. <see cref="NotificationEmailComposer"/> makes the same choice for its own
 /// reason (account-action notices are what a restricted user must receive), which does not carry over
 /// here. What bounds it is the run rule: a Banned or currently Suspended recipient cannot sign in to
 /// read, so their runs never reopen — at most one mail per conversation until they read again. The

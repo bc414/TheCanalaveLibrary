@@ -5,23 +5,22 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Server-side write implementation. Inherits the read path via primary-constructor chaining.
-/// Applies the six panel-managed bits in a single upsert: load→decide (the D6 raise guard)→ensure
+/// Applies the six panel-managed bits in a single upsert: load→decide (the raise guard, owner ruling)→ensure
 /// the row→apply→stamp dates→sparse cleanup→save. HasStarted is never touched — it belongs to the
 /// reading path (WU26).
-/// <para><b>Create-create (owner ruling D23).</b> Every write here that finds no row creates it
+/// <para><b>Create-create (owner ruling).</b> Every write here that finds no row creates it
 /// through <see cref="EnsureRowAsync"/> — an <c>INSERT … ON CONFLICT DO NOTHING</c>, then a tracked
 /// re-read — and creates a missing date partition through <see cref="EnsureDatePartitionAsync"/>, so
 /// a double-submit never 500s on the primary key. The ensure step is a mutation, so it always runs
-/// after the D6 guard. Doctrine: <c>layer2-services.md</c> §"Check-then-act posture".</para>
-/// <para><b>Recommendation attribution (owner ruling D3, WU-InertFeatures).</b> The attribution row
+/// after the raise guard. Doctrine: <c>layer2-services.md</c> §"Check-then-act posture".</para>
+/// <para><b>Recommendation attribution (owner ruling, WU-InertFeatures).</b> The attribution row
 /// hangs off the interaction row and describes how its <c>IsReadItLater</c> bit was set. Two producers
 /// live here — <see cref="SetReadItLaterFromRecommendationAsync"/> (the rec card) and
 /// <see cref="MarkStartedAsync"/>'s direct-link parameter. Each writes the bit and the attribution in
 /// one save. A missing parent is first created by its own committed upsert (<see cref="EnsureRowAsync"/>),
 /// so the attribution never precedes its parent. The panel upsert deletes the attribution when the bit
 /// goes true→false. Shared rules:
-/// <see cref="RecommendationAttribution"/>; doctrine: <c>layer2-services.md</c> §"Attribution
-/// (Feature 30)".</para>
+/// <see cref="RecommendationAttribution"/>; doctrine: <c>layer2-services.md</c> §"Attribution".</para>
 /// </summary>
 public class ServerUserStoryInteractionWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
@@ -30,7 +29,7 @@ public class ServerUserStoryInteractionWriteService(
     : ServerUserStoryInteractionReadService(readDbFactory, activeUser), IUserStoryInteractionWriteService
 {
     /// <summary>
-    /// Kind (g) — applied to <b>raises</b> only (owner ruling D6, WU-AccessGateSweep2). A raise needs
+    /// Kind (g) — applied to <b>raises</b> only (owner ruling, WU-AccessGateSweep2). A raise needs
     /// the guard because these writes once had no parent check of any kind — not even existence,
     /// since the FK was the only guard: marking a guessed draft/M-unrevealed/taken-down story as a
     /// favorite increments the <b>story author's</b> <c>UserStats.FavoritesOnStories</c> (a non-owner
@@ -61,8 +60,8 @@ public class ServerUserStoryInteractionWriteService(
         // Empty extension point — spec §4's zero-coupling model forbids no combination today.
         ValidateCombination(update);
 
-        // ── 1. Load first (D6: load, diff, then decide) ──────────────────────────────
-        // The tracked row + its date partition + its attribution (D3 trigger 1 below); null when the
+        // ── 1. Load first (owner ruling: load, diff, then decide) ──────────────────────────────
+        // The tracked row + its date partition + its attribution (the removal trigger below); null when the
         // caller has never touched this story.
         UserStoryInteraction? row = await writeDb.UserStoryInteractions
             .Include(i => i.InteractionDatePartition)
@@ -83,7 +82,7 @@ public class ServerUserStoryInteractionWriteService(
 
         // ── 3. Mutate — every write below this line is authorized ────────────────────
         // The ensure-row upsert is a mutation, so it sits after the guard. A concurrent create
-        // lands as 0 rows here and the re-read returns the winner's row (owner ruling D23).
+        // lands as 0 rows here and the re-read returns the winner's row (owner ruling).
         row ??= await EnsureRowAsync(userId, storyId,
             q => q.Include(i => i.InteractionDatePartition).Include(i => i.RecommendationSource));
 
@@ -119,8 +118,8 @@ public class ServerUserStoryInteractionWriteService(
             d.IgnoredDate = update.IsIgnored ? (d.IgnoredDate ?? now) : null;
         }
 
-        // D3 removal trigger 1: the attribution is metadata on the IsReadItLater bit, so un-saving the
-        // story deletes it in the same unit of work. A clear — never guarded (D6). An attribution that
+        // Removal trigger (owner ruling): the attribution is metadata on the IsReadItLater bit, so un-saving the
+        // story deletes it in the same unit of work. A clear — never guarded (owner ruling). An attribution that
         // exists while the bit was never set (a direct-link reader) is untouched by unrelated toggles.
         if (wasReadItLater && !update.IsReadItLater && row.RecommendationSource is { } attribution)
         {
@@ -128,7 +127,7 @@ public class ServerUserStoryInteractionWriteService(
         }
 
         // Sparse cleanup: if all bits (including the read-only HasStarted) are false, remove the row
-        // (its attribution, if any, goes with it — FK cascade, D3 trigger 2).
+        // (its attribution, if any, goes with it — FK cascade, owner ruling).
         if (!row.HasStarted && !AnyBitTrue(update))
         {
             writeDb.UserStoryInteractions.Remove(row);
@@ -139,8 +138,8 @@ public class ServerUserStoryInteractionWriteService(
         // ── Transition-delta UserStats updates ───────────────────────────────────
         // Counter moves only when the effective derived state *flips* (layer2-services.md
         // §"Transition-delta rule for UserStoryInteraction-derived counters"). A clear on a hidden
-        // story moves counters like any other clear — the favorite is genuinely withdrawn (D6's
-        // accepted counter consequence).
+        // story moves counters like any other clear — the favorite is genuinely withdrawn (the owner
+        // ruling's accepted counter consequence).
 
         // FavoritesOnStories → story author's stat
         bool willBeFavorite = update.IsFavorite;
@@ -189,7 +188,7 @@ public class ServerUserStoryInteractionWriteService(
     // ── helpers ─────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The create half of every write here (owner ruling D23, layer2-services.md §"Check-then-act
+    /// The create half of every write here (owner ruling, layer2-services.md §"Check-then-act
     /// posture"). Inserts an all-false row with <c>ON CONFLICT (user_id, story_id) DO NOTHING</c>, then
     /// re-reads it tracked through <paramref name="include"/>. Two concurrent first writes used to both
     /// see "no row", both <c>Add</c>, and the loser 500'd on <c>pk_user_story_interactions</c>; now the
@@ -229,7 +228,7 @@ public class ServerUserStoryInteractionWriteService(
             if (row is not null) return row;
         }
 
-        // Deleted under us twice: the same 500 class as tracker D11's delete races.
+        // Deleted under us twice: the same 500 class as the delete races.
         throw new DbUpdateConcurrencyException(
             $"The interaction row for user {userId} on story {storyId} was deleted concurrently.");
     }
@@ -256,7 +255,7 @@ public class ServerUserStoryInteractionWriteService(
             // A partition only disappears with its parent (FK cascade; nothing deletes it alone), so a
             // miss here means a concurrent sparse cleanup (or story/account deletion) removed the row
             // this write is updating. The write cannot land: re-creating the partition would only move
-            // the failure to SaveChangesAsync. Tracker D11's update-vs-delete case.
+            // the failure to SaveChangesAsync. The update-vs-delete case.
             ?? throw new DbUpdateConcurrencyException(
                 $"The interaction row for user {row.UserId} on story {row.StoryId} was deleted concurrently.");
     }
@@ -266,7 +265,7 @@ public class ServerUserStoryInteractionWriteService(
         || update.IsCompleted || update.IsReadItLater || update.IsIgnored;
 
     /// <summary>
-    /// D6: a raise is any panel bit going false→true. With no row every bit starts false, so every
+    /// Owner ruling: a raise is any panel bit going false→true. With no row every bit starts false, so every
     /// true bit is a raise — the guessed-id enumeration kind (g) exists to stop stays blocked.
     /// </summary>
     private static bool IsRaise(UserStoryInteraction? row, UserStoryInteractionStateUpdate update) =>
@@ -291,7 +290,7 @@ public class ServerUserStoryInteractionWriteService(
         if (rec is null || rec.StatusId != (short)RecommendationStatusEnum.Approved || rec.IsTakenDown)
             throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
-        // A raise (D6): the full story-visibility guard, before any write.
+        // A raise (owner ruling): the full story-visibility guard, before any write.
         await RequireStoryVisibleAsync(rec.StoryId);
 
         UserStoryInteraction row = await writeDb.UserStoryInteractions
@@ -301,7 +300,7 @@ public class ServerUserStoryInteractionWriteService(
             ?? await EnsureRowAsync(userId, rec.StoryId,
                 q => q.Include(i => i.InteractionDatePartition).Include(i => i.RecommendationSource));
 
-        // D3's defining sentence: the attribution records how the IsReadItLater bit came to be set.
+        // The owner ruling's defining sentence: the attribution records how the IsReadItLater bit came to be set.
         // A bit already set (say, on the story page) was not set from this card — no attribution.
         // Read from the (re-)read row, so a concurrent winner's set bit counts as already set.
         bool flipsTheBit = !row.IsReadItLater;
@@ -346,14 +345,14 @@ public class ServerUserStoryInteractionWriteService(
         // and must move here too: this reading-path
         // call, not the panel, is the only producer of a HasStarted false→true flip. Without it,
         // MarkCompletedAsync's symmetric decrement would underflow the counter below zero for the
-        // common case of a user who never touched the panel (A3, 2026-07-24 — found via
+        // common case of a user who never touched the panel (2026-07-24 — found via
         // CompletionProducerTests).
         bool alreadyStarted = row.HasStarted;
         bool wasCompleted = row.IsCompleted;
 
         row.HasStarted = true;
 
-        // D3 direct-link entry point: the ?rec= the reader arrived with becomes the attribution here, at
+        // Direct-link entry point (owner ruling): the ?rec= the reader arrived with becomes the attribution here, at
         // the 90%-of-Chapter-1 moment, in the same save as the HasStarted bit — never on page load. The URL is
         // untrusted and this is the primary write, so an unattributable value is silently ignored.
         if (attributedRecommendationId is int recId && row.RecommendationSource is null
@@ -388,7 +387,7 @@ public class ServerUserStoryInteractionWriteService(
             ?? await EnsureRowAsync(userId, storyId, q => q.Include(i => i.InteractionDatePartition));
 
         // Idempotent: already complete → no-op (guards against a double StoriesRead increment on a
-        // re-visit/re-scroll of the final chapter — A3 "re-visit behavior" is fire-once per completion).
+        // re-visit/re-scroll of the final chapter — "re-visit behavior" is fire-once per completion).
         // Evaluated on the (re-)read row, so the loser of a concurrent first completion returns here.
         if (row.IsCompleted) return;
 

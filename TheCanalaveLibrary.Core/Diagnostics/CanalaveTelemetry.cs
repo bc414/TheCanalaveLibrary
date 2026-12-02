@@ -55,7 +55,7 @@ public static class CanalaveTelemetry
             "canalave.image.upload.size", unit: "By",
             description: "Size in bytes of completed image blob uploads.");
 
-        /// <summary>Orphaned blobs the daily sweep deleted (ImageOrphanSweeper, owner ruling D14).
+        /// <summary>Orphaned blobs the daily sweep deleted (ImageOrphanSweeper, owner ruling).
         /// A steady non-zero rate means some write path leaks blobs and wants an inline fix: the
         /// sweep is the backstop for faults, never the designed way blobs go.</summary>
         public static readonly Counter<long> OrphansDeleted = Meter.CreateCounter<long>(
@@ -77,7 +77,7 @@ public static class CanalaveTelemetry
     }
 
     /// <summary>
-    /// Reading-progress in-process write buffer (Feature 44 L2 — the signal-buffering pattern,
+    /// Reading-progress in-process write buffer (L2 — the signal-buffering pattern,
     /// layer2-services.md). A write buffer is trustworthy only when measurable: depth says how much
     /// is at risk in the loss window, batch size says how well coalescing works, duration says
     /// whether the flush keeps up with its cadence.
@@ -103,7 +103,7 @@ public static class CanalaveTelemetry
     }
 
     /// <summary>
-    /// Story view-count in-process write buffer (Feature 45 L2 — the signal-buffering pattern,
+    /// Story view-count in-process write buffer (L2 — the signal-buffering pattern,
     /// layer2-services.md). Same instrument shape as <see cref="ReadingProgress"/>: depth = at-risk
     /// entries in the loss window, batch size = coalescing effectiveness, duration = flush health.
     /// </summary>
@@ -127,7 +127,7 @@ public static class CanalaveTelemetry
     }
 
     /// <summary>
-    /// <c>User.LastActiveUtc</c> in-process write buffer (WU-SiteDailyStat, Feature 62 L2 — the
+    /// <c>User.LastActiveUtc</c> in-process write buffer (WU-SiteDailyStat, L2 — the
     /// signal-buffering pattern, layer2-services.md). Same instrument shape as
     /// <see cref="ReadingProgress"/>/<see cref="ViewCount"/>: depth = at-risk entries in the loss
     /// window, batch size = coalescing effectiveness, duration = flush health.
@@ -153,7 +153,7 @@ public static class CanalaveTelemetry
 
     /// <summary>
     /// All outbound email — Identity's transactional mail (WU-Email), notification fan-out
-    /// (WU-NotifEmail) and private-message email (WU-PrivateMessageEmail, owner ruling D18), all of
+    /// (WU-NotifEmail) and private-message email (WU-PrivateMessageEmail, owner ruling), all of
     /// which run through <c>IMailTransport</c>.
     /// HttpClient/socket auto-instrumentation is blind to SMTP, so this names "one email" as its
     /// own span; sent/failed counters split by kind (confirmation vs. reset vs. each notification
@@ -229,7 +229,7 @@ public static class CanalaveTelemetry
     }
 
     /// <summary>
-    /// Discovery mart consumers (WU-Marts): the F59 tree-search traversal and F61 co-occurrence
+    /// Discovery mart consumers (WU-Marts): the tree-search traversal and co-occurrence
     /// reads. Span <c>Discovery.TreeSearchTraverse</c> carries mode facts as low-cardinality tags
     /// (max_degrees, edge count, degrees reached, result count, truncation) — never story/user
     /// IDs in metric dimensions. The cap-truncation counter is the production early-warning for
@@ -264,7 +264,7 @@ public static class CanalaveTelemetry
     }
 
     /// <summary>
-    /// UserStat recalculation worker (Feature 58, WU-UserStatRecalc). Same shape as
+    /// UserStat recalculation worker (WU-UserStatRecalc). Same shape as
     /// <see cref="Marts"/>: a daily recompute is trustworthy only when measurable — duration says
     /// the off-hours window is respected, users-touched says the pass actually reconciled
     /// something, outcome says whether it completed or failed (previous values keep serving on

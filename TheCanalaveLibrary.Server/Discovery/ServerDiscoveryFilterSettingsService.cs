@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Server implementation of <see cref="IDiscoveryFilterSettingsService"/> (WU-DiscoveryOverrideUI,
-/// closes tracker item B7 — spec §8.7). Sibling of <see cref="ServerDiscoveryDefaultsReadService"/>:
+/// owner ruling — spec §8.7). Sibling of <see cref="ServerDiscoveryDefaultsReadService"/>:
 /// reads the same two tables but always resolves the authenticated caller (no anonymous path),
 /// and adds the write half that service deliberately does not carry (it's anonymous-callable and
 /// stays a pure read).

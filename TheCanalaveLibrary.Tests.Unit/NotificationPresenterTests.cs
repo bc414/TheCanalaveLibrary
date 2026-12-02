@@ -218,7 +218,7 @@ public class NotificationPresenterTests
         text.Should().NotContain("null");
     }
 
-    // ── D4/D5: actor-free types never say "Someone" (WU-InertFeatures) ────────────
+    // ── Actor-free types never say "Someone" (owner rulings, WU-InertFeatures) ────────────
 
     public static TheoryData<NotificationTypeEnum> ActorFreeTypes() =>
     [
@@ -238,7 +238,7 @@ public class NotificationPresenterTests
     public void Compose_ActorFreeType_WithNullSource_NeverNamesSomeone(NotificationTypeEnum type)
     {
         // Two nulls share SourceUserName (deleted actor vs. no actor); the TYPE decides. "Someone
-        // banned your account" must not be reachable (owner ruling D4).
+        // banned your account" must not be reachable (owner ruling).
         foreach (string? target in new[] { null, "A Story" })
         {
             var (text, _, _) = NotificationPresenter.Compose(Make(type, CategoryFor(type), targetTitle: target));
@@ -265,7 +265,7 @@ public class NotificationPresenterTests
         var (text, _, _) = NotificationPresenter.Compose(
             Make(NotificationTypeEnum.ReportReceived, NotificationCategoryEnum.YourReports));
         text.Should().Contain("received your report",
-            "80 is delivered to the reporter (D4) — the old moderator-facing 'A new report has been filed' was wrong");
+            "80 is delivered to the reporter (owner ruling) — the old moderator-facing 'A new report has been filed' was wrong");
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public class NotificationPresenterTests
     [Fact]
     public void Compose_GroupAdminAssigned_NamesTheGroup_AndNeverTheModerator()
     {
-        // Owner ruling D13 edge (b); null-sourced as a default under D5's threat model (decision row 23):
+        // Owner ruling; null-sourced as a default under another owner ruling's threat model:
         // the row carries no source, and even a row that somehow carried a source must not name the
         // moderator — the arm never interpolates the actor.
         var (named, _, _) = NotificationPresenter.Compose(Make(NotificationTypeEnum.GroupAdminAssigned,
@@ -330,7 +330,7 @@ public class NotificationPresenterTests
     [Fact]
     public void Compose_NewStoryAcknowledgement_WithoutATitle_NeverCallsTheActorsStoryYours()
     {
-        // Tracker D21 (WU-D21Confidentiality): the enricher drops a draft's title for the credited
+        // WU-D21Confidentiality: the enricher drops a draft's title for the credited
         // user, so a credit on a draft reaches this arm. The recipient is the credited user, not the
         // author, so "acknowledged your story" was false.
         var (bare, _, _) = NotificationPresenter.Compose(Make(NotificationTypeEnum.NewStoryAcknowledgement,
@@ -362,9 +362,8 @@ public class NotificationPresenterTests
     [Fact]
     public void Compose_SpotlightSlotGranted_NeverNamesTheGrantingModerator()
     {
-        // Whether a grant names its moderator is roadmap decision row 19, unruled. The row carries
-        // the moderator as its source, so the arm must not render it — in the bell, the inbox or the
-        // (default-on) email — until the owner rules (WU-NotificationCorrectness review fixes).
+        // The row carries the moderator as its source, so the arm must not render it — in the bell,
+        // the inbox or the (default-on) email (WU-NotificationCorrectness review fixes).
         foreach (string? moderator in new[] { "ModUser", null })
         {
             NotificationPresenter.Compose(Make(NotificationTypeEnum.SpotlightSlotGranted, NotificationCategoryEnum.SiteNews,
@@ -386,7 +385,7 @@ public class NotificationPresenterTests
     [Fact]
     public void Compose_StorySpotlighted_DeletedSponsorAndMissingStory_FallBackWithoutNulls()
     {
-        // A deleted sponsor is a null source (D4's "actor since deleted"): "Someone" is right here.
+        // A deleted sponsor is a null source (the owner ruling's "actor since deleted"): "Someone" is right here.
         string text = NotificationPresenter.Compose(Make(NotificationTypeEnum.StorySpotlighted, NotificationCategoryEnum.YourStories)).Text;
         text.Should().Be("Someone put your story in the Community Spotlight");
     }
@@ -394,7 +393,7 @@ public class NotificationPresenterTests
     [Fact]
     public void Compose_PollUpdated_IsActorFree_AndNamesTheResolvedPost()
     {
-        // The post title is back since tracker D8 was built (WU-TrackerFixes): BlogPostDirect now drops
+        // The post title is back (WU-TrackerFixes): BlogPostDirect now drops
         // a post its author has made Private or that was unpublished, so a resolved title is one the
         // voter can still open. Actor-free either way.
         NotificationPresenter.Compose(Make(NotificationTypeEnum.PollUpdated, NotificationCategoryEnum.YourFollows,

@@ -10,8 +10,7 @@ discovery bridge are in `.claude/rules/features/content-gate.md` §"Mature-Conte
 Philosophy"; treat them as load-bearing when any decision touches mature-content visibility,
 discovery, gating, or defaults. The concrete access model built on them — the three planes, the
 consent interstitial, reveals, and the Intentionality Doctrine — is stated in §"The Three-Plane
-Access Model" below; the full derivation lives in `.claude/design/access-gating-first-principles.md`
-(authoritative) and `access-gating-audit.md` (surface inventory).
+Access Model" below.
 
 **M is the explicit tier** (`.claude/rules/features/content-gate.md`). For all age-gating,
 SafeSearch/adult labeling, and legal analysis, treat M as the explicit tier.
@@ -49,8 +48,7 @@ strict experience (two deliberate acts before anything mature renders).
 **The Intentionality Doctrine (Class-B APIs)** (`.claude/rules/layers/services.md`): the hand-built
 request is itself the consent the interstitial exists to capture. JSON APIs serving Class-B child
 data (comments, arcs, TOC lists, group members/children, view counts, id lists) are **deliberately
-ungated by rating** — do not "fix" them, and do not re-report them as leaks (see
-`access-gating-first-principles.md` §5). This matches the whole content class (AO3's gate is a
+ungated by rating** — do not "fix" them, and do not re-report them as leaks. This matches the whole content class (AO3's gate is a
 query param; Fimfiction's is a cookie). Two boundaries hold regardless:
 1. **Class-A checks are never relaxed** — auth, privacy, takedown, ownership apply to every API.
 2. **The four page-backing detail endpoints** (story, chapter, group, blog post) return the gated
@@ -199,7 +197,7 @@ content).
 **Moderator review surfaces are work surfaces, exempt from the personal rating filter**
 (`.claude/rules/features/moderation.md`). The report queue and the pending-submission queue bypass
 `"IsTakenDown"`, `"ContentRating"`, and `"GroupAudience"` alike; `ShowMatureContent` gates ordinary
-*browsing* reads, never *moderation* reads. Full reasoning: `audit/Moderation.md` Feature 46/47.
+*browsing* reads, never *moderation* reads.
 
 ### Author-Controlled Content Actions
 
@@ -235,7 +233,7 @@ surfaces.
 Each action (warn / suspend / ban) records on `Report` and notifies the user. The user is always told
 why — transparency is non-negotiable per §13.
 
-**Transitions are guarded, and a ban is reversible (service §2.1.3).** A suspension needs a future end date; Banned is
+**Transitions are guarded, and a ban is reversible.** A suspension needs a future end date; Banned is
 left only through **Reinstate**, the one action that writes `Active` back (it files its own audit
 `Report` row like every action); a warning never silently lifts a ban or a live suspension. The table:
 `layer2-services.md` §"Moderation Services" → "The account-status transition table".
@@ -252,10 +250,10 @@ actually happens.
 
 ### Report Targets and `ActiveReportCount`
 
-**`ReportedEntityType.Group = 6` is ledger-only** (D47's floor). Only the moderator assign-admin action
+**`ReportedEntityType.Group = 6` is ledger-only.** Only the moderator assign-admin action
 writes it (`.claude/rules/features/groups.md`), as an opened-and-resolved audit row; it is **not**
-reportable, and no user-facing "report this group" control exists until D47(b) decides what a
-moderator can do with one (`layer2-services.md` §"Account actions" — the Group shape).
+reportable, and no user-facing "report this group" control exists until what a moderator can do
+with one is decided (`layer2-services.md` §"Account actions" — the Group shape).
 
 **`PrivateMessage` has no `ActiveReportCount`** — DMs are 1:1 sensitive; no surface would display a
 per-message report count.

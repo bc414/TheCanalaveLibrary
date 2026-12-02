@@ -4,9 +4,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Catalogue key constants (Feature 50). No-tiers model (WU-StatBadgeProducers, 2026-07-30 —
-/// supersedes WU36's Bronze/Silver tiers, which had no design provenance; see
-/// <c>audit/Badges.md</c> "Tier paradigm — RETIRED site-wide"). A badge is earned at ≥1 and
+/// Catalogue key constants. No-tiers model (WU-StatBadgeProducers, 2026-07-30 —
+/// supersedes WU36's Bronze/Silver tiers, which had no design provenance). A badge is earned at ≥1 and
 /// displays its <c>UserBadge.EarnedCount</c> — there is no silver/bronze split.
 /// </summary>
 public static class SiteBadges
@@ -26,7 +25,7 @@ public static class SiteBadges
     /// Counter-backed badge key → the <c>user_stats</c> column its <c>UserBadge.EarnedCount</c> mirrors.
     /// The single source for both readers: <c>UserStatRecalculator</c>'s badge sync and the display
     /// filter (<see cref="CounterBackedKeys"/>). Patron/Architect/Artist are manual grants — the grant
-    /// row is the fact, with no counter behind it — and are deliberately absent (owner ruling D21).
+    /// row is the fact, with no counter behind it — and are deliberately absent (owner ruling).
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> CounterColumnByBadge = new Dictionary<string, string>
     {
@@ -38,7 +37,7 @@ public static class SiteBadges
     /// The keys of <see cref="CounterColumnByBadge"/>, as an array EF translates to <c>= ANY</c>.
     /// Display projections drop a counter-backed badge whose <c>EarnedCount</c> is 0 — under the
     /// no-tiers model a badge is a number, and 0 is incoherent — while a manual grant
-    /// (<c>EarnedCount = 0</c> by design) always shows. The recalc never deletes the row (D21: hide at
+    /// (<c>EarnedCount = 0</c> by design) always shows. The recalc never deletes the row (owner ruling: hide at
     /// display, keep the row as a diagnostic), and the owner's curation read still returns it.
     /// </summary>
     public static readonly string[] CounterBackedKeys = [.. CounterColumnByBadge.Keys];
@@ -46,7 +45,7 @@ public static class SiteBadges
     /// <summary>
     /// The one display predicate every <c>UserCardBadgeDto</c> projection applies, as
     /// <c>UserBadges.AsQueryable().Where(SiteBadges.IsDisplayed)</c>: curated visible
-    /// (<c>DisplayOrder &gt; 0</c>), and not a zero-count counter-backed badge (owner ruling D21). EF
+    /// (<c>DisplayOrder &gt; 0</c>), and not a zero-count counter-backed badge (owner ruling). EF
     /// inlines the expression and translates the key test to <c>= ANY</c>. A shared expression, not a
     /// lambda re-typed at each site, so the eleven display sites cannot drift apart (WU-CounterSymmetry
     /// review fixes).

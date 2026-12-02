@@ -11,7 +11,7 @@ public interface IStoryWriteService
 
     /// <summary>
     /// Updates an existing story's properties. Never changes status — the DTO's
-    /// <c>StoryStatusId</c> is a read echo and is ignored (WU-StoryLifecycle, D1).
+    /// <c>StoryStatusId</c> is a read echo and is ignored (WU-StoryLifecycle, owner ruling).
     /// </summary>
     /// <param name="dto">A DTO containing the story's updated properties.</param>
     Task UpdateStoryAsync(StoryUpdateDTO dto);
@@ -37,7 +37,7 @@ public interface IStoryWriteService
     /// Uploads a new cover image for <paramref name="storyId"/> and <b>commits it at once</b>: stores
     /// the blob, persists it as the story's cover, then deletes the old cover's blob best-effort. No
     /// follow-up <see cref="UpdateStoryAsync"/> is needed or possible: the cover is not a property edit
-    /// (owner ruling D14; <c>layer2-services.md</c> §"Image Storage — blob ownership and cleanup").
+    /// (owner ruling; <c>layer2-services.md</c> §"Image Storage — blob ownership and cleanup").
     /// Stamps <c>LastUpdatedDate</c>. Mirrors <see cref="IUserSettingsService.UploadProfilePictureAsync"/>,
     /// so the WASM boundary never needs a client impl of the server-only <c>IImageStorageService</c>
     /// (layer5-wasm.md "Streams and multipart").
@@ -55,7 +55,7 @@ public interface IStoryWriteService
     Task<string> UploadCoverArtAsync(Stream content, string contentType, int storyId);
 
     /// <summary>
-    /// Clears the story's cover and deletes its blob best-effort (owner ruling D14: clearing is its own
+    /// Clears the story's cover and deletes its blob best-effort (owner ruling: clearing is its own
     /// operation, never a null in an update DTO). Commits at once and stamps <c>LastUpdatedDate</c>; a
     /// story with no cover is a no-op.
     /// </summary>
@@ -64,7 +64,7 @@ public interface IStoryWriteService
     Task RemoveCoverArtAsync(int storyId);
 
     /// <summary>
-    /// Deletes the caller's own story — a <b>true hard delete</b>, irreversible (owner ruling D15): no
+    /// Deletes the caller's own story — a <b>true hard delete</b>, irreversible (owner ruling): no
     /// tombstone, no grace window, no moderator approval. Its chapters, every comment and reply on them,
     /// recommendations of it, readers' interactions and progress, and its list, series, group and
     /// lineage entries all go with it; an unstarted Community Spotlight booking returns its slot to the

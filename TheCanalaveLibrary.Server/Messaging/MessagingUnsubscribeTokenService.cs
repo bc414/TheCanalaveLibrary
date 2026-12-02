@@ -4,11 +4,11 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Mints and validates the signed tokens behind the one-click unsubscribe link in private-message
-/// email (owner ruling D18, WU-PrivateMessageEmail 2026-10-13). A token authorises exactly one action
+/// email (owner ruling, WU-PrivateMessageEmail 2026-10-13). A token authorises exactly one action
 /// — "turn <c>User.EmailOnNewMessage</c> off for this user" — and nothing else.
 ///
-/// <para><b>A separate class, not a shared base with <see cref="UnsubscribeTokenService"/>.</b> D18
-/// makes the unsubscribe pattern a shared <em>convention</em>, not shared code (<c>security.md</c>
+/// <para><b>A separate class, not a shared base with <see cref="UnsubscribeTokenService"/>.</b> The owner
+/// ruling makes the unsubscribe pattern a shared <em>convention</em>, not shared code (<c>security.md</c>
 /// §"One-click unsubscribe tokens"): each owning feature has its own Data Protection purpose, so a
 /// notification link can never silence message email and a message link can never touch a
 /// notification setting. The two classes deliberately look alike.</para>

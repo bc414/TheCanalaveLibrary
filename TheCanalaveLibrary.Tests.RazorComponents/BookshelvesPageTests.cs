@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// - StoryDeck is rendered with supplied stories.
 /// - ResultsFilterPanel is present in the sidebar.
 ///
-/// Not tested: Tailwind visual layout, dynamic accent colors (human sign-off for Stage 6).
+/// Not tested: Tailwind visual layout, dynamic accent colors (human sign-off).
 /// </summary>
 public class BookshelvesPageTests : BunitContext
 {
@@ -37,9 +37,9 @@ public class BookshelvesPageTests : BunitContext
         Services.AddScoped<ITagReadService>(_ => new FakeTagReadService());
         // TagChip and TagSelector inject ISpriteReadService for sprite URL resolution.
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
-        // ReportDialog (inside the page) injects IReportSubmissionService (D9 split).
+        // ReportDialog (inside the page) injects IReportSubmissionService (owner ruling's split).
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
-        // The page reads the viewer's DefaultPaginationSize for its page size (tracker B16).
+        // The page reads the viewer's DefaultPaginationSize for its page size.
         Services.AddScoped<IUserSettingsService>(_ => _settingsService);
         // TagFilter's saved-selection flyouts render for a signed-in viewer (WU43).
         Services.AddScoped<ISavedTagSelectionReadService>(_ => new FakeSavedTagSelectionReadService());
@@ -144,7 +144,7 @@ public class BookshelvesPageTests : BunitContext
         href.Should().Contain(BookshelfTabSlug.For(BookshelfTab.Completed));
     }
 
-    // ── Page size (tracker B16) ──────────────────────────────────────────────────
+    // ── Page size ────────────────────────────────────────────────────────────────
 
     [Fact]
     public void SignedInViewer_ListingsAreSizedByTheirDefaultPaginationSize()

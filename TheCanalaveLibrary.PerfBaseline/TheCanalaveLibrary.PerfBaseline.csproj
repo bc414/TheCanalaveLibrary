@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- WU-L6 performance smoke baseline (middle_plan_v2 Phase 1 item 3): the rerunnable
+    <!-- WU-L6 performance smoke baseline: the rerunnable
          before/after fixture for every L6/L8 claim. Runs the app's REAL hot query shapes
          (bookshelves, discovery, comments, notifications, tag filter, tree-search rCTE,
          co-occurrence reads) against the persistent dev database at SeedTool volume, reports

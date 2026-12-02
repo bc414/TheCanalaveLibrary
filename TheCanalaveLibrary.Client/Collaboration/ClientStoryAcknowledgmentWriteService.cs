@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// rides the same-origin Identity cookie.
 /// <para>
 /// Translates StoryAcknowledgmentEndpoints' status codes back into the service contract's typed
-/// exceptions — the shared MA-008 shape; 400 reconstructs
+/// exceptions — the shared shape; 400 reconstructs
 /// <see cref="StoryAcknowledgmentValidationException"/>.
 /// </para>
 /// </summary>
@@ -43,7 +43,7 @@ public sealed class ClientStoryAcknowledgmentWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    /// <summary>Status-code → contract-exception translation — the shared MA-008 shape.</summary>
+    /// <summary>Status-code → contract-exception translation — the shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new StoryAcknowledgmentValidationException([.. errs]));
 }

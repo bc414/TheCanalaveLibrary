@@ -15,20 +15,19 @@ namespace TheCanalaveLibrary.Server;
 ///
 /// <para><b>Shared infrastructure, no vocabulary.</b> This class was the notification-only
 /// <c>ConcurrentQueue&lt;long&gt;</c> under <c>Notifications/</c> until WU-PrivateMessageEmail
-/// (2026-10-13) generalized it to <c>(kind, id)</c> items and moved it here: owner ruling D18 lets
+/// (2026-10-13) generalized it to <c>(kind, id)</c> items and moved it here: an owner ruling lets
 /// Messaging share the pipeline only because the pipeline belongs to neither domain.</para>
 ///
 /// <para><b>Why not send inline:</b> 30 of the 47 seeded notification types (as of 2026-10-12) default
 /// <c>EmailEnabled = true</c>, and several of those fan out to every follower of a story or author.
 /// An inline send would put N × (connect → auth → send → disconnect) inside a SignalR circuit write
-/// path. Decision recorded 2026-07-31 — see <c>audit/Notifications.md</c> §"Notification email
-/// fan-out."</para>
+/// path. Decision recorded 2026-07-31 (owner ruling).</para>
 ///
 /// <para><b>Ids only, deliberately.</b> The queue stores nothing but the item, so eligibility is
 /// resolved at <em>drain</em> time against live rows: a notification opened in-app, a conversation
 /// read, or an unsubscribe between enqueue and drain is honoured, which a snapshot payload could not
 /// do. For private messages this is load-bearing, not a convenience: "is it still unread?" has to be
-/// checked as late as possible (D18). It also keeps a site-wide announcement fan-out cheap to
+/// checked as late as possible (owner ruling). It also keeps a site-wide announcement fan-out cheap to
 /// enqueue.</para>
 ///
 /// <para><b>Not the coalescing kind of buffer.</b> Unlike <see cref="ReadingProgressBuffer"/> this

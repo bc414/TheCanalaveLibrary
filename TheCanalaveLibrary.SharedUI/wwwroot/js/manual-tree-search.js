@@ -1,4 +1,4 @@
-// Manual Tree Search client gestures + persistence (Feature 33 / WU40 — layer3.5-structure.md
+// Manual Tree Search client gestures + persistence (WU40 — layer3.5-structure.md
 // §"The shared tree canvas"). Per-frame gestures (drag-to-pan, zoom, floating-panel drag) run
 // entirely here and NEVER touch the SignalR circuit; Blazor owns structure (nodes, lines,
 // layout), this module owns only CSS transforms/positions and localStorage.

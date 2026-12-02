@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// Render tests for <see cref="ReadItLaterRecommendationCard"/> — the write composite Explore, Deep
-/// Dive and Community Spotlight render beside a story card (Feature 30, owner ruling D3,
+/// Dive and Community Spotlight render beside a story card (owner ruling,
 /// WU-InertFeatures; these tests from its review fixes). Covers: an anonymous click is a login nudge
 /// and calls nothing; a signed-in click calls the card producer and raises <c>OnSaved</c> with the story
 /// id; a refused save shows inline (session expiry with a sign-in link) and raises nothing; the saved
@@ -109,7 +109,7 @@ public class ReadItLaterRecommendationCardTests : BunitContext
         cut.Find("[aria-label='Saved to Read It Later']").HasAttribute("disabled").Should().BeTrue();
 
         // The story card's panel beside it cleared Read It Later: the button must come back, or the
-        // reader could never start a new attribution here (D3: "a re-RIL after a clear starts a new one").
+        // reader could never start a new attribution here (the owner ruling: "a re-RIL after a clear starts a new one").
         cut.Render(p => p.Add(c => c.IsReadItLaterSaved, false));
         cut.Find(SaveButton).HasAttribute("disabled").Should().BeFalse();
     }

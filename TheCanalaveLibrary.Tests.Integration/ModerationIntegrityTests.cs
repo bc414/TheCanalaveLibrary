@@ -11,30 +11,29 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// The report-lifecycle integrity rules WU-ModerationIntegrity built (2026-09-30), per owner rulings
-/// D7/D8/D9 and service audit §2.1.2/§2.1.3/§2.4.4 — rule text in <c>layer2-services.md</c>
-/// §"Moderation Services":
+/// and audit findings — rule text in <c>layer2-services.md</c> §"Moderation Services":
 /// <list type="bullet">
-///   <item><b>D7 sibling closing</b>: a removal closes every other open report on the same
+///   <item><b>Sibling closing</b> (owner ruling): a removal closes every other open report on the same
 ///   <c>(type, id)</c> target (soft and hard), the counter moves by the rows closed, every sibling
 ///   reporter hears it with their own report id; no-action and account actions close nothing; a
 ///   same-numbered target of another type is untouched; a claimed sibling closes; a Message target
 ///   closes its siblings with no counter.</item>
-///   <item><b>§2.1.2 status guards</b>: a resolved report cannot be resolved again (any path), an
+///   <item><b>Status guards</b>: a resolved report cannot be resolved again (any path), an
 ///   unknown id is <see cref="KeyNotFoundException"/>, two racing resolves have exactly one winner, a
 ///   User report cannot be removed.</item>
-///   <item><b>§2.4.4 submission</b>: one open report per reporter per target (service check and the
+///   <item><b>Submission</b>: one open report per reporter per target (service check and the
 ///   index's race), a resolved report can be re-filed, anonymous reports are not deduped, the counter
 ///   moves once per row.</item>
-///   <item><b>D8 <c>ReportedUserId</c></b> for every target type, NULL for authorless content, nulled
+///   <item><b><c>ReportedUserId</c></b> (owner ruling) for every target type, NULL for authorless content, nulled
 ///   (not deleted) when the account goes; the history reads it and keeps deleted targets.</item>
-///   <item><b>Zombie closure at the source</b> (D7 sub-edge): account deletion closes the reports on
+///   <item><b>Zombie closure at the source</b>: account deletion closes the reports on
 ///   what it destroys, silently, and leaves reports on surviving content open.</item>
-///   <item><b>§2.1.3 account-status table</b> (on both entry points) and Reinstate; the report-driven
+///   <item><b>Account-status table</b> (on both entry points) and Reinstate; the report-driven
 ///   action tells the member reporter (81), keeps its decrement past the stamp bump, and resolves a
 ///   report about an already-banned account against the standing ban (review fixes). A moderator
 ///   circuit that already tracks the target decides on, and writes back, the row as it is now, not as
 ///   it loaded it (WU-PrivateMessageEmail review fixes, 2026-10-13).</item>
-///   <item><b>D9 read gates</b>: every moderator-only read refuses a signed-in non-moderator (403 type)
+///   <item><b>Read gates</b> (owner ruling): every moderator-only read refuses a signed-in non-moderator (403 type)
 ///   and an anonymous caller (401 type) on the service itself — the tier that catches a circuit-path
 ///   regression.</item>
 /// </list>
@@ -66,7 +65,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         await base.DisposeAsync();
     }
 
-    // ── D7: sibling closing on removal ───────────────────────────────────────────
+    // ── Sibling closing on removal (owner ruling) ────────────────────────────────
 
     [Fact]
     public async Task Removal_ClosesEverySiblingOnTheTarget_CounterToZero_EveryReporterHearsIt()
@@ -93,7 +92,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
                 && r.ReportedEntityType == ReportedEntityType.Story).OrderBy(r => r.ReportId).ToListAsync();
         rows.Should().HaveCount(3, "nothing is deleted from the ledger");
         rows.Should().OnlyContain(r => r.ReportStatusId == ReportStatusEnum.ResolvedActionTaken,
-            "action WAS taken on their target — 'no action' would be false (D7)");
+            "action WAS taken on their target — 'no action' would be false");
         rows.Should().OnlyContain(r => r.ModeratorUserId == _modId);
         Report primaryRow = rows.Single(r => r.ReportId == primary);
         rows.Where(r => r.ReportId != primary).Should().OnlyContain(r =>
@@ -115,7 +114,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task HardDelete_ClosesTheSiblings_AndTheReportRowsOutliveTheTarget_EveryReporterHearsIt()
     {
-        // The owner's D7 test list asks for "the same shape with hardDelete: true" — three reporters, all
+        // The owner's test list asks for "the same shape with hardDelete: true" — three reporters, all
         // three closed, three reporters notified. The counter is vacuous here: it dies with the row.
         int storyId = await SeedStoryAsync(await SeedUserAsync("Author"));
         (int r1, int r2, int r3) = (await SeedUserAsync("R1"), await SeedUserAsync("R2"), await SeedUserAsync("R3"));
@@ -132,7 +131,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         List<Report> rows = await db.Reports.Where(r => r.ReportedEntityType == ReportedEntityType.Story
             && r.ReportedEntityId == storyId).ToListAsync();
         rows.Should().HaveCount(3).And.OnlyContain(r => r.ReportStatusId == ReportStatusEnum.ResolvedActionTaken,
-            "hard delete is where an unclosed sibling would be an unreachable zombie (D7)");
+            "hard delete is where an unclosed sibling would be an unreachable zombie");
 
         foreach ((int reporter, long reportId) in new[] { (r1, primary), (r2, sibling2), (r3, sibling3) })
             (await db.Notifications.CountAsync(n => n.RecipientUserId == reporter
@@ -155,7 +154,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         using IServiceScope scope = Factory.Services.CreateScope();
         (await Db(scope).Reports.CountAsync(r => r.ReportedEntityId == storyId
                 && r.ReportStatusId == ReportStatusEnum.Open))
-            .Should().Be(2, "one moderator's 'no' is a ruling on one complaint (D7)");
+            .Should().Be(2, "one moderator's 'no' is a ruling on one complaint");
         (await StoryCounterAsync(storyId)).Should().Be(2);
     }
 
@@ -172,7 +171,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         using IServiceScope scope = Factory.Services.CreateScope();
         (await Db(scope).Reports.CountAsync(r => r.ReportedEntityId == storyId
             && r.ReportStatusId == ReportStatusEnum.Open)).Should().Be(1,
-            "the content stays live, so the other report still asks a live question (D7)");
+            "the content stays live, so the other report still asks a live question");
         (await StoryCounterAsync(storyId)).Should().Be(1);
     }
 
@@ -189,7 +188,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
 
         using IServiceScope scope = Factory.Services.CreateScope();
         (await Db(scope).Reports.SingleAsync(r => r.ReportId == commentNumbered)).ReportStatusId
-            .Should().Be(ReportStatusEnum.Open, "closure is keyed on the (type, id) PAIR — story 5 is not comment 5 (D7)");
+            .Should().Be(ReportStatusEnum.Open, "closure is keyed on the (type, id) PAIR — story 5 is not comment 5");
     }
 
     [Fact]
@@ -199,7 +198,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         int recipientId = await SeedUserAsync("Recipient");
         long messageId = await SeedMessageAsync(senderId, recipientId);
         long primary = await SubmitAsAsync(recipientId, ReportedEntityType.Message, messageId);
-        // Only a participant may report a message (tracker B17's rider, WU-TrackerFixes), so the sibling
+        // Only a participant may report a message (WU-TrackerFixes), so the sibling
         // is the conversation's other participant rather than an outsider.
         long sibling = await SubmitAsAsync(senderId, ReportedEntityType.Message, messageId);
 
@@ -211,10 +210,10 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         (await db.PrivateMessages.AnyAsync(m => m.MessageId == messageId)).Should().BeFalse(
             "a message has no takedown columns — removal hard-deletes it");
         (await db.Reports.SingleAsync(r => r.ReportId == sibling)).ReportStatusId
-            .Should().Be(ReportStatusEnum.ResolvedActionTaken, "Message keeps the sibling half of D7");
+            .Should().Be(ReportStatusEnum.ResolvedActionTaken, "Message keeps the sibling half of the sibling-report ruling");
     }
 
-    // ── §2.1.2: status guards ────────────────────────────────────────────────────
+    // ── Status guards ────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ResolvingAnAlreadyResolvedReport_IsRefusedOnEveryPath_AndTheCounterHolds()
@@ -283,7 +282,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         (await Db(scope).Reports.SingleAsync(r => r.ReportId == report)).ReportStatusId.Should().Be(ReportStatusEnum.Open);
     }
 
-    // ── §2.4.4: submission dedup and order ───────────────────────────────────────
+    // ── Submission dedup and order ───────────────────────────────────────────────
 
     [Fact]
     public async Task ADuplicateOpenReport_IsRefused_AndCountedOnce()
@@ -360,7 +359,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         using IServiceScope verify = Factory.Services.CreateScope();
         (await Db(verify).Reports.CountAsync(r => r.ReportedEntityId == storyId)).Should().Be(1);
         (await StoryCounterAsync(storyId)).Should().Be(0,
-            "the counter moves only after the row commits (D22 order) — the refused insert never bumped it");
+            "the counter moves only after the row commits — the refused insert never bumped it");
     }
 
     [Fact]
@@ -376,7 +375,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
             .Which.SqlState.Should().Be(PostgresErrorCodes.UniqueViolation);
     }
 
-    // ── D8: ReportedUserId ───────────────────────────────────────────────────────
+    // ── ReportedUserId (owner ruling) ────────────────────────────────────────────
 
     [Fact]
     public async Task ReportedUserId_ResolvesTheAnswerableAccount_ForEveryTargetType()
@@ -421,7 +420,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
 
         using IServiceScope scope = Factory.Services.CreateScope();
         (await Db(scope).Reports.SingleAsync(r => r.ReportId == report)).ReportedUserId.Should().BeNull(
-            "submission uses the nullable resolver form and never throws on NULL (D8)");
+            "submission uses the nullable resolver form and never throws on NULL");
     }
 
     [Fact]
@@ -453,13 +452,13 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
 
         UserModerationHistoryDto history = (await Mod().GetUserModerationHistoryAsync(author))!;
 
-        history.Reports.Should().HaveCount(2, "content reports are part of the person's history (B18)");
+        history.Reports.Should().HaveCount(2, "content reports are part of the person's history");
         ReportQueueItemDto gone = history.Reports.Single(r => r.ReportId == goneReport);
         gone.TargetLabel.Should().Be("[deleted Story]", "the ledger outlives its target — the row is kept, not dropped");
         gone.TargetUrl.Should().BeNull();
     }
 
-    // ── D7 sub-edge: zombie closure at the source (account deletion) ─────────────
+    // ── Zombie closure at the source (account deletion) ──────────────────────────
 
     [Fact]
     public async Task DeletingAUser_ClosesReportsOnTheAccountAndItsProfileComments_ButNotOnSurvivingContent()
@@ -497,7 +496,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
             "closure at the source is silent — 81/82 would claim a moderator review that never happened");
     }
 
-    // ── §2.1.3: the account-status transition table and Reinstate ────────────────
+    // ── The account-status transition table and Reinstate ────────────────────────
 
     [Fact]
     public async Task Suspend_WithoutAFutureEndDate_IsRefused()
@@ -595,7 +594,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         audit.Notes.Should().Be("Appeal upheld.");
 
         SignInManager<User> signIn = scope.ServiceProvider.GetRequiredService<SignInManager<User>>();
-        (await signIn.CanSignInAsync(user)).Should().BeTrue("a wrongful ban is reversible in-app (service §2.1.3(b))");
+        (await signIn.CanSignInAsync(user)).Should().BeTrue("a wrongful ban is reversible in-app");
     }
 
     [Fact]
@@ -719,7 +718,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         Notification resolved = await Db(scope).Notifications.SingleAsync(n => n.RecipientUserId == reporter
             && n.NotificationTypeId == NotificationTypeEnum.ReportResolved);
         resolved.RelatedEntityId.Should().Be(report, "spec §5.21: reporters always learn the outcome");
-        resolved.SourceUserId.Should().BeNull("D5: the moderator is never named");
+        resolved.SourceUserId.Should().BeNull("the moderator is never named");
     }
 
     [Theory]
@@ -742,7 +741,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         User after = await LoadUserAsync(target);
         after.SecurityStamp.Should().NotBe(before.SecurityStamp, "Suspend/Ban end live sessions (WU38a)");
         after.ActiveReportCount.Should().Be(1,
-            "the resolved report leaves the count; the other report still asks a live question (D7)");
+            "the resolved report leaves the count; the other report still asks a live question");
     }
 
     [Fact]
@@ -782,9 +781,9 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task AReportDrivenBan_OnABannedAccount_ResolvesTheReportAgainstTheStandingBan()
     {
-        // Derived (roadmap.md decision row 20, refined by the review fixes). Without this, a banned
+        // Derived (refined by the review fixes). Without this, a banned
         // account's other reports could close only as "no action" — Warn/Suspend are refused on Banned,
-        // a User report cannot be removed, and account actions close no siblings (D7).
+        // a User report cannot be removed, and account actions close no siblings (owner ruling).
         int target = await SeedUserAsync("Target");
         int reporter = await SeedUserAsync("R1");
         long report = await SubmitAsAsync(reporter, ReportedEntityType.User, target);
@@ -829,7 +828,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
             .Should().Be(ReportStatusEnum.ResolvedActionTaken, "the moderator's own sibling still closes");
         (await db.Notifications.AnyAsync(n => n.RecipientUserId == _modId
             && n.NotificationTypeId == NotificationTypeEnum.ReportResolved)).Should().BeFalse(
-            "a receipt for their own act (the D4 guardrail's general rule)");
+            "a receipt for their own act (the owner-ruled guardrail's general rule)");
         (await db.Notifications.AnyAsync(n => n.RecipientUserId == member
             && n.NotificationTypeId == NotificationTypeEnum.ReportResolved && n.RelatedEntityId == primary))
             .Should().BeTrue();
@@ -853,7 +852,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
             && n.NotificationTypeId == NotificationTypeEnum.AccountWarning)).Should().BeTrue("the action itself lands");
     }
 
-    // ── D9: moderator-only reads gate in the service ─────────────────────────────
+    // ── Moderator-only reads gate in the service (owner ruling) ──────────────────
 
     [Fact]
     public async Task EveryModeratorOnlyRead_RefusesASignedInNonModerator()
@@ -879,7 +878,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         ];
         foreach (Func<Task> read in reads)
             await read.Should().ThrowAsync<UnauthorizedAccessException>(
-                "the page's [Authorize] does not protect the circuit — the service is the gate (D9)");
+                "the page's [Authorize] does not protect the circuit — the service is the gate");
 
         // Throws rather than returning empty: a mis-registered surface must look broken, not empty.
         // The reporter-facing reason list stays open to any signed-in user.

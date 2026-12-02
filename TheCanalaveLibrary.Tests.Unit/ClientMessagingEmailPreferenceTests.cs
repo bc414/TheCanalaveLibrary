@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// The WASM side of the new-message email preference (owner ruling D18, WU-PrivateMessageEmail
+/// The WASM side of the new-message email preference (owner ruling, WU-PrivateMessageEmail
 /// 2026-10-13): <see cref="ClientMessagingWriteService"/> constructed directly over a canned
 /// <see cref="HttpMessageHandler"/>, no host (the <c>ClientStoryDeleteServiceTests</c> shape). Pins the
 /// verbs and routes against <c>MessagingEndpoints</c>' <c>GET</c>/<c>PUT /api/messaging/email-preference</c>

@@ -22,7 +22,7 @@
    Edit side is ChapterEditorPage (WU26). Dispatcher: loads chapter DTO, TOC and version list, and
    wires reading-progress scroll JS. Scroll progress → RecordProgressAsync; Ch.1 ≥90% →
    MarkStartedAsync for a signed-in reader (carrying the ?rec= direct-link attribution, owner ruling
-   D3 — nothing is written on page load; the carrier is then dropped from the address, used once) →
+   — nothing is written on page load; the carrier is then dropped from the address, used once) →
    fetch the helpful prompt. MarkStarted/MarkCompleted are durable writes behind RequireAuthorization,
    so an anonymous reader never calls them (layer5-wasm.md "anonymous → no-op is caller-gated").
    [PersistentState] on Chapter/Toc/Versions eliminates the prerender→interactive double fetch;
@@ -156,7 +156,7 @@ else
             </CanalaveErrorBoundary>
         </section>
 
-        @* Recommendation helpful prompt (owner ruling D3): fetched at the Ch.1 ≥90% moment, after
+        @* Recommendation helpful prompt (owner ruling): fetched at the Ch.1 ≥90% moment, after
            MarkStartedAsync has had the chance to record a ?rec= direct-link attribution. Non-null only
            when the reader holds an attribution for this story, the rec is still visible, its
            recommender is named, and no success is recorded. *@
@@ -217,12 +217,12 @@ else
     private int? _currentUserId;
     private bool _isAuthor;
     // ?rec= the reader arrived with (the recommendation's "Read now" link) — parsed at load, never
-    // written at load: it rides MarkStartedAsync at the Ch.1 ≥90% moment (owner ruling D3).
+    // written at load: it rides MarkStartedAsync at the Ch.1 ≥90% moment (owner ruling).
     private int? _queryRecId;
     // The helpful prompt's recommendation, fetched at that same moment; null = no prompt.
     private RecommendationDto? _prompt;
     private bool _progressReached90;
-    // A3 (2026-07-24): guards the final-chapter completion trigger so MarkCompletedAsync fires once
+    // Guards the final-chapter completion trigger so MarkCompletedAsync fires once
     // per page visit, mirroring _progressReached90's guard shape for MarkStartedAsync.
     private bool _completedMarked;
     private bool _isLoading = true;
@@ -354,7 +354,7 @@ else
         _storyListing  = storyListingTask.Result.FirstOrDefault();
         _arcs          = arcsTask.Result;
 
-        // Direct-link attribution carrier (?rec=, owner ruling D3) — remembered, NOT written. The old
+        // Direct-link attribution carrier (?rec=, owner ruling) — remembered, NOT written. The old
         // on-load write ran before any interaction row could exist and FK-failed for every new reader;
         // it now rides MarkStartedAsync at the Ch.1 ≥90% moment, where the parent row is guaranteed.
         // Authenticated readers only (an anonymous reader has nothing to attribute).
@@ -393,11 +393,11 @@ else
         if (ChapterNumber == 1 && progress >= 0.9f && !_progressReached90)
         {
             _progressReached90 = true;
-            // MarkStarted first: it is where a ?rec= direct link becomes an attribution (D3), so the
+            // MarkStarted first: it is where a ?rec= direct link becomes an attribution (owner ruling), so the
             // prompt read below can already see it. Signed-in readers only: the service treats an
             // anonymous call as a no-op, but its endpoint is RequireAuthorization (a durable write), so
             // on WASM an anonymous reader's scroll threw SessionExpiredException out of this
-            // [JSInvokable] (service audit §2.7.6; WU-ParityAndRemaining). The flag is still set, so
+            // [JSInvokable] (WU-ParityAndRemaining). The flag is still set, so
             // nothing else about the page changes.
             if (_currentUserId.HasValue)
                 await UserStoryInteractionWriteService.MarkStartedAsync(StoryId, _queryRecId);
@@ -408,7 +408,7 @@ else
             await InvokeAsync(StateHasChanged);
         }
 
-        // A3 (2026-07-24): story-completion auto-producer, mirroring the MarkStarted trigger above —
+        // Story-completion auto-producer, mirroring the MarkStarted trigger above —
         // a durable direct write, never through the reading-progress buffer (layer2-services.md
         // §"IsCompleted auto-producer"). Fires once per page visit on reaching the final published
         // chapter of an author-Completed story; gated to Completed stories only (never ongoing ones).
@@ -422,9 +422,9 @@ else
         }
     }
 
-    // The ?rec= carrier is used once (layer2-services.md §"Attribution (Feature 30)"). X deletes the
+    // The ?rec= carrier is used once (layer2-services.md §"Attribution"). X deletes the
     // attribution, and a reload or Back to the same address would otherwise mint a fresh one at the
-    // next 90% and bring the dismissed prompt back — what D3's X ruling forbids. Replacing the history
+    // next 90% and bring the dismissed prompt back — what the owner's X ruling forbids. Replacing the history
     // entry drops the parameter without a reload; .NET 10 keeps the scroll position on a query-only
     // change, and the same route parameters make OnParametersSetAsync a no-op.
     private async Task ConsumeRecCarrierAsync()
@@ -465,7 +465,7 @@ else
         }
     }
 
-    // X — the decline (D3): deletes the attribution so the prompt never returns. Closes either way.
+    // X — the decline (owner ruling): deletes the attribution so the prompt never returns. Closes either way.
     private async Task HandlePromptDismissAsync()
     {
         if (_prompt is not { } rec) return;

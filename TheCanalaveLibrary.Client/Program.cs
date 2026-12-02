@@ -30,8 +30,8 @@ builder.Services.AddScoped<DraftStore>();
 // The server's deploy-time settings (GET /api/client-config), loaded once below before RunAsync —
 // layer5-wasm.md §"Server configuration the client needs" (WU-ParityAndRemaining).
 builder.Services.AddSingleton<ClientRuntimeConfig>();
-// OptimisticSpriteReadService is stateless; both sides share the Core impl (audit/Sprites.md L5,
-// layer2-services.md §"Sprite URLs Are Resolved At Render Time"). Its root is the server's
+// OptimisticSpriteReadService is stateless; both sides share the Core impl (layer2-services.md
+// §"Sprite URLs Are Resolved At Render Time"). Its root is the server's
 // Sprites:BaseUrl, read lazily from ClientRuntimeConfig — never a hardcoded copy, which made the
 // config seam a server-only cutover. Nothing resolves this before LoadAsync (WASM has no hosted
 // services), so the factory always sees the loaded value.
@@ -40,7 +40,7 @@ builder.Services.AddSingleton<ISpriteReadService>(sp =>
 // Public URL resolution (Seo/, WU-Seo) — Client uses the browser's own origin (NavigationManager
 // isn't available yet at registration time, so resolve it lazily via the factory overload).
 // Crawlers never reach the Client host (they only ever see the Server prerender), so exactness
-// here only matters for already-interactive re-renders — see audit/Seo.md.
+// here only matters for already-interactive re-renders.
 builder.Services.AddScoped<IPublicUrlProvider>(sp =>
     new PublicUrlProvider(sp.GetRequiredService<NavigationManager>().BaseUri));
 // Tags (L5 WASM pilot) — HttpClient impls over Server/Tags/TagEndpoints.cs. First minted client
@@ -84,7 +84,7 @@ builder.Services.AddScoped<IFollowingReadService, ClientFollowingReadService>();
 builder.Services.AddScoped<IFollowingWriteService, ClientFollowingWriteService>();
 builder.Services.AddScoped<IUserProfileReadService, ClientUserProfileReadService>();
 builder.Services.AddScoped<IUserSettingsService, ClientUserSettingsService>();
-// ContentGate cluster (Feature 66, WU-AccessGate) — reveal management for /settings.
+// ContentGate cluster (WU-AccessGate) — reveal management for /settings.
 builder.Services.AddScoped<IContentRevealService, ClientContentRevealService>();
 builder.Services.AddScoped<IThemeReadService, ClientThemeReadService>();
 builder.Services.AddScoped<IRecommendationReadService, ClientRecommendationReadService>();

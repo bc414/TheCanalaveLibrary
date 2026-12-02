@@ -7,8 +7,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Group folder integrity and <c>group_stories</c> set semantics (WU-SchemaHardening, schema audit §2.4,
-/// service audit §2.10, worksheet D23's <c>group_stories</c> row). Before the WU: a deleted folder's
+/// Group folder integrity and <c>group_stories</c> set semantics (WU-SchemaHardening,
+/// the owner ruling's <c>group_stories</c> row). Before the WU: a deleted folder's
 /// sub-folders dangled out of the tree, any <c>ParentFolderId</c> was stored unchecked, names were
 /// unvalidated, two top-level folders could share a name, and a concurrent double add filed a story
 /// twice. Rules: <c>layer2-services.md</c> §"Group Folder Integrity".
@@ -82,9 +82,8 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task CreateFolder_CaseVariantOfASiblingName_IsAllowed()
     {
-        // Byte-wise on purpose: case-insensitive names are worksheet D29 (pending), and a
-        // case-insensitive pre-check over the case-sensitive index would be the race service §2.12
-        // reports for saved selections.
+        // Byte-wise on purpose: a case-insensitive pre-check over the case-sensitive index would be
+        // the race found for saved selections.
         int groupId = await CreateGroupAsync();
         await CreateFolderAsync(groupId, "Favorites");
 
@@ -279,7 +278,7 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
         folders.Single(f => f.GroupFolderId == child).ParentFolderId.Should().Be(parent);
     }
 
-    // ── group_stories is a set (D23) ─────────────────────────────────────────────────
+    // ── group_stories is a set (owner ruling) ────────────────────────────────────────
 
     [Fact]
     public async Task AddStory_Twice_LeavesOneGroupStoryRow()

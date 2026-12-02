@@ -17,13 +17,13 @@ namespace TheCanalaveLibrary.Core;
 /// <c>MarkStartedAsync</c> ("read it elsewhere" case); mark-unread never un-sets it (permanent
 /// past event). Anonymous callers throw — the UI gates these controls behind AuthorizeView.</para>
 ///
-/// <para><b>A3 (2026-07-24):</b> mark-read additionally calls the idempotent
+/// <para><b>2026-07-24:</b> mark-read additionally calls the idempotent
 /// <c>MarkCompletedAsync</c> when the marked chapter is the story's last published chapter and
 /// <c>Story.StoryStatusId == StoryStatusEnum.Completed</c> — the manual-path half of the
 /// story-completion auto-producer (layer2-services.md §"<c>IsCompleted</c> auto-producer"). Never
 /// fires for ongoing stories; mark-unread never un-sets <c>IsCompleted</c>.</para>
 ///
-/// <para><b>Raises vs clears (owner ruling D6, WU-AccessGateSweep2):</b> mark-read is a raise and
+/// <para><b>Raises vs clears (owner ruling, WU-AccessGateSweep2):</b> mark-read is a raise and
 /// requires the chapter/story to be visible to the caller. Mark-unread is a clear of the caller's
 /// own rows and always succeeds — even when the story is now taken down, unpublished or above the
 /// caller's rating ceiling — and is a silent no-op for an id that does not exist, so it never

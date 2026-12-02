@@ -14,7 +14,7 @@ public class StoryUpdateDTO : IEditableStoryProperties
 
     /// <summary>
     /// Read echo only, populated by <c>GetStoryForEditAsync</c> — ignored by <c>UpdateStoryAsync</c>.
-    /// Lifecycle moves go through <c>TransitionStatusAsync</c> (WU-StoryLifecycle, D1).
+    /// Lifecycle moves go through <c>TransitionStatusAsync</c> (WU-StoryLifecycle, owner ruling).
     /// </summary>
     public StoryStatusEnum StoryStatusId { get; set; }
 
@@ -24,7 +24,7 @@ public class StoryUpdateDTO : IEditableStoryProperties
     /// </summary>
     public string? RejectionReason { get; set; }
 
-    // No CoverArtRelativeUrl (owner ruling D14): UpdateStoryAsync cannot touch the cover. The editor
+    // No CoverArtRelativeUrl (owner ruling): UpdateStoryAsync cannot touch the cover. The editor
     // reads it from StoryEditDTO, GetStoryForEditAsync's read echo.
     public string? LongDescription { get; set; }
     public StoryStatusEnum PostApprovalStatus { get; set; }
@@ -32,7 +32,7 @@ public class StoryUpdateDTO : IEditableStoryProperties
     public List<StoryCharacterDto> StoryCharacters { get; set; } = new();
     public List<StoryCharacterPairingDto> StoryCharacterPairings { get; set; } = new();
 
-    // "Also posted on" links + original dates (Feature 53 reframe, WU38d). Deliberately NOT on
+    // "Also posted on" links + original dates (WU38d). Deliberately NOT on
     // IEditableStoryProperties — links are separate rows the write service syncs, not story
     // properties the shared mapper copies.
     public List<StoryExternalLinkEditDto> ExternalLinks { get; set; } = new();

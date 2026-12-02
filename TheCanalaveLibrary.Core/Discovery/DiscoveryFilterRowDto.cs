@@ -1,8 +1,8 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// One togglable row in the §8.7 per-search-mode override matrix (WU-DiscoveryOverrideUI, closes
-/// tracker item B7). <see cref="InteractionType"/> mirrors the mapping
+/// One togglable row in the §8.7 per-search-mode override matrix (WU-DiscoveryOverrideUI, owner ruling).
+/// <see cref="InteractionType"/> mirrors the mapping
 /// <see cref="ServerDiscoveryDefaultsReadService"/>'s internal <c>KeyToEnum</c> table already
 /// performs — the same six kinds <c>UserStoryInteractionFilter</c>'s checkboxes expose, so the
 /// settings page and the live filter panel can share display wording.

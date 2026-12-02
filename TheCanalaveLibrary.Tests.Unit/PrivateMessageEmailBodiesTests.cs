@@ -6,10 +6,10 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// <see cref="PrivateMessageEmailBodies"/> — the private-message email's subject and body (owner ruling
-/// D18: Messaging owns its body; WU-PrivateMessageEmail 2026-10-13). Pins encoding, the deleted-sender
-/// fallback, the three absolute links, and above all that no sender-authored text can reach a mail
-/// (roadmap decision row 28 (b)): the API has no parameter for it, and the body's text is exactly the
+/// <see cref="PrivateMessageEmailBodies"/> — the private-message email's subject and body (owner ruling:
+/// Messaging owns its body; WU-PrivateMessageEmail 2026-10-13). Pins encoding, the deleted-sender
+/// fallback, the three absolute links, and above all that no sender-authored text can reach a mail:
+/// the API has no parameter for it, and the body's text is exactly the
 /// fixed copy around the sender's name. Tier: Unit.
 /// </summary>
 public class PrivateMessageEmailBodiesTests
@@ -62,7 +62,7 @@ public class PrivateMessageEmailBodiesTests
     public void Compose_HasNoParameterThatCouldCarryTheMessageOrTheSubject()
     {
         // The guarantee is structural: a caller cannot pass sender-authored text because there is
-        // nowhere to put it. A new parameter must fail this test and be argued for (decision row 28 (b)).
+        // nowhere to put it. A new parameter must fail this test and be argued for.
         MethodInfo compose = typeof(PrivateMessageEmailBodies).GetMethod(nameof(PrivateMessageEmailBodies.Compose))!;
 
         compose.GetParameters().Select(p => p.Name).Should().Equal(

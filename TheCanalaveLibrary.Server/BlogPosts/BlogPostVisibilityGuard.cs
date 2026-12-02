@@ -34,7 +34,7 @@ public readonly record struct BlogPostVisibilityFacts(
 /// <c>ServerCommentReadService</c> filtered on the bare <c>BlogPostId</c> FK — so the
 /// <c>BaseBlogPost</c> <c>IsTakenDown</c> filter never applied and nothing consulted
 /// <c>IsPublished</c> or the rating gate. Poll metadata for unpublished drafts was readable
-/// anonymously (<c>hidden-deferrals-tracker.md</c> D2).
+/// anonymously.
 /// </para>
 /// <para>
 /// Semantics mirror <c>ServerBlogPostReadService.GetByIdAsync</c> exactly, because that read now

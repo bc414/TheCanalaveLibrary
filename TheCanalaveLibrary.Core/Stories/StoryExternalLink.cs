@@ -4,10 +4,10 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// One "Also posted on" link — a story may list every external site it's also live on
-/// (Feature 53 reframe, WU38d; remodeled from the old single-row <c>StoryImport</c>).
+/// (WU38d; remodeled from the old single-row <c>StoryImport</c>).
 /// Primary use is story-page display (hence <c>Core/Stories/</c>); each link carries an
 /// author-verification state whose checkmark is the community's anti-theft signal
-/// (unverified links on a recognized story → report it, Feature 46). Moderator verification
+/// (unverified links on a recognized story → report it). Moderator verification
 /// workflow = WU39.
 /// </summary>
 public partial class StoryExternalLink

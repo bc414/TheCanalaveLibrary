@@ -8,14 +8,13 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="IBadgeWriteService"/> / <see cref="IBadgeReadService"/>
-/// (Feature 50, WU36; no-tiers model WU-StatBadgeProducers). Covers: AwardAsync idempotency +
+/// (WU36; no-tiers model WU-StatBadgeProducers). Covers: AwardAsync idempotency +
 /// DisplayOrder assignment + EarnedCount tracking; SetDisplayOrderAsync visibility/ordering/
 /// ownership guard; GetMyBadgesForCurationAsync ordering (visible first by DisplayOrder, then
 /// hidden by SortOrder); profile projection filter (DisplayOrder > 0).
 /// Badge seed rows (e.g. <see cref="SiteBadges.Recommender"/>) survive Respawn (badges is a
 /// TablesToIgnore table). UserBadge rows are wiped on each reset — each test starts clean.
-/// Uses Recommender + BetaReader as the two catalogue keys (RecommenderSilver is retired —
-/// see audit/Badges.md "Tier paradigm — RETIRED site-wide").
+/// Uses Recommender + BetaReader as the two catalogue keys (RecommenderSilver is retired).
 /// Tier: Integration (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
 /// </summary>
 [Collection("Postgres")]

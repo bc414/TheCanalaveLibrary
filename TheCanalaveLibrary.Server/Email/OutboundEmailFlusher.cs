@@ -12,7 +12,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>ReadingProgressFlusher</c>/<c>ReadingProgressFlushWorker</c> pattern, so Integration tests flush
 /// deterministically instead of racing a timer.
 ///
-/// <para><b>Domain-free by design</b> (owner ruling D18; WU-PrivateMessageEmail, 2026-10-13, which split
+/// <para><b>Domain-free by design</b> (owner ruling; WU-PrivateMessageEmail, 2026-10-13, which split
 /// the notification-only flusher into this class and <see cref="NotificationEmailComposer"/>). Who is
 /// eligible and what the mail says belong to the composers; this class owns only the send and what
 /// happens when it fails. A composer is registered per kind; two for one kind is a startup error.</para>

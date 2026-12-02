@@ -2,7 +2,7 @@
 @using TheCanalaveLibrary.Core
 
 @* Leaf — inline, non-blocking "Did this recommendation help you find this story?" banner (spec §5.6,
-   owner ruling D3). Rendered at the end of chapter content (not a ConfirmDialog overlay — must not
+   owner ruling). Rendered at the end of chapter content (not a ConfirmDialog overlay — must not
    interrupt reading). The hosting reading page owns the gating: it fetches the prompt
    (IRecommendationReadService.GetHelpfulPromptAsync — non-null only when the reader's Read It Later
    was set from this recommendation's card or its direct link, the rec is still visible, its

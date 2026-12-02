@@ -113,7 +113,7 @@ else
     /// <summary>Raised when the user clicks "Load older messages".</summary>
     [Parameter] public EventCallback OnLoadOlderMessages { get; set; }
 
-    /// <summary>Raised with a message's id when the viewer reports it (tracker B17). Passed straight
+    /// <summary>Raised with a message's id when the viewer reports it. Passed straight
     /// to each <see cref="MessageItem"/>, which shows Report only on the other party's messages.
     /// Unset → no Report control.</summary>
     [Parameter] public EventCallback<long> OnReportMessage { get; set; }

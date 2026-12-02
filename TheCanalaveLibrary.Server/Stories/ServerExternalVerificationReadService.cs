@@ -4,11 +4,11 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server read implementation of <see cref="IExternalVerificationReadService"/> (Feature 53,
-/// WU39, settled 2026-07-24, audit/Moderation.md F53). The two moderator-queue reads are
+/// Server read implementation of <see cref="IExternalVerificationReadService"/> (WU39,
+/// settled 2026-07-24). The two moderator-queue reads are
 /// elevated work-surface reads — like <c>ServerModerationReadService</c>, they are
 /// M-content-agnostic (a mod sees every pending item regardless of their own content-rating
-/// setting) — and each opens with the shared <c>ActiveUser.RequireModerator()</c> (owner ruling D9,
+/// setting) — and each opens with the shared <c>ActiveUser.RequireModerator()</c> (owner ruling,
 /// WU-ModerationIntegrity 2026-09-30): the page's <c>[Authorize]</c> does not protect the circuit, so
 /// the role check lives here, with the endpoint policy as the edge half.
 /// </summary>
@@ -78,7 +78,7 @@ public class ServerExternalVerificationReadService(
 
         // elevated read: moderator work surface — no per-link item exists here until the story
         // author holds a Verified account-tier identity for that link's platform (settled
-        // 2026-07-24, F53: the account tier is the binding proof; this is only the cheap
+        // 2026-07-24: the account tier is the binding proof; this is only the cheap
         // per-work identity comparison on top of it).
         return await readDb.StoryExternalLinks
             .Where(el => el.VerificationStatus == VerificationStatusEnum.Unverified

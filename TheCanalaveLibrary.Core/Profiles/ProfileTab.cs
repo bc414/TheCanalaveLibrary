@@ -4,10 +4,10 @@ namespace TheCanalaveLibrary.Core;
 /// The tabs on the public profile page (<c>/user/{UserId}/{*Tab}</c>).
 /// Members are ordered by display position (tab bar left-to-right).
 /// Mirrors <see cref="BookshelfTab"/> / <see cref="BookshelfTabSlug"/> in shape (WU27).
-/// <see cref="Series"/> added WU41 (Feature 9) — lists the author's series, public to any viewer.
-/// <see cref="TagSelections"/> added WU43 (Feature 15) — lists the user's IsPublic
+/// <see cref="Series"/> added WU41 — lists the author's series, public to any viewer.
+/// <see cref="TagSelections"/> added WU43 — lists the user's IsPublic
 /// SavedTagSelections, public to any viewer; same "always the full list, no pagination/filter"
-/// shape as Series (see <c>audit/Tags.md</c> Feature 15 — no public browse/gallery surface, this
+/// shape as Series (no public browse/gallery surface, this
 /// tab is the sole discovery surface for shared selections).
 /// </summary>
 public enum ProfileTab
@@ -19,7 +19,7 @@ public enum ProfileTab
     Blog            = 4,
     Series          = 5,
     TagSelections   = 6,
-    Lists           = 7,   // WU-CustomLists (Feature 51) — the user's IsPublic custom lists
+    Lists           = 7,   // WU-CustomLists — the user's IsPublic custom lists
 }
 
 /// <summary>

@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Layer-5 API surface for <see cref="IGroupReadService"/> / <see cref="IGroupWriteService"/>
-/// (Features 38/39/40, WU32). Thin pass-throughs: no business logic or auth logic here — the
+/// (WU32). Thin pass-throughs: no business logic or auth logic here — the
 /// member/admin gates, the content-rating waterfall, and the <c>GroupAudience</c> visibility
 /// filter all live in <c>ServerGroupReadService</c>/<c>ServerGroupWriteService</c> (single
 /// enforcement point). Every write handler wraps in the shared
@@ -28,8 +28,7 @@ namespace TheCanalaveLibrary.Server;
 /// admin-only, <c>AddStoryAsync</c> is member-only, <c>JoinAsync</c>/<c>LeaveAsync</c>/
 /// <c>CreateGroupAsync</c> require only authentication. No <c>RequireRateLimiting(...)</c> at the
 /// edge — <c>CreateGroupAsync</c> throttles at the service layer via the transport-agnostic
-/// <c>IWriteRateLimitService</c> token bucket (<c>WriteActionKind.ContentCreate</c>; MA-508,
-/// 2026-07-18), which covers circuit traffic this middleware never sees.
+/// <c>IWriteRateLimitService</c> token bucket (<c>WriteActionKind.ContentCreate</c>), which covers circuit traffic this middleware never sees.
 /// </para>
 /// </summary>
 public static class GroupEndpoints

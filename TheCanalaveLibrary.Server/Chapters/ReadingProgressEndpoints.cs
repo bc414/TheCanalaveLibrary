@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Server;
 /// running through <see cref="EndpointHelpers.ExecuteAsync"/> (the service throws nothing;
 /// anonymous callers silently no-op per the interface's own contract).
 /// <para>
-/// Deliberately NO <c>RequireAuthorization()</c> (MA-302, 2026-07-18): the interface's contract is
+/// Deliberately NO <c>RequireAuthorization()</c> (2026-07-18): the interface's contract is
 /// "anonymous viewers are silently ignored" — the service resolves the user from
 /// <see cref="IActiveUserContext"/> and no-ops when it is null, so an anonymous caller can neither
 /// write anything nor read anything here. The earlier <c>RequireAuthorization()</c> made every

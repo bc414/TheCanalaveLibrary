@@ -8,7 +8,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// One scheduled run of <see cref="UserStatRecalculationWorker"/> (Feature 58; owner ruling D21,
+/// One scheduled run of <see cref="UserStatRecalculationWorker"/> (owner ruling,
 /// WU-CounterSymmetry). Two behaviors are pinned. The content pass runs <b>before</b> the UserStat pass,
 /// because <c>words_written</c> sums the <c>stories.word_count</c> the content pass corrects. And a
 /// failing pass is logged without blocking the next one. <c>TestAppFactory</c> removes this hosted

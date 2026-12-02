@@ -32,7 +32,7 @@ public static class EndpointHelpers
         catch (Exception ex) when (IsValidationException(ex))
         {
             // Every `{Feature}ValidationException` (matched via the shared
-            // CanalaveValidationException base — MA-008) plus
+            // CanalaveValidationException base) plus
             // ArgumentException/ArgumentOutOfRangeException, VouchLimitException, and
             // ImportException: all are "the request was malformed/rejected, message is user-facing."
             // The validation family also ships its whole error list as an `errors` string array, so

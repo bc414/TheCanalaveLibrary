@@ -9,7 +9,7 @@
    legitimate because the parent (profile dispatcher) does not need the result. Renders nothing for
    the active user viewing their own profile (same TargetUserId as the acting user is prevented at the
    service layer, but hiding the button is the correct UX). A refused write (the profile went Private
-   after the page loaded — follow and alerts-on are guarded raises, owner ruling D6 — or a throttle /
+   after the page loaded — follow and alerts-on are guarded raises, owner ruling — or a throttle /
    expired session) shows inline and leaves the buttons as they were; it never escapes the handler
    (WU-AccessGateSweep2 browser pass). *@
 

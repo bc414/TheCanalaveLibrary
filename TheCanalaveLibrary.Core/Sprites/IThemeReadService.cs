@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Theme sub-feature (Feature 3 — Sprite &amp; Theme System). Exposes the
+/// Read side of the Theme sub-feature (Sprite &amp; Theme System). Exposes the
 /// list of available themes for the settings page's Appearance section; the full sprite-resolution
 /// path is handled by <see cref="ISpriteReadService"/>.
 /// Server impl reads the <c>Themes</c> table (small, read-heavy — suitable for a brief in-process

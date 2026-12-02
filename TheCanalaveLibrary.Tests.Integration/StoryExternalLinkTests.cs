@@ -6,7 +6,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for the "Also posted on" external links (Feature 53 reframe, WU38d):
+/// Integration tests for the "Also posted on" external links (reframe, WU38d):
 /// the seeded <c>ExternalPlatform</c> lookup, write-service sync semantics (new links start
 /// Unverified; unchanged links keep their status; editing a verified link's URL resets it),
 /// URL validation, and the story-page projection. Tier: Integration (real Testcontainers

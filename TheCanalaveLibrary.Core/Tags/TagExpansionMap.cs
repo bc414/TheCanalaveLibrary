@@ -6,8 +6,8 @@ namespace TheCanalaveLibrary.Core;
 /// <c>TagValidations</c>), so expansion is a lookup, never a walk.
 ///
 /// <para>Passing this as an explicit argument is what makes the story-filter predicate a pure
-/// function of its inputs — reproducible, loggable, replayable (hidden-deferrals-tracker B12
-/// complaint 1). See layer2-services.md §"Reference-Data Caching" and §"Tag Hierarchy Roll-Up".</para>
+/// function of its inputs — reproducible, loggable, replayable.
+/// See layer2-services.md §"Reference-Data Caching" and §"Tag Hierarchy Roll-Up".</para>
 /// </summary>
 public sealed class TagExpansionMap
 {

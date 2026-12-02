@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render + interaction tests for <see cref="ExternalAccountsSettingsForm"/> (Feature 53, WU39).
+/// Render + interaction tests for <see cref="ExternalAccountsSettingsForm"/> (WU39).
 /// No @inject (presentational, parameter-driven) — matches the SettingsPage sub-form convention.
 /// Covers: the public code display, per-platform status text (none/pending/verified/rejected),
 /// and the submit callback firing with the entered (platform, url, handle). Tier: RazorComponents (bUnit).

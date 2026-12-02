@@ -2,7 +2,7 @@
 @inject NavigationManager Nav
 @inject IPublicUrlProvider PublicUrlProvider
 
-@* The mature-content consent interstitial (Feature 66, WU-AccessGate; content-safety.md §"The
+@* The mature-content consent interstitial (WU-AccessGate; content-safety.md §"The
    Three-Plane Access Model"). Rendered by the story/chapter/group/blog-post pages when their
    gated-existence read says "exists but not consented". Shows title/author/rating ONLY — no
    cover, no description (settled 2026-07-19). Both actions are plain form POSTs to the consent
@@ -10,9 +10,8 @@
    reissue), and the 303 back to this URL re-renders with content server-side — the body is
    never shipped-then-unhidden.
 
-   Copy note: the willingness assertion below is INTERIM wording (AO3-style, willingness-to-view)
-   — final wording and any age-assertion element are a decision-row-10 counsel item; revisit at
-   Phase 7. Copy convention: "story"/"group"/"post", never "work". *@
+   Copy note: the willingness assertion below is AO3-style, willingness-to-view wording.
+   Copy convention: "story"/"group"/"post", never "work". *@
 
 <PageTitle>@Metadata.Title</PageTitle>
 <AdultContentMetaTags />

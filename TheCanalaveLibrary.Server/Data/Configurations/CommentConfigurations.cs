@@ -16,8 +16,8 @@ public sealed class BaseCommentConfiguration : IEntityTypeConfiguration<BaseComm
             .WithOne(c => c.ParentComment)
             .HasForeignKey(c => c.ParentCommentId)
             .OnDelete(DeleteBehavior.SetNull); // Keep replies as top-level comments. Ratified by owner
-            // ruling D12 (hard delete + reparent, no placeholder): this SET NULL *is* the reparent
-            // mechanism, so it never joins D10's content-parent RESTRICT set.
+            // ruling (hard delete + reparent, no placeholder): this SET NULL *is* the reparent
+            // mechanism, so it never joins the owner-ruled content-parent RESTRICT set.
 
         // Future indexes for querying (e.g., by AuthorId, DatePosted)...
     }

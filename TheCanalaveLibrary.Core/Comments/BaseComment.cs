@@ -24,7 +24,7 @@ public partial class BaseComment : IModeratableContent
     /// <summary>
     /// When the author last changed the comment's text or spoiler flag; null = never edited. Stamped by
     /// <c>EditCommentAsync</c> only on a real change, so an identical re-save leaves it alone
-    /// (WU-ParityAndRemaining, 2026-10-13; service audit §2.12). On the base table, not the children:
+    /// (WU-ParityAndRemaining, 2026-10-13). On the base table, not the children:
     /// editing is context-agnostic, and this is display metadata, never a sort key (the per-child
     /// <c>DatePosted</c> denormalization exists for sort keys).
     /// </summary>

@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Manual Tree Search (Feature 33 / WU40): stateless, degree-1 pivot queries over LIVE tables —
+/// Manual Tree Search (WU40): stateless, degree-1 pivot queries over LIVE tables —
 /// never the discovery mart (manual needs freshness and edge detail — recommendation bodies,
 /// badges — the IDs-only mart cannot carry). Each pivot is one fresh query; no traversal state
 /// is ever persisted server-side (the client-curated tree lives in browser localStorage).
@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Core;
 /// <para><b>Privacy model:</b> every edge this service exposes is a genuinely public action —
 /// hidden favorites are excluded entirely (regardless of the owner's mart consent flag), and
 /// incoming vouches are never traversable from a story (owner-private per spec §5.8). All
-/// returned nodes carry real identity. See `audit/Discovery.md` Feature 33.</para>
+/// returned nodes carry real identity.</para>
 ///
 /// <para>Direction is enforced by the request types: <see cref="StoryNeighborsRequest"/> asks
 /// only story→user questions, <see cref="UserNeighborsRequest"/> only user→story ones. Content

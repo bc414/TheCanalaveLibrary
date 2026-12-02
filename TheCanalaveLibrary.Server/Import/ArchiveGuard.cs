@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// The decompression bound for the two ZIP-container import formats, EPUB and DOCX (security.md
-/// §"Archive imports (EPUB / DOCX)"; WU-ParityAndRemaining, 2026-10-13 — service audit §2.12).
+/// §"Archive imports (EPUB / DOCX)"; WU-ParityAndRemaining, 2026-10-13).
 /// <see cref="ImportLimits.MaxFileBytes"/> caps the upload, but a compressed size bounds nothing about
 /// the decompressed one: a kilobyte-scale entry can inflate to gigabytes, and the parser that reads it
 /// holds all of it. Called after the ZIP magic sniff and before any parser.

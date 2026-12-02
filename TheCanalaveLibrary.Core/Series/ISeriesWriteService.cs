@@ -1,16 +1,16 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Write side of the Series service contract (Feature 9, WU41). Every method requires an
+/// Write side of the Series service contract (WU41). Every method requires an
 /// authenticated user; membership mutations additionally require
 /// <c>Series.AuthorId == Story.AuthorId == ActiveUser.UserId</c> — a series holds only the owner's
-/// own stories (WU41 settled decision; see <c>audit/Stories.md</c> Feature 9).
+/// own stories (WU41 settled decision, owner ruling).
 /// </summary>
 public interface ISeriesWriteService : ISeriesReadService
 {
     /// <summary>Creates a new series owned by the current user. Throws <see cref="SeriesValidationException"/>
     /// on invalid input or a duplicate name for this author, and <see cref="WriteRateLimitExceededException"/>
-    /// (<see cref="WriteActionKind.ContentCreate"/>, owner ruling D20) when the caller's bucket is empty —
+    /// (<see cref="WriteActionKind.ContentCreate"/>, owner ruling) when the caller's bucket is empty —
     /// checked first, after the auth guard.</summary>
     Task<int> CreateSeriesAsync(CreateSeriesDto dto);
 

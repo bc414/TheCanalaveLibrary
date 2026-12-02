@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// (layer5-wasm.md §"The Error-Translation Contract"). <see cref="ThrowIfWriteFailedAsync"/> is
 /// the single copy of the standard status→exception shape — exception <em>construction</em> stays
 /// per-feature (catch sites and <c>ExceptionPresenter</c> handle the family through the shared
-/// <c>CanalaveValidationException</c> base — MA-008 — but the concrete type reconstructed is still
+/// <c>CanalaveValidationException</c> base — but the concrete type reconstructed is still
 /// feature-named), so callers pass a factory. Detail-extraction off the response body is likewise
 /// centralized here instead of each client class re-declaring its own private
 /// <c>ProblemPayload</c> record.

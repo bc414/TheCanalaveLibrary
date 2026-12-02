@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Saved Tag Selections service contract (Feature 15, WU43). A selection persists
+/// Read side of the Saved Tag Selections service contract (WU43). A selection persists
 /// only the tag include/exclude axis — see <c>layer2-services.md</c> §"Saved Tag Selections Persist
 /// Only the Tag Axis" for what it deliberately excludes and why.
 /// </summary>
@@ -32,14 +32,14 @@ public interface ISavedTagSelectionReadService
 
     /// <summary>
     /// Returns one selection for its <b>permalink</b> (<c>/discover/selection/{id}/{*slug}</c>,
-    /// decision row 13), or <c>null</c>. Unlike <see cref="GetSelectionDetailAsync"/> this read is
+    /// owner ruling), or <c>null</c>. Unlike <see cref="GetSelectionDetailAsync"/> this read is
     /// anonymous-callable, so it enforces both gates itself and is deliberately stricter:
     /// <list type="bullet">
     ///   <item>the selection must be <c>IsPublic</c> — a private one is never permalinked, not even
     ///         for its owner (same rule as <see cref="GetPublicSelectionsByUserAsync"/>: a link
     ///         exists to be shared, and an unpublished selection has nothing to share), and</item>
-    ///   <item>the owner's <c>ProfileVisibility</c> must admit the caller — Class A access control
-    ///         (<c>design/access-gating-first-principles.md</c>), enforced server-side because the
+    ///   <item>the owner's <c>ProfileVisibility</c> must admit the caller — Class A access control,
+    ///         enforced server-side because the
     ///         adversary picks the access path.</item>
     /// </list>
     /// Missing, unpublished and not-visible are all the same contractual <c>null</c>: callers must

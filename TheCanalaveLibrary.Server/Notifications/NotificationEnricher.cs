@@ -34,8 +34,8 @@ public readonly record struct NotificationTarget(string? Title, string? Url, str
 /// <para><b>Plane note:</b> enrichment is never rating- or audience-filtered — notifications are
 /// Personal-plane, referencing things the recipient already interacted with
 /// (<c>content-safety.md</c> §"The Three-Plane Access Model"). Class-A confidentiality is different:
-/// it binds every recipient who is not the content's author. So the blog-post kinds (tracker D8) and
-/// the story-family kinds (tracker D21) split by recipient: an <c>Own*</c> kind's recipient is always
+/// it binds every recipient who is not the content's author. So the blog-post kinds and
+/// the story-family kinds split by recipient: an <c>Own*</c> kind's recipient is always
 /// the author and resolves the content as stored (a story-family one keeps a taken-down story's title
 /// but not its link, which would 404 for the author too), and its sibling drops content its
 /// recipients can no longer open (an unpublished post or story, a Private author's profile post, a
@@ -53,12 +53,12 @@ public static class NotificationEnricher
     /// and links to the *group* (<c>/group/{GroupId}</c> — NewGroupBlogPost's chosen target);
     /// <c>BlogPostDirect</c> and <c>OwnBlogPost</c> resolve via the TPT-root <c>BlogPosts</c> DbSet
     /// and link to the *post* (<c>/blog/{id}</c>, the unified BlogPostPage route serving every post
-    /// kind). They split by recipient (tracker D8): <c>OwnBlogPost</c>'s recipient is the post's
+    /// kind). They split by recipient: <c>OwnBlogPost</c>'s recipient is the post's
     /// author and resolves the post as stored; <c>BlogPostDirect</c>'s recipients are never the
     /// author, so it drops a post they can no longer open.
-    /// <c>GroupStory</c> (owner ruling D16) resolves the junction row to the group (title + link) and
+    /// <c>GroupStory</c> (owner ruling) resolves the junction row to the group (title + link) and
     /// the story (context title).
-    /// The story-family kinds split the same way (tracker D21): <c>OwnStory</c>, <c>OwnChapter</c> and
+    /// The story-family kinds split the same way: <c>OwnStory</c>, <c>OwnChapter</c> and
     /// <c>OwnGroupStory</c> serve types whose recipient is always the story's author and resolve the
     /// story as stored; <c>Story</c>, <c>Chapter</c> and <c>GroupStory</c> serve everyone else and drop
     /// a story outside the public window or taken down (and, for <c>Chapter</c>, an unpublished
@@ -128,7 +128,7 @@ public static class NotificationEnricher
     /// in <see cref="ServerNotificationWriteService"/> — those are the authoritative source of
     /// what each semantic method stores in <c>RelatedEntityId</c>.
     ///
-    /// <para>Types whose generating write-path is not yet implemented (tracker B24) are stubbed with
+    /// <para>Types whose generating write-path is not yet implemented are stubbed with
     /// the kind their future implementation is expected to store; they produce no DB rows until the
     /// triggering work-unit lands, but the branch exists for forward-compat.</para>
     /// </summary>
@@ -141,16 +141,16 @@ public static class NotificationEnricher
         // ── Implemented WU29: RelatedEntityId = recommender's user id ────────────
         NotificationTypeEnum.HiddenGem        => RelatedEntityKind.User,
 
-        // ── Implemented WU32, re-anchored WU-InertFeatures (D16): RelatedEntityId = the
+        // ── Implemented WU32, re-anchored WU-InertFeatures (owner ruling): RelatedEntityId = the
         // GroupStory junction row — title = group name, link = the group (unchanged), context
-        // title = the story. A removed GroupStory row misses → title-less (accepted by D16).
-        // Split by recipient (tracker D21): 60 goes to members, never the story's author (they get
+        // title = the story. A removed GroupStory row misses → title-less (accepted by the owner ruling).
+        // Split by recipient: 60 goes to members, never the story's author (they get
         // 25), so its story title drops while the story is unpublished or taken down. ──
         NotificationTypeEnum.NewGroupStory          => RelatedEntityKind.GroupStory,
         NotificationTypeEnum.YourStoryAddedToGroup  => RelatedEntityKind.OwnGroupStory,
         NotificationTypeEnum.NewGroupBlogPost        => RelatedEntityKind.BlogPost,
 
-        // ── Implemented WU-UserDeletion (D13 edge (b)): RelatedEntityId = the group the recipient was
+        // ── Implemented WU-UserDeletion (owner ruling): RelatedEntityId = the group the recipient was
         // made an admin of — title = group name, link = the group (the audience-bypassing Group kind). ──
         NotificationTypeEnum.GroupAdminAssigned      => RelatedEntityKind.Group,
 
@@ -172,11 +172,10 @@ public static class NotificationEnricher
         // RelatedEntityId: chapterId for NewStoryComment (deep-link to the commented chapter);
         // blogPostId for NewCommentOnBlog + the four followed-content blog types (13–16);
         // profileOwnerId for NewCommentOnYourProfile. CommentReply stays None below: it stores the
-        // context entity's id, and one cross-context type cannot map to one table (re-pointing it at
-        // the comment via the BaseComments TPT root is on D16's conformance list, tracker B23).
-        // 24's recipient is always the story's author (tracker D21's split): OwnChapter. ──
+        // context entity's id, and one cross-context type cannot map to one table.
+        // 24's recipient is always the story's author: OwnChapter. ──
         NotificationTypeEnum.NewStoryComment                 => RelatedEntityKind.OwnChapter,
-        // 33's recipient is always the post's author (tracker D8's type split): OwnBlogPost.
+        // 33's recipient is always the post's author: OwnBlogPost.
         NotificationTypeEnum.NewCommentOnBlog                => RelatedEntityKind.OwnBlogPost,
         NotificationTypeEnum.NewCommentOnYourProfile         => RelatedEntityKind.User,
         NotificationTypeEnum.NewBlogPostByFollowedUser       => RelatedEntityKind.BlogPostDirect,
@@ -186,10 +185,10 @@ public static class NotificationEnricher
 
         // ── Implemented WU-InertFeatures: RelatedEntityId = the new chapter (the Chapter kind
         // also yields the story title as context). Followers only — the author is the source and
-        // drops out — so the filtered Chapter kind (tracker D21). ─────────────────────────
+        // drops out — so the filtered Chapter kind. ─────────────────────────
         NotificationTypeEnum.NewChapterOnFollowedStory       => RelatedEntityKind.Chapter,
 
-        // ── Forward-compat stubs (no rows until triggering work-units land — tracker B24).
+        // ── Forward-compat stubs (no rows until triggering work-units land).
         // Classified by the recipient each type names: 20/21 tell the story's author; 11/12 tell
         // followers and 41/42 the recommender, never the author. ──
         NotificationTypeEnum.NewStoryByFollowedUser          => RelatedEntityKind.Story,
@@ -221,14 +220,14 @@ public static class NotificationEnricher
         // to adopt; deep-links to the per-tag adoption page. ─────────────────────────────
         NotificationTypeEnum.TagUpdateSuggestion => RelatedEntityKind.Tag,
 
-        // ── Implemented WU39 (Feature 53): RelatedEntityId = storyId for the per-link tier;
+        // ── Implemented WU39: RelatedEntityId = storyId for the per-link tier;
         // the account tier carries 0 (Settings is a fixed route, not an entity) — falls to
         // None below. Both tell the story's author. ──────────────────────────────────────────
         NotificationTypeEnum.ExternalLinkVerified => RelatedEntityKind.OwnStory,
         NotificationTypeEnum.ExternalLinkRejected => RelatedEntityKind.OwnStory,
 
         // ── No navigable target: site announcements, account actions, and the report-anchored
-        // types (70/80/81/82 carry the report id — D4 — which is a dedup anchor, not a link a
+        // types (70/80/81/82 carry the report id — owner ruling — which is a dedup anchor, not a link a
         // reporter or author may follow). ──
         _ => RelatedEntityKind.None
     };
@@ -258,7 +257,7 @@ public static class NotificationEnricher
 
         var result = new Dictionary<RelatedEntityKind, Dictionary<int, NotificationTarget>>();
 
-        // ── Story-family kinds, split by recipient (tracker D21; layer2-services.md §"Polymorphic
+        // ── Story-family kinds, split by recipient (layer2-services.md §"Polymorphic
         // RelatedEntityId" → "Story-family kinds by recipient"). Each pair runs the same loader over a
         // different story source, so the two halves cannot drift apart in shape. ──
 
@@ -334,7 +333,7 @@ public static class NotificationEnricher
         {
             // TPT-root lookup (WU-B2): resolves every post kind; /blog/{id} is the unified
             // BlogPostPage route. These recipients (13–16, 100) are never the post's author, so the
-            // lookup drops a post they can no longer open (tracker D8): an unpublished post, or a
+            // lookup drops a post they can no longer open: an unpublished post, or a
             // profile post whose author's profile is Private. That is BlogPostVisibilityGuard's
             // Class-A half; UsersOnly needs no check (every recipient is signed in), and rating,
             // audience and reveals are Class B, which Personal-plane notifications never filter.
@@ -386,7 +385,7 @@ public static class NotificationEnricher
         return result;
     }
 
-    // ── Story sources for the story-family kinds (tracker D21) ─────────────────────────────────
+    // ── Story sources for the story-family kinds ─────────────────────────────────
 
     /// <summary>
     /// The stories a recipient who is <b>not</b> the story's author may still see named: the public
@@ -460,7 +459,7 @@ public static class NotificationEnricher
                     c.Title, c.Readable ? $"/story/{c.StoryId}/{c.ChapterNumber}" : null, c.StoryTitle));
 
     /// <summary>
-    /// Group-story targets (owner ruling D16: one id names the pairing). Explicit joins (not
+    /// Group-story targets (owner ruling: one id names the pairing). Explicit joins (not
     /// navigations) so the group read carries the same elevated <c>GroupAudience</c> bypass as the
     /// <c>Group</c> kind — Personal plane. The title and link are the group, which every recipient can
     /// still open, so the story joins on the left: a story outside <paramref name="stories"/> leaves

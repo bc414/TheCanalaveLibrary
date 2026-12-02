@@ -9,7 +9,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// <see cref="ImageOrphanSweeper"/> — the daily backstop of owner ruling D14 (WU-BlobCleanup). Each test
+/// <see cref="ImageOrphanSweeper"/> — the daily backstop of an owner ruling (WU-BlobCleanup). Each test
 /// builds the sweeper over its own <see cref="TempBlobStore"/> (the shared host's upload folder is never
 /// reset) and the scope's database, writes key-shaped files directly, and ages them with
 /// <c>File.SetLastWriteTimeUtc</c>. The query-filter trap is the test that matters most: a referenced

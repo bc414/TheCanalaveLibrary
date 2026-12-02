@@ -38,10 +38,9 @@ Populate a staging table via raw SQL `INSERT INTO ... SELECT ...`, then atomical
 
 ## Data Mart Tables
 
-### `user_story_tree_search_entries` — the traversal edge list (Features 59/60)
+### `user_story_tree_search_entries` — the traversal edge list
 
-**Narrow, not a wide boolean table** (see `.claude/rules/features/discovery.md`; the superseded
-wide-boolean design is preserved in `audit/Discovery.md`; DDL in `DiscoveryMartSchema`). Rationale: the recursive CTE's access pattern is *"from a frontier of node
+**Narrow, not a wide boolean table** (see `.claude/rules/features/discovery.md`; DDL in `DiscoveryMartSchema`). Rationale: the recursive CTE's access pattern is *"from a frontier of node
 IDs, follow a dynamically-selected subset of edge types, both directions."* Narrow serves that as one
 covering index range scan per direction (`node_id = ANY(frontier) AND edge_type = ANY(selected)`)
 with exactly **two mirrored covering indexes** (`ix_tree_search_user_edge`,
@@ -78,16 +77,14 @@ differentiation is provenance + fan-out cap.
 - Build predicate: only published/visible stories, only approved non-taken-down recommendations.
 - Traversal never returns edge-owner identity.
 
-### `also_favorited_scores` / `also_recommended_scores` — co-occurrence result marts (Feature 61)
+### `also_favorited_scores` / `also_recommended_scores` — co-occurrence result marts
 
 A different *shape* from the edge list: precomputed story→story **results**, not edges (build SQL in
 `DiscoveryMartSchema`). The favorites self-join includes consented hidden favorites — the same
 edge-owner consent rule as the tree mart; Also-Recommended excludes anonymized recs. The mart is the
 cache (see `.claude/rules/layers/services.md`, Layer 7 dissolved).
 
-### `site_daily_stats` (Feature 62) — EF read model, not a rebuildable mart
-
-Full audit and ambiguity resolution: `audit/Moderation.md` Feature 62.
+### `site_daily_stats` — EF read model, not a rebuildable mart
 
 **Shape:** an **append-only time-series of durable ground truth** — one immutable row per
 *completed* UTC day, written once by the daily worker and never rebuilt. This is the opposite of
@@ -138,7 +135,7 @@ session-timezone-dependent).
 **Dashboard (`/mod/stats`):** charts follow the `dataviz` skill + the element-role design system;
 no external chart CDN (CSP) — self-contained rendering only.
 
-## The Automatic Tree Search consumer (Feature 59) — rCTE conventions
+## The Automatic Tree Search consumer — rCTE conventions
 
 The traversal runs **live at query time** against the edge-list mart (the mart precomputes edges,
 never traversal results — precomputing results would explode combinatorially across
@@ -161,10 +158,10 @@ edge-selection × depth and destroy path semantics):
   Vouch) yield combinatorially noisy paths — path is not offered there.
 - Instrumented via `CanalaveTelemetry.Discovery` (`logging.md`).
 
-**Manual Tree Search (F33) deliberately does NOT use the mart**: it is degree-1 interactive (must be
+**Manual Tree Search deliberately does NOT use the mart**: it is degree-1 interactive (must be
 fresh; the mart is a daily rebuild) and needs edge detail (recommendation blurb, spotlight context)
 the IDs-only mart cannot carry. It reads the same edge *semantics* from live tables, including the
-vouch projection computed live. See `audit/Discovery.md` Feature 33.
+vouch projection computed live.
 
 ## Layer 2 Workers (NOT Layer 8)
 

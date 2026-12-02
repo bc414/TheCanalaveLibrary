@@ -23,8 +23,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
     {
         await base.InitializeAsync();
 
-        // Story must be owned by the active user — every write method gates on story authorship
-        // (MA-301).
+        // Story must be owned by the active user — every write method gates on story authorship.
         _authorId = await SeedUserAsync();
         _storyId  = await SeedStoryAsync(_authorId);
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorId, showMatureContent: true));
@@ -222,7 +221,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         updated.ChapterText.Should().Contain("one two three four five");
     }
 
-    // --- MA-301: author gate (regression — these five methods + GetChapterForEditAsync
+    // --- Author gate (regression — these five methods + GetChapterForEditAsync
     // previously performed no ownership check at all) ---
 
     [Fact]
@@ -401,7 +400,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         int freshStoryId = await SeedStoryAsync(_authorId);
 
         // Two chapters — word counts are additive via the primary-version sum over PUBLISHED chapters
-        // (service audit §2.4.3, WU-CounterSymmetry), so both are published before the assertion.
+        // (WU-CounterSymmetry), so both are published before the assertion.
         int first = await CallCreateAsync(new CreateChapterDto
         {
             StoryId     = freshStoryId,
@@ -420,7 +419,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         (await LoadStoryWordCountAsync(freshStoryId)).Should().Be(5);
     }
 
-    // --- Published-only word counts (service audit §2.4.3, WU-CounterSymmetry) ---
+    // --- Published-only word counts (WU-CounterSymmetry) ---
 
     [Fact]
     public async Task DraftChapter_ContributesNothing_ToStoryWordCountOrWordsWritten()
@@ -503,7 +502,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await CallAddAlternateAsync(chapterId, NewChapter("Converge alt two"));
 
         (await LoadChapterAsync(chapterId)).Chapter.VersionCount.Should().Be(3,
-            "each alternate is one atomic post-commit +1 (owner ruling D22)");
+            "each alternate is one atomic post-commit +1 (owner ruling)");
 
         using IServiceScope scope = Factory.Services.CreateScope();
         ContentCounterRecalcResult pass = await scope.ServiceProvider
@@ -511,7 +510,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         pass.CountersCorrected.Should().Be(0, "the wired VersionCount equals COUNT(chapter_contents)");
     }
 
-    /// <summary>D24's convergence assertion (testing.md §"Counter convergence"): after the wired ops,
+    /// <summary>The convergence assertion (testing.md §"Counter convergence"): after the wired ops,
     /// both reconcilers correct nothing.</summary>
     private async Task AssertCountersConvergeAsync()
     {
@@ -582,7 +581,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await act.Should().ThrowAsync<ChapterValidationException>();
     }
 
-    // --- Rating invariants (Phase 0.5, WU26) ---
+    // --- Rating invariants (WU26) ---
 
     [Fact]
     public async Task CreateChapterAsync_NullRating_IsAllowedAsPrimary()
@@ -662,7 +661,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await act.Should().ThrowAsync<ChapterValidationException>("M-rated version cannot be made primary in a T story");
     }
 
-    // --- Publish anchors (owner ruling D2, WU-StoryLifecycle) ---
+    // --- Publish anchors (owner ruling, WU-StoryLifecycle) ---
 
     [Fact]
     public async Task CreateChapterAsync_LeavesBothPublishDatesNull()
@@ -717,7 +716,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task SetPrimaryVersionAsync_PromotingANewerVersion_NeverMovesTheChapterDate()
     {
-        // The live bump vector D2 closed: the chapter list used to read the PRIMARY version's date,
+        // The live bump vector the owner ruling closed: the chapter list used to read the PRIMARY version's date,
         // so promoting a later alternate made an old chapter look newly published ("New" badge,
         // and the future new-chapter fan-out anchor).
         int chapterId = await CallCreateAsync(NewChapter("Old chapter"));

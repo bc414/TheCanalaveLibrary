@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Data required to update an existing <see cref="GroupBlogPost"/> (WU-TptHardDelete, owner ruling
-/// D10's group-post lifecycle). Separate from <see cref="UpdateBlogPostDto"/>, which addresses
+/// Data required to update an existing <see cref="GroupBlogPost"/> (WU-TptHardDelete, the owner
+/// ruling's group-post lifecycle). Separate from <see cref="UpdateBlogPostDto"/>, which addresses
 /// profile posts only (see <see cref="IBlogPostWriteService.UpdateBlogPostAsync"/>'s doc), rather than
 /// overloading it with a type switch. No <c>IsPublished</c>: group posts publish on create. No
 /// <c>StoryId</c>: group posts are not story-linkable (WU-B2). The write service enforces author-only

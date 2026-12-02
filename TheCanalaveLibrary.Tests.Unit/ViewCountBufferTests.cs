@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="ViewCountBuffer"/> (Feature 45 L2 signal buffering) — per-story sum
+/// Unit tests for <see cref="ViewCountBuffer"/> (L2 signal buffering) — per-story sum
 /// coalescing, drain atomicity, and additive restore-after-failed-flush. Tier: Unit (directly
 /// constructed, no host/DB).
 /// </summary>

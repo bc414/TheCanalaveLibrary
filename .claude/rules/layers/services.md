@@ -5,7 +5,10 @@ paths:
   - TheCanalaveLibrary.Core/Identity/**
   - TheCanalaveLibrary.Core/Moderation/**
   - TheCanalaveLibrary.Core/Import/**
+  - TheCanalaveLibrary.Core/**/I*WriteService.cs
+  - TheCanalaveLibrary.Core/BlogPosts/*PollVote.cs
   - TheCanalaveLibrary.Tests.Integration/**/ParentVisibilityContractTests.cs
+  - TheCanalaveLibrary.SharedUI/Moderation/*ReportDialog.razor
 ---
 
 # Services

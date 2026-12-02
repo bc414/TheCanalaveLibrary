@@ -4,8 +4,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="IPollReadService"/> / <see cref="IPollWriteService"/>
-/// (Feature 37). Thin pass-throughs: no business logic here — the viewer-relative projection
+/// Layer-5 API surface for <see cref="IPollReadService"/> / <see cref="IPollWriteService"/>.
+/// Thin pass-throughs: no business logic here — the viewer-relative projection
 /// (results visibility, voter-name blanking) and the mod/author authorization gates live in the
 /// service (single enforcement point). Every write handler wraps in the shared
 /// <see cref="EndpointHelpers.ExecuteAsync"/> for exception→status translation
@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>BlogPostVisibilityGuard</c> drops blog-post polls whose parent post the viewer cannot see.
 /// <b>The first does not imply the second</b> — this doc used to claim server-side blanking made an
 /// endpoint gate unnecessary, which was the reasoning that let poll name/description/options leak
-/// for unpublished drafts (D2, fixed in WU-ParentVisibility). Results visibility is a poll concept;
+/// for unpublished drafts (fixed in WU-ParentVisibility). Results visibility is a poll concept;
 /// parent visibility is conditionality kind (g), <c>identity-and-authorization.md</c>
 /// §"Parent-visibility guards".
 /// </para>
@@ -94,7 +94,7 @@ public static class PollEndpoints
         // infers as [FromBody] — the unattributed version demanded a JSON body the client never
         // sends and 400'd every vote ("Implicit body inferred for parameter") — found live in the
         // Global Flip browser wave. Sibling rule to StoryEndpoints' /query [FromQuery] note.
-        // The result is null after a withdrawal from a poll the caller can no longer see (D6);
+        // The result is null after a withdrawal from a poll the caller can no longer see (owner ruling);
         // Results.Ok(null) writes an empty 200 body, which the client reads back as null.
         group.MapPost("/{pollId:int}/vote", (
                 IPollWriteService polls, int pollId, [FromQuery] int[] optionIds, bool voteAnonymously) =>

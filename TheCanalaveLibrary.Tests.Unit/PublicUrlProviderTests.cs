@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// <summary>
 /// Unit tests for <see cref="PublicUrlProvider"/> (WU-Seo). Pure string-concatenation, no host/DB
 /// dependency — same shape as <see cref="OptimisticSpriteReadService"/>'s tests. Covers the
-/// site-base/image-base split (audit/Seo.md "Two settings, both wired now") and the
+/// site-base/image-base split and the
 /// null-image-falls-back-to-caller-supplied-default contract.
 /// </summary>
 public class PublicUrlProviderTests
@@ -51,7 +51,7 @@ public class PublicUrlProviderTests
     [Fact]
     public void AbsoluteImageUrl_SeparateImageBaseConfigured_UsesImageBaseNotSiteBase()
     {
-        // The direct-R2/CDN seam (audit/Seo.md "Future"): og:image resolves against a distinct
+        // The direct-R2/CDN seam: og:image resolves against a distinct
         // host once ImageStorage:PublicBaseUrl is set, while og:url stays on the site base.
         var sut = new PublicUrlProvider(
             siteBaseUrl: "https://thecanalavelibrary.com",

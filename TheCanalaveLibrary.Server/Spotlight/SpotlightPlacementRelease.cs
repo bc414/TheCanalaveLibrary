@@ -4,15 +4,15 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Returns a deleted story's unstarted Spotlight slots to their sponsors — owner ruling D15's sub-ruling
+/// Returns a deleted story's unstarted Spotlight slots to their sponsors — an owner ruling's sub-ruling
 /// (WU-AuthorStoryDelete, 2026-10-13): "If the booked block has not started, the slot returns to
 /// redeemable; if it has already aired, it is consumed." A placement cascades off its story, but the
 /// slot is a third party's entitlement, not a record, so an author's unilateral delete must not consume
 /// it silently. Rule: <c>layer2-services.md</c> §"Community Spotlight" → "Slot return when a story is
 /// deleted".
 /// <para>
-/// <b>Server-only, not on <see cref="ISpotlightWriteService"/>.</b> That interface is WASM-registered;
-/// whether a server-only member may sit on one is worksheet D37 (pending), so this stays a plain scoped
+/// <b>Server-only, not on <see cref="ISpotlightWriteService"/>.</b> That interface is WASM-registered,
+/// so this stays a plain scoped
 /// class with no endpoint and no client twin.
 /// </para>
 /// <para>
@@ -28,7 +28,7 @@ public sealed class SpotlightPlacementRelease(ApplicationDbContext writeDb)
     /// started (<c>StartDate &gt; nowUtc</c>) back to <see cref="SpotlightSlotStatus.Available"/>. A block
     /// that is live at <paramref name="nowUtc"/> counts as started, so its slot stays
     /// <see cref="SpotlightSlotStatus.Redeemed"/> (the build's reading of "has not started" vs "already
-    /// aired" — <c>roadmap.md</c> decision row 27 (a)). Idempotent, so a retried execution-strategy
+    /// aired"). Idempotent, so a retried execution-strategy
     /// delegate re-runs it safely. Must run inside a transaction the caller has begun.
     /// </summary>
     /// <returns>How many slots went back to their sponsors.</returns>

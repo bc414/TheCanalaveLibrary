@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="DiscoveryFilterSnapshot"/> — the device-local persisted form of a
-/// <c>/discover</c> filter (decision row 13). Pure transforms, no JS runtime and no DB.
+/// <c>/discover</c> filter (owner ruling). Pure transforms, no JS runtime and no DB.
 ///
 /// The prune cases matter most: the snapshot lives in the viewer's own browser and can outlive the
 /// tags it references, so rehydration has to drop what the viewer can no longer see rather than

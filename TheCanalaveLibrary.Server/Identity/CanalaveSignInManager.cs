@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Overrides <see cref="SignInManager{TUser}.CanSignInAsync"/> to enforce <see cref="User.AccountStatus"/>
 /// at the single choke point every sign-in path funnels through — WU38a (account-status login
-/// enforcement, folded in from the deferred follow-up noted in <c>workplan.md</c> after WU39).
+/// enforcement, folded in from the deferred follow-up after WU39).
 ///
 /// <para><b>Why this method, not each page.</b> <see cref="SignInManager{TUser}.PasswordSignInAsync"/>,
 /// <c>PasskeySignInAsync</c>, <c>TwoFactorSignInAsync</c>, and <c>ExternalLoginSignInAsync</c> (Login,

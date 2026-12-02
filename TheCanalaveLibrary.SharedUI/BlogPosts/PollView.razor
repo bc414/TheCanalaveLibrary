@@ -2,8 +2,8 @@
 @inject IPollWriteService PollService
 @using TheCanalaveLibrary.Core
 
-@* Self-contained poll display + vote block (Feature 37; settled 2026-07-12 —
-   audit/BlogPosts.md F37). Injects IPollWriteService for the self-contained vote write
+@* Self-contained poll display + vote block (owner ruling, settled 2026-07-12).
+   Injects IPollWriteService for the self-contained vote write
    (the follow-button precedent: self-contained writes may inject). Results visibility is
    enforced SERVER-side (zeroed tallies when not visible) — this component only decides
    presentation. Management affordances render only when CanManage; the service gates are
@@ -99,7 +99,7 @@
                             @foreach (PollVoterDto voter in option.PublicVoters)
                             {
                                 @* A null UserId is an anonymized vote: the voter deleted their account
-                                   and the vote survived (owner ruling D13). Rendered, never omitted, so
+                                   and the vote survived (owner ruling). Rendered, never omitted, so
                                    the list keeps the count's length — plain text, CommentItem's shape. *@
                                 @if (voter.UserId is int voterId)
                                 {
@@ -295,7 +295,7 @@
 
     /// <summary>
     /// A null vote result means the withdrawal landed on a poll this viewer can no longer see (its
-    /// post was hidden after the page loaded — owner ruling D6). The parent drops it, exactly as
+    /// post was hidden after the page loaded — owner ruling). The parent drops it, exactly as
     /// after a delete.
     /// </summary>
     private async Task ApplyVoteResultAsync(PollDto? updated)

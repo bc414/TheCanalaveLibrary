@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server write implementation for Community Spotlight redemption (Feature 55, WU-Spotlight).
+/// Server write implementation for Community Spotlight redemption (WU-Spotlight).
 ///
 /// <para><b>Concurrency:</b> block capacity is a count-then-insert check, safe only when
 /// serialized — the whole redemption runs in one transaction holding

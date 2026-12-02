@@ -14,7 +14,7 @@ public class ClientBadgeReadService(HttpClient http) : IBadgeReadService
     protected HttpClient Http { get; } = http;
 
     // userId is accepted for interface parity but ignored on the wire — the server derives it from
-    // IActiveUserContext, never a client-supplied parameter (MA-601).
+    // IActiveUserContext, never a client-supplied parameter.
     public async Task<IReadOnlyList<EarnedBadgeDto>> GetMyBadgesForCurationAsync(int userId) =>
         await Http.GetFromJsonAsync<List<EarnedBadgeDto>>("api/badges") ?? [];
 }

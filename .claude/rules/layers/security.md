@@ -1,6 +1,7 @@
 ---
 paths:
   - TheCanalaveLibrary.Core/Security/**
+  - TheCanalaveLibrary.Core/**/I*WriteService.cs
   - TheCanalaveLibrary.Server/Security/**
   - TheCanalaveLibrary.Server/**/Server*WriteService.cs
   - TheCanalaveLibrary.Server/**

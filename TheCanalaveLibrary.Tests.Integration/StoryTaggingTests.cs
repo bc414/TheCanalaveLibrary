@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for Feature 12 structured story tagging (WU37 Phase 5; reshaped by
+/// Integration tests for structured story tagging (WU37 Phase 5; reshaped by
 /// WU-TagFanon). Covers character routing (StoryCharacter vs StoryTag), the custom-name gate
 /// (IsOc/CustomName require Tag.AllowCustomName; Nuance never gated), multi-OC-per-species
 /// uniqueness, ContentWarning priority coercion, index-based pairing persistence,
@@ -256,7 +256,7 @@ public class StoryTaggingTests(PostgresFixture postgres) : IntegrationTestBase(p
         await act.Should().ThrowAsync<StoryValidationException>("pairing member index out of range");
     }
 
-    // ── Tag existence and stored type (service audit §2.12; WU-ParityAndRemaining) ─────
+    // ── Tag existence and stored type (WU-ParityAndRemaining) ──────────────────────────
     // ValidateStructuredTagGatesAsync's first block trusts only Tag rows. Before it, a forged
     // TagTypeEnum passed CanSave's required-Setting/Genre rule, a missing id reached the database as a
     // raw FK DbUpdateException (a 500), and a Character tag in StoryTags or a non-Character tag as a

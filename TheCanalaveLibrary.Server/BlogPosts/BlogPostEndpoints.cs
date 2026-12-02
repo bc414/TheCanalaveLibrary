@@ -26,7 +26,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>UnauthorizedAccessException</c>, translated to 403 by <c>ExecuteAsync</c>; site-announcement
 /// writes are moderator-gated the same way. Group blog post creation additionally enforces group
 /// membership (also 403). Each subtype has its own update/delete routes (<c>/{id}</c> profile,
-/// <c>/group/{id}</c>, <c>/site/{id}</c>); an id of another subtype is 404 (owner ruling D10).
+/// <c>/group/{id}</c>, <c>/site/{id}</c>); an id of another subtype is 404 (owner ruling).
 /// </para>
 /// </summary>
 public static class BlogPostEndpoints
@@ -127,7 +127,7 @@ public static class BlogPostEndpoints
                     Results.Ok(await blogPosts.CreateGroupBlogPostAsync(dto))))
             .RequireAuthorization();
 
-        // Group-post lifecycle (owner ruling D10, WU-TptHardDelete). Author-only in the service; a
+        // Group-post lifecycle (owner ruling, WU-TptHardDelete). Author-only in the service; a
         // profile or site id is 404 there, as a group id is on the profile routes above.
         group.MapPut("/group/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId, UpdateGroupBlogPostDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>

@@ -8,7 +8,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="CommunitySpotlightDisplay"/> (Feature 55, WU-Spotlight) — the
+/// Render tests for <see cref="CommunitySpotlightDisplay"/> (WU-Spotlight) — the
 /// homepage spotlight section. Covers: empty state; placement with an attached recommendation
 /// (StoryCard + RecommendationCard side by side); placement without one (rec half stays blank —
 /// the settled requirement); multiple placements.
@@ -147,7 +147,7 @@ public class CommunitySpotlightDisplayTests : BunitContext
         act.Should().NotThrow();
     }
 
-    // ── Signed-in viewer: states + Read It Later (WU-InertFeatures, owner ruling D3) ──
+    // ── Signed-in viewer: states + Read It Later (WU-InertFeatures, owner ruling) ──
 
     private void SignIn(int userId) =>
         this.AddAuthorization().SetAuthorized("reader").SetClaims(
@@ -197,7 +197,7 @@ public class CommunitySpotlightDisplayTests : BunitContext
     public async Task ReadItLaterClearedInThePanel_ReEnablesTheRecommendationCard()
     {
         // Review fixes: the panel reports its accepted flush and the host's entry follows, so the card
-        // (which latches nothing) offers Read It Later again — D3's "a re-RIL after a clear".
+        // (which latches nothing) offers Read It Later again — the owner ruling's "a re-RIL after a clear".
         SignIn(5);
         _fakeInteractions.States[7] = UserStoryInteractionStateDto.AllFalse(7) with { IsReadItLater = true };
         _fakeSpotlights.Active = [MakeSpotlight(1, MakeStory(), MakeRec(recId: 3))];

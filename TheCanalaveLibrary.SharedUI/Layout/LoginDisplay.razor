@@ -19,7 +19,7 @@
 </AuthorizeView>
 
 @code {
-    // Computed at render time + LocationChanged re-render (MA-003): persistent layout chrome
+    // Computed at render time + LocationChanged re-render: persistent layout chrome
     // initializes once per circuit, and unlike UserMenu this form is always rendered — without the
     // subscription its ReturnUrl would freeze on whatever page the circuit started on.
     private string CurrentUrl => Nav.ToBaseRelativePath(Nav.Uri);

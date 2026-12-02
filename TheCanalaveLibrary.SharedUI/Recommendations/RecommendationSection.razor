@@ -8,10 +8,10 @@
 
 @* Coordination composite — owns the story recommendation section: load, submission composer
    (gated on auth + not-already-recommended), optimistic like with rollback, Hidden-Gem toggle,
-   author spotlight toggle, delete-confirm dialog, and its own ReportDialog (tracker B17). Injects IRecommendationWriteService
+   author spotlight toggle, delete-confirm dialog, and its own ReportDialog. Injects IRecommendationWriteService
    (which :IRecommendationReadService) — one injection gives read + write. All writes resolve
    here; nothing bubbles to the page dispatcher except OnReadItLaterSaved, which lets the page
-   re-read the viewer's interaction state after a card's Read It Later (owner ruling D3 — the
+   re-read the viewer's interaction state after a card's Read It Later (owner ruling — the
    card writes the story's IsReadItLater bit, which the page's interaction panel also owns).
    WU25 (story detail page) embeds this surface. *@
 
@@ -152,7 +152,7 @@ else
                IsDestructive="true"
                OnConfirm="HandleRemoveConfirmAsync" />
 
-@* ── Report dialog (tracker B17) — the section hosts its own, the CommentSection pattern ── *@
+@* ── Report dialog — the section hosts its own, the CommentSection pattern ── *@
 <ReportDialog @ref="_reportDialog" />
 
 @* ── Inline error feedback ────────────────────────────────────────────────────── *@
@@ -500,7 +500,7 @@ else
         }
     }
 
-    // ── Read It Later from a card (Feature 30, owner ruling D3) ────────────────────
+    // ── Read It Later from a card (owner ruling) ────────────────────
     private async Task HandleReadItLaterAsync(int recommendationId)
     {
         // Anonymous viewer → login nudge, returning here afterwards (Identity pages are server-rendered,

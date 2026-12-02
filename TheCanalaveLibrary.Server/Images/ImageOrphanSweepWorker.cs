@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.Server;
 /// sweeper directly.
 ///
 /// <para><b>Each process start runs one log-only cycle, and the first real cycle follows it
-/// <see cref="FirstRealCycleDelay"/> later</b> (owner ruling D14's "log-only first cycle"): the dry run
+/// <see cref="FirstRealCycleDelay"/> later</b> (the owner ruling's "log-only first cycle"): the dry run
 /// logs what it would delete, so the would-be deletes of a new build's predicate are on record, and the
 /// kill switch can stop it, before anything is deleted. Real cycles then run every
 /// <see cref="SweepInterval"/>. Derived, not owner text (WU-BlobCleanup review fixes, 2026-10-13): the
@@ -18,8 +18,7 @@ namespace TheCanalaveLibrary.Server;
 ///
 /// <para><b>Kill switch:</b> <c>ImageStorage:OrphanSweep:Enabled</c> (default <c>true</c>), read every
 /// cycle. Turn it off during and after a database restore, until the restored rows and the live bucket
-/// are reconciled: every blob written after the backup looks orphaned to the restored database
-/// (`roadmap.md` Phase 7, "Backups you have restored").</para>
+/// are reconciled: every blob written after the backup looks orphaned to the restored database.</para>
 /// </summary>
 public sealed class ImageOrphanSweepWorker(
     IServiceScopeFactory scopeFactory,
@@ -29,7 +28,7 @@ public sealed class ImageOrphanSweepWorker(
     /// <summary>Lets startup (migrations, seeding) settle before the first cycle touches the database.</summary>
     public static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(5);
 
-    /// <summary>The cadence of real cycles (D14: a daily sweeper).</summary>
+    /// <summary>The cadence of real cycles (owner ruling: a daily sweeper).</summary>
     public static readonly TimeSpan SweepInterval = TimeSpan.FromHours(24);
 
     /// <summary>The gap between a completed dry run and the first real cycle. Long enough to read the

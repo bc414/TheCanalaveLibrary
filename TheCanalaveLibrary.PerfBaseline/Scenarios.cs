@@ -177,8 +177,8 @@ public static class Scenarios
         // localhost, larger across a real network) — the honest caveat on any verdict drawn here.
         //
         // These SKIP with an empty parameter pool unless the DB carries messaging volume, which
-        // SeedTool does NOT generate (see .claude/design/L6-reconciliation-matrix.md Messaging: F49 was
-        // flipped to L6=5 unmeasured for exactly this reason). Seed conversations/messages before
+        // SeedTool does NOT generate (Private Messaging's indexes were
+        // marked done unmeasured for exactly this reason). Seed conversations/messages before
         // running, or these three report SKIPPED and the other scenarios are unaffected.
 
         new(
@@ -281,7 +281,7 @@ public static class Scenarios
             """),
     ];
 
-    /// <summary>The F59 rCTE, shape-identical to ServerTreeSearchReadService (anonymous viewer,
+    /// <summary>The Automatic Tree Search rCTE, shape-identical to ServerTreeSearchReadService (anonymous viewer,
     /// no exclusions active — the traversal + presentation join are what the baseline times).</summary>
     private static string TreeSearchSql(int maxDegrees, string edgeTypes) => $"""
         WITH RECURSIVE traversal (is_story, node_id, degree) AS (

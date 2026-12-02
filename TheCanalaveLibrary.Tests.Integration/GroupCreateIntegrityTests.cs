@@ -9,7 +9,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Service audit §2.12's <c>CreateGroupAsync</c> defects (WU-ParityAndRemaining, 2026-10-13;
+/// <c>CreateGroupAsync</c> defects (WU-ParityAndRemaining, 2026-10-13;
 /// layer2-services.md §"Group Rating Waterfall" → "Group names are unique, byte-wise"):
 /// <list type="bullet">
 /// <item>A taken name is a <see cref="GroupValidationException"/> (400), never the unique index's raw 500
@@ -50,7 +50,7 @@ public class GroupCreateIntegrityTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task ANameDifferingOnlyInCase_IsADifferentName()
     {
-        // Byte-wise, like the index; case-insensitive names are D29 (pending).
+        // Byte-wise, like the index.
         await CreateAsync("Kanto Fans");
 
         await FluentActions.Awaiting(() => CreateAsync("kanto fans")).Should().NotThrowAsync();

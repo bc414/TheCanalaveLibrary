@@ -51,7 +51,7 @@
                                             OnValidSubmit="HandleValidSubmit" />
                 </div>
 
-                @* ── Polls (Feature 37) — author manages the post's polls here; the view page
+                @* ── Polls — author manages the post's polls here; the view page
                      renders them vote-only. New posts must be saved first (polls need the id). *@
                 <div class="mt-6 flex flex-col gap-4">
                     <h2 class="text-sm font-semibold text-(--color-text)">Polls</h2>
@@ -127,7 +127,7 @@
     private bool _isLoading = true;
     private bool _forbidden;
 
-    // ── Polls (Feature 37) ─────────────────────────────────────────────────────
+    // ── Polls ─────────────────────────────────────────────────────
     private PollDto[] _polls = [];
     private PollEditDto? _pollEditing;
     private int? _pollEditingId;          // null = creating
@@ -191,7 +191,7 @@
         _isLoading = false;
     }
 
-    // ── Polls (Feature 37) — inline manage panel, mirrors PollsPage's editor flow ──
+    // ── Polls — inline manage panel, mirrors PollsPage's editor flow ──
 
     private void StartPollCreate()
     {

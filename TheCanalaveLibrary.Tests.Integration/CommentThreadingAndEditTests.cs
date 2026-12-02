@@ -7,11 +7,10 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Service audit §2.12's comment defects (WU-ParityAndRemaining, 2026-10-13; layer2-services.md
+/// Comment defects (WU-ParityAndRemaining, 2026-10-13; layer2-services.md
 /// §"Group Comments — Per-Context Method Pattern" → "Rules every context shares"):
 /// <list type="bullet">
-/// <item>One-level threading is enforced by the service in all four contexts (worksheet D12's "Left open"
-/// paragraph). Before, only the UI withheld Reply from replies, so a direct call created a depth-3
+/// <item>One-level threading is enforced by the service in all four contexts. Before, only the UI withheld Reply from replies, so a direct call created a depth-3
 /// reply no read path renders.</item>
 /// <item><c>EditCommentAsync</c> stamps <c>DateEdited</c> only on a real change, takes the spoiler flag on
 /// chapter comments only, and the read DTO carries the stamp.</item>
@@ -99,7 +98,7 @@ public class CommentThreadingAndEditTests(PostgresFixture postgres) : Integratio
     [Fact]
     public async Task AReplyWhoseParentWasDeleted_IsTopLevel_AndCanBeRepliedTo()
     {
-        // D12's reparent: deleting the root SET NULLs the reply's parent, so the reply is top-level now
+        // The reparent (owner ruling): deleting the root SET NULLs the reply's parent, so the reply is top-level now
         // and the depth rule allows answering it.
         long rootId = await PostAsync(Context.Chapter, parentId: null);
         long replyId = await PostAsync(Context.Chapter, parentId: rootId);

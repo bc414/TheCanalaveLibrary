@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Periodic drain worker for the reading-progress buffer (Feature 44 L2 — the signal-buffering
+/// Periodic drain worker for the reading-progress buffer (L2 — the signal-buffering
 /// pattern's cadence half). Ticks every <see cref="FlushInterval"/>, delegating each cycle to
 /// <see cref="ReadingProgressFlusher"/>; a failed cycle logs (the flusher already restored the
 /// batch) and the loop continues.

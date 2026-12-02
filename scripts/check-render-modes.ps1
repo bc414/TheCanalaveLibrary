@@ -1,4 +1,4 @@
-# Render-mode gate (WU-H10Fix, 2026-07-31 - see .claude/audit/Identity.md and tracker item H10).
+# Render-mode gate (WU-H10Fix, 2026-07-31).
 #
 # Enforces ONE rule, the one that has now shipped broken twice:
 #
@@ -73,7 +73,7 @@ function Rel([string]$path) { return $path.Substring($root.Length + 1) }
 #   2. SharedUI/Layout/MainLayout.razor - the AuthorizeRouteView DefaultLayout. Every static-SSR
 #      page that declares no @layout of its own (all of Identity/Pages/*, /Error) gets it, so its
 #      chrome renders under whatever render mode the PAGE resolved to. This is how MessagesNavLink
-#      and NotificationBellInner were missed in 2026-07 (H10).
+#      and NotificationBellInner were missed in 2026-07.
 #   3. Any .razor file governed by [ExcludeFromInteractiveRouting] - the attribute that makes
 #      App.razor's AcceptsInteractiveRouting() return false in the first place. Today it is set
 #      folder-wide by Identity/Pages/_Imports.razor and ContentGate/_Imports.razor; a page that

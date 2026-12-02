@@ -5,8 +5,8 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Decodes an imported text file (TXT, HTML, Markdown) without garbling a legacy encoding
-/// (layer2-services.md §"Export &amp; Import" → "Text decoding"; WU-ParityAndRemaining, 2026-10-13 —
-/// service audit §2.12). Order: a byte-order mark wins; otherwise strict UTF-8; and if the bytes are not
+/// (layer2-services.md §"Export &amp; Import" → "Text decoding"; WU-ParityAndRemaining, 2026-10-13).
+/// Order: a byte-order mark wins; otherwise strict UTF-8; and if the bytes are not
 /// valid UTF-8, the file is re-read as Windows-1252 with an
 /// <see cref="ImportWarningKind.EncodingFallback"/> warning. Before this, a <c>StreamReader</c> decoded
 /// leniently, so a Notepad/Word file's curly quotes (0x93/0x94) became U+FFFD with no warning at all,

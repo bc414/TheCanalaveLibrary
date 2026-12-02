@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 /// registers <see cref="NoOpMailTransport"/> and <see cref="IdentityNoOpEmailSender"/> instead).
 /// Under Aspire the AppHost injects the SMTP host/port
 /// at the Mailpit dev inbox; in production they point at whichever transactional provider's SMTP
-/// endpoint is chosen (decision row 8, `.claude/roadmap.md`) — every candidate provider
+/// endpoint is chosen — every candidate provider
 /// (Postmark/SES/Resend/SendGrid/Mailgun) exposes SMTP, so swapping providers is a config change only.
 ///
 /// <para><b>Moved from <c>Server/Identity/</c> to <c>Server/Email/</c> at WU-NotifEmail

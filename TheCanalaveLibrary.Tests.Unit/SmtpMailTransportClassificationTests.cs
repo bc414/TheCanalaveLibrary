@@ -13,7 +13,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="SmtpMailTransport"/>'s failure classification (WU-NotificationCorrectness,
-/// 2026-10-12; service audit §2.8 "mid-batch SMTP death"; the deferral class from its review fixes,
+/// 2026-10-12; the deferral class from its review fixes,
 /// 2026-10-13). <see cref="SmtpMailTransport.IsPerMessageFailure"/> and
 /// <see cref="SmtpMailTransport.IsDeferral"/> are the one copy of the rule that decides whether a send
 /// failure drops one message, returns it for a later retry, or stops the batch with

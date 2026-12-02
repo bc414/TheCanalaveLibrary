@@ -6,8 +6,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for Feature 53's two-tier verification workflow (WU39, settled 2026-07-24,
-/// audit/Moderation.md F53): the account tier (<see cref="UserExternalIdentity"/>, confirmed once
+/// Integration tests for the two-tier verification workflow (WU39, settled 2026-07-24): the account
+/// tier (<see cref="UserExternalIdentity"/>, confirmed once
 /// per user × platform) and the per-link tier (existing <see cref="StoryExternalLink.VerificationStatus"/>,
 /// gated on the account tier already being Verified). Tier: Integration (real Testcontainers
 /// Postgres — the unique-index upsert semantics and the queue filters must be real).
@@ -208,7 +208,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task ModeratorActions_OnAnUnknownId_AreKeyNotFound_NotTheOld401()
     {
-        // WU-ModerationIntegrity (D9 sub-edge): SingleAsync on a client-supplied id threw
+        // WU-ModerationIntegrity: SingleAsync on a client-supplied id threw
         // InvalidOperationException, which the endpoint layer maps to 401. Now 404.
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
@@ -221,7 +221,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task ModeratorQueues_RefuseANonModerator_InTheService()
     {
-        // Owner ruling D9: the two queue reads gate in the service, not only at the endpoint — on the SSR
+        // Owner ruling: the two queue reads gate in the service, not only at the endpoint — on the SSR
         // circuit there is no endpoint, only the page's [Authorize].
         SetActiveUser(_authorId);
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
@@ -333,9 +333,9 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task AModeratorReviewingTheirOwnAccountAndLink_GetsNoOutcomeNotification()
     {
-        // The D4 guardrail's general rule (layer2-services.md §"Notification Generation"): 76–79 are
-        // null-sourced (D5), so drop-self no longer keeps a moderator's own review out of their bell —
-        // the call site must. Before D5 the moderator was the source and drop-self did it.
+        // The guardrail's general rule (owner ruling, layer2-services.md §"Notification Generation"): 76–79 are
+        // null-sourced (owner ruling), so drop-self no longer keeps a moderator's own review out of their bell —
+        // the call site must. Before that ruling the moderator was the source and drop-self did it.
         int storyId = await SeedStoryAsync(_modId);
         int linkId = await SeedExternalLinkAsync(storyId, requestedAt: DateTime.UtcNow);
         await VerifyAccountAsync(_modId, 1, "modhandle");     // 76 — self-reviewed

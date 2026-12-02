@@ -100,7 +100,7 @@ public sealed record SeedSavedSelectionEntryRow(int Id, int SelectionId, int Tag
 /// <summary>
 /// One sparse <c>user_notification_settings</c> row. Each field is NULL (follow the type default) or
 /// the <b>non-default</b> value, and a row with both NULL is never emitted — the per-field invariant
-/// of owner ruling D19 (<c>layer2-services.md</c> §"Notification Generation" → "Filtering
+/// of an owner ruling (<c>layer2-services.md</c> §"Notification Generation" → "Filtering
 /// semantics").
 /// </summary>
 public sealed record SeedNotificationSettingRow(int UserId, short NotificationTypeId, bool? EmailEnabled, bool? Collapsed);
@@ -126,7 +126,7 @@ public sealed class SeedGraph
     public required int HiddenGemChainCount { get; init; }
 
     // Tag world (WU-TagFanon): vocabulary with parent/child hierarchy + fanon population,
-    // per-story overlays, pairings, saved selections (F15 — tracker C4 half), notification
+    // per-story overlays, pairings, saved selections, notification
     // settings, and one pre-linked fanon cluster (link + adoption states + type-26 rows).
     public required List<SeedTagRow> Tags { get; init; }
     public required List<SeedStoryTagRow> StoryTags { get; init; }
@@ -141,7 +141,7 @@ public sealed class SeedGraph
 }
 
 /// <summary>
-/// Deterministic generator of the clustered discovery graph (D3, layer8-data-marts.md
+/// Deterministic generator of the clustered discovery graph (layer8-data-marts.md
 /// §"When This Layer Applies"). Everything derives from one <see cref="Random"/> seeded by
 /// <c>--seed</c> and a FIXED time anchor, so the same arguments over the same starting database
 /// produce the same dataset. Uniform-random volume is deliberately avoided — the point of this
@@ -254,8 +254,8 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
                     IsPublished: story.Status != StoryStatusEnum.Draft);
                 string html = ChapterHtml(story.Id, n);
                 int words = ChapterText.CountWords(html);
-                // Story.WordCount counts published chapters only (service audit §2.4.3,
-                // WU-CounterSymmetry) — a Draft story's chapters are unpublished and add nothing.
+                // Story.WordCount counts published chapters only
+                // (WU-CounterSymmetry) — a Draft story's chapters are unpublished and add nothing.
                 if (chapter.IsPublished) storyWords += words;
                 SeedChapterContentRow content = new(contentId++, chapter.Id, story.AuthorId, html, words,
                     story.PublishedUtc.AddDays(n - 1));
@@ -356,7 +356,7 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
                 if (storyIdx >= 0) AddRecommendation(u, storyIdx);
             }
         }
-        // Anonymized recommendations (recommender NULL) — must contribute NO edge (AD4).
+        // Anonymized recommendations (recommender NULL) — must contribute NO edge.
         for (int k = 0; k < Math.Max(10, options.Stories / 100); k++)
         {
             int storyIdx = _rng.Next(stories.Count);
@@ -458,7 +458,7 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
 
         // ── Story Acknowledgments (WU-StatBadgeProducers) — author credits on ~15% of stories ──
         // Feeds AcknowledgedAsBetaReaderCount (Accepted, role 1) and the BetaReader badge at
-        // volume — per the C4/WU-TagFanon lesson, a counter with no seed generator stays an
+        // volume — per the WU-TagFanon lesson, a counter with no seed generator stays an
         // assertion, never a measurement (index/planner behavior, curation-UI states at scale).
         List<SeedAcknowledgmentRow> acknowledgments = [];
         HashSet<(int Story, int User, short Role)> ackKeys = [];
@@ -549,7 +549,7 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
         // Everything roll-up, the /fanon dashboard, ship filtering, and the adoption flow need:
         // parent/child trees (no seed row EVER set a parent before this — the hierarchy had
         // never run), fanon tags, cross-author OC-name clusters at reach above AND below the
-        // dashboard threshold, per-story overlays, pairings, saved selections (F15), per-user
+        // dashboard threshold, per-story overlays, pairings, saved selections, per-user
         // notification settings, and one pre-linked cluster exercising the adoption pipeline.
         int tagId = bases.TagId;
         List<SeedTagRow> tagRows = [];
@@ -714,7 +714,7 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
             pairingMemberRows.Add(new SeedPairingMemberRow(pairing.Id, rows[b].Id));
         }
 
-        // Saved tag selections (F15 — the C4 "no generator, flipped without measurement" half).
+        // Saved tag selections (the "no generator, flipped without measurement" half).
         int savedSelectionId = bases.SavedSelectionId;
         int savedSelectionEntryId = bases.SavedSelectionEntryId;
         List<SeedSavedSelectionRow> savedSelections = [];
@@ -742,12 +742,12 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
             }
         }
 
-        // Per-user notification settings — sparse PER FIELD (owner ruling D19): each field is either
+        // Per-user notification settings — sparse PER FIELD (owner ruling): each field is either
         // NULL (follow the type default) or the non-default value, and an all-NULL row is never
         // written. The defaults below mirror the HasData seed in
         // Server/Data/Configurations/NotificationConfigurations.cs (type → DefaultEmailEnabled;
         // DefaultCollapsed is false for all six) — keep them in step if a default changes there.
-        // Two draws per chosen type, the same as before D19, so the RNG stream below is unchanged.
+        // Two draws per chosen type, the same as before the owner ruling, so the RNG stream below is unchanged.
         List<SeedNotificationSettingRow> notificationSettings = [];
         (short Type, bool DefaultEmail, bool DefaultCollapsed)[] settableTypes =
         [
@@ -811,7 +811,7 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
         const short NewStoryFavorite = 20, NewRecommendationOnYourStory = 22, NewVouchOnYou = 32;
         foreach (SeedInteractionRow row in interactions.Values)
         {
-            // D17 mirror: type 20 is author-plane, so a hidden favorite (either IsHiddenFavorite state)
+            // Owner-ruling mirror: type 20 is author-plane, so a hidden favorite (either IsHiddenFavorite state)
             // must never fire it — only a public favorite does.
             if (!row.IsFavorite || row.IsHiddenFavorite || row.FavoriteDateUtc is not DateTime favoriteDate) continue;
             if (_rng.NextDouble() >= 0.40) continue; // sample — not every favorite notifies
@@ -846,7 +846,7 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
 
         // Type-26 adoption invitations for the pre-linked fanon cluster (WU-TagFanon) — one per
         // notified author, RelatedEntityId = the target tag. Null-sourced, which now matches the live
-        // NotifyTagAdoptionSuggestedAsync shape (owner ruling D5: the invitation is a moderation act,
+        // NotifyTagAdoptionSuggestedAsync shape (owner ruling: the invitation is a moderation act,
         // so the moderator is never named).
         const short TagUpdateSuggestion = 26;
         foreach (SeedAdoptionStateRow state in adoptionStates.Where(s => s.DateNotifiedUtc is not null))

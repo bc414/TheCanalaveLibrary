@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The one import backend behind all five UI modes (Feature 63, WU38d — audit/Import.md).
+/// The one import backend behind all five UI modes (WU38d).
 /// Pipeline per file: format reader → <see cref="ImportHtmlNormalizer"/> (fidelity: map toward the
 /// allowlist, count losses) → <c>IHtmlSanitizationService</c> per draft (trust boundary) →
 /// word count. Splitting exists ONLY in the document/EPUB paths; <see cref="ParseSingleAsync"/>

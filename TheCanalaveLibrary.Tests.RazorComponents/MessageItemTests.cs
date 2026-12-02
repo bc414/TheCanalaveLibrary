@@ -52,7 +52,7 @@ public class MessageItemTests : BunitContext
             "MessageItem must render the stored message HTML via RichTextView");
     }
 
-    // ── Report (tracker B17) ──────────────────────────────────────────────────────
+    // ── Report ────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void MessageItem_Report_OnTheOtherPartysMessage_RaisesItsId_AndNeverOnOwn()

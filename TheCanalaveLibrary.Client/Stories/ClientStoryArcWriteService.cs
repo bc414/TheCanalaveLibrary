@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// cookie — WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates StoryArcEndpoints' status codes back into the service contract's typed exceptions —
-/// the shared MA-008 shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400
+/// the shared shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400
 /// reconstructs <see cref="StoryArcValidationException"/>.
 /// </para>
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class ClientStoryArcWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of StoryArcEndpoints') — the
-    /// shared MA-008 shape.</summary>
+    /// shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new StoryArcValidationException([.. errs]));
 }

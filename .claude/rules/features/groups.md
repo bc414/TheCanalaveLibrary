@@ -33,7 +33,8 @@ Who may join and administer a group, who administers it once its admins are gone
 ## User-deletion survival set ratification
 
 - *Edge (b) — admin-less groups: a moderator assigns a new admin on request.* Auto-promotion and member self-claim are both **rejected** — each hands authority to someone unvetted, automatically: auto-promote conscripts an arbitrary member who never asked, and first-come claiming is a race that rewards whoever is watching. Ratifying permanent dormancy is also rejected, and the codebase is why: **there is no group-deletion path at all** (no `DeleteGroupAsync`, and nothing on the moderation surface), so a dormant group whose name or description turns inappropriate would have *no* remedy — the `mods can always delete it` fallback does not exist. A moderator action is therefore the only available remedy, and it puts human judgment exactly where it is needed. Until a request arrives the group is unadministered, but that is a waiting state, not a ratified end state. (chosen 2026-08-06)
-- Member-to-member transfer of a *living* admin role remains absent, and stays absent. (chosen 2026-08-06)
+- **The group must actually be admin-less** (zero `GroupMember` rows with `Role == Admin`). Without this guard the method is a mod override of a functioning group's leadership, a far larger power than the one being granted. Member-to-member transfer of a *living* admin role remains absent, and stays absent. (chosen 2026-08-06)
+- **The target must already be a member** — promoting a non-member would have to invent a membership, and handing a group to someone who never joined is not a rescue. (chosen 2026-08-06)
 
 ## Creating a group
 

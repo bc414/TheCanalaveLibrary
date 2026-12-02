@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0011
+next id: DF-0019
 
 ## Entries
 
@@ -68,4 +68,46 @@ next id: DF-0011
 - default: every stateful singleton registered in `Program.cs` is reset in `IntegrationTestBase.ResetSharedHostState`, in the change that registers it
 - why: the integration suite runs every test on one shared host, so a singleton left out carries one test's state into the next, failing tests order-dependently or passing them on stale data, and nothing in `Program.cs` shows the obligation
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Tests.Integration/IntegrationTestBase.cs
+- taken: 2026-12-01
+
+### DF-0011 · unseen · Whether a Spotlight slot grant's notification carries the moderator who granted it
+- default: `SpotlightSlotGranted` (90) keeps the granting moderator as its source, so their id and username reach the awardee through the notification API, while every surface's copy names no one
+- why: the moderation-band de-identification ruling stops at types 70–82, so the source was kept pending whether a reward from a moderator is a moderation act, and only the copy was made actor-free (was roadmap row 19)
+- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.Tests.Unit/NotificationPresenterTests.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-01
+
+### DF-0012 · unseen · Whether a save may overwrite an edit saved after its editor loaded
+- default: every edit surface (story details, chapter text, blog posts, comments) is last-write-wins: a save replaces the stored row with what its editor holds, whatever was saved to that row since the editor loaded, with no conflict check
+- why: nearly every row has one editor, its author, so a conflict needs one author saving from two tabs or devices, too rare to pay for a concurrency token and a conflict screen on every edit; the cost is that the older editor's save silently drops the newer text (was worksheet D30, tracker F9 item 4)
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Comments
+- taken: 2026-12-01
+
+### DF-0013 · convention · Where the methods only other server services may call live
+- default: the generation methods other server services call in-process, every notification-minting `Notify*` method and the badge `AwardAsync`, stay on the shared write interfaces; their WASM client implementations throw `NotSupportedException`, no component calls them and no endpoint maps them
+- why: one write interface per service serves the circuit, the server's producers and the client alike; the cost is that a component calling one works on the circuit and throws on WASM, and an endpoint mapped to make it work would let any WASM caller mint notifications or badges, with nothing but the client classes' comments to say so (was worksheet D37)
+- code: TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.Client/Notifications/ClientNotificationWriteService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.Client/Badges/ClientBadgeWriteService.cs, TheCanalaveLibrary.Server/Program.cs
+- taken: 2026-12-01
+
+### DF-0014 · unseen · What keeps another site from acting through a signed-in member's cookie
+- default: the auth cookie's `SameSite=Lax` is the only cross-site request forgery control for the cookie-authenticated JSON API and for the upload and form endpoints that disable antiforgery; no endpoint changes data on a GET on the strength of the cookie alone, a GET that writes (the email confirmations) carrying a single-use token in its link, and the cookie is never set looser than `Lax`
+- why: under `Lax` a browser sends the cookie with another site's request only on a top-level GET, so every state change is covered without a token on each API call; a GET that writes, or a looser cookie, would let any site act as the signed-in member (was worksheet D38)
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Server/Profiles/UserSettingsEndpoints.cs
+- taken: 2026-12-01
+
+### DF-0015 · convention · Which text-search configuration a full-text query over the story search vector uses
+- default: every full-text match or rank over a story's search vector parses its query with the same text-search configuration the generated column is built with, `english` today, and a change of configuration changes the column and every query site in the same change
+- why: the generated column and the two query sites each spell the configuration on their own and no test exercises stemming, so a site changed alone, or a new one under another configuration, silently stops matching words the column stemmed (was worksheet D28)
+- code: TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, TheCanalaveLibrary.Server/Stories/StoryFilterPredicates.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
+- taken: 2026-12-01
+
+### DF-0017 · unseen · Whether account deletion clears a deleted account's id from the columns that name it without a foreign key
+- default: account deletion leaves the deleted account's bare user id where a polymorphic id column holds it, a `User`-type report's reported entity id and the related entity id of other members' follower, voucher and Hidden Gem notifications, and clears only the columns that reference the account by foreign key
+- why: neither column ties the id to anything the account wrote, every content link being cleared, so the no-retained-mapping rule holds as written; the cost is that the old id stays in the moderation ledger for good and in those notifications until the cleanup prunes them (was tracker F19)
+- code: TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Server/Moderation/ReportLedger.cs, TheCanalaveLibrary.Server/Notifications/NotificationCleanupWorker.cs, .claude/skills/canalave-conventions/cross-cutting.md
+- taken: 2026-12-01
+
+### DF-0018 · unseen · Whether an author may edit their own content after a moderator takes it down
+- default: the story, chapter, comment, blog-post and recommendation edits check ownership only, so an author's edit of their own taken-down item is saved over the text the moderator took down while the takedown keeps it hidden; only a taken-down story's status is frozen, and its editor opens delete-only
+- why: the takedown notice tells the author why so they can fix it, and a freeze needs a guard on every edit ahead of a reversal path; the cost is that the text a moderator acted on survives only in what its report recorded (was roadmap row 29, tracker F26, tracker F24)
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs
 - taken: 2026-12-01

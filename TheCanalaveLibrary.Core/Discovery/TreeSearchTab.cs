@@ -2,9 +2,9 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// The three tabs on the Unified Tree Search Page — Automatic (WU44) plus manual tree search's
-/// two paradigms, Explore and Deep Dive (Feature 33 / WU40; the WU44-era single "Manual"
+/// two paradigms, Explore and Deep Dive (WU40; the WU44-era single "Manual"
 /// placeholder split into these two — a deliberate, recorded divergence from spec §5.26's
-/// literal "two tabs"; see `audit/Discovery.md` F33). Ephemeral UI state — never carried in the
+/// literal "two tabs"). Ephemeral UI state — never carried in the
 /// URL (only the root entity/anchor is, per §5.26 "URL state"). Mirrors <see cref="BookshelfTab"/>
 /// / <see cref="ProfileTab"/> in convention (Core-level enum, not nested in a component).
 /// </summary>

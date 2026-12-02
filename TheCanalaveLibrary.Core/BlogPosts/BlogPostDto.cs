@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Which <see cref="BaseBlogPost"/> subtype a <see cref="BlogPostDto"/> came from — the child table
-/// is the discriminator (TPT). Lifecycle operations are per subtype (owner ruling D10), so a page
+/// is the discriminator (TPT). Lifecycle operations are per subtype (owner ruling), so a page
 /// that offers one must know which it shows. Never stored.
 /// </summary>
 public enum BlogPostKind : short

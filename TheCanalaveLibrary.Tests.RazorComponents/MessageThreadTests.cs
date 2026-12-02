@@ -106,7 +106,7 @@ public class MessageThreadTests : BunitContext
         TryFindButton(cut, "Archive").Should().BeNull();
     }
 
-    // ── Report (tracker B17) ──────────────────────────────────────────────────────
+    // ── Report ────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void ReportOnAMessage_BubblesItsMessageId_ThroughOnReportMessage()

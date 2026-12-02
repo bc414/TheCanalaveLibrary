@@ -7,9 +7,9 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server implementation of <see cref="ICoOccurrenceReadService"/> (Feature 61). Reads the
+/// Server implementation of <see cref="ICoOccurrenceReadService"/>. Reads the
 /// raw-SQL co-occurrence marts directly, ranked by score — the mart IS the cache (L7 dissolved).
-/// The viewer's filters apply at read time, at the presentation join (AD7):
+/// The viewer's filters apply at read time, at the presentation join (owner ruling):
 /// content rating (E/T always; M only when <see cref="IActiveUserContext.ShowMatureContent"/>),
 /// story visibility (approved, not taken down), and the viewer's effective §8.7 interaction
 /// exclusions for the AlsoFavorited / AlsoRecommended search modes.

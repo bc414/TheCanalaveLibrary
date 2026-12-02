@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Client;
 /// WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates PollEndpoints' status codes back into the service contract's typed exceptions so
-/// components behave identically on either side of the interface — the shared MA-008 shape
+/// components behave identically on either side of the interface — the shared shape
 /// (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
 /// <see cref="PollValidationException"/>.
 /// </para>
@@ -63,13 +63,13 @@ public sealed class ClientPollWriteService(HttpClient http) : ClientPollReadServ
         HttpResponseMessage response = await Http.PostAsync(
             $"api/polls/{pollId}/vote?{optionIdsQuery}voteAnonymously={voteAnonymously}", content: null);
         await ThrowIfWriteFailedAsync(response);
-        // Null after a withdrawal from a poll the caller can no longer see (D6) — the server writes
+        // Null after a withdrawal from a poll the caller can no longer see (owner ruling) — the server writes
         // an empty 200 body for a null result, which ReadFromJsonAsync would throw on.
         return await ClientHttpHelpers.ReadNullableFromJsonAsync<PollDto>(response.Content);
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of PollEndpoints') — the
-    /// shared MA-008 shape.</summary>
+    /// shared shape.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new PollValidationException([.. errs]));
 }

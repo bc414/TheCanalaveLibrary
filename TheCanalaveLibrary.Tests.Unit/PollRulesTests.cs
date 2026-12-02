@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="PollRules"/> (Feature 37) — the dependency-free lifecycle and
+/// Unit tests for <see cref="PollRules"/> — the dependency-free lifecycle and
 /// results-visibility rules shared by <c>ServerPollReadService</c>/<c>ServerPollWriteService</c>.
 /// Tier: Unit (directly-constructed, no host/DB).
 /// </summary>

@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Server;
 /// Filesystem implementation of <see cref="IImageStorageService"/> — writes under
 /// <c>wwwroot/uploads/</c>, served directly by <c>UseStaticFiles()</c>. Returns a host-relative URL
 /// (e.g. <c>/uploads/stories/5/cover-{uuid}.jpg</c>) that resolves against whatever origin the app
-/// is running on — see audit/ImageStorage.md "URL conventions". The default provider
+/// is running on. The default provider
 /// (<c>ImageStorage:Provider</c> = <c>Local</c>); <c>S3ImageStorageService</c> is the S3-compatible
 /// alternative (Garage in dev via Aspire, Cloudflare R2 in prod) behind this same interface.
 /// Validation rules and key convention are shared via <see cref="ImageUploadRules"/> so stored
@@ -119,7 +119,7 @@ public class LocalImageStorageService(
     /// Walks <c>{WebRootPath}/uploads/stories/</c> and <c>…/users/</c> lazily (never the rest of
     /// uploads/, never wwwroot) and yields each file as its stored <c>/uploads/…</c> path with its
     /// last-write time. A file deleted mid-walk is skipped, not reported. No span: the orphan sweep's
-    /// span covers the walk (owner ruling D14).
+    /// span covers the walk (owner ruling).
     /// </summary>
     public async IAsyncEnumerable<StoredImage> EnumerateAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)

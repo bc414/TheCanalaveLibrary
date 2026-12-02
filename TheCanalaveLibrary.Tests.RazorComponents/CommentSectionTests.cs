@@ -30,7 +30,7 @@ public class CommentSectionTests : BunitContext
     public CommentSectionTests()
     {
         Services.AddScoped<ICommentWriteService>(_ => _fakeService);
-        // ReportDialog (inside CommentSection) injects IReportSubmissionService (D9 split).
+        // ReportDialog (inside CommentSection) injects IReportSubmissionService (owner ruling's split).
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -425,7 +425,7 @@ public class CommentSectionTests : BunitContext
         cut.FindAll("button[aria-label='Report comment']").Should().HaveCount(expected);
     }
 
-    // ── F3 mutation-sanity — @key forces a fresh CommentItem on page change ──────
+    // ── Mutation-sanity — @key forces a fresh CommentItem on page change ─────────
     //
     // Root cause: CommentItem holds `private bool _isRevealed` as ephemeral private state.
     // Without @key, Blazor matches <CommentItem> instances positionally. After the user reveals

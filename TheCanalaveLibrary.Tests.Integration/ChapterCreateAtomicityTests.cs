@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Service audit §2.12: <c>CreateChapterAsync</c>'s two saves (insert the chapter and its first version,
+/// <c>CreateChapterAsync</c>'s two saves (insert the chapter and its first version,
 /// then point <c>PrimaryContentId</c> at the version) used to commit separately, so a failure between
 /// them left a chapter with a NULL primary pointer for good. Since WU-ParityAndRemaining (2026-10-13)
 /// both sit in one execution-strategy transaction. The failure is injected on the second save's

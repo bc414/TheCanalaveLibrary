@@ -109,14 +109,14 @@ public sealed class NotificationTypeConfiguration : IEntityTypeConfiguration<Not
             // Groups (Category 6)
             new { NotificationTypeId = NotificationTypeEnum.NewGroupStory, NotificationKey = "NewGroupStory", DisplayName = "New Group Story", Description = "A new story was added to a group you're in.", NotificationCategory = NotificationCategoryEnum.Groups, DefaultEmailEnabled = false, DefaultCollapsed = false },
             new { NotificationTypeId = NotificationTypeEnum.NewGroupBlogPost, NotificationKey = "NewGroupBlogPost", DisplayName = "New Group Blog Post", Description = "A new blog post was made in a group you're in.", NotificationCategory = NotificationCategoryEnum.Groups, DefaultEmailEnabled = false, DefaultCollapsed = false },
-            // Owner ruling D13 edge (b): email on by default — the promoted member did not ask for this
+            // Owner ruling: email on by default — the promoted member did not ask for this
             // and must be able to find out (WU-UserDeletion, 2026-10-13).
             new { NotificationTypeId = NotificationTypeEnum.GroupAdminAssigned, NotificationKey = "GroupAdminAssigned", DisplayName = "Group Admin Assigned", Description = "A site moderator made you an admin of a group that had none.", NotificationCategory = NotificationCategoryEnum.Groups, DefaultEmailEnabled = true, DefaultCollapsed = false },
 
             // Your Stories — approval outcomes (Category 2)
             new { NotificationTypeId = NotificationTypeEnum.StoryApproved, NotificationKey = "StoryApproved", DisplayName = "Story Approved", Description = "Your story submission was approved.", NotificationCategory = NotificationCategoryEnum.YourStories, DefaultEmailEnabled = true, DefaultCollapsed = false },
 
-            // External-link verification (Feature 53, WU39, settled 2026-07-24)
+            // External-link verification (WU39, settled 2026-07-24)
             new { NotificationTypeId = NotificationTypeEnum.ExternalAccountVerified, NotificationKey = "ExternalAccountVerified", DisplayName = "External Account Verified", Description = "A moderator confirmed your external platform account.", NotificationCategory = NotificationCategoryEnum.YourProfile, DefaultEmailEnabled = false, DefaultCollapsed = false },
             new { NotificationTypeId = NotificationTypeEnum.ExternalAccountRejected, NotificationKey = "ExternalAccountRejected", DisplayName = "External Account Not Verified", Description = "A moderator could not confirm your external platform account.", NotificationCategory = NotificationCategoryEnum.YourProfile, DefaultEmailEnabled = true, DefaultCollapsed = false },
             new { NotificationTypeId = NotificationTypeEnum.ExternalLinkVerified, NotificationKey = "ExternalLinkVerified", DisplayName = "External Link Verified", Description = "A moderator confirmed one of your \"also posted on\" links.", NotificationCategory = NotificationCategoryEnum.YourStories, DefaultEmailEnabled = false, DefaultCollapsed = false },
@@ -134,13 +134,13 @@ public sealed class NotificationTypeConfiguration : IEntityTypeConfiguration<Not
             new { NotificationTypeId = NotificationTypeEnum.ReportResolved, NotificationKey = "ReportResolved", DisplayName = "Report Resolved (Action Taken)", Description = "Your report has been resolved and action was taken.", NotificationCategory = NotificationCategoryEnum.YourReports, DefaultEmailEnabled = false, DefaultCollapsed = false },
             new { NotificationTypeId = NotificationTypeEnum.ReportResolvedNoAction, NotificationKey = "ReportResolvedNoAction", DisplayName = "Report Resolved (No Action)", Description = "Your report was reviewed, but no action was deemed necessary.", NotificationCategory = NotificationCategoryEnum.YourReports, DefaultEmailEnabled = false, DefaultCollapsed = false },
 
-            // Community Spotlight (Feature 55, WU-Spotlight) — 90 = SiteNews (staff grant),
+            // Community Spotlight (WU-Spotlight) — 90 = SiteNews (staff grant),
             // 91 = YourStories (author-facing), 92 = YourRecommendations (recommender-facing)
             new { NotificationTypeId = NotificationTypeEnum.SpotlightSlotGranted, NotificationKey = "SpotlightSlotGranted", DisplayName = "Spotlight Slot Granted", Description = "You have been awarded a Community Spotlight slot.", NotificationCategory = NotificationCategoryEnum.SiteNews, DefaultEmailEnabled = true, DefaultCollapsed = false },
             new { NotificationTypeId = NotificationTypeEnum.StorySpotlighted, NotificationKey = "StorySpotlighted", DisplayName = "Story Spotlighted", Description = "Your story is featured on the Community Spotlight.", NotificationCategory = NotificationCategoryEnum.YourStories, DefaultEmailEnabled = true, DefaultCollapsed = false },
             new { NotificationTypeId = NotificationTypeEnum.RecommendationSpotlighted, NotificationKey = "RecommendationSpotlighted", DisplayName = "Recommendation Spotlighted", Description = "Your recommendation is featured beside a spotlighted story.", NotificationCategory = NotificationCategoryEnum.YourRecommendations, DefaultEmailEnabled = true, DefaultCollapsed = false },
 
-            // Polls (Feature 37, WU-Polls) — 100 = YourFollows (content you engaged with changed;
+            // Polls (WU-Polls) — 100 = YourFollows (content you engaged with changed;
             // category reuse per the Spotlight precedent — no new category minted)
             new { NotificationTypeId = NotificationTypeEnum.PollUpdated, NotificationKey = "PollUpdated", DisplayName = "Poll Updated", Description = "A poll you voted on was changed by its owner.", NotificationCategory = NotificationCategoryEnum.YourFollows, DefaultEmailEnabled = false, DefaultCollapsed = false }
         );

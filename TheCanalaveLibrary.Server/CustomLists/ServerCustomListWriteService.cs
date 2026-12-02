@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation for Custom Lists (Feature 51, WU-CustomLists). Inherits the
+/// Server-side write implementation for Custom Lists (WU-CustomLists). Inherits the
 /// read path via primary-constructor chaining, mirroring
 /// <see cref="ServerSavedTagSelectionWriteService"/>. Every mutation requires an authenticated
 /// user; mutations of an existing list additionally require ownership. Adds are silent by design —
@@ -130,7 +130,7 @@ public class ServerCustomListWriteService(
     public async Task<int> CloneListAsync(int sourceListId)
     {
         int userId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId); // a clone is a list create (D20)
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId); // a clone is a list create (owner ruling)
 
         var source = await writeDb.CustomLists
             .Where(l => l.CustomListId == sourceListId)

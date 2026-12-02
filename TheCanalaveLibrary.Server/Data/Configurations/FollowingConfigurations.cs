@@ -13,7 +13,7 @@ public sealed class FollowedUserConfiguration : IEntityTypeConfiguration<Followe
         builder.HasKey(e => new { e.UserId, e.FollowedUserId });
         // Future indexes for querying (e.g., by FollowedUserId)...
 
-        // No one follows themselves (schema audit §2.6; FollowingEndpoints refuses it first).
+        // No one follows themselves (FollowingEndpoints refuses it first).
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_followed_users_no_self", "user_id <> followed_user_id"));
     }
@@ -26,7 +26,7 @@ public sealed class VouchConfiguration : IEntityTypeConfiguration<Vouch>
     {
         builder.HasKey(e => new { e.VouchingUserId, e.VouchedUserId });
         builder.Property(e => e.DateVouched).HasDefaultValueSql("CURRENT_TIMESTAMP");
-        // No one vouches for themselves (schema audit §2.6).
+        // No one vouches for themselves.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_vouches_no_self", "vouching_user_id <> vouched_user_id"));
         // Voucher-side cascades on delete; vouched-side is RESTRICT (incoming vouches cleared in C# UserDeletionService).

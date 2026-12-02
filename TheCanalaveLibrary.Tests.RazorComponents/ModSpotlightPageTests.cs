@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="ModSpotlightPage"/> (Feature 55, WU-Spotlight; retrofitted onto
+/// Render tests for <see cref="ModSpotlightPage"/> (WU-Spotlight; retrofitted onto
 /// <see cref="UserPicker"/> in WU-StatBadgeProducers, replacing the prior "exact username" text
 /// input and its <c>IMessagingReadService</c> dependency): remaining capacity + settings values
 /// render; the Grant button starts disabled with no recipient picked; revoke shown only for

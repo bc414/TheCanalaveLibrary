@@ -6,8 +6,8 @@ namespace TheCanalaveLibrary.Core;
 /// <see cref="Position"/> and <see cref="Count"/> (and the Prev/Next pair) are computed only over
 /// members that survive the viewer's <c>ContentRating</c>/<c>IsTakenDown</c> read filters — never a
 /// raw <c>SeriesEntry</c> count — so "Part 2 of 3" always matches what the viewer can actually reach
-/// and Prev/Next never link to a story hidden from them. See <c>ServerSeriesReadService
-/// .GetMembershipsForStoryAsync</c> and the Feature 9 WU41 settled note in <c>audit/Stories.md</c>.
+/// and Prev/Next never link to a story hidden from them (owner ruling). See <c>ServerSeriesReadService
+/// .GetMembershipsForStoryAsync</c>.
 /// </summary>
 public record StorySeriesMembershipDto(
     int SeriesId,

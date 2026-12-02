@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="IThemeReadService"/> (Feature 3 — Sprite &amp; Theme System).
+/// Layer-5 API surface for <see cref="IThemeReadService"/> (Sprite &amp; Theme System).
 /// Trivial read-only interface, no parameters. Public — mirrors <c>ITagReadService.GetTagDirectoryAsync</c>'s
 /// public-lookup treatment: a small, stable, seeded list with no sensitive data.
 /// </summary>

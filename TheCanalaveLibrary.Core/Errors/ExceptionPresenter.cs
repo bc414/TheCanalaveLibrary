@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Core;
 /// The single exception → user-facing-message mapper (error-handling.md
 /// §"Exception-message discipline"). Only typed user-facing exceptions surface their
 /// own message; the whole per-feature validation family is matched via its shared
-/// <see cref="CanalaveValidationException"/> base (MA-008) rather than one arm per type;
+/// <see cref="CanalaveValidationException"/> base rather than one arm per type;
 /// BCL exception messages are developer text and are never shown. Everything
 /// unexpected maps to <see cref="GenericMessage"/> suffixed with the current trace id, so what
 /// the user sees can be joined to what the server logged (logging.md §"Unhandled exceptions").
@@ -51,7 +51,7 @@ public static class ExceptionPresenter
     /// <summary>User-facing message list for inline display (e.g. a form's InlineAlert).</summary>
     public static IReadOnlyList<string> GetUserMessages(Exception ex) => ex switch
     {
-        // The validation family — one base (MA-008), each instance carries its own
+        // The validation family — one base, each instance carries its own
         // user-written error list.
         CanalaveValidationException e => e.Errors,
 

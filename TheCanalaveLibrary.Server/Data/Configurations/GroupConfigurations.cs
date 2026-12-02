@@ -24,8 +24,8 @@ public sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
             .HasForeignKey(gs => gs.GroupId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // RESTRICT (D10): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
-        // No group-delete path exists yet (D47(b)); one must add a group-scope TptDelete method first.
+        // RESTRICT (owner ruling): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
+        // No group-delete path exists yet; one must add a group-scope TptDelete method first.
         builder.HasMany(g => g.GroupComments)
             .WithOne(gc => gc.Group)
             .HasForeignKey(gc => gc.GroupId)
@@ -36,13 +36,13 @@ public sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
             .HasForeignKey(f => f.GroupId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // RESTRICT (D10): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
+        // RESTRICT (owner ruling): the service deletes TPT base rows first via TptDelete; the DB refuses a partial delete.
         builder.HasMany(g => g.GroupBlogPosts)
             .WithOne(gbp => (gbp as GroupBlogPost)!.Group)
             .HasForeignKey(gbp => (gbp as GroupBlogPost)!.GroupId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Group names must be unique across the site (byte-wise; D29 owns case-insensitivity). The name
+        // Group names must be unique across the site (byte-wise). The name
         // is pinned because ServerGroupWriteService's create/rename race backstop matches on it.
         builder.HasIndex(e => e.GroupName).IsUnique().HasDatabaseName("ix_groups_group_name");
         // Future indexes for querying (e.g., by CreatorId, Rating)...
@@ -69,7 +69,7 @@ public sealed class GroupStoryConfiguration : IEntityTypeConfiguration<GroupStor
     {
         builder.Property(e => e.DateAdded).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-        // A group's stories are a set (owner ruling D23: "membership is set semantics"). AddStoryAsync
+        // A group's stories are a set (owner ruling: "membership is set semantics"). AddStoryAsync
         // keeps its AnyAsync check as the fast path; this index refuses the concurrent double add, which
         // the service then treats as already added. It
         // leads with group_id, so it also replaces the convention FK index ix_group_stories_group_id.
@@ -85,7 +85,7 @@ public sealed class GroupFolderConfiguration : IEntityTypeConfiguration<GroupFol
     {
         builder.Property(e => e.MaxRating).HasConversion<short>();
 
-        // Self-FK (spec §Group Tables; schema audit §2.4): deleting a folder moves its sub-folders to the
+        // Self-FK (spec §Group Tables): deleting a folder moves its sub-folders to the
         // top level. Before WU-SchemaHardening the column was a bare integer, so a deleted folder's
         // sub-folders pointed at nothing and dropped out of the tree. No navigations: the tree is built
         // from the flat ParentFolderId column (ServerGroupReadService.BuildFolderTreeAsync). EF adds the
@@ -98,14 +98,14 @@ public sealed class GroupFolderConfiguration : IEntityTypeConfiguration<GroupFol
         // Sibling names are unique: same group, same parent, and the top level (NULL parent) is one
         // sibling set — hence NULLS NOT DISTINCT (precedent: StoryCharacterConfiguration). Before
         // WU-SchemaHardening the default NULLS DISTINCT let two top-level folders share a name. The
-        // comparison is byte-wise; case-insensitive names are worksheet D29 (pending). The name is
+        // comparison is byte-wise. The name is
         // load-bearing: ServerGroupWriteService catches a 23505 on it by name.
         builder.HasIndex(e => new { e.GroupId, e.ParentFolderId, e.Name })
             .IsUnique()
             .AreNullsDistinct(false)
             .HasDatabaseName("ix_group_folders_group_id_parent_folder_id_name");
 
-        // A folder is never its own parent (schema audit §2.6). No operation re-parents a folder, so
+        // A folder is never its own parent. No operation re-parents a folder, so
         // longer cycles cannot form.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_group_folders_no_self", "parent_folder_id IS NULL OR parent_folder_id <> group_folder_id"));

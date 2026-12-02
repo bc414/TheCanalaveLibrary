@@ -7,8 +7,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render + interaction tests for the <see cref="ModSubmissionsPage"/> Imports tab (Feature 53,
-/// WU39): the two review queues (account tier, per-link tier), Approve/Reject callbacks firing
+/// Render + interaction tests for the <see cref="ModSubmissionsPage"/> Imports tab (WU39):
+/// the two review queues (account tier, per-link tier), Approve/Reject callbacks firing
 /// with the correct id, and reject requiring a reason — mirrors the existing Stories-tab idiom in
 /// the same page. Role gating ([Authorize(Roles="Moderator,Admin")]) is the services' concern,
 /// covered in Integration (ExternalVerificationEndpointsTests) — this tier fakes the services and

@@ -8,6 +8,7 @@ paths:
   - TheCanalaveLibrary.Core/Tags/**
   - TheCanalaveLibrary.Server/Tags/**
   - TheCanalaveLibrary.SharedUI/Tags/**
+  - TheCanalaveLibrary.SharedUI/wwwroot/js/*discovery-filter.js
 ---
 
 # Discovery

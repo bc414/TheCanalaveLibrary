@@ -8,7 +8,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// <see cref="LocalImageStorageService.EnumerateAsync"/> (owner ruling D14, WU-BlobCleanup) over a temp
+/// <see cref="LocalImageStorageService.EnumerateAsync"/> (owner ruling, WU-BlobCleanup) over a temp
 /// web root: it yields stored <c>/uploads/…</c> paths with <c>/</c> separators and the file's
 /// last-write time, lists only the upload prefixes (<c>stories/</c>, <c>users/</c>), and yields nothing
 /// when nothing has been uploaded. The S3 half is Integration-tested against Garage

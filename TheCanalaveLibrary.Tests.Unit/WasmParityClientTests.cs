@@ -8,21 +8,21 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Service audit §2.7's client-side parity breaks (WU-ParityAndRemaining, 2026-10-13), each pinned on
+/// The client-side parity breaks (WU-ParityAndRemaining, 2026-10-13), each pinned on
 /// the client class over a canned handler (no host):
 /// <list type="bullet">
-/// <item>§2.7.4 — the import re-split's read used case-sensitive JSON defaults, so the
+/// <item>The import re-split's read used case-sensitive JSON defaults, so the
 /// server's camelCase <c>title</c>/<c>html</c> never bound and every draft came back blank on WASM.</item>
-/// <item>§2.7.7 — the Explore user pivot's 400 lost its message to a bare
+/// <item>The Explore user pivot's 400 lost its message to a bare
 /// <c>EnsureSuccessStatusCode</c>.</item>
-/// <item>§2.7.3 — the WASM host's copy of the server's sprite root (<see cref="ClientRuntimeConfig"/>):
+/// <item>The WASM host's copy of the server's sprite root (<see cref="ClientRuntimeConfig"/>):
 /// adopted on success, the default kept and a Warning logged on any failure, never a throw.</item>
 /// </list>
 /// Tier: Unit.
 /// </summary>
 public class WasmParityClientTests
 {
-    // ── §2.7.4: the re-split reads camelCase ─────────────────────────────────────
+    // ── The re-split reads camelCase ─────────────────────────────────────
 
     [Fact]
     public async Task Resplit_BindsTheServersCamelCaseDrafts()
@@ -67,7 +67,7 @@ public class WasmParityClientTests
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Re-split requires a parsed document*");
     }
 
-    // ── §2.7.7: the Explore user pivot keeps its message ─────────────────────────
+    // ── The Explore user pivot keeps its message ─────────────────────────
 
     [Fact]
     public async Task GetUserNeighbors_A400_RebuildsTheStoryValidationException()
@@ -81,7 +81,7 @@ public class WasmParityClientTests
             .Which.Errors.Should().Equal("A ship can have at most 4 members.");
     }
 
-    // ── §2.7.3: ClientRuntimeConfig ──────────────────────────────────────────────
+    // ── ClientRuntimeConfig ──────────────────────────────────────────────
 
     [Fact]
     public async Task LoadAsync_A200_AdoptsTheServersSpriteRoot()

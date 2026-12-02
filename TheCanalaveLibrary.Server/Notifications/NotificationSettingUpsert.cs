@@ -6,12 +6,12 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// The sparse-override write rule for <see cref="UserNotificationSetting"/>, in one place.
 ///
-/// <para><b>The rule (owner ruling D19): sparse per field, not per row.</b> Each column stores NULL
+/// <para><b>The rule (owner ruling): sparse per field, not per row.</b> Each column stores NULL
 /// when its value equals the type's default for that field, so "NULL" is the canonical
 /// representation of "default" and a later change to a type's <c>DefaultEmailEnabled</c> (or
 /// <c>DefaultCollapsed</c>) reaches every user who never chose that field — including users who did
 /// override the <em>other</em> field. The row exists only while at least one column is non-NULL: it
-/// is deleted when both are NULL. A row-level rule (the shape before D19) pinned an
+/// is deleted when both are NULL. A row-level rule (the shape before that ruling) pinned an
 /// <c>EmailEnabled</c> the user never chose the moment they collapsed a panel section, because the
 /// settings page submits both effective values on every toggle. Reimplementing any of this in a
 /// second caller is how stale values start pinning users to an old default — so both callers land
@@ -21,7 +21,7 @@ namespace TheCanalaveLibrary.Server;
 /// owns both; <see cref="UnsubscribeAsync"/> (the one-click email link) owns <c>email_enabled</c>
 /// only and never reads or rewrites <c>collapsed</c>.</para>
 ///
-/// <para><b>Race-free (D23: "a visible 500 is never a posture").</b> A non-delete write is a single
+/// <para><b>Race-free (owner ruling: "a visible 500 is never a posture").</b> A non-delete write is a single
 /// parameterized <c>INSERT … ON CONFLICT (user_id, notification_type_id) DO UPDATE</c> that sets only
 /// the writer's columns, so two concurrent writers for one key (two re-POSTs of the same unsubscribe
 /// link — mail clients and link scanners both do it) cannot collide on the primary key. A statement

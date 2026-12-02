@@ -11,7 +11,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="SavedTagSelectionLoadFlyout"/> (WU43, Feature 15). Covers: hidden for
+/// Render tests for <see cref="SavedTagSelectionLoadFlyout"/> (WU43). Covers: hidden for
 /// anonymous viewers (the wrapper's bare <c>&lt;AuthorizeView&gt;</c> gate — see
 /// <c>layer3-logic.md</c> "Deferring DI Behind AuthorizeView"), list rendering + nickname text-filter
 /// + sort, Apply raising <see cref="SavedTagSelectionLoadFlyout.OnApply"/> with hydrated detail, and
@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 ///
 /// <b>Not tested here:</b> Overwrite/Rename/Make-public row actions (thin wrappers over
 /// <c>ISavedTagSelectionWriteService.UpdateAsync</c>, exercised at the Integration tier by
-/// <c>SavedTagSelectionServiceTests</c>); live visual rendering (Stage 6 sign-off).
+/// <c>SavedTagSelectionServiceTests</c>); live visual rendering (sign-off).
 /// Tier: RazorComponents (bUnit, no host or DB).
 /// </summary>
 public class SavedTagSelectionLoadFlyoutTests : BunitContext

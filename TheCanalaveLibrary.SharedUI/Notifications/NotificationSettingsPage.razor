@@ -7,16 +7,16 @@
 @inject IMessagingWriteService MessagingService
 @inject ILogger<NotificationSettingsPage> Logger
 
-@* Feature 43 — Notification Settings page (WU33).
+@* Notification Settings page (WU33).
    Displays all notification types grouped by category with two per-row toggles:
      • Email — whether to receive email for this type (sent by the outbound email pipeline since
        WU-NotifEmail, 2026-07-31; layer2-services.md §"Outbound email pipeline").
      • Collapsed — whether to initially collapse this type's category section in the
        grouped notification view on /notifications.
-   No in-app mute toggle (always-on per audit correction #2). No Save button — each
+   No in-app mute toggle (always-on). No Save button — each
    toggle saves immediately via SetSettingAsync (sparse upsert/delete model).
 
-   Standing rider (owner ruling D18): every outbound non-transactional email appears on this
+   Standing rider (owner ruling): every outbound non-transactional email appears on this
    page, each section sourced from its owning domain's own service — no shared registry. Today:
    the notification categories (INotificationWriteService) and "Private messages"
    (IMessagingWriteService, WU-PrivateMessageEmail 2026-10-13; Email only — Collapsed has no
@@ -100,7 +100,7 @@ else
             </section>
         }
 
-        @* Private messages — Messaging-owned email (owner ruling D18), not a notification category:
+        @* Private messages — Messaging-owned email (owner ruling), not a notification category:
            the value comes from IMessagingWriteService, never from the notification settings rows. *@
         <section aria-labelledby="pm-email-heading">
             <div class="mb-3 flex items-center gap-2">
@@ -162,7 +162,7 @@ else
     // property) — the settings rows hydrate from the prerender payload instead of refetching.
     [PersistentState] public NotificationSettingDto[]? Settings { get; set; }
 
-    // The new-message email preference (owner ruling D18) — Messaging's own value, persisted across
+    // The new-message email preference (owner ruling) — Messaging's own value, persisted across
     // the prerender→interactive handoff like Settings. Nullable so "not loaded" is distinguishable from
     // "off" and a hydrated value is never refetched.
     [PersistentState] public bool? NewMessageEmailEnabled { get; set; }

@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Server;
 ///   <item><b>Still unread.</b> A notification the recipient already opened in-app needs no email.</item>
 ///   <item><b>Effective <c>EmailEnabled</c>.</b> The sparse <c>UserNotificationSetting</c> row's
 ///   non-NULL <c>EmailEnabled</c>, falling back to <c>NotificationType.DefaultEmailEnabled</c> when
-///   there is no row or the column is NULL (per field — owner ruling D19) — the same LEFT JOIN
+///   there is no row or the column is NULL (per field — owner ruling) — the same LEFT JOIN
 ///   <c>GetSettingsAsync</c> implements.</item>
 ///   <item><b><c>EmailConfirmed</c>.</b> Never mail an unverified address: it may not belong to the
 ///   account holder, and unverified recipients are what wrecks a sending domain's reputation.</item>
@@ -54,7 +54,7 @@ public sealed class NotificationEmailComposer(
 
         // One query, all four eligibility gates. LEFT JOINs mirror GetNotificationsAsync's shape:
         //   • UserNotificationSettings (sparse per field, composite key) → effective EmailEnabled:
-        //     the row's EmailEnabled when the row exists AND that column is non-NULL (D19), else
+        //     the row's EmailEnabled when the row exists AND that column is non-NULL (owner ruling), else
         //     the type default. The explicit guard translates to a CASE, not a bare COALESCE.
         //   • Users on SourceUserId (int?) → actor name; null when the source was deleted
         //     (SET NULL policy) or the type has no actor.

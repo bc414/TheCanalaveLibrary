@@ -136,7 +136,7 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     public DbSet<BasePoll> Polls { get; set; }
     public DbSet<PollOption> PollOptions { get; set; }
 
-    //ContentGate (Feature 66, WU-AccessGate) — durable per-item mature-content consent
+    //ContentGate (WU-AccessGate) — durable per-item mature-content consent
     public DbSet<UserContentReveal> UserContentReveals { get; set; }
 
     //Notifications
@@ -167,7 +167,7 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     public DbSet<SeriesEntry> SeriesEntries { get; set; }
     public DbSet<StoryArc> StoryArcs { get; set; } //StoryArcs are the opposite of using series; when the story is too long and needs to be broken down within the story
 
-    //"Also posted on" external links (Feature 53 reframe, WU38d) + seeded platform lookup
+    //"Also posted on" external links (reframe, WU38d) + seeded platform lookup
     public DbSet<StoryExternalLink> StoryExternalLinks { get; set; }
     public DbSet<ExternalPlatform> ExternalPlatforms { get; set; }
     public DbSet<UserExternalIdentity> UserExternalIdentities { get; set; }
@@ -183,7 +183,7 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     //Statistics
     public DbSet<UserStat> UserStats { get; set; }
 
-    //Community Spotlight (Feature 55)
+    //Community Spotlight
     public DbSet<CommunitySpotlight> CommunitySpotlights { get; set; }
     public DbSet<SpotlightSlot> SpotlightSlots { get; set; }
 

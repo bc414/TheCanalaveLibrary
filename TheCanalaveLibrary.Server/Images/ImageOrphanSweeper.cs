@@ -5,7 +5,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// The daily orphan-blob sweep: the fault-class backstop of owner ruling D14 (`layer2-services.md`
+/// The daily orphan-blob sweep: the fault-class backstop of an owner ruling (`layer2-services.md`
 /// §"Image Storage — blob ownership and cleanup"). It deletes stored uploads that no row names — the
 /// residue of a blob write whose column write then failed, or of an inline delete that failed. It is
 /// <b>never</b> the mechanism of erasure: every terminal deletion path deletes its own blobs inline.
@@ -29,11 +29,11 @@ public sealed class ImageOrphanSweeper(
     ILogger<ImageOrphanSweeper> logger)
 {
     /// <summary>A blob younger than this is never deleted, so the sweep cannot race an upload whose
-    /// column write has not landed yet (D14).</summary>
+    /// column write has not landed yet (owner ruling).</summary>
     public static readonly TimeSpan GraceWindow = TimeSpan.FromHours(24);
 
     /// <summary>Most deletes one real cycle attempts — bounds the blast radius of a wrong predicate
-    /// (D14). An implementation constant, not an owner number.</summary>
+    /// (owner ruling). An implementation constant, not an owner number.</summary>
     public const int MaxDeletesPerCycle = 100;
 
     /// <summary>How many rows-naming-a-missing-blob paths the Warning quotes.</summary>
@@ -137,7 +137,7 @@ public sealed class ImageOrphanSweeper(
         }
 
         // (3) Rows naming a blob the store does not hold: a different, non-destructive defect. Logged,
-        // never acted on (D14) — nulling the column would destroy the only trace of what was lost.
+        // never acted on (owner ruling) — nulling the column would destroy the only trace of what was lost.
         List<string> dangling = referenced
             .Where(path => !found.Contains(path)
                            && ImageUploadRules.IsGeneratedKey(ImageUploadRules.TryExtractKey(path)))

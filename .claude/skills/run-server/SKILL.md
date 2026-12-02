@@ -108,7 +108,7 @@ if ($conn) { Stop-Process -Id $conn.OwningProcess -Force }
 does it) orchestrates five resources: containerized **Postgres 18** (host port **5433** — local
 PG 18 owns 5432; database `canalavedb`), **Redis** (resource name `cache`, port 6379), **Garage**
 (S3-compatible blob store, S3 API port **3900**, bucket `canalave-images` — supersedes the spec's
-MinIO, see `audit/ImageStorage.md`), **Mailpit** (dev email inbox, SMTP port **1025**, web UI port
+MinIO), **Mailpit** (dev email inbox, SMTP port **1025**, web UI port
 **8025** — WU-Email), and the web project (same `http://localhost:5028`, with the `S3`
 image-storage provider and `Smtp` email provider both active via injected env vars — uploads go
 to the Garage bucket and stored `/uploads/…` URLs are served from it by `ImageEndpoints`;
@@ -185,8 +185,7 @@ ring (seen 2026-10-13).
   removing the `canalave-garage` container + `canalave-garage-meta`/`-data` volumes).
 - **The S3 client wire format is deliberate** — unchunked uploads, `WHEN_REQUIRED` checksums,
   path-style, centralized in `S3ImageStorageService.CreateClient`. Don't "simplify" them away;
-  they are what keeps Garage (dev) and Cloudflare R2 (prod) interchangeable. Detail:
-  `audit/ImageStorage.md` "R2 interchangeability".
+  they are what keeps Garage (dev) and Cloudflare R2 (prod) interchangeable.
 - **Email differs per path by design, same as image storage:** Aspire = `Smtp` provider →
   Mailpit (real send, no external account); server-only = `NoOp` provider → the on-page
   confirmation link in `RegisterConfirmation.razor` (gated on `EmailSender is

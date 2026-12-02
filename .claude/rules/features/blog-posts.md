@@ -8,7 +8,15 @@ paths:
 
 # Blog posts and polls
 
-What an embedded poll is, why it outlives its owner, and what a group post may speak about.
+What an embedded poll is, why its settings freeze and what it deliberately lacks, why it outlives its owner, and what a group post may speak about.
+
+## Poll requirements
+
+- **Config locks after first vote.** `AllowMultiple`/`ResultsVisibility`/`AnonymityMode` freeze once any vote exists (prevents retroactive anonymity exposure and multi→single vote invalidation). Name/description/options stay editable while open. (chosen 2026-07-12)
+- `DateClosed` nullable — null = indefinite, open until manual close (manual close = stamp `DateClosed` = now; no extra flag). SitePoll `IsArchived` is display-only (moves it to the `/polls` archive list) — orthogonal to closed. (chosen 2026-07-12)
+- **Options:** min 2 (write-service enforced), no upper cap. (chosen 2026-07-12)
+- Tallies are optimistic-local only (own vote reflected instantly; others' on reload — no SignalR). (chosen 2026-07-12)
+- **Permissions:** SitePolls created/managed by moderators+admins, inline on `/polls` (no separate admin area). (chosen 2026-07-12)
 
 ## Group blog posts are not story-linkable
 

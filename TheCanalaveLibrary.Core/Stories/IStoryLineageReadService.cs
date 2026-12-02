@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Read side of the Story Lineage service contract (Feature 10, WU42 — formerly "Story
+/// Read side of the Story Lineage service contract (WU42 — formerly "Story
 /// Relationships," renamed to disambiguate from <c>StoryCharacterPairing</c> and
 /// <c>UserStoryInteraction</c>). A <see cref="StoryLineage"/> is a one-way link declaring that one
 /// story is a Sequel/Prequel/Inspired-By/Companion-Piece of another (spec §939). Cross-author links

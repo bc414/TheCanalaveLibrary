@@ -17,10 +17,10 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// coverage for the endpoint-authz sweep (2026-07-18): <c>GET /api/stories/{id}/edit</c> now
 /// enforces story authorship in <c>ServerStoryReadService.GetStoryForEditAsync</c>
 /// (<see cref="UnauthorizedAccessException"/> → 403 via <c>EndpointHelpers.ExecuteAsync</c>,
-/// same wire shape as the MA-301 chapter-edit route), and
+/// same wire shape as the chapter-edit route), and
 /// <c>GET /api/stories/by-author/{authorId}</c> no longer keys its ContentRating-filter bypass to
 /// the client-supplied <c>authorId</c> — only the author's own list is an elevated read. Also pins
-/// MA-302: the anonymous reading-progress scroll ping no-ops with 202 instead of 401.
+/// that the anonymous reading-progress scroll ping no-ops with 202 instead of 401.
 /// Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
@@ -84,7 +84,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
             "the /edit route carries RequireAuthorization() — anonymous callers stop at the auth floor");
     }
 
-    // ── POST /api/stories/{id}/status — author lifecycle move (WU-StoryLifecycle, D1) ──
+    // ── POST /api/stories/{id}/status — author lifecycle move (WU-StoryLifecycle, owner ruling) ──
 
     [Fact]
     public async Task PostStatus_Author_Returns200WithTheResultingStatus()
@@ -184,7 +184,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
             "authors always see their own full story list regardless of their rating setting");
     }
 
-    // ── POST /api/reading-progress — MA-302 anonymous scroll ping ────────────────
+    // ── POST /api/reading-progress — anonymous scroll ping ────────────────
 
     [Fact]
     public async Task ReadingProgress_Anonymous_Returns202NoOp()
@@ -195,11 +195,11 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         HttpResponseMessage response = await client.PostAsync("/api/reading-progress/?chapterId=1&progress=0.5", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.Accepted,
-            "MA-302: the buffered reading-progress ping silently no-ops for anonymous viewers — a 401 " +
+            "the buffered reading-progress ping silently no-ops for anonymous viewers — a 401 " +
             "here threw HttpRequestException out of the [JSInvokable] scroll handler on the public reading page");
     }
 
-    // ── /api/stories/{id}/cover — upload persists, DELETE clears (owner ruling D14, WU-BlobCleanup) ──
+    // ── /api/stories/{id}/cover — upload persists, DELETE clears (owner ruling, WU-BlobCleanup) ──
 
     private async Task<HttpResponseMessage> PostCoverAsync(int storyId)
     {
@@ -229,7 +229,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         string? path = await response.Content.ReadFromJsonAsync<string>();
         path.Should().MatchRegex($@"^/uploads/stories/{storyId}/cover-[0-9a-f-]+\.png$");
-        (await StoredCoverAsync(storyId)).Should().Be(path, "no follow-up PUT is needed (D14)");
+        (await StoredCoverAsync(storyId)).Should().Be(path, "no follow-up PUT is needed");
 
         StoryEditDTO? edit = await ReadNullableAsync<StoryEditDTO>(
             await Factory.CreateClient().GetAsync($"/api/stories/{storyId}/edit"));
@@ -287,7 +287,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // ── DELETE /api/stories/{id} — the author story delete (owner ruling D15, WU-AuthorStoryDelete) ──
+    // ── DELETE /api/stories/{id} — the author story delete (owner ruling, WU-AuthorStoryDelete) ──
 
     private async Task<bool> StoryExistsAsync(int storyId)
     {

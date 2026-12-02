@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// A directional link declaring that one story descends from, precedes, follows, or accompanies
-/// another — e.g. "Inspired By", "Prequel", "Sequel", "Companion Piece" (Feature 10, WU42).
+/// another — e.g. "Inspired By", "Prequel", "Sequel", "Companion Piece" (WU42).
 /// One-way: the absence of a reverse row means "don't show on the target story." A link where
 /// <see cref="SourceStory"/> and <see cref="TargetStory"/> are owned by different authors requires
 /// the target author's approval (<see cref="StoryLineageStatus.Pending"/> until then); a

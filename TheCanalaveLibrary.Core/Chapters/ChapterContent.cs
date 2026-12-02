@@ -30,7 +30,7 @@ public partial class ChapterContent
     public Rating? Rating { get; set; }
 
     /// <summary>
-    /// Per-version provenance only (owner ruling D2): when THIS version became publicly readable —
+    /// Per-version provenance only (owner ruling): when THIS version became publicly readable —
     /// null while its chapter has never been published. No discovery or recency surface reads it;
     /// the chapter's publish anchor is <see cref="Chapter.FirstPublishedDate"/>.
     /// </summary>

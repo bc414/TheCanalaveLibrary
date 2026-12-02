@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Client;
 /// <para>
 /// Translates RecommendationEndpoints' status codes back into the service contract's typed
 /// exceptions so components behave identically on either side of the interface — the shared
-/// MA-008 shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
+/// shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400 reconstructs
 /// <see cref="RecommendationValidationException"/> and 429 reconstructs
 /// <see cref="WriteRateLimitExceededException"/> (<see cref="WriteActionKind.ContentCreate"/> on
 /// <c>SubmitAsync</c>, this service's only throttled write) — the shared helper reads the kind off
@@ -106,7 +106,7 @@ public sealed class ClientRecommendationWriteService(HttpClient http)
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of RecommendationEndpoints') —
-    /// the shared MA-008 shape, including the 429 write-throttle reconstruction.</summary>
+    /// the shared shape, including the 429 write-throttle reconstruction.</summary>
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response,
             errs => new RecommendationValidationException([.. errs]));

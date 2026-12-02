@@ -4,8 +4,8 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="SiteDailyStatWorker"/>'s pure day-window boundary logic (Feature 62,
-/// WU-SiteDailyStat) — "previous completed UTC day" selection and the bounded startup gap-fill's
+/// Unit tests for <see cref="SiteDailyStatWorker"/>'s pure day-window boundary logic
+/// (WU-SiteDailyStat) — "previous completed UTC day" selection and the bounded startup gap-fill's
 /// missing-days computation. Tier: Unit (static methods, no host/DB — mirrors
 /// <see cref="DiscoveryMartWorker.DelayUntilNext"/>'s internal-static testing pattern).
 /// </summary>

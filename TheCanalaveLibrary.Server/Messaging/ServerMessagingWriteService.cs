@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Server;
 /// Uses <see cref="ApplicationDbContext"/> for all mutations (tracked, write-primary DbContext).
 /// Message HTML is sanitized once on save (sanitize-once-on-save convention).
 ///
-/// <para><b>New-message email (owner ruling D18, WU-PrivateMessageEmail 2026-10-13).</b> Both sends
+/// <para><b>New-message email (owner ruling, WU-PrivateMessageEmail 2026-10-13).</b> Both sends
 /// enqueue the new message's id on the shared <see cref="OutboundEmailBuffer"/> after their own commit;
 /// <see cref="PrivateMessageEmailComposer"/> decides at drain time who is mailed (one email per unread
 /// run). The message row is the contract and mail is the side channel, so enqueueing never fails a
@@ -183,7 +183,7 @@ public class ServerMessagingWriteService(
     {
         int userId = RequireAuthenticatedUser();
 
-        // One column, set-based (owner ruling D18: Messaging owns this preference). Not a tracked
+        // One column, set-based (owner ruling: Messaging owns this preference). Not a tracked
         // save: the circuit's write context may already track this User (a send's FindAsync), and
         // saving that instance would also write any edit still pending on it.
         int updated = await writeDb.Users
@@ -206,7 +206,7 @@ public class ServerMessagingWriteService(
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Queues a just-committed message for new-message email (owner ruling D18). After the commit, so
+    /// Queues a just-committed message for new-message email (owner ruling). After the commit, so
     /// the id names a durable row. An in-memory append that cannot fail the send; a full buffer is
     /// logged and counted, never silent (layer2-services.md §"Outbound email pipeline").
     /// </summary>

@@ -3,7 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Layer-5 API surface for <see cref="IViewCountWriteService"/> (Feature 45). Buffered-signal
+/// Layer-5 API surface for <see cref="IViewCountWriteService"/>. Buffered-signal
 /// "ping" endpoint (layer5-wasm.md §"Buffered-signal ping endpoints") — the handler calls the same
 /// <see cref="IViewCountWriteService.RecordViewAsync"/> method as everywhere else; its server body
 /// is already an in-process buffer merge (no <c>DbContext</c>), so the endpoint returns
@@ -14,7 +14,7 @@ namespace TheCanalaveLibrary.Server;
 /// consistency with every other write handler, even though the buffer merge itself is not expected
 /// to throw. No <c>RequireRateLimiting(...)</c> — a view ping is loss-tolerant and unbounded by
 /// design (spec: "a view is a view"), not a token-bucket-guarded content write. Ratified anonymous
-/// and unthrottled by owner ruling D20 (security.md's unthrottled-surface enumeration).
+/// and unthrottled by owner ruling (security.md's unthrottled-surface enumeration).
 /// </para>
 /// </summary>
 public static class ViewCountEndpoints

@@ -4,7 +4,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Unit tests for <see cref="CreateStoryLineageDtoValidations"/> (Feature 10, WU42). Shape-only
+/// Unit tests for <see cref="CreateStoryLineageDtoValidations"/> (WU42). Shape-only
 /// checks (positive ids, source != target, type selected) — existence checks (target story/type
 /// actually exist in the DB) are the write service's job, covered at the Integration tier.
 /// Tier: Unit (directly constructed, Core-only types).
