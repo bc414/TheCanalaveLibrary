@@ -8,10 +8,14 @@
       "Bash(dotnet ef*)",
       "Bash(dotnet run*)",
       "Edit(.claude/**)",
+      "mcp__playwright",
+      "mcp__playwright-b",
       "Bash(git push origin claude/worksheet-decisions-build)",
       "PowerShell(git push origin claude/worksheet-decisions-build)"
     ],
     "deny": [
+      "mcp__playwright__browser_run_code_unsafe",
+      "mcp__playwright-b__browser_run_code_unsafe",
       "Bash(git push*master*)",
       "PowerShell(git push*master*)",
       "Bash(git push*--force*)",

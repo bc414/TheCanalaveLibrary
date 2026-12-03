@@ -43,3 +43,6 @@ TheCanalaveLibrary.Server/wwwroot/sprites/themes/**/static/
 TheCanalaveLibrary.Server/wwwroot/sprites/themes/**/animated/
 
 Fimfiction/
+
+# Playwright MCP's default output folder (screenshots, snapshots): run output, never source
+.playwright-mcp/

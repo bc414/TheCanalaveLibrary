@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0019
+next id: DF-0020
 
 ## Entries
 
@@ -111,3 +111,9 @@ next id: DF-0019
 - why: the takedown notice tells the author why so they can fix it, and a freeze needs a guard on every edit ahead of a reversal path; the cost is that the text a moderator acted on survives only in what its report recorded (was roadmap row 29, tracker F26, tracker F24)
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs
 - taken: 2026-12-01
+
+### DF-0019 · unseen · Which Playwright MCP tools agents may call without a permission prompt
+- default: every tool of the two Playwright MCP servers runs without a prompt except `browser_run_code_unsafe`, which is denied outright
+- why: the run's unattended agents cannot answer prompts, and that one tool runs code in the server's own process on this machine, beyond the shell deny rules; the cost is that an agent may take the browser to any site and upload any local file to it unasked
+- code: .claude/settings.json, .mcp.json
+- taken: 2026-12-02
