@@ -75,7 +75,9 @@ public sealed class SecurityHeadersTests(PostgresFixture postgres) : Integration
 
         using HttpResponseMessage response = await client.GetAsync(path);
 
-        (await response.Content.ReadAsStringAsync()).Should().Contain($"nonce=\"{NonceOf(response)}\"");
+        // The page writes the nonce HTML-encoded, a `+` as `&#x2B;`, which the browser decodes back.
+        string nonce = System.Text.Encodings.Web.HtmlEncoder.Default.Encode(NonceOf(response));
+        (await response.Content.ReadAsStringAsync()).Should().Contain($"nonce=\"{nonce}\"");
     }
 
     private static string NonceOf(HttpResponseMessage response) => System.Text.RegularExpressions.Regex
