@@ -23,13 +23,6 @@ file in again.
 
 ## The transition
 
-- The old process docs still on disk bind nothing; no session follows or updates them. The units
-  in `workplan/` drain and delete them: in `.claude/`, `status.md`, `workplan.md`,
-  `workplan-archive.md`, `roadmap.md`, `grid_axes.md`, `folder_clusters.md`,
-  `hidden-deferrals-tracker.md`, `audit-summary.md`, `middle-audit.md`, `middle-addendum.md`,
-  `next_steps.md`, `test-hygiene-manifest.md`, `audit/`, `design/` and `skills/doc-audit/`, with
-  the retired plans `middle_plan.md`, `middle_plan_v2.md` and `forward_plan.md`; at the repo root,
-  `modernization-audit/`.
 - One fresh session per unit, started by Brian, builds the first unit in `workplan/order` by the
   plugin's `Doing a piece of work`, the unit file being its brief. A question only Brian can
   settle, or one whose answer would contradict a ruling of his, is written into the unit's

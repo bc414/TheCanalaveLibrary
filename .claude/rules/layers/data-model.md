@@ -17,7 +17,7 @@ Why the schema's delete posture, constraints and indexes have the shape they hav
 
 ## `IEntityTypeConfiguration<T>` extraction
 
-- The user has now made the organizational decision (see `forward_plan.md`'s former open item, now resolved): config classes are extracted into `IEntityTypeConfiguration<T>` files grouped one-per-folder-cluster, but **colocated in `TheCanalaveLibrary.Server/Data/Configurations/`** — *not* in this folder. See [layer1-data-model.md](../skills/canalave-conventions/layer1-data-model.md) §`Fluent API Organization` for the authoritative rule and rationale (EF config is a cross-cluster delete-graph kept together for migration-time reasoning, unlike service impls which live in cluster folders). (chosen 2026-06-20)
+- The user has now made the organizational decision: config classes are extracted into `IEntityTypeConfiguration<T>` files grouped one-per-folder-cluster, but **colocated in `TheCanalaveLibrary.Server/Data/Configurations/`** — *not* in this folder. See [layer1-data-model.md](../../skills/canalave-conventions/layer1-data-model.md) §`Fluent API Organization` for the authoritative rule and rationale (EF config is a cross-cluster delete-graph kept together for migration-time reasoning, unlike service impls which live in cluster folders). (chosen 2026-06-20)
 
 ## TPT FK posture
 
