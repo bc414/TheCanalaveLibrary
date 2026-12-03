@@ -10,6 +10,8 @@
       "Edit(.claude/**)",
       "mcp__playwright",
       "mcp__playwright-b",
+      "mcp__run-browser-a",
+      "mcp__run-browser-b",
       "Bash(git push origin claude/worksheet-decisions-build)",
       "PowerShell(git push origin claude/worksheet-decisions-build)"
     ],
