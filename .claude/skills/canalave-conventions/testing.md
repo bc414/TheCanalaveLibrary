@@ -5,7 +5,7 @@ Conventions for automated tests across the project. "Tier" below refers to test 
 *Layers* (data model, services, logic, structure, style, WASM, indexes, data marts); a test tier
 can exercise code from several of those layers.
 
-## The three test tiers (organized by kind, not by production project)
+## The test tiers (organized by kind, not by production project)
 
 The fundamental axis is **does the test need a real host or DB** — not which production
 project the type-under-test lives in.
@@ -15,6 +15,7 @@ project the type-under-test lives in.
 | **Unit** | `TheCanalaveLibrary.Tests.Unit` (references Core, Server, **and** Client) | Any type constructed directly — no `WebApplicationFactory`, no Testcontainers, no `DbContext` | Pure logic: `StoryValidations`, `StoryMappers`, `StorySlug.Slugify`; host-free Server services: `ServerHtmlSanitizationService` (no deps), Core's `OptimisticSpriteReadService` (no env dep); **and** `Client{Feature}Service` HTTP impls over a canned `HttpMessageHandler` (`ClientTagServiceTests`) |
 | **Integration** | `TheCanalaveLibrary.Tests.Integration` (references Server) | `WebApplicationFactory<Program>` + Testcontainers Postgres | `Server{Feature}{Read,Write}Service` impls, content-rating query filter, EF projections, unique indexes, `IImageStorageService`, `UserDeletionService`; **L5 `{Feature}Endpoints` via `Factory.CreateClient()`** (routing, binding, exception→status mapping — see `TagEndpointsTests`) |
 | **RazorComponents** | `TheCanalaveLibrary.Tests.RazorComponents` (references SharedUI; add Client reference if a tested component lives there) | bUnit `BunitContext` (v2 API: `Render<T>()`, re-render via `cut.Render(p => …)`, auth via `AddAuthorization()`) — renders Razor components without a real host or DB | **L3 `@code` logic only:** EventCallback invocations with correct arg values, service method calls triggered by interaction, non-trivial computed state. Not L3.5 markup structure or L4 style. |
+| **Smoke** | `TheCanalaveLibrary.Tests.Smoke` (references Server) | The real `Program` on Kestrel under `WebApplicationFactory`, a Testcontainers Postgres the dev seeder fills, Google Chrome through Microsoft.Playwright | Every routable page loading without an error, in both render modes, on a first visit and a cached revisit, signed out and in; never what a page shows. A new route joins `SmokePages`, which `PageTable` enforces. |
 
 **The placement rule is behavioral, not by production project.** If you can `new` the
 type (or small fakes of its deps) and assert without a real host or DB, it is a Unit test
@@ -468,7 +469,7 @@ They also can't see **render modes** or **browser JavaScript**, nor **the HTTP b
 test goes through it: what each blind spot let ship, and where its test belongs, is in
 `.claude/rules/layers/testing.md` §"What the three tiers structurally can't see".
 
-Nor do they see **the WASM runtime**. Every tier runs on the multi-threaded runtime, where a
+Nor do they see **the WASM runtime**. Each of the three runs on the multi-threaded runtime, where a
 blocking wait on a task succeeds; the browser's single-threaded runtime throws on the same wait.
 The guard and the failure behind it: `.claude/rules/layers/api-boundary.md` §"Client Service
 Implementations".
@@ -498,8 +499,8 @@ fix: restore with a fresh timestamp".
 
 `DevDiagnosticsEndpoints.cs` (`MapDevDiagnosticsEndpoints`, see `run-server/SKILL.md` "Dev
 diagnostics endpoints") is for **interactive, one-off exploration** during local verification —
-it's `Development`-only, never runs in CI, and the endpoints themselves assert nothing; a human
-reads the JSON and judges. Once a behavior has an asserted test, the test is the source of truth
+it's `Development`-only, and the endpoints themselves assert nothing; a human reads the JSON and
+judges. The one use a test makes of them is the Smoke tier's sign-in through `/dev/wu12/login-as`. Once a behavior has an asserted test, the test is the source of truth
 for that behavior — a dev endpoint can stay as a debugging convenience, but its output is not
 proof of correctness on its own. Don't remove a standing dev-diagnostics endpoint or its
 fixtures without checking the relevant audit file for a note that they were deliberately kept.

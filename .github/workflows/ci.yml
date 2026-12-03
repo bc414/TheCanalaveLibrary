@@ -74,8 +74,8 @@ jobs:
       # and Integration + the Garage/S3 test spin up their own ephemeral Testcontainers
       # (postgres:18-alpine, dxflrs/garage:v2.3.0) against the Docker daemon ubuntu-latest ships
       # with. Connection strings/credentials are generated per-run inside the fixtures, not read
-      # from CI config. `dotnet test` on the .sln runs all three tiers (Unit, RazorComponents,
-      # Integration).
+      # from CI config. `dotnet test` on the .sln runs every tier (Unit, RazorComponents,
+      # Integration, Smoke); Smoke drives the Google Chrome ubuntu-latest ships with.
       - name: Test (all tiers)
         run: dotnet test TheCanalaveLibrary.sln --no-build -c Release
 

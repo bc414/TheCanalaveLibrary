@@ -6,7 +6,7 @@ description: >
   Covers EF Core (TPT, Npgsql, migrations), Blazor (InteractiveAuto,
   component design, [PersistentState]), CQRS-lite (services, DTOs),
   signal buffering, Aspire, naming, code organization, automated testing
-  (Unit / Integration / RazorComponents-bUnit tiers, Testcontainers-Postgres,
+  (Unit / Integration / RazorComponents-bUnit / Smoke tiers, Testcontainers-Postgres,
   fake IActiveUserContext), logging & telemetry (OpenTelemetry signals,
   structured templates, level semantics, no-silent-catches, CanalaveTelemetry
   custom sources), and full-breadth debugging methodology (repro
@@ -185,7 +185,7 @@ exactly how Bootstrap-template classnames (`top-row`, `nav-pills`, …) get copi
 | [cross-cutting.md](cross-cutting.md) | All | Genuinely cross-cutting infra/misc: private messaging architecture, rich-text sanitization posture, Aspire dev orchestration, read-replica readiness, delete policy, dev-only diagnostic endpoints |
 | [logging.md](logging.md) | All | OpenTelemetry three-signal conventions: structured log templates, level semantics, no-silent-catches, `CanalaveTelemetry` custom sources/meters + naming, dispatch-boundary scopes (`TelemetryCircuitHandler`), per-surface recipes (external call / worker / unhandled exceptions), telemetry testing patterns |
 | [security.md](security.md) | All | Upload sniff + re-encode pipeline (`ImageUploadProcessor`), service-layer write throttling (`IWriteRateLimitService` — the transport-agnostic enforcement point), HTTP edge rate limiting + bodied-429 rule, response headers/CSP + no-inline-handler rule, Identity open-redirect and confirmed-account rules, account-status enforcement, Data Protection keyring rules, the one-click unsubscribe token convention, vuln-scan cadence, deployment-time hardening |
-| [testing.md](testing.md) | All | Test tiers by *kind* (Unit = directly-constructed, no host/DB; Integration = `WebApplicationFactory`/Testcontainers Postgres; RazorComponents = bUnit render tests); Testcontainers-Postgres rule; fake `IActiveUserContext`; what dev-diagnostics endpoints are/aren't for |
+| [testing.md](testing.md) | All | Test tiers by *kind* (Unit = directly-constructed, no host/DB; Integration = `WebApplicationFactory`/Testcontainers Postgres; RazorComponents = bUnit render tests; Smoke = every page loaded in Chrome); Testcontainers-Postgres rule; fake `IActiveUserContext`; what dev-diagnostics endpoints are/aren't for |
 | [debugging.md](debugging.md) | All | Full-breadth debugging methodology: reproduce before fixing, correlating diagnostic surfaces (server log / exception page / browser console+network / psql / dev-diagnostics), re-running the identical repro after a candidate fix (a moved stack trace ≠ fixed), feature-local vs. cross-cutting scope classification, when to reach for browser-based debugging |
 | [horizontal-scaling.md](horizontal-scaling.md) | All | Going from one web node to N≥2: load-balancer session affinity for Blazor Server circuits, why no SignalR backplane is needed, the Valkey signal-buffer body-swap, Data Protection keyring, the outbound email buffer |
 

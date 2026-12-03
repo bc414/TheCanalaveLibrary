@@ -21,6 +21,10 @@ public class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvironment en
 
     public Task InvokeAsync(HttpContext context)
     {
+        // A re-executed request (a status-code page, the exception handler's /Error) passes here again;
+        // a second nonce would reach the page but not the header the first pass's callback writes.
+        if (context.Items.ContainsKey(NonceItemKey)) return next(context);
+
         string nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         context.Items[NonceItemKey] = nonce;
 

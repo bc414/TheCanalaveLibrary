@@ -482,7 +482,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
     // ── Account-level data goes unconditionally (owner ruling) ───────────────────
 
     [Fact]
-    public async Task DeleteUserAsync_DestroysExternalLoginsAndNotificationSettings()
+    public async Task DeleteUserAsync_DestroysExternalLoginsPasskeysAndNotificationSettings()
     {
         int userId = await SeedUserAsync("leaver");
         using (IServiceScope scope = Factory.Services.CreateScope())
@@ -490,6 +490,9 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
             UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             User user = (await users.FindByIdAsync(userId.ToString()))!;
             (await users.AddLoginAsync(user, new UserLoginInfo("Discord", $"discord-{userId}", "Discord")))
+                .Succeeded.Should().BeTrue();
+            (await users.AddOrUpdatePasskeyAsync(user,
+                    new UserPasskeyInfo(BitConverter.GetBytes(userId), [1], DateTimeOffset.UtcNow, 0, null, true, false, false, [2], [3])))
                 .Succeeded.Should().BeTrue();
             ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.UserNotificationSettings.Add(new UserNotificationSetting
@@ -507,6 +510,9 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
             (await db.Database.SqlQuery<int>(
                     $"SELECT COUNT(*)::int AS \"Value\" FROM \"AspNetUserLogins\" WHERE user_id = {userId}")
                 .SingleAsync()).Should().Be(0, "a linked sign-in provider is account-level data");
+            (await db.Database.SqlQuery<int>(
+                    $"SELECT COUNT(*)::int AS \"Value\" FROM \"AspNetUserPasskeys\" WHERE user_id = {userId}")
+                .SingleAsync()).Should().Be(0, "a passkey is account-level data");
             (await db.UserNotificationSettings.AnyAsync(s => s.UserId == userId)).Should().BeFalse();
         }
     }

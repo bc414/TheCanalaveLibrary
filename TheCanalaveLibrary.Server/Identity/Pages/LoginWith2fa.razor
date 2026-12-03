@@ -56,13 +56,21 @@
     {
         Input ??= new();
 
-        // Ensure the user has gone through the username & password screen first
-        user = await SignInManager.GetTwoFactorAuthenticationUserAsync() ??
-               throw new InvalidOperationException("Unable to load two-factor authentication user.");
+        // Ensure the user has gone through the username & password screen first, or send them there
+        User? pending = await SignInManager.GetTwoFactorAuthenticationUserAsync();
+        if (pending is null)
+        {
+            RedirectManager.RedirectTo("Account/Login");
+            return;
+        }
+        user = pending;
     }
 
     private async Task OnValidSubmitAsync()
     {
+        // A submit is dispatched even after the load redirected to the login page.
+        if (user is null) return;
+
         var authenticatorCode = Input.TwoFactorCode!.Replace(" ", string.Empty).Replace("-", string.Empty);
         var result = await SignInManager.TwoFactorAuthenticatorSignInAsync(authenticatorCode, RememberMe, Input.RememberMachine);
         var userId = await UserManager.GetUserIdAsync(user);

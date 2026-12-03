@@ -1,7 +1,9 @@
 using System.Reflection;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -32,6 +34,25 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
         : base(options)
     {
         _activeUser = activeUser;
+    }
+
+    /// <summary>
+    /// The Identity store's schema version: 3 is the first with the passkey table, without which the
+    /// store refuses every passkey read. Program.cs sets it in IdentityOptions, where Identity reads it.
+    /// </summary>
+    public static readonly Version IdentitySchemaVersion = IdentitySchemaVersions.Version3;
+
+    // Identity reads the schema version from the application service provider's IdentityOptions, so a
+    // context built outside the app's DI (the design-time factory, test fixtures) would build the
+    // version-1 model, which neither the migrations nor the app's model match.
+    private static readonly IServiceProvider OutsideDiServices = new ServiceCollection()
+        .Configure<IdentityOptions>(o => o.Stores.SchemaVersion = IdentitySchemaVersion)
+        .BuildServiceProvider();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        if (optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider is null)
+            optionsBuilder.UseApplicationServiceProvider(OutsideDiServices);
     }
 
     #region DbSets

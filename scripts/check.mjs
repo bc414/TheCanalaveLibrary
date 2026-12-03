@@ -1,7 +1,7 @@
 // Every check a commit needs but the plugin's list check, in one command, from the repo root:
 //   node scripts/check.mjs           the full check, unless the code already passed one
 //   node scripts/check.mjs --full    the full check whatever passed before
-// A full check is the build, the three test tiers, the three code gates and the hooks' tests. On code a
+// A full check is the build, the test tiers, the three code gates and the hooks' tests. On code a
 // full check already passed, only the doc-hygiene gate runs. The record of the last pass is
 // .claude/run/check-passed.json, gitignored.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -67,7 +67,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(0);
   }
   run('build', 'dotnet', ['build', 'TheCanalaveLibrary.sln', '-v', 'q'], root);
-  run('tests (the Integration tier needs Docker running)', 'dotnet', ['test', 'TheCanalaveLibrary.sln', '--no-build'], root);
+  run('tests (the Integration and Smoke tiers need Docker running, the Smoke tier Google Chrome)', 'dotnet', ['test', 'TheCanalaveLibrary.sln', '--no-build'], root);
   for (const name of ['check-design-tokens', 'check-a11y', 'check-render-modes']) run(`${name} gate`, 'powershell', gate(name), root);
   run('hooks and check tests', 'node', ['--test', '.claude/hooks/commit-guard.test.mjs', 'scripts/check.test.mjs'], root);
 

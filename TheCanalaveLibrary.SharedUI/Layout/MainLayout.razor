@@ -50,7 +50,9 @@
         </div>
     </header>
 
-    <main id="main-content" class="flex-1">
+    @* data-renderer: Static in the prerender, Server or WebAssembly once the page renders interactively;
+       the smoke tier waits on it for that render and its mode. *@
+    <main id="main-content" class="flex-1" data-renderer="@RendererInfo.Name">
         <div class="px-4 pt-4">
             <CanalaveErrorBoundary Label="chrome" Compact="true">
                 <AccountStatusBanner />

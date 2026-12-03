@@ -141,6 +141,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddIdentityCore<User>(options =>
     {
         options.SignIn.RequireConfirmedAccount = true;
+        options.Stores.SchemaVersion = ApplicationDbContext.IdentitySchemaVersion;
 
         // Matches the UNIQUE index on normalized_email (IdentityConfigurations) — without this,
         // a duplicate-email registration bypassed UserManager validation and surfaced as a raw

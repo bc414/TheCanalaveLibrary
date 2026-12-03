@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// Unit tests for <see cref="ServerHtmlSanitizationService"/> — the XSS allow-list that mirrors
 /// <c>EditorView</c>'s toolbar (WU5/WU6). Verified WU6 by only a throwaway dev-diagnostics endpoint
 /// that was removed; these tests are the standing regression net for the allow-list (see
-/// <c>canalave-conventions/testing.md</c> §"Three test tiers").
+/// <c>canalave-conventions/testing.md</c> §"The test tiers").
 ///
 /// The service has no dependencies (constructed directly — no host, no DB) and is registered
 /// Singleton in production, so <c>new ServerHtmlSanitizationService()</c> is the correct test setup.

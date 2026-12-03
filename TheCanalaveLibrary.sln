@@ -22,6 +22,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TheCanalaveLibrary.SeedTool
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TheCanalaveLibrary.PerfBaseline", "TheCanalaveLibrary.PerfBaseline\TheCanalaveLibrary.PerfBaseline.csproj", "{0E9FDC66-4D19-4694-88DC-963F144E1168}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TheCanalaveLibrary.Tests.Smoke", "TheCanalaveLibrary.Tests.Smoke\TheCanalaveLibrary.Tests.Smoke.csproj", "{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -164,6 +166,18 @@ Global
 		{0E9FDC66-4D19-4694-88DC-963F144E1168}.Release|x64.Build.0 = Release|Any CPU
 		{0E9FDC66-4D19-4694-88DC-963F144E1168}.Release|x86.ActiveCfg = Release|Any CPU
 		{0E9FDC66-4D19-4694-88DC-963F144E1168}.Release|x86.Build.0 = Release|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Debug|x64.Build.0 = Debug|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Debug|x86.Build.0 = Debug|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Release|x64.ActiveCfg = Release|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Release|x64.Build.0 = Release|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Release|x86.ActiveCfg = Release|Any CPU
+		{7EA1C75B-67AB-4D11-824D-2CC03A7F0217}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

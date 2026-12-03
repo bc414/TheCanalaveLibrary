@@ -59,10 +59,26 @@ public sealed class SecurityHeadersTests(PostgresFixture postgres) : Integration
         using HttpResponseMessage first = await client.GetAsync("/");
         using HttpResponseMessage second = await client.GetAsync("/");
 
-        string NonceOf(HttpResponseMessage r) => System.Text.RegularExpressions.Regex
-            .Match(r.Headers.GetValues("Content-Security-Policy-Report-Only").Single(), "'nonce-([^']+)'")
-            .Groups[1].Value;
-
         NonceOf(first).Should().NotBe(NonceOf(second));
     }
+
+    /// <summary>
+    /// A re-executed request (a status-code page) passes the middleware twice. Each pass minted a nonce,
+    /// the header kept the first and the page the second, so the browser refused the page's import map.
+    /// </summary>
+    [Theory]
+    [InlineData("/no-such-page")]
+    [InlineData("/settings")]
+    public async Task AReExecutedPage_CarriesTheHeadersNonce(string path)
+    {
+        using HttpClient client = Factory.CreateClient();
+
+        using HttpResponseMessage response = await client.GetAsync(path);
+
+        (await response.Content.ReadAsStringAsync()).Should().Contain($"nonce=\"{NonceOf(response)}\"");
+    }
+
+    private static string NonceOf(HttpResponseMessage response) => System.Text.RegularExpressions.Regex
+        .Match(response.Headers.GetValues("Content-Security-Policy-Report-Only").Single(), "'nonce-([^']+)'")
+        .Groups[1].Value;
 }

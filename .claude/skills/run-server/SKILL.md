@@ -285,8 +285,8 @@ before/after calling one of these endpoints.
 For checks that curl can't answer — does the page actually render, does a click flow work, does a
 bug reproduce only under a real circuit — drive the running server with the
 `mcp__claude-in-chrome__*` tools instead of (or in addition to) curl. This is a debugging
-*technique*, not a workflow phase or a fourth automated test tier, and it isn't CI'd: `dotnet test`
-(Unit / Integration / RazorComponents, per `canalave-conventions/testing.md`) remains the source of
+*technique*, not a workflow phase or an automated test tier, and it isn't CI'd: `dotnet test`
+(Unit / Integration / RazorComponents / Smoke, per `canalave-conventions/testing.md`) remains the source of
 truth for CI-verified correctness. See `canalave-conventions/debugging.md` for *when* to reach for
 it as part of full-breadth debugging (in short: whenever a hypothesis depends on real rendering,
 real navigation, real auth-cookie behavior, or real DI-scoped services shared across
@@ -294,7 +294,7 @@ concurrently-initializing components — realism the automated tiers deliberatel
 speed and determinism). What it's good for: first discovery of a runtime-only bug, and confirming a
 fix actually resolves it. What it doesn't do: replace or generate automated regression coverage —
 a bug found this way still needs a same-session code fix, and,
-where the bug class is testable within one of the three tiers, a test added there.
+where the bug class is testable within one of the tiers, a test added there.
 
 1. Start the server headless per "Start" above and confirm it's listening.
 2. If the browser tools are deferred, load them in one `ToolSearch` call:

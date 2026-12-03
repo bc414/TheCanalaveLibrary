@@ -25,7 +25,9 @@ else if (ErrorContent is not null)
 }
 else if (Compact)
 {
-    <div role="alert" class="rounded-md border border-(--color-danger)/40 bg-(--color-danger)/10 px-3 py-2 text-sm text-(--color-danger)">
+    @* data-error-boundary: how the smoke tier sees a contained fault, which in server mode reaches
+       only this fallback and the server log. *@
+    <div role="alert" data-error-boundary="@Label" class="rounded-md border border-(--color-danger)/40 bg-(--color-danger)/10 px-3 py-2 text-sm text-(--color-danger)">
         <span>This section hit an error.</span>
         <button type="button" class="ml-2 font-semibold underline hover:no-underline" @onclick="Recover">
             Try again
@@ -34,7 +36,7 @@ else if (Compact)
 }
 else
 {
-    <div role="alert" class="mx-auto my-8 max-w-md rounded-lg border border-(--color-danger)/40 bg-(--color-danger)/10 p-6 text-center">
+    <div role="alert" data-error-boundary="@Label" class="mx-auto my-8 max-w-md rounded-lg border border-(--color-danger)/40 bg-(--color-danger)/10 p-6 text-center">
         <p class="font-semibold text-(--color-danger)">Something went wrong displaying this page.</p>
         <p class="mt-1 text-sm text-(--color-text-muted)">
             Your other work is safe. You can try again, or navigate elsewhere.

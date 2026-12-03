@@ -3,6 +3,7 @@ paths:
   - TheCanalaveLibrary.Tests.Unit/**
   - TheCanalaveLibrary.Tests.Integration/**
   - TheCanalaveLibrary.Tests.RazorComponents/**
+  - TheCanalaveLibrary.Tests.Smoke/**
   - TheCanalaveLibrary.SharedUI/wwwroot/js/**
   - scripts/**
 ---
@@ -10,6 +11,12 @@ paths:
 # Testing
 
 Which test tiers and gates exist and what was refused beside them, what a bUnit test asserts, what a seed must satisfy, how counter tests prove convergence, what the tiers cannot see, and how a fix is mutation-checked.
+
+## The smoke tier
+
+A fourth tier, chosen after the accessibility section below refused one for accessibility; that section's choice of bUnit and the gates over axe-core and Lighthouse stands.
+
+- **The smoke tier loads every routable page in a real browser and checks only that it loads without an error:** in server and WebAssembly mode, on a first visit and on a cached revisit, signed out and signed in, each role-gated page under its role, with no timing assert and no check on what a page shows. (chosen 2026-11-27)
 
 ## Accessibility scope/depth
 
@@ -31,7 +38,7 @@ Which test tiers and gates exist and what was refused beside them, what a bUnit 
 ## What the three tiers structurally can't see
 
 - They also can't see **render modes**. bUnit renders every component with no render mode at all, so it never runs the framework's render-mode inference and cannot distinguish `renders fine statically` from `throws when the framework tries to infer a render mode.` That blind spot let a bug ship: `[PersistentState]` on two `MainLayout` chrome components made every `/Account/*` page return a raw 500 for 18 days while `NotificationBellTests` stayed green throughout. Anything whose correctness depends on *which render mode a page resolved to* belongs in **Integration**, where a real `TestAppFactory` request exercises the actual endpoint — `StaticSsrPageRenderTests` is the standing example (and `scripts/check-render-modes.ps1` catches the same class statically, before anything runs). See `layer5-wasm.md` §`Components that ALSO render on static-SSR pages`. (incident 2026-07-31: `[PersistentState]` on two layout chrome components made every `/Account/*` page a raw 500 while the bUnit tests stayed green)
-- Browser JavaScript is outside every tier too: `sprite-fallback.js` looped on a missing sprite forever while every tier stayed green. (incident 2026-10-13: the sprite fallback script re-requested a missing sprite endlessly, unseen by every test tier)
+- Browser JavaScript is outside the three tiers too: `sprite-fallback.js` looped on a missing sprite forever while every tier stayed green. (incident 2026-10-13: the sprite fallback script re-requested a missing sprite endlessly, unseen by every test tier)
 - Nor do they see **the HTTP binding** unless a test goes through it. Integration pinned `GetListingsAsync`'s null-versus-empty restrict set at the service, while the `/query` endpoint bound an absent array key as an empty one: every unrestricted WASM listing came back empty, with every tier green, until the browser pass (`layer5-wasm.md`, the absent-array gotcha). A read whose parameters mean different things null and empty is tested through the real client service over `Factory.CreateClient()` (`StoryEndpointsTests`' `Query_*`). (incident 2026-10-13: the service tests pinned null and empty apart while the endpoint bound both as empty, so every unrestricted WASM listing came back empty)
 - Once browser debugging isolates such a bug to a mechanism the Integration tier *can* express, pin it there. Precedent: the circuit-concurrency crash reproduced as `resolve two services from one scope, Task.WhenAll their reads` — `ConcurrentReadAccessTests` now guards that shape without a browser (see `layer2-services.md` §`Read-Context Concurrency: Factory Per Method`). The browser finds the bug class; the tier keeps it fixed. (incident 2026-07-01: a circuit-concurrency crash that only a browser had shown was pinned as an Integration test so it stays fixed)
 

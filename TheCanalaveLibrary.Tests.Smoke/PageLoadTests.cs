@@ -1,0 +1,95 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Playwright;
+using TheCanalaveLibrary.Client;
+using TheCanalaveLibrary.SharedUI;
+
+namespace TheCanalaveLibrary.Tests.Smoke;
+
+public sealed class PageTable
+{
+    /// <summary>
+    /// The tables hold exactly the routes the server serves, and an interactive one only where the
+    /// interactive router can find its page: a Server-assembly page rendered interactively is replaced
+    /// by Not Found, with no error to see.
+    /// </summary>
+    [Fact]
+    public void AccountsForEveryRoute()
+    {
+        Assert.Equal(RoutesIn(typeof(Program), typeof(SharedUIAssemblyIdentifier), typeof(WasmClientAssemblyIdentifier)),
+            SmokePages.Routes.Order());
+        Assert.Empty(SmokePages.InteractiveRoutes.Except(RoutesIn(typeof(SharedUIAssemblyIdentifier), typeof(WasmClientAssemblyIdentifier))));
+    }
+
+    private static IEnumerable<string> RoutesIn(params Type[] assemblyMarkers) => assemblyMarkers
+        .SelectMany(marker => marker.Assembly.GetTypes())
+        .SelectMany(type => type.GetCustomAttributes<RouteAttribute>())
+        .Select(route => route.Template)
+        .Order();
+}
+
+// Every interactive page in each render mode, on a first visit and on a cached revisit, one class each.
+
+public sealed class ServerFirstVisit(SmokeBrowser browser) : IClassFixture<SmokeBrowser>
+{
+    [Theory, MemberData(nameof(SmokePages.InteractiveVisits), MemberType = typeof(SmokePages))]
+    public async Task PageLoads(string path, string viewer)
+    {
+        await using IBrowserContext context = await browser.FirstVisitContextAsync(viewer, Mode.Server);
+        await PageLoad.AssertLoadsAsync(context, browser.Host.Url(path), Mode.Server, 200);
+    }
+}
+
+public sealed class WebAssemblyFirstVisit(SmokeBrowser browser) : IClassFixture<SmokeBrowser>
+{
+    [Theory, MemberData(nameof(SmokePages.InteractiveVisits), MemberType = typeof(SmokePages))]
+    public async Task PageLoads(string path, string viewer)
+    {
+        await using IBrowserContext context = await browser.FirstVisitContextAsync(viewer, Mode.WebAssembly);
+        await PageLoad.AssertLoadsAsync(context, browser.Host.Url(path), Mode.WebAssembly, 200);
+    }
+}
+
+public sealed class ServerRevisit(SmokeBrowser browser) : IClassFixture<SmokeBrowser>
+{
+    [Theory, MemberData(nameof(SmokePages.InteractiveVisits), MemberType = typeof(SmokePages))]
+    public async Task PageLoads(string path, string viewer) =>
+        await PageLoad.AssertLoadsAsync(await browser.RevisitContextAsync(viewer, Mode.Server), browser.Host.Url(path), Mode.Server, 200);
+}
+
+public sealed class WebAssemblyRevisit(SmokeBrowser browser) : IClassFixture<SmokeBrowser>
+{
+    [Theory, MemberData(nameof(SmokePages.InteractiveVisits), MemberType = typeof(SmokePages))]
+    public async Task PageLoads(string path, string viewer) =>
+        await PageLoad.AssertLoadsAsync(await browser.RevisitContextAsync(viewer, Mode.WebAssembly), browser.Host.Url(path), Mode.WebAssembly, 200);
+}
+
+// Pages with no render mode: one first visit each.
+public sealed class ServerRenderedPages(SmokeBrowser browser) : IClassFixture<SmokeBrowser>
+{
+    [Theory, MemberData(nameof(SmokePages.StaticVisits), MemberType = typeof(SmokePages))]
+    public async Task PageLoads(string path, string viewer, int status)
+    {
+        await using IBrowserContext context = await browser.FirstVisitContextAsync(viewer, Mode.Static);
+        await PageLoad.AssertLoadsAsync(context, browser.Host.Url(path), Mode.Static, status);
+    }
+
+    public static TheoryData<string> TwoFactorSignIn() => new(SmokePages.TwoFactorSignIn);
+
+    /// <summary>A two-factor sign-in's pages, reached the way a member reaches them: a password sign-in first.</summary>
+    [Theory, MemberData(nameof(TwoFactorSignIn))]
+    public async Task TwoFactorSignInPageLoads(string path)
+    {
+        await using IBrowserContext context = await browser.FirstVisitContextAsync(SmokeHost.Anonymous, Mode.Static);
+        IPage login = await context.NewPageAsync();
+        await login.GotoAsync(browser.Host.Url("/Account/Login"));
+        // The dev seeder's address and password for every account it makes.
+        await login.GetByLabel("Email", new() { Exact = true }).FillAsync($"{SmokePages.TwoFactor.ToLowerInvariant()}@example.com");
+        await login.GetByLabel("Password", new() { Exact = true }).FillAsync("Password123!");
+        await login.GetByRole(AriaRole.Button, new() { Name = "Log in", Exact = true }).ClickAsync();
+        await login.WaitForURLAsync("**/Account/LoginWith2fa**");
+        await login.CloseAsync();
+
+        await PageLoad.AssertLoadsAsync(context, browser.Host.Url(path), Mode.Static, 200);
+    }
+}

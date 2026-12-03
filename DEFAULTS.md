@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0020
+next id: DF-0021
 
 ## Entries
 
@@ -116,4 +116,10 @@ next id: DF-0020
 - default: every tool of the two Playwright MCP servers runs without a prompt except `browser_run_code_unsafe`, which is denied outright
 - why: the run's unattended agents cannot answer prompts, and that one tool runs code in the server's own process on this machine, beyond the shell deny rules; the cost is that an agent may take the browser to any site and upload any local file to it unasked
 - code: .claude/settings.json, .mcp.json
+- taken: 2026-12-02
+
+### DF-0020 · convention · What marks a fault an error boundary contained, so the smoke tier sees it
+- default: every error-boundary fallback the site renders carries a `data-error-boundary` attribute: a new boundary is a `CanalaveErrorBoundary`, and a custom `ErrorContent` carries the attribute itself
+- why: in server mode a contained fault shows only in its fallback and the server log, so the smoke tier finds it by that attribute alone, and nothing fails when a fallback lacks it
+- code: TheCanalaveLibrary.SharedUI/Errors/CanalaveErrorBoundary.razor, TheCanalaveLibrary.Tests.Smoke/PageLoad.cs
 - taken: 2026-12-02

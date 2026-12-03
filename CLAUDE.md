@@ -44,8 +44,8 @@ Beyond a unit's `## Stopped`, the stops are the plugin's own and the deny rules 
 
 Every check passes before a commit:
 
-- `node scripts/check.mjs`: the build, the Unit, RazorComponents and Integration tiers (the
-  Integration tier needs Docker running), the gates `check-design-tokens.ps1`, `check-a11y.ps1`
+- `node scripts/check.mjs`: the build, the Unit, RazorComponents, Integration and Smoke tiers (the
+  Integration and Smoke tiers need Docker running, the Smoke tier Google Chrome installed), the gates `check-design-tokens.ps1`, `check-a11y.ps1`
   and `check-render-modes.ps1`, the tests of the commit guard and of the check itself, and
   `check-doc-hygiene.ps1`; on code a full check already passed, it says so and runs only the
   doc-hygiene gate (what counts as the code: `DEFAULTS.md`), and `--full` runs everything;
