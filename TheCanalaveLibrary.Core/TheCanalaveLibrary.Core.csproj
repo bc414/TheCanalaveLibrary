@@ -17,7 +17,7 @@
            prunes the package there in favour of the ASP.NET Core shared framework's copy, so the
            deployed Server is patched only by the host runtime (>= 10.0.10; security.md
            "Deployment-Time Hardening"). -->
-      <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.12" />
+      <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.13" />
     </ItemGroup>
 
 </Project>
