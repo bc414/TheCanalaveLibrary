@@ -45,4 +45,6 @@ runs it.
 - **A `behaviour` finding** becomes one `TODO-AGENT.md` entry, with the finding's id in `why:`,
   committed alone; so does a change that would want a `DEFAULTS.md` line.
 - **A tier whose test count drops** names in the commit the duplicates it removed.
-- **One commit per finding.**
+- **One commit per finding.** A move, rename or formatting pass the finding mixes with edits,
+  which the plugin's `Commits` puts in a commit of its own, is committed first, its subject starting
+  with the finding's id and then `move only:`, so that commit is never taken for the finding's.

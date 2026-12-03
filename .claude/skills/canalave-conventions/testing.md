@@ -503,7 +503,8 @@ it's `Development`-only, and the endpoints themselves assert nothing; a human re
 judges. The one use a test makes of them is the Smoke tier's sign-in through `/dev/wu12/login-as`. Once a behavior has an asserted test, the test is the source of truth
 for that behavior — a dev endpoint can stay as a debugging convenience, but its output is not
 proof of correctness on its own. Don't remove a standing dev-diagnostics endpoint or its
-fixtures without checking the relevant audit file for a note that they were deliberately kept.
+fixtures without checking recorded intent, as CLAUDE.md's `Surprising is not broken` says, for a
+reason they were deliberately kept.
 
 ## Fixtures duplicated across tiers
 

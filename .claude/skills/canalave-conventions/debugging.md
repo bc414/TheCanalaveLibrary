@@ -53,10 +53,10 @@ progress." Re-run the exact repro that first produced the failure; only a clean 
 
 ## Classify scope before recording
 
-Before writing anything down, decide: is this bug confined to one feature, or does it live in
+Before fixing or queueing it, decide: is this bug confined to one feature, or does it live in
 infrastructure shared across features (DI lifetime, a DbContext, layout-level chrome, a cross-cutting
-service)? A cross-cutting finding belongs in the relevant convention file (`cross-cutting.md`,
-`layer2-services.md`, etc.). A bug that reproduces via two unrelated features sharing one piece of
+service)? A cross-cutting bug is fixed once in the shared infrastructure, or, outside the work at
+hand, queued as one `TODO-AGENT.md` entry against it, never once per feature. A bug that reproduces via two unrelated features sharing one piece of
 infrastructure is cross-cutting by definition, even if it was first noticed through a single
 feature's UI.
 
@@ -73,7 +73,7 @@ tiers — drive the actual running app in a browser instead. Mechanics are in `r
 ## Check recorded intent before fixing a "wrong" behavior
 
 Surprising is not the same as broken. Before treating an observed behavior as a defect, check
-whether it is *recorded intent*: this project writes settled decisions into the audit files'
-settled-decision notes and into service-header contracts, and a behavior that looks wrong from one
+whether it is *recorded intent*: look where CLAUDE.md's `Surprising is not broken` says, and in
+service-header contracts, and a behavior that looks wrong from one
 vantage point may be a deliberate trade-off made from another. A "fix" that contradicts a settled
 decision is a regression wearing a bug fix's clothes.

@@ -162,8 +162,9 @@ without recording it here.
 ### Parent-visibility guards
 
 **The invariant: child content is never more visible, nor more *raisable*, than the parent content
-that hosts it.** A poll is exactly as visible as its blog post; a comment as its chapter; a group's
-member roster as the group. A write that creates or raises state under a hidden parent is refused; a
+that hosts it.** A poll is exactly as visible as its blog post; a comment as its chapter. A group's
+member roster is the exception: an owner ruling in `.claude/rules/features/groups.md` says who sees
+it. A write that creates or raises state under a hidden parent is refused; a
 write that clears or lowers the caller's own existing state under it is always permitted — see
 §"Raises vs clears" below.
 

@@ -12,8 +12,9 @@ built; this file adds how TCL runs the pass.
   pass runs joins it in its place.
 - **A `ruling` entry** is built against its `source:` as well as its `do:`.
 - **Tests** go at the tier `canalave-conventions/testing.md` names.
-- **Nothing waits for Brian.** What only he or an outside party can settle, and no default can
-  answer because it is outward-facing, irreversible, legal or costs money, becomes a `decide`
-  entry in `TODO-OWNER.md`, and the entry gets `blocked:` naming it, in one commit.
+- **Nothing waits for Brian.** An entry needing what no default can answer, because it is
+  outward-facing, irreversible, legal or costs money, gets `blocked:` naming the `TODO-OWNER.md`
+  entry that tracks what it needs, in one commit; when none tracks it, that commit adds one, of the
+  kind it needs (`decide`, `check` or `task`).
 - **A last attempt that fails** sets its changes aside, then writes the entry's `blocked:` line
   and commits it alone.

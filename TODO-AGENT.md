@@ -185,7 +185,7 @@ next id: TA-0078
 - added: 2026-12-01
 
 ### TA-0029 · polish · The antiforgery exemptions give their real reason
-- do: every comment that justifies disabling antiforgery on a cookie-authenticated endpoint as `a stateless API call` names the auth cookie's `SameSite=Lax` (DF-0014) as what stands in for the token
+- do: every comment that justifies disabling antiforgery on a cookie-authenticated endpoint as `a stateless API call` names the auth cookie's `SameSite=Lax` as what stands in for the token
 - why: these calls ride the auth cookie and are not stateless, and a reader taking that reason at face value could disable antiforgery where the cookie would not protect (was worksheet D38)
 - code: TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Server/Profiles/UserSettingsEndpoints.cs
 - added: 2026-12-01

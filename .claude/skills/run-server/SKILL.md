@@ -280,7 +280,18 @@ across feature endpoint files — keeps every diagnostic shortcut in one auditab
 place. Use `psql` (see Prerequisites) to set up fixture rows and assert on the resulting DB state
 before/after calling one of these endpoints.
 
-## Browser-based debugging & verification (Chrome)
+## Browser-based debugging & verification
+
+**Which browser.** A session drives Claude in Chrome, as the steps and notes below describe, or its
+own Playwright MCP servers, `playwright` and `playwright-b`. An agent that drives a browser is a
+`browser-agent`, or in the run a `run-browser-agent`: both types forbid Claude in Chrome and drive
+two Playwright MCP servers of their own (`agent-browser-a`/`-b`, `run-browser-a`/`-b`). Under
+Playwright, load the tools with ToolSearch, where `browser_navigate` stands for `navigate`, `browser_snapshot` for
+`read_page`/`get_page_text`, `browser_click`/`browser_type`/`browser_fill_form` for `computer` and
+`form_input`, `browser_evaluate` for `javascript_tool`, `browser_network_requests` for
+`read_network_requests` and `browser_console_messages` for `read_console_messages`. The notes on tab
+state, coordinates and the tool quirks are the Chrome extension's: under Playwright, check each
+against what you observe before relying on it.
 
 For checks that curl can't answer — does the page actually render, does a click flow work, does a
 bug reproduce only under a real circuit — drive the running server with the

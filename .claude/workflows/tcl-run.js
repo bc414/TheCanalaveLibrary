@@ -94,7 +94,7 @@ const COMMON = `
 - Repo ${R}, on master. You are one agent of The Canalave Library's run (.claude/workflows/tcl-run.js), which works one item at a time; only an item's builder and finisher, or the use pass, write to the repo.
 - Before every commit, CLAUDE.md's checks pass; the plugin's list check is \`node "C:/Users/Brian/Documents/GitHub/brians-claude-code-plugin/scripts/check-lists.mjs"\`.
 - Commits, from a message file in ${STATE}/scratch/<item id>/ as CLAUDE.md says: the subject starts with the item's id; never quote Brian; end with a blank line and \`Co-Authored-By: ${MODEL} <noreply@anthropic.com>\`.
-- The app, by the run-server skill's server-only path on port 5028: stop it before any build or test, since the running app locks the build output.
+- The app, by the run-server skill's server-only path on port 5028: stop it before any build or test, since the running app locks the build output. Wipe and reseed its database (\`scripts/reset-dev-db.ps1\`) whenever your work needs a fresh seed, without asking: Brian backed his workbench up before the run, so the skill's ask-before-wiping does not apply to the run.
 - Browsers: only the preflight, an item's builder, correctness reviewer and finisher, and the use pass drive one, and only \`run-browser-a\` and \`run-browser-b\`; every other agent drives none.
 - Never wait for Brian: what only he could settle takes a default, recorded, or is parked as your mode's skill says. Never touch another repo.
 - Report facts only, never argument for Brian.
@@ -123,7 +123,7 @@ const buildPrompt = (item, mode, attempt) => `You are the builder of ${item.id},
 ${describe(item, mode)}
 ## Do
 1. If ${STATE}/stop exists, return outcome stop-requested at once, doing nothing else.${mode === 'consolidation' ? `
-2. If \`git -C ${R} log --oneline ${next.base}..HEAD --grep "${item.id}"\` shows this finding's commit, return already-done with it.` : ''}
+2. If \`git -C ${R} log --oneline ${next.base}..HEAD --grep "${item.id}"\` shows this finding's commit, return already-done with it; a commit whose subject says \`move only:\` is not that commit, and its finding is still to be built on top of it.` : ''}
 3. Read ${skill(mode)} whole and follow it.
 4. Smoke test first: the app builds and starts (start it, load /, stop it).
 5. Build the item's change, with tests where it adds behaviour, and run every check. Leave it uncommitted: the reviewers read the tree, and the finisher commits.
@@ -152,7 +152,7 @@ ${JSON.stringify(earlier, null, 1)}` : ''}
 ## Do
 1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed; a confirmed finding outside the item becomes a TODO-AGENT.md entry.
 2. Verify: run every check, the smoke tier among them, then start the app, drive the surfaces the change touches with your own browsers, and stop it.
-3. Commit the item in one commit, listing the findings you refuted and why.
+3. Commit the item in one commit, listing the findings you refuted and why. A move, rename or formatting pass it mixes with edits, which CLAUDE.md's Commits puts in a commit of its own, is committed first, its subject starting with the item's id and then \`move only:\`.
 4. Your outcome: committed; or failed, no passing and verified change after real effort: set the changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} finisher, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return.`
 
 const usePrompt = () => `You are the stand-in use pass after phase ${next.phase}, in a fresh context. ${COMMON}
