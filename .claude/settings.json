@@ -16,6 +16,10 @@
     "deny": [
       "mcp__playwright__browser_run_code_unsafe",
       "mcp__playwright-b__browser_run_code_unsafe",
+      "mcp__agent-browser-a__browser_run_code_unsafe",
+      "mcp__agent-browser-b__browser_run_code_unsafe",
+      "mcp__run-browser-a__browser_run_code_unsafe",
+      "mcp__run-browser-b__browser_run_code_unsafe",
       "Bash(git push*master*)",
       "PowerShell(git push*master*)",
       "Bash(git push*--force*)",

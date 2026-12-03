@@ -29,6 +29,11 @@ file in again.
   `## Stopped` and committed, and he rules in that session. No skill holds this procedure (Brian
   chose this, 2026-11-28).
 
+## The run
+
+The run is `.claude/workflows/tcl-run.js`, its state in the gitignored `.claude/run/tcl-run/`;
+`resume the TCL run` means doing what that file's header says under that name.
+
 ## Stop and ask
 
 No stop for a decision Claude can default: take the default and record it as the plugin says.
@@ -46,7 +51,7 @@ Every check passes before a commit:
 
 - `node scripts/check.mjs`: the build, the Unit, RazorComponents, Integration and Smoke tiers (the
   Integration and Smoke tiers need Docker running, the Smoke tier Google Chrome installed), the gates `check-design-tokens.ps1`, `check-a11y.ps1`
-  and `check-render-modes.ps1`, the tests of the commit guard and of the check itself, and
+  and `check-render-modes.ps1`, the tests of the commit guard, of the check itself and of the run's workflow, and
   `check-doc-hygiene.ps1`; on code a full check already passed, it says so and runs only the
   doc-hygiene gate (what counts as the code: `DEFAULTS.md`), and `--full` runs everything;
 - the plugin's list check, whose command is in the session's plugin context.
