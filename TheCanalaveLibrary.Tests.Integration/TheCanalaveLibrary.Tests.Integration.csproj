@@ -21,6 +21,12 @@
          uses SCP). 2026.0.0 lists no breaking changes. Delete this pin once Testcontainers 4.14+
          is taken: 4.14.0 already depends on SSH.NET 2026.0.0 (WU-DependencyCVEs, 2026-10-12). -->
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
+    <!-- TEST-ONLY security pin for a transitive. The Server's DataProtection.EntityFrameworkCore
+         10.0.9 pulls System.Security.Cryptography.Xml 10.0.9 in through DataProtection 10.0.9. The
+         Server prunes it in favour of the ASP.NET Core shared framework's copy; the test projects
+         that reference the Server do not, so this pin lifts it past GHSA-23rf/-8q5v/-cvvh/-g8r8/-mmjf
+         (fixed in 10.0.10). Tests.Unit and Tests.Smoke carry the same pin. -->
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.12" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>

@@ -306,9 +306,9 @@ That is expected, not a regression.
 uses the `System.Security.Cryptography.Xml` package: .NET 10 prunes it, and the assembly comes from
 the ASP.NET Core shared framework (`Microsoft.AspNetCore.App` ships its own
 `System.Security.Cryptography.Xml.dll`). So in production **all five** 2026-07 Crypto.Xml
-advisories close only when the host runs a patched runtime (≥ 10.0.10), not through Core's pin,
-which covers the package copies only. A framework-dependent deploy takes whatever runtime its host
-has, so the host must run a patched .NET servicing release.
+advisories close only when the host runs a patched runtime (≥ 10.0.10), not through the test
+projects' pin, which covers their package copies only. A framework-dependent deploy takes whatever
+runtime its host has, so the host must run a patched .NET servicing release.
 
 ## Deployment-Time Hardening
 
