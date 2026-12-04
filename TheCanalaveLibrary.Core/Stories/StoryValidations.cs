@@ -59,14 +59,4 @@ public static class StoryValidations
 
         return errorReasons;
     }
-
-    public static (bool, List<string>) CanSubmitForApproval(this IEditableStoryProperties story)
-    {
-        // Entry-set membership (InProgress / Completed / OpenBeta) — the same predicate the server's
-        // transition table and moderator approve use (StoryLifecycle; WU-StoryLifecycle, owner ruling).
-        if (StoryLifecycle.IsEntryStatus(story.PostApprovalStatus))
-            return (true, []);
-
-        return (false, [StoryLifecycle.PostApprovalStatusRequiredMessage]);
-    }
 }

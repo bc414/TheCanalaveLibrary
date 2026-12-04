@@ -17,8 +17,7 @@ namespace TheCanalaveLibrary.Core;
 /// </summary>
 public static class StoryLifecycle
 {
-    /// <summary>Shared with <see cref="StoryValidations.CanSubmitForApproval"/> so the submit gate
-    /// reads the same wherever it fires.</summary>
+    /// <summary>The submit gate's refusal when <c>PostApprovalStatus</c> is not an entry status.</summary>
     public const string PostApprovalStatusRequiredMessage =
         "You must select a Status for the story to move to once approved.";
 

@@ -91,26 +91,6 @@ public class StoryValidationsTests
         dto.CanSave().Should().Contain("Your story cannot have more than 2 Primary Genre tags");
     }
 
-    [Theory]
-    [InlineData(StoryStatusEnum.InProgress, true)]
-    [InlineData(StoryStatusEnum.Completed, true)]
-    [InlineData(StoryStatusEnum.OpenBeta, true)]
-    [InlineData(StoryStatusEnum.Draft, false)]
-    [InlineData(StoryStatusEnum.OnHiatus, false)]
-    public void CanSubmitForApproval_RequiresAResolvedPostApprovalStatus(StoryStatusEnum postApprovalStatus, bool expectedCanSubmit)
-    {
-        CreateStoryDTO dto = MakeValidDto();
-        dto.PostApprovalStatus = postApprovalStatus;
-
-        (bool canSubmit, List<string> errors) = dto.CanSubmitForApproval();
-
-        canSubmit.Should().Be(expectedCanSubmit);
-        if (!expectedCanSubmit)
-        {
-            errors.Should().Contain("You must select a Status for the story to move to once approved.");
-        }
-    }
-
     // ── Enum binding (WU-StoryLifecycle, D1 defect (d)) ─────────────────────────────
 
     [Fact]

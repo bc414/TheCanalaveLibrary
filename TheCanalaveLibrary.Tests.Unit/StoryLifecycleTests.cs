@@ -103,7 +103,7 @@ public class StoryLifecycleTests
                 StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, postApproval, trusted);
 
             result.IsAllowed.Should().BeFalse();
-            result.Errors.Should().Equal(StoryLifecycle.PostApprovalStatusRequiredMessage);
+            result.Errors.Should().Equal("You must select a Status for the story to move to once approved.");
         }
     }
 
