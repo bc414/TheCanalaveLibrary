@@ -25,14 +25,18 @@ public class CreateGroupDto
 public static class CreateGroupDtoValidations
 {
     /// <summary>Returns validation errors, or an empty list when valid.</summary>
-    public static List<string> CanSave(this CreateGroupDto dto)
+    public static List<string> CanSave(this CreateGroupDto dto) =>
+        NameAndDescriptionErrors(dto.GroupName, dto.Description);
+
+    /// <summary>The name and description checks both group DTOs' <c>CanSave</c> run.</summary>
+    internal static List<string> NameAndDescriptionErrors(string groupName, string? description)
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(dto.GroupName))
+        if (string.IsNullOrWhiteSpace(groupName))
             errors.Add("Group name must not be empty.");
-        else if (dto.GroupName.Trim().Length > GroupConstants.MaxGroupNameLength)
+        else if (groupName.Trim().Length > GroupConstants.MaxGroupNameLength)
             errors.Add($"Group name must be {GroupConstants.MaxGroupNameLength} characters or fewer.");
-        if (dto.Description is { Length: > GroupConstants.MaxDescriptionLength })
+        if (description is { Length: > GroupConstants.MaxDescriptionLength })
             errors.Add($"Description must be {GroupConstants.MaxDescriptionLength} characters or fewer.");
         return errors;
     }

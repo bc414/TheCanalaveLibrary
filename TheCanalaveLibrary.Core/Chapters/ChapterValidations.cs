@@ -28,47 +28,32 @@ public static class ChapterValidations
     /// </remarks>
     public static List<string> CanSave(this CreateChapterDto dto,
         Rating? storyRating = null,
-        bool isPrimary = false)
-    {
-        var errors = new List<string>();
-
-        if (RichTextContent.IsBlank(dto.ChapterText))
-            errors.Add("Chapter content must not be empty.");
-
-        if (dto.Title is { Length: > 255 })
-            errors.Add("Chapter title must be 255 characters or fewer.");
-
-        if (storyRating.HasValue && dto.Rating.HasValue)
-        {
-            if (dto.Rating.Value < storyRating.Value)
-                errors.Add($"A version can't be rated below the story's rating ({storyRating.Value}).");
-
-            if (isPrimary && dto.Rating.Value != storyRating.Value)
-                errors.Add($"To set this as the default version, its rating must match the story's rating ({storyRating.Value}). Raise the story's rating first, or leave this field as inherit.");
-        }
-
-        return errors;
-    }
+        bool isPrimary = false) =>
+        ChapterErrors(dto.ChapterText, dto.Title, dto.Rating, storyRating, isPrimary);
 
     /// <inheritdoc cref="CanSave(CreateChapterDto, Rating?, bool)"/>
     public static List<string> CanSave(this UpdateChapterContentDto dto,
         Rating? storyRating = null,
-        bool isPrimary = false)
+        bool isPrimary = false) =>
+        ChapterErrors(dto.ChapterText, dto.Title, dto.Rating, storyRating, isPrimary);
+
+    private static List<string> ChapterErrors(string chapterText, string? title, Rating? rating,
+        Rating? storyRating, bool isPrimary)
     {
         var errors = new List<string>();
 
-        if (RichTextContent.IsBlank(dto.ChapterText))
+        if (RichTextContent.IsBlank(chapterText))
             errors.Add("Chapter content must not be empty.");
 
-        if (dto.Title is { Length: > 255 })
+        if (title is { Length: > 255 })
             errors.Add("Chapter title must be 255 characters or fewer.");
 
-        if (storyRating.HasValue && dto.Rating.HasValue)
+        if (storyRating.HasValue && rating.HasValue)
         {
-            if (dto.Rating.Value < storyRating.Value)
+            if (rating.Value < storyRating.Value)
                 errors.Add($"A version can't be rated below the story's rating ({storyRating.Value}).");
 
-            if (isPrimary && dto.Rating.Value != storyRating.Value)
+            if (isPrimary && rating.Value != storyRating.Value)
                 errors.Add($"To set this as the default version, its rating must match the story's rating ({storyRating.Value}). Raise the story's rating first, or leave this field as inherit.");
         }
 

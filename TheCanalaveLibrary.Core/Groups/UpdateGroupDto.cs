@@ -24,15 +24,6 @@ public class UpdateGroupDto
 public static class UpdateGroupDtoValidations
 {
     /// <summary>Returns validation errors, or an empty list when valid.</summary>
-    public static List<string> CanSave(this UpdateGroupDto dto)
-    {
-        var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(dto.GroupName))
-            errors.Add("Group name must not be empty.");
-        else if (dto.GroupName.Trim().Length > GroupConstants.MaxGroupNameLength)
-            errors.Add($"Group name must be {GroupConstants.MaxGroupNameLength} characters or fewer.");
-        if (dto.Description is { Length: > GroupConstants.MaxDescriptionLength })
-            errors.Add($"Description must be {GroupConstants.MaxDescriptionLength} characters or fewer.");
-        return errors;
-    }
+    public static List<string> CanSave(this UpdateGroupDto dto) =>
+        CreateGroupDtoValidations.NameAndDescriptionErrors(dto.GroupName, dto.Description);
 }

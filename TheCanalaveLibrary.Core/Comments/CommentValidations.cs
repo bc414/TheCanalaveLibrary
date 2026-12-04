@@ -12,46 +12,24 @@ public static class CommentValidations
     /// is non-empty. Content is validated *before* sanitization, through
     /// <see cref="RichTextContent.IsBlank"/>: an emptied editor's <c>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</c> is blank too.
     /// </summary>
-    public static List<string> CanSave(this PostChapterCommentDto dto)
-    {
-        var errors = new List<string>();
-        if (RichTextContent.IsBlank(dto.CommentText))
-            errors.Add("Comment text must not be empty.");
-        return errors;
-    }
+    public static List<string> CanSave(this PostChapterCommentDto dto) => CommentTextErrors(dto.CommentText);
 
     /// <inheritdoc cref="CanSave(PostChapterCommentDto)"/>
-    public static List<string> CanSave(this PostBlogPostCommentDto dto)
-    {
-        var errors = new List<string>();
-        if (RichTextContent.IsBlank(dto.CommentText))
-            errors.Add("Comment text must not be empty.");
-        return errors;
-    }
+    public static List<string> CanSave(this PostBlogPostCommentDto dto) => CommentTextErrors(dto.CommentText);
 
     /// <inheritdoc cref="CanSave(PostChapterCommentDto)"/>
-    public static List<string> CanSave(this PostGroupCommentDto dto)
-    {
-        var errors = new List<string>();
-        if (RichTextContent.IsBlank(dto.CommentText))
-            errors.Add("Comment text must not be empty.");
-        return errors;
-    }
+    public static List<string> CanSave(this PostGroupCommentDto dto) => CommentTextErrors(dto.CommentText);
 
     /// <inheritdoc cref="CanSave(PostChapterCommentDto)"/>
-    public static List<string> CanSave(this PostUserProfileCommentDto dto)
-    {
-        var errors = new List<string>();
-        if (RichTextContent.IsBlank(dto.CommentText))
-            errors.Add("Comment text must not be empty.");
-        return errors;
-    }
+    public static List<string> CanSave(this PostUserProfileCommentDto dto) => CommentTextErrors(dto.CommentText);
 
     /// <inheritdoc cref="CanSave(PostChapterCommentDto)"/>
-    public static List<string> CanSave(this UpdateCommentDto dto)
+    public static List<string> CanSave(this UpdateCommentDto dto) => CommentTextErrors(dto.CommentText);
+
+    private static List<string> CommentTextErrors(string commentText)
     {
         var errors = new List<string>();
-        if (RichTextContent.IsBlank(dto.CommentText))
+        if (RichTextContent.IsBlank(commentText))
             errors.Add("Comment text must not be empty.");
         return errors;
     }
