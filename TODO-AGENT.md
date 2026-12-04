@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0079
+next id: TA-0080
 
 ## Entries
 
@@ -494,4 +494,10 @@ next id: TA-0079
 - do: every package `dotnet list package --vulnerable --include-transitive` flags, ImageSharp aside, is taken at a release that clears its advisories, the test projects' System.Security.Cryptography.Xml pin and the Pkcs it brings among them, and security.md's host-runtime floor names the runtime that clears the Crypto.Xml advisories the Server takes from the shared framework
 - why: C1R1-03's review found Crypto.Xml 10.0.12 and Pkcs 10.0.12 flagged by advisories newer than those the pin was taken for, beside the Server's WebAssembly.Server 10.0.9 and Pkcs 10.0.0 and AppHost's Aspire 13.4.6, and nuget.org lists 10.0.15 for the three 10.0 packages
 - code: TheCanalaveLibrary.Tests.Integration/TheCanalaveLibrary.Tests.Integration.csproj, TheCanalaveLibrary.Tests.Unit/TheCanalaveLibrary.Tests.Unit.csproj, TheCanalaveLibrary.Tests.Smoke/TheCanalaveLibrary.Tests.Smoke.csproj, TheCanalaveLibrary.Server/TheCanalaveLibrary.Server.csproj, AppHost/AppHost.csproj, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-03
+
+### TA-0079 · bug · The Integration tier's per-test reset can deadlock with another connection to the test database
+- do: the Integration tier's per-test Respawn reset never runs while another connection reads the test database, whether that is work an earlier test left running or a service of the shared host, so the reset never fails with 40P01
+- why: C1R1-05's full check failed BlobCleanupTests.SoftRemoval_NeverTouchesTheCover in IntegrationTestBase.InitializeAsync, where PostgresFixture.ResetAsync's delete deadlocked with a connection taking AccessShareLock, before the test body ran; the timer workers are already removed from the test host, and a rerun on the same tree passed
+- code: TheCanalaveLibrary.Tests.Integration/PostgresFixture.cs, TheCanalaveLibrary.Tests.Integration/IntegrationTestBase.cs, TheCanalaveLibrary.Tests.Integration/TestAppFactory.cs
 - added: 2026-12-03
