@@ -1,8 +1,8 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Pure domain validation + naming rules for Saved Tag Selections (WU43). No EF dependency — the
-/// service layer passes in pre-fetched values (nickname-exists, current nickname set) so these methods
+/// Pure domain validation for Saved Tag Selections (WU43). No EF dependency — the
+/// service layer passes in pre-fetched values (nickname-exists) so these methods
 /// are unit-testable directly. Mirrors <c>TagValidations</c>'s "pure rules, service supplies context"
 /// shape.
 /// </summary>
@@ -37,29 +37,4 @@ public static class SavedTagSelectionValidations
 
         return errors;
     }
-
-    /// <summary>
-    /// Produces a nickname for a copy-on-write share (<c>CopyPublicSelectionAsync</c>) that doesn't
-    /// collide with the copying user's existing nicknames: "{Nickname} (copy)", then "(copy 2)",
-    /// "(copy 3)", … Pure — the caller supplies the full current-nickname set, built with
-    /// <see cref="StringComparer.OrdinalIgnoreCase"/> to match the DB's unique-index semantics.
-    /// </summary>
-    public static string DisambiguateCopyNickname(string sourceNickname, HashSet<string> existingNicknames)
-    {
-        string candidate = $"{sourceNickname} (copy)";
-        if (!existingNicknames.Contains(candidate))
-            return Truncate(candidate);
-
-        int suffix = 2;
-        while (true)
-        {
-            candidate = $"{sourceNickname} (copy {suffix})";
-            if (!existingNicknames.Contains(candidate))
-                return Truncate(candidate);
-            suffix++;
-        }
-    }
-
-    private static string Truncate(string candidate) =>
-        candidate.Length > MaxNicknameLength ? candidate[..MaxNicknameLength] : candidate;
 }

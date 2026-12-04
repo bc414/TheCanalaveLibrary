@@ -106,12 +106,15 @@ public class SavedTagSelectionValidationsTests
         dto.CanSave(nicknameExists: false).Should().HaveCount(2);
     }
 
-    // ── DisambiguateCopyNickname ─────────────────────────────────────────────────
+    // ── A copy's nickname (CopyNames.Disambiguate) ───────────────────────────────
+
+    private static string CopyNickname(string source, HashSet<string> existing) =>
+        CopyNames.Disambiguate(source, existing, SavedTagSelectionValidations.MaxNicknameLength);
 
     [Fact]
     public void Disambiguate_NoCollision_ReturnsFirstCopySuffix()
     {
-        SavedTagSelectionValidations.DisambiguateCopyNickname("Fluff", [])
+        CopyNickname("Fluff", [])
             .Should().Be("Fluff (copy)");
     }
 
@@ -119,7 +122,7 @@ public class SavedTagSelectionValidationsTests
     public void Disambiguate_FirstCollision_ReturnsSecondCopySuffix()
     {
         HashSet<string> existing = new(StringComparer.OrdinalIgnoreCase) { "Fluff (copy)" };
-        SavedTagSelectionValidations.DisambiguateCopyNickname("Fluff", existing)
+        CopyNickname("Fluff", existing)
             .Should().Be("Fluff (copy 2)");
     }
 
@@ -130,7 +133,7 @@ public class SavedTagSelectionValidationsTests
         {
             "Fluff (copy)", "Fluff (copy 2)", "Fluff (copy 3)"
         };
-        SavedTagSelectionValidations.DisambiguateCopyNickname("Fluff", existing)
+        CopyNickname("Fluff", existing)
             .Should().Be("Fluff (copy 4)");
     }
 
@@ -138,7 +141,7 @@ public class SavedTagSelectionValidationsTests
     public void Disambiguate_IsCaseInsensitive()
     {
         HashSet<string> existing = new(StringComparer.OrdinalIgnoreCase) { "fluff (COPY)" };
-        SavedTagSelectionValidations.DisambiguateCopyNickname("Fluff", existing)
+        CopyNickname("Fluff", existing)
             .Should().Be("Fluff (copy 2)");
     }
 
@@ -146,7 +149,7 @@ public class SavedTagSelectionValidationsTests
     public void Disambiguate_ResultExceedingMaxLength_IsTruncated()
     {
         string longName = new('A', SavedTagSelectionValidations.MaxNicknameLength);
-        string result = SavedTagSelectionValidations.DisambiguateCopyNickname(longName, []);
+        string result = CopyNickname(longName, []);
         result.Length.Should().Be(SavedTagSelectionValidations.MaxNicknameLength);
     }
 }

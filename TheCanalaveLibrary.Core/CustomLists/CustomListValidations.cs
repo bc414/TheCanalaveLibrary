@@ -1,8 +1,8 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Pure domain validation + naming rules for Custom Lists. No EF dependency — the
-/// service layer passes in pre-fetched context (name-exists, current list count, existing-name set)
+/// Pure domain validation for Custom Lists. No EF dependency — the
+/// service layer passes in pre-fetched context (name-exists, current list count)
 /// so these methods are unit-testable directly. Mirrors <c>SavedTagSelectionValidations</c>'s
 /// "pure rules, service supplies context" shape.
 /// </summary>
@@ -41,30 +41,4 @@ public static class CustomListValidations
 
         return errors;
     }
-
-    /// <summary>
-    /// Produces a name for a cloned list (<c>CloneListAsync</c>) that doesn't collide with the
-    /// cloning user's existing list names: "{ListName} (copy)", then "(copy 2)", "(copy 3)", …
-    /// Pure — the caller supplies the full current-name set, built with
-    /// <see cref="StringComparer.OrdinalIgnoreCase"/> to match the case-insensitive duplicate rule.
-    /// Mirrors <c>SavedTagSelectionValidations.DisambiguateCopyNickname</c>.
-    /// </summary>
-    public static string DisambiguateCloneName(string sourceListName, HashSet<string> existingNames)
-    {
-        string candidate = $"{sourceListName} (copy)";
-        if (!existingNames.Contains(candidate))
-            return Truncate(candidate);
-
-        int suffix = 2;
-        while (true)
-        {
-            candidate = $"{sourceListName} (copy {suffix})";
-            if (!existingNames.Contains(candidate))
-                return Truncate(candidate);
-            suffix++;
-        }
-    }
-
-    private static string Truncate(string candidate) =>
-        candidate.Length > MaxListNameLength ? candidate[..MaxListNameLength] : candidate;
 }

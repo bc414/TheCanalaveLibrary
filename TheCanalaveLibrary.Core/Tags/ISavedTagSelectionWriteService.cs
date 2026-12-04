@@ -30,7 +30,7 @@ public interface ISavedTagSelectionWriteService
     /// <summary>
     /// Copy-on-write share: creates a new selection owned by the active user, copying
     /// <paramref name="sourceId"/>'s tag entries, description, and nickname (disambiguated via
-    /// <see cref="SavedTagSelectionValidations.DisambiguateCopyNickname"/> if it collides). The copy's
+    /// <see cref="CopyNames.Disambiguate"/> if it collides). The copy's
     /// <c>IsPublic</c> is always <c>false</c> regardless of the source's — sharing is not transitive.
     /// Throws <see cref="SavedTagSelectionValidationException"/> if the source doesn't exist, isn't
     /// public, and isn't owned by the caller.

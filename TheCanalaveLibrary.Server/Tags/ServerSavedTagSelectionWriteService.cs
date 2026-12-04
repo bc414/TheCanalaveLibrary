@@ -98,7 +98,7 @@ public class ServerSavedTagSelectionWriteService(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         string nickname = existingNicknames.Contains(source.Nickname)
-            ? SavedTagSelectionValidations.DisambiguateCopyNickname(source.Nickname, existingNicknames)
+            ? CopyNames.Disambiguate(source.Nickname, existingNicknames, SavedTagSelectionValidations.MaxNicknameLength)
             : source.Nickname;
 
         SavedTagSelection copy = new()

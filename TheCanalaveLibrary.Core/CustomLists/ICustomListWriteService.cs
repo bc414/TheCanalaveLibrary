@@ -46,7 +46,7 @@ public interface ICustomListWriteService : ICustomListReadService
     /// to the cloner</b> (content-rating/takedown filters — never smuggles hidden content into
     /// their account); starts <c>IsPublic=false</c> regardless of the source's (sharing is not
     /// transitive — same rule as <c>CopyPublicSelectionAsync</c>); name disambiguated via
-    /// <see cref="CustomListValidations.DisambiguateCloneName"/> on collision; entry
+    /// <see cref="CopyNames.Disambiguate"/> on collision; entry
     /// <c>DateAdded</c> stamps are the clone time, not the source's. Self-cloning is allowed.
     /// Throws <see cref="CustomListValidationException"/> when the source doesn't exist or is
     /// neither public nor owned by the caller, or when the cloner is at the list cap. A clone is a

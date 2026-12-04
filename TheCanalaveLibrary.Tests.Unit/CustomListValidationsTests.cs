@@ -75,13 +75,16 @@ public class CustomListValidationsTests
             .Should().HaveCount(3);
     }
 
-    // ── DisambiguateCloneName ─────────────────────────────────────────────────
+    // ── A clone's name (CopyNames.Disambiguate) ───────────────────────────────
+
+    private static string CloneName(string source, HashSet<string> existing) =>
+        CopyNames.Disambiguate(source, existing, CustomListValidations.MaxListNameLength);
 
     [Fact]
     public void DisambiguateCloneName_NoCollision_AppendsCopy()
     {
         HashSet<string> existing = new(StringComparer.OrdinalIgnoreCase) { "Faves" };
-        CustomListValidations.DisambiguateCloneName("Faves", existing).Should().Be("Faves (copy)");
+        CloneName("Faves", existing).Should().Be("Faves (copy)");
     }
 
     [Fact]
@@ -91,14 +94,14 @@ public class CustomListValidationsTests
         {
             "Faves", "Faves (copy)", "Faves (copy 2)"
         };
-        CustomListValidations.DisambiguateCloneName("Faves", existing).Should().Be("Faves (copy 3)");
+        CloneName("Faves", existing).Should().Be("Faves (copy 3)");
     }
 
     [Fact]
     public void DisambiguateCloneName_CollisionCheckIsCaseInsensitive()
     {
         HashSet<string> existing = new(StringComparer.OrdinalIgnoreCase) { "FAVES (COPY)" };
-        CustomListValidations.DisambiguateCloneName("Faves", existing).Should().Be("Faves (copy 2)");
+        CloneName("Faves", existing).Should().Be("Faves (copy 2)");
     }
 
     [Fact]
@@ -106,7 +109,7 @@ public class CustomListValidationsTests
     {
         string longName = new('x', CustomListValidations.MaxListNameLength);
         HashSet<string> existing = new(StringComparer.OrdinalIgnoreCase);
-        CustomListValidations.DisambiguateCloneName(longName, existing)
+        CloneName(longName, existing)
             .Length.Should().BeLessThanOrEqualTo(CustomListValidations.MaxListNameLength);
     }
 }

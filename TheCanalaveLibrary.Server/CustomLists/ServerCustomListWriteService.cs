@@ -166,7 +166,7 @@ public class ServerCustomListWriteService(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         string cloneName = existingNames.Contains(source.ListName)
-            ? CustomListValidations.DisambiguateCloneName(source.ListName, existingNames)
+            ? CopyNames.Disambiguate(source.ListName, existingNames, CustomListValidations.MaxListNameLength)
             : source.ListName;
 
         DateTime now = DateTime.UtcNow; // entry stamps are the clone time, not the source's
