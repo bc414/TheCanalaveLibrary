@@ -29,15 +29,6 @@ public class CreateGroupBlogPostDto
 public static class CreateGroupBlogPostDtoValidations
 {
     /// <summary>Returns validation errors, or an empty list when valid.</summary>
-    public static List<string> CanSave(this CreateGroupBlogPostDto dto)
-    {
-        var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(dto.Title))
-            errors.Add("Title must not be empty.");
-        else if (dto.Title.Length > 256)
-            errors.Add("Title must be 256 characters or fewer.");
-        if (RichTextContent.IsBlank(dto.Content))
-            errors.Add("Content must not be empty.");
-        return errors;
-    }
+    public static List<string> CanSave(this CreateGroupBlogPostDto dto) =>
+        BlogPostValidations.TitleAndContentErrors(dto.Title, dto.Content);
 }
