@@ -39,13 +39,6 @@ public record ReportQueueItemDto(
     int TargetActiveReportCount);
 
 /// <summary>
-/// Used by moderator action endpoints to carry the action type + optional notes.
-/// </summary>
-public record ModeratorActionRequest(
-    ModeratorActionType ActionType,
-    string? Reason);
-
-/// <summary>
 /// One user's moderation record for <c>/mod/users/{UserId}</c> — current account standing plus every
 /// report this user was answerable for when it was filed.
 /// <para><see cref="Reports"/> reads <c>Report.ReportedUserId</c> (owner ruling): reports
@@ -84,19 +77,13 @@ public record StorySubmissionQueueItemDto(
     StoryStatusEnum PostApprovalStatus,
     bool IsImportedWork);
 
-/// <summary>Types of moderator actions that can be applied to a report.</summary>
+/// <summary>The account actions a moderator applies to a user.</summary>
 public enum ModeratorActionType
 {
-    Claim,
-    ResolveNoAction,
-    ResolveActionTaken,
-    SoftRemoveContent,
-    HardDeleteContent,
     WarnUser,
     SuspendUser,
     BanUser,
     /// <summary>Returns a non-Active user to Active (<c>IModerationWriteService.ReinstateUserAsync</c>
-    /// only — the two account-action methods refuse it). Appended last: the enum travels by name in the
-    /// query string, and existing values keep their ordinals.</summary>
+    /// only — the two account-action methods refuse it).</summary>
     ReinstateUser,
 }
