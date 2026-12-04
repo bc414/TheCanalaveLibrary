@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0078
+next id: TA-0079
 
 ## Entries
 
@@ -489,3 +489,9 @@ next id: TA-0078
 - why: the thousands branch is picked before rounding, so those counts round up to a thousand thousands; the extract into one story formatter kept the quirk on purpose, and the chapter list and the profile stats block each keep their own copy of the formatter (was MA-209)
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor
 - added: 2026-12-01
+
+### TA-0078 · bug · The packages the vulnerability scan flags move to releases that clear their advisories
+- do: every package `dotnet list package --vulnerable --include-transitive` flags, ImageSharp aside, is taken at a release that clears its advisories, the test projects' System.Security.Cryptography.Xml pin and the Pkcs it brings among them, and security.md's host-runtime floor names the runtime that clears the Crypto.Xml advisories the Server takes from the shared framework
+- why: C1R1-03's review found Crypto.Xml 10.0.12 and Pkcs 10.0.12 flagged by advisories newer than those the pin was taken for, beside the Server's WebAssembly.Server 10.0.9 and Pkcs 10.0.0 and AppHost's Aspire 13.4.6, and nuget.org lists 10.0.15 for the three 10.0 packages
+- code: TheCanalaveLibrary.Tests.Integration/TheCanalaveLibrary.Tests.Integration.csproj, TheCanalaveLibrary.Tests.Unit/TheCanalaveLibrary.Tests.Unit.csproj, TheCanalaveLibrary.Tests.Smoke/TheCanalaveLibrary.Tests.Smoke.csproj, TheCanalaveLibrary.Server/TheCanalaveLibrary.Server.csproj, AppHost/AppHost.csproj, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-03
