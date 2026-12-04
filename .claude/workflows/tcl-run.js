@@ -17,10 +17,11 @@ export const meta = {
 //   launch's task id, run id and output file; log.md gets one entry per return; a file named `stop` is a stop request.
 // - Setting the tree aside: if `git status --short` shows changes, `git stash push -u -m "tcl-run <what was running>,
 //   <date>"`, and log the stash.
-// - Launch: refuse while `stop` exists; set the tree aside. Then
-//   Workflow({ scriptPath: '.claude/workflows/tcl-run.js', args }) with state.json's args, `date` set to today and
-//   `model` to the session's model as the attribution line names it; record `active`. A first launch's args are
-//   { repo, date, model }, the repo's path written with forward slashes.
+// - Launch: refuse while `stop` exists; set the tree aside. Take state.json's args, `date` set to today and `model` to
+//   the session's model as the attribution line names it; a first launch's args are { repo, date, model }, the repo's
+//   path written with forward slashes. With node, write launch.js into the state folder: this script with its one
+//   `const A = args ?? {}` line made `const A = <those args as JSON>`, since args holding a queue pass 100 KB, too long
+//   to copy into a call by hand. Then Workflow({ scriptPath: <launch.js's absolute path> }); record `active`.
 // - Watchdog: one recurring CronCreate job, every 30 minutes at an off minute, prompt `TCL run watchdog: follow the
 //   watchdog step of .claude/workflows/tcl-run.js`. It fires only while the session is idle, dies with the session,
 //   and ends after 30 days, so it is created again when it says it is on its last run.
