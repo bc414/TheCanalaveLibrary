@@ -214,7 +214,7 @@ public class ServerBlogPostWriteService(
         });
     }
 
-    public async Task<BlogPostLikeResultDto> ToggleLikeAsync(int blogPostId)
+    public async Task<LikeResultDto> ToggleLikeAsync(int blogPostId)
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Liking a blog post requires an authenticated user.");
@@ -271,7 +271,7 @@ public class ServerBlogPostWriteService(
         // clears"): the unlike on a post now hidden from the caller has landed, but its current
         // aggregate is not theirs to learn.
         if (!postVisible)
-            return new BlogPostLikeResultDto(0, false);
+            return new LikeResultDto(0, false);
 
         // Re-read the landed value so the returned count is accurate under concurrency.
         int newCount = await writeDb.BlogPosts
@@ -280,7 +280,7 @@ public class ServerBlogPostWriteService(
             .SingleAsync();
 
         // No notification generated — anti-addictive design (BlogPostLike entity comment).
-        return new BlogPostLikeResultDto(newCount, nowLiked);
+        return new LikeResultDto(newCount, nowLiked);
     }
 
     public async Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto)

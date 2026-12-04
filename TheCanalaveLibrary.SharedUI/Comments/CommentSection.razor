@@ -274,7 +274,7 @@ else
 
         try
         {
-            CommentLikeResultDto result = await Comments.ToggleLikeAsync(id);
+            LikeResultDto result = await Comments.ToggleLikeAsync(id);
             idx = _comments.FindIndex(c => c.CommentId == id);
             if (idx >= 0)
             {

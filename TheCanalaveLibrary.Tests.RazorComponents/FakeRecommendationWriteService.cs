@@ -63,9 +63,9 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public List<int> RemoveCalls { get; } = [];
     public List<int> UnblockCalls { get; } = [];
 
-    private RecommendationLikeResultDto _likeResult = new(0, false);
+    private LikeResultDto _likeResult = new(0, false);
 
-    public void SetLikeResult(RecommendationLikeResultDto result) => _likeResult = result;
+    public void SetLikeResult(LikeResultDto result) => _likeResult = result;
 
     public Task<int> SubmitAsync(RecommendationSubmitDto dto)
     {
@@ -85,7 +85,7 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
         return Task.CompletedTask;
     }
 
-    public Task<RecommendationLikeResultDto> ToggleLikeAsync(int recommendationId)
+    public Task<LikeResultDto> ToggleLikeAsync(int recommendationId)
     {
         ToggleLikeCalls.Add(recommendationId);
         return Task.FromResult(_likeResult);

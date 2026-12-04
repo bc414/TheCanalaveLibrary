@@ -1320,9 +1320,9 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        BlogPostLikeResultDto result = await Resolve<IBlogPostWriteService>(scope).ToggleLikeAsync(postId);
+        LikeResultDto result = await Resolve<IBlogPostWriteService>(scope).ToggleLikeAsync(postId);
 
-        result.Should().Be(new BlogPostLikeResultDto(0, false),
+        result.Should().Be(new LikeResultDto(0, false),
             "the clear lands, but the hidden post's current LikeCount is not the caller's to learn");
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         ApplicationDbContext verifyDb = Resolve<ApplicationDbContext>(verifyScope);
@@ -1339,9 +1339,9 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        BlogPostLikeResultDto result = await Resolve<IBlogPostWriteService>(scope).ToggleLikeAsync(postId);
+        LikeResultDto result = await Resolve<IBlogPostWriteService>(scope).ToggleLikeAsync(postId);
 
-        result.Should().Be(new BlogPostLikeResultDto(2, false),
+        result.Should().Be(new LikeResultDto(2, false),
             "the gate on the response only withholds a HIDDEN parent's count — control case");
     }
 
@@ -1371,9 +1371,9 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        CommentLikeResultDto result = await Resolve<ICommentWriteService>(scope).ToggleLikeAsync(commentId);
+        LikeResultDto result = await Resolve<ICommentWriteService>(scope).ToggleLikeAsync(commentId);
 
-        result.Should().Be(new CommentLikeResultDto(0, false), "a hidden comment's count is not disclosed");
+        result.Should().Be(new LikeResultDto(0, false), "a hidden comment's count is not disclosed");
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         ApplicationDbContext verifyDb = Resolve<ApplicationDbContext>(verifyScope);
         (await verifyDb.CommentLikes.AnyAsync(l => l.CommentId == commentId && l.UserId == _strangerId))
@@ -1410,10 +1410,10 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        RecommendationLikeResultDto result =
+        LikeResultDto result =
             await Resolve<IRecommendationWriteService>(scope).ToggleLikeAsync(recId);
 
-        result.Should().Be(new RecommendationLikeResultDto(0, false),
+        result.Should().Be(new LikeResultDto(0, false),
             "a recommendation under a hidden story discloses no count");
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         ApplicationDbContext verifyDb = Resolve<ApplicationDbContext>(verifyScope);

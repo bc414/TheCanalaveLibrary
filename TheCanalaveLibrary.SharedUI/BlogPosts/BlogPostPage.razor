@@ -362,7 +362,7 @@ else
 
         try
         {
-            BlogPostLikeResultDto result = await BlogPostService.ToggleLikeAsync(BlogPostId);
+            LikeResultDto result = await BlogPostService.ToggleLikeAsync(BlogPostId);
             _likeCount = result.LikeCount;
             _isLiked   = result.IsLiked;
         }

@@ -137,7 +137,7 @@ public class RecommendationSectionTests : BunitContext
     public async Task RecommendationSection_LikeClick_CallsToggleLike()
     {
         _fakeService.SetGetForStoryResult([MakeRec(3)]);
-        _fakeService.SetLikeResult(new RecommendationLikeResultDto(1, true));
+        _fakeService.SetLikeResult(new LikeResultDto(1, true));
 
         IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
             .Add(c => c.StoryId, 1)

@@ -287,8 +287,8 @@ public class BlogPostPageTests : BunitContext
         public Task DeleteBlogPostAsync(int blogPostId) =>
             throw new NotImplementedException();
 
-        public Task<BlogPostLikeResultDto> ToggleLikeAsync(int blogPostId) =>
-            Task.FromResult(new BlogPostLikeResultDto(1, true));
+        public Task<LikeResultDto> ToggleLikeAsync(int blogPostId) =>
+            Task.FromResult(new LikeResultDto(1, true));
 
         public Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto) =>
             throw new NotImplementedException();

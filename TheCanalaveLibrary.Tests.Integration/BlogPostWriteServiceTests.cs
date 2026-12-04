@@ -161,7 +161,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         // Switch to the other user to like the author's post.
         SetActiveUser(_otherUserId);
 
-        BlogPostLikeResultDto result = await CallToggleLikeAsync(id);
+        LikeResultDto result = await CallToggleLikeAsync(id);
 
         result.IsLiked.Should().BeTrue();
         result.LikeCount.Should().Be(1);
@@ -177,7 +177,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(_otherUserId);
 
         await CallToggleLikeAsync(id); // like
-        BlogPostLikeResultDto result = await CallToggleLikeAsync(id); // unlike
+        LikeResultDto result = await CallToggleLikeAsync(id); // unlike
 
         result.IsLiked.Should().BeFalse();
         result.LikeCount.Should().Be(0);
@@ -612,7 +612,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         await svc.DeleteBlogPostAsync(blogPostId);
     }
 
-    private async Task<BlogPostLikeResultDto> CallToggleLikeAsync(int blogPostId)
+    private async Task<LikeResultDto> CallToggleLikeAsync(int blogPostId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IBlogPostWriteService svc = scope.ServiceProvider.GetRequiredService<IBlogPostWriteService>();

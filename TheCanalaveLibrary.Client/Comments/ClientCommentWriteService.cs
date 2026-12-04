@@ -59,11 +59,11 @@ public sealed class ClientCommentWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<CommentLikeResultDto> ToggleLikeAsync(long commentId)
+    public async Task<LikeResultDto> ToggleLikeAsync(long commentId)
     {
         HttpResponseMessage response = await Http.PostAsync($"api/comments/{commentId}/like", content: null);
         await ThrowIfWriteFailedAsync(response);
-        return (await response.Content.ReadFromJsonAsync<CommentLikeResultDto>())!;
+        return (await response.Content.ReadFromJsonAsync<LikeResultDto>())!;
     }
 
     /// <summary>Status-code → contract-exception translation (inverse of CommentEndpoints') — the

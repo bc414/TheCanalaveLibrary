@@ -366,7 +366,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
             CommentText = "<p>Like me.</p>"
         });
 
-        CommentLikeResultDto result = await CallToggleLikeAsync(id);
+        LikeResultDto result = await CallToggleLikeAsync(id);
 
         result.IsLiked.Should().BeTrue();
         result.LikeCount.Should().Be(1);
@@ -387,7 +387,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         });
 
         await CallToggleLikeAsync(id);                   // like → LikeCount = 1
-        CommentLikeResultDto result = await CallToggleLikeAsync(id); // unlike → LikeCount = 0
+        LikeResultDto result = await CallToggleLikeAsync(id); // unlike → LikeCount = 0
 
         result.IsLiked.Should().BeFalse();
         result.LikeCount.Should().Be(0);
@@ -559,7 +559,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await svc.DeleteCommentAsync(commentId);
     }
 
-    private async Task<CommentLikeResultDto> CallToggleLikeAsync(long commentId)
+    private async Task<LikeResultDto> CallToggleLikeAsync(long commentId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ICommentWriteService svc = scope.ServiceProvider.GetRequiredService<ICommentWriteService>();

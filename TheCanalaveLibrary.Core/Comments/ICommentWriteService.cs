@@ -86,7 +86,7 @@ public interface ICommentWriteService : ICommentReadService
 
     /// <summary>
     /// Toggles a like on a comment. Requires an authenticated user. Returns the new
-    /// <see cref="CommentLikeResultDto"/> with the updated denormalized <c>LikeCount</c> and the
+    /// <see cref="LikeResultDto"/> with the updated denormalized <c>LikeCount</c> and the
     /// caller's new like state. No notification generated (§6.11 — anti-addictive design).
     /// A new like requires the comment and the content hosting it to be visible to the caller; an
     /// unlike (the caller already holds a like row) is a clear and always succeeds, even when the
@@ -95,5 +95,5 @@ public interface ICommentWriteService : ICommentReadService
     /// </summary>
     /// <exception cref="KeyNotFoundException">Comment not found, or (liking only) not visible to the caller.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task<CommentLikeResultDto> ToggleLikeAsync(long commentId);
+    Task<LikeResultDto> ToggleLikeAsync(long commentId);
 }

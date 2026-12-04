@@ -385,7 +385,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         using IServiceScope scope = Factory.Services.CreateScope();
         (ServerCommentWriteService svc, ApplicationDbContext writeDb) =
             InterleavingCommandInterceptor.CreateService<ServerCommentWriteService>(scope, ConnectionString, interceptor);
-        CommentLikeResultDto result;
+        LikeResultDto result;
         await using (writeDb)
         {
             result = await svc.ToggleLikeAsync(commentId);
@@ -411,7 +411,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         using IServiceScope scope = Factory.Services.CreateScope();
         (ServerRecommendationWriteService svc, ApplicationDbContext writeDb) =
             InterleavingCommandInterceptor.CreateService<ServerRecommendationWriteService>(scope, ConnectionString, interceptor);
-        RecommendationLikeResultDto result;
+        LikeResultDto result;
         await using (writeDb)
         {
             result = await svc.ToggleLikeAsync(recId);

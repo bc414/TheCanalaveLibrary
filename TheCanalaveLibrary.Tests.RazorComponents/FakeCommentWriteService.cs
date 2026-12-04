@@ -55,9 +55,9 @@ public class FakeCommentWriteService : ICommentWriteService
     public List<long> DeleteCalls { get; } = [];
     public List<long> ToggleLikeCalls { get; } = [];
 
-    private CommentLikeResultDto _likeResult = new(0, false);
+    private LikeResultDto _likeResult = new(0, false);
 
-    public void SetLikeResult(CommentLikeResultDto result) => _likeResult = result;
+    public void SetLikeResult(LikeResultDto result) => _likeResult = result;
 
     public Task<long> PostChapterCommentAsync(PostChapterCommentDto dto)
     {
@@ -95,7 +95,7 @@ public class FakeCommentWriteService : ICommentWriteService
         return Task.CompletedTask;
     }
 
-    public Task<CommentLikeResultDto> ToggleLikeAsync(long commentId)
+    public Task<LikeResultDto> ToggleLikeAsync(long commentId)
     {
         ToggleLikeCalls.Add(commentId);
         return Task.FromResult(_likeResult);

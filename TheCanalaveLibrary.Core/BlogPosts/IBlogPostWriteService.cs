@@ -49,7 +49,7 @@ public interface IBlogPostWriteService : IBlogPostReadService
 
     /// <summary>
     /// Toggles a like on a blog post. Requires an authenticated user. Returns the new
-    /// <see cref="BlogPostLikeResultDto"/> with the updated denormalized <c>LikeCount</c> and the
+    /// <see cref="LikeResultDto"/> with the updated denormalized <c>LikeCount</c> and the
     /// caller's new like state. No notification generated (anti-addictive design — §6 <c>BlogPostLike</c>).
     /// A new like requires the post to be visible to the caller; an unlike (the caller already holds
     /// a like row) is a clear and always succeeds, even on a post that is now hidden (owner ruling).
@@ -58,7 +58,7 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// </summary>
     /// <exception cref="KeyNotFoundException">Liking only: blog post not found or not visible to the caller.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task<BlogPostLikeResultDto> ToggleLikeAsync(int blogPostId);
+    Task<LikeResultDto> ToggleLikeAsync(int blogPostId);
 
     /// <summary>
     /// Creates a new <see cref="GroupBlogPost"/> in the specified group. Requires an authenticated

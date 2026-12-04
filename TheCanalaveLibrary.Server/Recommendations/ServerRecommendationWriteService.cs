@@ -269,7 +269,7 @@ public class ServerRecommendationWriteService(
 
     // ── Like toggle ──────────────────────────────────────────────────────────────
 
-    public async Task<RecommendationLikeResultDto> ToggleLikeAsync(int recommendationId)
+    public async Task<LikeResultDto> ToggleLikeAsync(int recommendationId)
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -325,7 +325,7 @@ public class ServerRecommendationWriteService(
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike under a now-hidden story has landed, but its aggregate is not disclosed.
         if (!storyVisible)
-            return new RecommendationLikeResultDto(0, false);
+            return new LikeResultDto(0, false);
 
         // Re-read the landed value (layer2-services.md §"Counter mutation rule"): "loaded value +
         // delta" was a pre-update read, wrong whenever another like landed in between — the same
@@ -335,7 +335,7 @@ public class ServerRecommendationWriteService(
             .Where(r => r.RecommendationId == recommendationId)
             .Select(r => r.LikeCount)
             .FirstOrDefaultAsync();
-        return new RecommendationLikeResultDto(landed, nowLiked);
+        return new LikeResultDto(landed, nowLiked);
     }
 
     // ── Hidden Gem ───────────────────────────────────────────────────────────────

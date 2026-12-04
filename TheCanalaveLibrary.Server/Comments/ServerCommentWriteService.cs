@@ -546,7 +546,7 @@ public class ServerCommentWriteService(
         }
     }
 
-    public async Task<CommentLikeResultDto> ToggleLikeAsync(long commentId)
+    public async Task<LikeResultDto> ToggleLikeAsync(long commentId)
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Liking a comment requires an authenticated user.");
@@ -599,7 +599,7 @@ public class ServerCommentWriteService(
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike on a now-hidden comment has landed, but its aggregate is not disclosed.
         if (!contextVisible)
-            return new CommentLikeResultDto(0, false);
+            return new LikeResultDto(0, false);
 
         // Re-read the landed value (layer2-services.md §"Counter mutation rule"): "loaded value +
         // delta" was a pre-update read, wrong whenever another like landed in between — the same
@@ -609,6 +609,6 @@ public class ServerCommentWriteService(
             .Where(c => c.CommentId == commentId)
             .Select(c => c.LikeCount)
             .FirstOrDefaultAsync();
-        return new CommentLikeResultDto(landed, nowLiked);
+        return new LikeResultDto(landed, nowLiked);
     }
 }

@@ -162,7 +162,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
         // Like as author user.
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        RecommendationLikeResultDto result = await CallToggleLikeAsync(id);
+        LikeResultDto result = await CallToggleLikeAsync(id);
 
         result.IsLiked.Should().BeTrue();
         result.LikeCount.Should().Be(1);
@@ -178,7 +178,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
         await CallToggleLikeAsync(id); // like
-        RecommendationLikeResultDto result = await CallToggleLikeAsync(id); // unlike
+        LikeResultDto result = await CallToggleLikeAsync(id); // unlike
 
         result.IsLiked.Should().BeFalse();
         result.LikeCount.Should().Be(0);
@@ -903,7 +903,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>().DeleteAsync(id);
     }
 
-    private async Task<RecommendationLikeResultDto> CallToggleLikeAsync(int id)
+    private async Task<LikeResultDto> CallToggleLikeAsync(int id)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>()

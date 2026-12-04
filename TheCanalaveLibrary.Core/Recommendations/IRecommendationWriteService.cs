@@ -93,7 +93,7 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// </summary>
     /// <exception cref="KeyNotFoundException">Recommendation not found, or (liking only) its story is not visible to the caller.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task<RecommendationLikeResultDto> ToggleLikeAsync(int recommendationId);
+    Task<LikeResultDto> ToggleLikeAsync(int recommendationId);
 
     /// <summary>
     /// Sets or clears the Hidden Gem designation on a recommendation. Recommender-only.

@@ -119,7 +119,7 @@ public class CommentSectionTests : BunitContext
         long commentId = 10L;
         _fakeService.SetGetResult(new CommentPageDto(
             [MakeComment(commentId)], 1));
-        _fakeService.SetLikeResult(new CommentLikeResultDto(1, true));
+        _fakeService.SetLikeResult(new LikeResultDto(1, true));
 
         IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
             .Add(c => c.ChapterId, 1)
@@ -138,7 +138,7 @@ public class CommentSectionTests : BunitContext
         long commentId = 10L;
         _fakeService.SetGetResult(new CommentPageDto(
             [MakeComment(commentId, likeCount: 0)], 1));
-        _fakeService.SetLikeResult(new CommentLikeResultDto(LikeCount: 1, IsLiked: true));
+        _fakeService.SetLikeResult(new LikeResultDto(LikeCount: 1, IsLiked: true));
 
         IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
             .Add(c => c.ChapterId, 1)

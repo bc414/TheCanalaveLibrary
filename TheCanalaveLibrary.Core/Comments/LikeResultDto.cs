@@ -6,4 +6,4 @@ namespace TheCanalaveLibrary.Core;
 /// <c>IsLiked</c> is the caller's new like state (true = just liked, false = just unliked).
 /// No <c>DateLiked</c> — anti-addictive design (§6.11).
 /// </summary>
-public record CommentLikeResultDto(int LikeCount, bool IsLiked);
+public record LikeResultDto(int LikeCount, bool IsLiked);

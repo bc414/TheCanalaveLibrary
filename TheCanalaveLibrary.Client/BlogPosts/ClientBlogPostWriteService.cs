@@ -36,11 +36,11 @@ public sealed class ClientBlogPostWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<BlogPostLikeResultDto> ToggleLikeAsync(int blogPostId)
+    public async Task<LikeResultDto> ToggleLikeAsync(int blogPostId)
     {
         HttpResponseMessage response = await Http.PostAsync($"api/blog-posts/{blogPostId}/like", content: null);
         await ThrowIfWriteFailedAsync(response);
-        return (await response.Content.ReadFromJsonAsync<BlogPostLikeResultDto>())!;
+        return (await response.Content.ReadFromJsonAsync<LikeResultDto>())!;
     }
 
     public async Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto)

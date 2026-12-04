@@ -44,12 +44,12 @@ public sealed class ClientRecommendationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<RecommendationLikeResultDto> ToggleLikeAsync(int recommendationId)
+    public async Task<LikeResultDto> ToggleLikeAsync(int recommendationId)
     {
         HttpResponseMessage response =
             await Http.PostAsync($"api/recommendations/{recommendationId}/like", content: null);
         await ThrowIfWriteFailedAsync(response);
-        return (await response.Content.ReadFromJsonAsync<RecommendationLikeResultDto>())!;
+        return (await response.Content.ReadFromJsonAsync<LikeResultDto>())!;
     }
 
     public async Task SetHiddenGemAsync(int recommendationId, bool isHiddenGem)
