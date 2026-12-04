@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0082
+next id: TA-0083
 
 ## Entries
 
@@ -513,3 +513,9 @@ next id: TA-0082
 - why: CopyNames.Disambiguate, the one helper behind both, checks the full `(copy)` or `(copy N)` candidate against the user's names and then cuts it to 256 or 100 characters, so the cut name is never checked; found as C1R1-07, and on 2026-12-03 a second clone of a public 256-character list by the same user hit 23505 on the list-name index and replaced the page with `Something went wrong displaying this page`
 - code: TheCanalaveLibrary.Core/CustomLists/CopyNames.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs
 - added: 2026-12-03
+
+### TA-0082 · bug · Moving from one list's page to another throws in the page title
+- do: navigating from one custom list's page to another's, as a clone does, renders the new list's title without throwing, in both render modes
+- why: OnParametersSetAsync sets Detail to null while the PageTitle content still reads Detail.ListName, so CanalaveErrorBoundary logs a NullReferenceException at that line after every clone; found in C1R1-08's correctness review and seen again by its finisher on 2026-12-04, twice in the server log over the circuit and in the browser console under WASM
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
+- added: 2026-12-04
