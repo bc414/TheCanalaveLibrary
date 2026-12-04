@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0080
+next id: TA-0081
 
 ## Entries
 
@@ -500,4 +500,10 @@ next id: TA-0080
 - do: the Integration tier's per-test Respawn reset never runs while another connection reads the test database, whether that is work an earlier test left running or a service of the shared host, so the reset never fails with 40P01
 - why: C1R1-05's full check failed BlobCleanupTests.SoftRemoval_NeverTouchesTheCover in IntegrationTestBase.InitializeAsync, where PostgresFixture.ResetAsync's delete deadlocked with a connection taking AccessShareLock, before the test body ran; the timer workers are already removed from the test host, and a rerun on the same tree passed
 - code: TheCanalaveLibrary.Tests.Integration/PostgresFixture.cs, TheCanalaveLibrary.Tests.Integration/IntegrationTestBase.cs, TheCanalaveLibrary.Tests.Integration/TestAppFactory.cs
+- added: 2026-12-03
+
+### TA-0080 · bug · A signed-out visitor is offered Like on comments, and clicking it fails
+- do: a comment's Like is offered to a signed-in viewer only, as a blog post's and a recommendation's already are; a signed-out viewer sees the count without a button
+- why: CommentSection wires the like callback for every viewer, so a signed-out click reaches ToggleLikeAsync's signed-in check and, on the circuit, shows `Something went wrong on our end` and logs an Error; found in C1R1-06's correctness review and reproduced by its finisher on /story/1/1
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
 - added: 2026-12-03
