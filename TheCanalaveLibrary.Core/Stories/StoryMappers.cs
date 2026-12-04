@@ -5,67 +5,6 @@ namespace TheCanalaveLibrary.Core;
 /// </summary>
 public static class StoryMappers
 {
-    public static StoryTagDTO ToStoryTagDTO(this IStoryTag storyTag)
-    {
-        return new StoryTagDTO
-        {
-            TagId = storyTag.TagId,
-            Priority = storyTag.Priority,
-            TagTypeEnum = storyTag.TagTypeEnum,
-            CustomName = storyTag.CustomName,
-            Nuance = storyTag.Nuance
-        };
-    }
-
-    public static StoryTag ToStoryTag(this IStoryTag tempStoryTag)
-    {
-        return new StoryTag
-        {
-            TagId = tempStoryTag.TagId,
-            Priority = tempStoryTag.Priority,
-            CustomName = tempStoryTag.CustomName,
-            Nuance = tempStoryTag.Nuance,
-        };
-    }
-
-    /// <summary>
-    /// Maps any object implementing IStoryProperties to a StoryEditDTO.
-    /// </summary>
-    public static StoryUpdateDTO ToStoryUpdateDTO(this IEditableStoryProperties story, int storyId)
-    {
-        return new StoryUpdateDTO
-        {
-            StoryId = storyId,
-            Title = story.Title,
-            ShortDescription = story.ShortDescription,
-            Rating = story.Rating,
-            LongDescription = story.LongDescription,
-            PostApprovalStatus = story.PostApprovalStatus,
-            StoryTags = new List<IStoryTag>(story.StoryTags),
-            StoryCharacters = new List<StoryCharacterDto>(story.StoryCharacters),
-            StoryCharacterPairings = new List<StoryCharacterPairingDto>(story.StoryCharacterPairings)
-        };
-    }
-
-    /// <summary>
-    /// Maps any object implementing IStoryProperties to a CreateStoryDTO.
-    /// AuthorId is omitted — the server service stamps it from IActiveUserContext.UserId.
-    /// </summary>
-    public static CreateStoryDTO ToCreateStoryDTO(this IEditableStoryProperties story)
-    {
-        return new CreateStoryDTO
-        {
-            Title = story.Title,
-            ShortDescription = story.ShortDescription,
-            Rating = story.Rating,
-            LongDescription = story.LongDescription,
-            PostApprovalStatus = story.PostApprovalStatus,
-            StoryTags = new List<IStoryTag>(story.StoryTags),
-            StoryCharacters = new List<StoryCharacterDto>(story.StoryCharacters),
-            StoryCharacterPairings = new List<StoryCharacterPairingDto>(story.StoryCharacterPairings)
-        };
-    }
-
     public static Story ToStory(this IEditableStoryProperties tempStory)
     {
         // Settled WU12 fix: a bare `new Story()` leaves StoryListing/StoryDetail null! — the very next
@@ -99,10 +38,13 @@ public static class StoryMappers
         actualStory.StoryTags.Clear();
         foreach (IStoryTag tempTag in tempStory.StoryTags)
         {
-            StoryTag st = tempTag.ToStoryTag();
-            if (tempTag.TagTypeEnum == TagTypeEnum.ContentWarning)
-                st.Priority = TagPriority.Primary;
-            actualStory.StoryTags.Add(st);
+            actualStory.StoryTags.Add(new StoryTag
+            {
+                TagId      = tempTag.TagId,
+                Priority   = tempTag.TagTypeEnum == TagTypeEnum.ContentWarning ? TagPriority.Primary : tempTag.Priority,
+                CustomName = tempTag.CustomName,
+                Nuance     = tempTag.Nuance
+            });
         }
 
         // ── StoryCharacters ────────────────────────────────────────────────────────
