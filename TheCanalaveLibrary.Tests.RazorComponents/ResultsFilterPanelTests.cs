@@ -334,17 +334,12 @@ public class ResultsFilterPanelTests : BunitContext
 /// </summary>
 internal sealed class FakeTagReadService : ITagReadService
 {
-    public Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) => Empty();
-    public Task<List<TagDropDownDTO>> GetAllCharacterTagsAsync() => Empty();
-    public Task<List<TagDropDownDTO>> GetAllSettingTagsAsync() => Empty();
-    public Task<List<TagDropDownDTO>> GetAllGenreTagsAsync() => Empty();
-    public Task<List<TagDropDownDTO>> GetAllContentWarningTagsAsync() => Empty();
+    public Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) =>
+        Task.FromResult(new List<TagDropDownDTO>());
     public Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term) =>
         Task.FromResult(new List<TagChipDto>());
     public Task<List<TagChipDto>> GetTagChipsByIdsAsync(IReadOnlyList<int> tagIds) =>
         Task.FromResult(new List<TagChipDto>());
     public Task<List<TagDirectoryGroupDto>> GetTagDirectoryAsync() =>
         Task.FromResult(new List<TagDirectoryGroupDto>());
-
-    private static Task<List<TagDropDownDTO>> Empty() => Task.FromResult(new List<TagDropDownDTO>());
 }

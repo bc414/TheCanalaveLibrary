@@ -25,8 +25,6 @@ public static class TagEndpoints
         group.MapGet("/directory", async (ITagReadService tags) =>
             Results.Ok(await tags.GetTagDirectoryAsync()));
 
-        // Covers GetTagsByTypeAsync and its four GetAll{Type}TagsAsync convenience wrappers —
-        // the wrappers are client-side sugar over the same query (same shape as the server impl).
         group.MapGet("/", async (ITagReadService tags, TagTypeEnum type) =>
             Results.Ok(await tags.GetTagsByTypeAsync(type)));
 

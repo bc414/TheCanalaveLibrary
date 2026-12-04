@@ -233,9 +233,9 @@ contractual no-op.
   same-origin `HttpClient` registration.
 - **Cookie auth is free:** WASM's fetch-backed `HttpClient` sends the Identity cookie on
   same-origin requests automatically. No token plumbing, no auth headers.
-- **Server-side convenience wrappers** (e.g. `GetAllGenreTagsAsync` delegating to
-  `GetTagsByTypeAsync`) are mirrored as client-side delegation to the same endpoint — don't
-  mint an endpoint per wrapper.
+- **Server-side convenience wrappers** (an interface method that only calls another with a
+  fixed argument) are mirrored as client-side delegation to the same endpoint — don't mint an
+  endpoint per wrapper.
 - **Client impls may carry extra responsibilities** beyond the server impl: local caching /
   session-lifetime memoization, optimistic UI updates, connection-status checks. Add
   per-feature only as justified.

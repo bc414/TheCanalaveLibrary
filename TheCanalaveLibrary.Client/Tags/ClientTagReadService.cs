@@ -6,8 +6,7 @@ namespace TheCanalaveLibrary.Client;
 /// <summary>
 /// WASM-side <see cref="ITagReadService"/>: HttpClient wrapper over TagEndpoints
 /// (Server/Tags/TagEndpoints.cs). Same DTOs, same method contracts — only the transport differs
-/// (the Layer-5 body-swap). The four GetAll{Type}TagsAsync convenience wrappers delegate to
-/// GetTagsByTypeAsync locally, mirroring the server impl's own delegation.
+/// (the Layer-5 body-swap).
 /// </summary>
 public class ClientTagReadService(HttpClient http) : ITagReadService
 {
@@ -36,16 +35,4 @@ public class ClientTagReadService(HttpClient http) : ITagReadService
         string query = string.Join('&', tagIds.Select(id => $"ids={id}"));
         return await Http.GetFromJsonAsync<List<TagChipDto>>($"api/tags/chips/by-ids?{query}") ?? [];
     }
-
-    public Task<List<TagDropDownDTO>> GetAllCharacterTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.Character);
-
-    public Task<List<TagDropDownDTO>> GetAllSettingTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.Setting);
-
-    public Task<List<TagDropDownDTO>> GetAllGenreTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.Genre);
-
-    public Task<List<TagDropDownDTO>> GetAllContentWarningTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.ContentWarning);
 }

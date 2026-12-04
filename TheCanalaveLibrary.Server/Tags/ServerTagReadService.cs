@@ -144,16 +144,4 @@ public class ServerTagReadService(
             .Select(t => new TagDropDownDTO { TagId = t.TagId, TagName = t.TagName })
             .ToListAsync();
     }
-
-    public Task<List<TagDropDownDTO>> GetAllCharacterTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.Character);
-
-    public Task<List<TagDropDownDTO>> GetAllSettingTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.Setting);
-
-    public Task<List<TagDropDownDTO>> GetAllGenreTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.Genre);
-
-    public Task<List<TagDropDownDTO>> GetAllContentWarningTagsAsync() =>
-        GetTagsByTypeAsync(TagTypeEnum.ContentWarning);
 }

@@ -13,7 +13,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   against real Postgres, alphabetical ordering, MaxSearchResults cap (10), SpriteUrl resolution via
 ///   FakeActiveUserContext theme/animation flags, empty/whitespace short-circuit.</item>
 ///   <item><see cref="ITagReadService.GetTagsByTypeAsync"/> — type filter + alphabetical order,
-///   exercised via GetAllGenreTagsAsync as a convenience-wrapper spot-check.</item>
+///   exercised with <see cref="TagTypeEnum.Genre"/>.</item>
 /// </list>
 /// Uses Guid-suffixed fixture names and asserts only relative order/presence — never absolute position
 /// or total count — per the shared-accumulating-state rule in <c>canalave-conventions/testing.md</c>.
@@ -159,15 +159,15 @@ public class TagReadServiceTests(PostgresFixture postgres) : IntegrationTestBase
         result.Should().HaveCountLessThanOrEqualTo(10, "MaxSearchResults caps the result at 10 rows");
     }
 
-    // ── GetTagsByTypeAsync / convenience wrappers ────────────────────────────────
+    // ── GetTagsByTypeAsync ───────────────────────────────────────────────────────
 
     [Fact]
-    public async Task GetAllGenreTagsAsync_ReturnsGenreTagsOrderedByName()
+    public async Task GetTagsByTypeAsync_Genre_ReturnsGenreTagsOrderedByName()
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ITagReadService tagReadService = scope.ServiceProvider.GetRequiredService<ITagReadService>();
 
-        List<TagDropDownDTO> result = await tagReadService.GetAllGenreTagsAsync();
+        List<TagDropDownDTO> result = await tagReadService.GetTagsByTypeAsync(TagTypeEnum.Genre);
 
         // All three fixture Genre tags must appear (relative assertion — other tags may also be present).
         List<int> ids = result.Select(t => t.TagId).ToList();
@@ -182,15 +182,15 @@ public class TagReadServiceTests(PostgresFixture postgres) : IntegrationTestBase
     }
 
     [Fact]
-    public async Task GetAllGenreTagsAsync_DoesNotIncludeCharacterTags()
+    public async Task GetTagsByTypeAsync_Genre_DoesNotIncludeCharacterTags()
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ITagReadService tagReadService = scope.ServiceProvider.GetRequiredService<ITagReadService>();
 
-        List<TagDropDownDTO> result = await tagReadService.GetAllGenreTagsAsync();
+        List<TagDropDownDTO> result = await tagReadService.GetTagsByTypeAsync(TagTypeEnum.Genre);
 
         result.Select(t => t.TagId).Should().NotContain(_characterTagId,
-            "GetAllGenreTagsAsync must filter to Genre tags only");
+            "GetTagsByTypeAsync(Genre) must filter to Genre tags only");
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────

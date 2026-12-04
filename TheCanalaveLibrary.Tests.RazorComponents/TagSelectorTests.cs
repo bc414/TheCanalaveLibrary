@@ -126,17 +126,6 @@ public class TagSelectorTests : BunitContext
         public Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) =>
             Task.FromResult(new List<TagDropDownDTO>());
 
-        public Task<List<TagDropDownDTO>> GetAllCharacterTagsAsync() =>
-            Task.FromResult(new List<TagDropDownDTO>());
-
-        public Task<List<TagDropDownDTO>> GetAllSettingTagsAsync() =>
-            Task.FromResult(new List<TagDropDownDTO>());
-
-        public Task<List<TagDropDownDTO>> GetAllGenreTagsAsync() =>
-            Task.FromResult(new List<TagDropDownDTO>());
-
-        public Task<List<TagDropDownDTO>> GetAllContentWarningTagsAsync() =>
-            Task.FromResult(new List<TagDropDownDTO>());
         public Task<List<TagChipDto>> GetTagChipsByIdsAsync(IReadOnlyList<int> tagIds) =>
             Task.FromResult(new List<TagChipDto>());
         public Task<List<TagDirectoryGroupDto>> GetTagDirectoryAsync() =>
