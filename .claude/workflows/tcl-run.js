@@ -151,8 +151,8 @@ ${JSON.stringify(findings, null, 1)}${earlier.length ? `
 ## Findings from an earlier attempt or launch on this item, which the change may since have fixed
 ${JSON.stringify(earlier, null, 1)}` : ''}
 ## Do
-1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed; a confirmed finding outside the item becomes a TODO-AGENT.md entry.
-2. Verify: run every check, the smoke tier among them, then start the app, drive the surfaces the change touches with your own browsers, and stop it.
+1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed; a confirmed finding outside the item becomes a TODO-AGENT.md entry, committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own.
+2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, which runs every tier on code no full check has passed and on the builder's passed code says so, then start the app, drive the surfaces the change touches with your own browsers, and stop it.
 3. Commit the item in one commit, listing the findings you refuted and why. A move, rename or formatting pass it mixes with edits, which CLAUDE.md's Commits puts in a commit of its own, is committed first, its subject starting with the item's id and then \`move only:\`.
 4. Your outcome: committed; or failed, no passing and verified change after real effort: set the changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} finisher, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return.`
 
@@ -233,7 +233,7 @@ async function consolidate(head) {
     if (!next.queue) {
       phase('Audit')
       if (next.round === 1) next.base = head
-      const audits = await parallel(SLICES.map(s => () => call(`audit:${P}R${next.round}:${s}`, auditPrompt(s, P), { phase: 'Audit', schema: AUDIT })))
+      const audits = await parallel(SLICES.map(s => () => call(`audit:${P}R${next.round}:${s}`, auditPrompt(s, P), { phase: 'Audit', schema: AUDIT, effort: 'xhigh' })))
       SLICES.forEach((s, i) => steps.push(`audit ${P}R${next.round} ${s}: ${audits[i] ? `${audits[i].findings.length} findings${audits[i].leftOut ? ', some left out' : ''}` : 'no result'}`))
       if (audits.some(a => !a)) return end('halted', 'dead agent: an audit')
       if (next.round === 1) next.leftOut = SLICES.filter((s, i) => audits[i].leftOut)
