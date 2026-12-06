@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using Microsoft.Extensions.Logging;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;

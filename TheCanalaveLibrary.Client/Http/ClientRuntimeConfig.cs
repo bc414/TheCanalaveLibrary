@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using Microsoft.Extensions.Logging;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Client;
