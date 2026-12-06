@@ -151,16 +151,9 @@ public class ServerUserProfileReadService(
             .FirstOrDefaultAsync();
         if (row is null) return null;
 
-        // Same visibility gate as GetProfileHeaderAsync (hardening, 2026-07-17): the bio is
-        // profile content, and the /bio endpoint is directly reachable over HTTP — a Private
-        // profile's bio must not leak when the header itself is hidden. The owner always passes.
-        if (activeUser.UserId != userId)
-        {
-            if (row.ProfileVisibility == ProfileVisibility.Private)
-                return null;
-            if (row.ProfileVisibility == ProfileVisibility.UsersOnly && activeUser.UserId is null)
-                return null;
-        }
+        // The bio is profile content, and the /bio endpoint is directly reachable over HTTP — a
+        // Private profile's bio must not leak when the header itself is hidden.
+        if (!ProfileVisibilityGuard.IsVisible(row.ProfileVisibility, activeUser, userId)) return null;
 
         return row.Text;
     }
