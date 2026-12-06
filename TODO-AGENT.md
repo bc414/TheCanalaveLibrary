@@ -312,8 +312,8 @@ next id: TA-0086
 - added: 2026-12-01
 
 ### TA-0050 · bug · A malformed request or an unknown lookup id answers 400, never 500
-- do: an API request whose body cannot be read answers 400 in every environment, and a request naming a lookup id that does not exist (a report's reason id, and every other lookup id a request body carries) is refused with a validation error naming the field, never a 500
-- why: the API exception handler answers any unhandled exception 500, so a body the binder cannot read (thrown on the Development host) and a report with reason id 0 (a foreign-key failure on insert) both answer 500 and write an Error line an alert would watch (was tracker E8)
+- do: an API request whose body cannot be read, or whose required query parameter is missing or cannot be bound, answers 400 in every environment, and a request naming a lookup id that does not exist (a report's reason id, and every other lookup id a request body carries) is refused with a validation error naming the field, never a 500
+- why: the API exception handler answers any unhandled exception 500, so a body the binder cannot read (thrown on the Development host) and a report with reason id 0 (a foreign-key failure on insert) both answer 500 and write an Error line an alert would watch; C1R1-29's finisher saw the same on 2026-12-06 for a paged GET without its page parameter, /api/blog-posts/by-author/4?pageSize=2 (was tracker E8)
 - code: TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
 - added: 2026-12-01
 
