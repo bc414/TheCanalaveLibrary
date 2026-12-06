@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0087
+next id: TA-0088
 
 ## Entries
 
@@ -542,4 +542,10 @@ next id: TA-0087
 - do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
 - why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception
 - code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
+- added: 2026-12-06
+
+### TA-0087 · bug · An import parse the ImportParse limiter refuses leaves the import panel on Reading…
+- do: an import parse that fails with anything but an import refusal or an oversized file, the ImportParse limiter's 429 on WASM included, ends the panel's `Reading…` state and shows a message in the panel, in all three parse modes (one file per chapter, one document, an EPUB), as the re-split and the commit already do
+- why: the three parse handlers catch only ImportException and IOException, and the WASM client throws the edge limiter's plain-text 429 as an HttpRequestException, which escapes the handler before the panel re-renders; found in C1R1-35's correctness review and seen by its finisher on 2026-12-06, when TestUser's WASM document import on /story/8/edit got 429 from /api/content-import/document while twelve uploads held ImportParse, and the panel stayed on `Reading…` with no message
+- code: TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
 - added: 2026-12-06
