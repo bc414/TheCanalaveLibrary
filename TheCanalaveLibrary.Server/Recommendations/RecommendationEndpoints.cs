@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -147,7 +148,7 @@ public static class RecommendationEndpoints
         group.MapPost("/{recommendationId:int}/request-revision", (
                 IRecommendationWriteService recs,
                 int recommendationId,
-                [Microsoft.AspNetCore.Mvc.FromBody] string note) =>
+                [FromBody] string note) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     await recs.RequestRevisionAsync(recommendationId, note);
