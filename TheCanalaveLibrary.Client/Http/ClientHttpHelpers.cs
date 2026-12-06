@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using TheCanalaveLibrary.Core;
 
@@ -164,6 +165,14 @@ internal static class ClientHttpHelpers
         using HttpResponseMessage response = await http.GetAsync(url);
         response.EnsureSuccessStatusCode();
         return await ReadNullableFromJsonAsync<T>(response.Content);
+    }
+
+    /// <summary>GET of a paged endpoint: unwraps the <see cref="PagedResult{T}"/> envelope into the
+    /// tuple the read-service interfaces return.</summary>
+    public static async Task<(T[] Items, int TotalCount)> GetPagedFromJsonAsync<T>(this HttpClient http, string url)
+    {
+        PagedResult<T> result = (await http.GetFromJsonAsync<PagedResult<T>>(url))!;
+        return (result.Items, result.TotalCount);
     }
 
     /// <summary>Empty-body-tolerant twin of <c>ReadFromJsonAsync</c> — see

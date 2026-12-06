@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Client;
@@ -6,8 +5,8 @@ namespace TheCanalaveLibrary.Client;
 /// <summary>
 /// WASM-side <see cref="IBlogPostReadService"/>: HttpClient wrapper over
 /// Server/BlogPosts/BlogPostEndpoints.cs. Same DTOs, same method contracts — only the transport
-/// differs (the Layer-5 body-swap). <see cref="GetByAuthorAsync"/>/<see cref="GetByGroupAsync"/>
-/// translate through <see cref="PagedResult{T}"/> at the HTTP boundary only (layer5-wasm.md
+/// differs (the Layer-5 body-swap). <see cref="GetByAuthorAsync"/>/<see cref="GetByGroupAsync"/>/
+/// <see cref="GetSiteAnnouncementsAsync"/> translate through <see cref="PagedResult{T}"/> at the HTTP boundary only (layer5-wasm.md
 /// §"Paged results") — the tuple shape the interface expects is unchanged.
 /// </summary>
 public class ClientBlogPostReadService(HttpClient http) : IBlogPostReadService
@@ -22,12 +21,9 @@ public class ClientBlogPostReadService(HttpClient http) : IBlogPostReadService
         await Http.GetNullableFromJsonAsync<GatedMetadataDto?>($"api/blog-posts/{blogPostId}/gate");
 
     public async Task<(BlogPostListingDto[] Items, int TotalCount)> GetByAuthorAsync(
-        int authorId, int page, int pageSize, bool includeUnpublished = false)
-    {
-        PagedResult<BlogPostListingDto> result = (await Http.GetFromJsonAsync<PagedResult<BlogPostListingDto>>(
-            $"api/blog-posts/by-author/{authorId}?page={page}&pageSize={pageSize}&includeUnpublished={includeUnpublished}"))!;
-        return (result.Items, result.TotalCount);
-    }
+        int authorId, int page, int pageSize, bool includeUnpublished = false) =>
+        await Http.GetPagedFromJsonAsync<BlogPostListingDto>(
+            $"api/blog-posts/by-author/{authorId}?page={page}&pageSize={pageSize}&includeUnpublished={includeUnpublished}");
 
     public async Task<BlogPostEditDto?> GetForEditAsync(int blogPostId)
     {
@@ -39,20 +35,14 @@ public class ClientBlogPostReadService(HttpClient http) : IBlogPostReadService
     }
 
     public async Task<(BlogPostListingDto[] Items, int TotalCount)> GetByGroupAsync(
-        int groupId, int page, int pageSize)
-    {
-        PagedResult<BlogPostListingDto> result = (await Http.GetFromJsonAsync<PagedResult<BlogPostListingDto>>(
-            $"api/blog-posts/by-group/{groupId}?page={page}&pageSize={pageSize}"))!;
-        return (result.Items, result.TotalCount);
-    }
+        int groupId, int page, int pageSize) =>
+        await Http.GetPagedFromJsonAsync<BlogPostListingDto>(
+            $"api/blog-posts/by-group/{groupId}?page={page}&pageSize={pageSize}");
 
     public async Task<(BlogPostListingDto[] Items, int TotalCount)> GetSiteAnnouncementsAsync(
-        int page, int pageSize, bool includeUnpublished = false)
-    {
-        PagedResult<BlogPostListingDto> result = (await Http.GetFromJsonAsync<PagedResult<BlogPostListingDto>>(
-            $"api/blog-posts/site?page={page}&pageSize={pageSize}&includeUnpublished={includeUnpublished}"))!;
-        return (result.Items, result.TotalCount);
-    }
+        int page, int pageSize, bool includeUnpublished = false) =>
+        await Http.GetPagedFromJsonAsync<BlogPostListingDto>(
+            $"api/blog-posts/site?page={page}&pageSize={pageSize}&includeUnpublished={includeUnpublished}");
 
     public async Task<SiteAnnouncementEditDto?> GetSiteAnnouncementForEditAsync(int blogPostId)
     {

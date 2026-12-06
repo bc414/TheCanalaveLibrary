@@ -127,7 +127,7 @@ Value-tuple returns (`Task<(T[] Items, int TotalCount)>`) don't round-trip named
 deconstruct client-side back to the tuple shape the interface expects. This is a paging *envelope*
 at the HTTP boundary only, not a service-contract change — the interface signature itself stays a
 tuple. The pattern is `GroupEndpoints`' listing, which returns `EndpointHelpers.Paged(tuple)`, and
-`ClientGroupReadService.GetListingsAsync`.
+`ClientGroupReadService.GetListingsAsync`, which returns `Http.GetPagedFromJsonAsync<T>(url)`.
 
 ### Streams and multipart
 
