@@ -1,15 +1,16 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side read implementation for Comments. Chapter context shipped WU19; blog-post context
-/// added WU31. Both contexts use the same two-step load pattern: paginate root ids (golden-index
-/// order — <c>ix_chapter_comments_chapter_id_date_posted</c> / <c>ix_blog_post_comments_blog_post_id_date_posted</c>,
-/// built WU-L6 2026-07-07), then fetch roots + their direct replies in one EF query; in-memory
-/// ordering restores roots newest-first and replies oldest-first.
-/// Queries go through the typed TPT DbSet (<c>ChapterComments</c>, <c>BlogPostComments</c>) so
+/// Server-side read implementation for Comments. Every wall (chapter, group, profile, blog post)
+/// uses the same two-step load: <see cref="PageRootIdsAsync"/> paginates root ids in golden-index
+/// order (each wall's composite <c>(context id, date_posted)</c> index, e.g.
+/// <c>ix_chapter_comments_chapter_id_date_posted</c>), then one EF query fetches roots + their
+/// direct replies, and <see cref="ThreadOrder"/> restores roots newest-first and replies oldest-first.
+/// Queries go through the typed TPT DbSet (<c>ChapterComments</c>, <c>BlogPostComments</c>, …) so
 /// EF Core uses the TPT join automatically and all inherited <c>BaseComment</c> columns are
 /// accessible without navigating through the shadow one-to-one FK on <c>base_comments</c>.
 /// </summary>
@@ -34,23 +35,8 @@ public class ServerCommentReadService(
         if (!await StoryVisibilityGuard.IsChapterVisibleAsync(readDb, ActiveUser, chapterId))
             return new CommentPageDto([], 0);
 
-        // Root count for PaginationControls — does not include replies.
-        int totalRootCount = await readDb.ChapterComments
-            .Where(c => c.ChapterId == chapterId && c.ParentCommentId == null)
-            .CountAsync();
-
-        if (totalRootCount == 0)
-            return new CommentPageDto([], 0);
-
-        // Step 1: page the root comment ids in golden-index order (the composite
-        // ix_chapter_comments_chapter_id_date_posted, built WU-L6 2026-07-07).
-        List<long> rootIds = await readDb.ChapterComments
-            .Where(c => c.ChapterId == chapterId && c.ParentCommentId == null)
-            .OrderByDescending(c => c.DatePosted)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(c => c.CommentId)
-            .ToListAsync();
+        (int totalRootCount, List<long> rootIds) = await PageRootIdsAsync(
+            readDb.ChapterComments.Where(c => c.ChapterId == chapterId), c => c.DatePosted, page, pageSize);
 
         if (rootIds.Count == 0)
             return new CommentPageDto([], totalRootCount);
@@ -80,21 +66,7 @@ public class ServerCommentReadService(
                 c.DateEdited))
             .ToListAsync();
 
-        // In-memory ordering: roots DatePosted DESC (per rootIds order), replies DatePosted ASC.
-        // rootIds preserves the paginated root order (newest-first from the SQL step above).
-        Dictionary<long, int> rootOrder = rootIds
-            .Select((id, idx) => (id, idx))
-            .ToDictionary(t => t.id, t => t.idx);
-
-        List<CommentDto> ordered = comments
-            .OrderBy(c => c.ParentCommentId.HasValue
-                ? rootOrder.GetValueOrDefault(c.ParentCommentId.Value, int.MaxValue)
-                : rootOrder.GetValueOrDefault(c.CommentId, int.MaxValue))
-            .ThenBy(c => c.ParentCommentId.HasValue)   // roots (false) before their replies (true)
-            .ThenBy(c => c.ParentCommentId.HasValue ? c.DatePosted : DateTime.MinValue)
-            .ToList();
-
-        return new CommentPageDto(ordered, totalRootCount);
+        return new CommentPageDto(ThreadOrder(rootIds, comments), totalRootCount);
     }
 
     public async Task<CommentPageDto> GetGroupCommentsAsync(int groupId, int page, int pageSize)
@@ -108,22 +80,8 @@ public class ServerCommentReadService(
         if (!await GroupVisibilityGuard.IsGroupVisibleAsync(readDb, ActiveUser, groupId))
             return new CommentPageDto([], 0);
 
-        // Mirrors GetBlogPostCommentsAsync exactly — same two-step load and in-memory ordering,
-        // over GroupComments instead of BlogPostComments. No spoiler flag on group comments.
-        int totalRootCount = await readDb.GroupComments
-            .Where(c => c.GroupId == groupId && c.ParentCommentId == null)
-            .CountAsync();
-
-        if (totalRootCount == 0)
-            return new CommentPageDto([], 0);
-
-        List<long> rootIds = await readDb.GroupComments
-            .Where(c => c.GroupId == groupId && c.ParentCommentId == null)
-            .OrderByDescending(c => c.DatePosted)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(c => c.CommentId)
-            .ToListAsync();
+        (int totalRootCount, List<long> rootIds) = await PageRootIdsAsync(
+            readDb.GroupComments.Where(c => c.GroupId == groupId), c => c.DatePosted, page, pageSize);
 
         if (rootIds.Count == 0)
             return new CommentPageDto([], totalRootCount);
@@ -148,19 +106,7 @@ public class ServerCommentReadService(
                 c.DateEdited))
             .ToListAsync();
 
-        Dictionary<long, int> rootOrder = rootIds
-            .Select((id, idx) => (id, idx))
-            .ToDictionary(t => t.id, t => t.idx);
-
-        List<CommentDto> ordered = comments
-            .OrderBy(c => c.ParentCommentId.HasValue
-                ? rootOrder.GetValueOrDefault(c.ParentCommentId.Value, int.MaxValue)
-                : rootOrder.GetValueOrDefault(c.CommentId, int.MaxValue))
-            .ThenBy(c => c.ParentCommentId.HasValue)
-            .ThenBy(c => c.ParentCommentId.HasValue ? c.DatePosted : DateTime.MinValue)
-            .ToList();
-
-        return new CommentPageDto(ordered, totalRootCount);
+        return new CommentPageDto(ThreadOrder(rootIds, comments), totalRootCount);
     }
 
     public async Task<CommentPageDto> GetUserProfileCommentsAsync(int profileUserId, int page, int pageSize)
@@ -172,22 +118,8 @@ public class ServerCommentReadService(
         if (!await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, profileUserId))
             return new CommentPageDto([], 0);
 
-        // Mirrors GetGroupCommentsAsync exactly — same two-step load and in-memory ordering,
-        // over UserProfileComments instead of GroupComments. No spoiler flag on profile comments.
-        int totalRootCount = await readDb.UserProfileComments
-            .Where(c => c.ProfileUserId == profileUserId && c.ParentCommentId == null)
-            .CountAsync();
-
-        if (totalRootCount == 0)
-            return new CommentPageDto([], 0);
-
-        List<long> rootIds = await readDb.UserProfileComments
-            .Where(c => c.ProfileUserId == profileUserId && c.ParentCommentId == null)
-            .OrderByDescending(c => c.DatePosted)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(c => c.CommentId)
-            .ToListAsync();
+        (int totalRootCount, List<long> rootIds) = await PageRootIdsAsync(
+            readDb.UserProfileComments.Where(c => c.ProfileUserId == profileUserId), c => c.DatePosted, page, pageSize);
 
         if (rootIds.Count == 0)
             return new CommentPageDto([], totalRootCount);
@@ -212,19 +144,7 @@ public class ServerCommentReadService(
                 c.DateEdited))
             .ToListAsync();
 
-        Dictionary<long, int> rootOrder = rootIds
-            .Select((id, idx) => (id, idx))
-            .ToDictionary(t => t.id, t => t.idx);
-
-        List<CommentDto> ordered = comments
-            .OrderBy(c => c.ParentCommentId.HasValue
-                ? rootOrder.GetValueOrDefault(c.ParentCommentId.Value, int.MaxValue)
-                : rootOrder.GetValueOrDefault(c.CommentId, int.MaxValue))
-            .ThenBy(c => c.ParentCommentId.HasValue)
-            .ThenBy(c => c.ParentCommentId.HasValue ? c.DatePosted : DateTime.MinValue)
-            .ToList();
-
-        return new CommentPageDto(ordered, totalRootCount);
+        return new CommentPageDto(ThreadOrder(rootIds, comments), totalRootCount);
     }
 
     public async Task<CommentPageDto> GetBlogPostCommentsAsync(int blogPostId, int page, int pageSize)
@@ -237,22 +157,8 @@ public class ServerCommentReadService(
         if (!await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, blogPostId))
             return new CommentPageDto([], 0);
 
-        // Mirrors GetChapterCommentsAsync exactly — same two-step load and in-memory ordering,
-        // over BlogPostComments instead of ChapterComments. No spoiler flag on blog-post comments.
-        int totalRootCount = await readDb.BlogPostComments
-            .Where(c => c.BlogPostId == blogPostId && c.ParentCommentId == null)
-            .CountAsync();
-
-        if (totalRootCount == 0)
-            return new CommentPageDto([], 0);
-
-        List<long> rootIds = await readDb.BlogPostComments
-            .Where(c => c.BlogPostId == blogPostId && c.ParentCommentId == null)
-            .OrderByDescending(c => c.DatePosted)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(c => c.CommentId)
-            .ToListAsync();
+        (int totalRootCount, List<long> rootIds) = await PageRootIdsAsync(
+            readDb.BlogPostComments.Where(c => c.BlogPostId == blogPostId), c => c.DatePosted, page, pageSize);
 
         if (rootIds.Count == 0)
             return new CommentPageDto([], totalRootCount);
@@ -277,18 +183,48 @@ public class ServerCommentReadService(
                 c.DateEdited))
             .ToListAsync();
 
+        return new CommentPageDto(ThreadOrder(rootIds, comments), totalRootCount);
+    }
+
+    /// <summary>
+    /// Step 1 of every wall's load: the wall's root count (for PaginationControls — replies are not
+    /// counted) and the page's root ids, newest first. <paramref name="datePosted"/> is a selector
+    /// because <c>DatePosted</c> lives on each child type, not on <see cref="BaseComment"/>.
+    /// </summary>
+    private static async Task<(int TotalRootCount, List<long> RootIds)> PageRootIdsAsync<T>(
+        IQueryable<T> wall, Expression<Func<T, DateTime>> datePosted, int page, int pageSize)
+        where T : BaseComment
+    {
+        IQueryable<T> roots = wall.Where(c => c.ParentCommentId == null);
+
+        int totalRootCount = await roots.CountAsync();
+        if (totalRootCount == 0)
+            return (0, []);
+
+        List<long> rootIds = await roots
+            .OrderByDescending(datePosted)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(c => c.CommentId)
+            .ToListAsync();
+
+        return (totalRootCount, rootIds);
+    }
+
+    /// <summary>
+    /// In-memory ordering: roots in <paramref name="rootIds"/> order (newest first, from the paged
+    /// SQL step), each followed by its replies oldest first.
+    /// </summary>
+    private static List<CommentDto> ThreadOrder(List<long> rootIds, List<CommentDto> comments)
+    {
         Dictionary<long, int> rootOrder = rootIds
             .Select((id, idx) => (id, idx))
             .ToDictionary(t => t.id, t => t.idx);
 
-        List<CommentDto> ordered = comments
-            .OrderBy(c => c.ParentCommentId.HasValue
-                ? rootOrder.GetValueOrDefault(c.ParentCommentId.Value, int.MaxValue)
-                : rootOrder.GetValueOrDefault(c.CommentId, int.MaxValue))
-            .ThenBy(c => c.ParentCommentId.HasValue)
+        return comments
+            .OrderBy(c => rootOrder.GetValueOrDefault(c.ParentCommentId ?? c.CommentId, int.MaxValue))
+            .ThenBy(c => c.ParentCommentId.HasValue)   // roots (false) before their replies (true)
             .ThenBy(c => c.ParentCommentId.HasValue ? c.DatePosted : DateTime.MinValue)
             .ToList();
-
-        return new CommentPageDto(ordered, totalRootCount);
     }
 }
