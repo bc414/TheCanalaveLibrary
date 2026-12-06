@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Server;
 /// (WU-SiteDailyStat — the signal-buffering pattern, layer2-services.md; sibling of
 /// <see cref="ReadingProgressBuffer"/>/<see cref="ViewCountBuffer"/>). Coalescing is a per-user
 /// <b>latest-timestamp</b> merge: many pings for the same user in a flush window collapse to one
-/// entry. <see cref="UserActivityFlushWorker"/> drains into <c>User.LastActiveUtc</c>. Contract:
+/// entry. <see cref="SignalFlushWorker{TFlusher}"/> drains into <c>User.LastActiveUtc</c>. Contract:
 /// eventually-durable, loss window = one flush interval — an activity stamp is approximate by
 /// design, never a security/authorization signal.
 ///

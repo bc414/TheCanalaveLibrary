@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Server;
 /// Singleton in-process coalescing buffer for reading-progress pings (L2 — the
 /// signal-buffering pattern, layer2-services.md). Every active reader's throttled scroll pings
 /// land here as an O(1) dictionary merge instead of a per-ping database write; the
-/// <see cref="ReadingProgressFlushWorker"/> drains the buffer on a fixed cadence into one batched
+/// <see cref="SignalFlushWorker{TFlusher}"/> drains the buffer on a fixed cadence into one batched
 /// upsert.
 ///
 /// Coalescing keeps <b>max progress + latest timestamp</b> per (user, chapter) — N pings in a

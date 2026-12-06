@@ -16,7 +16,7 @@ namespace TheCanalaveLibrary.Server;
 public sealed class UserActivityFlusher(
     UserActivityBuffer buffer,
     IServiceScopeFactory scopeFactory,
-    ILogger<UserActivityFlusher> logger)
+    ILogger<UserActivityFlusher> logger) : ISignalFlusher
 {
     // No EXISTS guard needed (unlike the INSERT-based flushers): this is an UPDATE ... FROM, which
     // naturally no-ops for a user_id that no longer exists (mid-window account deletion) rather

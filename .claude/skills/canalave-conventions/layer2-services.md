@@ -345,12 +345,13 @@ within the loss window (one flush interval; hard crash loses at most that).
    idempotent merge functions (`GREATEST`, `OR`) so `EnableRetryOnFailure` replays are safe;
    an additive `+=` (view counts) accepts a rare replay over-count — say so in a comment.
    Records flush batch-size + duration histograms; on failure: `Restore`, log, rethrow.
-3. **Worker** — `BackgroundService` + `PeriodicTimer` (5 s), delegating to the flusher; catches and
-   logs so the loop survives a failed cycle; **drains once more after cancellation** (graceful
-   shutdown must not eat the loss window). A flusher whose batch is **bounded** (the outbound
-   email flusher's 200) must instead **drain to empty within a budget** — one more flush moves only
-   one batch — and log what it strands (§"Outbound email pipeline"). Singleton-worker discipline: exactly one
-   per process.
+3. **Worker** — the one generic `SignalFlushWorker<TFlusher>` (`Server/SignalBuffering/`),
+   registered once per flusher, which implements `ISignalFlusher`: `PeriodicTimer` (5 s), delegating
+   to the flusher; catches and logs so the loop survives a failed cycle; **drains once more after
+   cancellation** (graceful shutdown must not eat the loss window). A flusher whose batch is
+   **bounded** (the outbound email flusher's 200) must instead **drain to empty within a budget** —
+   one more flush moves only one batch — and log what it strands (§"Outbound email pipeline"), so it
+   keeps a worker of its own. Singleton-worker discipline: exactly one per flusher per process.
 4. **Scoped write service** — the unchanged `I{Feature}WriteService` body becomes
    `buffer.Record(...)`. The interface doc states the honest contract: *eventually-durable,
    may lose the last flush interval, not read-your-own-write*.

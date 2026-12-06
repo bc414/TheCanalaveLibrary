@@ -137,7 +137,7 @@ carries the span). Best-effort *callers* of the throwing operation log the Warni
 the "loss" context — see the replaced-blob delete sites in `ServerStoryWriteService` /
 `ServerUserSettingsService`).
 
-**Background worker** (`ReadingProgressFlushWorker` / `ViewCountFlushWorker`): a
+**Background worker** (`SignalFlushWorker<TFlusher>`): a
 `{Component}.Flush` span per drain cycle (no ambient parent — the span IS the root);
 buffer-depth observable gauge + flush batch-size and duration histograms under the
 `canalave.{signal}.*` names above; cycle failure = `Error` log (from the flusher, with batch

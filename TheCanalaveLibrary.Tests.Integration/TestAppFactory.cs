@@ -139,8 +139,9 @@ public sealed class TestAppFactory(string connectionString) : WebApplicationFact
             // RebuildAllAsync() directly (testing.md — deterministic flush).
             foreach (Type workerType in new[]
                      {
-                         typeof(ReadingProgressFlushWorker), typeof(ViewCountFlushWorker),
-                         typeof(DiscoveryMartWorker), typeof(UserActivityFlushWorker),
+                         typeof(SignalFlushWorker<ReadingProgressFlusher>),
+                         typeof(SignalFlushWorker<ViewCountFlusher>),
+                         typeof(SignalFlushWorker<UserActivityFlusher>), typeof(DiscoveryMartWorker),
                          typeof(SiteDailyStatWorker), typeof(SpotlightGoLiveWorker),
                          typeof(PollEditNotificationWorker), typeof(NotificationCleanupWorker),
                          typeof(UserStatRecalculationWorker), typeof(OutboundEmailWorker),

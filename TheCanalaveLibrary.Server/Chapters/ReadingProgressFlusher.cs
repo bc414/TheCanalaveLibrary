@@ -15,14 +15,14 @@ namespace TheCanalaveLibrary.Server;
 /// needs nothing). The upsert is <b>idempotent</b> (GREATEST / OR merge semantics), so the
 /// EnableRetryOnFailure execution strategy can safely replay it.
 ///
-/// Normally invoked by <see cref="ReadingProgressFlushWorker"/> on its cadence; tests call
+/// Normally invoked by <see cref="SignalFlushWorker{TFlusher}"/> on its cadence; tests call
 /// <see cref="FlushAsync"/> directly for deterministic flushes (testing.md — the timer alone would
 /// be flaky under the per-test Respawn reset).
 /// </summary>
 public sealed class ReadingProgressFlusher(
     ReadingProgressBuffer buffer,
     IServiceScopeFactory scopeFactory,
-    ILogger<ReadingProgressFlusher> logger)
+    ILogger<ReadingProgressFlusher> logger) : ISignalFlusher
 {
     // EXISTS guards drop pings whose chapter/user was deleted mid-read — without them one stale
     // ping would FK-fail the whole batch. is_read is computed in C# (same float comparison as the

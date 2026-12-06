@@ -341,7 +341,7 @@ builder.Services.AddSingleton<IContentImportService, ServerContentImportService>
 builder.Services.AddScoped<IViewCountWriteService, ServerViewCountWriteService>();
 builder.Services.AddSingleton<ViewCountBuffer>();
 builder.Services.AddSingleton<ViewCountFlusher>();
-builder.Services.AddHostedService<ViewCountFlushWorker>();
+builder.Services.AddHostedService<SignalFlushWorker<ViewCountFlusher>>();
 builder.Services.AddScoped<IDiscoveryDefaultsReadService, ServerDiscoveryDefaultsReadService>();
 // Self-referential write half (WU-DiscoveryOverrideUI): the /settings override editor. Separate
 // service/interface from the anonymous-callable read above — see the interface's doc comment.
@@ -467,7 +467,7 @@ builder.Services.AddScoped<IChapterReadMarkWriteService, ServerChapterReadMarkWr
 // TestAppFactory removes the worker so integration tests flush deterministically via the flusher.
 builder.Services.AddSingleton<ReadingProgressBuffer>();
 builder.Services.AddSingleton<ReadingProgressFlusher>();
-builder.Services.AddHostedService<ReadingProgressFlushWorker>();
+builder.Services.AddHostedService<SignalFlushWorker<ReadingProgressFlusher>>();
 // User-activity signal buffer (WU-SiteDailyStat, L2, layer2-services.md "Signal
 // Buffering") — authenticated-only pings feed User.LastActiveUtc, sourcing the SiteDailyStat worker's
 // active_users + the profile "last seen" display. TestAppFactory removes the worker (tests flush
@@ -475,7 +475,7 @@ builder.Services.AddHostedService<ReadingProgressFlushWorker>();
 builder.Services.AddScoped<IUserActivityWriteService, ServerUserActivityWriteService>();
 builder.Services.AddSingleton<UserActivityBuffer>();
 builder.Services.AddSingleton<UserActivityFlusher>();
-builder.Services.AddHostedService<UserActivityFlushWorker>();
+builder.Services.AddHostedService<SignalFlushWorker<UserActivityFlusher>>();
 // WU-AccountEnforcement: live per-navigation account-status read (AccountStatusBanner) —
 // display-only, deliberately not claim-based. See identity-and-authorization.md §"Account Status
 // Is Display-Only, Read Live".

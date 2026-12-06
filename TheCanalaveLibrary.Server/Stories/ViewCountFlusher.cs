@@ -20,7 +20,7 @@ namespace TheCanalaveLibrary.Server;
 public sealed class ViewCountFlusher(
     ViewCountBuffer buffer,
     IServiceScopeFactory scopeFactory,
-    ILogger<ViewCountFlusher> logger)
+    ILogger<ViewCountFlusher> logger) : ISignalFlusher
 {
     // EXISTS guard drops views of stories deleted mid-window (mirrors the daily_story_stats FK,
     // which exists for CASCADE cleanup — the guard keeps one stale ping from failing the batch).

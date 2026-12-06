@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="OutboundEmailBuffer"/>, hands each kind's ids to that kind's
 /// <see cref="IOutboundEmailComposer"/>, and sends every composed mail to <see cref="IMailTransport"/>
 /// in <b>one</b> batch over one connection. Body/worker split follows the
-/// <c>ReadingProgressFlusher</c>/<c>ReadingProgressFlushWorker</c> pattern, so Integration tests flush
+/// <c>ReadingProgressFlusher</c>/<c>SignalFlushWorker</c> pattern, so Integration tests flush
 /// deterministically instead of racing a timer.
 ///
 /// <para><b>Domain-free by design</b> (owner ruling; WU-PrivateMessageEmail, 2026-10-13, which split
