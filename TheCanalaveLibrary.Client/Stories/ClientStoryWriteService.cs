@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using TheCanalaveLibrary.Core;
 
@@ -40,18 +39,9 @@ public sealed class ClientStoryWriteService(HttpClient http) : ClientStoryReadSe
         return await response.Content.ReadFromJsonAsync<StoryStatusEnum>();
     }
 
-    /// <summary>
-    /// Multipart upload (layer5-wasm.md §"Streams and multipart") — builds a
-    /// <see cref="MultipartFormDataContent"/> with a <see cref="StreamContent"/> part; the endpoint
-    /// reads it back via <c>IFormFile</c>.
-    /// </summary>
     public async Task<string> UploadCoverArtAsync(Stream content, string contentType, int storyId)
     {
-        using MultipartFormDataContent form = new();
-        using StreamContent streamContent = new(content);
-        streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(streamContent, "file", "cover");
-
+        using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(content, "cover", contentType);
         HttpResponseMessage response = await Http.PostAsync($"api/stories/{storyId}/cover", form);
         await ThrowIfWriteFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<string>())!;

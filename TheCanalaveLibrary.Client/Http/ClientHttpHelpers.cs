@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using TheCanalaveLibrary.Core;
 
@@ -168,10 +169,14 @@ internal static class ClientHttpHelpers
     public static async Task<T?> ReadNullableFromJsonAsync<T>(HttpContent content) =>
         DeserializeNullable<T>(await content.ReadAsStringAsync());
 
-    public static MultipartFormDataContent BuildFileForm(Stream file, string fileName)
+    /// <summary>The form every client upload posts: one <c>file</c> part, which the endpoint reads
+    /// back as <c>IFormFile</c>, carrying <paramref name="contentType"/> when one is given. Disposing
+    /// the form disposes the part and its stream.</summary>
+    public static MultipartFormDataContent BuildFileForm(Stream file, string fileName, string? contentType = null)
     {
         MultipartFormDataContent form = new();
         StreamContent streamContent = new(file);
+        if (contentType is not null) streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(streamContent, "file", fileName);
         return form;
     }

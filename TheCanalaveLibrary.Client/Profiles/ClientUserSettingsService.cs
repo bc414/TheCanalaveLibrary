@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using TheCanalaveLibrary.Core;
 
@@ -57,18 +56,9 @@ public sealed class ClientUserSettingsService(HttpClient http) : IUserSettingsSe
         await ThrowIfFailedAsync(response);
     }
 
-    /// <summary>
-    /// Multipart upload (layer5-wasm.md §"Streams and multipart") — builds a
-    /// <see cref="MultipartFormDataContent"/> with a <see cref="StreamContent"/> part; the endpoint
-    /// reads it back via <c>IFormFile</c>. Mirrors <c>ClientStoryWriteService.UploadCoverArtAsync</c>.
-    /// </summary>
     public async Task<string> UploadProfilePictureAsync(Stream content, string contentType)
     {
-        using MultipartFormDataContent form = new();
-        using StreamContent streamContent = new(content);
-        streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(streamContent, "file", "profile-picture");
-
+        using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(content, "profile-picture", contentType);
         HttpResponseMessage response = await Http.PostAsync("api/user-settings/profile-picture", form);
         await ThrowIfFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<string>())!;

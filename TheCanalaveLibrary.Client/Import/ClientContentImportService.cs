@@ -32,11 +32,6 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
 {
     private HttpClient Http { get; } = http;
 
-    /// <summary>
-    /// Multipart upload (layer5-wasm.md §"Streams and multipart") — builds a
-    /// <see cref="MultipartFormDataContent"/> with a <see cref="StreamContent"/> part; the endpoint
-    /// reads it back via <c>IFormFile</c>. Mirrors <c>ClientStoryWriteService.UploadCoverArtAsync</c>.
-    /// </summary>
     public async Task<ImportedChapterDraft> ParseSingleAsync(Stream file, string fileName, ImportFormat format)
     {
         using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(file, fileName);
@@ -57,10 +52,7 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
 
     public async Task<ImportParseResult> ParseEpubAsync(Stream file)
     {
-        using MultipartFormDataContent form = new();
-        using StreamContent streamContent = new(file);
-        form.Add(streamContent, "file", "upload.epub");
-
+        using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(file, "upload.epub");
         HttpResponseMessage response = await Http.PostAsync("api/content-import/epub", form);
         await ThrowIfFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<ImportParseResult>())!;
