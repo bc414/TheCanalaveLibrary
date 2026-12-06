@@ -155,6 +155,13 @@ else if (_selectionUnavailable)
     private int? _currentUserId;
     private StoryFilterDto _filter = new() { Sort = DefaultSortOrder.Random };
 
+    /// <summary>
+    /// One key per viewer per browser. Anonymous viewers get their own bucket so a shared device
+    /// never hands one account's filter to the next visitor.
+    /// </summary>
+    public static string FilterKey(int? userId) =>
+        $"canalave.discover.filter.{(userId?.ToString() ?? "anon")}";
+
     // §8.7 default exclusions for the SearchPage surface — fetched at prerender, restored at
     // hydration ([PersistentState] requires a public property). Array, not IReadOnlyList: STJ
     // round-trips concrete types most predictably in the persisted payload.
@@ -338,7 +345,7 @@ else if (_selectionUnavailable)
 
     private async Task TryRestoreFilterAsync()
     {
-        DiscoveryFilterSnapshot? snapshot = await FilterStore.LoadAsync(DiscoveryFilterStore.FilterKey(_currentUserId));
+        DiscoveryFilterSnapshot? snapshot = await FilterStore.LoadAsync(FilterKey(_currentUserId));
         if (snapshot is null) return;
 
         // Ids only on disk: resolve what the viewer can still see, and prune the rest. A tag deleted
@@ -395,7 +402,7 @@ else if (_selectionUnavailable)
         // Remember it for the next visit on this device. Ids only, per-viewer key; a refused write
         // (private mode, quota) costs nothing but the restore, so it isn't surfaced.
         await FilterStore.SaveAsync(
-            DiscoveryFilterStore.FilterKey(_currentUserId),
+            FilterKey(_currentUserId),
             DiscoveryFilterSnapshot.From(_filter));
 
         // Reset accumulation on any filter/mode change.

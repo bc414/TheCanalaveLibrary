@@ -331,7 +331,7 @@ public class SearchPageTests : BunitContext
         _storyReadService.ListingsResult = ([MakeStory(1)], 1);
         var saved = new DiscoveryFilterSnapshot(null, [], [], TagIncludeMode.And, [], [], [],
             DefaultSortOrder.DatePublished); // narrows differently: a sorted page instead of random
-        JSInterop.Setup<string?>("canalaveDiscoveryFilter.load", DiscoveryFilterStore.FilterKey(7))
+        JSInterop.Setup<string?>("canalaveDiscoveryFilter.load", SearchPage.FilterKey(7))
             .SetResult(System.Text.Json.JsonSerializer.Serialize(saved, System.Text.Json.JsonSerializerOptions.Web));
 
         IRenderedComponent<SearchPage> cut = RenderPage();

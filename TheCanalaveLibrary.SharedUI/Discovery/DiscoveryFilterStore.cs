@@ -19,13 +19,6 @@ public sealed class DiscoveryFilterStore(IJSRuntime js)
 {
     private static readonly JsonSerializerOptions Options = JsonSerializerOptions.Web;
 
-    /// <summary>
-    /// One key per viewer per browser. Anonymous viewers get their own bucket so a shared device
-    /// never hands one account's filter to the next visitor.
-    /// </summary>
-    public static string FilterKey(int? userId) =>
-        $"canalave.discover.filter.{(userId?.ToString() ?? "anon")}";
-
     /// <summary>Returns false when the device refused the write (private mode, quota).</summary>
     public async Task<bool> SaveAsync(string key, DiscoveryFilterSnapshot snapshot) =>
         await js.InvokeAsync<bool>("canalaveDiscoveryFilter.save", key, JsonSerializer.Serialize(snapshot, Options));
