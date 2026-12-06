@@ -38,14 +38,14 @@ public class ClientFanonReadService(HttpClient http) : IFanonReadService
     {
         HttpResponseMessage response = await Http.GetAsync($"api/fanon/my-adoptions/{targetTagId}");
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
-        await ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new TagValidationException(string.Join(" ", errs)));
+        await ThrowIfFailedAsync(response);
         return await ClientHttpHelpers.ReadNullableFromJsonAsync<TagAdoptionPageDto>(response.Content);
     }
 
     public async Task<IReadOnlyList<MyTagAdoptionSummaryDto>> GetMyAdoptionIndexAsync()
     {
         HttpResponseMessage response = await Http.GetAsync("api/fanon/my-adoptions");
-        await ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new TagValidationException(string.Join(" ", errs)));
+        await ThrowIfFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<List<MyTagAdoptionSummaryDto>>() ?? [];
     }
 
@@ -55,4 +55,9 @@ public class ClientFanonReadService(HttpClient http) : IFanonReadService
         return await Http.GetNullableFromJsonAsync<TagChipDto>(
             $"api/fanon/official-name?axis={(short)axis}&name={Uri.EscapeDataString(name)}");
     }
+
+    /// <summary>Status-code → contract-exception translation (inverse of FanonEndpoints'), shared
+    /// with the write subclass.</summary>
+    protected static Task ThrowIfFailedAsync(HttpResponseMessage response) =>
+        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new TagValidationException(string.Join(" ", errs)));
 }
