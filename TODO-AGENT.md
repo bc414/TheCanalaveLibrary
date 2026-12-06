@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0085
+next id: TA-0086
 
 ## Entries
 
@@ -531,3 +531,9 @@ next id: TA-0085
 - why: the comment walls, the group listing and members, the blog-post listings, a conversation thread and the notification feed compute `(page - 1) * pageSize` unguarded, and Postgres refuses the negative OFFSET; found in C1R1-13's correctness review and seen again by its finisher on 2026-12-05 on /api/comments/{chapter,group,profile,blog-post}, /api/groups, /api/groups/1/members and /api/blog-posts/by-group/1
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs
 - added: 2026-12-05
+
+### TA-0085 · bug · Re-splitting an EPUB's import answers a signed-in author 401
+- do: a re-split of an import result with no parsed document, such as an EPUB's, is refused with 400 and its message, as every other import refusal is, and the WASM client translates a failed re-split as it does the other three import calls, so a 401 there means only an expired session
+- why: ServerContentImportService.ResplitAsync throws InvalidOperationException, the type the error-translation contract keeps for the signed-out guard, so EndpointHelpers answers 401, which ContentImportEndpoints' doc records as a known mismatch and the client's re-split keeps its own 401 arm to carry; found as C1R1-27 and seen on 2026-12-06, when AuthorAlpha's POST to /api/content-import/resplit with a null normalizedHtml answered 401
+- code: TheCanalaveLibrary.Server/Import/ServerContentImportService.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Client/Import/ClientContentImportService.cs, TheCanalaveLibrary.Tests.Unit/WasmParityClientTests.cs
+- added: 2026-12-06
