@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0090
+next id: TA-0091
 
 ## Entries
 
@@ -560,4 +560,10 @@ next id: TA-0090
 - do: Give me more in /discover's Random mode adds only the drawn stories the deck does not already show, so a story drawn twice is shown once and the page never fails, in both render modes
 - why: SearchPage's LoadRandomBatchAsync appends each draw to Items whole, and StoryDeck keys its cards by StoryId, so a repeated story throws a duplicate-key render error; found in C1R1-38's correctness review and seen by its finisher on 2026-12-06, when a signed-out WASM Give me more on the 8-story seed answered 200 and the renderer then threw `same key value, '12'`
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor
+- added: 2026-12-06
+
+### TA-0090 · bug · A second recommendation for a story, or an unblock of one not removed, tells the signed-in user their session expired
+- do: a recommendation submit for a story the user already holds a recommendation on, and an unblock of a recommendation that is not removed, are refused with 400 and their message, as the service's other business-rule refusals are, so on both render modes the page shows that message, never the session-expired message or the generic error, and the WASM client's summary claims no 401 arm that carries the detail
+- why: ServerRecommendationWriteService throws InvalidOperationException for both, the type the error-translation contract keeps for the signed-out guard, so EndpointHelpers answers 401, which ClientHttpHelpers rebuilds as SessionExpiredException; found as C1R1-39 and seen on 2026-12-06, when TestUser's WASM submit on /story/3 from a second tab, after the first tab's submit answered 200, answered 401 and showed `Your session has expired — sign in again to continue.`
+- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.Tests.Integration/RecommendationWriteServiceTests.cs
 - added: 2026-12-06
