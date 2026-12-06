@@ -49,6 +49,37 @@ public class ServerTreeSearchReadService(
     internal static readonly IReadOnlySet<TreeSearchEdgeType> PathCapableEdges =
         new HashSet<TreeSearchEdgeType> { TreeSearchEdgeType.HiddenGem, TreeSearchEdgeType.AuthorSpotlight };
 
+    /// <summary>The recursive walk and its per-story shortest hit, which both queries start with;
+    /// its parameters are added by <see cref="AddTraversalParameters"/>.</summary>
+    private const string TraversalCtes = $"""
+        WITH RECURSIVE traversal (is_story, node_id, degree) AS (
+            SELECT @rootIsStory, @rootId, 0
+            UNION ALL
+            SELECT nxt.next_is_story, nxt.next_id, t.degree + 1
+            FROM traversal t
+            JOIN LATERAL (
+                (SELECT e.user_id AS next_id, false AS next_is_story
+                 FROM {DiscoveryMartSchema.TreeSearchTable} e
+                 WHERE t.is_story AND e.story_id = t.node_id AND e.edge_type = ANY(@edges)
+                 LIMIT @fanOutCap)
+                UNION ALL
+                (SELECT e2.story_id AS next_id, true AS next_is_story
+                 FROM {DiscoveryMartSchema.TreeSearchTable} e2
+                 WHERE (NOT t.is_story) AND e2.user_id = t.node_id AND e2.edge_type = ANY(@edges)
+                 LIMIT @fanOutCap)
+            ) nxt ON true
+            WHERE t.degree < @maxDegrees
+        ) CYCLE is_story, node_id SET is_cycle USING path,
+        hits AS (
+            SELECT t.node_id AS story_id,
+                   MIN(t.degree) AS degree,
+                   (array_agg(t.path::text ORDER BY t.degree ASC))[1] AS shortest_path
+            FROM traversal t
+            WHERE t.is_story AND t.degree > 0
+            GROUP BY t.node_id
+        )
+        """;
+
     public async Task<TreeSearchResultDto> TraverseAsync(TreeSearchRequest request, CancellationToken ct = default)
     {
         Validate(request);
@@ -63,32 +94,7 @@ public class ServerTreeSearchReadService(
             await discoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.AutoTreeSearch);
 
         const string sql = $"""
-            WITH RECURSIVE traversal (is_story, node_id, degree) AS (
-                SELECT @rootIsStory, @rootId, 0
-                UNION ALL
-                SELECT nxt.next_is_story, nxt.next_id, t.degree + 1
-                FROM traversal t
-                JOIN LATERAL (
-                    (SELECT e.user_id AS next_id, false AS next_is_story
-                     FROM {DiscoveryMartSchema.TreeSearchTable} e
-                     WHERE t.is_story AND e.story_id = t.node_id AND e.edge_type = ANY(@edges)
-                     LIMIT @fanOutCap)
-                    UNION ALL
-                    (SELECT e2.story_id AS next_id, true AS next_is_story
-                     FROM {DiscoveryMartSchema.TreeSearchTable} e2
-                     WHERE (NOT t.is_story) AND e2.user_id = t.node_id AND e2.edge_type = ANY(@edges)
-                     LIMIT @fanOutCap)
-                ) nxt ON true
-                WHERE t.degree < @maxDegrees
-            ) CYCLE is_story, node_id SET is_cycle USING path,
-            hits AS (
-                SELECT t.node_id AS story_id,
-                       MIN(t.degree) AS degree,
-                       (array_agg(t.path::text ORDER BY t.degree ASC))[1] AS shortest_path
-                FROM traversal t
-                WHERE t.is_story AND t.degree > 0
-                GROUP BY t.node_id
-            ),
+            {TraversalCtes},
             filtered AS (
                 SELECT h.story_id, h.degree, h.shortest_path
                 FROM hits h
@@ -120,14 +126,9 @@ public class ServerTreeSearchReadService(
 
         await using DbCommand command = connection.CreateCommand();
         command.CommandText = sql;
-        command.Parameters.Add(new NpgsqlParameter("rootIsStory", request.RootStoryId.HasValue));
-        command.Parameters.Add(new NpgsqlParameter("rootId", request.RootStoryId ?? request.RootUserId!.Value));
-        command.Parameters.Add(new NpgsqlParameter("maxDegrees", request.MaxDegrees));
-        command.Parameters.Add(new NpgsqlParameter("fanOutCap", FanOutCap));
-        command.Parameters.Add(new NpgsqlParameter("edges", request.EdgeTypes.Select(e => (short)e).Distinct().ToArray()));
+        AddTraversalParameters(command, request);
         command.Parameters.Add(new NpgsqlParameter("maxRating", (short)activeUser.MaxRating));
         command.Parameters.Add(new NpgsqlParameter("viewerId", activeUser.UserId ?? -1));
-        command.Parameters.Add(new NpgsqlParameter("includePaths", request.IncludePaths));
         command.Parameters.Add(new NpgsqlParameter("sortByDegree", request.Sort == TreeSearchSortOrder.ByDegree));
         command.Parameters.Add(new NpgsqlParameter("resultCap", request.ResultCap));
         ServerCoOccurrenceReadService.AddExclusionParameters(command, exclusions);
@@ -268,46 +269,21 @@ public class ServerTreeSearchReadService(
     }
 
     /// <summary>
-    /// The "raw reached" traversal for <see cref="SearchAsync"/> — same recursive term as
-    /// <see cref="TraverseAsync"/> (kept in sync manually; see that method's doc comment for the
-    /// traversal-shape rationale), but WITHOUT the rating/interaction/cap presentation filter:
+    /// The "raw reached" traversal for <see cref="SearchAsync"/> — the same <see cref="TraversalCtes"/>
+    /// as <see cref="TraverseAsync"/> (see the class doc for the traversal-shape rationale), but
+    /// WITHOUT the rating/interaction/cap presentation filter:
     /// <see cref="SearchAsync"/> composes against <see cref="IStoryReadService.FilterCandidateIdsAsync"/>
     /// instead (`layer2-services.md` "Tree Search — Automatic Tab Composition"). Still joins
     /// <c>stories</c> for the <see cref="DiscoveryMartSchema.VisibleStory"/> guard — cheap defense in
     /// depth against a mart edge whose story was taken down since the last daily rebuild; redundant
     /// with (not a substitute for) the <c>IsTakenDown</c> global query filter <c>FilterCandidateIdsAsync</c>
-    /// applies next. <see cref="TraverseAsync"/> itself is unchanged.
+    /// applies next.
     /// </summary>
     private async Task<IReadOnlyList<(int StoryId, int Degree, string? Path)>> GetRawReachedAsync(
         TreeSearchRequest request, CancellationToken ct)
     {
         const string sql = $"""
-            WITH RECURSIVE traversal (is_story, node_id, degree) AS (
-                SELECT @rootIsStory, @rootId, 0
-                UNION ALL
-                SELECT nxt.next_is_story, nxt.next_id, t.degree + 1
-                FROM traversal t
-                JOIN LATERAL (
-                    (SELECT e.user_id AS next_id, false AS next_is_story
-                     FROM {DiscoveryMartSchema.TreeSearchTable} e
-                     WHERE t.is_story AND e.story_id = t.node_id AND e.edge_type = ANY(@edges)
-                     LIMIT @fanOutCap)
-                    UNION ALL
-                    (SELECT e2.story_id AS next_id, true AS next_is_story
-                     FROM {DiscoveryMartSchema.TreeSearchTable} e2
-                     WHERE (NOT t.is_story) AND e2.user_id = t.node_id AND e2.edge_type = ANY(@edges)
-                     LIMIT @fanOutCap)
-                ) nxt ON true
-                WHERE t.degree < @maxDegrees
-            ) CYCLE is_story, node_id SET is_cycle USING path,
-            hits AS (
-                SELECT t.node_id AS story_id,
-                       MIN(t.degree) AS degree,
-                       (array_agg(t.path::text ORDER BY t.degree ASC))[1] AS shortest_path
-                FROM traversal t
-                WHERE t.is_story AND t.degree > 0
-                GROUP BY t.node_id
-            )
+            {TraversalCtes}
             SELECT h.story_id, h.degree,
                    CASE WHEN @includePaths THEN h.shortest_path END AS shortest_path
             FROM hits h
@@ -322,12 +298,7 @@ public class ServerTreeSearchReadService(
 
         await using DbCommand command = connection.CreateCommand();
         command.CommandText = sql;
-        command.Parameters.Add(new NpgsqlParameter("rootIsStory", request.RootStoryId.HasValue));
-        command.Parameters.Add(new NpgsqlParameter("rootId", request.RootStoryId ?? request.RootUserId!.Value));
-        command.Parameters.Add(new NpgsqlParameter("maxDegrees", request.MaxDegrees));
-        command.Parameters.Add(new NpgsqlParameter("fanOutCap", FanOutCap));
-        command.Parameters.Add(new NpgsqlParameter("edges", request.EdgeTypes.Select(e => (short)e).Distinct().ToArray()));
-        command.Parameters.Add(new NpgsqlParameter("includePaths", request.IncludePaths));
+        AddTraversalParameters(command, request);
 
         List<(int, int, string?)> hits = [];
         await using (DbDataReader reader = await command.ExecuteReaderAsync(ct))
@@ -338,6 +309,18 @@ public class ServerTreeSearchReadService(
             }
         }
         return hits;
+    }
+
+    /// <summary>The parameters of <see cref="TraversalCtes"/>, plus <c>includePaths</c>, which
+    /// both queries' final SELECT reads.</summary>
+    private static void AddTraversalParameters(DbCommand command, TreeSearchRequest request)
+    {
+        command.Parameters.Add(new NpgsqlParameter("rootIsStory", request.RootStoryId.HasValue));
+        command.Parameters.Add(new NpgsqlParameter("rootId", request.RootStoryId ?? request.RootUserId!.Value));
+        command.Parameters.Add(new NpgsqlParameter("maxDegrees", request.MaxDegrees));
+        command.Parameters.Add(new NpgsqlParameter("fanOutCap", FanOutCap));
+        command.Parameters.Add(new NpgsqlParameter("edges", request.EdgeTypes.Select(e => (short)e).Distinct().ToArray()));
+        command.Parameters.Add(new NpgsqlParameter("includePaths", request.IncludePaths));
     }
 
     /// <summary>Request-shape rules (unit-tested): exactly one root; ≥1 edge type; sane degree
