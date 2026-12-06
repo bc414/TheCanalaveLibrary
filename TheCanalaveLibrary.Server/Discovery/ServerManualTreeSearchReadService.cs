@@ -12,10 +12,7 @@ namespace TheCanalaveLibrary.Server;
 /// family / favoriters / catalog queries rather than composing
 /// <c>IRecommendationReadService.GetForStoryAsync</c> — that method returns the full unpaged list
 /// with no flag composition, and honest per-section paging (count + page in SQL) is a settled
-/// requirement here. The <see cref="RecommendationDto"/>/<see cref="UserCardDto"/> projections
-/// are transcribed from <c>ServerRecommendationReadService</c> and must stay shape-identical
-/// (the tree pane renders through the same components); they are inlined at each Select site
-/// because EF cannot translate a shared method call inside a projection expression.</para>
+/// requirement here.</para>
 ///
 /// <para><b>Story visibility:</b> every story-valued row is constrained by a subquery against the
 /// filtered <c>Stories</c> DbSet (see <see cref="VisibleStories"/>) plus the explicit
@@ -306,31 +303,11 @@ public class ServerManualTreeSearchReadService(
         int? currentUserId = activeUser.UserId;
 
         int total = await query.CountAsync(ct);
-        var recs = await query
-            .OrderByDescending(r => r.DatePosted).ThenBy(r => r.RecommendationId)
-            .Skip((Math.Max(page, 1) - 1) * pageSize)
-            .Take(pageSize)
-            .Select(r => new RecommendationDto(
-                r.RecommendationId,
-                r.StoryId,
-                r.Recommender == null ? null : new UserCardDto(
-                    r.Recommender.Id,
-                    r.Recommender.UserName!,
-                    r.Recommender.Tagline,
-                    r.Recommender.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
-                    r.Recommender.UserBadges
-                        .AsQueryable().Where(SiteBadges.IsDisplayed)
-                        .OrderBy(ub => ub.DisplayOrder)
-                        .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
-                        .ToList()),
-                r.RecommendationDetail.Text,
-                r.LikeCount,
-                r.IsHiddenGem,
-                r.IsHighlightedByAuthor,
-                r.SuccessfulRecCount,
-                r.DatePosted,
-                currentUserId != null && r.Likes.Any(l => l.UserId == currentUserId),
-                currentUserId != null && r.RecommenderId == currentUserId))
+        var recs = await ServerRecommendationReadService.ProjectPublicCard(
+                query.OrderByDescending(r => r.DatePosted).ThenBy(r => r.RecommendationId)
+                    .Skip((Math.Max(page, 1) - 1) * pageSize)
+                    .Take(pageSize),
+                currentUserId)
             .ToListAsync(ct);
 
         List<StoryListingDto> listings = await HydrateOrderedAsync(

@@ -146,12 +146,12 @@ public class ServerRecommendationReadService(
     }
 
     /// <summary>
-    /// The public (Approved-only) card projection shared by <see cref="GetByIdAsync"/> and
-    /// <see cref="GetHelpfulPromptAsync"/>: the recommender card with its curated badges, body, counts,
-    /// and the per-viewer like/ownership flags. Lifecycle fields keep their defaults — public reads
-    /// never carry them.
+    /// The public (Approved-only) card projection shared by <see cref="GetByIdAsync"/>,
+    /// <see cref="GetHelpfulPromptAsync"/> and the manual tree search's recommendation family: the
+    /// recommender card with its curated badges, body, counts, and the per-viewer like/ownership
+    /// flags. Lifecycle fields keep their defaults — public reads never carry them.
     /// </summary>
-    private static IQueryable<RecommendationDto> ProjectPublicCard(IQueryable<Recommendation> source, int? currentUserId) =>
+    internal static IQueryable<RecommendationDto> ProjectPublicCard(IQueryable<Recommendation> source, int? currentUserId) =>
         source.Select(r => new RecommendationDto(
             r.RecommendationId,
             r.StoryId,
