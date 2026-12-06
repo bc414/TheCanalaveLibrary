@@ -32,6 +32,13 @@ runs it.
   inlined; a test duplicated in another test merged; code brought back to a convention Claude
   wrote where it drifted. It names its files, the change, and the evidence (the callers searched,
   the duplicate's location).
+- **A merge joins only copies of one decision:** copies that would have to change together, so a
+  change to one is a change to all. Copies that only look alike stay apart, and so do the two
+  sides of a boundary meant to change on its own schedule (an API's DTOs and the internal models,
+  a client check and the server's, a migration). A merge shares mechanism and never takes a
+  feature's policy into the shared code as an option; a shared test helper keeps what each test
+  sets up and asserts readable at its call site, and a shared fake covers only the copies it fits
+  without options. The finding's evidence says why its copies are one decision.
 - **A change of behaviour** (a bug, a missing check, a behaviour that should differ) is reported
   as kind `behaviour`, never as a consolidation finding.
 - **A capped queue:** each audit returns at most twelve findings, the most valuable first, and

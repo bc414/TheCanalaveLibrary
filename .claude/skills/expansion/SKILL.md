@@ -12,6 +12,11 @@ built; this file adds how TCL runs the pass.
   pass runs joins it in its place.
 - **A `ruling` entry** is built against its `source:` as well as its `do:`.
 - **Tests** go at the tier `canalave-conventions/testing.md` names.
+- **Reuse what shares a decision, never what only looks alike:** before writing a helper, a
+  projection, a base class or a loop, search for one the code already has, and use it where the
+  new code would have to change with it; where the purpose or the design differs, write the new
+  code apart. A reviewer flags a change that re-creates what the code already has for the same
+  reason, and never asks to merge code whose decisions differ.
 - **Nothing waits for Brian.** An entry needing what no default can answer, because it is
   outward-facing, irreversible, legal or costs money, gets `blocked:` naming the `TODO-OWNER.md`
   entry that tracks what it needs, in one commit; when none tracks it, that commit adds one, of the
