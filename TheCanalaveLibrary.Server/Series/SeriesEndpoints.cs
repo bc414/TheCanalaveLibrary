@@ -57,10 +57,13 @@ public static class SeriesEndpoints
 
         group.MapPut("/{seriesId:int}", (ISeriesWriteService series, int seriesId, UpdateSeriesDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    seriesId != dto.SeriesId
-                        ? Results.Problem(detail: "Route seriesId does not match body SeriesId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await UpdateAndRespondAsync(series, dto)))
+                {
+                    if (seriesId != dto.SeriesId)
+                        return Results.Problem(detail: "Route seriesId does not match body SeriesId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await series.UpdateSeriesAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapDelete("/{seriesId:int}", (ISeriesWriteService series, int seriesId) =>
@@ -104,11 +107,5 @@ public static class SeriesEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    private static async Task<IResult> UpdateAndRespondAsync(ISeriesWriteService series, UpdateSeriesDto dto)
-    {
-        await series.UpdateSeriesAsync(dto);
-        return Results.NoContent();
     }
 }

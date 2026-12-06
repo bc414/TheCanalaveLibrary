@@ -163,10 +163,13 @@ public static class StoryEndpoints
 
         group.MapPut("/{storyId:int}", (IStoryWriteService stories, int storyId, StoryUpdateDTO dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    storyId != dto.StoryId
-                        ? Results.Problem(detail: "Route storyId does not match body StoryId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await UpdateAndRespondAsync(stories, dto)))
+                {
+                    if (storyId != dto.StoryId)
+                        return Results.Problem(detail: "Route storyId does not match body StoryId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await stories.UpdateStoryAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         // Author lifecycle move (WU-StoryLifecycle, owner ruling). Returns the RESULTING status (a trusted
@@ -212,11 +215,5 @@ public static class StoryEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    private static async Task<IResult> UpdateAndRespondAsync(IStoryWriteService stories, StoryUpdateDTO dto)
-    {
-        await stories.UpdateStoryAsync(dto);
-        return Results.NoContent();
     }
 }

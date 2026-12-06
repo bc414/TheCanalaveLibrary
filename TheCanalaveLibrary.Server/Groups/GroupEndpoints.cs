@@ -71,10 +71,13 @@ public static class GroupEndpoints
 
         group.MapPut("/{groupId:int}", (IGroupWriteService groups, int groupId, UpdateGroupDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    groupId != dto.GroupId
-                        ? Results.Problem(detail: "Route groupId does not match body GroupId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await UpdateAndRespondAsync(groups, dto)))
+                {
+                    if (groupId != dto.GroupId)
+                        return Results.Problem(detail: "Route groupId does not match body GroupId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await groups.UpdateGroupAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapPost("/{groupId:int}/join", (IGroupWriteService groups, int groupId) =>
@@ -161,11 +164,5 @@ public static class GroupEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    private static async Task<IResult> UpdateAndRespondAsync(IGroupWriteService groups, UpdateGroupDto dto)
-    {
-        await groups.UpdateGroupAsync(dto);
-        return Results.NoContent();
     }
 }

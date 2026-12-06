@@ -77,10 +77,13 @@ public static class CommentEndpoints
 
         group.MapPut("/{commentId:long}", (ICommentWriteService comments, long commentId, UpdateCommentDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    commentId != dto.CommentId
-                        ? Results.Problem(detail: "Route commentId does not match body CommentId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await EditAndReturnNoContentAsync(comments, dto)))
+                {
+                    if (commentId != dto.CommentId)
+                        return Results.Problem(detail: "Route commentId does not match body CommentId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await comments.EditCommentAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapDelete("/{commentId:long}", (ICommentWriteService comments, long commentId) =>
@@ -97,11 +100,5 @@ public static class CommentEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    private static async Task<IResult> EditAndReturnNoContentAsync(ICommentWriteService comments, UpdateCommentDto dto)
-    {
-        await comments.EditCommentAsync(dto);
-        return Results.NoContent();
     }
 }

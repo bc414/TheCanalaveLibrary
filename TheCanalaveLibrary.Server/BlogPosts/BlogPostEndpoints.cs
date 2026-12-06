@@ -103,10 +103,13 @@ public static class BlogPostEndpoints
 
         group.MapPut("/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId, UpdateBlogPostDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    blogPostId != dto.BlogPostId
-                        ? Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await UpdateAndRespondAsync(blogPosts, dto)))
+                {
+                    if (blogPostId != dto.BlogPostId)
+                        return Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await blogPosts.UpdateBlogPostAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapDelete("/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId) =>
@@ -131,10 +134,13 @@ public static class BlogPostEndpoints
         // profile or site id is 404 there, as a group id is on the profile routes above.
         group.MapPut("/group/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId, UpdateGroupBlogPostDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    blogPostId != dto.BlogPostId
-                        ? Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await UpdateGroupAndRespondAsync(blogPosts, dto)))
+                {
+                    if (blogPostId != dto.BlogPostId)
+                        return Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await blogPosts.UpdateGroupBlogPostAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapDelete("/group/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId) =>
@@ -155,10 +161,13 @@ public static class BlogPostEndpoints
 
         group.MapPut("/site/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId, UpdateSiteBlogPostDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    blogPostId != dto.BlogPostId
-                        ? Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await UpdateSiteAndRespondAsync(blogPosts, dto)))
+                {
+                    if (blogPostId != dto.BlogPostId)
+                        return Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await blogPosts.UpdateSiteBlogPostAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapDelete("/site/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId) =>
@@ -170,23 +179,5 @@ public static class BlogPostEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    private static async Task<IResult> UpdateAndRespondAsync(IBlogPostWriteService blogPosts, UpdateBlogPostDto dto)
-    {
-        await blogPosts.UpdateBlogPostAsync(dto);
-        return Results.NoContent();
-    }
-
-    private static async Task<IResult> UpdateGroupAndRespondAsync(IBlogPostWriteService blogPosts, UpdateGroupBlogPostDto dto)
-    {
-        await blogPosts.UpdateGroupBlogPostAsync(dto);
-        return Results.NoContent();
-    }
-
-    private static async Task<IResult> UpdateSiteAndRespondAsync(IBlogPostWriteService blogPosts, UpdateSiteBlogPostDto dto)
-    {
-        await blogPosts.UpdateSiteBlogPostAsync(dto);
-        return Results.NoContent();
     }
 }

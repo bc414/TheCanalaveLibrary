@@ -86,11 +86,14 @@ public static class RecommendationEndpoints
                 int recommendationId,
                 UpdateRecommendationDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    recommendationId != dto.RecommendationId
-                        ? Results.Problem(
+                {
+                    if (recommendationId != dto.RecommendationId)
+                        return Results.Problem(
                             detail: "Route recommendationId does not match body RecommendationId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await EditAndReturnNoContentAsync(recs, dto)))
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await recs.EditAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapDelete("/{recommendationId:int}",
@@ -183,12 +186,5 @@ public static class RecommendationEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    private static async Task<IResult> EditAndReturnNoContentAsync(
-        IRecommendationWriteService recs, UpdateRecommendationDto dto)
-    {
-        await recs.EditAsync(dto);
-        return Results.NoContent();
     }
 }

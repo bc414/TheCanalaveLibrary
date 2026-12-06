@@ -91,11 +91,14 @@ public static class ChapterEndpoints
         group.MapPut("/content/{chapterContentId:long}",
                 (IChapterWriteService chapters, long chapterContentId, UpdateChapterContentDto dto) =>
                     EndpointHelpers.ExecuteAsync(async () =>
-                        chapterContentId != dto.ChapterContentId
-                            ? Results.Problem(
+                    {
+                        if (chapterContentId != dto.ChapterContentId)
+                            return Results.Problem(
                                 detail: "Route chapterContentId does not match body ChapterContentId.",
-                                statusCode: StatusCodes.Status400BadRequest)
-                            : await UpdateContentAndReturnNoContentAsync(chapters, dto)))
+                                statusCode: StatusCodes.Status400BadRequest);
+                        await chapters.UpdateChapterContentAsync(dto);
+                        return Results.NoContent();
+                    }))
             .RequireAuthorization();
 
         group.MapPut("/{chapterId:int}/primary/{chapterContentId:long}",
@@ -135,15 +138,5 @@ public static class ChapterEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    // Mirrors CommentEndpoints' EditAndReturnNoContentAsync — the ternary's other branch
-    // (Results.Problem) is a sync IResult, so this branch needs its own async method + await to
-    // share a static type with the enclosing async lambda.
-    private static async Task<IResult> UpdateContentAndReturnNoContentAsync(
-        IChapterWriteService chapters, UpdateChapterContentDto dto)
-    {
-        await chapters.UpdateChapterContentAsync(dto);
-        return Results.NoContent();
     }
 }

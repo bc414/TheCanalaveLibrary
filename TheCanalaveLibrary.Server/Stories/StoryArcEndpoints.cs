@@ -44,10 +44,13 @@ public static class StoryArcEndpoints
 
         group.MapPut("/{storyArcId:int}", (IStoryArcWriteService arcs, int storyArcId, UpdateStoryArcDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    storyArcId != dto.StoryArcId
-                        ? Results.Problem(detail: "Route storyArcId does not match body StoryArcId.",
-                            statusCode: StatusCodes.Status400BadRequest)
-                        : await UpdateAndRespondAsync(arcs, dto)))
+                {
+                    if (storyArcId != dto.StoryArcId)
+                        return Results.Problem(detail: "Route storyArcId does not match body StoryArcId.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    await arcs.UpdateArcAsync(dto);
+                    return Results.NoContent();
+                }))
             .RequireAuthorization();
 
         group.MapDelete("/{storyArcId:int}", (IStoryArcWriteService arcs, int storyArcId) =>
@@ -59,11 +62,5 @@ public static class StoryArcEndpoints
             .RequireAuthorization();
 
         return app;
-    }
-
-    private static async Task<IResult> UpdateAndRespondAsync(IStoryArcWriteService arcs, UpdateStoryArcDto dto)
-    {
-        await arcs.UpdateArcAsync(dto);
-        return Results.NoContent();
     }
 }
