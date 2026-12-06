@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0084
+next id: TA-0085
 
 ## Entries
 
@@ -524,4 +524,10 @@ next id: TA-0084
 - do: navigating client-side from one user's profile to another's, as a link in a vouch list does, renders the new profile's title without throwing, in both render modes
 - why: OnParametersSetAsync sets Header to null on a user change while the PageTitle content still reads Header.Username, so CanalaveErrorBoundary logs a NullReferenceException at that line; found in C1R1-12's correctness review and seen again by its finisher on 2026-12-05, in the server log over the circuit and in the browser console under WASM
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- added: 2026-12-05
+
+### TA-0084 · bug · A paged read asked for page 0 or below answers 500
+- do: every offset-paged read takes a page below 1 as page 1, as the story, fanon and tree-search reads already do, so no page number a caller sends gives a negative offset
+- why: the comment walls, the group listing and members, the blog-post listings, a conversation thread and the notification feed compute `(page - 1) * pageSize` unguarded, and Postgres refuses the negative OFFSET; found in C1R1-13's correctness review and seen again by its finisher on 2026-12-05 on /api/comments/{chapter,group,profile,blog-post}, /api/groups, /api/groups/1/members and /api/blog-posts/by-group/1
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs
 - added: 2026-12-05
