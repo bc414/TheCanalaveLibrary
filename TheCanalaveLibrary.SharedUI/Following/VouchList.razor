@@ -5,8 +5,7 @@
    Renders a list of vouches, each showing a UserCard + optional rich-text VouchText + date.
    When IsEditable is true (the active viewer owns this list), each row shows a remove control —
    the OnRemoveVouch EventCallback bubbles the vouched user's id up to the dispatcher.
-   The IsEditable gate is driven by the hosting dispatcher (WU30 sets it on the outgoing list);
-   the incoming vouch list is always read-only and fetched only for the owner at the service layer.
+   The IsEditable gate is driven by the hosting dispatcher (WU30 sets it on the outgoing list).
    Authorization is enforced in IFollowingWriteService.RemoveVouchAsync — this component only
    controls visibility. *@
 

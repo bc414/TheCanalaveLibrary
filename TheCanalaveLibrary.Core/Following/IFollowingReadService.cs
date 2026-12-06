@@ -14,12 +14,4 @@ public interface IFollowingReadService
     /// row exists. Used by the profile dispatcher to initialise FollowButton and VouchButton.
     /// </summary>
     Task<UserRelationshipStateDto> GetRelationshipStateAsync(int targetUserId);
-
-    /// <summary>
-    /// Returns the vouches that other users have given to the <em>currently authenticated user</em>.
-    /// Private — incoming vouches are visible only to their recipient (§5.8 display asymmetry).
-    /// The active user's id comes from <c>IActiveUserContext</c>, not a parameter, so this method
-    /// cannot be called for an arbitrary user's incoming list — by design.
-    /// </summary>
-    Task<IReadOnlyList<VouchDisplayDto>> GetIncomingVouchesAsync();
 }

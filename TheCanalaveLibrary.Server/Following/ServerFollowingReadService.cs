@@ -5,17 +5,12 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Server-side read implementation of <see cref="IFollowingReadService"/>. Uses
-/// <see cref="ReadOnlyApplicationDbContext"/> (no-tracking) and projects straight to DTOs.
-/// Avatar URLs are copied verbatim from <c>User.ProfilePictureRelativeUrl</c> (or a default
-/// fallback) — not resolved through <c>ISpriteReadService</c>. Badges project the curated visible
-/// subset (DisplayOrder &gt; 0, ordered by DisplayOrder); <see cref="UserCard"/> caps the display row.
+/// <see cref="ReadOnlyApplicationDbContext"/> (no-tracking).
 /// </summary>
 public class ServerFollowingReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser) : IFollowingReadService
 {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
-
     /// <summary>
     /// Exposed so the derived write service can use the active user (the shared
     /// <c>RequireUserId()</c> guard, and its kind-(g) profile guard) without re-capturing the
@@ -49,33 +44,5 @@ public class ServerFollowingReadService(
             .CountAsync(v => v.VouchingUserId == viewerId);
 
         return new UserRelationshipStateDto(isFollowing, receiveAlerts, isVouched, outgoingVouchCount);
-    }
-
-    public async Task<IReadOnlyList<VouchDisplayDto>> GetIncomingVouchesAsync()
-    {
-        int? ownerId = activeUser.UserId;
-        if (ownerId is null)
-            return [];
-
-        await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
-        return await readDb.Vouches
-            .Where(v => v.VouchedUserId == ownerId)
-            .OrderBy(v => v.DateVouched)
-            .Select(v => new VouchDisplayDto(
-                new UserCardDto(
-                    v.VouchingUser.Id,
-                    v.VouchingUser.UserName!,
-                    v.VouchingUser.Tagline,
-                    v.VouchingUser.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
-                    v.VouchingUser.UserBadges
-                        .AsQueryable().Where(SiteBadges.IsDisplayed)
-                        .OrderBy(ub => ub.DisplayOrder)
-                        .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
-                        .ToList()
-                ),
-                v.VouchText,
-                v.DateVouched
-            ))
-            .ToListAsync();
     }
 }

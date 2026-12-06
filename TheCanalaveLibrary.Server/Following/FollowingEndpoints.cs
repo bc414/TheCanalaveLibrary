@@ -6,18 +6,13 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Layer-5 API surface for <see cref="IFollowingReadService"/> / <see cref="IFollowingWriteService"/>
 /// (Following + Vouches). Thin pass-throughs: no business logic or auth logic here — the
-/// self-follow/self-vouch guards, the <see cref="FollowingConstants.MaxVouchesPerUser"/> limit, and
-/// the incoming-vouches viewer-scoping all live in <c>ServerFollowingReadService</c>/
-/// <c>ServerFollowingWriteService</c> (single enforcement point). Every write handler wraps in the
+/// self-follow/self-vouch guards and the <see cref="FollowingConstants.MaxVouchesPerUser"/> limit
+/// live in <c>ServerFollowingWriteService</c> (single enforcement point). Every write handler wraps in the
 /// shared <see cref="EndpointHelpers.ExecuteAsync"/> for exception→status translation
 /// (layer5-wasm.md §"The Error-Translation Contract").
 /// <para>
 /// Read auth: <see cref="IFollowingReadService.GetRelationshipStateAsync"/> is public — it
 /// degrades to a zero-state DTO for anonymous callers rather than throwing.
-/// <see cref="IFollowingReadService.GetIncomingVouchesAsync"/> is gated with <c>RequireAuthorization()</c> — it resolves the target user from the cookie
-/// (<c>IActiveUserContext</c>), never a route parameter, so it is meaningless for an anonymous caller
-/// and the incoming-vouches list is private to its recipient (§5.8) rather than mirroring a public
-/// page.
 /// </para>
 /// <para>
 /// Write auth: <c>RequireAuthorization()</c> on every write — every
@@ -49,10 +44,6 @@ public static class FollowingEndpoints
         group.MapGet("/relationship/{targetUserId:int}",
             async (IFollowingReadService following, int targetUserId) =>
                 Results.Ok(await following.GetRelationshipStateAsync(targetUserId)));
-
-        group.MapGet("/vouches/incoming", async (IFollowingReadService following) =>
-                Results.Ok(await following.GetIncomingVouchesAsync()))
-            .RequireAuthorization();
 
         // ── Writes (authenticated — business-rule rejections are 400 via FollowingValidationException;
         //    see class summary "Status-code seam resolved") ──

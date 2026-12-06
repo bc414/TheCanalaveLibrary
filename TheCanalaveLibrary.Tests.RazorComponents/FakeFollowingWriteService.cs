@@ -26,9 +26,7 @@ public class FakeFollowingWriteService : IFollowingWriteService
     public Task VouchAsync(int targetUserId, string? vouchText) { VouchCalls.Add((targetUserId, vouchText)); return Done(); }
     public Task RemoveVouchAsync(int targetUserId) { RemoveVouchCalls.Add(targetUserId); return Done(); }
 
-    // Read methods — return harmless defaults; not exercised by the component render tests.
+    // Read method — returns a harmless default; not exercised by the component render tests.
     public Task<UserRelationshipStateDto> GetRelationshipStateAsync(int targetUserId) =>
         Task.FromResult(new UserRelationshipStateDto(false, false, false, 0));
-    public Task<IReadOnlyList<VouchDisplayDto>> GetIncomingVouchesAsync() =>
-        Task.FromResult<IReadOnlyList<VouchDisplayDto>>([]);
 }

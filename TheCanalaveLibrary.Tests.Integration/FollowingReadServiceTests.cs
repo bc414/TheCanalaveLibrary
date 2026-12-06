@@ -8,8 +8,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="IFollowingReadService"/> (WU21). Covers the read-side
-/// contracts: <c>GetRelationshipStateAsync</c> correctness; <c>GetIncomingVouchesAsync</c>
-/// (private — scoped to the active user only, §5.8 asymmetry); and the outgoing vouches, public,
+/// contracts: <c>GetRelationshipStateAsync</c> correctness; and the outgoing vouches, public,
 /// which the profile header carries (<see cref="IUserProfileReadService.GetProfileHeaderAsync"/>).
 ///
 /// Tier: <b>Integration</b> (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
@@ -75,47 +74,6 @@ public class FollowingReadServiceTests(PostgresFixture postgres) : IntegrationTe
         state.OutgoingVouchCount.Should().Be(0);
     }
 
-    // ── GetIncomingVouchesAsync ──────────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetIncomingVouchesAsync_ReturnsVouchesForCurrentUser()
-    {
-        int voucherA = await SeedUserAsync();
-        int voucherB = await SeedUserAsync();
-
-        await SeedVouchAsync(voucherA, _viewerId, null);
-        await SeedVouchAsync(voucherB, _viewerId, null);
-
-        // Active user is _viewerId — incoming vouches are the two we just seeded.
-        IReadOnlyList<VouchDisplayDto> incoming = await CallGetIncomingVouchesAsync();
-        incoming.Select(v => v.User.UserId).Should()
-            .BeEquivalentTo(new[] { voucherA, voucherB },
-                "incoming vouches are scoped to the active user");
-    }
-
-    [Fact]
-    public async Task GetIncomingVouchesAsync_DoesNotRevealOtherUsersIncomingVouches()
-    {
-        // Seed a vouch targeted at _targetId (not the active user _viewerId).
-        int voucherX = await SeedUserAsync();
-        await SeedVouchAsync(voucherX, _targetId, null);
-
-        // Active user is _viewerId — should see 0 incoming vouches (the seeded one targets _targetId).
-        IReadOnlyList<VouchDisplayDto> incoming = await CallGetIncomingVouchesAsync();
-        incoming.Should().NotContain(v => v.User.UserId == voucherX,
-            "incoming vouches scoped to the active user must not reveal other users' received vouches");
-    }
-
-    [Fact]
-    public async Task GetIncomingVouchesAsync_Anonymous_ReturnsEmpty()
-    {
-        Factory.Services.GetRequiredService<FakeActiveUserContext>().UserId = null;
-        Factory.Services.GetRequiredService<FakeActiveUserContext>().IsAuthenticated = false;
-
-        IReadOnlyList<VouchDisplayDto> incoming = await CallGetIncomingVouchesAsync();
-        incoming.Should().BeEmpty("anonymous callers have no incoming vouches to show");
-    }
-
     // ── Outgoing vouches: the profile header's list ──────────────────────────────
 
     [Fact]
@@ -179,12 +137,5 @@ public class FollowingReadServiceTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = Factory.Services.CreateScope();
         IFollowingReadService svc = scope.ServiceProvider.GetRequiredService<IFollowingReadService>();
         return await svc.GetRelationshipStateAsync(targetId);
-    }
-
-    private async Task<IReadOnlyList<VouchDisplayDto>> CallGetIncomingVouchesAsync()
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        IFollowingReadService svc = scope.ServiceProvider.GetRequiredService<IFollowingReadService>();
-        return await svc.GetIncomingVouchesAsync();
     }
 }
