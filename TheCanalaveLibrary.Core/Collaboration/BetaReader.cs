@@ -3,7 +3,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// Draft-access authorization — a registered user granted permission to read/comment on a story
 /// pre-publication. Sits beside <see cref="CoAuthor"/> in the permissions family, not the credit
-/// family (see <c>Server/ReferenceSQL/CanalaveDBCreation.sql</c>'s original table grouping). This is
+/// family (the 2025 DDL's original table grouping). This is
 /// a different concept from <see cref="StoryAcknowledgment"/>'s Beta Reader role, which is public
 /// *credit*, not access — a story can have a beta reader who is never publicly credited, and credit
 /// a beta reader who never had draft access (e.g. helped before the story was posted here). Dormant:

@@ -76,7 +76,7 @@ public sealed class UserStoryInteractionDateConfiguration : IEntityTypeConfigura
 /// <para><b>Why there is no <c>Recommendation.UserStoryInteractions</c> collection.</b> It used to
 /// exist, unpaired, and minted a shadow <c>user_story_interactions.recommendation_id</c> FK column
 /// that nothing wrote. That was a fossil of the 2025 DDL's <c>SourceRecommendationID INT NULL</c> on
-/// <c>UserStoryInteractions</c> (<c>CanalaveDBCreation.sql</c>), from before attribution moved to this
+/// <c>UserStoryInteractions</c>, from before attribution moved to this
 /// sparse partition — a mostly-null column on a hot table for a feature absent from its filtering
 /// job. Removed by migration <c>WU_InertFeatures</c> (2026-09-30); the explicit
 /// <c>WithMany()</c> below is the only recommendation edge this partition has.</para>
