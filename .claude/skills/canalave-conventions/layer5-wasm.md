@@ -126,7 +126,8 @@ Value-tuple returns (`Task<(T[] Items, int TotalCount)>`) don't round-trip named
 (`TheCanalaveLibrary.Core/Http/PagedResult.cs`) — construct it server-side from the tuple,
 deconstruct client-side back to the tuple shape the interface expects. This is a paging *envelope*
 at the HTTP boundary only, not a service-contract change — the interface signature itself stays a
-tuple. The pattern is `GroupEndpoints`' listing and `ClientGroupReadService.GetListingsAsync`.
+tuple. The pattern is `GroupEndpoints`' listing, which returns `EndpointHelpers.Paged(tuple)`, and
+`ClientGroupReadService.GetListingsAsync`.
 
 ### Streams and multipart
 

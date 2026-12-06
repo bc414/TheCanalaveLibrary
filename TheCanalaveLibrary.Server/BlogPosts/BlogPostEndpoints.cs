@@ -7,10 +7,9 @@ namespace TheCanalaveLibrary.Server;
 /// Thin pass-throughs: no business logic here — validation, sanitization, and the author-only
 /// ownership checks live in the service (single enforcement point). Every write handler wraps in
 /// the shared <see cref="EndpointHelpers.ExecuteAsync"/> for exception→status translation
-/// (layer5-wasm.md §"The Error-Translation Contract"). <see cref="IBlogPostReadService.GetByAuthorAsync"/>/
-/// <see cref="IBlogPostReadService.GetByGroupAsync"/> translate through <see cref="PagedResult{T}"/>
-/// at the HTTP boundary only (layer5-wasm.md §"Paged results") — the tuple shape the interface
-/// expects is unchanged.
+/// (layer5-wasm.md §"The Error-Translation Contract"). The three paged listings (by author, by
+/// group, site) translate through <see cref="PagedResult{T}"/> at the HTTP boundary only
+/// (layer5-wasm.md §"Paged results") — the tuple shape the interface expects is unchanged.
 /// <para>
 /// Read auth: public for the detail/author/group listing reads — mirrors the public profile Blog
 /// tab and public <c>GroupPage</c> (no <c>[Authorize]</c>). <see cref="IBlogPostReadService.GetForEditAsync"/>
@@ -51,11 +50,7 @@ public static class BlogPostEndpoints
 
         group.MapGet("/by-author/{authorId:int}", async (
             IBlogPostReadService blogPosts, int authorId, int page, int pageSize, bool includeUnpublished = false) =>
-        {
-            (BlogPostListingDto[] Items, int TotalCount) result =
-                await blogPosts.GetByAuthorAsync(authorId, page, pageSize, includeUnpublished);
-            return Results.Ok(new PagedResult<BlogPostListingDto>(result.Items, result.TotalCount));
-        });
+            EndpointHelpers.Paged(await blogPosts.GetByAuthorAsync(authorId, page, pageSize, includeUnpublished)));
 
         // Author-only editor read — wrapped in ExecuteAsync (unlike the other reads) because
         // GetForEditAsync enforces the author gate and throws UnauthorizedAccessException for a
@@ -69,11 +64,7 @@ public static class BlogPostEndpoints
 
         group.MapGet("/by-group/{groupId:int}", async (
             IBlogPostReadService blogPosts, int groupId, int page, int pageSize) =>
-        {
-            (BlogPostListingDto[] Items, int TotalCount) result =
-                await blogPosts.GetByGroupAsync(groupId, page, pageSize);
-            return Results.Ok(new PagedResult<BlogPostListingDto>(result.Items, result.TotalCount));
-        });
+            EndpointHelpers.Paged(await blogPosts.GetByGroupAsync(groupId, page, pageSize)));
 
         // Site announcements (WU-SiteNews) — public list. includeUnpublished is NOT trusted here:
         // the read service demotes a forged true to the published view unless the viewer is a
@@ -81,11 +72,7 @@ public static class BlogPostEndpoints
         // endpoint-authz sweep 2026-07-18 posture).
         group.MapGet("/site", async (
             IBlogPostReadService blogPosts, int page, int pageSize, bool includeUnpublished = false) =>
-        {
-            (BlogPostListingDto[] Items, int TotalCount) result =
-                await blogPosts.GetSiteAnnouncementsAsync(page, pageSize, includeUnpublished);
-            return Results.Ok(new PagedResult<BlogPostListingDto>(result.Items, result.TotalCount));
-        });
+            EndpointHelpers.Paged(await blogPosts.GetSiteAnnouncementsAsync(page, pageSize, includeUnpublished)));
 
         // Moderator/admin-only editor read — same ExecuteAsync wrapping as /edit above:
         // GetSiteAnnouncementForEditAsync itself throws UnauthorizedAccessException for a

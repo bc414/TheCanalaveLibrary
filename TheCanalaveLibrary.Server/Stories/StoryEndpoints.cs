@@ -97,9 +97,7 @@ public static class StoryEndpoints
                 // WASM listing came back empty: /discover's Date-published sort showed no stories
                 // (WU-TrackerFixes browser pass, 2026-10-13).
                 IReadOnlyCollection<int>? restrictTo = restrictToStoryIds is { Length: > 0 } ? restrictToStoryIds : null;
-                (StoryListingDto[] Items, int TotalCount) result =
-                    await stories.GetListingsAsync(filter, restrictTo, personalScope);
-                return Results.Ok(new PagedResult<StoryListingDto>(result.Items, result.TotalCount));
+                return EndpointHelpers.Paged(await stories.GetListingsAsync(filter, restrictTo, personalScope));
             }));
 
         // Mature count-line disclosure reads (WU-AccessGate) — interstitial-grade metadata only.

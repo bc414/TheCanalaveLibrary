@@ -40,10 +40,7 @@ public static class GroupEndpoints
         // ── Reads (public — see class summary) ──
 
         group.MapGet("/", async (IGroupReadService groups, int page, int pageSize) =>
-        {
-            (GroupCardDto[] Items, int TotalCount) result = await groups.GetListingsAsync(page, pageSize);
-            return Results.Ok(new PagedResult<GroupCardDto>(result.Items, result.TotalCount));
-        });
+            EndpointHelpers.Paged(await groups.GetListingsAsync(page, pageSize)));
 
         group.MapGet("/{groupId:int}", async (IGroupReadService groups, int groupId) =>
             Results.Json(await groups.GetByIdAsync(groupId)));
@@ -57,10 +54,7 @@ public static class GroupEndpoints
             Results.Json(await groups.GetCurrentUserRoleAsync(groupId)));
 
         group.MapGet("/{groupId:int}/members", async (IGroupReadService groups, int groupId, int page, int pageSize) =>
-        {
-            (GroupMemberDto[] Members, int TotalCount) result = await groups.GetMembersAsync(groupId, page, pageSize);
-            return Results.Ok(new PagedResult<GroupMemberDto>(result.Members, result.TotalCount));
-        });
+            EndpointHelpers.Paged(await groups.GetMembersAsync(groupId, page, pageSize)));
 
         // ── Writes (authenticated floor — member/admin gates enforced by the service, translated here) ──
 

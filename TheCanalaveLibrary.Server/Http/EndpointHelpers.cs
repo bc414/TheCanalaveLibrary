@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Shared write-endpoint exception→status translation (layer5-wasm.md §"The Error-Translation
-/// Contract"). Every <c>{Feature}Endpoints.cs</c> write handler wraps its body in
+/// Contract"), and the paged reads' envelope (<see cref="Paged{T}"/>). Every <c>{Feature}Endpoints.cs</c> write handler wraps its body in
 /// <see cref="ExecuteAsync"/> instead of hand-rolling its own try/catch — this is the single
 /// copy of the mapping, extended past TagEndpoints' original 3-case version to the full set of
 /// exception types thrown across the service layer.
@@ -22,6 +22,10 @@ public static class EndpointHelpers
     /// <see cref="CanalaveValidationException.Errors"/> list as a string array
     /// (WU-ParityAndRemaining, 2026-10-13).</summary>
     public const string ErrorsExtension = "errors";
+
+    /// <summary>A paged read's <c>(Items, TotalCount)</c> tuple as a 200 <see cref="PagedResult{T}"/> body.</summary>
+    public static IResult Paged<T>((T[] Items, int TotalCount) page) =>
+        Results.Ok(new PagedResult<T>(page.Items, page.TotalCount));
 
     public static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action)
     {
