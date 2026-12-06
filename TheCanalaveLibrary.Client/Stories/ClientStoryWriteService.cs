@@ -72,9 +72,4 @@ public sealed class ClientStoryWriteService(HttpClient http) : ClientStoryReadSe
         HttpResponseMessage response = await Http.DeleteAsync($"api/stories/{storyId}");
         await ThrowIfWriteFailedAsync(response);
     }
-
-    /// <summary>Status-code → contract-exception translation (inverse of StoryEndpoints') — the
-    /// shared shape.</summary>
-    private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
-        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new StoryValidationException([.. errs]));
 }

@@ -59,13 +59,11 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
             url += "?" + string.Join('&', queryParts);
 
         HttpResponseMessage response = await Http.PostAsJsonAsync(url, filter);
-        // ApplyFiltersAsync's ValidateShipShape can throw StoryValidationException (400) for
-        // malformed ship criteria — the ExecuteAsync wrap on the server side that makes this
-        // reachable (rather than a 500) landed at the same WU (WU-ErrorHandling2, 2026-07-30); the
-        // write-shaped translator is reused here (not ThrowIfReadFailedAsync) because this is the
-        // one story read with a genuine validation factory to reconstruct.
-        await ClientHttpHelpers.ThrowIfWriteFailedAsync(
-            response, errs => new StoryValidationException([.. errs]));
+        // ApplyFiltersAsync's ValidateShipShape can throw StoryValidationException for malformed
+        // ship criteria, which StoryEndpoints' ExecuteAsync wrap answers 400 rather than 500; the
+        // write-shaped translator is reused here (not ThrowIfReadFailedAsync) because the filter
+        // reads have a genuine validation factory to reconstruct.
+        await ThrowIfWriteFailedAsync(response);
         PagedResult<StoryListingDto> result =
             (await response.Content.ReadFromJsonAsync<PagedResult<StoryListingDto>>())!;
         return (result.Items, result.TotalCount);
@@ -86,8 +84,7 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
     {
         HttpResponseMessage response =
             await Http.PostAsJsonAsync($"api/stories/random-batch?batchSize={batchSize}", filter);
-        await ClientHttpHelpers.ThrowIfWriteFailedAsync(
-            response, errs => new StoryValidationException([.. errs]));
+        await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<StoryListingDto[]>() ?? [];
     }
 
@@ -98,8 +95,7 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
 
         string query = string.Join('&', candidateIds.Select(id => $"candidateIds={id}"));
         HttpResponseMessage response = await Http.PostAsJsonAsync($"api/stories/filter-candidates?{query}", filter);
-        await ClientHttpHelpers.ThrowIfWriteFailedAsync(
-            response, errs => new StoryValidationException([.. errs]));
+        await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<List<int>>() ?? [];
     }
 
@@ -120,4 +116,9 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
         return await Http.GetFromJsonAsync<List<StoryTitleSearchDto>>(
             $"api/stories/search-by-title?term={Uri.EscapeDataString(term)}") ?? [];
     }
+
+    /// <summary>Status-code → contract-exception translation (inverse of StoryEndpoints') — the
+    /// shared shape.</summary>
+    protected static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
+        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new StoryValidationException([.. errs]));
 }
