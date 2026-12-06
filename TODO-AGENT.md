@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0091
+next id: TA-0092
 
 ## Entries
 
@@ -566,4 +566,10 @@ next id: TA-0091
 - do: a recommendation submit for a story the user already holds a recommendation on, and an unblock of a recommendation that is not removed, are refused with 400 and their message, as the service's other business-rule refusals are, so on both render modes the page shows that message, never the session-expired message or the generic error, and the WASM client's summary claims no 401 arm that carries the detail
 - why: ServerRecommendationWriteService throws InvalidOperationException for both, the type the error-translation contract keeps for the signed-out guard, so EndpointHelpers answers 401, which ClientHttpHelpers rebuilds as SessionExpiredException; found as C1R1-39 and seen on 2026-12-06, when TestUser's WASM submit on /story/3 from a second tab, after the first tab's submit answered 200, answered 401 and showed `Your session has expired — sign in again to continue.`
 - code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.Tests.Integration/RecommendationWriteServiceTests.cs
+- added: 2026-12-06
+
+### TA-0091 · bug · A profile picture or cover whose file has no type shows the generic error on WASM
+- do: a profile picture or cover upload of a file the browser gives no type is refused on WASM with the server's own message, `Images must be JPEG, PNG or WebP files.`, as on the circuit, never the generic error
+- why: the WASM client puts the browser file's type on the upload part, and `new MediaTypeHeaderValue("")` throws ArgumentException before any request; found in C1R1-41's correctness review and seen by its finisher on 2026-12-06, when TestUser's untyped file on /settings showed `Something went wrong on our end. Please try again.` on WASM and `Images must be JPEG, PNG or WebP files.` on the circuit
+- code: TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Client/Profiles/ClientUserSettingsService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryWriteService.cs
 - added: 2026-12-06
