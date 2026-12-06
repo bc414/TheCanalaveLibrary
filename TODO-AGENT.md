@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0094
+next id: TA-0095
 
 ## Entries
 
@@ -584,4 +584,10 @@ next id: TA-0094
 - do: a non-manager's full load of /news shows the pager whenever the published announcements fill more than one page, on the circuit and on WASM, as a client-side navigation to /news already does
 - why: NewsPage persists its announcements but not their total, and restore-or-fetch skips the load for a non-manager, so the total stays 0 and the pager never renders; found in C1R1-43's correctness review and seen by its finisher on 2026-12-06, when an anonymous full load of /news on WASM with 22 published announcements showed 20 cards and no pager, while a client-side navigation showed `Showing 1–20 of 22`
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor
+- added: 2026-12-06
+
+### TA-0094 · polish · App.razor's comment says the app outside the Identity pages is InteractiveServer
+- do: the comment on App.razor's HttpContext parameter says that pages other than the Identity pages render InteractiveAuto, which is the mode PageRenderMode returns, as a plain rewrite under the comments rule
+- why: the comment predates the Global Flip and still names InteractiveServer; C1R1-44's fidelity review found it and its finisher confirmed it on 2026-12-06, outside that item's client files
+- code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-06
