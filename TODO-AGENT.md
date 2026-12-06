@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0093
+next id: TA-0094
 
 ## Entries
 
@@ -578,4 +578,10 @@ next id: TA-0093
 - do: a signed-in user who opens the chapter editor of a story they do not author sees the editor's forbidden state, as the story editor shows for the same user, on the circuit and on WASM, never the error boundary
 - why: the chapter editor reads the story's edit data before the try that catches UnauthorizedAccessException, so that read's refusal escapes it; found in C1R1-42's correctness review and seen by its finisher on 2026-12-06, when AuthorBeta's /story/1/chapter/1/edit on WASM answered 403 and showed `Something went wrong displaying this page.`
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-06
+
+### TA-0093 · bug · A full load of /news with more than one page of announcements shows no pager to a non-manager
+- do: a non-manager's full load of /news shows the pager whenever the published announcements fill more than one page, on the circuit and on WASM, as a client-side navigation to /news already does
+- why: NewsPage persists its announcements but not their total, and restore-or-fetch skips the load for a non-manager, so the total stays 0 and the pager never renders; found in C1R1-43's correctness review and seen by its finisher on 2026-12-06, when an anonymous full load of /news on WASM with 22 published announcements showed 20 cards and no pager, while a client-side navigation showed `Showing 1–20 of 22`
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor
 - added: 2026-12-06
