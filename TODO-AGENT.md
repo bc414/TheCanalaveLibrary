@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0088
+next id: TA-0089
 
 ## Entries
 
@@ -548,4 +548,10 @@ next id: TA-0088
 - do: an import parse that fails with anything but an import refusal or an oversized file, the ImportParse limiter's 429 on WASM included, ends the panel's `Reading…` state and shows a message in the panel, in all three parse modes (one file per chapter, one document, an EPUB), as the re-split and the commit already do
 - why: the three parse handlers catch only ImportException and IOException, and the WASM client throws the edge limiter's plain-text 429 as an HttpRequestException, which escapes the handler before the panel re-renders; found in C1R1-35's correctness review and seen by its finisher on 2026-12-06, when TestUser's WASM document import on /story/8/edit got 429 from /api/content-import/document while twelve uploads held ImportParse, and the panel stayed on `Reading…` with no message
 - code: TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
+- added: 2026-12-06
+
+### TA-0088 · bug · Moving from one tag's adoption page to another keeps the first tag's offer
+- do: navigating in place from one `/tag-adoptions/{TagId}` to another, as `Blazor.navigateTo` or a link between them does, loads and shows the new tag's offer (or its no-offer message) and clears the last result and any error, in both render modes
+- why: TagAdoptionDetailPage loads only in OnInitializedAsync, so a reused instance keeps the first tag's Page and its Adopt buttons then act on the new TagId; found in C1R1-36's correctness review and seen by its finisher on 2026-12-06, when AuthorAlpha's WASM in-place move from /tag-adoptions/47 to /tag-adoptions/99999 kept showing tag 47's offer with no fetch for 99999
+- code: TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor
 - added: 2026-12-06
