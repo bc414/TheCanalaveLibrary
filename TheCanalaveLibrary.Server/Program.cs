@@ -416,13 +416,6 @@ var sitePublicBaseUrl = builder.Configuration["Site:PublicBaseUrl"] ?? "https://
 var imagePublicBaseUrl = builder.Configuration["ImageStorage:PublicBaseUrl"];
 builder.Services.AddSingleton<IPublicUrlProvider>(
     new PublicUrlProvider(sitePublicBaseUrl, imagePublicBaseUrl));
-// Image storage provider switch (WU-S3Garage): "Local" (default — wwwroot/uploads, static
-// files) or "S3" (Garage in dev via the Aspire AppHost's env injection, Cloudflare R2 in prod)
-// behind the same frozen IImageStorageService. Read eagerly like the connection string above —
-// fine in production/Aspire where env vars exist at boot; the integration-test host always gets
-// Local (see TestAppFactory's config-eagerness note). S3 mode also maps the /uploads serving
-// route below. Wire-format constraints that keep Garage and R2 interchangeable live in
-// S3ImageStorageService.CreateClient.
 // Per-user write throttle (WU-Security) — the transport-agnostic enforcement point L2 write
 // services and ImageUploadProcessor call. Singleton: one token-bucket table for the process,
 // same lifetime reasoning as ServerHtmlSanitizationService. See security.md "Write Throttling".
@@ -430,6 +423,13 @@ builder.Services.AddSingleton<IWriteRateLimitService, ServerWriteRateLimitServic
 // Shared upload hardening step (sniff + re-encode) both storage impls consume — scoped because
 // it reads the scoped IActiveUserContext for the per-user upload throttle.
 builder.Services.AddScoped<ImageUploadProcessor>();
+// Image storage provider switch (WU-S3Garage): "Local" (default — wwwroot/uploads, static
+// files) or "S3" (Garage in dev via the Aspire AppHost's env injection, Cloudflare R2 in prod)
+// behind the same frozen IImageStorageService. Read eagerly like the connection string above —
+// fine in production/Aspire where env vars exist at boot; the integration-test host always gets
+// Local (see TestAppFactory's config-eagerness note). S3 mode also maps the /uploads serving
+// route below. Wire-format constraints that keep Garage and R2 interchangeable live in
+// S3ImageStorageService.CreateClient.
 string imageStorageProvider = builder.Configuration["ImageStorage:Provider"] ?? "Local";
 bool useS3ImageStorage = imageStorageProvider.Equals("S3", StringComparison.OrdinalIgnoreCase);
 if (useS3ImageStorage)
