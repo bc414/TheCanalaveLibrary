@@ -59,17 +59,12 @@ internal static class ClientHttpHelpers
         Func<IReadOnlyList<string>, Exception> validationFactory)
     {
         if (response.IsSuccessStatusCode) return;
+        ThrowIfSessionOrAccessFailed(response.StatusCode);
 
         switch (response.StatusCode)
         {
             case HttpStatusCode.BadRequest:
                 throw validationFactory(await ReadValidationErrorsAsync(response));
-            case HttpStatusCode.Unauthorized:
-                throw new SessionExpiredException();
-            case HttpStatusCode.Forbidden:
-                throw new UnauthorizedAccessException("You don't have permission to perform this action.");
-            case HttpStatusCode.NotFound:
-                throw new KeyNotFoundException("The requested content was not found.");
             case HttpStatusCode.TooManyRequests:
                 await ThrowRateLimitedAsync(response);
                 return;
@@ -92,21 +87,30 @@ internal static class ClientHttpHelpers
     public static async Task ThrowIfReadFailedAsync(HttpResponseMessage response)
     {
         if (response.IsSuccessStatusCode) return;
+        ThrowIfSessionOrAccessFailed(response.StatusCode);
 
         switch (response.StatusCode)
         {
             case HttpStatusCode.BadRequest:
                 string? detail = await ReadProblemDetailAsync(response);
-                throw new InvalidOperationException(detail ?? "The request failed validation.");
+                throw new InvalidOperationException(detail ?? GenericValidationMessage);
+            default:
+                await ThrowServerFaultOrEnsureSuccessAsync(response);
+                return;
+        }
+    }
+
+    /// <summary>The 401, 403 and 404 arms both translators share; any other status returns.</summary>
+    private static void ThrowIfSessionOrAccessFailed(HttpStatusCode status)
+    {
+        switch (status)
+        {
             case HttpStatusCode.Unauthorized:
                 throw new SessionExpiredException();
             case HttpStatusCode.Forbidden:
                 throw new UnauthorizedAccessException("You don't have permission to perform this action.");
             case HttpStatusCode.NotFound:
                 throw new KeyNotFoundException("The requested content was not found.");
-            default:
-                await ThrowServerFaultOrEnsureSuccessAsync(response);
-                return;
         }
     }
 
