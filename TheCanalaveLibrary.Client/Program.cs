@@ -111,9 +111,7 @@ builder.Services.AddScoped<IMessagingWriteService, ClientMessagingWriteService>(
 builder.Services.AddScoped<ISpotlightReadService, ClientSpotlightReadService>();
 builder.Services.AddScoped<ISpotlightWriteService, ClientSpotlightWriteService>();
 builder.Services.AddScoped<ISpotlightSlotAllocator, ClientSpotlightSlotAllocator>();
-builder.Services.AddScoped<ISiteSettingsReadService, ClientSiteSettingsReadService>();
 builder.Services.AddScoped<ISiteSettingsWriteService, ClientSiteSettingsWriteService>();
-builder.Services.AddScoped<IBadgeReadService, ClientBadgeReadService>();
 builder.Services.AddScoped<IBadgeWriteService, ClientBadgeWriteService>();
 builder.Services.AddScoped<IContentImportService, ClientContentImportService>();
 builder.Services.AddScoped<IUserActivityWriteService, ClientUserActivityWriteService>();
@@ -121,8 +119,9 @@ builder.Services.AddScoped<IAccountStatusReadService, ClientAccountStatusReadSer
 // Remaining unregistered interfaces are deliberate structural exclusions — never client-implemented
 // (server-only infra) or with no client consumer. See layer5-wasm.md "Avoid": IImageStorageService,
 // IHtmlSanitizationService, IWriteRateLimitService, IExportService (anchor-link download, no client
-// impl). ISpriteReadService is registered above: the shared Core OptimisticSpriteReadService over the
-// server's sprite root from ClientRuntimeConfig.
+// impl). IBadgeReadService and ISiteSettingsReadService have no client consumer: components read
+// through the write interfaces, which inherit them. ISpriteReadService is registered above: the
+// shared Core OptimisticSpriteReadService over the server's sprite root from ClientRuntimeConfig.
 
 // Register HttpClient for dependency injection into services
 // The base address is configured to point to the server application.
