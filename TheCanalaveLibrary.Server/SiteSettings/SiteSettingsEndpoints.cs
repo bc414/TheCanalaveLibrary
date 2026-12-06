@@ -12,7 +12,7 @@ namespace TheCanalaveLibrary.Server;
 /// (layer5-wasm.md §"The Error-Translation Contract").
 /// <para>
 /// <b>Read auth.</b> <c>ServerSiteSettingsReadService</c> performs no role check of its own (plain
-/// single-row PK lookup) — same shape as <see cref="SiteDailyStatEndpoints"/>. Today the only
+/// single-row PK lookup). Today the only
 /// component that injects <see cref="ISiteSettingsReadService"/>/<see cref="ISiteSettingsWriteService"/>
 /// directly is <c>ModSpotlightPage</c> (<c>[Authorize(Roles = "Moderator,Admin")]</c>) — every
 /// public-facing consumer (e.g. <c>ServerSpotlightReadService</c>) reaches settings through its own

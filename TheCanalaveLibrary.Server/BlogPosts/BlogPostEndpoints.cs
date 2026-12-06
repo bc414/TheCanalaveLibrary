@@ -16,9 +16,12 @@ namespace TheCanalaveLibrary.Server;
 /// tab and public <c>GroupPage</c> (no <c>[Authorize]</c>). <see cref="IBlogPostReadService.GetForEditAsync"/>
 /// is gated to mirror <c>BlogPostEditorPage</c>'s own <c>@attribute [Authorize]</c>; the real
 /// ownership check still lives in the write service (the read only feeds the editor's UX
-/// pre-check per its doc comment). <see cref="IBlogPostReadService.GetByGroupAsync"/> does not
-/// check group membership itself (mirrors <c>CommentEndpoints</c>' public group-comments read) —
-/// visibility of the group's own content is enforced wherever the group is fetched, not here.
+/// pre-check per its doc comment). CORRECTION (C1R1-28): this doc used to say that
+/// <see cref="IBlogPostReadService.GetByGroupAsync"/>'s group visibility "is enforced wherever the
+/// group is fetched, not here", the reasoning <c>CommentEndpoints</c>' doc names as the defect:
+/// fetching the group elsewhere does nothing for a query keyed on the bare group FK, which escapes
+/// the group's audience filter. The read does not check group membership, but the service gates it
+/// on the group's own visibility (<see cref="GroupVisibilityGuard"/>).
 /// </para>
 /// <para>
 /// Write auth: <c>RequireAuthorization()</c> on every write — create/like require only an

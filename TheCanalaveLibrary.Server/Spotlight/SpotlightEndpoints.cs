@@ -16,7 +16,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>GetBlockAvailabilityAsync</c>) and the one write (<c>RedeemSlotAsync</c>) back only
 /// <c>SpotlightRedemptionPage</c> (<c>[Authorize]</c>), so they carry <c>RequireAuthorization()</c>
 /// as the floor — mod-only slot-granting/scheduling isn't exposed here at all (that's
-/// <see cref="ISpotlightSlotAllocator"/>, not yet part of the WASM-add pass); redemption's own
+/// <see cref="ISpotlightSlotAllocator"/>, on <see cref="SpotlightSlotAllocatorEndpoints"/>); redemption's own
 /// ownership/eligibility checks remain the enforcement point, this gate just keeps the failure mode
 /// a clean 401 from the cookie handler.
 /// </para>

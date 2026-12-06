@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Server;
 /// Layer-5 API surface for <see cref="IExternalVerificationReadService"/> /
 /// <see cref="IExternalVerificationWriteService"/> (WU39). Thin pass-throughs: no
 /// business logic here — validation and the mod/admin gate live in the service
-/// (<c>ServerExternalVerificationWriteService.RequireModerator</c>, the enforcement point of
+/// (its calls to the shared <c>ActiveUser.RequireModerator()</c>, the enforcement point of
 /// record). Every write handler wraps in <see cref="EndpointHelpers.ExecuteAsync"/> for
 /// exception→status translation, mirroring <c>ModerationEndpoints</c>.
 ///

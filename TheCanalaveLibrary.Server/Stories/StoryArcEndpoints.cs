@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Server;
 /// <para>
 /// Write auth: <c>RequireAuthorization()</c> on every write — every
 /// <see cref="IStoryArcWriteService"/> method requires an authenticated user
-/// (<c>ServerStoryArcWriteService.RequireAuthenticatedUser</c>, throws
+/// (the shared <c>ActiveUser.RequireUserId()</c> guard, throws
 /// <see cref="InvalidOperationException"/> otherwise, translated to 401), and additionally enforces
 /// story-author ownership via <see cref="UnauthorizedAccessException"/> (403). No
 /// <c>RequireRateLimiting(...)</c> — <c>CreateArcAsync</c> is throttled in the service

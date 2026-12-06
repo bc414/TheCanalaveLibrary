@@ -121,7 +121,6 @@ public static class StoryEndpoints
             EndpointHelpers.ExecuteAsync(async () =>
                 Results.Ok(await stories.FilterCandidateIdsAsync(candidateIds, filter))));
 
-        // Gated: bypasses the content-rating filter so authors always see their own mature stories
         // Anonymous-callable (WU-AccessGate Phase 1): feeds the PUBLIC profile Stories tab, which
         // 401-crashed on the anonymous WASM pass under the old RequireAuthorization gate (the
         // recurring split-brain class). Safe: the service gives non-owners the

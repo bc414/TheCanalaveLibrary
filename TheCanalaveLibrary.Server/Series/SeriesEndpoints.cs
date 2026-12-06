@@ -24,7 +24,7 @@ namespace TheCanalaveLibrary.Server;
 /// <para>
 /// Write auth: <c>RequireAuthorization()</c> on every write — every
 /// <see cref="ISeriesWriteService"/> method requires an authenticated user
-/// (<c>ServerSeriesWriteService.RequireAuthenticatedUser</c>), and membership/edit/delete
+/// (the shared <c>ActiveUser.RequireUserId()</c> guard), and membership/edit/delete
 /// mutations additionally enforce ownership via <c>UnauthorizedAccessException</c>, translated to
 /// 403 by <see cref="EndpointHelpers.ExecuteAsync"/>. No <c>RequireRateLimiting(...)</c> —
 /// <c>CreateSeriesAsync</c> is throttled in the service (<c>WriteActionKind.ContentCreate</c>, owner
