@@ -16,7 +16,6 @@ builder.AddServiceDefaults();
 // first needs it, add builder.AddRedisDistributedCache("cache") here, with the
 // Aspire.StackExchange.Redis.DistributedCaching package.
 
-// Add services to the container.
 builder.Services.AddRazorComponents()
     // DetailedErrors is Development-only by contract (logging.md §"Unhandled exceptions"):
     // prod clients get generic circuit errors; the server log carries the detail.
@@ -27,7 +26,6 @@ builder.Services.AddRazorComponents()
     // PrefersAnimatedSprites → ThemeContextProvider sprite resolution client-side).
     .AddAuthenticationStateSerialization(options => options.SerializeAllClaims = true);
 
-// Add HttpContextAccessor to access the HttpContext from services.
 builder.Services.AddHttpContextAccessor();
 
 // ProblemDetails envelope for the JSON API surface (WU-ErrorHandling2, 2026-07-30):
@@ -102,11 +100,8 @@ builder.Services.AddDataProtection()
     .PersistKeysToDbContext<ApplicationDbContext>()
     .SetApplicationName("TheCanalaveLibrary");
 
-// --- START: Corrected Identity Configuration ---
-
-// 1. Add base authentication services and the cookie scheme
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
-    .AddIdentityCookies(); // This is the correct way to add the cookie handler
+    .AddIdentityCookies();
 
 // Named moderator policy (identity-and-authorization.md §"Role-Based (Moderator) Gating") — the
 // edge role gate the mod endpoint groups apply on top of the services' own RequireModerator()
@@ -115,7 +110,7 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
 builder.Services.AddAuthorization(options =>
     options.AddPolicy(AuthorizationPolicies.RequireModerator, p => p.RequireRole("Moderator", "Admin")));
 
-// 2. Configure ApplicationCookie to handle 401/403 responses for Blazor
+// Configure ApplicationCookie to handle 401/403 responses for Blazor
 builder.Services.ConfigureApplicationCookie(options =>
 {
     // Explicit cookie hardening (WU-Security): these match today's framework defaults but are
@@ -137,7 +132,6 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
-// 3. Add the core Identity services, specifying your User type
 builder.Services.AddIdentityCore<User>(options =>
     {
         options.SignIn.RequireConfirmedAccount = true;
@@ -148,7 +142,6 @@ builder.Services.AddIdentityCore<User>(options =>
         // DbUpdateException 500 instead of a friendly validation error (fixed 2026-07-18).
         options.User.RequireUniqueEmail = true;
 
-        // Add sensible password requirements
         options.Password.RequireDigit = true;
         options.Password.RequireLowercase = true;
         options.Password.RequireUppercase = true;
@@ -162,9 +155,9 @@ builder.Services.AddIdentityCore<User>(options =>
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         options.Lockout.AllowedForNewUsers = true;
     })
-    .AddRoles<ApplicationRole>() // Add the Role service
-    .AddEntityFrameworkStores<ApplicationDbContext>() // Connect to your DbContext
-    .AddDefaultTokenProviders() // Add token providers for email, 2FA, etc.
+    .AddRoles<ApplicationRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders()
     // Registers CanalaveSignInManager as the SignInManager<User> so CanSignInAsync enforces
     // AccountStatus (Suspended/Banned) at the one choke point every sign-in path
     // (password/passkey/2FA/external) shares — WU38a, security.md "Account-Status Enforcement".
@@ -176,13 +169,11 @@ builder.Services.AddIdentityCore<User>(options =>
 // chain above: the last registration for a given service type wins on single-instance resolution.
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<User>, ApplicationUserClaimsPrincipalFactory>();
 
-// --- END: Corrected Identity Configuration ---
-
 // Email provider switch (WU-Email): "NoOp" (default — RegisterConfirmation.razor's on-page
 // confirmation link, gated on `EmailSender is IdentityNoOpEmailSender`) or "Smtp" (real send via
 // MailKit against whatever Email:Smtp points at — Mailpit under the Aspire AppHost's env
 // injection, the chosen provider's SMTP endpoint in production). Same shape as the
-// ImageStorage:Provider switch above.
+// ImageStorage:Provider switch below.
 //
 // Two registrations per branch since WU-NotifEmail (2026-07-31): IMailTransport is the general
 // outbound-mail seam (Server/Email/) that notification and private-message email use, and IEmailSender<User> is
@@ -321,10 +312,8 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Add your custom development data seeder
 builder.Services.AddScoped<DataSeeder>();
 
-// Services for dependency injection for the server
 builder.Services.AddScoped<IStoryReadService, ServerStoryReadService>();
 builder.Services.AddScoped<IStoryWriteService, ServerStoryWriteService>();
 // External-link verification (WU39) — colocated in the Stories cluster.
@@ -452,8 +441,7 @@ else
 builder.Services.AddScoped<ImageOrphanSweeper>();
 builder.Services.AddHostedService<ImageOrphanSweepWorker>();
 // Configuration happens once at construction and Sanitize() is thread-safe thereafter, so this is a
-// singleton rather than scoped (see ServerHtmlSanitizationService). First call site: WU17 chapter
-// write service. Future: WU19 comments, WU29 recommendations, WU31 blog posts, WU35 messaging.
+// singleton rather than scoped (see ServerHtmlSanitizationService).
 builder.Services.AddSingleton<IHtmlSanitizationService, ServerHtmlSanitizationService>();
 // Chapters (WU17/WU26) — L2 read/write services + reading-progress tracker.
 builder.Services.AddScoped<IChapterReadService, ServerChapterReadService>();
@@ -579,9 +567,6 @@ builder.Services.AddScoped<IBadgeReadService>(sp => sp.GetRequiredService<IBadge
 
 WebApplication app = builder.Build();
 
-// --- START: Seeding Logic (from our discussion) ---
-
-// Run development seeder
 if (app.Environment.IsDevelopment())
 {
     using (var scope = app.Services.CreateScope())
@@ -613,7 +598,6 @@ catch (Exception ex)
 // --- END: Seeding Logic ---
 */
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     // No HTML fallback path in dev (matches prior behavior for non-/api requests — this app had
@@ -702,7 +686,6 @@ app.MapRazorComponents<App>()
         typeof(TheCanalaveLibrary.SharedUI.SharedUIAssemblyIdentifier).Assembly
     );
 
-// Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
 
 // Mature-content consent endpoints (WU-AccessGate).
@@ -728,10 +711,6 @@ app.MapExternalVerificationEndpoints();
 app.MapTagEndpoints();
 app.MapFanonEndpoints();
 app.MapExportEndpoints();
-
-// WU-L5Sweep (2026-07-13): mechanical add-only Layer-5 batch — every remaining ServerXXXService's
-// HTTP surface. This is add-without-verify; the per-feature
-// Integration/browser verification wave is future work, not part of landing these routes.
 app.MapStoryArcEndpoints();
 app.MapStoryLineageEndpoints();
 app.MapStoryAcknowledgmentEndpoints();
