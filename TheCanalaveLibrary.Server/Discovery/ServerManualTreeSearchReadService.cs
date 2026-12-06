@@ -310,7 +310,7 @@ public class ServerManualTreeSearchReadService(
                 currentUserId)
             .ToListAsync(ct);
 
-        List<StoryListingDto> listings = await HydrateOrderedAsync(
+        StoryListingDto[] listings = await storyReadService.GetListingsByIdsAsync(
             [.. recs.Select(r => r.StoryId).Distinct()]);
         Dictionary<int, StoryListingDto> byId = listings.ToDictionary(l => l.StoryId);
 
@@ -324,8 +324,8 @@ public class ServerManualTreeSearchReadService(
     }
 
     /// <summary>Counts + pages one ordered story query, hydrating the page's ids into listings
-    /// via the existing <see cref="IStoryReadService.GetListingsByIdsAsync"/> (preserving the
-    /// page order — the hydrator does not).</summary>
+    /// via the existing <see cref="IStoryReadService.GetListingsByIdsAsync"/>, which keeps the
+    /// page order.</summary>
     private async Task<ManualTreeSectionDto<StoryListingDto>> PageStoriesAsync(
         IOrderedQueryable<Story> orderedQuery, int page, int pageSize, CancellationToken ct)
     {
@@ -336,14 +336,7 @@ public class ServerManualTreeSearchReadService(
             .Select(s => s.StoryId)
             .ToListAsync(ct);
 
-        return new ManualTreeSectionDto<StoryListingDto>(await HydrateOrderedAsync(pageIds), total);
-    }
-
-    private async Task<List<StoryListingDto>> HydrateOrderedAsync(IReadOnlyList<int> orderedIds)
-    {
-        if (orderedIds.Count == 0) return [];
-        StoryListingDto[] listings = await storyReadService.GetListingsByIdsAsync(orderedIds);
-        Dictionary<int, StoryListingDto> byId = listings.ToDictionary(l => l.StoryId);
-        return [.. orderedIds.Where(byId.ContainsKey).Select(id => byId[id])];
+        return new ManualTreeSectionDto<StoryListingDto>(
+            await storyReadService.GetListingsByIdsAsync(pageIds), total);
     }
 }
