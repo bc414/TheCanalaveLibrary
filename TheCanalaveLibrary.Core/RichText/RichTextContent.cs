@@ -31,5 +31,5 @@ public static partial class RichTextContent
     }
 
     [GeneratedRegex("<[^>]*>")]
-    private static partial Regex HtmlTag();
+    internal static partial Regex HtmlTag();
 }

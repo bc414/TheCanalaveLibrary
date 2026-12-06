@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using System.Web;
 
 namespace TheCanalaveLibrary.Core;
@@ -8,7 +7,7 @@ namespace TheCanalaveLibrary.Core;
 /// Dependency-free — lives in Core so it can be unit-tested without a host or DbContext.
 /// Parallel to <see cref="StorySlug"/> in Core/Stories/.
 /// </summary>
-public static partial class ChapterText
+public static class ChapterText
 {
     /// <summary>
     /// Counts readable words in sanitized HTML by stripping all tags, decoding HTML entities,
@@ -28,7 +27,7 @@ public static partial class ChapterText
         if (string.IsNullOrWhiteSpace(sanitizedHtml)) return 0;
 
         // Strip all HTML tags.
-        string stripped = HtmlTagRun().Replace(sanitizedHtml, " ");
+        string stripped = RichTextContent.HtmlTag().Replace(sanitizedHtml, " ");
 
         // Decode entities (e.g. &amp; &nbsp; &lt;) to their text equivalents, then
         // treat non-breaking space as an ordinary space so it doesn't inflate counts.
@@ -38,7 +37,4 @@ public static partial class ChapterText
         string[] tokens = decoded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         return tokens.Length;
     }
-
-    [GeneratedRegex("<[^>]*>")]
-    private static partial Regex HtmlTagRun();
 }

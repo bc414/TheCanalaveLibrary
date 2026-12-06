@@ -23,7 +23,7 @@ public static partial class BlogPostText
     {
         if (string.IsNullOrWhiteSpace(sanitizedHtml)) return string.Empty;
 
-        string stripped = HtmlTagRun().Replace(sanitizedHtml, " ");
+        string stripped = RichTextContent.HtmlTag().Replace(sanitizedHtml, " ");
         string decoded = HttpUtility.HtmlDecode(stripped).Replace(' ', ' ');
 
         // Collapse runs of whitespace to a single space.
@@ -33,9 +33,6 @@ public static partial class BlogPostText
             ? decoded
             : decoded[..SnippetMaxLength].TrimEnd() + "…";
     }
-
-    [GeneratedRegex("<[^>]*>")]
-    private static partial Regex HtmlTagRun();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRun();

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using System.Web;
 
 namespace TheCanalaveLibrary.Core;
@@ -7,7 +6,7 @@ namespace TheCanalaveLibrary.Core;
 /// Pure, dependency-free text helpers for the Recommendations cluster.
 /// Parallel to <see cref="ChapterText"/> in Core/Chapters/.
 /// </summary>
-public static partial class RecommendationText
+public static class RecommendationText
 {
     /// <summary>
     /// Counts plain-text characters in sanitized HTML by stripping tags and decoding entities.
@@ -17,11 +16,8 @@ public static partial class RecommendationText
     public static int CountPlainTextLength(string? sanitizedHtml)
     {
         if (string.IsNullOrWhiteSpace(sanitizedHtml)) return 0;
-        string stripped = HtmlTagRun().Replace(sanitizedHtml, string.Empty);
+        string stripped = RichTextContent.HtmlTag().Replace(sanitizedHtml, string.Empty);
         string decoded = HttpUtility.HtmlDecode(stripped).Replace(' ', ' ');
         return decoded.Trim().Length;
     }
-
-    [GeneratedRegex("<[^>]*>")]
-    private static partial Regex HtmlTagRun();
 }
