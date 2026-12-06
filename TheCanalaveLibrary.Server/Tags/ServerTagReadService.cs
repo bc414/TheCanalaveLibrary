@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using TheCanalaveLibrary.Core;
 
@@ -12,6 +13,22 @@ public class ServerTagReadService(
 {
     private const int MaxSearchResults = 10;
 
+    // The full chip projection. Applying it to one entity inside another projection would mean
+    // compiling or invoking it, which EF cannot translate, so a nested chip keeps its own copy.
+    internal static readonly Expression<Func<Tag, TagChipDto>> ToChip = t => new TagChipDto
+    {
+        TagId = t.TagId,
+        TagName = t.TagName,
+        TagTypeId = t.TagTypeId,
+        Description = t.Description,
+        // Child tags inherit the parent's sprite when they have none.
+        SpriteIdentifier = t.SpriteIdentifier ?? (t.ParentTag != null ? t.ParentTag.SpriteIdentifier : null),
+        IsFanon = t.IsFanon,
+        AllowCustomName = t.AllowCustomName,
+        ParentTagId = t.ParentTagId,
+        ParentTagName = t.ParentTag != null ? t.ParentTag.TagName : null
+    };
+
     public async Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term)
     {
         if (string.IsNullOrWhiteSpace(term)) return [];
@@ -21,19 +38,7 @@ public class ServerTagReadService(
             .Where(t => t.TagTypeId == type && EF.Functions.ILike(t.TagName, $"%{term}%"))
             .OrderBy(t => t.TagName)
             .Take(MaxSearchResults)
-            .Select(t => new TagChipDto
-            {
-                TagId = t.TagId,
-                TagName = t.TagName,
-                TagTypeId = t.TagTypeId,
-                Description = t.Description,
-                // Child tags inherit the parent's sprite when they have none (WU-TagFanon).
-                SpriteIdentifier = t.SpriteIdentifier ?? (t.ParentTag != null ? t.ParentTag.SpriteIdentifier : null),
-                IsFanon = t.IsFanon,
-                AllowCustomName = t.AllowCustomName,
-                ParentTagId = t.ParentTagId,
-                ParentTagName = t.ParentTag != null ? t.ParentTag.TagName : null
-            })
+            .Select(ToChip)
             .ToListAsync();
     }
 
@@ -44,18 +49,7 @@ public class ServerTagReadService(
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         List<TagChipDto> rows = await readDb.Tags
             .Where(t => tagIds.Contains(t.TagId))
-            .Select(t => new TagChipDto
-            {
-                TagId = t.TagId,
-                TagName = t.TagName,
-                TagTypeId = t.TagTypeId,
-                Description = t.Description,
-                SpriteIdentifier = t.SpriteIdentifier ?? (t.ParentTag != null ? t.ParentTag.SpriteIdentifier : null),
-                IsFanon = t.IsFanon,
-                AllowCustomName = t.AllowCustomName,
-                ParentTagId = t.ParentTagId,
-                ParentTagName = t.ParentTag != null ? t.ParentTag.TagName : null
-            })
+            .Select(ToChip)
             .ToListAsync();
 
         // Reorder to match the caller's id order (same reorder-to-input convention as

@@ -515,15 +515,7 @@ public class ServerFanonReadService(
         if (tagIds.Count == 0) return [];
         List<TagChipDto> chips = await readDb.Tags
             .Where(t => tagIds.Contains(t.TagId))
-            .Select(t => new TagChipDto
-            {
-                TagId = t.TagId, TagName = t.TagName, TagTypeId = t.TagTypeId,
-                Description = t.Description,
-                SpriteIdentifier = t.SpriteIdentifier ?? (t.ParentTag != null ? t.ParentTag.SpriteIdentifier : null),
-                IsFanon = t.IsFanon, AllowCustomName = t.AllowCustomName,
-                ParentTagId = t.ParentTagId,
-                ParentTagName = t.ParentTag != null ? t.ParentTag.TagName : null
-            })
+            .Select(ServerTagReadService.ToChip)
             .ToListAsync();
         return chips.ToDictionary(c => c.TagId);
     }
