@@ -19,13 +19,12 @@ builder.Services.AddAuthenticationStateDeserialization();
 builder.Services.AddScoped<IActiveUserContext, WasmActiveUserContext>();
 builder.Services.AddScoped<Microsoft.Extensions.Hosting.IHostEnvironment, WasmHostEnvironmentAdapter>();
 builder.Services.AddScoped<ManualTreeStore>();
-builder.Services.AddScoped<DiscoveryFilterStore>();
 
 //Client side service registration for dependency injection
 // Error-handling UX seams (WU-ErrorHandling) — same pair as the Server host, so ToastHost and
-// DraftAutosave resolve identically after the L5 WASM flip.
+// the DeviceStore consumers resolve identically after the L5 WASM flip.
 builder.Services.AddScoped<IToastService, ToastService>();
-builder.Services.AddScoped<DraftStore>();
+builder.Services.AddScoped<DeviceStore>();
 // The server's deploy-time settings (GET /api/client-config), loaded once below before RunAsync —
 // layer5-wasm.md §"Server configuration the client needs" (WU-ParityAndRemaining).
 builder.Services.AddSingleton<ClientRuntimeConfig>();

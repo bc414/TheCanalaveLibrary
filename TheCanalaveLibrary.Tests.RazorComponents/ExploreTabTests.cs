@@ -30,6 +30,7 @@ public class ExploreTabTests : BunitContext
         Services.AddScoped<IDiscoveryDefaultsReadService>(_ => _defaults);
         Services.AddScoped<ITagReadService>(_ => new FakeTagReadService());
         Services.AddScoped<ManualTreeStore>();
+        Services.AddScoped<DeviceStore>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

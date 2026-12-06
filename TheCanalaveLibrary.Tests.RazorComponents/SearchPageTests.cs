@@ -58,7 +58,7 @@ public class SearchPageTests : BunitContext
         Services.AddScoped<ISavedTagSelectionWriteService>(_ => new FakeSavedTagSelectionWriteService());
         // Device-local filter restore. Under Loose JSInterop the load returns null, so the restore
         // is a no-op unless a test primes it — which is the correct default for a fresh browser.
-        Services.AddScoped<DiscoveryFilterStore>();
+        Services.AddScoped<DeviceStore>();
         JSInterop.Mode = JSRuntimeMode.Loose;
 
         // Supplies the Task<AuthenticationState> cascade the page awaits (anonymous is fine —
@@ -331,7 +331,7 @@ public class SearchPageTests : BunitContext
         _storyReadService.ListingsResult = ([MakeStory(1)], 1);
         var saved = new DiscoveryFilterSnapshot(null, [], [], TagIncludeMode.And, [], [], [],
             DefaultSortOrder.DatePublished); // narrows differently: a sorted page instead of random
-        JSInterop.Setup<string?>("canalaveDiscoveryFilter.load", SearchPage.FilterKey(7))
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", SearchPage.FilterKey(7))
             .SetResult(System.Text.Json.JsonSerializer.Serialize(saved, System.Text.Json.JsonSerializerOptions.Web));
 
         IRenderedComponent<SearchPage> cut = RenderPage();

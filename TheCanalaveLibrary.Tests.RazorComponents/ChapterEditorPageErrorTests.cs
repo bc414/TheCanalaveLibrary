@@ -54,7 +54,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             });
         Services.AddSingleton(chapters);
 
-        Services.AddScoped<DraftStore>();
+        Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
         ComponentFactories.AddStub<ChapterFileImport>(); // the form's file import, with a service of its own
     }

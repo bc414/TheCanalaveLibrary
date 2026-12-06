@@ -8,7 +8,7 @@
 @inject IDiscoveryDefaultsReadService DiscoveryDefaults
 @inject ITagReadService TagReadService
 @inject ISavedTagSelectionReadService SelectionReadService
-@inject DiscoveryFilterStore FilterStore
+@inject DeviceStore DeviceStore
 @inject IUserSettingsService SettingsService
 @inject ILogger<SearchPage> Logger
 @using Microsoft.Extensions.Logging
@@ -32,7 +32,7 @@
 
    Two routes (owner ruling):
    - /discover — the ordinary search surface. Carries NO filter state in the URL, ever. Filters
-     instead survive navigation device-locally via DiscoveryFilterStore (localStorage, ids only).
+     instead survive navigation device-locally via DeviceStore (localStorage, ids only).
    - /discover/selection/{SelectionId:int}/{*Slug} — a public SavedTagSelection's permalink,
      following the story-slug contract: the id is the source of truth and the slug is a decorative
      tail that is never parsed, so renaming a selection never breaks a link. Seeds the tag axis from
@@ -156,8 +156,8 @@ else if (_selectionUnavailable)
     private StoryFilterDto _filter = new() { Sort = DefaultSortOrder.Random };
 
     /// <summary>
-    /// One key per viewer per browser. Anonymous viewers get their own bucket so a shared device
-    /// never hands one account's filter to the next visitor.
+    /// The device-local filter's key: one per viewer per browser. Anonymous viewers get their own
+    /// bucket so a shared device never hands one account's filter to the next visitor.
     /// </summary>
     public static string FilterKey(int? userId) =>
         $"canalave.discover.filter.{(userId?.ToString() ?? "anon")}";
@@ -345,7 +345,7 @@ else if (_selectionUnavailable)
 
     private async Task TryRestoreFilterAsync()
     {
-        DiscoveryFilterSnapshot? snapshot = await FilterStore.LoadAsync(FilterKey(_currentUserId));
+        DiscoveryFilterSnapshot? snapshot = await DeviceStore.LoadAsync<DiscoveryFilterSnapshot>(FilterKey(_currentUserId));
         if (snapshot is null) return;
 
         // Ids only on disk: resolve what the viewer can still see, and prune the rest. A tag deleted
@@ -401,9 +401,7 @@ else if (_selectionUnavailable)
 
         // Remember it for the next visit on this device. Ids only, per-viewer key; a refused write
         // (private mode, quota) costs nothing but the restore, so it isn't surfaced.
-        await FilterStore.SaveAsync(
-            FilterKey(_currentUserId),
-            DiscoveryFilterSnapshot.From(_filter));
+        await DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter));
 
         // Reset accumulation on any filter/mode change.
         Items = [];

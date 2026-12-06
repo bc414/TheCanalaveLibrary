@@ -3,6 +3,7 @@ paths:
   - TheCanalaveLibrary.Core/Errors/**
   - TheCanalaveLibrary.SharedUI/Errors/**
   - TheCanalaveLibrary.SharedUI/Drafts/**
+  - TheCanalaveLibrary.SharedUI/DeviceStorage/**
   - TheCanalaveLibrary.SharedUI/Toasts/**
   - TheCanalaveLibrary.Server/Components/**
   - TheCanalaveLibrary.SharedUI/**/*.razor

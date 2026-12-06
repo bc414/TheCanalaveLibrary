@@ -1,4 +1,3 @@
-using System.Text.Json;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.SharedUI;
@@ -55,31 +54,14 @@ public sealed class ManualTreeNode
 
     // ── localStorage persistence (IDs + edges ONLY — settled 2026-07-12) ─────────────────────────
 
-    private sealed record Persisted(int E, bool S, ManualTreeEdge? D, bool G, List<Persisted> C);
+    /// <summary>The tree as <see cref="DeviceStore"/> keeps it: ids, edges and ghost state, never
+    /// display data.</summary>
+    public sealed record Persisted(int E, bool S, ManualTreeEdge? D, bool G, List<Persisted> C);
 
-    private static readonly JsonSerializerOptions JsonOpts = JsonSerializerOptions.Web;
+    public Persisted ToPersisted() =>
+        new(EntityId, IsStory, Edge, Ghost, [.. Children.Select(c => c.ToPersisted())]);
 
-    public string ToJson() => JsonSerializer.Serialize(ToPersisted(this), JsonOpts);
-
-    private static Persisted ToPersisted(ManualTreeNode n) =>
-        new(n.EntityId, n.IsStory, n.Edge, n.Ghost, [.. n.Children.Select(ToPersisted)]);
-
-    /// <summary>Deserializes a persisted tree; null on corrupt/legacy payloads (treated as no
-    /// saved tree, never thrown — same discipline as DraftStore).</summary>
-    public static ManualTreeNode? FromJson(string json)
-    {
-        try
-        {
-            Persisted? p = JsonSerializer.Deserialize<Persisted>(json, JsonOpts);
-            return p is null ? null : FromPersisted(p, null);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static ManualTreeNode FromPersisted(Persisted p, ManualTreeNode? parent)
+    public static ManualTreeNode FromPersisted(Persisted p, ManualTreeNode? parent = null)
     {
         ManualTreeNode node = new() { EntityId = p.E, IsStory = p.S, Edge = p.D, Ghost = p.G, Parent = parent };
         // p.C can be null on legacy/partial payloads (System.Text.Json leaves a missing list

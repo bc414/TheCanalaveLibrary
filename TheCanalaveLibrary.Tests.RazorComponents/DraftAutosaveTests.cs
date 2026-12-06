@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// Tests for <see cref="DraftAutosave"/> restore behaviour (error-handling.md §"Editor draft
-/// safety") over bUnit's JSInterop stand-in for draft-autosave.js:
+/// safety") over bUnit's JSInterop stand-in for device-store.js:
 /// a leftover localStorage draft that differs from the loaded content offers a restore banner;
 /// Restore hands the fields back to the editor; Discard clears the device copy; a backup
 /// identical to the loaded content is silently cleared (nothing unsaved to offer). The 10s
@@ -21,7 +21,7 @@ public class DraftAutosaveTests : BunitContext
 
     public DraftAutosaveTests()
     {
-        Services.AddScoped<DraftStore>();
+        Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
         Services.AddLogging();
     }
@@ -41,7 +41,7 @@ public class DraftAutosaveTests : BunitContext
     [Fact]
     public void NoStoredDraft_ShowsNoBanner()
     {
-        JSInterop.Setup<string?>("canalaveDraft.load", Key).SetResult(null);
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(null);
 
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "current" });
 
@@ -51,7 +51,7 @@ public class DraftAutosaveTests : BunitContext
     [Fact]
     public void StoredDraftDifferingFromLoadedContent_OffersRestore()
     {
-        JSInterop.Setup<string?>("canalaveDraft.load", Key)
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key)
             .SetResult(EnvelopeJson(new() { ["Title"] = "typed but never submitted" }));
 
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "persisted version" });
@@ -63,7 +63,7 @@ public class DraftAutosaveTests : BunitContext
     [Fact]
     public void Restore_HandsTheDraftFieldsBackToTheEditor()
     {
-        JSInterop.Setup<string?>("canalaveDraft.load", Key)
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key)
             .SetResult(EnvelopeJson(new() { ["Title"] = "recovered title" }));
         List<IReadOnlyDictionary<string, string?>> restored = [];
 
@@ -80,16 +80,16 @@ public class DraftAutosaveTests : BunitContext
     [Fact]
     public void Discard_ClearsTheDeviceCopy()
     {
-        JSInterop.Setup<string?>("canalaveDraft.load", Key)
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key)
             .SetResult(EnvelopeJson(new() { ["Title"] = "abandoned" }));
-        JSInterop.SetupVoid("canalaveDraft.clear", Key).SetVoidResult();
+        JSInterop.SetupVoid("canalaveDeviceStore.clear", Key).SetVoidResult();
 
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "current" });
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Discard"));
 
         cut.FindAll("button").First(b => b.TextContent.Contains("Discard")).Click();
 
-        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("canalaveDraft.clear"));
+        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("canalaveDeviceStore.clear"));
         cut.Markup.Should().NotContain("unsaved draft");
     }
 
@@ -97,12 +97,12 @@ public class DraftAutosaveTests : BunitContext
     public void StoredDraftIdenticalToLoadedContent_IsSilentlyCleared()
     {
         Dictionary<string, string?> same = new() { ["Title"] = "identical" };
-        JSInterop.Setup<string?>("canalaveDraft.load", Key).SetResult(EnvelopeJson(same));
-        JSInterop.SetupVoid("canalaveDraft.clear", Key).SetVoidResult();
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(same));
+        JSInterop.SetupVoid("canalaveDeviceStore.clear", Key).SetVoidResult();
 
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(same);
 
-        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("canalaveDraft.clear"));
+        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("canalaveDeviceStore.clear"));
         cut.Markup.Should().NotContain("unsaved draft");
     }
 }

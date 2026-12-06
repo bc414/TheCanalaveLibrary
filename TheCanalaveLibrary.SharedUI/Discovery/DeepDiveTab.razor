@@ -2,6 +2,7 @@
 @inject IManualTreeSearchReadService ManualTree
 @inject IUserStoryInteractionReadService InteractionReadService
 @inject ManualTreeStore TreeStore
+@inject DeviceStore DeviceStore
 
 @* Deep Dive — Manual Tree Search's bounded chain-of-trust paradigm (WU40).
    Momentum where Explore is deliberateness: CLICKING A NODE IS THE ONLY GESTURE — it selects the
@@ -182,8 +183,8 @@
     private async Task TryRestoreTreeAsync()
     {
         if (_root is null) return;
-        string? json = await TreeStore.LoadTreeAsync(TreeKey);
-        if (json is null || ManualTreeNode.FromJson(json) is not { } restored) return;
+        if (await DeviceStore.LoadAsync<ManualTreeNode.Persisted>(TreeKey) is not { } saved) return;
+        ManualTreeNode restored = ManualTreeNode.FromPersisted(saved);
         if (restored.EntityId != _root.EntityId || restored.IsStory != _root.IsStory) return;
 
         List<ManualTreeNode> all = [.. restored.EnumerateAll()];
@@ -197,7 +198,7 @@
             new HashSet<int>(displays.Stories.Select(d => d.EntityId)),
             new HashSet<int>(displays.Users.Select(d => d.EntityId)));
         _root = restored;
-        if (_prunedCount > 0) await TreeStore.SaveTreeAsync(TreeKey, _root.ToJson());
+        if (_prunedCount > 0) await DeviceStore.SaveAsync(TreeKey, _root.ToPersisted());
     }
 
     /// <summary>The single Deep Dive gesture: select the node (panel) + auto-add its bounded
@@ -302,7 +303,7 @@
             _lastSkippedNote = $"Not walked (toggled off): {string.Join(" · ", skipped)}.";
 
         await LoadPanelStatesAsync();
-        await TreeStore.SaveTreeAsync(TreeKey, _root!.ToJson());
+        await DeviceStore.SaveAsync(TreeKey, _root!.ToPersisted());
         StateHasChanged();
     }
 
@@ -368,7 +369,7 @@
 
     private async Task ResetTreeAsync()
     {
-        await TreeStore.ClearTreeAsync(TreeKey);
+        await DeviceStore.ClearAsync(TreeKey);
         _prunedCount = 0;
         _openNode = null;
         _recByNodeId.Clear();

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
@@ -115,6 +116,13 @@ public sealed class ManualTreeLayoutTests
 /// </summary>
 public sealed class ManualTreeNodeTests
 {
+    // The tree's JSON as DeviceStore writes and reads it (the web defaults), without a JS runtime.
+    private static string ToJson(ManualTreeNode root) =>
+        JsonSerializer.Serialize(root.ToPersisted(), JsonSerializerOptions.Web);
+
+    private static ManualTreeNode FromJson(string json) => ManualTreeNode.FromPersisted(
+        JsonSerializer.Deserialize<ManualTreeNode.Persisted>(json, JsonSerializerOptions.Web)!);
+
     [Fact]
     public void JsonRoundTrip_PreservesStructure_EdgesAndGhostState()
     {
@@ -122,7 +130,7 @@ public sealed class ManualTreeNodeTests
         ManualTreeNode author = root.AddChild(false, 10, ManualTreeEdge.StoryAuthor, ghost: false);
         author.AddChild(true, 2, ManualTreeEdge.UserGemmedStory, ghost: true);
 
-        ManualTreeNode? restored = ManualTreeNode.FromJson(root.ToJson());
+        ManualTreeNode? restored = FromJson(ToJson(root));
 
         restored.Should().NotBeNull();
         restored!.EntityId.Should().Be(1);
@@ -143,16 +151,16 @@ public sealed class ManualTreeNodeTests
         // The settled contract: IDs + edges ONLY — titles/covers always rehydrate server-side,
         // so a taken-down story's title can never linger in the viewer's localStorage.
         ManualTreeNode root = new() { EntityId = 42, IsStory = true };
-        string json = root.ToJson();
+        string json = ToJson(root);
 
         json.Should().NotContainAny("Title", "title", "ImageUrl", "imageUrl", "NodeId", "nodeId");
     }
 
     [Fact]
-    public void FromJson_CorruptPayload_ReturnsNull_NeverThrows()
+    public void FromJson_UnexpectedShape_DefaultsMissingFields_NeverThrows()
     {
-        ManualTreeNode.FromJson("{not json").Should().BeNull();
-        ManualTreeNode.FromJson("""{"unexpected":"shape"}""").Should().NotBeNull("missing fields default");
+        // A corrupt payload reading as null is DeviceStore's (DeviceStoreTests, RazorComponents).
+        FromJson("""{"unexpected":"shape"}""").Should().NotBeNull("missing fields default");
     }
 
     [Fact]

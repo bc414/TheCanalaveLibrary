@@ -57,16 +57,12 @@
 <!-- Delegated data-* image fallbacks — the CSP-safe replacement for inline onerror attributes
      (security.md "no new raw inline on* attributes"). Must load after sprite-fallback.js. -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/img-fallback.js"></script>
-<!-- Editor draft autosave to localStorage (DraftAutosave, SharedUI/Drafts/ — WU-ErrorHandling) -->
-<script src="_content/TheCanalaveLibrary.SharedUI/js/draft-autosave.js"></script>
+<!-- Device-local localStorage store (DeviceStore, SharedUI/DeviceStorage/) -->
+<script src="_content/TheCanalaveLibrary.SharedUI/js/device-store.js"></script>
 
-<!-- Manual Tree Search gestures + tree persistence (ExploreTab/DeepDiveTab, SharedUI/Discovery/ — WU40).
+<!-- Manual Tree Search gestures (ExploreTab/DeepDiveTab, SharedUI/Discovery/ — WU40).
      Pan/zoom/panel-drag run client-side only; the SignalR circuit never sees per-frame events. -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/manual-tree-search.js"></script>
-
-<!-- Device-local /discover filter restore (SearchPage, SharedUI/Discovery/ — owner ruling).
-     Ids only; display data rehydrates server-side and unseeable entities prune on load. -->
-<script src="_content/TheCanalaveLibrary.SharedUI/js/discovery-filter.js"></script>
 
 <!-- Uniform Overlay dismissal: outside-click + Escape for flyouts and details dropdowns (Phase C) -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/dismiss.js"></script>

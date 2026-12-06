@@ -30,7 +30,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// Setup: the chapter-manager, arc-manager and chapter-import panels (each with services of its own)
 /// are bUnit stubs. <see cref="StoryPropertiesForm"/> and <see cref="DraftAutosave"/> render for real —
 /// the page captures both with <c>@ref</c>, which a stub instance can't satisfy — over loose JS interop
-/// (Quill, draft-autosave.js).
+/// (Quill, device-store.js).
 /// </para>
 /// Tier: RazorComponents (bUnit).
 /// </summary>
@@ -53,7 +53,7 @@ public class StoryEditorPageTests : BunitContext
         Services.AddSingleton<ITagReadService>(new FakeTagReadService());
         Services.AddSingleton<IFanonReadService>(new UnusedFanonReadService());
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
-        Services.AddScoped<DraftStore>();
+        Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
 
         ComponentFactories.AddStub<ChapterManagerPanel>();
@@ -428,7 +428,7 @@ public class StoryEditorPageTests : BunitContext
         await ConfirmDelete(cut).ClickAsync(new());
 
         _writes.Calls.Should().Equal([$"Delete:{StoryId}"]);
-        JSInterop.Invocations.Should().Contain(i => i.Identifier == "canalaveDraft.clear"
+        JSInterop.Invocations.Should().Contain(i => i.Identifier == "canalaveDeviceStore.clear"
             && (string?)i.Arguments[0] == $"draft:story:{StoryId}",
             "the device-local backup must not outlive the story");
         Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri
@@ -464,7 +464,7 @@ public class StoryEditorPageTests : BunitContext
 
         cut.Find("[role=dialog]").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
         Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri.Should().Be(before);
-        JSInterop.Invocations.Should().NotContain(i => i.Identifier == "canalaveDraft.clear",
+        JSInterop.Invocations.Should().NotContain(i => i.Identifier == "canalaveDeviceStore.clear",
             "the story still exists, so its backup stays");
         ConfirmDelete(cut).HasAttribute("disabled").Should().BeFalse("the author may try again");
     }

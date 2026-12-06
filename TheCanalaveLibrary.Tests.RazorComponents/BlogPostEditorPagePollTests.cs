@@ -41,7 +41,7 @@ public class BlogPostEditorPagePollTests : BunitContext
         Services.AddSingleton(polls);
 
         Services.AddSingleton<IStoryReadService>(new FakeStoryReadService()); // the story-link picker: none
-        Services.AddScoped<DraftStore>();
+        Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
 
         this.AddAuthorization().SetAuthorized("author").SetClaims(new Claim(ClaimTypes.NameIdentifier, AuthorId.ToString()));

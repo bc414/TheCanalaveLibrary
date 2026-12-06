@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// The device-local persisted form of a <c>/discover</c> filter (owner ruling) — what
-/// <c>DiscoveryFilterStore</c> writes to browser localStorage so filters survive navigating to a
+/// <c>SearchPage</c> writes to browser localStorage through <c>DeviceStore</c> so filters survive navigating to a
 /// story and back.
 /// <para>
 /// <b>Ids and scalars only</b>, never display strings and never listing payloads: chips and ship

@@ -24,6 +24,7 @@ public class DeepDiveTabTests : BunitContext
         Services.AddScoped<IUserStoryInteractionWriteService>(_ => _fakeInteractions);
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
         Services.AddScoped<ManualTreeStore>();
+        Services.AddScoped<DeviceStore>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

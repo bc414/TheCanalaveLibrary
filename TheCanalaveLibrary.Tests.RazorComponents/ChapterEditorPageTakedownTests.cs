@@ -30,7 +30,7 @@ public class ChapterEditorPageTakedownTests : BunitContext
         Services.AddLogging();
         Services.AddSingleton<IStoryReadService>(_reads);
         Services.AddSingleton(DispatchProxy.Create<IChapterWriteService, UnexpectedCall>());
-        Services.AddScoped<DraftStore>();
+        Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
         ComponentFactories.AddStub<ChapterFileImport>(); // the form's file import, with a service of its own
     }

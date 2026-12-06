@@ -1,7 +1,7 @@
-// Manual Tree Search client gestures + persistence (WU40 — layer3.5-structure.md
+// Manual Tree Search client gestures (WU40 — layer3.5-structure.md
 // §"The shared tree canvas"). Per-frame gestures (drag-to-pan, zoom, floating-panel drag) run
 // entirely here and NEVER touch the SignalR circuit; Blazor owns structure (nodes, lines,
-// layout), this module owns only CSS transforms/positions and localStorage.
+// layout), this module owns only CSS transforms/positions.
 //
 // Pan state lives per-canvas in a WeakMap. Blazor re-renders replace the canvas's CHILDREN but
 // keep the element itself, so the JS-owned style.transform survives diffing — Blazor must never
@@ -87,19 +87,6 @@ window.canalaveManualTree = (function () {
             };
             handleEl.addEventListener("pointerup", end);
             handleEl.addEventListener("pointercancel", end);
-        },
-
-        // localStorage tree documents (IDs + edges only — display data always rehydrates
-        // server-side on load; settled 2026-07-12). Same guard discipline as canalaveDraft:
-        // localStorage can throw (private browsing, quota); a failed save returns false.
-        saveTree: function (key, json) {
-            try { localStorage.setItem(key, json); return true; } catch { return false; }
-        },
-        loadTree: function (key) {
-            try { return localStorage.getItem(key); } catch { return null; }
-        },
-        clearTree: function (key) {
-            try { localStorage.removeItem(key); } catch { /* stale tree lingers — harmless */ }
         }
     };
 })();

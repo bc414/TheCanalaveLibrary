@@ -463,9 +463,9 @@ Unit-tier-testable math, recomputed only on structural change. Nodes are a share
 Deep Dive's full-viewport canvas — structurally different).
 
 **Per-frame gestures live in a thin JS module, never on the circuit** (`manual-tree-search.js`):
-CSS-transform drag-to-pan + zoom on the canvas, drag/resize for Deep Dive's floating panel, and
-`localStorage` persistence. Structural changes (pivot, add-node) go through Blazor normally —
-they're server queries anyway. localStorage persists **IDs + edges only** (one document per (mode,
+CSS-transform drag-to-pan + zoom on the canvas, drag/resize for Deep Dive's floating panel.
+Structural changes (pivot, add-node) go through Blazor normally — they're server queries anyway.
+localStorage, through `DeviceStore`, persists **IDs + edges only** (one document per (mode,
 root)); display data rehydrates on load via the existing batch reads, and entities the viewer can no
 longer see prune silently.
 

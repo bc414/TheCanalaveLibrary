@@ -2,7 +2,7 @@
 @inject IManualTreeSearchReadService ManualTree
 @inject IUserStoryInteractionReadService InteractionReadService
 @inject IDiscoveryDefaultsReadService DiscoveryDefaults
-@inject ManualTreeStore TreeStore
+@inject DeviceStore DeviceStore
 
 @* Explore — Manual Tree Search's "build your own map" paradigm (WU40).
    Self-contained coordination composite (CommentSection precedent: owns its reads) — the shell
@@ -307,8 +307,8 @@
     private async Task TryRestoreTreeAsync()
     {
         if (_root is null) return;
-        string? json = await TreeStore.LoadTreeAsync(TreeKey);
-        if (json is null || ManualTreeNode.FromJson(json) is not { } restored) return;
+        if (await DeviceStore.LoadAsync<ManualTreeNode.Persisted>(TreeKey) is not { } saved) return;
+        ManualTreeNode restored = ManualTreeNode.FromPersisted(saved);
         // Only adopt a saved tree whose root matches this route's root.
         if (restored.EntityId != _root.EntityId || restored.IsStory != _root.IsStory) return;
 
@@ -522,7 +522,7 @@
 
     private async Task ResetTreeAsync()
     {
-        await TreeStore.ClearTreeAsync(TreeKey);
+        await DeviceStore.ClearAsync(TreeKey);
         _prunedCount = 0;
         _displays.Clear();
         BuildRoot();
@@ -534,7 +534,7 @@
     private async Task PersistTreeAsync()
     {
         if (_root is not null)
-            await TreeStore.SaveTreeAsync(TreeKey, _root.ToJson());
+            await DeviceStore.SaveAsync(TreeKey, _root.ToPersisted());
     }
 
     // ── Render helpers ────────────────────────────────────────────────────────────

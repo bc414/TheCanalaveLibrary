@@ -51,14 +51,12 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.Circu
 
 // Error-handling UX seams (WU-ErrorHandling — error-handling.md §"Feedback channels"):
 // the transient toast channel (ToastHost in MainLayout is the single subscriber) and the
-// localStorage draft store behind DraftAutosave. Both scoped per circuit; both also registered
+// device-local localStorage store (DeviceStore). Both scoped per circuit; both also registered
 // in the Client host so the components survive the L5 WASM flip unchanged.
 builder.Services.AddScoped<IToastService, ToastService>();
-builder.Services.AddScoped<DraftStore>();
-// Manual Tree Search gestures + localStorage persistence (WU40; same pattern as DraftStore).
+builder.Services.AddScoped<DeviceStore>();
+// Manual Tree Search gestures (WU40; same pattern as DeviceStore).
 builder.Services.AddScoped<ManualTreeStore>();
-// Device-local /discover filter restore (owner ruling; same pattern again).
-builder.Services.AddScoped<DiscoveryFilterStore>();
 
 // --- Database Contexts ---
 // Plain AddDbContext, never the Aspire Npgsql package's AddNpgsqlDbContext — settled WU12
