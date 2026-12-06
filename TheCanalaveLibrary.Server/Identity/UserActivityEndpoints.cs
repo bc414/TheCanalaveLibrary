@@ -26,16 +26,15 @@ public static class UserActivityEndpoints
     {
         RouteGroupBuilder group = app.MapGroup("/api/user-activity").RequireAuthorization();
 
-        group.MapPost("/", (IUserActivityWriteService activity, IActiveUserContext activeUser) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    if (activeUser.UserId is int userId)
-                    {
-                        await activity.RecordActivityAsync(userId);
-                    }
+        group.MapPost("/", async (IUserActivityWriteService activity, IActiveUserContext activeUser) =>
+        {
+            if (activeUser.UserId is int userId)
+            {
+                await activity.RecordActivityAsync(userId);
+            }
 
-                    return Results.StatusCode(StatusCodes.Status202Accepted);
-                }));
+            return Results.Accepted();
+        });
 
         return app;
     }
