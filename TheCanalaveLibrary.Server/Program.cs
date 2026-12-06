@@ -285,31 +285,30 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
+    // One body for both concurrency limiters below: ExportGenerate's numbers mirror ImportParse's
+    // (owner ruling).
+    Action<ConcurrencyLimiterOptions> neverCommitsCap = o =>
+    {
+        o.PermitLimit = 4;
+        o.QueueLimit = 8;
+        o.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+    };
+
     // "ImportParse" concurrency limiter (2026-07-18): the three import parse routes
     // run expensive attacker-influenced work (Mammoth DOCX conversion, EPUB decompression +
     // AngleSharp DOM walks, up to 20 MB/file) with no commit-side token bucket — parse-then-discard
     // never reaches IWriteRateLimitService. Selection is by COST, not write-vs-read (current MS
     // rate-limiting guidance; security.md "Write Throttling"). A small server-wide concurrency cap
     // bounds CPU/memory amplification while leaving normal single-user imports untouched.
-    options.AddConcurrencyLimiter("ImportParse", o =>
-    {
-        o.PermitLimit = 4;
-        o.QueueLimit = 8;
-        o.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-    });
+    options.AddConcurrencyLimiter("ImportParse", neverCommitsCap);
 
     // "ExportGenerate" concurrency limiter (owner ruling, WU-ThrottleCoverage 2026-10-13): the two
     // export downloads generate a document per request (QuestPDF runs synchronously on the request
     // thread; EPUB/DOCX/HTML writers walk the whole story) and never commit, so the token bucket never
-    // sees them — the same cost class as ImportParse, and the numbers mirror it per the ruling.
+    // sees them — the same cost class as ImportParse.
     // Server-wide and unpartitioned, so it also bounds anonymous exporters (export stays
     // unauthenticated: "export = what you can read").
-    options.AddConcurrencyLimiter(ExportEndpoints.RateLimitPolicy, o =>
-    {
-        o.PermitLimit = 4;
-        o.QueueLimit = 8;
-        o.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-    });
+    options.AddConcurrencyLimiter(ExportEndpoints.RateLimitPolicy, neverCommitsCap);
 });
 
 builder.Services.AddScoped<DataSeeder>();
