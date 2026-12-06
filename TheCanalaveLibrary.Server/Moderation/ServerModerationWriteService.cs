@@ -431,22 +431,9 @@ public class ServerModerationWriteService(
         EnsureLegalAccountTransition(targetUser, action, suspendedUntilUtc, now);
 
         // The Report row IS the audit record — there is no separate moderation-action table. A
-        // moderator acting without a member report files one, and ReporterUserId == ModeratorUserId
-        // is what marks it moderator-initiated.
-        writeDb.Reports.Add(new Report
-        {
-            ReportedEntityType = ReportedEntityType.User,
-            ReportedEntityId = targetUserId,
-            ReportedUserId = targetUserId,
-            ReportReasonId = reasonId,
-            Notes = reason,
-            ReporterUserId = modId,
-            ReportStatusId = ReportStatusEnum.ResolvedActionTaken,
-            ModeratorUserId = modId,
-            ActionTaken = reason,
-            DateReported = now,
-            DateResolved = now,
-        });
+        // moderator acting without a member report files one.
+        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, reason, reason,
+            modId, now);
 
         // No AdjustActiveReportCountAsync call: the row opens and resolves in one step, so the
         // +1/-1 pair every other path makes would cancel out.
@@ -485,22 +472,9 @@ public class ServerModerationWriteService(
         // the moderator-initiated shape (layer2-services.md §"Account actions"), reason "Other" — the
         // administrative-row precedent — and opened and resolved together, so ActiveReportCount is
         // untouched. No stamp bump (nothing to eject) and no notification (no type exists).
-        DateTime now = DateTime.UtcNow;
         ApplyStatus(targetUser, AccountStatusEnum.Active, suspendedUntilUtc: null);
-        writeDb.Reports.Add(new Report
-        {
-            ReportedEntityType = ReportedEntityType.User,
-            ReportedEntityId = targetUserId,
-            ReportedUserId = targetUserId,
-            ReportReasonId = OtherReportReasonId,
-            Notes = trimmed,
-            ReporterUserId = modId,
-            ReportStatusId = ReportStatusEnum.ResolvedActionTaken,
-            ModeratorUserId = modId,
-            ActionTaken = trimmed,
-            DateReported = now,
-            DateResolved = now,
-        });
+        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, OtherReportReasonId,
+            trimmed, trimmed, modId, DateTime.UtcNow);
 
         await writeDb.SaveChangesAsync();
     }
@@ -549,21 +523,9 @@ public class ServerModerationWriteService(
         // have none). Reason "Other" with mandatory notes: no misconduct reason fits an administrative
         // assignment. ReportedUserId is the founder snapshot (the owner-ruled Group arm) — NULL whenever the founder
         // deleted their account, which is the scenario this action exists for.
-        DateTime now = DateTime.UtcNow;
-        writeDb.Reports.Add(new Report
-        {
-            ReportedEntityType = ReportedEntityType.Group,
-            ReportedEntityId = groupId,
-            ReportedUserId = await ResolveAnswerableUserIdAsync(ReportedEntityType.Group, groupId),
-            ReportReasonId = OtherReportReasonId,
-            Notes = trimmed,
-            ReporterUserId = modId,
-            ReportStatusId = ReportStatusEnum.ResolvedActionTaken,
-            ModeratorUserId = modId,
-            ActionTaken = trimmed,
-            DateReported = now,
-            DateResolved = now,
-        });
+        int? founderId = await ResolveAnswerableUserIdAsync(ReportedEntityType.Group, groupId);
+        AddModeratorFiledReport(ReportedEntityType.Group, groupId, founderId, OtherReportReasonId,
+            trimmed, trimmed, modId, DateTime.UtcNow);
 
         await writeDb.SaveChangesAsync();
 
@@ -735,14 +697,25 @@ public class ServerModerationWriteService(
         // The Report row IS the audit record (layer2-services.md §"Account actions") — same
         // moderator-initiated shape as ApplyAccountActionToUserAsync; opened and resolved together,
         // so ActiveReportCount is untouched. No notification (owner silent).
-        DateTime now = DateTime.UtcNow;
+        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, reason, actionTaken,
+            modId, DateTime.UtcNow);
+
+        await writeDb.SaveChangesAsync();
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────────────────
+
+    /// <summary>Adds the moderator-filed audit row, opened and resolved together;
+    /// ReporterUserId == ModeratorUserId is what marks it moderator-initiated.</summary>
+    private void AddModeratorFiledReport(ReportedEntityType entityType, long entityId, int? reportedUserId,
+        short reasonId, string notes, string actionTaken, int modId, DateTime now) =>
         writeDb.Reports.Add(new Report
         {
-            ReportedEntityType = ReportedEntityType.User,
-            ReportedEntityId = targetUserId,
-            ReportedUserId = targetUserId,
+            ReportedEntityType = entityType,
+            ReportedEntityId = entityId,
+            ReportedUserId = reportedUserId,
             ReportReasonId = reasonId,
-            Notes = reason,
+            Notes = notes,
             ReporterUserId = modId,
             ReportStatusId = ReportStatusEnum.ResolvedActionTaken,
             ModeratorUserId = modId,
@@ -750,11 +723,6 @@ public class ServerModerationWriteService(
             DateReported = now,
             DateResolved = now,
         });
-
-        await writeDb.SaveChangesAsync();
-    }
-
-    // ── Private helpers ───────────────────────────────────────────────────────────
 
     private const string NoAccountToActOn =
         "There's no account to act on for this report — the content is anonymous, or its " +
