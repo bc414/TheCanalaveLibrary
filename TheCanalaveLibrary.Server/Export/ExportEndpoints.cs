@@ -25,20 +25,9 @@ public static class ExportEndpoints
             int storyId,
             string format,
             IExportService exportService) =>
-        {
-            // Alpha-only guard keeps numeric enum values ("3") out of the URL space —
-            // only the format names are routable.
-            if (format.Length == 0 || !format.All(char.IsLetter) ||
-                !Enum.TryParse(format, ignoreCase: true, out ExportFormat parsed))
-            {
-                return Results.NotFound();
-            }
-
-            StoryExportResult? result = await exportService.ExportStoryAsync(storyId, parsed);
-            return result is null
-                ? Results.NotFound()
-                : Results.File(result.Content, result.ContentType, result.FileName);
-        })
+            TryParseFormat(format, out ExportFormat parsed)
+                ? ToFile(await exportService.ExportStoryAsync(storyId, parsed))
+                : Results.NotFound())
         .RequireRateLimiting(RateLimitPolicy);
 
         // Per-chapter download (WU45) — same anchor-not-circuit rule, same permission model.
@@ -47,19 +36,23 @@ public static class ExportEndpoints
             int chapterNumber,
             string format,
             IExportService exportService) =>
-        {
-            if (format.Length == 0 || !format.All(char.IsLetter) ||
-                !Enum.TryParse(format, ignoreCase: true, out ExportFormat parsed))
-            {
-                return Results.NotFound();
-            }
-
-            StoryExportResult? result =
-                await exportService.ExportChapterAsync(storyId, chapterNumber, parsed);
-            return result is null
-                ? Results.NotFound()
-                : Results.File(result.Content, result.ContentType, result.FileName);
-        })
+            TryParseFormat(format, out ExportFormat parsed)
+                ? ToFile(await exportService.ExportChapterAsync(storyId, chapterNumber, parsed))
+                : Results.NotFound())
         .RequireRateLimiting(RateLimitPolicy);
     }
+
+    // Alpha-only guard keeps numeric enum values ("3") out of the URL space —
+    // only the format names are routable.
+    private static bool TryParseFormat(string format, out ExportFormat parsed)
+    {
+        parsed = default;
+        return format.Length > 0 && format.All(char.IsLetter) &&
+            Enum.TryParse(format, ignoreCase: true, out parsed);
+    }
+
+    private static IResult ToFile(StoryExportResult? result) =>
+        result is null
+            ? Results.NotFound()
+            : Results.File(result.Content, result.ContentType, result.FileName);
 }
