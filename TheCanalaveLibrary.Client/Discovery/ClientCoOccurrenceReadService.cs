@@ -19,14 +19,12 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public class ClientCoOccurrenceReadService(HttpClient http) : ICoOccurrenceReadService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<IReadOnlyList<RelatedStoryScoreDto>> GetAlsoFavoritedAsync(
         int storyId, int take = 10,
         IReadOnlyList<UserStoryInteractionTypeEnum>? excludedInteractions = null,
         CancellationToken ct = default)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync(
+        HttpResponseMessage response = await http.PostAsJsonAsync(
             "api/co-occurrence/also-favorited", new CoOccurrenceRequest(storyId, take, excludedInteractions));
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<RelatedStoryScoreDto>>() ?? [];
@@ -37,7 +35,7 @@ public class ClientCoOccurrenceReadService(HttpClient http) : ICoOccurrenceReadS
         IReadOnlyList<UserStoryInteractionTypeEnum>? excludedInteractions = null,
         CancellationToken ct = default)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync(
+        HttpResponseMessage response = await http.PostAsJsonAsync(
             "api/co-occurrence/also-recommended", new CoOccurrenceRequest(storyId, take, excludedInteractions));
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<RelatedStoryScoreDto>>() ?? [];

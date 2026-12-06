@@ -13,10 +13,8 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public class ClientDiscoveryDefaultsReadService(HttpClient http) : IDiscoveryDefaultsReadService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<IReadOnlyList<UserStoryInteractionTypeEnum>> GetDefaultExcludedInteractionsAsync(
         string searchModeKey) =>
-        await Http.GetFromJsonAsync<List<UserStoryInteractionTypeEnum>>(
+        await http.GetFromJsonAsync<List<UserStoryInteractionTypeEnum>>(
             $"api/discovery-defaults?searchModeKey={Uri.EscapeDataString(searchModeKey)}") ?? [];
 }

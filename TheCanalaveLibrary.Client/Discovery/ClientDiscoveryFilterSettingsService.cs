@@ -11,14 +11,12 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public sealed class ClientDiscoveryFilterSettingsService(HttpClient http) : IDiscoveryFilterSettingsService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<IReadOnlyList<DiscoveryFilterModeDto>> GetMyMatrixAsync() =>
-        await Http.GetFromJsonAsync<List<DiscoveryFilterModeDto>>("api/discovery-defaults/my-matrix") ?? [];
+        await http.GetFromJsonAsync<List<DiscoveryFilterModeDto>>("api/discovery-defaults/my-matrix") ?? [];
 
     public async Task SetOverrideAsync(string searchModeKey, string filterKey, bool isEnabled)
     {
-        HttpResponseMessage response = await Http.PutAsync(
+        HttpResponseMessage response = await http.PutAsync(
             $"api/discovery-defaults/my-matrix/{Uri.EscapeDataString(searchModeKey)}/{Uri.EscapeDataString(filterKey)}" +
             $"?isEnabled={(isEnabled ? "true" : "false")}",
             content: null);

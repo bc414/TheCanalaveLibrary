@@ -18,14 +18,12 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public class ClientTreeSearchReadService(HttpClient http) : ITreeSearchReadService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<TreeSearchResultDto> TraverseAsync(TreeSearchRequest request, CancellationToken ct = default)
     {
         // Server-side Validate(request) throws ArgumentException (400) for a malformed request —
         // now wrapped in ExecuteAsync server-side (WU-ErrorHandling2, 2026-07-30, same WU); read
         // translator here so it surfaces as a 400, not an unhandled 500.
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/tree-search/traverse", request);
+        HttpResponseMessage response = await http.PostAsJsonAsync("api/tree-search/traverse", request);
         await ClientHttpHelpers.ThrowIfReadFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<TreeSearchResultDto>())!;
     }
@@ -40,7 +38,7 @@ public class ClientTreeSearchReadService(HttpClient http) : ITreeSearchReadServi
         // StoryEndpoints' /query et al). Reconstructing as StoryValidationException either way
         // keeps the message user-facing via ExceptionPresenter rather than losing it to the
         // generic "unexpected error" path a plain InvalidOperationException would hit.
-        HttpResponseMessage response = await Http.PostAsJsonAsync(
+        HttpResponseMessage response = await http.PostAsJsonAsync(
             "api/tree-search/search", new TreeSearchListingRequest(request, filter));
         await ClientHttpHelpers.ThrowIfWriteFailedAsync(
             response, errs => new StoryValidationException([.. errs]));

@@ -27,13 +27,11 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public class ClientManualTreeSearchReadService(HttpClient http) : IManualTreeSearchReadService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<ManualTreeNeighborsDto> GetStoryNeighborsAsync(
         StoryNeighborsRequest request, CancellationToken ct = default)
     {
         HttpResponseMessage response =
-            await Http.PostAsJsonAsync("api/manual-tree-search/neighbors/story", request);
+            await http.PostAsJsonAsync("api/manual-tree-search/neighbors/story", request);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<ManualTreeNeighborsDto>())!;
     }
@@ -42,7 +40,7 @@ public class ClientManualTreeSearchReadService(HttpClient http) : IManualTreeSea
         UserNeighborsRequest request, CancellationToken ct = default)
     {
         HttpResponseMessage response =
-            await Http.PostAsJsonAsync("api/manual-tree-search/neighbors/user", request);
+            await http.PostAsJsonAsync("api/manual-tree-search/neighbors/user", request);
         await ClientHttpHelpers.ThrowIfWriteFailedAsync(
             response, errs => new StoryValidationException([.. errs]));
         return (await response.Content.ReadFromJsonAsync<ManualTreeNeighborsDto>())!;
@@ -58,7 +56,7 @@ public class ClientManualTreeSearchReadService(HttpClient http) : IManualTreeSea
         IEnumerable<string> userParams = userIds.Select(id => $"userIds={id}");
         string query = string.Join('&', storyParams.Concat(userParams));
 
-        return (await Http.GetFromJsonAsync<ManualTreeNodeDisplaysDto>(
+        return (await http.GetFromJsonAsync<ManualTreeNodeDisplaysDto>(
             $"api/manual-tree-search/node-displays?{query}"))!;
     }
 }

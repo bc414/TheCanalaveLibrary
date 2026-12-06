@@ -10,8 +10,6 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public class ClientThemeReadService(HttpClient http) : IThemeReadService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<IReadOnlyList<ThemeDto>> GetThemesAsync() =>
-        await Http.GetFromJsonAsync<List<ThemeDto>>("api/themes") ?? [];
+        await http.GetFromJsonAsync<List<ThemeDto>>("api/themes") ?? [];
 }

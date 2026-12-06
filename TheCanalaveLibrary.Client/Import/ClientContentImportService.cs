@@ -30,12 +30,10 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public sealed class ClientContentImportService(HttpClient http) : IContentImportService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<ImportedChapterDraft> ParseSingleAsync(Stream file, string fileName, ImportFormat format)
     {
         using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(file, fileName);
-        HttpResponseMessage response = await Http.PostAsync(
+        HttpResponseMessage response = await http.PostAsync(
             $"api/content-import/single?format={format}", form);
         await ThrowIfFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<ImportedChapterDraft>())!;
@@ -44,7 +42,7 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
     public async Task<ImportParseResult> ParseDocumentAsync(Stream file, string fileName, ImportFormat format)
     {
         using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(file, fileName);
-        HttpResponseMessage response = await Http.PostAsync(
+        HttpResponseMessage response = await http.PostAsync(
             $"api/content-import/document?format={format}", form);
         await ThrowIfFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<ImportParseResult>())!;
@@ -53,7 +51,7 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
     public async Task<ImportParseResult> ParseEpubAsync(Stream file)
     {
         using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(file, "upload.epub");
-        HttpResponseMessage response = await Http.PostAsync("api/content-import/epub", form);
+        HttpResponseMessage response = await http.PostAsync("api/content-import/epub", form);
         await ThrowIfFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<ImportParseResult>())!;
     }
@@ -65,7 +63,7 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
     /// </summary>
     public async Task<IReadOnlyList<ImportedChapterDraft>> ResplitAsync(ImportParseResult parsed, SplitStrategy strategy)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync(
+        HttpResponseMessage response = await http.PostAsJsonAsync(
             "api/content-import/resplit", new ResplitRequest(parsed, strategy));
         await ThrowIfResplitFailedAsync(response);
         return await ClientHttpHelpers.ReadNullableFromJsonAsync<List<ImportedChapterDraft>>(response.Content) ?? [];

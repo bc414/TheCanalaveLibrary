@@ -14,42 +14,40 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public sealed class ClientUserSettingsService(HttpClient http) : IUserSettingsService
 {
-    private HttpClient Http { get; } = http;
-
     public async Task<UserSettingsDto> GetMySettingsAsync()
     {
-        HttpResponseMessage response = await Http.GetAsync("api/user-settings");
+        HttpResponseMessage response = await http.GetAsync("api/user-settings");
         await ThrowIfFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<UserSettingsDto>())!;
     }
 
     public async Task UpdateProfileAsync(UpdateProfileDto dto)
     {
-        HttpResponseMessage response = await Http.PutAsJsonAsync("api/user-settings/profile", dto);
+        HttpResponseMessage response = await http.PutAsJsonAsync("api/user-settings/profile", dto);
         await ThrowIfFailedAsync(response);
     }
 
     public async Task UpdateReaderSettingsAsync(ReaderSettingsDto dto)
     {
-        HttpResponseMessage response = await Http.PutAsJsonAsync("api/user-settings/reader", dto);
+        HttpResponseMessage response = await http.PutAsJsonAsync("api/user-settings/reader", dto);
         await ThrowIfFailedAsync(response);
     }
 
     public async Task UpdatePrivacySettingsAsync(PrivacySettingsDto dto)
     {
-        HttpResponseMessage response = await Http.PutAsJsonAsync("api/user-settings/privacy", dto);
+        HttpResponseMessage response = await http.PutAsJsonAsync("api/user-settings/privacy", dto);
         await ThrowIfFailedAsync(response);
     }
 
     public async Task UpdateAuthorSettingsAsync(AuthorSettingsDto dto)
     {
-        HttpResponseMessage response = await Http.PutAsJsonAsync("api/user-settings/author", dto);
+        HttpResponseMessage response = await http.PutAsJsonAsync("api/user-settings/author", dto);
         await ThrowIfFailedAsync(response);
     }
 
     public async Task UpdateAppearanceAsync(int themeId, bool prefersAnimated)
     {
-        HttpResponseMessage response = await Http.PutAsync(
+        HttpResponseMessage response = await http.PutAsync(
             $"api/user-settings/appearance?themeId={themeId}" +
             $"&prefersAnimated={(prefersAnimated ? "true" : "false")}",
             content: null);
@@ -59,7 +57,7 @@ public sealed class ClientUserSettingsService(HttpClient http) : IUserSettingsSe
     public async Task<string> UploadProfilePictureAsync(Stream content, string contentType)
     {
         using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(content, "profile-picture", contentType);
-        HttpResponseMessage response = await Http.PostAsync("api/user-settings/profile-picture", form);
+        HttpResponseMessage response = await http.PostAsync("api/user-settings/profile-picture", form);
         await ThrowIfFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<string>())!;
     }
