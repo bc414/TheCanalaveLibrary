@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0083
+next id: TA-0084
 
 ## Entries
 
@@ -519,3 +519,9 @@ next id: TA-0083
 - why: OnParametersSetAsync sets Detail to null while the PageTitle content still reads Detail.ListName, so CanalaveErrorBoundary logs a NullReferenceException at that line after every clone; found in C1R1-08's correctness review and seen again by its finisher on 2026-12-04, twice in the server log over the circuit and in the browser console under WASM
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-04
+
+### TA-0083 · bug · Moving from one profile to another throws in the page title
+- do: navigating client-side from one user's profile to another's, as a link in a vouch list does, renders the new profile's title without throwing, in both render modes
+- why: OnParametersSetAsync sets Header to null on a user change while the PageTitle content still reads Header.Username, so CanalaveErrorBoundary logs a NullReferenceException at that line; found in C1R1-12's correctness review and seen again by its finisher on 2026-12-05, in the server log over the circuit and in the browser console under WASM
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- added: 2026-12-05
