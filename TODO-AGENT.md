@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0089
+next id: TA-0090
 
 ## Entries
 
@@ -554,4 +554,10 @@ next id: TA-0089
 - do: navigating in place from one `/tag-adoptions/{TagId}` to another, as `Blazor.navigateTo` or a link between them does, loads and shows the new tag's offer (or its no-offer message) and clears the last result and any error, in both render modes
 - why: TagAdoptionDetailPage loads only in OnInitializedAsync, so a reused instance keeps the first tag's Page and its Adopt buttons then act on the new TagId; found in C1R1-36's correctness review and seen by its finisher on 2026-12-06, when AuthorAlpha's WASM in-place move from /tag-adoptions/47 to /tag-adoptions/99999 kept showing tag 47's offer with no fetch for 99999
 - code: TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor
+- added: 2026-12-06
+
+### TA-0089 · bug · Give me more on /discover crashes the page when a draw repeats a story already shown
+- do: Give me more in /discover's Random mode adds only the drawn stories the deck does not already show, so a story drawn twice is shown once and the page never fails, in both render modes
+- why: SearchPage's LoadRandomBatchAsync appends each draw to Items whole, and StoryDeck keys its cards by StoryId, so a repeated story throws a duplicate-key render error; found in C1R1-38's correctness review and seen by its finisher on 2026-12-06, when a signed-out WASM Give me more on the 8-story seed answered 200 and the renderer then threw `same key value, '12'`
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor
 - added: 2026-12-06
