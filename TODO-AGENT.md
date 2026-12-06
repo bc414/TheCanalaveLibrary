@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0086
+next id: TA-0087
 
 ## Entries
 
@@ -536,4 +536,10 @@ next id: TA-0086
 - do: a re-split of an import result with no parsed document, such as an EPUB's, is refused with 400 and its message, as every other import refusal is, and the WASM client translates a failed re-split as it does the other three import calls, so a 401 there means only an expired session
 - why: ServerContentImportService.ResplitAsync throws InvalidOperationException, the type the error-translation contract keeps for the signed-out guard, so EndpointHelpers answers 401, which ContentImportEndpoints' doc records as a known mismatch and the client's re-split keeps its own 401 arm to carry; found as C1R1-27 and seen on 2026-12-06, when AuthorAlpha's POST to /api/content-import/resplit with a null normalizedHtml answered 401
 - code: TheCanalaveLibrary.Server/Import/ServerContentImportService.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Client/Import/ClientContentImportService.cs, TheCanalaveLibrary.Tests.Unit/WasmParityClientTests.cs
+- added: 2026-12-06
+
+### TA-0086 · bug · A consent route given a return address the local redirect refuses answers 500
+- do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
+- why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception
+- code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
 - added: 2026-12-06
