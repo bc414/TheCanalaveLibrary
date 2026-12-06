@@ -50,11 +50,8 @@ builder.Services.AddScoped<ITagWriteService, ClientTagWriteService>();
 builder.Services.AddScoped<IFanonWriteService, ClientFanonWriteService>();
 builder.Services.AddScoped<IFanonReadService>(sp => sp.GetRequiredService<IFanonWriteService>());
 
-// WU-L5Sweep (2026-07-13): mechanical add-only Layer-5 batch — every remaining ServerXXXService's
-// client impl, registered so the codebase is ready for the future InteractiveAuto flip.
-// Pages still ride the global InteractiveServer mode today, so
-// these registrations are inert until the Global Flip; add-without-verify, per-feature browser
-// verification is future work.
+// Every other feature's HttpClient impl: under the global InteractiveAuto mode, a page rendering on
+// WebAssembly resolves these where the circuit resolves the Server impls.
 builder.Services.AddScoped<IStoryReadService, ClientStoryReadService>();
 builder.Services.AddScoped<IStoryWriteService, ClientStoryWriteService>();
 builder.Services.AddScoped<IExternalVerificationReadService, ClientExternalVerificationReadService>();

@@ -12,12 +12,8 @@ namespace TheCanalaveLibrary.Client;
 /// 403 is intercepted here — the one arm this class still handles privately —
 /// for <see cref="MessagingPermissionException"/> (the <c>AllowPrivateMessages</c> gate,
 /// <c>StartConversationAsync</c> only; message read through from <c>ProblemDetails.Detail</c>).
-/// Everything else (400 → <see cref="MessagingValidationException"/>, message from
-/// <c>ProblemDetails.Detail</c> — the server side already joins the underlying error list with
-/// "; ", so it is reconstructed as a single-element list, mirroring
-/// <c>ClientCommentWriteService</c>/<c>ClientGroupWriteService</c>'s pattern for the same
-/// list-of-strings constructor shape; 401/404/5xx) delegates to the shared
-/// <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/> (WU-ErrorHandling2, 2026-07-30).
+/// Everything else (400 → <see cref="MessagingValidationException"/> from the error lines;
+/// 401/404/429/5xx) delegates to the shared <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>.
 /// </para>
 /// </summary>
 public sealed class ClientMessagingWriteService(HttpClient http)

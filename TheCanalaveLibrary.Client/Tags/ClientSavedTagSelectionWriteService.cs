@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Client;
 
 /// <summary>
 /// WASM-side <see cref="ISavedTagSelectionWriteService"/>. Inherits the read impl (CQRS-lite),
-/// mirroring <see cref="ServerSavedTagSelectionWriteService"/> : <see cref="ServerSavedTagSelectionReadService"/>.
+/// mirroring ServerSavedTagSelectionWriteService : ServerSavedTagSelectionReadService.
 /// Auth rides the same-origin Identity cookie — WASM's fetch-backed HttpClient sends it automatically.
 /// <para>
 /// Translates SavedTagSelectionEndpoints' status codes back into the service contract's typed

@@ -5,14 +5,12 @@ namespace TheCanalaveLibrary.Client;
 
 /// <summary>
 /// WASM-side <see cref="ISpotlightWriteService"/>. Inherits the read impl (CQRS-lite), mirroring
-/// <see cref="ServerSpotlightWriteService"/> : <see cref="ServerSpotlightReadService"/>. Auth rides
-/// the same-origin Identity cookie — WASM's fetch-backed HttpClient sends it automatically for
-/// same-origin requests.
+/// ServerSpotlightWriteService : ServerSpotlightReadService. Auth rides the same-origin Identity
+/// cookie — WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// <para>
 /// Translates SpotlightEndpoints' status codes back into the service contract's typed exceptions —
 /// the shared shape (<see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>); 400
-/// reconstructs <see cref="SpotlightValidationException"/> via its single-string constructor
-/// (round-trips the joined message verbatim, no re-wrapping into a list needed).
+/// reconstructs <see cref="SpotlightValidationException"/> from the error lines.
 /// </para>
 /// </summary>
 public sealed class ClientSpotlightWriteService(HttpClient http)
