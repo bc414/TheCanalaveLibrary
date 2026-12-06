@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0092
+next id: TA-0093
 
 ## Entries
 
@@ -572,4 +572,10 @@ next id: TA-0092
 - do: a profile picture or cover upload of a file the browser gives no type is refused on WASM with the server's own message, `Images must be JPEG, PNG or WebP files.`, as on the circuit, never the generic error
 - why: the WASM client puts the browser file's type on the upload part, and `new MediaTypeHeaderValue("")` throws ArgumentException before any request; found in C1R1-41's correctness review and seen by its finisher on 2026-12-06, when TestUser's untyped file on /settings showed `Something went wrong on our end. Please try again.` on WASM and `Images must be JPEG, PNG or WebP files.` on the circuit
 - code: TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Client/Profiles/ClientUserSettingsService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryWriteService.cs
+- added: 2026-12-06
+
+### TA-0092 · bug · A signed-in non-author opening another author's chapter editor sees its forbidden state
+- do: a signed-in user who opens the chapter editor of a story they do not author sees the editor's forbidden state, as the story editor shows for the same user, on the circuit and on WASM, never the error boundary
+- why: the chapter editor reads the story's edit data before the try that catches UnauthorizedAccessException, so that read's refusal escapes it; found in C1R1-42's correctness review and seen by its finisher on 2026-12-06, when AuthorBeta's /story/1/chapter/1/edit on WASM answered 403 and showed `Something went wrong displaying this page.`
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-06
