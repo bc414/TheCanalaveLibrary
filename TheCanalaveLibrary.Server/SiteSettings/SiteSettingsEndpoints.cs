@@ -17,10 +17,11 @@ namespace TheCanalaveLibrary.Server;
 /// directly is <c>ModSpotlightPage</c> (<c>[Authorize(Roles = "Moderator,Admin")]</c>) — every
 /// public-facing consumer (e.g. <c>ServerSpotlightReadService</c>) reaches settings through its own
 /// server-side service composition, never over this HTTP surface. Per identity-and-authorization.md's
-/// "Endpoint-level is the actual security boundary — it does not inherit from the page," this read
-/// carries an inline role requirement here (mirroring <c>ModSpotlightPage</c>'s own gate) rather than
-/// a plain <c>RequireAuthorization()</c> floor that would let any signed-in non-mod user read raw
-/// setting values over HTTP. Revisit if a future public page needs a direct client read.
+/// "Endpoint-level is the actual security boundary — it does not inherit from the page," the group
+/// carries the <see cref="AuthorizationPolicies.RequireModerator"/> policy (mirroring
+/// <c>ModSpotlightPage</c>'s own gate) rather than a plain <c>RequireAuthorization()</c> floor that
+/// would let any signed-in non-mod user read raw setting values over HTTP. Revisit if a future public
+/// page needs a direct client read.
 /// </para>
 /// <para>
 /// <b>Write auth.</b> Edge <see cref="AuthorizationPolicies.RequireModerator"/> policy
@@ -38,12 +39,12 @@ public static class SiteSettingsEndpoints
 {
     public static WebApplication MapSiteSettingsEndpoints(this WebApplication app)
     {
-        RouteGroupBuilder group = app.MapGroup("/api/site-settings");
+        RouteGroupBuilder group = app.MapGroup("/api/site-settings")
+            .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         group.MapGet("/{settingKey}",
                 async (ISiteSettingsReadService settings, string settingKey, int fallback) =>
-                    Results.Ok(await settings.GetIntAsync(settingKey, fallback)))
-            .RequireAuthorization(AuthorizationPolicies.RequireModerator);
+                    Results.Ok(await settings.GetIntAsync(settingKey, fallback)));
 
         // [FromBody] pins the bare int to the JSON body (layer5-wasm.md — minimal APIs don't bind a
         // plain scalar from the body implicitly; mirrors GroupEndpoints'/FollowingEndpoints' pattern).
@@ -53,8 +54,7 @@ public static class SiteSettingsEndpoints
                     {
                         await settings.SetIntAsync(settingKey, value);
                         return Results.NoContent();
-                    }))
-            .RequireAuthorization(AuthorizationPolicies.RequireModerator);
+                    }));
 
         return app;
     }

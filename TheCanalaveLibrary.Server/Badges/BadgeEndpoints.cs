@@ -42,7 +42,7 @@ public static class BadgeEndpoints
 {
     public static WebApplication MapBadgeEndpoints(this WebApplication app)
     {
-        RouteGroupBuilder group = app.MapGroup("/api/badges");
+        RouteGroupBuilder group = app.MapGroup("/api/badges").RequireAuthorization();
 
         // Not public: GetMyBadgesForCurationAsync returns ALL earned badges, including hidden ones
         // (DisplayOrder == 0) — a self-curation view, not the public-profile subset (that's a
@@ -51,8 +51,7 @@ public static class BadgeEndpoints
         // userId is the caller's own id (IActiveUserContext), never a client-supplied parameter.
         group.MapGet("/", (IBadgeReadService badges, IActiveUserContext activeUser) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await badges.GetMyBadgesForCurationAsync(RequireUserId(activeUser)))))
-            .RequireAuthorization();
+                    Results.Ok(await badges.GetMyBadgesForCurationAsync(RequireUserId(activeUser)))));
 
         // No /award route — AwardAsync is server-internal generation; see class doc.
 
@@ -66,14 +65,13 @@ public static class BadgeEndpoints
                     {
                         await badges.SetDisplayOrderAsync(RequireUserId(activeUser), orderedVisibleKeys);
                         return Results.NoContent();
-                    }))
-            .RequireAuthorization();
+                    }));
 
         return app;
     }
 
     // Auth safety net with the shared ActiveUser.RequireUserId() semantics (a private copy)
-    // — in practice RequireAuthorization() above already guarantees this, so the InvalidOperationException
+    // — in practice the group's RequireAuthorization() already guarantees this, so the InvalidOperationException
     // path (mapped to 401 by EndpointHelpers.ExecuteAsync) is a defense-in-depth backstop.
     private static int RequireUserId(IActiveUserContext activeUser) =>
         activeUser.UserId ?? throw new InvalidOperationException("This operation requires an authenticated user.");

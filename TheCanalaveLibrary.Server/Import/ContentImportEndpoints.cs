@@ -59,7 +59,7 @@ public static class ContentImportEndpoints
 {
     public static WebApplication MapContentImportEndpoints(this WebApplication app)
     {
-        RouteGroupBuilder group = app.MapGroup("/api/content-import");
+        RouteGroupBuilder group = app.MapGroup("/api/content-import").RequireAuthorization();
 
         // "ImportParse": a server-wide concurrency limiter on the three
         // file-parse routes — Mammoth/EPUB/AngleSharp work is the app's most expensive
@@ -72,7 +72,6 @@ public static class ContentImportEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await import.ParseSingleAsync(
                         file.OpenReadStream(), file.FileName, format))))
-            .RequireAuthorization()
             .RequireRateLimiting("ImportParse")
             .DisableAntiforgery();
 
@@ -80,21 +79,18 @@ public static class ContentImportEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await import.ParseDocumentAsync(
                         file.OpenReadStream(), file.FileName, format))))
-            .RequireAuthorization()
             .RequireRateLimiting("ImportParse")
             .DisableAntiforgery();
 
         group.MapPost("/epub", (IContentImportService import, IFormFile file) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await import.ParseEpubAsync(file.OpenReadStream()))))
-            .RequireAuthorization()
             .RequireRateLimiting("ImportParse")
             .DisableAntiforgery();
 
         group.MapPost("/resplit", (IContentImportService import, ResplitRequest request) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await import.ResplitAsync(request.Parsed, request.Strategy))))
-            .RequireAuthorization();
+                    Results.Ok(await import.ResplitAsync(request.Parsed, request.Strategy))));
 
         return app;
     }

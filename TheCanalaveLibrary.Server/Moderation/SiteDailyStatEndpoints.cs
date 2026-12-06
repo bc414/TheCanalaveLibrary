@@ -24,17 +24,16 @@ public static class SiteDailyStatEndpoints
 {
     public static WebApplication MapSiteDailyStatEndpoints(this WebApplication app)
     {
-        RouteGroupBuilder group = app.MapGroup("/api/site-daily-stats");
+        RouteGroupBuilder group = app.MapGroup("/api/site-daily-stats")
+            .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         group.MapGet("/latest", (ISiteDailyStatReadService stats, HttpContext http) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Json(await stats.GetLatestAsync(http.RequestAborted))))
-            .RequireAuthorization(AuthorizationPolicies.RequireModerator);
+                    Results.Json(await stats.GetLatestAsync(http.RequestAborted))));
 
         group.MapGet("/series", (ISiteDailyStatReadService stats, int days, HttpContext http) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await stats.GetSeriesAsync(days, http.RequestAborted))))
-            .RequireAuthorization(AuthorizationPolicies.RequireModerator);
+                    Results.Ok(await stats.GetSeriesAsync(days, http.RequestAborted))));
 
         return app;
     }

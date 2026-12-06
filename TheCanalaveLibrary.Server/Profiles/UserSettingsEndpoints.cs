@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Server;
 /// from the cookie server-side (<c>IActiveUserContext</c> inside the service); no <c>userId</c>
 /// parameter ever crosses HTTP.
 /// <para>
-/// Auth: <c>RequireAuthorization()</c> on every route, defense-in-depth alongside the service's own
+/// Auth: the group's <c>RequireAuthorization()</c> gates every route, defense-in-depth alongside the service's own
 /// <c>RequireCurrentUserId</c> guard (throws <see cref="InvalidOperationException"/>, already mapped
 /// to 401 by the shared <see cref="EndpointHelpers.ExecuteAsync"/>). Every write — and the read,
 /// wrapped in <see cref="EndpointHelpers.ExecuteAsync"/> solely for that exception→status
@@ -39,14 +39,13 @@ public static class UserSettingsEndpoints
 {
     public static WebApplication MapUserSettingsEndpoints(this WebApplication app)
     {
-        RouteGroupBuilder group = app.MapGroup("/api/user-settings");
+        RouteGroupBuilder group = app.MapGroup("/api/user-settings").RequireAuthorization();
 
         // ── Read ──
 
         group.MapGet("/", (IUserSettingsService settings) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await settings.GetMySettingsAsync())))
-            .RequireAuthorization();
+                    Results.Ok(await settings.GetMySettingsAsync())));
 
         // ── Writes — JSON sub-forms ──
 
@@ -55,32 +54,28 @@ public static class UserSettingsEndpoints
                 {
                     await settings.UpdateProfileAsync(dto);
                     return Results.NoContent();
-                }))
-            .RequireAuthorization();
+                }));
 
         group.MapPut("/reader", (IUserSettingsService settings, ReaderSettingsDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     await settings.UpdateReaderSettingsAsync(dto);
                     return Results.NoContent();
-                }))
-            .RequireAuthorization();
+                }));
 
         group.MapPut("/privacy", (IUserSettingsService settings, PrivacySettingsDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     await settings.UpdatePrivacySettingsAsync(dto);
                     return Results.NoContent();
-                }))
-            .RequireAuthorization();
+                }));
 
         group.MapPut("/author", (IUserSettingsService settings, AuthorSettingsDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     await settings.UpdateAuthorSettingsAsync(dto);
                     return Results.NoContent();
-                }))
-            .RequireAuthorization();
+                }));
 
         // Two hot scalar columns, not a JSON group — GET-bindable scalars query-bind even on a
         // PUT (same pattern as FollowingEndpoints' SetReceiveAlertsAsync ?receiveAlerts=...).
@@ -90,8 +85,7 @@ public static class UserSettingsEndpoints
                 {
                     await settings.UpdateAppearanceAsync(themeId, prefersAnimated);
                     return Results.NoContent();
-                }))
-            .RequireAuthorization();
+                }));
 
         // ── Write — multipart (layer5-wasm.md §"Streams and multipart") ──
         // DisableAntiforgery(): this is a stateless API call authenticated by the same-origin
@@ -101,7 +95,6 @@ public static class UserSettingsEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await settings.UploadProfilePictureAsync(
                         file.OpenReadStream(), file.ContentType))))
-            .RequireAuthorization()
             .DisableAntiforgery();
 
         return app;
