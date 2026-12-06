@@ -27,11 +27,10 @@ public class ServerFollowingWriteService(
     : ServerFollowingReadService(readDbFactory, activeUser), IFollowingWriteService
 {
     /// <summary>
-    /// Kind (g): the parent here is the target's profile. Both reads in
-    /// <see cref="ServerFollowingReadService"/> have called <c>ProfileVisibilityGuard</c> since
-    /// WU-AccessGate; neither write did, so a Private profile still accrued followers and vouches —
-    /// each bumping the target's public <c>UserStats.FollowerCount</c> and firing a notification, and
-    /// in the vouch case persisting attacker-authored HTML onto a profile the actor cannot open.
+    /// Kind (g): the parent here is the target's profile. Without this guard a Private profile
+    /// accrued followers and vouches — each bumping the target's public <c>UserStats.FollowerCount</c>
+    /// and firing a notification, and in the vouch case persisting attacker-authored HTML onto a
+    /// profile the actor cannot open.
     /// <para>
     /// Raises only (owner ruling): <see cref="FollowAsync"/>, <see cref="VouchAsync"/> and
     /// <see cref="SetReceiveAlertsAsync"/> switching alerts on. The clears —

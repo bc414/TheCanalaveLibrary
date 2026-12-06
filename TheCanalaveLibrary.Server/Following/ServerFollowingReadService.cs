@@ -51,61 +51,6 @@ public class ServerFollowingReadService(
         return new UserRelationshipStateDto(isFollowing, receiveAlerts, isVouched, outgoingVouchCount);
     }
 
-    public async Task<IReadOnlyList<UserCardDto>> GetFollowedUsersAsync(int userId)
-    {
-        await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
-
-        // Class-A: who a user follows is profile-tab data; respect their ProfileVisibility
-        // (WU-AccessGate Phase 1 — this endpoint is directly reachable over HTTP).
-        if (!await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, activeUser, userId))
-            return [];
-
-        return await readDb.FollowedUsers
-            .Where(f => f.UserId == userId)
-            .OrderBy(f => f.DateFollowed)
-            .Select(f => new UserCardDto(
-                f.FollowedUserNavigation.Id,
-                f.FollowedUserNavigation.UserName!,
-                f.FollowedUserNavigation.Tagline,
-                f.FollowedUserNavigation.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
-                f.FollowedUserNavigation.UserBadges
-                    .AsQueryable().Where(SiteBadges.IsDisplayed)
-                    .OrderBy(ub => ub.DisplayOrder)
-                    .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
-                    .ToList()
-            ))
-            .ToListAsync();
-    }
-
-    public async Task<IReadOnlyList<VouchDisplayDto>> GetOutgoingVouchesAsync(int userId)
-    {
-        await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
-
-        // Class-A: same ProfileVisibility gate as GetFollowedUsersAsync (WU-AccessGate Phase 1).
-        if (!await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, activeUser, userId))
-            return [];
-
-        return await readDb.Vouches
-            .Where(v => v.VouchingUserId == userId)
-            .OrderBy(v => v.DateVouched)
-            .Select(v => new VouchDisplayDto(
-                new UserCardDto(
-                    v.VouchedUser.Id,
-                    v.VouchedUser.UserName!,
-                    v.VouchedUser.Tagline,
-                    v.VouchedUser.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
-                    v.VouchedUser.UserBadges
-                        .AsQueryable().Where(SiteBadges.IsDisplayed)
-                        .OrderBy(ub => ub.DisplayOrder)
-                        .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
-                        .ToList()
-                ),
-                v.VouchText,
-                v.DateVouched
-            ))
-            .ToListAsync();
-    }
-
     public async Task<IReadOnlyList<VouchDisplayDto>> GetIncomingVouchesAsync()
     {
         int? ownerId = activeUser.UserId;

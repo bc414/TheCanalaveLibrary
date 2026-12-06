@@ -20,12 +20,6 @@ public class ClientFollowingReadService(HttpClient http) : IFollowingReadService
         (await Http.GetFromJsonAsync<UserRelationshipStateDto>(
             $"api/following/relationship/{targetUserId}"))!;
 
-    public async Task<IReadOnlyList<UserCardDto>> GetFollowedUsersAsync(int userId) =>
-        await Http.GetFromJsonAsync<List<UserCardDto>>($"api/following/{userId}") ?? [];
-
-    public async Task<IReadOnlyList<VouchDisplayDto>> GetOutgoingVouchesAsync(int userId) =>
-        await Http.GetFromJsonAsync<List<VouchDisplayDto>>($"api/following/vouches/outgoing/{userId}") ?? [];
-
     public async Task<IReadOnlyList<VouchDisplayDto>> GetIncomingVouchesAsync() =>
         await Http.GetFromJsonAsync<List<VouchDisplayDto>>("api/following/vouches/incoming") ?? [];
 }

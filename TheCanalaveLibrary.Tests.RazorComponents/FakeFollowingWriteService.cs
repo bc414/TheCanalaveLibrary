@@ -29,10 +29,6 @@ public class FakeFollowingWriteService : IFollowingWriteService
     // Read methods — return harmless defaults; not exercised by the component render tests.
     public Task<UserRelationshipStateDto> GetRelationshipStateAsync(int targetUserId) =>
         Task.FromResult(new UserRelationshipStateDto(false, false, false, 0));
-    public Task<IReadOnlyList<UserCardDto>> GetFollowedUsersAsync(int userId) =>
-        Task.FromResult<IReadOnlyList<UserCardDto>>([]);
-    public Task<IReadOnlyList<VouchDisplayDto>> GetOutgoingVouchesAsync(int userId) =>
-        Task.FromResult<IReadOnlyList<VouchDisplayDto>>([]);
     public Task<IReadOnlyList<VouchDisplayDto>> GetIncomingVouchesAsync() =>
         Task.FromResult<IReadOnlyList<VouchDisplayDto>>([]);
 }

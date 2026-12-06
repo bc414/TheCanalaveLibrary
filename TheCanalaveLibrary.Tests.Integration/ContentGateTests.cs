@@ -180,10 +180,6 @@ public class ContentGateTests(PostgresFixture postgres) : IntegrationTestBase(po
                 .GetFavoriteStoryIdsAsync(ownerId, includePrivate: false))
             .Should().BeEmpty("a Private profile's favorites are Class-A gated at the service");
 
-        (await readScope.ServiceProvider.GetRequiredService<IFollowingReadService>()
-                .GetFollowedUsersAsync(ownerId))
-            .Should().BeEmpty("a Private profile's following list is Class-A gated at the service");
-
         (await readScope.ServiceProvider.GetRequiredService<IUserProfileReadService>()
                 .GetProfileAccessStateAsync(ownerId))
             .Should().Be(ProfileAccessState.Private, "the page renders the honest 'This profile is private.' state");

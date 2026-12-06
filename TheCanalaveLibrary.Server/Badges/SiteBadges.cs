@@ -47,7 +47,7 @@ public static class SiteBadges
     /// <c>UserBadges.AsQueryable().Where(SiteBadges.IsDisplayed)</c>: curated visible
     /// (<c>DisplayOrder &gt; 0</c>), and not a zero-count counter-backed badge (owner ruling). EF
     /// inlines the expression and translates the key test to <c>= ANY</c>. A shared expression, not a
-    /// lambda re-typed at each site, so the eleven display sites cannot drift apart (WU-CounterSymmetry
+    /// lambda re-typed at each site, so the display sites cannot drift apart (WU-CounterSymmetry
     /// review fixes).
     /// </summary>
     public static readonly Expression<Func<UserBadge, bool>> IsDisplayed =

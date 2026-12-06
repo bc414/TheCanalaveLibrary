@@ -12,13 +12,13 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// (<see cref="SiteBadges.CounterBackedKeys"/>). A manual grant carries <c>EarnedCount = 0</c> by
 /// design and always shows; the owner's curation read returns everything.
 /// <para>
-/// All eleven projection sites apply the one shared expression <see cref="SiteBadges.IsDisplayed"/>.
-/// Six sites, one from each read-service family, are driven here: the profile header, user search, the
-/// recommendation card, the following list, the outgoing-vouch list and the tree-search author card.
+/// Every projection site applies the one shared expression <see cref="SiteBadges.IsDisplayed"/>.
+/// These sites are driven here: the profile header, user search, the recommendation card, the
+/// profile header's outgoing-vouch list and the tree-search author card.
 /// <b>Per-test seeding:</b> the badge holder, a viewer and a story author (SeedUserAsync); a story by the
 /// story author and one by the holder (SeedStoryAsync); <c>UserBadge</c> rows inline (the <c>badges</c>
 /// catalogue is HasData-seeded, so the FK parents survive Respawn); an Approved recommendation inline
-/// (status 2 via HasData, detail row required); the viewer's follow and vouch of the holder inline.
+/// (status 2 via HasData, detail row required); the viewer's vouch of the holder inline.
 /// </para>
 /// Tier: Integration (Testcontainers Postgres).
 /// </summary>
@@ -52,7 +52,6 @@ public class BadgeDisplayTests(PostgresFixture postgres) : IntegrationTestBase(p
             StoryId = _storyId, RecommenderId = _holderId, StatusId = 2, DatePosted = DateTime.UtcNow,
             RecommendationDetail = new RecommendationDetail { Text = "<p>Read it.</p>" },
         });
-        db.FollowedUsers.Add(new FollowedUser { UserId = _viewerId, FollowedUserId = _holderId, DateFollowed = DateTime.UtcNow });
         db.Vouches.Add(new Vouch { VouchingUserId = _viewerId, VouchedUserId = _holderId, DateVouched = DateTime.UtcNow });
         await db.SaveChangesAsync();
     }
@@ -96,25 +95,14 @@ public class BadgeDisplayTests(PostgresFixture postgres) : IntegrationTestBase(p
     }
 
     [Fact]
-    public async Task FollowingList_HidesAZeroCountCounterBackedBadge()
-    {
-        SetActiveUser(_viewerId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        IReadOnlyList<UserCardDto> followed = await scope.ServiceProvider.GetRequiredService<IFollowingReadService>()
-            .GetFollowedUsersAsync(_viewerId);
-
-        followed.Should().ContainSingle().Which.Badges.Select(b => b.Name).Should().Equal(Displayed);
-    }
-
-    [Fact]
     public async Task OutgoingVouchList_HidesAZeroCountCounterBackedBadge()
     {
         SetActiveUser(_viewerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        IReadOnlyList<VouchDisplayDto> vouches = await scope.ServiceProvider.GetRequiredService<IFollowingReadService>()
-            .GetOutgoingVouchesAsync(_viewerId);
+        ProfileHeaderDto? header = await scope.ServiceProvider.GetRequiredService<IUserProfileReadService>()
+            .GetProfileHeaderAsync(_viewerId, includePrivate: false);
 
-        vouches.Should().ContainSingle().Which.User.Badges.Select(b => b.Name).Should().Equal(Displayed);
+        header!.OutgoingVouches.Should().ContainSingle().Which.User.Badges.Select(b => b.Name).Should().Equal(Displayed);
     }
 
     [Fact]

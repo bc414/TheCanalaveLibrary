@@ -8,9 +8,9 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="IFollowingReadService"/> (WU21). Covers the read-side
-/// contracts: <c>GetRelationshipStateAsync</c> correctness; <c>GetFollowedUsersAsync</c> projection
-/// (UserCardDto, avatar default fallback); <c>GetOutgoingVouchesAsync</c> (public — any caller);
-/// <c>GetIncomingVouchesAsync</c> (private — scoped to the active user only, §5.8 asymmetry).
+/// contracts: <c>GetRelationshipStateAsync</c> correctness; <c>GetIncomingVouchesAsync</c>
+/// (private — scoped to the active user only, §5.8 asymmetry); and the outgoing vouches, public,
+/// which the profile header carries (<see cref="IUserProfileReadService.GetProfileHeaderAsync"/>).
 ///
 /// Tier: <b>Integration</b> (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
 /// </summary>
@@ -75,63 +75,6 @@ public class FollowingReadServiceTests(PostgresFixture postgres) : IntegrationTe
         state.OutgoingVouchCount.Should().Be(0);
     }
 
-    // ── GetFollowedUsersAsync ────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetFollowedUsersAsync_ReturnsUserCardDtoForEachFollow()
-    {
-        int followedId = await SeedUserAsync();
-        await SeedFollowAsync(_viewerId, followedId);
-
-        IReadOnlyList<UserCardDto> cards = await CallGetFollowedUsersAsync(_viewerId);
-
-        cards.Should().ContainSingle(c => c.UserId == followedId);
-    }
-
-    [Fact]
-    public async Task GetFollowedUsersAsync_UsesDefaultAvatar_WhenNoPictureSet()
-    {
-        // Throwaway users have no ProfilePictureRelativeUrl (null) — the service must substitute the default.
-        await SeedFollowAsync(_viewerId, _targetId);
-
-        IReadOnlyList<UserCardDto> cards = await CallGetFollowedUsersAsync(_viewerId);
-
-        UserCardDto card = cards.Should().ContainSingle(c => c.UserId == _targetId).Subject;
-        card.AvatarUrl.Should().Be("/img/default-avatar.svg",
-            "null ProfilePictureRelativeUrl must map to the default avatar path");
-    }
-
-    [Fact]
-    public async Task GetFollowedUsersAsync_EmptyList_WhenNoFollows()
-    {
-        IReadOnlyList<UserCardDto> cards = await CallGetFollowedUsersAsync(_viewerId);
-        cards.Should().BeEmpty();
-    }
-
-    // ── GetOutgoingVouchesAsync ──────────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetOutgoingVouchesAsync_ReturnsVouchWithText()
-    {
-        await SeedVouchAsync(_viewerId, _targetId, "<p>Great contributor.</p>");
-
-        IReadOnlyList<VouchDisplayDto> vouches = await CallGetOutgoingVouchesAsync(_viewerId);
-
-        VouchDisplayDto vouch = vouches.Should().ContainSingle(v => v.User.UserId == _targetId).Subject;
-        vouch.VouchText.Should().Be("<p>Great contributor.</p>");
-    }
-
-    [Fact]
-    public async Task GetOutgoingVouchesAsync_IsPublic_CanQueryAnotherUsersVouches()
-    {
-        int otherVoucher = await SeedUserAsync();
-        await SeedVouchAsync(otherVoucher, _targetId, null);
-
-        // Active user is _viewerId, but we query otherVoucher's outgoing vouches — should succeed.
-        IReadOnlyList<VouchDisplayDto> vouches = await CallGetOutgoingVouchesAsync(otherVoucher);
-        vouches.Should().ContainSingle(v => v.User.UserId == _targetId);
-    }
-
     // ── GetIncomingVouchesAsync ──────────────────────────────────────────────────
 
     [Fact]
@@ -171,6 +114,25 @@ public class FollowingReadServiceTests(PostgresFixture postgres) : IntegrationTe
 
         IReadOnlyList<VouchDisplayDto> incoming = await CallGetIncomingVouchesAsync();
         incoming.Should().BeEmpty("anonymous callers have no incoming vouches to show");
+    }
+
+    // ── Outgoing vouches: the profile header's list ──────────────────────────────
+
+    [Fact]
+    public async Task ProfileHeaderOutgoingVouches_AnotherViewerSeesVouchTextAndDefaultAvatar()
+    {
+        int voucher = await SeedUserAsync();
+        await SeedVouchAsync(voucher, _targetId, "<p>Great contributor.</p>");
+
+        // Active user is _viewerId, reading voucher's public profile; _targetId has no picture.
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ProfileHeaderDto? header = await scope.ServiceProvider.GetRequiredService<IUserProfileReadService>()
+            .GetProfileHeaderAsync(voucher, includePrivate: false);
+
+        VouchDisplayDto vouch = header!.OutgoingVouches.Should().ContainSingle(v => v.User.UserId == _targetId).Subject;
+        vouch.VouchText.Should().Be("<p>Great contributor.</p>");
+        vouch.User.AvatarUrl.Should().Be("/img/default-avatar.svg",
+            "null ProfilePictureRelativeUrl must map to the default avatar path");
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────
@@ -217,20 +179,6 @@ public class FollowingReadServiceTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = Factory.Services.CreateScope();
         IFollowingReadService svc = scope.ServiceProvider.GetRequiredService<IFollowingReadService>();
         return await svc.GetRelationshipStateAsync(targetId);
-    }
-
-    private async Task<IReadOnlyList<UserCardDto>> CallGetFollowedUsersAsync(int userId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        IFollowingReadService svc = scope.ServiceProvider.GetRequiredService<IFollowingReadService>();
-        return await svc.GetFollowedUsersAsync(userId);
-    }
-
-    private async Task<IReadOnlyList<VouchDisplayDto>> CallGetOutgoingVouchesAsync(int userId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        IFollowingReadService svc = scope.ServiceProvider.GetRequiredService<IFollowingReadService>();
-        return await svc.GetOutgoingVouchesAsync(userId);
     }
 
     private async Task<IReadOnlyList<VouchDisplayDto>> CallGetIncomingVouchesAsync()

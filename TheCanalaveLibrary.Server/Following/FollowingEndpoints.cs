@@ -12,13 +12,9 @@ namespace TheCanalaveLibrary.Server;
 /// shared <see cref="EndpointHelpers.ExecuteAsync"/> for exception→status translation
 /// (layer5-wasm.md §"The Error-Translation Contract").
 /// <para>
-/// Read auth: <see cref="IFollowingReadService.GetRelationshipStateAsync"/>,
-/// <see cref="IFollowingReadService.GetFollowedUsersAsync"/>, and
-/// <see cref="IFollowingReadService.GetOutgoingVouchesAsync"/> are public — who follows whom and
-/// outgoing vouches are public profile info (§5.8 display asymmetry), and
-/// <c>GetRelationshipStateAsync</c> already degrades to a zero-state DTO for anonymous callers
-/// rather than throwing. <see cref="IFollowingReadService.GetIncomingVouchesAsync"/> is gated with
-/// <c>RequireAuthorization()</c> — it resolves the target user from the cookie
+/// Read auth: <see cref="IFollowingReadService.GetRelationshipStateAsync"/> is public — it
+/// degrades to a zero-state DTO for anonymous callers rather than throwing.
+/// <see cref="IFollowingReadService.GetIncomingVouchesAsync"/> is gated with <c>RequireAuthorization()</c> — it resolves the target user from the cookie
 /// (<c>IActiveUserContext</c>), never a route parameter, so it is meaningless for an anonymous caller
 /// and the incoming-vouches list is private to its recipient (§5.8) rather than mirroring a public
 /// page.
@@ -53,13 +49,6 @@ public static class FollowingEndpoints
         group.MapGet("/relationship/{targetUserId:int}",
             async (IFollowingReadService following, int targetUserId) =>
                 Results.Ok(await following.GetRelationshipStateAsync(targetUserId)));
-
-        group.MapGet("/{userId:int}", async (IFollowingReadService following, int userId) =>
-            Results.Ok(await following.GetFollowedUsersAsync(userId)));
-
-        group.MapGet("/vouches/outgoing/{userId:int}",
-            async (IFollowingReadService following, int userId) =>
-                Results.Ok(await following.GetOutgoingVouchesAsync(userId)));
 
         group.MapGet("/vouches/incoming", async (IFollowingReadService following) =>
                 Results.Ok(await following.GetIncomingVouchesAsync()))

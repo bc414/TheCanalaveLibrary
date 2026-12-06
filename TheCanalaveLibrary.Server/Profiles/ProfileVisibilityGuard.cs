@@ -6,9 +6,9 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Shared profile-visibility predicate (Class-A access control — WU-AccessGate Phase 1).
 /// <see cref="ProfileVisibility"/> was previously enforced only on the profile header/bio
-/// (<see cref="ServerUserProfileReadService"/>); every profile-tab data path (following list,
-/// outgoing vouches, series-by-author, blog-posts-by-author, recommendations-by-user, public
-/// custom lists, profile comment wall) was independently reachable over HTTP and ignored it.
+/// (<see cref="ServerUserProfileReadService"/>); every profile-tab data path (series-by-author,
+/// blog-posts-by-author, recommendations-by-user, public custom lists, profile comment wall) was
+/// independently reachable over HTTP and ignored it.
 /// Those services now call this predicate at the top of their profile-scoped methods and return
 /// an empty result when it fails.
 /// <para>
