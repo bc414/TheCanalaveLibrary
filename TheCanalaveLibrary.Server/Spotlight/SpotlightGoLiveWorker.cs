@@ -9,40 +9,14 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public sealed class SpotlightGoLiveWorker(
     IServiceScopeFactory scopeFactory,
-    ILogger<SpotlightGoLiveWorker> logger) : BackgroundService
+    ILogger<SpotlightGoLiveWorker> logger)
+    : ScopedSweepWorker<SpotlightGoLiveSweeper>(
+        scopeFactory, logger, TimeSpan.FromMinutes(1), "Spotlight go-live sweep")
 {
-    internal static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(1);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task SweepAsync(SpotlightGoLiveSweeper sweeper, CancellationToken stoppingToken)
     {
-        // Let startup (migrations, seeding) settle before touching the database.
-        try { await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken); }
-        catch (OperationCanceledException) { return; }
-
-        using var timer = new PeriodicTimer(SweepInterval);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-                SpotlightGoLiveSweeper sweeper = scope.ServiceProvider.GetRequiredService<SpotlightGoLiveSweeper>();
-                int stamped = await sweeper.SweepAsync(stoppingToken);
-                if (stamped > 0)
-                    logger.LogInformation("Spotlight go-live sweep notified {Count} placement(s)", stamped);
-
-                if (!await timer.WaitForNextTickAsync(stoppingToken)) return;
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                // The loop survives a failed cycle; unstamped placements retry next tick.
-                logger.LogError(ex, "Spotlight go-live sweep failed; retrying next tick");
-                try { if (!await timer.WaitForNextTickAsync(stoppingToken)) return; }
-                catch (OperationCanceledException) { return; }
-            }
-        }
+        int stamped = await sweeper.SweepAsync(stoppingToken);
+        if (stamped > 0)
+            Logger.LogInformation("Spotlight go-live sweep notified {Count} placement(s)", stamped);
     }
 }
