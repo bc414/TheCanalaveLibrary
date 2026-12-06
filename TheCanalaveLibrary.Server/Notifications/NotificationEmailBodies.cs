@@ -31,9 +31,6 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public static class NotificationEmailBodies
 {
-    /// <summary>Site-relative route of the notification settings page, for the "manage" footer link.</summary>
-    public const string SettingsPath = "/notifications/settings";
-
     // Literal colours, not design tokens — see the class doc's design-system exception.
     private const string InkColor = "#1f2933";
     private const string MutedInkColor = "#6b7280";

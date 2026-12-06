@@ -30,11 +30,9 @@ public class UnsubscribeLandingPageTests
     }
 
     [Fact]
-    public void BothEmailBodies_LinkTheSamePage()
+    public void EmailSettingsPath_IsTheNotificationSettingsRoute()
     {
         UnsubscribeLandingPage.EmailSettingsPath.Should().Be(NotificationSettingsRoute);
-        NotificationEmailBodies.SettingsPath.Should().Be(NotificationSettingsRoute,
-            "a notification email's footer link names the same page as its landing page");
     }
 
     [Fact]

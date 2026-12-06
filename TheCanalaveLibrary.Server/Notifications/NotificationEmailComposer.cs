@@ -125,7 +125,7 @@ public sealed class NotificationEmailComposer(
                 r.TypeDisplayName,
                 targetUrl is null ? null : publicUrls.AbsolutePageUrl(targetUrl),
                 unsubscribeUrl,
-                publicUrls.AbsolutePageUrl(NotificationEmailBodies.SettingsPath));
+                publicUrls.AbsolutePageUrl(UnsubscribeLandingPage.EmailSettingsPath));
 
             mails.Add(new ComposedEmail(r.NotificationId, new OutgoingMail(
                 r.RecipientEmail,

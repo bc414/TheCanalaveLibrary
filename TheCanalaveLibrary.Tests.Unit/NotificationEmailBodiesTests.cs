@@ -130,12 +130,4 @@ public class NotificationEmailBodiesTests
 
         body.Should().Contain("New Story Comment");
     }
-
-    [Fact]
-    public void SettingsPath_MatchesTheRealNotificationSettingsRoute()
-    {
-        // Guards a silent break: this constant is the only link from email back to the settings
-        // page, and nothing else would fail if the page's @page route changed underneath it.
-        NotificationEmailBodies.SettingsPath.Should().Be("/notifications/settings");
-    }
 }
