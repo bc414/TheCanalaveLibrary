@@ -39,7 +39,7 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
     /// </summary>
     public async Task<ImportedChapterDraft> ParseSingleAsync(Stream file, string fileName, ImportFormat format)
     {
-        using MultipartFormDataContent form = BuildFileForm(file, fileName);
+        using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(file, fileName);
         HttpResponseMessage response = await Http.PostAsync(
             $"api/content-import/single?format={format}", form);
         await ThrowIfFailedAsync(response);
@@ -48,7 +48,7 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
 
     public async Task<ImportParseResult> ParseDocumentAsync(Stream file, string fileName, ImportFormat format)
     {
-        using MultipartFormDataContent form = BuildFileForm(file, fileName);
+        using MultipartFormDataContent form = ClientHttpHelpers.BuildFileForm(file, fileName);
         HttpResponseMessage response = await Http.PostAsync(
             $"api/content-import/document?format={format}", form);
         await ThrowIfFailedAsync(response);
@@ -77,14 +77,6 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
             "api/content-import/resplit", new ResplitRequest(parsed, strategy));
         await ThrowIfResplitFailedAsync(response);
         return await ClientHttpHelpers.ReadNullableFromJsonAsync<List<ImportedChapterDraft>>(response.Content) ?? [];
-    }
-
-    private static MultipartFormDataContent BuildFileForm(Stream file, string fileName)
-    {
-        MultipartFormDataContent form = new();
-        StreamContent streamContent = new(file);
-        form.Add(streamContent, "file", fileName);
-        return form;
     }
 
     private static Task ThrowIfFailedAsync(HttpResponseMessage response) =>

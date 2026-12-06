@@ -168,6 +168,14 @@ internal static class ClientHttpHelpers
     public static async Task<T?> ReadNullableFromJsonAsync<T>(HttpContent content) =>
         DeserializeNullable<T>(await content.ReadAsStringAsync());
 
+    public static MultipartFormDataContent BuildFileForm(Stream file, string fileName)
+    {
+        MultipartFormDataContent form = new();
+        StreamContent streamContent = new(file);
+        form.Add(streamContent, "file", fileName);
+        return form;
+    }
+
     /// <summary>Every client JSON read through these helpers deserializes here, with the web options
     /// (camelCase, case-insensitive), so none can fall back to the case-sensitive defaults
     /// (layer5-wasm.md §"Client Service Implementations").</summary>
