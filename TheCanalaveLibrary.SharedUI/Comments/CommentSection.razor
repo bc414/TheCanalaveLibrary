@@ -287,26 +287,10 @@ else
             // Rollback
             idx = _comments.FindIndex(c => c.CommentId == id);
             if (idx >= 0) _comments[idx] = original;
-            _error = Translate(ex, "Toggling like on comment {CommentId} failed unexpectedly", id);
+            _error = Logger.UserMessageFor(ex, "Toggling like on comment {CommentId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
             StateHasChanged();
         }
-    }
-
-    /// <summary>
-    /// The catch-site half of the exception-message discipline (logging.md §"Unhandled
-    /// exceptions" tier 2): typed user-facing exceptions translate without logging; anything
-    /// unexpected logs at Error with the entity id before showing the generic message.
-    /// </summary>
-    private string Translate(Exception ex, string unexpectedTemplate, long id)
-    {
-        if (!ExceptionPresenter.IsUserFacing(ex))
-        {
-#pragma warning disable CA2254 // template is one of a fixed set of literals passed by callers
-            Logger.LogError(ex, unexpectedTemplate, id);
-#pragma warning restore CA2254
-        }
-        return ExceptionPresenter.GetUserMessage(ex);
     }
 
     // ── Reply ─────────────────────────────────────────────────────────────────────
@@ -365,7 +349,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = Translate(ex, "Posting a reply to comment {CommentId} failed unexpectedly", parentId);
+            _error = Logger.UserMessageFor(ex, "Posting a reply to comment {CommentId} failed unexpectedly", parentId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -412,7 +396,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = Translate(ex, "Editing comment {CommentId} failed unexpectedly", _editingId ?? 0);
+            _error = Logger.UserMessageFor(ex, "Editing comment {CommentId} failed unexpectedly", _editingId ?? 0);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -442,7 +426,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = Translate(ex, "Deleting comment {CommentId} failed unexpectedly", _pendingDeleteId);
+            _error = Logger.UserMessageFor(ex, "Deleting comment {CommentId} failed unexpectedly", _pendingDeleteId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -498,7 +482,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = Translate(ex, "Posting a comment failed unexpectedly (target {TargetId})", TargetId());
+            _error = Logger.UserMessageFor(ex, "Posting a comment failed unexpectedly (target {TargetId})", TargetId());
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally

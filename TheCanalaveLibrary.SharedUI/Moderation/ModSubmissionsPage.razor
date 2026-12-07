@@ -390,7 +390,7 @@
         }
         catch (Exception ex)
         {
-            string reloadError = Translate(ex, "Reloading the submission queue after a refusal failed unexpectedly");
+            string reloadError = Logger.UserMessageFor(ex, "Reloading the submission queue after a refusal failed unexpectedly");
             _storyActionError = _storyActionError is null ? reloadError : $"{_storyActionError} {reloadError}";
             _storyActionErrorIsSessionExpired = ex is SessionExpiredException;
         }
@@ -415,7 +415,7 @@
         }
         catch (Exception ex)
         {
-            _storyActionError = Translate(ex, "Approving a story submission failed unexpectedly");
+            _storyActionError = Logger.UserMessageFor(ex, "Approving a story submission failed unexpectedly");
             _storyActionErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _actingStoryId = null; }
@@ -467,7 +467,7 @@
         }
         catch (Exception ex)
         {
-            _rejectError = Translate(ex, "Rejecting a story submission failed unexpectedly");
+            _rejectError = Logger.UserMessageFor(ex, "Rejecting a story submission failed unexpectedly");
             _rejectErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _actingStoryId = null; }
@@ -494,7 +494,7 @@
         }
         catch (Exception ex)
         {
-            _rejectAccountError = Translate(ex, "Approving an account verification failed unexpectedly");
+            _rejectAccountError = Logger.UserMessageFor(ex, "Approving an account verification failed unexpectedly");
             _rejectAccountErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _actingAccountId = null; }
@@ -536,7 +536,7 @@
         }
         catch (Exception ex)
         {
-            _rejectAccountError = Translate(ex, "Rejecting an account verification failed unexpectedly");
+            _rejectAccountError = Logger.UserMessageFor(ex, "Rejecting an account verification failed unexpectedly");
             _rejectAccountErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _actingAccountId = null; }
@@ -563,7 +563,7 @@
         }
         catch (Exception ex)
         {
-            _rejectLinkError = Translate(ex, "Approving a link verification failed unexpectedly");
+            _rejectLinkError = Logger.UserMessageFor(ex, "Approving a link verification failed unexpectedly");
             _rejectLinkErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _actingLinkId = null; }
@@ -605,22 +605,10 @@
         }
         catch (Exception ex)
         {
-            _rejectLinkError = Translate(ex, "Rejecting a link verification failed unexpectedly");
+            _rejectLinkError = Logger.UserMessageFor(ex, "Rejecting a link verification failed unexpectedly");
             _rejectLinkErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _actingLinkId = null; }
-    }
-
-    /// <summary>Catch-site exception-message discipline (mirrors CommentSection.Translate).</summary>
-    private string Translate(Exception ex, string unexpectedTemplate)
-    {
-        if (!ExceptionPresenter.IsUserFacing(ex))
-        {
-#pragma warning disable CA2254 // template is one of a fixed set of literals passed by callers
-            Logger.LogError(ex, unexpectedTemplate);
-#pragma warning restore CA2254
-        }
-        return ExceptionPresenter.GetUserMessage(ex);
     }
 
     private static string TabClasses(bool isActive) =>

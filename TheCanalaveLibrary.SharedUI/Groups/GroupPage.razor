@@ -815,14 +815,8 @@ else
         _storyErrorIsSessionExpired = false;
     }
 
-    /// <summary>
-    /// The message and its Sign-in flag for a refused operation, set together. A failure that is not
-    /// user-facing logs at Error and shows the generic message with its trace id (error-handling.md).
-    /// </summary>
-    private (string Message, bool IsSessionExpired) Present(Exception ex, string operation)
-    {
-        if (!ExceptionPresenter.IsUserFacing(ex))
-            Logger.LogError(ex, "{Operation} failed unexpectedly in group {GroupId}", operation, GroupId);
-        return (ExceptionPresenter.GetUserMessage(ex), ex is SessionExpiredException);
-    }
+    /// <summary>The message and its Sign-in flag for a refused operation, set together.</summary>
+    private (string Message, bool IsSessionExpired) Present(Exception ex, string operation) =>
+        (Logger.UserMessageFor(ex, "{Operation} failed unexpectedly in group {GroupId}", operation, GroupId),
+            ex is SessionExpiredException);
 }

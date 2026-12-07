@@ -1,5 +1,8 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
@@ -143,5 +146,31 @@ public class ExceptionPresenterTests
     {
         System.Diagnostics.Activity.Current.Should().BeNull("test isolation assumption");
         ExceptionPresenter.WithErrorId("Oops.").Should().Be("Oops.");
+    }
+
+    // ── the components' catch-site helper: log only the unexpected ────────────────
+
+    [Fact]
+    public void UserMessageFor_UserFacing_ReturnsItsMessage_WithoutALog()
+    {
+        var logger = new FakeLogger();
+
+        logger.UserMessageFor(new VouchLimitException(), "Vouching {Id} failed unexpectedly", 7)
+            .Should().Contain("maximum");
+        logger.Collector.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void UserMessageFor_Unexpected_LogsAtErrorWithTheTemplateArgs_AndReturnsGeneric()
+    {
+        var logger = new FakeLogger();
+        var ex = new InvalidOperationException("dev text");
+
+        logger.UserMessageFor(ex, "Vouching {Id} failed unexpectedly", 7)
+            .Should().StartWith(ExceptionPresenter.GenericMessage);
+        FakeLogRecord record = logger.Collector.GetSnapshot().Should().ContainSingle().Subject;
+        record.Level.Should().Be(LogLevel.Error);
+        record.Exception.Should().BeSameAs(ex);
+        record.StructuredState.Should().Contain(new KeyValuePair<string, string?>("Id", "7"));
     }
 }

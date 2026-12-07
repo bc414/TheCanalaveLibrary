@@ -134,14 +134,10 @@
         _errorIsSessionExpired = false;
     }
 
-    // Exception-message discipline (error-handling.md): typed refusals translate without a log;
-    // anything unexpected is logged before the generic message. State only changes after a
-    // successful write, so there is nothing to roll back.
+    // State only changes after a successful write, so there is nothing to roll back.
     private void ShowError(Exception ex, string action)
     {
-        if (!ExceptionPresenter.IsUserFacing(ex))
-            Logger.LogError(ex, "{Action} for user {TargetUserId} failed unexpectedly", action, TargetUserId);
-        _error = ExceptionPresenter.GetUserMessage(ex);
+        _error = Logger.UserMessageFor(ex, "{Action} for user {TargetUserId} failed unexpectedly", action, TargetUserId);
         _errorIsSessionExpired = ex is SessionExpiredException;
     }
 

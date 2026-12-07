@@ -429,7 +429,7 @@
         }
         catch (Exception ex)
         {
-            _actionError = Translate(ex, "Applying an account action failed unexpectedly");
+            _actionError = Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly");
             _actionErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _acting = false; }
@@ -477,22 +477,10 @@
         }
         catch (Exception ex)
         {
-            _autoApproveError = Translate(ex, "Changing auto-approve failed unexpectedly");
+            _autoApproveError = Logger.UserMessageFor(ex, "Changing auto-approve failed unexpectedly");
             _autoApproveErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _acting = false; }
-    }
-
-    /// <summary>Catch-site exception-message discipline (mirrors CommentSection.Translate).</summary>
-    private string Translate(Exception ex, string unexpectedTemplate)
-    {
-        if (!ExceptionPresenter.IsUserFacing(ex))
-        {
-#pragma warning disable CA2254 // template is one of a fixed set of literals passed by callers
-            Logger.LogError(ex, unexpectedTemplate);
-#pragma warning restore CA2254
-        }
-        return ExceptionPresenter.GetUserMessage(ex);
     }
 
     private static string StatusBadgeClass(ReportStatusEnum status) => status switch
