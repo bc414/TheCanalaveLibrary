@@ -13,7 +13,6 @@ internal sealed class FakeCoOccurrenceReadService : ICoOccurrenceReadService
     public List<RelatedStoryScoreDto> RecommendedResult { get; set; } = [];
 
     public List<(int StoryId, int Take, IReadOnlyList<UserStoryInteractionTypeEnum>? Excluded)> FavoritedCalls { get; } = [];
-    public List<(int StoryId, int Take, IReadOnlyList<UserStoryInteractionTypeEnum>? Excluded)> RecommendedCalls { get; } = [];
 
     public Task<IReadOnlyList<RelatedStoryScoreDto>> GetAlsoFavoritedAsync(
         int storyId, int take = 10,
@@ -27,11 +26,8 @@ internal sealed class FakeCoOccurrenceReadService : ICoOccurrenceReadService
     public Task<IReadOnlyList<RelatedStoryScoreDto>> GetAlsoRecommendedAsync(
         int storyId, int take = 10,
         IReadOnlyList<UserStoryInteractionTypeEnum>? excludedInteractions = null,
-        CancellationToken ct = default)
-    {
-        RecommendedCalls.Add((storyId, take, excludedInteractions));
-        return Task.FromResult<IReadOnlyList<RelatedStoryScoreDto>>(RecommendedResult);
-    }
+        CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<RelatedStoryScoreDto>>(RecommendedResult);
 }
 
 internal sealed class FakeRelatedStoriesStoryReadService : IStoryReadService

@@ -12,7 +12,6 @@ internal sealed class FakeSavedTagSelectionReadService : ISavedTagSelectionReadS
 {
     public List<SavedTagSelectionSummaryDto> MySelections { get; set; } = [];
     public Dictionary<int, SavedTagSelectionDetailDto> DetailsById { get; set; } = [];
-    public List<SavedTagSelectionDetailDto> PublicSelections { get; set; } = [];
 
     /// <summary>
     /// Permalink-reachable selections, keyed by id. Deliberately a SEPARATE dictionary from
@@ -29,7 +28,7 @@ internal sealed class FakeSavedTagSelectionReadService : ISavedTagSelectionReadS
         Task.FromResult(DetailsById.GetValueOrDefault(id));
 
     public Task<List<SavedTagSelectionDetailDto>> GetPublicSelectionsByUserAsync(int userId) =>
-        Task.FromResult(PublicSelections);
+        Task.FromResult(new List<SavedTagSelectionDetailDto>());
 
     public Task<SavedTagSelectionDetailDto?> GetPublicSelectionByIdAsync(int id) =>
         Task.FromResult(PermalinkById.GetValueOrDefault(id));
@@ -38,9 +37,7 @@ internal sealed class FakeSavedTagSelectionReadService : ISavedTagSelectionReadS
 internal sealed class FakeSavedTagSelectionWriteService : ISavedTagSelectionWriteService
 {
     public SavedTagSelectionInput? LastCreateInput { get; private set; }
-    public (int Id, SavedTagSelectionInput Input)? LastUpdateCall { get; private set; }
     public int? LastDeletedId { get; private set; }
-    public int? LastCopiedSourceId { get; private set; }
     public int NextId { get; set; } = 1;
 
     /// <summary>Throw this on the next CreateAsync call, if set (validation-error test path).</summary>
@@ -53,11 +50,7 @@ internal sealed class FakeSavedTagSelectionWriteService : ISavedTagSelectionWrit
         return Task.FromResult(NextId);
     }
 
-    public Task UpdateAsync(int id, SavedTagSelectionInput input)
-    {
-        LastUpdateCall = (id, input);
-        return Task.CompletedTask;
-    }
+    public Task UpdateAsync(int id, SavedTagSelectionInput input) => Task.CompletedTask;
 
     public Task DeleteAsync(int id)
     {
@@ -65,17 +58,11 @@ internal sealed class FakeSavedTagSelectionWriteService : ISavedTagSelectionWrit
         return Task.CompletedTask;
     }
 
-    public Task<int> CopyPublicSelectionAsync(int sourceId)
-    {
-        LastCopiedSourceId = sourceId;
-        return Task.FromResult(NextId);
-    }
+    public Task<int> CopyPublicSelectionAsync(int sourceId) => Task.FromResult(NextId);
 }
 
 internal sealed class FakeUserSettingsService : IUserSettingsService
 {
-    public SavedTagSelectionSortEnum SavedTagSelectionSort { get; set; } = SavedTagSelectionSortEnum.DateCreatedDesc;
-
     /// <summary>Configurable knob (WU-DiscoveryOverrideUI): SearchPageTests sets a non-default
     /// value to verify SearchPage reads this instead of its hardcoded fallback.</summary>
     public int DefaultPaginationSize { get; set; } = 20;
@@ -105,7 +92,7 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
             PrefersAnimatedSprites: true,
             Reader: new ReaderSettingsDto(
                 "Georgia", 16, 1.5f, 800, false, true, DefaultPaginationSize,
-                DefaultSearchSort, ReadingBackgroundEnum.SiteDefault, SavedTagSelectionSort),
+                DefaultSearchSort, ReadingBackgroundEnum.SiteDefault, SavedTagSelectionSortEnum.DateCreatedDesc),
             Privacy: new PrivacySettingsDto(
                 ProfileVisibility.Public, true, SocialInteractionPermission.Public,
                 SocialInteractionPermission.UsersOnly, true, true, false, false),

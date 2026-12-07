@@ -90,13 +90,9 @@ public class ModSpotlightPageTests : BunitContext
     {
         public int Remaining { get; set; } = 12;
         public IReadOnlyList<SpotlightSlotAdminDto> Recent { get; set; } = [];
-        public int? LastGrantedTo { get; private set; }
 
-        public Task<int> GrantSlotAsync(int toUserId, SpotlightSlotSource source, Rating maxStoryRating = Rating.E)
-        {
-            LastGrantedTo = toUserId;
-            return Task.FromResult(1);
-        }
+        public Task<int> GrantSlotAsync(int toUserId, SpotlightSlotSource source, Rating maxStoryRating = Rating.E) =>
+            Task.FromResult(1);
 
         public Task RevokeSlotAsync(int slotId) => Task.CompletedTask;
         public Task<int> GetRemainingMonthlyGrantCapacityAsync() => Task.FromResult(Remaining);

@@ -4,37 +4,33 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// In-memory <see cref="INotificationWriteService"/> (and, via inheritance, read service) for
-/// bUnit tests — the fakes-catalog entry H5 flagged as missing (WU-TagFanon closed it). Seed
-/// <see cref="Notifications"/>/<see cref="UnreadCount"/>; mutation methods record into
-/// <see cref="MarkedRead"/>/<see cref="SettingCalls"/>; the server-internal generation methods
-/// are recording no-ops (they're never HTTP-reachable, mirroring ClientNotificationWriteService).
+/// bUnit tests (WU-TagFanon added it). Seed
+/// <see cref="UnreadCount"/>/<see cref="Settings"/>; setting writes record into
+/// <see cref="SettingCalls"/>; the server-internal generation methods are no-ops (they're never
+/// HTTP-reachable, mirroring ClientNotificationWriteService).
 /// </summary>
 public sealed class FakeNotificationWriteService : INotificationWriteService
 {
-    public List<NotificationDto> Notifications { get; } = [];
     public int UnreadCount { get; set; }
     public NotificationSettingDto[] Settings { get; set; } = [];
 
-    public List<long> MarkedRead { get; } = [];
-    public int MarkAllReadCalls { get; private set; }
     public List<(NotificationTypeEnum Type, bool Email, bool Collapsed)> SettingCalls { get; } = [];
-    public List<(IReadOnlyList<int> Recipients, int TargetTagId)> TagAdoptionCalls { get; } = [];
 
     // ── Read side ─────────────────────────────────────────────────────────────
     public Task<int> GetUnreadCountAsync() => Task.FromResult(UnreadCount);
-    public Task<int> GetTotalCountAsync() => Task.FromResult(Notifications.Count);
+    public Task<int> GetTotalCountAsync() => Task.FromResult(0);
     public Task<NotificationDto[]> GetNotificationsAsync(
         int page, int pageSize, NotificationFeedOrder order = NotificationFeedOrder.NewestFirst) =>
-        Task.FromResult(Notifications.Skip(Math.Max(0, page - 1) * pageSize).Take(pageSize).ToArray());
+        Task.FromResult(Array.Empty<NotificationDto>());
     public Task<NotificationSettingDto[]> GetSettingsAsync() => Task.FromResult(Settings);
 
     // ── User-facing writes ────────────────────────────────────────────────────
-    public Task MarkAsReadAsync(long notificationId) { MarkedRead.Add(notificationId); return Task.CompletedTask; }
-    public Task MarkAllAsReadAsync() { MarkAllReadCalls++; return Task.CompletedTask; }
+    public Task MarkAsReadAsync(long notificationId) => Task.CompletedTask;
+    public Task MarkAllAsReadAsync() => Task.CompletedTask;
     public Task SetSettingAsync(NotificationTypeEnum notifType, bool emailEnabled, bool collapsed)
     { SettingCalls.Add((notifType, emailEnabled, collapsed)); return Task.CompletedTask; }
 
-    // ── Server-internal generation methods (recording no-ops) ─────────────────
+    // ── Server-internal generation methods (no-ops) ───────────────────────────
     public Task NotifyNewFollowerAsync(int recipientUserId, int followerUserId) => Task.CompletedTask;
     public Task NotifyNewVouchAsync(int recipientUserId, int voucherUserId) => Task.CompletedTask;
     public Task NotifyStoryHiddenGemAsync(int recipientStoryAuthorId, int sourceRecommenderId) => Task.CompletedTask;
@@ -70,8 +66,7 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     public Task NotifyNewProfileCommentAsync(int profileOwnerId, int commenterId) => Task.CompletedTask;
     public Task NotifyCommentReplyAsync(int parentAuthorId, int commenterId, int contextEntityId) => Task.CompletedTask;
     public Task NotifyNewProfileBlogPostAsync(int blogPostId, int authorId, int? storyId) => Task.CompletedTask;
-    public Task NotifyTagAdoptionSuggestedAsync(IReadOnlyList<int> recipientAuthorIds, int targetTagId)
-    { TagAdoptionCalls.Add((recipientAuthorIds, targetTagId)); return Task.CompletedTask; }
+    public Task NotifyTagAdoptionSuggestedAsync(IReadOnlyList<int> recipientAuthorIds, int targetTagId) => Task.CompletedTask;
     public Task NotifyNewSiteAnnouncementAsync(int blogPostId, int authorId) => Task.CompletedTask;
     public Task NotifyNewChapterAsync(int storyId, int chapterId, int authorId) => Task.CompletedTask;
 }

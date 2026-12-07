@@ -4,16 +4,14 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// In-memory stand-in for <see cref="IFollowingWriteService"/> used by <see cref="FollowButtonTests"/>
-/// and <see cref="VouchButtonTests"/>. Records each call so tests can assert which methods were
-/// invoked without needing a host or database.
+/// and <see cref="VouchButtonTests"/>. Records the calls tests assert on, without needing a host
+/// or database.
 /// </summary>
 public class FakeFollowingWriteService : IFollowingWriteService
 {
     public List<int> FollowCalls { get; } = [];
     public List<int> UnfollowCalls { get; } = [];
     public List<(int TargetUserId, bool ReceiveAlerts)> SetAlertsCalls { get; } = [];
-    public List<(int TargetUserId, string? VouchText)> VouchCalls { get; } = [];
-    public List<int> RemoveVouchCalls { get; } = [];
 
     /// <summary>Set to make every write throw — the server refused it (error-path tests).</summary>
     public Exception? WriteThrows { get; set; }
@@ -23,8 +21,8 @@ public class FakeFollowingWriteService : IFollowingWriteService
     public Task FollowAsync(int targetUserId) { FollowCalls.Add(targetUserId); return Done(); }
     public Task UnfollowAsync(int targetUserId) { UnfollowCalls.Add(targetUserId); return Done(); }
     public Task SetReceiveAlertsAsync(int targetUserId, bool receiveAlerts) { SetAlertsCalls.Add((targetUserId, receiveAlerts)); return Done(); }
-    public Task VouchAsync(int targetUserId, string? vouchText) { VouchCalls.Add((targetUserId, vouchText)); return Done(); }
-    public Task RemoveVouchAsync(int targetUserId) { RemoveVouchCalls.Add(targetUserId); return Done(); }
+    public Task VouchAsync(int targetUserId, string? vouchText) => Done();
+    public Task RemoveVouchAsync(int targetUserId) => Done();
 
     // Read method — returns a harmless default; not exercised by the component render tests.
     public Task<UserRelationshipStateDto> GetRelationshipStateAsync(int targetUserId) =>

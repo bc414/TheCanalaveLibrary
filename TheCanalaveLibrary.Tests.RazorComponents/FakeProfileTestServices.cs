@@ -15,16 +15,9 @@ internal sealed class FakeUserProfileReadService : IUserProfileReadService
     private readonly ProfileHeaderDto? _header;
     public string? BioHtml { get; set; }
 
-    /// <summary>
-    /// Results returned by <see cref="SearchUsersByNameAsync"/>, for pages that host a
-    /// <c>UserPicker</c> (WU-UserModeration added the seam; it was a hard-coded empty list before,
-    /// which no test could vary).
-    /// </summary>
-    public IReadOnlyList<UserCardDto> SearchResults { get; set; } = [];
-
     public FakeUserProfileReadService(ProfileHeaderDto header) => _header = header;
 
-    /// <summary>For pages that only need the search seam and never read a profile header.</summary>
+    /// <summary>For pages that only need the user search and never read a profile header.</summary>
     public FakeUserProfileReadService() => _header = null;
 
     public Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate) =>
@@ -37,7 +30,7 @@ internal sealed class FakeUserProfileReadService : IUserProfileReadService
         Task.FromResult(ProfileAccessState.Visible);
 
     public Task<IReadOnlyList<UserCardDto>> SearchUsersByNameAsync(string term) =>
-        Task.FromResult(SearchResults);
+        Task.FromResult<IReadOnlyList<UserCardDto>>([]);
 }
 
 // ── Story ─────────────────────────────────────────────────────────────────────────────────────

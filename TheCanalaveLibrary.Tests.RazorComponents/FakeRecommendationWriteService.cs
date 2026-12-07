@@ -4,8 +4,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// In-memory stand-in for <see cref="IRecommendationWriteService"/> used by
-/// <see cref="RecommendationSectionTests"/> and related render tests. Records each call so tests
-/// can assert which methods were invoked without needing a host or database.
+/// <see cref="RecommendationSectionTests"/> and related render tests. Records the calls tests
+/// assert on, without needing a host or database.
 /// </summary>
 public class FakeRecommendationWriteService : IRecommendationWriteService
 {
@@ -44,19 +44,15 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public Task<IReadOnlyList<int>> GetRecommendedStoryIdsByUserAsync(int userId) =>
         Task.FromResult<IReadOnlyList<int>>([]);
 
-    private List<RecommendationDto> _needingAttentionResult = [];
-    public void SetNeedingAttentionResult(List<RecommendationDto> result) => _needingAttentionResult = result;
     public Task<List<RecommendationDto>> GetMyRecommendationsNeedingAttentionAsync() =>
-        Task.FromResult(_needingAttentionResult);
+        Task.FromResult(new List<RecommendationDto>());
 
     // ── Write tracking ────────────────────────────────────────────────────────────
 
-    public List<RecommendationSubmitDto> SubmitCalls { get; } = [];
     public List<UpdateRecommendationDto> EditCalls { get; } = [];
     public List<int> DeleteCalls { get; } = [];
     public List<int> ToggleLikeCalls { get; } = [];
     public List<(int Id, bool IsHiddenGem)> SetHiddenGemCalls { get; } = [];
-    public List<(int Id, bool IsHighlighted)> SetHighlightedCalls { get; } = [];
     public List<int> RecordSuccessCalls { get; } = [];
     public List<int> DismissHelpfulPromptCalls { get; } = [];
     public List<(int Id, string Note)> RequestRevisionCalls { get; } = [];
@@ -67,11 +63,7 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
 
     public void SetLikeResult(LikeResultDto result) => _likeResult = result;
 
-    public Task<int> SubmitAsync(RecommendationSubmitDto dto)
-    {
-        SubmitCalls.Add(dto);
-        return Task.FromResult(1);
-    }
+    public Task<int> SubmitAsync(RecommendationSubmitDto dto) => Task.FromResult(1);
 
     public Task EditAsync(UpdateRecommendationDto dto)
     {
@@ -97,11 +89,7 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
         return Task.CompletedTask;
     }
 
-    public Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted)
-    {
-        SetHighlightedCalls.Add((recommendationId, isHighlighted));
-        return Task.CompletedTask;
-    }
+    public Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted) => Task.CompletedTask;
 
     public Task RecordSuccessAsync(int recommendationId)
     {

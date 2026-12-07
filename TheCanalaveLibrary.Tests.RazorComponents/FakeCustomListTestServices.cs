@@ -4,27 +4,20 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// Recording fake for <see cref="ICustomListWriteService"/> (WU-CustomLists) — mirrors
-/// <c>FakeSavedTagSelectionWriteService</c>'s shape: records the last call per method, returns
-/// configurable canned data, and throws a configurable exception for validation-error test paths.
+/// <c>FakeSavedTagSelectionWriteService</c>'s shape: records the last call of the methods tests
+/// check, returns configurable canned data, and throws a configurable exception for
+/// validation-error test paths.
 /// </summary>
 internal sealed class FakeCustomListWriteService : ICustomListWriteService
 {
     // ── Canned read data ──────────────────────────────────────────────────────
-    public List<CustomListSummaryDto> MyLists { get; set; } = [];
     public CustomListDetailDto? Detail { get; set; }
-    public IReadOnlyList<int> StoryIds { get; set; } = [];
-    public List<CustomListSummaryDto> PublicLists { get; set; } = [];
     public List<CustomListMembershipDto> Memberships { get; set; } = [];
 
     // ── Recorded calls ────────────────────────────────────────────────────────
     public (string ListName, bool IsPublic)? LastCreateCall { get; private set; }
-    public (int ListId, string NewName)? LastRenameCall { get; private set; }
-    public (int ListId, bool IsPublic)? LastVisibilityCall { get; private set; }
-    public int? LastDeletedListId { get; private set; }
     public (int ListId, int StoryId)? LastAddCall { get; private set; }
     public (int ListId, int StoryId)? LastRemoveCall { get; private set; }
-    public int? LastClonedSourceId { get; private set; }
-    public CustomListSortEnum? LastStoryIdsSort { get; private set; }
     public int NextId { get; set; } = 1;
 
     /// <summary>Throw this on the next CreateListAsync call, if set (validation-error test path).</summary>
@@ -32,21 +25,18 @@ internal sealed class FakeCustomListWriteService : ICustomListWriteService
 
     // ── Reads ─────────────────────────────────────────────────────────────────
 
-    public Task<List<CustomListSummaryDto>> GetMyListsAsync() => Task.FromResult(MyLists);
+    public Task<List<CustomListSummaryDto>> GetMyListsAsync() => Task.FromResult(new List<CustomListSummaryDto>());
 
     public Task<CustomListDetailDto?> GetListDetailAsync(int listId) => Task.FromResult(Detail);
 
-    public Task<IReadOnlyList<int>> GetListStoryIdsAsync(int listId, CustomListSortEnum sort)
-    {
-        LastStoryIdsSort = sort;
-        return Task.FromResult(StoryIds);
-    }
+    public Task<IReadOnlyList<int>> GetListStoryIdsAsync(int listId, CustomListSortEnum sort) =>
+        Task.FromResult<IReadOnlyList<int>>([]);
 
     public Task<IReadOnlyList<GatedMetadataDto>> GetListHiddenMatureAsync(int listId) =>
         Task.FromResult<IReadOnlyList<GatedMetadataDto>>([]);
 
     public Task<List<CustomListSummaryDto>> GetPublicListsByUserAsync(int userId) =>
-        Task.FromResult(PublicLists);
+        Task.FromResult(new List<CustomListSummaryDto>());
 
     public Task<List<CustomListMembershipDto>> GetMyListMembershipsAsync(int storyId) =>
         Task.FromResult(Memberships);
@@ -60,23 +50,11 @@ internal sealed class FakeCustomListWriteService : ICustomListWriteService
         return Task.FromResult(NextId);
     }
 
-    public Task RenameListAsync(int listId, string newListName)
-    {
-        LastRenameCall = (listId, newListName);
-        return Task.CompletedTask;
-    }
+    public Task RenameListAsync(int listId, string newListName) => Task.CompletedTask;
 
-    public Task SetListVisibilityAsync(int listId, bool isPublic)
-    {
-        LastVisibilityCall = (listId, isPublic);
-        return Task.CompletedTask;
-    }
+    public Task SetListVisibilityAsync(int listId, bool isPublic) => Task.CompletedTask;
 
-    public Task DeleteListAsync(int listId)
-    {
-        LastDeletedListId = listId;
-        return Task.CompletedTask;
-    }
+    public Task DeleteListAsync(int listId) => Task.CompletedTask;
 
     public Task AddStoryAsync(int listId, int storyId)
     {
@@ -90,9 +68,5 @@ internal sealed class FakeCustomListWriteService : ICustomListWriteService
         return Task.CompletedTask;
     }
 
-    public Task<int> CloneListAsync(int sourceListId)
-    {
-        LastClonedSourceId = sourceListId;
-        return Task.FromResult(NextId);
-    }
+    public Task<int> CloneListAsync(int sourceListId) => Task.FromResult(NextId);
 }
