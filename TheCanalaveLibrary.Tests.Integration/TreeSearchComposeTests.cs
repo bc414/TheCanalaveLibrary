@@ -20,7 +20,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public sealed class TreeSearchComposeTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    // ── Seeding helpers (mirrors DiscoveryMartTests / RandomBatchTests) ───────────────────────
+    // ── Seeding helpers (mirrors DiscoveryMartTests / StoryListingsTests) ───────────────────────
 
     private async Task FavoriteAsync(int userId, int storyId)
     {

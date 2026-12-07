@@ -6,16 +6,18 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="ServerStoryReadService.GetListingsAsync"/> (WU23, spec §5.27).
+/// Integration tests for <see cref="ServerStoryReadService.GetListingsAsync"/> and
+/// <see cref="ServerStoryReadService.GetRandomBatchAsync"/> (spec §5.27, §5.28).
 /// Exercises the full filtered query path against real Postgres (Testcontainers), covering:
 /// <list type="bullet">
-///   <item>Tag include (AND semantics — story must have ALL included tags).</item>
+///   <item>Tag include (AND semantics — story must have ALL included tags; OR mode — ANY).</item>
 ///   <item>Tag exclude (story must have NONE of the excluded tags).</item>
 ///   <item>FTS + Relevance sort (title match scores higher than description match).</item>
 ///   <item>Viewer-scoped interaction exclusion (authenticated only; anon sees everything).</item>
 ///   <item>DatePublished sort order.</item>
 ///   <item>Paging + TotalCount.</item>
 ///   <item>Content-rating filter still applied (Mature hidden from viewer who can't see it).</item>
+///   <item>Random batch: batch size, tag, interaction and content-rating filters.</item>
 /// </list>
 ///
 /// Follows the shared-accumulating-state rule: fixture rows use Guid-suffixed identifiers / seeded ids;
@@ -61,6 +63,54 @@ public class StoryListingsTests(PostgresFixture postgres) : IntegrationTestBase(
         ids.Should().Contain(bothTags, "story with both tags must be included");
         ids.Should().NotContain(oneTag, "story with only one included tag must be excluded");
         ids.Should().NotContain(noTag, "story with no included tags must be excluded");
+    }
+
+    [Fact]
+    public async Task GetListingsAsync_AndInclude_StillRequiresAllTags()
+    {
+        SetViewer(authenticated: false);
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        int onlyA   = await SeedStoryAsync($"AndOnlyA-{suffix}", Rating.T, [_genreTagA]);
+        int onlyB   = await SeedStoryAsync($"AndOnlyB-{suffix}", Rating.T, [_genreTagB]);
+        int both    = await SeedStoryAsync($"AndBoth-{suffix}",  Rating.T, [_genreTagA, _genreTagB]);
+
+        StoryListingDto[] result = await GetAllAsync(new StoryFilterDto
+        {
+            IncludedTagIds = [_genreTagA, _genreTagB],
+            IncludeMode = TagIncludeMode.And   // explicit AND (same as default)
+        });
+
+        int[] ids = result.Select(r => r.StoryId).ToArray();
+        ids.Should().Contain(both,   "AND: story with both tags satisfies");
+        ids.Should().NotContain(onlyA, "AND: story with only tagA does not satisfy (must have ALL)");
+        ids.Should().NotContain(onlyB, "AND: story with only tagB does not satisfy (must have ALL)");
+    }
+
+    // ── Tag include (OR mode) ────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetListingsAsync_OrInclude_ReturnsStoriesMatchingAnyIncludedTag()
+    {
+        SetViewer(authenticated: false);
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        int onlyA    = await SeedStoryAsync($"OnlyA-{suffix}", Rating.T, [_genreTagA]);
+        int onlyB    = await SeedStoryAsync($"OnlyB-{suffix}", Rating.T, [_genreTagB]);
+        int both     = await SeedStoryAsync($"Both-{suffix}",  Rating.T, [_genreTagA, _genreTagB]);
+        int neither  = await SeedStoryAsync($"Neither-{suffix}", Rating.T, []);
+
+        StoryListingDto[] result = await GetAllAsync(new StoryFilterDto
+        {
+            IncludedTagIds = [_genreTagA, _genreTagB],
+            IncludeMode = TagIncludeMode.Or
+        });
+
+        int[] ids = result.Select(r => r.StoryId).ToArray();
+        ids.Should().Contain(onlyA,   "OR: story with only tagA satisfies the OR condition");
+        ids.Should().Contain(onlyB,   "OR: story with only tagB satisfies the OR condition");
+        ids.Should().Contain(both,    "OR: story with both tags satisfies the OR condition");
+        ids.Should().NotContain(neither, "OR: story with neither tag does not satisfy");
     }
 
     // ── Tag exclude ─────────────────────────────────────────────────────────────────
@@ -211,7 +261,89 @@ public class StoryListingsTests(PostgresFixture postgres) : IntegrationTestBase(
         ids.Should().Contain(teenId, "Teen story must be visible");
     }
 
-    // ── Mutation sanity (drop exclude predicate → exclusion test fails) ──────────────
+    // ── GetRandomBatchAsync ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetRandomBatchAsync_ReturnsBatchSizedSubset()
+    {
+        SetViewer(authenticated: false);
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        for (int i = 0; i < 5; i++)
+            await SeedStoryAsync($"Batch-{suffix}-{i}", Rating.T, []);
+
+        StoryListingDto[] result = await InvokeSvcAsync(svc =>
+            svc.GetRandomBatchAsync(new StoryFilterDto(), batchSize: 3));
+
+        result.Should().HaveCountLessThanOrEqualTo(3,
+            "GetRandomBatchAsync must not return more than batchSize stories");
+    }
+
+    [Fact]
+    public async Task GetRandomBatchAsync_ReturnsOnlyValidSetStories_AfterTagFilter()
+    {
+        SetViewer(authenticated: false);
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        int withTag    = await SeedStoryAsync($"WithTag-{suffix}", Rating.T, [_genreTagA]);
+        int withoutTag = await SeedStoryAsync($"WithoutTag-{suffix}", Rating.T, []);
+
+        // Include filter: only stories with _genreTagA should be returned.
+        StoryListingDto[] result = await InvokeSvcAsync(svc =>
+            svc.GetRandomBatchAsync(
+                new StoryFilterDto { IncludedTagIds = [_genreTagA] },
+                batchSize: 100));
+
+        int[] ids = result.Select(r => r.StoryId).ToArray();
+        ids.Should().Contain(withTag,
+            "story with the required tag is in the post-filter valid set");
+        ids.Should().NotContain(withoutTag,
+            "story without the required tag is excluded by the tag include filter");
+    }
+
+    [Fact]
+    public async Task GetRandomBatchAsync_RespectsInteractionExclusion_AuthenticatedViewer()
+    {
+        SetViewer(authenticated: true);
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        int ignored    = await SeedStoryAsync($"Ignored-{suffix}", Rating.T, []);
+        int notIgnored = await SeedStoryAsync($"NotIgnored-{suffix}", Rating.T, []);
+
+        await SeedInteractionAsync(_testUserId, ignored, isIgnored: true);
+
+        StoryListingDto[] result = await InvokeSvcAsync(svc =>
+            svc.GetRandomBatchAsync(
+                new StoryFilterDto { ExcludedInteractions = [UserStoryInteractionTypeEnum.Ignore] },
+                batchSize: 100));
+
+        int[] ids = result.Select(r => r.StoryId).ToArray();
+        ids.Should().NotContain(ignored,
+            "viewer's ignored story must be excluded by the interaction filter");
+        ids.Should().Contain(notIgnored,
+            "story not ignored by the viewer must remain in the batch");
+    }
+
+    [Fact]
+    public async Task GetRandomBatchAsync_ContentRatingFilter_HidesMatureFromRestrictedViewer()
+    {
+        // Viewer who cannot see Mature content.
+        SetViewer(authenticated: true, showMature: false);
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        int matureId = await SeedStoryAsync($"Mature-{suffix}", Rating.M, []);
+        int teenId   = await SeedStoryAsync($"Teen-{suffix}", Rating.T, []);
+
+        StoryListingDto[] result = await InvokeSvcAsync(svc =>
+            svc.GetRandomBatchAsync(new StoryFilterDto(), batchSize: 100));
+
+        int[] ids = result.Select(r => r.StoryId).ToArray();
+        ids.Should().NotContain(matureId,
+            "content-rating global filter drops Mature from a viewer who cannot see M content");
+        ids.Should().Contain(teenId, "Teen-rated story is visible to the restricted viewer");
+    }
+
+    // ── Mutation sanity ──────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task SanityCheck_ExcludedTagFilter_WouldFailWithoutPredicate()
@@ -229,6 +361,35 @@ public class StoryListingsTests(PostgresFixture postgres) : IntegrationTestBase(
         allItems.Select(i => i.StoryId).Should().Contain(taggedId,
             "sanity: the tagged story must appear in an unfiltered listing; " +
             "if it does not, the ExcludedTagIds test cannot prove the predicate works");
+    }
+
+    [Fact]
+    public async Task SanityCheck_OrInclude_WouldIncludeStoryAbsentFromAndResult()
+    {
+        // Confirms the OR and AND modes produce different results for the same include ids,
+        // so the OR test cannot pass by accident if the OR branch is not reached.
+        SetViewer(authenticated: false);
+
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        int onlyA = await SeedStoryAsync($"SanityA-{suffix}", Rating.T, [_genreTagA]);
+
+        // AND must exclude onlyA (missing tagB).
+        StoryListingDto[] andResult = await GetAllAsync(new StoryFilterDto
+        {
+            IncludedTagIds = [_genreTagA, _genreTagB],
+            IncludeMode = TagIncludeMode.And
+        });
+        andResult.Select(r => r.StoryId).Should().NotContain(onlyA,
+            "AND baseline: story with only tagA is absent; if present, OR test cannot be meaningful");
+
+        // OR must include onlyA.
+        StoryListingDto[] orResult = await GetAllAsync(new StoryFilterDto
+        {
+            IncludedTagIds = [_genreTagA, _genreTagB],
+            IncludeMode = TagIncludeMode.Or
+        });
+        orResult.Select(r => r.StoryId).Should().Contain(onlyA,
+            "OR mode must include the story that AND excludes; confirms the branch is reached");
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────
@@ -331,7 +492,8 @@ public class StoryListingsTests(PostgresFixture postgres) : IntegrationTestBase(
         return story.StoryId;
     }
 
-    private async Task SeedInteractionAsync(int userId, int storyId, bool isFavorite = false)
+    private async Task SeedInteractionAsync(int userId, int storyId,
+        bool isFavorite = false, bool isIgnored = false)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -346,7 +508,7 @@ public class StoryListingsTests(PostgresFixture postgres) : IntegrationTestBase(
             IsHiddenFavorite = false,
             IsFollowed = false,
             IsReadItLater = false,
-            IsIgnored = false
+            IsIgnored = isIgnored
         });
 
         await db.SaveChangesAsync();
