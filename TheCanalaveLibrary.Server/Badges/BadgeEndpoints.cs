@@ -51,7 +51,7 @@ public static class BadgeEndpoints
         // userId is the caller's own id (IActiveUserContext), never a client-supplied parameter.
         group.MapGet("/", (IBadgeReadService badges, IActiveUserContext activeUser) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await badges.GetMyBadgesForCurationAsync(RequireUserId(activeUser)))));
+                    Results.Ok(await badges.GetMyBadgesForCurationAsync(activeUser.RequireUserId()))));
 
         // No /award route — AwardAsync is server-internal generation; see class doc.
 
@@ -63,16 +63,10 @@ public static class BadgeEndpoints
                 (IBadgeWriteService badges, IActiveUserContext activeUser, [FromBody] List<string> orderedVisibleKeys) =>
                     EndpointHelpers.ExecuteAsync(async () =>
                     {
-                        await badges.SetDisplayOrderAsync(RequireUserId(activeUser), orderedVisibleKeys);
+                        await badges.SetDisplayOrderAsync(activeUser.RequireUserId(), orderedVisibleKeys);
                         return Results.NoContent();
                     }));
 
         return app;
     }
-
-    // Auth safety net with the shared ActiveUser.RequireUserId() semantics (a private copy)
-    // — in practice the group's RequireAuthorization() already guarantees this, so the InvalidOperationException
-    // path (mapped to 401 by EndpointHelpers.ExecuteAsync) is a defense-in-depth backstop.
-    private static int RequireUserId(IActiveUserContext activeUser) =>
-        activeUser.UserId ?? throw new InvalidOperationException("This operation requires an authenticated user.");
 }
