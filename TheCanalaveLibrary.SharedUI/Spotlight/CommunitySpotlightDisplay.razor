@@ -40,7 +40,7 @@
                 <div @key="spotlight.SpotlightId" class="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div class="min-w-0">
                         <StoryCard Story="@spotlight.Story"
-                                   UserStoryInteractionState="@StateFor(spotlight.Story.StoryId)"
+                                   UserStoryInteractionState="@_states.GetValueOrDefault(spotlight.Story.StoryId)"
                                    IsOwnStory="@(_currentUserId is not null && spotlight.Story.AuthorId == _currentUserId)"
                                    OnUserStoryInteractionStateSaved="HandleStoryStateSaved" />
                     </div>
@@ -51,7 +51,7 @@
                         <div class="min-w-0 break-words">
                             <ReadItLaterRecommendationCard Rec="@spotlight.Recommendation"
                                                            CurrentUserId="_currentUserId"
-                                                           IsReadItLaterSaved="@(StateFor(spotlight.Recommendation.StoryId)?.IsReadItLater ?? false)"
+                                                           IsReadItLaterSaved="@(_states.GetValueOrDefault(spotlight.Recommendation.StoryId)?.IsReadItLater ?? false)"
                                                            OnSaved="RefreshStoryStateAsync" />
                         </div>
                     }
@@ -103,27 +103,12 @@
             await OnLoaded.InvokeAsync(Spotlights.Count > 0);
     }
 
-    private UserStoryInteractionStateDto? StateFor(int storyId) =>
-        _states.TryGetValue(storyId, out UserStoryInteractionStateDto? s) ? s : null;
+    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) => _states = _states.With(saved);
 
-    // The StoryCard panel reports each flush the server accepted (layer3-logic.md §"Optimistic
-    // Updates & Debounce" item 5): keep this story's entry current, so a Read It Later cleared in the
-    // panel re-enables the recommendation card's button beside it.
-    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) =>
-        _states = new Dictionary<int, UserStoryInteractionStateDto>(_states) { [saved.StoryId] = saved };
-
-    // After the recommendation's Read It Later: refresh that story's state so its StoryCard panel
-    // adopts the saved bit (the panel-clobber closure). A missing row after a known save is marked locally.
     private async Task RefreshStoryStateAsync(int storyId)
     {
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> fresh =
             await Interactions.GetStatesByStoryIdsAsync([storyId]);
-        Dictionary<int, UserStoryInteractionStateDto> merged = new(_states)
-        {
-            [storyId] = fresh.TryGetValue(storyId, out UserStoryInteractionStateDto? s)
-                ? s
-                : (StateFor(storyId) ?? UserStoryInteractionStateDto.AllFalse(storyId)) with { IsReadItLater = true },
-        };
-        _states = merged;
+        _states = _states.WithReadItLaterSaved(storyId, fresh);
     }
 }

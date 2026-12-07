@@ -61,7 +61,7 @@
                            panel's local state / pending flush belong to the story they were made on. *@
                         <StoryCard @key="story.StoryId"
                                    Story="story"
-                                   UserStoryInteractionState="StateFor(story.StoryId)"
+                                   UserStoryInteractionState="_states.GetValueOrDefault(story.StoryId)"
                                    IsOwnStory="CurrentUserId is not null && story.AuthorId == CurrentUserId"
                                    OnUserStoryInteractionStateSaved="HandleStoryStateSaved" />
                     }
@@ -76,7 +76,7 @@
                         <ReadItLaterRecommendationCard @key="rec.RecommendationId"
                                                        Rec="rec"
                                                        CurrentUserId="CurrentUserId"
-                                                       IsReadItLaterSaved="@(StateFor(rec.StoryId)?.IsReadItLater ?? false)"
+                                                       IsReadItLaterSaved="@(_states.GetValueOrDefault(rec.StoryId)?.IsReadItLater ?? false)"
                                                        OnSaved="RefreshStoryStateAsync" />
                     }
                     @if (_lastSkippedNote is { } note)
@@ -318,30 +318,13 @@
         _states = await InteractionReadService.GetStatesByStoryIdsAsync(ids);
     }
 
-    private UserStoryInteractionStateDto? StateFor(int storyId) =>
-        _states.TryGetValue(storyId, out UserStoryInteractionStateDto? s) ? s : null;
+    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) => _states = _states.With(saved);
 
-    // The StoryCard panel reports each flush the server accepted (layer3-logic.md §"Optimistic
-    // Updates & Debounce" item 5): keep this story's entry current, so a Read It Later cleared in the
-    // panel re-enables the recommendation card's button beside it.
-    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) =>
-        _states = new Dictionary<int, UserStoryInteractionStateDto>(_states) { [saved.StoryId] = saved };
-
-    // After the panel's recommendation card saves its story for later (owner ruling): refresh that
-    // story's state entry so the StoryCard panel adopts the saved bit rather than flushing it back to
-    // false (the panel-clobber closure, WU-InertFeatures). The recommended story may not be the open
-    // story (a user node's rec), in which case the entry is simply added.
     private async Task RefreshStoryStateAsync(int storyId)
     {
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> fresh =
             await InteractionReadService.GetStatesByStoryIdsAsync([storyId]);
-        Dictionary<int, UserStoryInteractionStateDto> merged = new(_states)
-        {
-            [storyId] = fresh.TryGetValue(storyId, out UserStoryInteractionStateDto? s)
-                ? s
-                : (StateFor(storyId) ?? UserStoryInteractionStateDto.AllFalse(storyId)) with { IsReadItLater = true },
-        };
-        _states = merged;
+        _states = _states.WithReadItLaterSaved(storyId, fresh);
     }
 
     private Task HandleToggleAsync((string Key, bool IsOn) change)

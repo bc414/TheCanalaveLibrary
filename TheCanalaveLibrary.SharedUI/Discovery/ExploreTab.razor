@@ -153,7 +153,7 @@
                                         {
                                             <div class="space-y-2">
                                                 <StoryCard Story="item.Story"
-                                                           UserStoryInteractionState="StateFor(item.Story.StoryId)"
+                                                           UserStoryInteractionState="_states.GetValueOrDefault(item.Story.StoryId)"
                                                            IsOwnStory="IsOwn(item.Story)"
                                                            OnUserStoryInteractionStateSaved="HandleStoryStateSaved" />
                                                 @AddButton(true, item.Story.StoryId, ManualTreeEdge.UserRecommendedStory, item.Story.Title, item.Story.CoverArtRelativeUrl)
@@ -164,7 +164,7 @@
                                                state so the StoryCard panel can't flush it back. *@
                                             <ReadItLaterRecommendationCard Rec="item.Recommendation"
                                                                            CurrentUserId="CurrentUserId"
-                                                                           IsReadItLaterSaved="@(StateFor(item.Recommendation.StoryId)?.IsReadItLater ?? false)"
+                                                                           IsReadItLaterSaved="@(_states.GetValueOrDefault(item.Recommendation.StoryId)?.IsReadItLater ?? false)"
                                                                            OnSaved="RefreshStoryStateAsync" />
                                             @if (item.Recommendation.Recommender is { } rec && _selected is { IsStory: true })
                                             {
@@ -541,31 +541,14 @@
     private ManualTreeNodeDisplay? SelectedDisplay() =>
         _selected is { } s && _displays.TryGetValue((s.IsStory, s.EntityId), out ManualTreeNodeDisplay? d) ? d : null;
 
-    private UserStoryInteractionStateDto? StateFor(int storyId) =>
-        _states.TryGetValue(storyId, out UserStoryInteractionStateDto? s) ? s : null;
-
-    // After a recommendation card's Read It Later (owner ruling): replace this story's state entry
-    // with the server's view so the StoryCard panel adopts the saved bit instead of flushing it back
-    // to false (the panel-clobber closure, WU-InertFeatures). If the re-read comes back without the
-    // row, the save itself is known — mark it locally.
     private async Task RefreshStoryStateAsync(int storyId)
     {
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> fresh =
             await InteractionReadService.GetStatesByStoryIdsAsync([storyId]);
-        Dictionary<int, UserStoryInteractionStateDto> merged = new(_states)
-        {
-            [storyId] = fresh.TryGetValue(storyId, out UserStoryInteractionStateDto? s)
-                ? s
-                : (StateFor(storyId) ?? UserStoryInteractionStateDto.AllFalse(storyId)) with { IsReadItLater = true },
-        };
-        _states = merged;
+        _states = _states.WithReadItLaterSaved(storyId, fresh);
     }
 
-    // The StoryCard panel reports each flush the server accepted (layer3-logic.md §"Optimistic
-    // Updates & Debounce" item 5): keep this story's entry current, so a Read It Later cleared in the
-    // panel re-enables the recommendation card's button beside it.
-    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) =>
-        _states = new Dictionary<int, UserStoryInteractionStateDto>(_states) { [saved.StoryId] = saved };
+    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) => _states = _states.With(saved);
 
     private bool IsOwn(StoryListingDto story) => CurrentUserId is not null && story.AuthorId == CurrentUserId;
 
@@ -605,7 +588,7 @@
                             <div class="space-y-2" @key="story.StoryId">
                                 <div class="relative">
                                     <StoryCard Story="story"
-                                               UserStoryInteractionState="StateFor(story.StoryId)"
+                                               UserStoryInteractionState="_states.GetValueOrDefault(story.StoryId)"
                                                IsOwnStory="IsOwn(story)"
                                                OnUserStoryInteractionStateSaved="HandleStoryStateSaved" />
                                     @if (edge == ManualTreeEdge.UserAuthoredStory && _neighbors?.PinnedStoryId == story.StoryId)
