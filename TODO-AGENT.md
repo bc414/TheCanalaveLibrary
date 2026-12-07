@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0101
+next id: TA-0102
 
 ## Entries
 
@@ -627,4 +627,10 @@ next id: TA-0101
 - do: a signed-in user whose profile is Private finds themselves as the root of /discover/me and /discover/user/{their id} in both render modes, a full load's prerender included, as the profile header read lets its owner through; another viewer still finds no root for a Private profile
 - why: TreeSearchPage's ResolveUserRootAsync passes `includePrivate: false` on the circuit, while the WASM route's endpoint derives it from the viewer being the owner and ProfilePage passes `_isOwner`; found as C1R1-81 and seen on 2026-12-07, when LurkerDelta's full load of /discover/me and /discover/user/7 answered 404 while GET /api/user-profiles/7 returned the header
 - code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
+- added: 2026-12-07
+
+### TA-0101 · bug · An author with mature content off cannot see or pick their own M stories in five own-story lists
+- do: an author whose mature setting is off sees and can pick their own M stories in the blog-post story picker, the settings pinnable-stories list, the series editor's member and addable lists, and the own-story pickers on /acknowledgments and /story-lineages, as the My Stories bookshelf tab already shows them; another viewer's reads stay rating-filtered
+- why: each page fetches the author's ids with GetStoryIdsByAuthorAsync, which lifts the rating filter for the author, then hydrates them with GetListingsByIdsAsync, which applies it again, against the author-lockout ruling; found as C1R1-82 and seen on 2026-12-07, when AuthorBeta with mature content off got ids 4, 5, 6, 9 and 12 from GET /api/stories/by-author/5 while /acknowledgments and /story-lineages offered only the three T stories
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
 - added: 2026-12-07
