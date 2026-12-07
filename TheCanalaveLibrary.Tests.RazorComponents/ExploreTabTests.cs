@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.StoryListingTestSupport;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
@@ -33,10 +34,6 @@ public class ExploreTabTests : BunitContext
         Services.AddScoped<DeviceStore>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
-
-    private static StoryListingDto MakeStory(int id, string? title = null) =>
-        new(id, title ?? $"Story {id}", null, null, null, "Author", 5_000,
-            StoryStatusEnum.InProgress, Rating.T, DateTime.UtcNow, []);
 
     private static UserCardDto MakeUser(int id, string? name = null) => new(id, name ?? $"User{id}", null, null, []);
 

@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.StoryListingTestSupport;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
@@ -73,10 +74,6 @@ public class SearchPageTests : BunitContext
              .SetClaims(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
 
     // ── Factory helpers ──────────────────────────────────────────────────────────
-
-    private static StoryListingDto MakeStory(int id = 1) =>
-        new(id, $"Story {id}", null, null, null, "Author", 5_000,
-            StoryStatusEnum.InProgress, Rating.T, DateTime.UtcNow, []);
 
     private IRenderedComponent<SearchPage> RenderPage(StoryListingDto[]? items = null)
     {

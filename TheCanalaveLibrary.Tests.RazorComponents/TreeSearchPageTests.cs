@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.StoryListingTestSupport;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
@@ -50,10 +51,6 @@ public class TreeSearchPageTests : BunitContext
         // anonymous keeps them off the DOM here (this suite isn't testing that feature).
         this.AddAuthorization();
     }
-
-    private static StoryListingDto MakeStory(int id) =>
-        new(id, $"Story {id}", null, null, null, "Author", 5_000,
-            StoryStatusEnum.InProgress, Rating.T, DateTime.UtcNow, []);
 
     private static ProfileHeaderDto MakeHeader(int userId = 1) => new(
         UserId: userId,
