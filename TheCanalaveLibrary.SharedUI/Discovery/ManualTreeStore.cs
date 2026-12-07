@@ -71,9 +71,6 @@ public sealed class ManualTreeStore(IJSRuntime js)
     public async Task ZoomAsync(ElementReference canvas, double delta) =>
         await js.InvokeVoidAsync("canalaveManualTree.zoom", canvas, delta);
 
-    public async Task ResetPanAsync(ElementReference canvas, double x, double y) =>
-        await js.InvokeVoidAsync("canalaveManualTree.resetPan", canvas, x, y);
-
     public async Task AttachPanelDragAsync(ElementReference panel, ElementReference handle) =>
         await js.InvokeVoidAsync("canalaveManualTree.attachPanelDrag", panel, handle);
 }

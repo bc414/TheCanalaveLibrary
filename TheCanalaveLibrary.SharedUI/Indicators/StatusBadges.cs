@@ -13,9 +13,6 @@ namespace TheCanalaveLibrary.SharedUI;
 /// </summary>
 public static class StatusBadges
 {
-    /// <summary>Shared badge shell (shape + typography); combine with a recipe below.</summary>
-    public const string Shell = "rounded-full px-2 py-0.5 text-xs font-medium";
-
     public static string ForStatus(StoryStatusEnum status) => status switch
     {
         StoryStatusEnum.InProgress => "bg-(--color-progress)/15 text-(--color-progress) ring-1 ring-(--color-progress)/30",

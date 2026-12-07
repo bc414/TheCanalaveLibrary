@@ -110,8 +110,6 @@
 @code {
     [Parameter] public int? GroupId { get; set; }
 
-    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
-
     // Loaded-for-edit source DTO, persisted across the prerender→interactive handoff (edit mode
     // only; stays null on /group/new). The live form fields below are transient UI state and are
     // deliberately NOT persisted.
@@ -125,17 +123,9 @@
     private bool _forbidden;
     private bool _busy;
     private List<string> _errors = [];
-    private int? _currentUserId;
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthState is not null)
-        {
-            AuthenticationState state = await AuthState;
-            string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            _currentUserId = int.TryParse(idStr, out int id) ? id : null;
-        }
-
         if (GroupId.HasValue)
         {
             // Load existing group for edit — ??= skips the fetch when [PersistentState] has

@@ -54,13 +54,6 @@ window.canalaveManualTree = (function () {
             apply(canvasEl);
         },
 
-        resetPan: function (canvasEl, x, y) {
-            const s = panState.get(canvasEl);
-            if (!s) return;
-            s.x = x || 0; s.y = y || 0; s.scale = 1;
-            apply(canvasEl);
-        },
-
         // Floating panel (Deep Dive): drag by its handle; resize is native CSS `resize`.
         // The panel is absolutely positioned within its offset parent (the canvas area).
         attachPanelDrag: function (panelEl, handleEl) {
