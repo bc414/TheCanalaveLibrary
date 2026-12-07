@@ -388,13 +388,8 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             db.Recommendations.Add(rec);
             await db.SaveChangesAsync();
             recId = rec.RecommendationId;
-            db.UserStoryInteractions.Add(new UserStoryInteraction { UserId = readerId, StoryId = storyId, IsReadItLater = true });
-            db.UserStoryRecommendationSources.Add(new UserStoryRecommendationSource
-            {
-                UserId = readerId, StoryId = storyId, SourceRecommendationId = recId,
-            });
-            await db.SaveChangesAsync();
         }
+        await SeedAttributionAsync(readerId, storyId, recId);
         long reportId = await SeedReportAsync(ReportedEntityType.Recommendation, recId, _reporterId);
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));

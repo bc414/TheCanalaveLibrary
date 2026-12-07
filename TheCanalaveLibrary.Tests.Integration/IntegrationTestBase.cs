@@ -172,6 +172,28 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     }
 
     /// <summary>
+    /// Seeds a reader's attribution the way the real producers leave it (owner ruling): the reader
+    /// saved the story to Read It Later from the recommendation's card, so their USI row (the FK
+    /// parent) has <c>IsReadItLater = true</c>, and the sources row names the recommendation.
+    /// </summary>
+    protected async Task SeedAttributionAsync(int userId, int storyId, int recId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        UserStoryInteraction? usi = await db.UserStoryInteractions
+            .FirstOrDefaultAsync(u => u.UserId == userId && u.StoryId == storyId);
+        if (usi is null)
+            db.UserStoryInteractions.Add(new UserStoryInteraction { UserId = userId, StoryId = storyId, IsReadItLater = true });
+        else
+            usi.IsReadItLater = true;
+        db.UserStoryRecommendationSources.Add(new UserStoryRecommendationSource
+        {
+            UserId = userId, StoryId = storyId, SourceRecommendationId = recId,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
     /// Inserts a minimal story row and returns the new <c>StoryId</c>.
     /// <paramref name="authorId"/> is optional; pass the seeded user's id when a test needs
     /// author-owned story semantics (e.g. Hidden-Gem notification, highlight-ownership guard).

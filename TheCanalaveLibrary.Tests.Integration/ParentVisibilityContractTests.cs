@@ -874,20 +874,6 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         return rec.RecommendationId;
     }
 
-    /// <summary>A reader's attribution as the real producers leave it: an RIL'd USI row (the FK
-    /// parent) plus the sources row naming the recommendation (owner ruling).</summary>
-    private async Task SeedAttributionAsync(int userId, int storyId, int recId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
-        db.UserStoryInteractions.Add(new UserStoryInteraction { UserId = userId, StoryId = storyId, IsReadItLater = true });
-        db.UserStoryRecommendationSources.Add(new UserStoryRecommendationSource
-        {
-            UserId = userId, StoryId = storyId, SourceRecommendationId = recId,
-        });
-        await db.SaveChangesAsync();
-    }
-
     [Fact]
     public async Task Comments_ToggleLike_DraftParent_Refused()
     {

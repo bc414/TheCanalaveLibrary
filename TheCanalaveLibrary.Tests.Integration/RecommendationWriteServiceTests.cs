@@ -950,29 +950,6 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
             .RecordSuccessAsync(id);
     }
 
-    /// <summary>
-    /// Seeds a reader's attribution the way the real producers leave it (owner ruling): the reader
-    /// saved the story to Read It Later from the recommendation's card, so a USI row with
-    /// <c>IsReadItLater = true</c> exists (the FK parent — testing.md "FK parents") and the sources
-    /// row names the recommendation.
-    /// </summary>
-    private async Task SeedAttributionAsync(int userId, int storyId, int recId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        UserStoryInteraction? usi = await db.UserStoryInteractions
-            .FirstOrDefaultAsync(u => u.UserId == userId && u.StoryId == storyId);
-        if (usi is null)
-            db.UserStoryInteractions.Add(new UserStoryInteraction { UserId = userId, StoryId = storyId, IsReadItLater = true });
-        else
-            usi.IsReadItLater = true;
-        db.UserStoryRecommendationSources.Add(new UserStoryRecommendationSource
-        {
-            UserId = userId, StoryId = storyId, SourceRecommendationId = recId,
-        });
-        await db.SaveChangesAsync();
-    }
-
     private async Task<bool> AttributionExistsAsync(int userId, int storyId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

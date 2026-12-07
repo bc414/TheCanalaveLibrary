@@ -334,20 +334,6 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
             .GetHelpfulPromptAsync(storyId);
     }
 
-    /// <summary>The reader's attribution as the real producers leave it: an RIL'd USI row (FK parent)
-    /// plus the sources row (owner ruling).</summary>
-    private async Task SeedAttributionAsync(int userId, int storyId, int recId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.UserStoryInteractions.Add(new UserStoryInteraction { UserId = userId, StoryId = storyId, IsReadItLater = true });
-        db.UserStoryRecommendationSources.Add(new UserStoryRecommendationSource
-        {
-            UserId = userId, StoryId = storyId, SourceRecommendationId = recId,
-        });
-        await db.SaveChangesAsync();
-    }
-
     private async Task<List<RecommendationDto>> CallGetForStoryAsync(int storyId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
