@@ -130,24 +130,6 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         return poll.PollId;
     }
 
-    private async Task<int> SeedChapterAsync(int storyId, bool isPublished)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
-
-        Chapter chapter = new()
-        {
-            StoryId = storyId,
-            ChapterNumber = 1,
-            Title = "PV Chapter",
-            IsPublished = isPublished,
-            FirstPublishedDate = isPublished ? DateTime.UtcNow : null, // ck_chapters_first_published_date
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
-    }
-
     private async Task<int> SeedGroupAsync(Rating audience)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

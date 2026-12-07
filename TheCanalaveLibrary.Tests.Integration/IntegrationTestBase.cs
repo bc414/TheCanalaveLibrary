@@ -171,6 +171,30 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     }
 
     /// <summary>
+    /// Inserts a bare chapter row (no <see cref="ChapterContent"/>) into <paramref name="storyId"/>
+    /// and returns the new <c>ChapterId</c>. <paramref name="title"/> defaults to
+    /// <c>Chapter {chapterNumber}</c>.
+    /// </summary>
+    protected async Task<int> SeedChapterAsync(
+        int storyId, int chapterNumber = 1, bool isPublished = true, string? title = null)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Chapter chapter = new()
+        {
+            StoryId       = storyId,
+            ChapterNumber = chapterNumber,
+            Title         = title ?? $"Chapter {chapterNumber}",
+            IsPublished   = isPublished,
+            // ck_chapters_first_published_date: a published chapter carries its first-publish anchor.
+            FirstPublishedDate = isPublished ? DateTime.UtcNow : null
+        };
+        db.Chapters.Add(chapter);
+        await db.SaveChangesAsync();
+        return chapter.ChapterId;
+    }
+
+    /// <summary>
     /// Swaps the <see cref="FakeActiveUserContext"/> singleton that the current factory's
     /// <see cref="IActiveUserContext"/> resolves to. Call before the service call under test.
     /// Use <see cref="FakeActiveUserContext.AuthenticatedUser"/> or <see cref="FakeActiveUserContext.Anonymous"/>

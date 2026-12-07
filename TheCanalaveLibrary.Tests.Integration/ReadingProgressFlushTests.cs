@@ -13,7 +13,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// latest timestamp, and sticky <c>IsRead</c>. The timer worker is removed by
 /// <see cref="TestAppFactory"/>; every flush here is deterministic (testing.md).
 /// FK parents per test: user via <see cref="IntegrationTestBase.SeedUserAsync"/>, story via
-/// <see cref="IntegrationTestBase.SeedStoryAsync"/>, chapter via <see cref="SeedChapterAsync"/>.
+/// <see cref="IntegrationTestBase.SeedStoryAsync"/>, chapter via <see cref="IntegrationTestBase.SeedChapterAsync"/>.
 /// Tier: Integration (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
 /// </summary>
 [Collection("Postgres")]
@@ -167,24 +167,6 @@ public class ReadingProgressFlushTests(PostgresFixture postgres) : IntegrationTe
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────
-
-    /// <summary>Bare chapter row — the only FK parent <c>user_chapter_interactions</c> needs.</summary>
-    private async Task<int> SeedChapterAsync(int storyId, int chapterNumber = 1)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Chapter chapter = new()
-        {
-            StoryId = storyId,
-            ChapterNumber = chapterNumber,
-            Title = $"Chapter {chapterNumber}",
-            IsPublished = true,
-            FirstPublishedDate = DateTime.UtcNow // ck_chapters_first_published_date (WU-SchemaHardening)
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
-    }
 
     private async Task RecordAsync(int chapterId, float progress)
     {

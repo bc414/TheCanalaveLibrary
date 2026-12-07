@@ -28,7 +28,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await base.InitializeAsync();
         _userId = await SeedUserAsync();
         _otherUserId = await SeedUserAsync();
-        _chapterId = await SeedChapterAsync();
+        _chapterId = await SeedChapterAsync(await SeedStoryAsync());
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_userId, showMatureContent: false));
     }
 
@@ -303,7 +303,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
     public async Task DeleteComment_StoryAuthor_RemovesOtherUsersChapterComment()
     {
         int storyAuthorId = await SeedUserAsync();
-        int authoredChapterId = await SeedChapterAsync(storyAuthorId);
+        int authoredChapterId = await SeedChapterAsync(await SeedStoryAsync(storyAuthorId));
 
         // _userId (a reader) leaves the comment.
         long id = await CallPostAsync(new PostChapterCommentDto
@@ -325,7 +325,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
     {
         // The caller authors SOME story — just not the one the comment sits on.
         int otherStoryAuthorId = await SeedUserAsync();
-        await SeedChapterAsync(otherStoryAuthorId); // their story, uncommented
+        await SeedChapterAsync(await SeedStoryAsync(otherStoryAuthorId)); // their story, uncommented
 
         long id = await CallPostAsync(new PostChapterCommentDto
         {
@@ -578,26 +578,6 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.ChapterComments.FirstOrDefaultAsync(c => c.CommentId == id);
-    }
-
-    private async Task<int> SeedChapterAsync(int? storyAuthorId = null)
-    {
-        int storyId = await SeedStoryAsync(storyAuthorId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Chapter chapter = new()
-        {
-            StoryId          = storyId,
-            ChapterNumber    = 1,
-            Title            = "Chapter 1",
-            PrimaryContentId = null,
-            IsPublished      = true,
-            FirstPublishedDate = DateTime.UtcNow,
-            VersionCount     = 0
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
     }
 
     /// <summary>Returns a non-existent chapterId (int.MaxValue) to test the "chapter not found" guard.</summary>

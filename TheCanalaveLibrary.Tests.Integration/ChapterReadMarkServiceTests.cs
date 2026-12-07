@@ -16,8 +16,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// the state; anonymous callers throw.
 ///
 /// <b>Per-test seeding:</b> user via <c>SeedUserAsync</c>, story via <c>SeedStoryAsync</c>,
-/// chapters via the local <c>SeedChapterAsync</c> (direct ApplicationDbContext insert — FK
-/// parents: story row from SeedStoryAsync). Respawn resets between tests (testing.md).
+/// chapters via <c>SeedChapterAsync</c>. Respawn resets between tests (testing.md).
 /// Tier: Integration (Testcontainers Postgres via <see cref="PostgresFixture"/>).
 /// </summary>
 [Collection("Postgres")]
@@ -202,24 +201,6 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────
-
-    private async Task<int> SeedChapterAsync(int storyId, int chapterNumber = 1, bool isPublished = true)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Chapter chapter = new()
-        {
-            StoryId       = storyId,
-            ChapterNumber = chapterNumber,
-            Title         = $"Chapter {chapterNumber}",
-            IsPublished   = isPublished,
-            // ck_chapters_first_published_date (WU-SchemaHardening): a published chapter carries its anchor.
-            FirstPublishedDate = isPublished ? DateTime.UtcNow : null
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
-    }
 
     private async Task SetReadAsync(int chapterId, bool isRead)
     {

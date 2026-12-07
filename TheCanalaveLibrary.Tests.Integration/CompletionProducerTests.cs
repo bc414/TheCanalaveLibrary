@@ -23,8 +23,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <c>ChapterReadingPageTests</c> for the guard/param-plumbing coverage.
 ///
 /// <b>Per-test seeding:</b> user via <c>SeedUserAsync</c>, story via <c>SeedStoryAsync</c> (status
-/// parameter selects Completed vs InProgress), chapters via the local <c>SeedChapterAsync</c> (direct
-/// EF insert — FK parent: the story row). A <see cref="UserStat"/> row is seeded explicitly where
+/// parameter selects Completed vs InProgress), chapters via <c>SeedChapterAsync</c>. A
+/// <see cref="UserStat"/> row is seeded explicitly where
 /// counters are asserted (<see cref="IntegrationTestBase.SeedUserAsync"/> does not create one, and
 /// the counter <c>ExecuteUpdateAsync</c> calls silently no-op without it). Respawn resets between
 /// tests (testing.md). Tier: Integration (Testcontainers Postgres via <see cref="PostgresFixture"/>).
@@ -214,24 +214,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────
-
-    private async Task<int> SeedChapterAsync(int storyId, int chapterNumber, bool isPublished = true)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Chapter chapter = new()
-        {
-            StoryId       = storyId,
-            ChapterNumber = chapterNumber,
-            Title         = $"Chapter {chapterNumber}",
-            IsPublished   = isPublished,
-            // ck_chapters_first_published_date (WU-SchemaHardening): a published chapter carries its anchor.
-            FirstPublishedDate = isPublished ? DateTime.UtcNow : null
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
-    }
 
     private async Task MarkStartedAsync(int storyId)
     {

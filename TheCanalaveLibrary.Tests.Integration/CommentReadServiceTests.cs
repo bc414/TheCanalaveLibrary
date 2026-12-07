@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
-using TheCanalaveLibrary.Server;
 
 namespace TheCanalaveLibrary.Tests.Integration;
 
@@ -22,7 +21,7 @@ public class CommentReadServiceTests(PostgresFixture postgres) : IntegrationTest
     {
         await base.InitializeAsync();
         _userId = await SeedUserAsync();
-        _chapterId = await SeedChapterAsync();
+        _chapterId = await SeedChapterAsync(await SeedStoryAsync());
         // Leave user authenticated so CallPostAsync helpers work without re-setting per test.
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_userId, showMatureContent: false));
     }
@@ -30,7 +29,8 @@ public class CommentReadServiceTests(PostgresFixture postgres) : IntegrationTest
     [Fact]
     public async Task GetChapterComments_EmptyChapter_ReturnsEmptyPage()
     {
-        int emptyChapterId = await SeedEmptyChapterAsync();
+        // A fresh story, so no other test's comments can land in this chapter.
+        int emptyChapterId = await SeedChapterAsync(await SeedStoryAsync());
 
         // Read as anonymous — empty chapter should return an empty page.
         SetActiveUser(FakeActiveUserContext.Anonymous());
@@ -185,49 +185,5 @@ public class CommentReadServiceTests(PostgresFixture postgres) : IntegrationTest
             ParentCommentId = parentId,
             CommentText     = text
         });
-    }
-
-    private async Task<int> SeedChapterAsync()
-    {
-        int storyId = await SeedStoryAsync();
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        Chapter chapter = new()
-        {
-            StoryId          = storyId,
-            ChapterNumber    = 1,
-            Title            = "Chapter 1",
-            PrimaryContentId = null,
-            IsPublished      = true,
-            FirstPublishedDate = DateTime.UtcNow,
-            VersionCount     = 0
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
-    }
-
-    private async Task<int> SeedEmptyChapterAsync()
-    {
-        // Seed a fresh story so no other test's comments can land in this chapter.
-        int storyId = await SeedStoryAsync();
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        string suffix = Guid.NewGuid().ToString("N")[..6];
-        Chapter chapter = new()
-        {
-            StoryId          = storyId,
-            ChapterNumber    = 1,
-            Title            = $"Empty chapter {suffix}",
-            PrimaryContentId = null,
-            IsPublished      = true,
-            FirstPublishedDate = DateTime.UtcNow,
-            VersionCount     = 0
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
     }
 }

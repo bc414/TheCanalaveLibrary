@@ -734,20 +734,6 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
         await db.SaveChangesAsync();
     }
 
-    private async Task<int> SeedChapterAsync(int storyId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Chapter chapter = new()
-        {
-            StoryId = storyId, ChapterNumber = 1, Title = "Chapter 1",
-            PrimaryContentId = null, IsPublished = true, FirstPublishedDate = DateTime.UtcNow, VersionCount = 0
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
-    }
-
     private async Task<int> SeedGroupAsync(int creatorId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

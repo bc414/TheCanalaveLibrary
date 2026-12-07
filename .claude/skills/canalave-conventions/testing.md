@@ -222,6 +222,9 @@ helpers on `IntegrationTestBase`:
   `userId: 1` — `DataSeeder`'s `TestUser`/`AdminUser` may exist in the DB but no test may rely on
   them; Respawn wipes them before each test and their IDs are non-deterministic.
 - `SeedStoryAsync` — creates a minimal story, returns the new `StoryId`.
+- `SeedChapterAsync(storyId, chapterNumber = 1, isPublished = true, title = null)` — inserts a bare
+  chapter row (no `ChapterContent`), `FirstPublishedDate` set when published; do not add a private
+  copy.
 - `SeedUserStatAsync(int userId, Action<UserStat>? configure = null)` — inserts the user's
   `UserStat` row, optionally pre-setting counters (`s => s.StoriesWritten = n`). No production path
   creates the row at registration, so every counter producer (an `ExecuteUpdateAsync`) silently

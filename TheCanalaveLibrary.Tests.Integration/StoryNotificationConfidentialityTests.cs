@@ -249,7 +249,7 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
     {
         int storyId = await SeedStoryAsync(authorId: _authorId);
         string storyTitle = await TitleOfAsync(storyId);
-        int chapterId = await SeedChapterAsync(storyId, "D21 Chapter");
+        int chapterId = await SeedChapterAsync(storyId, title: "D21 Chapter");
         switch (hiding)
         {
             case ChapterHiding.StoryDraft: await HideAsync(storyId, Hiding.Draft); break;
@@ -339,20 +339,6 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
         story.StoryStatusId = status;
         if (StoryLifecycle.IsPublished(status)) story.PublishedDate ??= DateTime.UtcNow;
         await db.SaveChangesAsync();
-    }
-
-    private async Task<int> SeedChapterAsync(int storyId, string title)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Chapter chapter = new()
-        {
-            StoryId = storyId, ChapterNumber = 1, Title = title,
-            PrimaryContentId = null, IsPublished = true, FirstPublishedDate = DateTime.UtcNow, VersionCount = 0
-        };
-        db.Chapters.Add(chapter);
-        await db.SaveChangesAsync();
-        return chapter.ChapterId;
     }
 
     private async Task UnpublishChapterAsync(int chapterId)
