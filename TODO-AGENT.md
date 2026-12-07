@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0100
+next id: TA-0101
 
 ## Entries
 
@@ -621,4 +621,10 @@ next id: TA-0100
 - do: when TagFilter removes a tag from one of a type's Include and Exclude selectors because it was picked in the other, that selector stops showing the tag's chip, so every chip shown matches the filter TagFilter emits
 - why: OnIncludeChangedAsync and OnExcludeChangedAsync remove the tag only from TagFilter's own lists, and TagSelector seeds its chips once at init and remounts only on a saved-selection Apply, so the chip stays and a later change in that selector adds the tag back; found in C1R1-63's review and seen by its finisher on 2026-12-07, when on /discover Adventure picked in Exclude genre tags still showed in Include genre tags
 - code: TheCanalaveLibrary.SharedUI/Tags/TagFilter.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor
+- added: 2026-12-07
+
+### TA-0100 · bug · A user with a Private profile gets a 404 on their own tree search when the page renders on the server
+- do: a signed-in user whose profile is Private finds themselves as the root of /discover/me and /discover/user/{their id} in both render modes, a full load's prerender included, as the profile header read lets its owner through; another viewer still finds no root for a Private profile
+- why: TreeSearchPage's ResolveUserRootAsync passes `includePrivate: false` on the circuit, while the WASM route's endpoint derives it from the viewer being the owner and ProfilePage passes `_isOwner`; found as C1R1-81 and seen on 2026-12-07, when LurkerDelta's full load of /discover/me and /discover/user/7 answered 404 while GET /api/user-profiles/7 returned the header
+- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
 - added: 2026-12-07
