@@ -34,7 +34,7 @@ over a message that already has a first-class home and its own unread boundary.
 **Rule:** private messages **never** create `Notification` rows — no category, seed row,
 `RelatedEntityKind` arm, presenter arm or Messaging→Notifications dependency. The ruling, with why
 private-message email is Messaging-owned: `.claude/rules/features/messaging.md` §"Private-message
-email". `INotificationWriteService` is not
+email". `INotificationProducer` is not
 injected by `IMessagingWriteService`. The two domains share only `IMailTransport` and the outbound
 email pipeline (`layer2-services.md` §"Outbound email pipeline"; the PM rules are in
 §"Private-Message Email"). The global unread-messages badge (`MessagesNavLink`,

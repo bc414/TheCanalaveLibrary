@@ -14,7 +14,7 @@ public class ServerSpotlightSlotAllocator(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ISiteSettingsReadService siteSettings,
     ILogger<ServerSpotlightSlotAllocator> logger) : ISpotlightSlotAllocator
 {

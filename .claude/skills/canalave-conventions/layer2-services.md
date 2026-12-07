@@ -775,15 +775,17 @@ means the group moved under the panel, so the page reloads the group and keeps t
 
 ## Notification Generation
 
-Feature write services that trigger notifications inject `INotificationWriteService` as a standard
+Feature write services that trigger notifications inject `INotificationProducer` as a standard
 scoped dependency and call a **semantic per-event method** after their primary `SaveChangesAsync`.
+`INotificationProducer` lives in **Server**, not Core, and no endpoint maps it, so no SharedUI or
+WASM component can mint a notification.
 `ServerFollowingWriteService.FollowAsync` is the pattern: the primary commit first, then the call in a
 `try` whose failure is a best-effort swallow → Warning (`logging.md` §"Level semantics"). The call's
 argument order: `.claude/rules/layers/services.md`, Notification calls.
 
 **Why best-effort post-commit:** the feature service and notification service share the same scoped
 `ApplicationDbContext`. By committing the primary work first, the change tracker is clean when
-`INotificationWriteService` runs its own `SaveChangesAsync` (covering only notification rows). A
+`INotificationProducer` runs its own `SaveChangesAsync` (covering only notification rows). A
 notification failure then can't roll back the already-durable primary action.
 
 **Why semantic methods (not a generic `CreateAsync`):** recipient resolution, drop-self, and dedup
@@ -792,7 +794,7 @@ relatedId)` would require every caller to re-implement filtering. Semantic metho
 `NotifyNewChapterAsync`, etc.) are thin wrappers over one private create-core that owns all invariants
 — the same "property of the model" principle behind the content-rating named query filter.
 
-**`INotificationWriteService` is a fully independent service** with its own injected contexts. Fan-out
+**`INotificationProducer` is a fully independent service** with its own injected contexts. Fan-out
 methods resolve their recipient sets with direct queries on its own write context — ground truth,
 Personal plane, never rating- or audience-filtered — and it injects no other feature's service, read or
 write, which keeps the DAG acyclic — see "The DAG rule" below.
@@ -834,7 +836,7 @@ notifications (drop-self, the guardrail, the two nulls).
   a deleted actor has no self to drop.
 
 **Moderation-band de-identification:** the band 70–82 is **null-sourced**, and no
-`INotificationWriteService` method in it may take a moderator id parameter
+`INotificationProducer` method in it may take a moderator id parameter
 (`.claude/rules/features/notifications.md`, De-identify moderation notifications). So is
 `TagUpdateSuggestion` (26 — a moderator's adoption invitation is a moderation act). The `Report` row
 (and `ReviewedByModeratorUserId` on the verification rows) remains the internal ledger.
@@ -1171,7 +1173,7 @@ correct; `ServerStoryReadService` → `ISpotlightReadService` would be a design 
 
 **Write → write edges are a closed list.** A write service never injects another feature's write
 service, except these three sanctioned kinds:
-1. **`INotificationWriteService`** — the standard dependency of every write service that fires a
+1. **`INotificationProducer`** — the standard dependency of every write service that fires a
    notification (§"Notification Generation"). It injects no feature service back.
 2. **`IBadgeWriteService`** — `ServerRecommendationWriteService` and
    `ServerStoryAcknowledgmentWriteService` award inline (§"Synchronous Inline Badge Awards"). It
@@ -1181,7 +1183,7 @@ service, except these three sanctioned kinds:
    auto-producer"). There is no back-edge: the interaction service injects only its contexts and
    `IActiveUserContext`.
 
-To re-check: `grep -rnE "I[A-Za-z]+WriteService\s+[A-Za-z_][A-Za-z0-9_]*\s*[,)]" TheCanalaveLibrary.Server --include=*.cs`,
+To re-check: `grep -rnE "I[A-Za-z]+(WriteService|Producer)\s+[A-Za-z_][A-Za-z0-9_]*\s*[,)]" TheCanalaveLibrary.Server --include=*.cs`,
 ignoring the `*Endpoints.cs` files; it returns exactly the three kinds above (the parameter name may
 be camelCase, e.g. `usiWrite`). A fourth kind is a design change: record it here first.
 
@@ -1680,7 +1682,7 @@ transport and the outbound pipeline (§"Outbound email pipeline" → "Feature-ow
 
 **Enqueue** after the send's `SaveChangesAsync`. The message row is the contract and mail is the
 side channel: a buffer at capacity logs an Error and drops the item; it never fails the send.
-`INotificationWriteService` is not injected.
+`INotificationProducer` is not injected.
 
 **The run rule: one email per unread run, never a re-nag.** At drain time the composer mails a
 participant row of a conversation the batch names when all of these hold:

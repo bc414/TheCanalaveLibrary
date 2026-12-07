@@ -18,7 +18,7 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public sealed class PollEditNotificationSweeper(
     ApplicationDbContext writeDb,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ILogger<PollEditNotificationSweeper> logger)
 {
     /// <summary>Edit burst is considered over after this much quiet time (settled 2026-07-12).

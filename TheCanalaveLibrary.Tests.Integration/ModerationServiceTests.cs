@@ -189,8 +189,8 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         int storyB = await SeedStoryAsync();
 
         using IServiceScope scope = Factory.Services.CreateScope();
-        INotificationWriteService notifSvc =
-            scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+        INotificationProducer notifSvc =
+            scope.ServiceProvider.GetRequiredService<INotificationProducer>();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // Same type, same (null) source, different RelatedEntityIds → two rows.
@@ -210,8 +210,8 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         int storyId = await SeedStoryAsync();
 
         using IServiceScope scope = Factory.Services.CreateScope();
-        INotificationWriteService notifSvc =
-            scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+        INotificationProducer notifSvc =
+            scope.ServiceProvider.GetRequiredService<INotificationProducer>();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         await notifSvc.NotifyStoryApprovedAsync(_reporterId, storyId);

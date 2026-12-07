@@ -445,7 +445,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
             SetActiveUser(_actorId);
             using (IServiceScope scope = Factory.Services.CreateScope())
             {
-                await scope.ServiceProvider.GetRequiredService<INotificationWriteService>()
+                await scope.ServiceProvider.GetRequiredService<INotificationProducer>()
                     .NotifyNewChapterAsync(storyId, chapterId: 1, authorId: _actorId);
             }
             Buffer.Count.Should().Be(1, "the in-app row is created and queued regardless of email");
@@ -587,7 +587,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
     private async Task NotifyNewFollowerAsync(int? recipientId = null, int? followerId = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
-        INotificationWriteService svc = scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+        INotificationProducer svc = scope.ServiceProvider.GetRequiredService<INotificationProducer>();
         await svc.NotifyNewFollowerAsync(recipientId ?? _recipientId, followerId ?? _actorId);
     }
 
@@ -644,7 +644,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
     private async Task NotifyNewVouchAsync()
     {
         using IServiceScope scope = Factory.Services.CreateScope();
-        INotificationWriteService svc = scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+        INotificationProducer svc = scope.ServiceProvider.GetRequiredService<INotificationProducer>();
         await svc.NotifyNewVouchAsync(_recipientId, _actorId);
     }
 

@@ -4,7 +4,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Server-side write implementation of <see cref="INotificationWriteService"/>. Inherits
+/// Server-side write implementation of <see cref="INotificationWriteService"/> and of the
+/// server-only <see cref="INotificationProducer"/>. Inherits
 /// <see cref="ServerNotificationReadService"/> for the CQRS-lite read path.
 ///
 /// <para><b>Private create-core (<see cref="CreateCoreAsync"/>).</b> All <c>Notify*Async</c>
@@ -46,7 +47,7 @@ public class ServerNotificationWriteService(
     IActiveUserContext activeUser,
     OutboundEmailBuffer emailBuffer,
     ILogger<ServerNotificationWriteService> logger)
-    : ServerNotificationReadService(readDbFactory, activeUser), INotificationWriteService
+    : ServerNotificationReadService(readDbFactory, activeUser), INotificationWriteService, INotificationProducer
 {
     /// <summary>
     /// Owner ruling: types whose target is the recipient's account itself carry

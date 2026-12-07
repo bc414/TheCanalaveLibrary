@@ -32,7 +32,7 @@ public class ServerExternalVerificationWriteService(
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
     IWriteRateLimitService rateLimit,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ILogger<ServerExternalVerificationWriteService> logger)
     : ServerExternalVerificationReadService(readDbFactory, activeUser), IExternalVerificationWriteService
 {

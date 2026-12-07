@@ -56,7 +56,7 @@ public interface IChapterWriteService : IChapterReadService
     /// unpublishing removes them; a call that changes nothing refreshes to a delta of 0. There is no
     /// stored chapter count — <c>Story.ChapterCount</c> is computed in projections.
     /// <para><b>New-chapter fan-out (WU-InertFeatures):</b> the call that performs the
-    /// <c>FirstPublishedDate</c> stamp fires <see cref="INotificationWriteService.NotifyNewChapterAsync"/>
+    /// <c>FirstPublishedDate</c> stamp fires <c>INotificationProducer.NotifyNewChapterAsync</c>
     /// best-effort after its commit — once per chapter, ever (republishing, adding or promoting a
     /// version and editing never notify) — and only while the story is publicly published and not
     /// taken down (a default).</para>

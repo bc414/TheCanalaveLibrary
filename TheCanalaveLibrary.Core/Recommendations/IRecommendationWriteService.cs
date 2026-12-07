@@ -100,7 +100,7 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// Setting to <c>true</c> rejects when the caller already has
     /// <see cref="RecommendationConstants.MaxHiddenGemsPerUser"/> active Hidden Gems (reject-at-limit,
     /// no auto-evict). On successful set, fires a best-effort
-    /// <see cref="INotificationWriteService.NotifyStoryHiddenGemAsync"/> to the story author.
+    /// <c>INotificationProducer.NotifyStoryHiddenGemAsync</c> to the story author.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the recommendation's author.</exception>

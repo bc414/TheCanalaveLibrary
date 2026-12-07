@@ -26,7 +26,7 @@ public class ServerStoryLineageWriteService(
     ApplicationDbContext writeDb,
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     IWriteRateLimitService rateLimit,
     ILogger<ServerStoryLineageWriteService> logger)
     : ServerStoryLineageReadService(readDbFactory, activeUser), IStoryLineageWriteService

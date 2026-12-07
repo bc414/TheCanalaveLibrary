@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public sealed class SpotlightGoLiveSweeper(
     ApplicationDbContext writeDb,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ILogger<SpotlightGoLiveSweeper> logger)
 {
     /// <summary>Runs one sweep; returns how many placements were stamped.</summary>

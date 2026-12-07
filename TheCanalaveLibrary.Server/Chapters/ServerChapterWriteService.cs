@@ -10,7 +10,7 @@ public class ServerChapterWriteService(
     IActiveUserContext activeUser,
     IHtmlSanitizationService sanitizer,
     IWriteRateLimitService rateLimit,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ILogger<ServerChapterWriteService> logger)
     : ServerChapterReadService(readDbFactory, activeUser), IChapterWriteService
 {

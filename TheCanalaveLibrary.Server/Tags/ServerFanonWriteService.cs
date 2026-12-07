@@ -23,7 +23,7 @@ public class ServerFanonWriteService(
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
     ISiteSettingsReadService siteSettings,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ILogger<ServerFanonWriteService> logger)
     : ServerFanonReadService(readDbFactory, activeUser, siteSettings), IFanonWriteService
 {

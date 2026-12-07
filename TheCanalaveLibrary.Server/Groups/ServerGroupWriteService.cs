@@ -17,7 +17,7 @@ public class ServerGroupWriteService(
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
     IHtmlSanitizationService sanitizer,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     IWriteRateLimitService rateLimit,
     ILogger<ServerGroupWriteService> logger)
     : ServerGroupReadService(readDbFactory, activeUser), IGroupWriteService

@@ -31,7 +31,7 @@ public class ServerBlogPostWriteService(
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
     IHtmlSanitizationService sanitizer,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     IWriteRateLimitService rateLimit,
     ILogger<ServerBlogPostWriteService> logger)
     : ServerBlogPostReadService(readDbFactory, activeUser), IBlogPostWriteService

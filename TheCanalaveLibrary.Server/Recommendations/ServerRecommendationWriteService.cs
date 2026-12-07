@@ -20,7 +20,7 @@ namespace TheCanalaveLibrary.Server;
 /// as <see cref="InvalidOperationException"/> with a friendly message. A Rejected row keeps the slot
 /// occupied — that persistence is what makes a removal sticky.</para>
 /// <para><b>Hidden Gem limit:</b> reject-at-5 (count against writeDb before setting). No auto-evict.
-/// On set, best-effort post-commit notification fires to the story author via INotificationWriteService.</para>
+/// On set, best-effort post-commit notification fires to the story author via INotificationProducer.</para>
 /// <para><b>Like toggle:</b> no notification — anti-addictive design (§6.11).</para>
 /// </summary>
 public class ServerRecommendationWriteService(
@@ -28,7 +28,7 @@ public class ServerRecommendationWriteService(
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
     IHtmlSanitizationService sanitizer,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     IBadgeWriteService badges,
     IWriteRateLimitService rateLimit,
     ILogger<ServerRecommendationWriteService> logger)

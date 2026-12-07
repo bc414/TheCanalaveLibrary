@@ -14,7 +14,7 @@ namespace TheCanalaveLibrary.Server;
 /// enqueue the new message's id on the shared <see cref="OutboundEmailBuffer"/> after their own commit;
 /// <see cref="PrivateMessageEmailComposer"/> decides at drain time who is mailed (one email per unread
 /// run). The message row is the contract and mail is the side channel, so enqueueing never fails a
-/// send. No <c>INotificationWriteService</c> is injected — private messages never create
+/// send. No <c>INotificationProducer</c> is injected — private messages never create
 /// <c>Notification</c> rows (<c>cross-cutting.md</c> §"Two unread systems").</para>
 /// </summary>
 public class ServerMessagingWriteService(

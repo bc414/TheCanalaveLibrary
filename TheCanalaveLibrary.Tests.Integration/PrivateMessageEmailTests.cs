@@ -242,7 +242,7 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
         await StartAsync();
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<INotificationWriteService>()
+            await scope.ServiceProvider.GetRequiredService<INotificationProducer>()
                 .NotifyNewFollowerAsync(_recipientId, _senderId);
         }
 

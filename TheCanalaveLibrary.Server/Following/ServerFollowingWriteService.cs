@@ -13,7 +13,7 @@ namespace TheCanalaveLibrary.Server;
 /// already trusted; <c>RichTextView</c> renders it directly without re-sanitizing.
 ///
 /// <b>Notification seam (WU22):</b> <see cref="FollowAsync"/> and <see cref="VouchAsync"/> call
-/// <see cref="INotificationWriteService"/> after their primary <c>SaveChangesAsync</c> (best-effort
+/// <see cref="INotificationProducer"/> after their primary <c>SaveChangesAsync</c> (best-effort
 /// post-commit — see <c>layer2-services.md</c> §"Notification Generation"). Any notification failure is
 /// logged and swallowed; it never rolls back the primary action.
 /// </summary>
@@ -22,7 +22,7 @@ public class ServerFollowingWriteService(
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
     IHtmlSanitizationService sanitizer,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ILogger<ServerFollowingWriteService> logger)
     : ServerFollowingReadService(readDbFactory, activeUser), IFollowingWriteService
 {

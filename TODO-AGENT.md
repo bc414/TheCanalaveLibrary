@@ -212,7 +212,7 @@ next id: TA-0100
 ### TA-0033 · ruling · Every notification points at the most specific entity of its event
 - do: every notification type a producer mints names, as its related entity, the single most specific entity of its event, so its title and link resolve to that entity: the recommendation for the recommendation and Hidden Gem types, the comment for the comment and reply types, the lineage or external-link row for those types, and the poll for a poll update; a pairing with no key of its own, such as a lineage link, is given one
 - why: these types still name the story, the recommender, the comment's context or nothing, so their notifications cannot open what they announce, and the re-point is cheapest before live rows carry the old meanings (was tracker B23)
-- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs
+- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, TheCanalaveLibrary.Server/Notifications/INotificationProducer.cs
 - source: .claude/rules/features/notifications.md
 - added: 2026-12-01
 

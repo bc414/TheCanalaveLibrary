@@ -17,7 +17,7 @@ public class ServerCommentWriteService(
     IActiveUserContext activeUser,
     IHtmlSanitizationService sanitizer,
     IWriteRateLimitService rateLimit,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     ILogger<ServerCommentWriteService> logger)
     : ServerCommentReadService(readDbFactory, activeUser), ICommentWriteService
 {

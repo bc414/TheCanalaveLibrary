@@ -65,7 +65,7 @@ public class ServerModerationWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     IWriteRateLimitService rateLimit,
     UserManager<User> userManager,
     IImageStorageService imageStorage,

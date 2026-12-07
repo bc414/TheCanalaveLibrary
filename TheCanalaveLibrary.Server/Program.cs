@@ -522,9 +522,12 @@ builder.Services.AddScoped<SpotlightPlacementRelease>();
 builder.Services.AddHostedService<SpotlightGoLiveWorker>();
 // Notifications (WU22) — L2 read/write services. Which events notify, through
 // which semantic methods, and which write services fire them: layer2-services.md §"Notification
-// Generation".
-builder.Services.AddScoped<INotificationWriteService, ServerNotificationWriteService>();
-builder.Services.AddScoped<INotificationReadService>(sp => sp.GetRequiredService<INotificationWriteService>());
+// Generation". One class serves the reader-facing pair and the server-only producer, so it is
+// registered once and all three forward to it.
+builder.Services.AddScoped<ServerNotificationWriteService>();
+builder.Services.AddScoped<INotificationWriteService>(sp => sp.GetRequiredService<ServerNotificationWriteService>());
+builder.Services.AddScoped<INotificationReadService>(sp => sp.GetRequiredService<ServerNotificationWriteService>());
+builder.Services.AddScoped<INotificationProducer>(sp => sp.GetRequiredService<ServerNotificationWriteService>());
 // Notification cleanup — daily prune of read notifications older than 60 days.
 // TestAppFactory removes the worker (tests drive NotificationCleanupSweeper directly).
 builder.Services.AddScoped<NotificationCleanupSweeper>();

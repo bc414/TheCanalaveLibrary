@@ -20,7 +20,7 @@ public class ServerStoryAcknowledgmentWriteService(
     ApplicationDbContext writeDb,
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser,
-    INotificationWriteService notifications,
+    INotificationProducer notifications,
     IBadgeWriteService badges,
     IWriteRateLimitService rateLimit,
     ILogger<ServerStoryAcknowledgmentWriteService> logger)

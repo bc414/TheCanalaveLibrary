@@ -23,7 +23,7 @@ public sealed class ClientBadgeWriteService(HttpClient http) : ClientBadgeReadSe
     /// earned, only the server-side producers (<c>ServerRecommendationWriteService</c>,
     /// <c>ServerStoryAcknowledgmentWriteService</c>) call this, in-process; mapping a route
     /// would let a WASM caller mint any catalogue badge). Implemented only to satisfy the interface;
-    /// reaching it over WASM is a bug — same pattern as <c>ClientNotificationWriteService</c>.
+    /// reaching it over WASM is a bug.
     /// </summary>
     public Task<bool> AwardAsync(int userId, string badgeKey, int earnedCount) =>
         throw new NotSupportedException(

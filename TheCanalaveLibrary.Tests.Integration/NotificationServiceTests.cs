@@ -7,7 +7,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="INotificationWriteService"/> and
+/// Integration tests for <see cref="INotificationProducer"/>, <see cref="INotificationWriteService"/> and
 /// <see cref="INotificationReadService"/> (WU22).
 ///
 /// <para><b>What's tested:</b>
@@ -679,7 +679,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         // Any recipient: with no actor, drop-self has nobody to compare against — including the user
         // who happens to be the active one (the reporter submitting their own report).
         using (IServiceScope scope = Factory.Services.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<INotificationWriteService>()
+            await scope.ServiceProvider.GetRequiredService<INotificationProducer>()
                 .NotifyReportReceivedAsync(_actorId, reportId: 42);
 
         using IServiceScope verify = Factory.Services.CreateScope();
@@ -695,7 +695,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
     {
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
-            INotificationWriteService svc = scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+            INotificationProducer svc = scope.ServiceProvider.GetRequiredService<INotificationProducer>();
             await svc.NotifyReportResolvedAsync(_recipientId, reportId: 7);
             await svc.NotifyReportResolvedAsync(_recipientId, reportId: 7);
             await svc.NotifyReportResolvedAsync(_recipientId, reportId: 8);
@@ -716,7 +716,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
     {
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
-            INotificationWriteService svc = scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+            INotificationProducer svc = scope.ServiceProvider.GetRequiredService<INotificationProducer>();
             await svc.NotifyAccountWarningAsync(_recipientId);
             await svc.NotifyAccountWarningAsync(_recipientId);
         }
@@ -784,14 +784,14 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
     private async Task CallNotifyNewFollowerAsync(int recipientId, int followerId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
-        INotificationWriteService svc = scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+        INotificationProducer svc = scope.ServiceProvider.GetRequiredService<INotificationProducer>();
         await svc.NotifyNewFollowerAsync(recipientId, followerId);
     }
 
     private async Task CallNotifyNewVouchAsync(int recipientId, int voucherId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
-        INotificationWriteService svc = scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+        INotificationProducer svc = scope.ServiceProvider.GetRequiredService<INotificationProducer>();
         await svc.NotifyNewVouchAsync(recipientId, voucherId);
     }
 
