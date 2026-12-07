@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0098
+next id: TA-0099
 
 ## Entries
 
@@ -609,3 +609,10 @@ next id: TA-0098
 - why: the write context lives as long as the circuit and ToggleLikeAsync keeps its added like tracked when SaveChanges throws, so the next toggle takes the failed like for an existing one, drives the count to -1 and saves another comment's failed like, the pending-changes hazard layer2-services.md names for a refused save; found in C1R1-49's correctness review on 2026-12-06 under a forced database failure, and confirmed by its finisher against the code
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs
 - added: 2026-12-06
+
+### TA-0098 · ruling · A refused write in the notification bell shows inline
+- do: a refused mark-read on clicking a notification in the bell's flyout, and a refused Mark all read, an expired session's included, show their message inline in the open flyout, with the sign-in link where one applies, never the header's chrome error boundary; a refused mark-read leaves that notification unread and the unread count as they were
+- why: ActivateAsync and MarkAllReadAsync in NotificationBellInner have no catch, so on WASM an expired session's refusal escapes into MainLayout's chrome boundary, while the error-handling ruling keeps boundaries for the unexpected and has a write handler show its refusal inline; ActivateAsync also marks the notification read and lowers the count before the write and never restores them; TA-0066 covers the notification pages but not the bell; found as C1R1-58 by reading the code
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor
+- source: .claude/rules/layers/error-handling.md
+- added: 2026-12-07
