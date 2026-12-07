@@ -144,7 +144,8 @@
         {
             _initialized = true;
             BuildRoot();
-            await TryRestoreTreeAsync();
+            if (_root is not null)
+                (_root, _prunedCount) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, _root, _displays);
             // Auto-open the root so the tree isn't a single lonely node on arrival.
             if (_root is not null && _root.Children.Count == 0)
                 await OpenNodeAsync(_root);
@@ -167,38 +168,8 @@
 
     private void BuildRoot()
     {
-        if (RootStory is { } s)
-        {
-            _root = new ManualTreeNode { EntityId = s.StoryId, IsStory = true };
-            _displays[(true, s.StoryId)] = new ManualTreeNodeDisplay(s.Title, s.CoverArtRelativeUrl);
-            _listingByStoryId[s.StoryId] = s;
-        }
-        else if (RootUser is { } u)
-        {
-            _root = new ManualTreeNode { EntityId = u.UserId, IsStory = false };
-            _displays[(false, u.UserId)] = new ManualTreeNodeDisplay(u.Username, u.AvatarUrl);
-        }
-    }
-
-    private async Task TryRestoreTreeAsync()
-    {
-        if (_root is null) return;
-        if (await DeviceStore.LoadAsync<ManualTreeNode.Persisted>(TreeKey) is not { } saved) return;
-        ManualTreeNode restored = ManualTreeNode.FromPersisted(saved);
-        if (restored.EntityId != _root.EntityId || restored.IsStory != _root.IsStory) return;
-
-        List<ManualTreeNode> all = [.. restored.EnumerateAll()];
-        ManualTreeNodeDisplaysDto displays = await ManualTree.GetNodeDisplaysAsync(
-            [.. all.Where(x => x.IsStory).Select(x => x.EntityId).Distinct()],
-            [.. all.Where(x => !x.IsStory).Select(x => x.EntityId).Distinct()]);
-        foreach (ManualTreeNodeDisplayDto d in displays.Stories) _displays[(true, d.EntityId)] = new ManualTreeNodeDisplay(d.Title, d.ImageUrl);
-        foreach (ManualTreeNodeDisplayDto d in displays.Users) _displays[(false, d.EntityId)] = new ManualTreeNodeDisplay(d.Title, d.ImageUrl);
-
-        _prunedCount = restored.PruneMissing(
-            new HashSet<int>(displays.Stories.Select(d => d.EntityId)),
-            new HashSet<int>(displays.Users.Select(d => d.EntityId)));
-        _root = restored;
-        if (_prunedCount > 0) await DeviceStore.SaveAsync(TreeKey, _root.ToPersisted());
+        _root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
+        if (RootStory is { } s) _listingByStoryId[s.StoryId] = s;
     }
 
     /// <summary>The single Deep Dive gesture: select the node (panel) + auto-add its bounded
