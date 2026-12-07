@@ -7,7 +7,7 @@
 
 @* Editor draft-safety component (error-handling.md §"Editor draft safety"). Embed once inside
    a long-form edit page's form branch; it (1) offers to restore a device-local backup left by a
-   previous session/teardown, and (2) autosaves the in-progress draft every IntervalSeconds while
+   previous session/teardown, and (2) autosaves the in-progress draft every 10 seconds while
    the user edits. The hosting editor supplies Capture (pull current field values — same
    pull-don't-push contract as EditorView) and OnRestore (apply a draft back onto the form), and
    calls ClearAsync via @ref after a successful submit. A no-edit session never writes a draft
@@ -46,8 +46,6 @@
     /// <summary>Applies a restored draft's fields back onto the form (including Quill content).</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> OnRestore { get; set; }
 
-    [Parameter] public int IntervalSeconds { get; set; } = 10;
-
     private DraftEnvelope? _pendingRestore;
     private string? _baselineJson;   // the loaded (already-persisted) content — never worth saving
     private string? _lastSavedJson;
@@ -82,7 +80,7 @@
         }
 
         _cts = new CancellationTokenSource();
-        _timer = new PeriodicTimer(TimeSpan.FromSeconds(Math.Max(2, IntervalSeconds)));
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
         _ = RunAutosaveLoopAsync(_cts.Token);
     }
 
@@ -151,7 +149,7 @@
         {
             // sanctioned-silent: per-tick capture skip — Quill not initialized yet / transient
             // interop failure; the loop retries on the next tick and nothing captured was lost.
-            // Logging would fire every 2s while the condition persists (see logging.md §"No
+            // Logging would fire every tick while the condition persists (see logging.md §"No
             // Silent Catches").
             return null;
         }

@@ -14,7 +14,8 @@
    Composition rules (spec §5.27 "ResultsFilterPanel is the assembler, not the component"):
    - StoryFilterDto emitted on Apply, not on every keystroke.
    - TagFilter + UserStoryInteractionFilter are composed as children, not reimplemented.
-   - Show* params + AvailableSorts control which axes are visible; defaults suit Search/Discover.
+   - Show* params + AvailableSorts control which axes are visible (the ship axis always shows);
+     defaults suit Search/Discover.
    - Relevance sort is present in AvailableSorts only when the consumer sets ShowTextSearch=true and
      actively wants it; the panel hides it from the <select> when TextQuery is empty.
 
@@ -39,29 +40,23 @@
     @* ── Tag filters ───────────────────────────────────────────────────────────────────── *@
     @if (ShowTagFilter)
     {
-        <TagFilter TagTypes="@TagTypes"
-                   AllowExclude="@AllowTagExclude"
-                   AllowIncludeModeToggle="@ShowTagIncludeModeToggle"
+        <TagFilter AllowIncludeModeToggle="@ShowTagIncludeModeToggle"
                    IncludedTags="@_seedIncludedTags"
                    ExcludedTags="@_seedExcludedTags"
                    OnChanged="OnTagFilterChanged" />
     }
 
     @* ── Ship filters (WU-TagFanon) ────────────────────────────────────────────────────── *@
-    @if (ShowShipFilter)
-    {
-        <ShipFilter InitialIncluded="@_seedIncludedShips"
-                    InitialExcluded="@_seedExcludedShips"
-                    InitialIncludedNames="@InitialIncludedShipNames"
-                    InitialExcludedNames="@InitialExcludedShipNames"
-                    OnChanged="OnShipFilterChanged" />
-    }
+    <ShipFilter InitialIncluded="@_seedIncludedShips"
+                InitialExcluded="@_seedExcludedShips"
+                InitialIncludedNames="@InitialIncludedShipNames"
+                InitialExcludedNames="@InitialExcludedShipNames"
+                OnChanged="OnShipFilterChanged" />
 
     @* ── Interaction filters ───────────────────────────────────────────────────────────── *@
     @if (ShowInteractionFilters)
     {
-        <UserStoryInteractionFilter AvailableKinds="@InteractionKinds"
-                                    ExcludedKinds="@_seedExcludedInteractions"
+        <UserStoryInteractionFilter ExcludedKinds="@_seedExcludedInteractions"
                                     OnChanged="OnInteractionFilterChanged" />
     }
 
@@ -104,14 +99,6 @@
     [Parameter] public bool ShowInteractionFilters { get; set; } = true;
 
     /// <summary>
-    /// Show the ship filter axis (WU-TagFanon). Default follows <see cref="ShowTagFilter"/> — a
-    /// surface narrowing by tags almost certainly wants ships too. Ships are never part of a
-    /// SavedTagSelection and have no URL representation, but they DO seed — from
-    /// <see cref="InitialFilter"/> plus the display names below (owner ruling).
-    /// </summary>
-    [Parameter] public bool ShowShipFilter { get; set; } = true;
-
-    /// <summary>
     /// Sorts to offer in the sort dropdown. Supply only the sorts relevant to this surface;
     /// never include §5.3.3-excluded popularity sorts.
     /// Include <see cref="DefaultSortOrder.Relevance"/> only when <see cref="ShowTextSearch"/> is true.
@@ -123,27 +110,12 @@
 
     // ── Tag filter configuration ───────────────────────────────────────────────────────────────────
 
-    /// <summary>Tag types to surface in TagFilter. Defaults to TagFilter.DefaultFilterTypes (all six).</summary>
-    [Parameter] public IReadOnlyList<TagTypeEnum> TagTypes { get; set; } = TagFilter.DefaultFilterTypes;
-
-    /// <summary>Whether the tag filter shows exclude selectors. Default true.</summary>
-    [Parameter] public bool AllowTagExclude { get; set; } = true;
-
     /// <summary>
     /// When true, forwards <c>AllowIncludeModeToggle=true</c> to <c>TagFilter</c>, surfacing the
     /// AND/OR include-mode control above the include selectors. Default false — only <c>/discover</c>
     /// passes true; Bookshelves/Profile leave this hidden and always use AND semantics.
     /// </summary>
     [Parameter] public bool ShowTagIncludeModeToggle { get; set; } = false;
-
-    // ── Interaction filter configuration ───────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Interaction kinds to surface as exclusion checkboxes.
-    /// Defaults to UserStoryInteractionFilter.DefaultKinds (all six).
-    /// </summary>
-    [Parameter] public IReadOnlyList<UserStoryInteractionTypeEnum> InteractionKinds { get; set; } =
-        UserStoryInteractionFilter.DefaultKinds;
 
     // ── Seed / initial state ───────────────────────────────────────────────────────────────────────
 
