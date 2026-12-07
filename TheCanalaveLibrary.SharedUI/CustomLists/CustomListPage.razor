@@ -178,9 +178,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthState;
-        string? idClaim = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (int.TryParse(idClaim, out int id)) _currentUserId = id;
+        _currentUserId = (await AuthState).User.GetUserId();
 
         await LoadListAsync(restore: true);
         _loadedListId = ListId;

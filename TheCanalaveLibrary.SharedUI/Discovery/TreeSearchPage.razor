@@ -4,7 +4,6 @@
 @page "/discover/story/{StoryId:int}"
 @attribute [AllowAnonymous]
 @using Microsoft.AspNetCore.Authorization
-@using System.Security.Claims
 @inject IStoryReadService StoryReadService
 @inject IUserProfileReadService UserProfileReadService
 @inject IUserStoryInteractionReadService InteractionReadService
@@ -195,11 +194,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         if (AuthState is not null)
-        {
-            var state = await AuthState;
-            string? idClaim = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (int.TryParse(idClaim, out int userId)) _currentUserId = userId;
-        }
+            _currentUserId = (await AuthState).User.GetUserId();
 
         _loadedRoute = (UserId, StoryId);
         await LoadForRouteAsync();

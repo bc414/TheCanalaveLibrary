@@ -140,7 +140,7 @@
     protected override async Task OnInitializedAsync()
     {
         // Resolve the current user's numeric id so we can load their stories for the picker.
-        int? currentUserId = await ResolveCurrentUserIdAsync();
+        int? currentUserId = AuthState is null ? null : (await AuthState).User.GetUserId();
         ResolvedUserId = currentUserId;
 
         if (currentUserId is null)
@@ -378,13 +378,5 @@
         _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
         await _form.SetContentAsync(fields.GetValueOrDefault("Content") ?? string.Empty);
         StateHasChanged();
-    }
-
-    private async Task<int?> ResolveCurrentUserIdAsync()
-    {
-        if (AuthState is null) return null;
-        AuthenticationState state = await AuthState;
-        string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(idStr, out int id) ? id : null;
     }
 }

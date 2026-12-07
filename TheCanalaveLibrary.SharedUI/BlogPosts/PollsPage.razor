@@ -123,8 +123,7 @@
         if (AuthState is not null)
         {
             AuthenticationState state = await AuthState;
-            string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            _currentUserId = int.TryParse(idStr, out int parsedId) ? parsedId : null;
+            _currentUserId = state.User.GetUserId();
             _isManager = state.User.IsInRole("Moderator") || state.User.IsInRole("Admin");
         }
 

@@ -57,13 +57,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        int? currentUserId = null;
-        if (AuthState is not null)
-        {
-            AuthenticationState state = await AuthState;
-            string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            currentUserId = int.TryParse(idStr, out int id) ? id : null;
-        }
+        int? currentUserId = AuthState is null ? null : (await AuthState).User.GetUserId();
 
         // ??= — restore-or-fetch; skips the query when the prerender payload was restored.
         if (currentUserId is not null)

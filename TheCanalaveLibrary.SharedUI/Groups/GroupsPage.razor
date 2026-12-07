@@ -72,11 +72,7 @@
     protected override async Task OnInitializedAsync()
     {
         if (AuthState is not null)
-        {
-            AuthenticationState state = await AuthState;
-            string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            _currentUserId = int.TryParse(idStr, out int id) ? id : null;
-        }
+            _currentUserId = (await AuthState).User.GetUserId();
 
         if (Groups is null)
         {

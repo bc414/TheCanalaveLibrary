@@ -303,13 +303,7 @@ else
             }
 
             // Author gate — UX only; the write service is the real authority.
-            int? currentUserId = null;
-            if (AuthStateTask is not null)
-            {
-                AuthenticationState auth = await AuthStateTask;
-                string? idStr = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (int.TryParse(idStr, out int parsedId)) currentUserId = parsedId;
-            }
+            int? currentUserId = AuthStateTask is null ? null : (await AuthStateTask).User.GetUserId();
             if (EditSource.AuthorId.HasValue && currentUserId.HasValue && EditSource.AuthorId != currentUserId)
             {
                 _forbidden = true;

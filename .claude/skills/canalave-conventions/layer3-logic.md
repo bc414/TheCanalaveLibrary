@@ -317,7 +317,7 @@ protected override async Task OnInitializedAsync()
 {
     // ── One-time / identity work ─────────────────────────────────────────────
     // Auth resolution, user-id extraction, things that must NOT repeat.
-    _currentUserId = await ResolveCurrentUserIdAsync(AuthState);
+    _currentUserId = (await AuthState).User.GetUserId();
 
     // ── First param-dependent load ───────────────────────────────────────────
     await LoadDataAsync();           // same method OnParametersSetAsync uses

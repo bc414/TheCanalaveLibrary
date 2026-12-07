@@ -89,12 +89,7 @@
     protected override async Task OnInitializedAsync()
     {
         if (AuthStateTask is not null)
-        {
-            AuthenticationState auth = await AuthStateTask;
-            string? idStr = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (int.TryParse(idStr, out int parsedId))
-                _currentUserId = parsedId;
-        }
+            _currentUserId = (await AuthStateTask).User.GetUserId();
 
         Spotlights ??= await SpotlightReadService.GetActiveSpotlightsAsync();
 

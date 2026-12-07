@@ -120,11 +120,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         if (AuthState is not null)
-        {
-            AuthenticationState state = await AuthState;
-            string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            _currentUserId = int.TryParse(idStr, out int id) ? id : null;
-        }
+            _currentUserId = (await AuthState).User.GetUserId();
 
         // ??= guard: skip the fetch when [PersistentState] restored the prerender payload
         // (the "no flicker" invariant — layer3-logic.md §"State Persistence").

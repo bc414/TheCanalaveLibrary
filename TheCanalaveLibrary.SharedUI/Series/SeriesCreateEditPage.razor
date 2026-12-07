@@ -220,11 +220,7 @@
     {
         // One-time: resolve the viewer's identity (auth doesn't change mid-session).
         if (AuthState is not null)
-        {
-            AuthenticationState state = await AuthState;
-            string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            _currentUserId = int.TryParse(idStr, out int id) ? id : null;
-        }
+            _currentUserId = (await AuthState).User.GetUserId();
 
         await LoadForRouteAsync(initialLoad: true);
         _initialized = true;

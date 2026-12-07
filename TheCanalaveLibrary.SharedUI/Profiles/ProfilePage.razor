@@ -1,7 +1,6 @@
 @page "/user/{UserId:int}/{*Tab}"
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.AspNetCore.Authorization
-@using System.Security.Claims
 @attribute [AllowAnonymous]
 @inject IUserProfileReadService ProfileReadService
 @inject IFollowingReadService FollowingReadService
@@ -479,9 +478,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         // One-time: resolve the current viewer's identity (auth doesn't change mid-session).
-        var authState = await AuthState;
-        string? idClaim = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (int.TryParse(idClaim, out int id)) _currentUserId = id;
+        _currentUserId = (await AuthState).User.GetUserId();
         _isOwner = _currentUserId.HasValue && _currentUserId.Value == UserId;
 
         if (_currentUserId is int)

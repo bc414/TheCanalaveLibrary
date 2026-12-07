@@ -221,11 +221,7 @@ else if (_selectionUnavailable)
     {
         // Resolve current user id (nullable — anonymous viewers are fully supported).
         if (AuthState is not null)
-        {
-            var state = await AuthState;
-            string? idClaim = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (int.TryParse(idClaim, out int userId)) _currentUserId = userId;
-        }
+            _currentUserId = (await AuthState).User.GetUserId();
 
         // Seed filter with §8.7 defaults for the SearchPage surface (??= restore-or-fetch idiom).
         DefaultExcludedInteractions ??=

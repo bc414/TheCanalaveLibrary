@@ -317,11 +317,7 @@ else
     {
         // One-time: resolve the viewer's identity (auth doesn't change mid-session).
         if (AuthState is not null)
-        {
-            AuthenticationState state = await AuthState;
-            string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            _currentUserId = int.TryParse(idStr, out int parsed) ? parsed : null;
-        }
+            _currentUserId = (await AuthState).User.GetUserId();
 
         // ??= guard: skip the DB call when [PersistentState] has already restored these from the
         // prerender payload (the "no flicker" invariant — layer3-logic.md §"State Persistence").

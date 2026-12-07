@@ -605,9 +605,7 @@ else
     private async Task<string> AfterDeleteTargetAsync()
     {
         if (AuthState is null) return "/";
-        AuthenticationState state = await AuthState;
-        string? idStr = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(idStr, out int id)
+        return (await AuthState).User.GetUserId() is int id
             ? $"/user/{id}/{ProfileTabSlug.For(ProfileTab.Authored)}"
             : "/";
     }

@@ -195,9 +195,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         // One-time: resolve the authenticated user id (auth doesn't change mid-session).
-        var authState = await AuthState;
-        string? idClaim = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (int.TryParse(idClaim, out int userId)) _currentUserId = userId;
+        _currentUserId = (await AuthState).User.GetUserId();
 
         if (_currentUserId is int)
         {

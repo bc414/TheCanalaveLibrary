@@ -259,12 +259,7 @@ else
     {
         // One-time: resolve the authenticated user id (auth doesn't change mid-session).
         if (AuthStateTask is not null)
-        {
-            AuthenticationState auth = await AuthStateTask;
-            string? idStr = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (int.TryParse(idStr, out int parsedId))
-                _currentUserId = parsedId;
-        }
+            _currentUserId = (await AuthStateTask).User.GetUserId();
 
         await LoadChapterAsync(initialLoad: true);
         _initialized = true;
