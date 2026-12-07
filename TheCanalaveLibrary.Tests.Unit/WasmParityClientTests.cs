@@ -4,6 +4,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
+using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
@@ -134,9 +135,6 @@ public class WasmParityClientTests
         AvailableStrategies: [SplitStrategy.TopHeading, SplitStrategy.SubHeading],
         Drafts: [],
         Warnings: []);
-
-    private static HttpClient NewClient(HttpMessageHandler handler) =>
-        new(handler) { BaseAddress = new Uri("https://localhost/") };
 
     private sealed class CannedHandler(HttpStatusCode status, string body, string mediaType = "application/problem+json")
         : HttpMessageHandler

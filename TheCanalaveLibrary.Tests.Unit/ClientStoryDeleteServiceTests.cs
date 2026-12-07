@@ -3,6 +3,7 @@ using System.Text;
 using FluentAssertions;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
+using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
@@ -44,9 +45,6 @@ public class ClientStoryDeleteServiceTests
     }
 
     // ── Plumbing ──────────────────────────────────────────────────────────────
-
-    private static HttpClient NewClient(CannedHandler handler) =>
-        new(handler) { BaseAddress = new Uri("http://localhost/") };
 
     private sealed class CannedHandler(HttpStatusCode status) : HttpMessageHandler
     {

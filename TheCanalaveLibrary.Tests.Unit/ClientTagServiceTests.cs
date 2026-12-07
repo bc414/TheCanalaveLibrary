@@ -1,9 +1,9 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using FluentAssertions;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
+using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
@@ -162,28 +162,9 @@ public class ClientTagServiceTests
 
     // ── Plumbing ──────────────────────────────────────────────────────────────
 
-    private static HttpClient NewClient(CannedHandler handler) =>
-        new(handler) { BaseAddress = new Uri("http://localhost/") };
-
     private static CreateTagDto NewCreateDto(string name) =>
         new() { TagName = name, TagTypeId = TagTypeEnum.Genre };
 
     private static UpdateTagDto NewUpdateDto(int tagId) =>
         new() { TagId = tagId, TagName = "Renamed", TagTypeId = TagTypeEnum.Genre };
-
-    /// <summary>Returns one canned response and records the last request for URL/verb assertions.</summary>
-    private sealed class CannedHandler(HttpStatusCode status, string jsonBody) : HttpMessageHandler
-    {
-        public HttpRequestMessage? LastRequest { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            LastRequest = request;
-            return Task.FromResult(new HttpResponseMessage(status)
-            {
-                Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
-            });
-        }
-    }
 }

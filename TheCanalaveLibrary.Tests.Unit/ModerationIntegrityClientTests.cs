@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 using FluentAssertions;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
+using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
@@ -183,28 +183,5 @@ public class ModerationIntegrityClientTests
         (await act.Should().ThrowAsync<ModerationValidationException>())
             .Which.Errors.Should().Equal(
                 "This group still has an admin. A moderator can only assign an admin to a group that has none.");
-    }
-
-    // ── Plumbing ──────────────────────────────────────────────────────────────
-
-    private static HttpClient NewClient(CannedHandler handler) =>
-        new(handler) { BaseAddress = new Uri("http://localhost/") };
-
-    /// <summary>Returns one canned response and records the last request for URL/verb assertions.</summary>
-    private sealed class CannedHandler(HttpStatusCode status, string jsonBody) : HttpMessageHandler
-    {
-        public HttpRequestMessage? LastRequest { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            // Buffer the body before the caller disposes the request content.
-            if (request.Content is not null) await request.Content.LoadIntoBufferAsync(cancellationToken);
-            LastRequest = request;
-            return new HttpResponseMessage(status)
-            {
-                Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
-            };
-        }
     }
 }

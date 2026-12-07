@@ -407,7 +407,8 @@ Two directives, **both required**:
   status mapping, ProblemDetails bodies, payload round trips. The fake `IActiveUserContext`
   flips mod/non-mod per test exactly as in service tests. See `TagEndpointsTests`.
 - **Unit tier:** `Client{Feature}ServiceTests` construct the client impls over a canned
-  `HttpMessageHandler` (no host) and pin URL/verb shapes and the status→exception translation.
+  `HttpMessageHandler` (no host; `HttpTestSupport.cs`'s `NewClient`, and its `CannedHandler`
+  where a canned JSON response fits) and pin URL/verb shapes and the status→exception translation.
   `Tests.Unit` references the Client project for this (see testing.md "The test tiers").
 - **Browser band:** WASM boot, `[PersistentState]` hydration, serialized auth, and
   cross-navigation are real-circuit behavior the automated tiers can't see; verify per

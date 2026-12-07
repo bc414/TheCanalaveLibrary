@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
+using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
@@ -194,9 +195,6 @@ public class WriteThrottleWireContractTests
         httpContext.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
         return Encoding.UTF8.GetString(body.ToArray());
     }
-
-    private static HttpClient NewClient(HttpMessageHandler handler) =>
-        new(handler) { BaseAddress = new Uri("https://localhost/") };
 
     private sealed class CannedHandler(HttpStatusCode status, string body, string mediaType = "application/problem+json")
         : HttpMessageHandler

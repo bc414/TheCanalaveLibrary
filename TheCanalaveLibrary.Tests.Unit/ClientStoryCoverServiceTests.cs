@@ -4,6 +4,7 @@ using System.Text.Json;
 using FluentAssertions;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
+using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 
 namespace TheCanalaveLibrary.Tests.Unit;
 
@@ -101,9 +102,6 @@ public class ClientStoryCoverServiceTests
     }
 
     // ── Plumbing ──────────────────────────────────────────────────────────────
-
-    private static HttpClient NewClient(CannedHandler handler) =>
-        new(handler) { BaseAddress = new Uri("http://localhost/") };
 
     /// <summary>Returns one canned response and records the last request, its media type and its body
     /// (read inside <c>SendAsync</c>: the caller disposes the content when the call returns).</summary>
