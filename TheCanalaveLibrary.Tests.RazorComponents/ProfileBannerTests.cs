@@ -25,7 +25,7 @@ public class ProfileBannerTests : BunitContext
         Services.AddScoped<IFollowingWriteService>(_ => new FakeFollowingWriteService());
     }
 
-    private static ProfileHeaderDto Header(UserRelationshipStateDto? relationship) => new(
+    private static ProfileHeaderDto Header() => new(
         UserId: 7,
         Username: "ReaderGamma",
         AvatarUrl: null,
@@ -33,7 +33,6 @@ public class ProfileBannerTests : BunitContext
         Badges: [],
         OutgoingVouches: [],
         Stats: null,
-        RelationshipState: relationship,
         ProfileVisibility: ProfileVisibility.Public,
         AllowProfileComments: SocialInteractionPermission.Public,
         ShowUserStats: false,
@@ -42,7 +41,7 @@ public class ProfileBannerTests : BunitContext
 
     private IRenderedComponent<ProfileBanner> RenderBanner(UserRelationshipStateDto relationship) =>
         Render<ProfileBanner>(p => p
-            .Add(c => c.Header, Header(relationship))
+            .Add(c => c.Header, Header())
             .Add(c => c.IsOwner, false)
             .Add(c => c.RelationshipState, relationship));
 

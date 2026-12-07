@@ -66,7 +66,6 @@ public class ProfilePageTests : BunitContext
             Badges: [],
             OutgoingVouches: [],
             Stats: null,
-            RelationshipState: null,
             ProfileVisibility: ProfileVisibility.Public,
             AllowProfileComments: SocialInteractionPermission.Nobody,
             ShowUserStats: false,

@@ -26,8 +26,8 @@
 
    Load model (mirrors BookshelvesPage dispatcher pattern):
    1. Resolve the current user from AuthState; compute includePrivate = (viewerId == UserId).
-   2. Load GetProfileHeaderAsync once (banner is tab-independent); overlay RelationshipState
-      via IFollowingReadService when authenticated and not the owner.
+   2. Load GetProfileHeaderAsync once (banner is tab-independent); load the relationship state
+      via IFollowingReadService when authenticated and not the owner, kept beside the header.
    3. Load the tab payload on init, then reload only the payload on tab switch.
    4. Render the ProfileDesktop composite (mobile variant deleted 2026-07-18,
       WU-ResponsiveMerge — single responsive tree).

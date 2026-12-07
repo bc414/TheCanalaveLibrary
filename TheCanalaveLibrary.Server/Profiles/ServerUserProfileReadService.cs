@@ -8,10 +8,9 @@ namespace TheCanalaveLibrary.Server;
 /// All queries go through <see cref="ReadOnlyApplicationDbContext"/> (NoTracking).
 ///
 /// <see cref="GetProfileHeaderAsync"/>: loads the banner DTO from User, UserStat, UserBadge+Badge,
-/// and outgoing Vouches. <c>RelationshipState</c> is always <c>null</c> on return — the page
-/// dispatcher (<c>ProfilePage.razor</c>) overlays it via
-/// <c>IFollowingReadService.GetRelationshipStateAsync</c> when the viewer is authenticated and
-/// is not the profile owner, then re-constructs via <c>header with { RelationshipState = ... }</c>.
+/// and outgoing Vouches. The viewer's Follow/Vouch state is not part of it: the page dispatcher
+/// (<c>ProfilePage.razor</c>) loads it via <c>IFollowingReadService.GetRelationshipStateAsync</c>
+/// and passes it to the banner as its own parameter.
 ///
 /// <see cref="GetProfileTextAsync"/>: reads the cold <c>UserProfile.Text</c> partition (bio HTML).
 /// The dispatcher calls this separately so it can load it lazily on Profile-tab activation.
@@ -114,7 +113,6 @@ public class ServerUserProfileReadService(
             row.Badges,
             vouches,
             stats,
-            RelationshipState: null,   // dispatcher overlays via IFollowingReadService
             row.Privacy.ProfileVisibility,
             row.Privacy.AllowProfileComments,
             row.Privacy.ShowUserStats,

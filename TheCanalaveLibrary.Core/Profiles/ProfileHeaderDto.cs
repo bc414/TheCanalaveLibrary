@@ -9,10 +9,9 @@ namespace TheCanalaveLibrary.Core;
 /// <c>PrivacySettings.ShowUserStats</c> is <c>false</c> AND the viewer is not the owner.
 /// The banner hides the <c>UserStatsBlock</c> in that case.
 ///
-/// <see cref="RelationshipState"/> is <c>null</c> for the owner viewing their own profile
-/// (no Follow/Vouch controls rendered) and for anonymous visitors. The dispatcher sets it by
-/// calling <see cref="IFollowingReadService.GetRelationshipStateAsync"/> when authenticated
-/// and not the owner.
+/// The viewer's Follow/Vouch state is not part of this DTO: the dispatcher loads it separately
+/// via <see cref="IFollowingReadService.GetRelationshipStateAsync"/> and passes it to the banner
+/// as its own parameter.
 ///
 /// <see cref="LastSeenUtc"/> (WU-SiteDailyStat) is <c>null</c> when the owner's
 /// <c>PrivacySettings.ShowActivityStatus</c> is <c>false</c> AND the viewer is not the owner (same
@@ -33,7 +32,6 @@ public record ProfileHeaderDto(
     IReadOnlyList<UserCardBadgeDto> Badges,
     IReadOnlyList<VouchDisplayDto> OutgoingVouches,
     UserStatsDto? Stats,
-    UserRelationshipStateDto? RelationshipState,
     ProfileVisibility ProfileVisibility,
     SocialInteractionPermission AllowProfileComments,
     bool ShowUserStats,

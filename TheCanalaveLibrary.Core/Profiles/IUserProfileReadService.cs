@@ -23,8 +23,7 @@ public interface IUserProfileReadService
     ///   <item>Profile visibility: <c>Private</c> profile → returns <c>null</c> for non-owners;
     ///     <c>UsersOnly</c> → returns <c>null</c> for anonymous non-owners.</item>
     /// </list>
-    /// The <see cref="ProfileHeaderDto.RelationshipState"/> field is populated only when the
-    /// caller is authenticated and not the profile owner — the dispatcher supplies it by calling
+    /// The viewer's Follow/Vouch state is not returned here: the dispatcher loads it with
     /// <see cref="IFollowingReadService.GetRelationshipStateAsync"/> separately.
     /// </summary>
     Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate);
