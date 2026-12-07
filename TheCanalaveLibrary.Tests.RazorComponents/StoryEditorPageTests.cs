@@ -210,7 +210,7 @@ public class StoryEditorPageTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         cut.Markup.Should().Contain("session has expired");
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(1);
+        cut.SignInLinks().Should().Be(1);
     }
 
     // ── Cover: an immediate commit, never part of the save (owner ruling, WU-BlobCleanup) ──────

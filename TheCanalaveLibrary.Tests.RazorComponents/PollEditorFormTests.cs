@@ -20,9 +20,6 @@ public class PollEditorFormTests : BunitContext
         Options = [new PollOptionEditDto(null, "Yes"), new PollOptionEditDto(null, "No")],
     };
 
-    private static int SignInLinks(IRenderedComponent<PollEditorForm> cut) =>
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in");
-
     [Theory]
     [InlineData(true, 1)]
     [InlineData(false, 0)]
@@ -34,7 +31,7 @@ public class PollEditorFormTests : BunitContext
             .Add(c => c.ErrorsIsSessionExpired, sessionExpired));
 
         cut.Find("[role='alert']").TextContent.Should().Contain("The poll could not be saved.");
-        SignInLinks(cut).Should().Be(signInLinks);
+        cut.SignInLinks().Should().Be(signInLinks);
     }
 
     [Fact]
@@ -45,7 +42,7 @@ public class PollEditorFormTests : BunitContext
             .Add(c => c.ErrorsIsSessionExpired, true));
 
         cut.FindAll("[role='alert']").Should().BeEmpty("ErrorAlert self-hides with no message");
-        SignInLinks(cut).Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
     }
 
     // datetime-local yields Kind=Unspecified, which Npgsql refuses for timestamptz: both hosts

@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
@@ -56,11 +55,6 @@ public class MessagesPageTests : BunitContext
         TotalMessageCount: 0,
         IsArchived: isArchived);
 
-    // Button text isn't a CSS selector — locate by exact TextContent rather than a brittle
-    // :contains() compound selector (testing.md; same idiom as GroupFolderManagementPageTests).
-    private static IElement FindButton(IRenderedComponent<MessagesPage> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == text);
-
     // ── Tab split ─────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -97,7 +91,7 @@ public class MessagesPageTests : BunitContext
             NewConversation(3, "Brock", isArchived: true));
 
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>();
-        FindButton(cut, "Archived").Click();
+        cut.FindButton("Archived").Click();
 
         _fakeService.GetConversationsCalls.Should().Contain(ConversationScope.Archived,
             "opening the Archived tab is what triggers the archived-scope read");
@@ -113,7 +107,7 @@ public class MessagesPageTests : BunitContext
             NewConversation(3, "Brock", isArchived: true, unreadCount: 2));
 
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>();
-        FindButton(cut, "Archived").Click();
+        cut.FindButton("Archived").Click();
 
         cut.Markup.Should().Contain("unread messages",
             "archiving mutes the global badge, not the per-conversation count — a reply to an "
@@ -126,7 +120,7 @@ public class MessagesPageTests : BunitContext
         _fakeService.SetConversations(NewConversation(1, "Ash"));
 
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>();
-        FindButton(cut, "Archived").Click();
+        cut.FindButton("Archived").Click();
 
         cut.Markup.Should().Contain("No archived conversations.");
     }
@@ -145,7 +139,7 @@ public class MessagesPageTests : BunitContext
         _fakeService.SetThread(NewThread(3, isArchived: true));
 
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>();
-        FindButton(cut, "Archived").Click();
+        cut.FindButton("Archived").Click();
         cut.Markup.Should().Contain("unread messages", "precondition: badge visible before opening");
 
         // Simulate clicking the conversation — same-page navigation delivers a new ConversationId
@@ -168,7 +162,7 @@ public class MessagesPageTests : BunitContext
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p
             .Add(c => c.ConversationId, 1));
 
-        FindButton(cut, "Archive").Click();
+        cut.FindButton("Archive").Click();
 
         _fakeService.SetArchivedCalls.Should().ContainSingle()
             .Which.Should().Be((1, true));
@@ -208,7 +202,7 @@ public class MessagesPageTests : BunitContext
 
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p
             .Add(c => c.ConversationId, 1));
-        FindButton(cut, "Archive").Click();
+        cut.FindButton("Archive").Click();
 
         // The router's parameter set for /messages, which is what the handler's NavigateTo leads to.
         cut.Render(p => p.Add(c => c.ConversationId, (int?)null));
@@ -227,7 +221,7 @@ public class MessagesPageTests : BunitContext
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p
             .Add(c => c.ConversationId, 1));
 
-        FindButton(cut, "Unarchive").Click();
+        cut.FindButton("Unarchive").Click();
 
         _fakeService.SetArchivedCalls.Should().ContainSingle()
             .Which.Should().Be((1, false));
@@ -263,7 +257,7 @@ public class MessagesPageTests : BunitContext
             .Add(c => c.ConversationId, 1));
         int before = ComposerClears();
 
-        FindButton(cut, "Send Reply").Click();
+        cut.FindButton("Send Reply").Click();
 
         _fakeService.SendMessageCalls.Should().ContainSingle()
             .Which.Should().Be((1, "<p>See you there.</p>"));
@@ -283,7 +277,7 @@ public class MessagesPageTests : BunitContext
             .Add(c => c.ConversationId, 1));
         int before = ComposerClears();
 
-        FindButton(cut, "Send Reply").Click();
+        cut.FindButton("Send Reply").Click();
 
         cut.Markup.Should().Contain("Message is too long.");
         ComposerClears().Should().Be(before,

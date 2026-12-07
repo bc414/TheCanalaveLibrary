@@ -31,11 +31,7 @@ public class ReportDialogTests : BunitContext
     }
 
     private static Task SubmitAsync(IRenderedComponent<ReportDialog> cut) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Submit Report")
-            .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-
-    private static int SignInLinks(IRenderedComponent<ReportDialog> cut) =>
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in");
+        cut.FindButton("Submit Report").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
     [Fact]
     public async Task ExpiredSession_OffersSignIn_AndALaterRefusalDropsIt()
@@ -44,14 +40,14 @@ public class ReportDialogTests : BunitContext
         IRenderedComponent<ReportDialog> cut = await OpenAndSubmitAsync();
 
         cut.Find("[role='alert']").TextContent.Should().Contain("session has expired");
-        SignInLinks(cut).Should().Be(1);
+        cut.SignInLinks().Should().Be(1);
 
         _reports.SubmitException = new ModerationValidationException(
             ["You've already reported this — a moderator will review your open report."]);
         await SubmitAsync(cut);
 
         cut.Find("[role='alert']").TextContent.Should().Contain("already reported");
-        SignInLinks(cut).Should().Be(0, "the flag travels with the message, so a validation refusal offers no Sign in");
+        cut.SignInLinks().Should().Be(0, "the flag travels with the message, so a validation refusal offers no Sign in");
     }
 
     [Fact]
@@ -63,7 +59,7 @@ public class ReportDialogTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.OpenAsync(ReportedEntityType.Comment, 9));
 
         cut.FindAll("[role='alert']").Should().BeEmpty();
-        SignInLinks(cut).Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
     }
     [Fact]
     public async Task AReasonsLoadRefusal_ShowsInTheDialog_AndTheNextOpenRetries()
@@ -76,7 +72,7 @@ public class ReportDialogTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.OpenAsync(ReportedEntityType.Story, 5));
 
         cut.Find("[role='alert']").TextContent.Should().Contain("session has expired");
-        SignInLinks(cut).Should().Be(1);
+        cut.SignInLinks().Should().Be(1);
         cut.FindAll("#report-reason").Should().BeEmpty("there are no reasons to choose from");
         cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().Contain("Close")
             .And.NotContain("Submit Report");

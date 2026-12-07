@@ -121,6 +121,6 @@ public class BlogPostPropertiesFormTests : BunitContext
             .Add(f => f.ViewModel, vm));
 
         cut.FindAll("[role='alert']").Should().ContainSingle("the refusal renders through one ErrorAlert");
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(signInLinks);
+        cut.SignInLinks().Should().Be(signInLinks);
     }
 }

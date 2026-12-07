@@ -420,9 +420,6 @@ public class StoryPropertiesFormTests : BunitContext
 
     // ── ErrorAlert adoption (the WU-ErrorHandling2 follow-up, WU-TrackerFixes) ────────────
 
-    private static int SignInLinks(IRenderedComponent<StoryPropertiesForm> cut) =>
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in");
-
     [Fact]
     public void ServerError_FromAnExpiredSession_OffersSignIn_AndALaterRefusalReplacesIt()
     {
@@ -431,14 +428,14 @@ public class StoryPropertiesFormTests : BunitContext
 
         IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(p => p.Add(f => f.ViewModel, vm));
         cut.Markup.Should().Contain("session has expired");
-        SignInLinks(cut).Should().Be(1, "an expired session offers the inline Sign in link");
+        cut.SignInLinks().Should().Be(1, "an expired session offers the inline Sign in link");
 
         // The next handler's refusal replaces the list and the flag together — never a stale Sign in.
         vm.ShowServerError(new StoryValidationException(["Your story must have at least one Setting tag selected."]));
         cut.Render(p => p.Add(f => f.ViewModel, vm));
         cut.Markup.Should().NotContain("session has expired", "a failure replaces the previous one's messages");
         cut.Markup.Should().Contain("at least one Setting tag");
-        SignInLinks(cut).Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
 
         vm.ClearServerErrors();
         cut.Render(p => p.Add(f => f.ViewModel, vm));

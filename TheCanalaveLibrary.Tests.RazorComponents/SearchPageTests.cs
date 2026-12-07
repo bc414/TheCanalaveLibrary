@@ -154,10 +154,7 @@ public class SearchPageTests : BunitContext
 
         _storyReadService.RandomBatch = [MakeStory(2)];
 
-        // Find "Give me more" by text content, not position.
-        cut.FindAll("button")
-            .First(b => b.TextContent.Trim() == "Give me more")
-            .Click();
+        cut.FindButton("Give me more").Click();
 
         cut.FindComponents<StoryCard>().Should().HaveCount(2,
             "clicking 'Give me more' appends the next batch to the accumulated deck");

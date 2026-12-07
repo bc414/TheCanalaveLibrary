@@ -51,7 +51,7 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         };
 
         IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
+        await cut.FindButton("Approve").ClickAsync(new());
 
         cut.Markup.Should().Contain("This submission was already handled.");
         cut.Markup.Should().Contain("No pending submissions.", "the queue reloads, so the handled row is gone");
@@ -65,7 +65,7 @@ public class ModSubmissionsPageStoriesTests : BunitContext
             ["This story's author is banned or suspended, so it can't be approved — reject it instead."]);
 
         IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
+        await cut.FindButton("Approve").ClickAsync(new());
 
         cut.Markup.Should().Contain("reject it instead");
         cut.Markup.Should().Contain("Pending 1", "the row is still pending — the moderator can reject it");
@@ -82,9 +82,9 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         };
 
         IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Reject").ClickAsync(new());
+        await cut.FindButton("Reject").ClickAsync(new());
         cut.Find("textarea").Change("Spam.");
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
 
         cut.Markup.Should().Contain("This submission was already handled.");
         cut.Markup.Should().Contain("No pending submissions.");
@@ -100,7 +100,7 @@ public class ModSubmissionsPageStoriesTests : BunitContext
 
         // Before the fix this reload ran unguarded inside the catch: the exception escaped the event
         // handler (this await would throw) and the queue was stranded on "Loading…".
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
+        await cut.FindButton("Approve").ClickAsync(new());
 
         cut.Markup.Should().Contain("This submission was already handled.");
         cut.Markup.Should().NotContain("Loading", "a failed reload must reset the loading state");
@@ -115,9 +115,9 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         _moderation.RejectBehavior = () => throw new ModerationValidationException(["This submission was already handled."]);
         _moderation.LoadBehavior = () => throw new HttpRequestException("Network down.");
 
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Reject").ClickAsync(new());
+        await cut.FindButton("Reject").ClickAsync(new());
         cut.Find("textarea").Change("Spam.");
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
 
         cut.Markup.Should().Contain("This submission was already handled.");
         cut.Markup.Should().NotContain("Loading");
@@ -132,16 +132,16 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         _moderation.RejectBehavior = () => throw new SessionExpiredException();
 
         IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Reject").ClickAsync(new());
+        await cut.FindButton("Reject").ClickAsync(new());
         cut.Find("textarea").Change("Spam.");
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(1);
+        await cut.FindButton("Confirm reject").ClickAsync(new());
+        cut.SignInLinks().Should().Be(1);
 
         cut.Find("textarea").Change("");
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
 
         cut.Markup.Should().Contain("A rejection reason is required.");
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
     }
 
     // ── Fakes ─────────────────────────────────────────────────────────────────────

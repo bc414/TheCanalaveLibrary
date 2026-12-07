@@ -34,7 +34,7 @@ public class AccountActionPanelTests : BunitContext
 
         cut.Find("input[type=datetime-local]").Change("2026-08-20T00:00:00");
         cut.Find("textarea").Change("Regression test for the Kind=Unspecified bug.");
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         submitted.Should().NotBeNull();
         submitted!.SuspendedUntilUtc.Should().NotBeNull();
@@ -59,7 +59,7 @@ public class AccountActionPanelTests : BunitContext
             "only Suspend is time-bounded; Warn and Ban have no end date");
 
         cut.Find("textarea").Change("Please keep it civil.");
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         submitted.Should().NotBeNull();
         submitted!.SuspendedUntilUtc.Should().BeNull();
@@ -76,7 +76,7 @@ public class AccountActionPanelTests : BunitContext
             .Add(c => c.Action, ModeratorActionType.BanUser)
             .Add(c => c.OnConfirm, _ => submitted = true));
 
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         submitted.Should().BeFalse("an account action always carries a reason — it becomes the audit record's ActionTaken");
         cut.Markup.Should().Contain("A reason is required.");
@@ -93,7 +93,7 @@ public class AccountActionPanelTests : BunitContext
             .Add(c => c.OnConfirm, _ => submitted = true));
 
         cut.Find("textarea").Change("Reason given, date omitted.");
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         submitted.Should().BeFalse("a suspension with no end date would be an unbounded ban by accident");
         cut.Markup.Should().Contain("Suspension end date is required.");
@@ -114,21 +114,15 @@ public class AccountActionPanelTests : BunitContext
         cut.Find("h2").TextContent.Should().Contain("Reinstate on SomeUser",
             "the verb must name the action, not fall through to the enum name");
         cut.FindAll("input[type=datetime-local]").Should().BeEmpty("only Suspend is time-bounded");
-        FindButton(cut, "Confirm").ClassList.Should().NotContain("bg-danger");
+        cut.FindButton("Confirm").ClassList.Should().NotContain("bg-danger");
 
         cut.Find("textarea").Change("Appeal upheld.");
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         submitted.Should().NotBeNull();
         submitted!.Reason.Should().Be("Appeal upheld.");
         submitted.SuspendedUntilUtc.Should().BeNull();
     }
-
-    // AngleSharp compound-selector fragility (testing.md) — button text isn't a CSS selector;
-    // locate by exact TextContent rather than a brittle :contains(), same as
-    // GroupFolderManagementPageTests/ConfirmDialogTests.
-    private static AngleSharp.Dom.IElement FindButton(IRenderedComponent<AccountActionPanel> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == text);
 
     [Fact]
     public async Task ALocalValidationMessage_NeverShowsTheParentsSignIn()
@@ -141,13 +135,13 @@ public class AccountActionPanelTests : BunitContext
             .Add(c => c.ErrorMessage, "Your session has expired — sign in again to continue.")
             .Add(c => c.ErrorIsSessionExpired, true)
             .Add(c => c.OnConfirm, _ => { }));
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(1,
+        cut.SignInLinks().Should().Be(1,
             "the parent's own expired-session message offers Sign in");
 
         await cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confirm"))
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         cut.Markup.Should().Contain("A reason is required.");
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
     }
 }

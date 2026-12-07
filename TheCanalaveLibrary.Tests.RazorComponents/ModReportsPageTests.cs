@@ -47,7 +47,7 @@ public class ModReportsPageTests : BunitContext
     {
         IRenderedComponent<ModReportsPage> cut = RenderWithQueue(Claimed(1, ReportedEntityType.User, "SomeUser"));
 
-        FindButton(cut, "Act").Click();
+        cut.FindButton("Act").Click();
 
         ButtonTexts(cut).Should().NotContain("Hide content",
             "a User report cannot be resolved by removal — the service refuses it");
@@ -59,7 +59,7 @@ public class ModReportsPageTests : BunitContext
     {
         IRenderedComponent<ModReportsPage> cut = RenderWithQueue(Claimed(2, ReportedEntityType.Story, "A Story"));
 
-        FindButton(cut, "Act").Click();
+        cut.FindButton("Act").Click();
 
         ButtonTexts(cut).Should().Contain("Hide content");
     }
@@ -71,27 +71,20 @@ public class ModReportsPageTests : BunitContext
         // early-return "A removal reason is required." used to inherit the previous failure's Sign in.
         IRenderedComponent<ModReportsPage> cut = RenderWithQueue(
             new SessionExpiredException(), Claimed(3, ReportedEntityType.Story, "A Story"));
-        FindButton(cut, "Act").Click();
+        cut.FindButton("Act").Click();
 
         cut.Find("#action-notes").Change("Spam.");
-        await FindButton(cut, "Hide content").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-        SignInLinks(cut).Should().Be(1, "the removal failed on an expired session");
+        await cut.FindButton("Hide content").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.SignInLinks().Should().Be(1, "the removal failed on an expired session");
 
         cut.Find("#action-notes").Change("");
-        await FindButton(cut, "Hide content").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Hide content").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         cut.Markup.Should().Contain("A removal reason is required.");
-        SignInLinks(cut).Should().Be(0, "a validation message never carries the last failure's Sign in");
+        cut.SignInLinks().Should().Be(0, "a validation message never carries the last failure's Sign in");
     }
-
-    private static int SignInLinks(IRenderedComponent<ModReportsPage> cut) =>
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in");
 
     private static IEnumerable<string> ButtonTexts(IRenderedComponent<ModReportsPage> cut) =>
         cut.FindAll("button").Select(b => b.TextContent.Trim()).ToList();
-
-    // AngleSharp compound-selector fragility (testing.md) — button text isn't a CSS selector.
-    private static AngleSharp.Dom.IElement FindButton(IRenderedComponent<ModReportsPage> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == text);
 
     /// <summary>Serves a fixed queue; every action throws (none is expected here).</summary>
     private sealed class QueueOnlyModerationWriteService(ReportQueueItemDto[] queue, Exception? removalFailure = null)

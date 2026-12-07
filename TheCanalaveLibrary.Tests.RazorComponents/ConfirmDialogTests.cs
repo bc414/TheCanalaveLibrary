@@ -61,7 +61,7 @@ public class ConfirmDialogTests : BunitContext
             .Add(c => c.OnCancel, () => { cancelled = true; })
             .Add(c => c.IsOpenChanged, (bool open) => { isOpenChangedValue = open; }));
 
-        IElement confirmButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm");
+        IElement confirmButton = cut.FindButton("Confirm");
         await cut.InvokeAsync(() => confirmButton.Click());
 
         confirmed.Should().BeTrue("the confirm button must invoke OnConfirm");
@@ -84,7 +84,7 @@ public class ConfirmDialogTests : BunitContext
             .Add(c => c.OnCancel, () => { cancelled = true; })
             .Add(c => c.IsOpenChanged, (bool open) => { isOpenChangedValue = open; }));
 
-        IElement cancelButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Cancel");
+        IElement cancelButton = cut.FindButton("Cancel");
         await cut.InvokeAsync(() => cancelButton.Click());
 
         cancelled.Should().BeTrue("the cancel button must invoke OnCancel");

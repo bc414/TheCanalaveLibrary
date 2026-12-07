@@ -67,17 +67,17 @@ public class ChapterEditorPageErrorTests : BunitContext
             .Add(c => c.ChapterNumber, 1));
 
         _publishException = new SessionExpiredException();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Publish").ClickAsync(new MouseEventArgs());
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
 
         cut.Markup.Should().Contain("session has expired");
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(1);
+        cut.SignInLinks().Should().Be(1);
 
         _publishException = null;
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Publish").ClickAsync(new MouseEventArgs());
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
 
         _publishCalls.Should().Equal((ChapterId, true), (ChapterId, true));
         cut.Markup.Should().Contain("Published");
         cut.Markup.Should().NotContain("session has expired", "a success clears the earlier failure");
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
     }
 }

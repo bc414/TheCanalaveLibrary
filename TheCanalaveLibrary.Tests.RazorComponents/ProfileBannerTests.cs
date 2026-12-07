@@ -72,7 +72,7 @@ public class ProfileBannerTests : BunitContext
         IRenderedComponent<ProfileBanner> cut = RenderBanner(
             new UserRelationshipStateDto(IsFollowing: false, ReceiveAlerts: false, IsVouched: false, OutgoingVouchCount: 0));
 
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Follow").Click();
+        cut.FindButton("Follow").Click();
 
         cut.FindAll("button").Select(b => b.TextContent.Trim())
             .Should().Contain("Vouch", "the follow just made in this visit gates the vouch affordance");

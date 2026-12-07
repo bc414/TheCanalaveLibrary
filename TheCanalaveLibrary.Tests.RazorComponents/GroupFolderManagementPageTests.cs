@@ -43,11 +43,6 @@ public class GroupFolderManagementPageTests : BunitContext
         int? parentId = null, IReadOnlyList<GroupFolderDto>? children = null) =>
         new(id, TestGroupId, parentId, name, rating, sortOrder, Stories: [], children ?? []);
 
-    // AngleSharp compound-selector fragility (testing.md) — button text isn't a CSS selector, so
-    // locate by exact TextContent like ConfirmDialogTests does, rather than a brittle :contains().
-    private static IElement FindButton(IRenderedComponent<GroupFolderManagementPage> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == text);
-
     // ── Admin gate ───────────────────────────────────────────────────────────────
 
     [Fact]
@@ -98,7 +93,7 @@ public class GroupFolderManagementPageTests : BunitContext
 
         cut.Find("#new-folder-name").Input("New Folder");
         cut.Find("#new-folder-rating").Change("T");
-        FindButton(cut, "Create Folder").Click();
+        cut.FindButton("Create Folder").Click();
 
         cut.WaitForState(() => _fakeService.CreateFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
 
@@ -121,7 +116,7 @@ public class GroupFolderManagementPageTests : BunitContext
 
         cut.Find("#new-folder-name").Input("Child");
         cut.Find("#new-folder-parent").Change("1");
-        FindButton(cut, "Create Folder").Click();
+        cut.FindButton("Create Folder").Click();
 
         cut.WaitForState(() => _fakeService.CreateFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
 
@@ -141,7 +136,7 @@ public class GroupFolderManagementPageTests : BunitContext
             .Add(c => c.GroupId, TestGroupId));
 
         cut.Find("#new-folder-name").Input("Dup");
-        FindButton(cut, "Create Folder").Click();
+        cut.FindButton("Create Folder").Click();
 
         cut.WaitForState(() => cut.Markup.Contains("Name taken"), TimeSpan.FromSeconds(2));
 
@@ -159,10 +154,10 @@ public class GroupFolderManagementPageTests : BunitContext
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
 
-        FindButton(cut, "Rename").Click();
+        cut.FindButton("Rename").Click();
         IElement renameInput = cut.Find("input[aria-label='Rename Old Name']");
         renameInput.Input("New Name");
-        FindButton(cut, "Save").Click();
+        cut.FindButton("Save").Click();
 
         cut.WaitForState(() => _fakeService.RenameFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
 
@@ -182,7 +177,7 @@ public class GroupFolderManagementPageTests : BunitContext
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
 
-        FindButton(cut, "Delete").Click();
+        cut.FindButton("Delete").Click();
 
         _fakeService.DeleteFolderCalls.Should().BeEmpty(
             "the trash button must only open the confirm dialog, never delete directly");
@@ -199,8 +194,8 @@ public class GroupFolderManagementPageTests : BunitContext
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
 
-        FindButton(cut, "Delete").Click();
-        FindButton(cut, "Delete folder").Click();
+        cut.FindButton("Delete").Click();
+        cut.FindButton("Delete folder").Click();
 
         cut.WaitForState(() => _fakeService.DeleteFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
 
@@ -220,7 +215,7 @@ public class GroupFolderManagementPageTests : BunitContext
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
 
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Delete").Click();
+        cut.FindButton("Delete").Click();
 
         cut.Markup.Should().Contain("Any sub-folders move to the top level.",
             "a delete no longer takes the sub-folders out of sight; the admin is told where they go");
@@ -240,8 +235,8 @@ public class GroupFolderManagementPageTests : BunitContext
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
 
-        FindButton(cut, "Delete").Click();
-        FindButton(cut, "Delete folder").Click();
+        cut.FindButton("Delete").Click();
+        cut.FindButton("Delete folder").Click();
 
         cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
 
@@ -265,7 +260,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.Find("#new-folder-name").Input("Child");
         cut.Find("#new-folder-parent").Change("1");
         _fakeService.GroupDetail = NewGroupDetail([]); // the parent is gone server-side
-        FindButton(cut, "Create Folder").Click();
+        cut.FindButton("Create Folder").Click();
 
         cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
 
@@ -285,9 +280,9 @@ public class GroupFolderManagementPageTests : BunitContext
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
 
-        FindButton(cut, "Delete").Click();
+        cut.FindButton("Delete").Click();
         _fakeService.GroupDetail = NewGroupDetail([]); // another tab deleted it first
-        FindButton(cut, "Delete folder").Click();
+        cut.FindButton("Delete folder").Click();
 
         cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
 
@@ -308,9 +303,9 @@ public class GroupFolderManagementPageTests : BunitContext
             .Add(c => c.GroupId, TestGroupId));
         int loadsBefore = _fakeService.GetByIdCalls;
 
-        FindButton(cut, "Rename").Click();
+        cut.FindButton("Rename").Click();
         cut.Find("input[aria-label='Rename Old Name']").Input("New Name");
-        FindButton(cut, "Save").Click();
+        cut.FindButton("Save").Click();
 
         cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
 

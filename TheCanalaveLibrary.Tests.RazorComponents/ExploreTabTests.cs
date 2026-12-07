@@ -326,7 +326,7 @@ public class ExploreTabTests : BunitContext
         cut.Find("#explore-apply-filters").Click();
         cut.WaitForAssertion(() => _manualTree.LastUserRequest!.Filter!.IncludedTagIds.Should().Equal(7));
 
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Clear").Click();
+        cut.FindButton("Clear").Click();
 
         cut.WaitForAssertion(() =>
         {

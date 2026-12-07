@@ -78,9 +78,9 @@ public class TagFilterTests : BunitContext
             .Add(c => c.OnChanged, (TagFilterSelection s) => emitted = s));
 
         // Open the Load flyout and Apply the one saved selection.
-        IElement loadButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Load saved");
+        IElement loadButton = cut.FindButton("Load saved");
         await loadButton.ClickAsync(new MouseEventArgs());
-        IElement applyButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Apply");
+        IElement applyButton = cut.FindButton("Apply");
         await applyButton.ClickAsync(new MouseEventArgs());
 
         // The include/exclude TagSelectors must now display the applied chips.

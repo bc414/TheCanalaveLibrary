@@ -27,7 +27,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
     private async Task<IRenderedComponent<ModSubmissionsPage>> RenderOnImportsTabAsync()
     {
         IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Imports").ClickAsync(new());
+        await cut.FindButton("Imports").ClickAsync(new());
         return cut;
     }
 
@@ -66,7 +66,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
+        await cut.FindButton("Approve").ClickAsync(new());
 
         _verification.ApprovedAccountId.Should().Be(7);
         cut.Markup.Should().Contain("No pending account verifications.");
@@ -82,8 +82,8 @@ public class ModSubmissionsPageImportsTests : BunitContext
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Reject").ClickAsync(new());
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
+        await cut.FindButton("Reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
 
         cut.Markup.Should().Contain("A rejection reason is required.");
         _verification.RejectedAccount.Should().BeNull();
@@ -99,9 +99,9 @@ public class ModSubmissionsPageImportsTests : BunitContext
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Reject").ClickAsync(new());
+        await cut.FindButton("Reject").ClickAsync(new());
         await cut.Find("textarea").ChangeAsync(new() { Value = "Code not found on profile." });
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
 
         _verification.RejectedAccount.Should().Be((7, "Code not found on profile."));
     }
@@ -135,7 +135,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
+        await cut.FindButton("Approve").ClickAsync(new());
 
         _verification.ApprovedLinkId.Should().Be(42);
         cut.Markup.Should().Contain("No pending link verifications.");
@@ -152,9 +152,9 @@ public class ModSubmissionsPageImportsTests : BunitContext
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Reject").ClickAsync(new());
+        await cut.FindButton("Reject").ClickAsync(new());
         await cut.Find("textarea").ChangeAsync(new() { Value = "Listed author doesn't match." });
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
 
         _verification.RejectedLink.Should().Be((42, "Listed author doesn't match."));
     }
@@ -182,16 +182,16 @@ public class ModSubmissionsPageImportsTests : BunitContext
         _verification.RejectException = new SessionExpiredException();
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Reject").ClickAsync(new());
+        await cut.FindButton("Reject").ClickAsync(new());
         await cut.Find("textarea").ChangeAsync(new() { Value = "Code not found." });
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(1);
+        await cut.FindButton("Confirm reject").ClickAsync(new());
+        cut.SignInLinks().Should().Be(1);
 
         await cut.Find("textarea").ChangeAsync(new() { Value = "" });
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirm reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
 
         cut.Markup.Should().Contain("A rejection reason is required.");
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in").Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
     }
 
     // ── Fake ──────────────────────────────────────────────────────────────────────

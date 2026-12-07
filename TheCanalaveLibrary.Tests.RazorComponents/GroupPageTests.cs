@@ -106,9 +106,6 @@ public class GroupPageTests : BunitContext
         return cut;
     }
 
-    private static IElement FindButton(IRenderedComponent<GroupPage> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == text);
-
     // ── Folder contents — visible to every viewer, never gated ─────────────────────
 
     [Theory]
@@ -227,7 +224,7 @@ public class GroupPageTests : BunitContext
     {
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
 
-        FindButton(cut, "Remove from group").Click();
+        cut.FindButton("Remove from group").Click();
 
         _groupService.RemoveStoryCalls.Should().BeEmpty(
             "the trigger must only open the confirm dialog, never remove directly");
@@ -241,8 +238,8 @@ public class GroupPageTests : BunitContext
 
         // Two "Story A" overlays exist (unfiled) plus "Story B" (filed) — trigger the first
         // "Remove from group" button found; StoryDeck orders by the Stories array, Story A first.
-        FindButton(cut, "Remove from group").Click();
-        FindButton(cut, "Remove").Click();
+        cut.FindButton("Remove from group").Click();
+        cut.FindButton("Remove").Click();
 
         cut.WaitForState(() => _groupService.RemoveStoryCalls.Count > 0, TimeSpan.FromSeconds(2));
 
@@ -294,7 +291,7 @@ public class GroupPageTests : BunitContext
         _groupService.GroupDetail = NewGroupDetail([NewFolderX(), NewFolderY()], adminCount: 1);
         cut.Find("select").Change("21");
         cut.Find("textarea").Input("Requested by the members");
-        FindButton(cut, "Assign as admin").Click();
+        cut.FindButton("Assign as admin").Click();
 
         cut.WaitForState(() => !cut.Markup.Contains(RescueHeading), TimeSpan.FromSeconds(2));
         _groupService.GetByIdCalls.Should().BeGreaterThan(loadsBefore, "the refusal reloads the group itself");
@@ -307,13 +304,13 @@ public class GroupPageTests : BunitContext
     {
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin, adminCount: 1);
 
-        FindButton(cut, "Leave").Click();
+        cut.FindButton("Leave").Click();
 
         cut.Markup.Should().Contain("Leave as the only admin?");
         cut.Markup.Should().Contain("until a site moderator");
         _groupService.LeaveCalls.Should().Be(0, "the sole admin is warned before LeaveAsync runs");
 
-        FindButton(cut, "Leave group").Click();
+        cut.FindButton("Leave group").Click();
 
         cut.WaitForState(() => _groupService.LeaveCalls > 0, TimeSpan.FromSeconds(2));
         _groupService.LeaveCalls.Should().Be(1);
@@ -324,8 +321,8 @@ public class GroupPageTests : BunitContext
     {
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin, adminCount: 1);
 
-        FindButton(cut, "Leave").Click();
-        FindButton(cut, "Stay").Click();
+        cut.FindButton("Leave").Click();
+        cut.FindButton("Stay").Click();
 
         _groupService.LeaveCalls.Should().Be(0);
         cut.Markup.Should().NotContain("Leave as the only admin?");
@@ -338,7 +335,7 @@ public class GroupPageTests : BunitContext
     {
         IRenderedComponent<GroupPage> cut = RenderGroup(role, adminCount);
 
-        FindButton(cut, "Leave").Click();
+        cut.FindButton("Leave").Click();
 
         cut.WaitForState(() => _groupService.LeaveCalls > 0, TimeSpan.FromSeconds(2));
         cut.Markup.Should().NotContain("Leave as the only admin?");
@@ -420,20 +417,17 @@ public class GroupPageTests : BunitContext
 
     // ── Inline refusals, never toasts (the WU-ErrorHandling2 follow-up, WU-TrackerFixes) ───────
 
-    private static int SignInLinks(IRenderedComponent<GroupPage> cut) =>
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in");
-
     [Fact]
     public async Task Join_Refused_ShowsTheRefusalInline_WithSignInForAnExpiredSession()
     {
         _groupService.JoinException = new SessionExpiredException();
         IRenderedComponent<GroupPage> cut = RenderGroup(role: null, signedInNonMember: true);
 
-        await FindButton(cut, "Join Group").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Join Group").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         cut.Find("[role='alert']").TextContent.Should().Contain("session has expired",
             "the refusal shows beside the membership controls, not in a toast");
-        SignInLinks(cut).Should().Be(1);
+        cut.SignInLinks().Should().Be(1);
     }
 
     [Fact]
@@ -442,15 +436,15 @@ public class GroupPageTests : BunitContext
         _groupService.RemoveStoryException = new GroupValidationException(["That story is no longer in this group."]);
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
 
-        FindButton(cut, "Remove from group").Click();
-        await FindButton(cut, "Remove").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.FindButton("Remove from group").Click();
+        await cut.FindButton("Remove").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         cut.Markup.Should().Contain("That story is no longer in this group.");
-        SignInLinks(cut).Should().Be(0, "a validation refusal offers no Sign in");
+        cut.SignInLinks().Should().Be(0, "a validation refusal offers no Sign in");
 
         _groupService.RemoveStoryException = null;
-        FindButton(cut, "Remove from group").Click();
-        await FindButton(cut, "Remove").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.FindButton("Remove from group").Click();
+        await cut.FindButton("Remove").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         cut.Markup.Should().NotContain("That story is no longer in this group.");
     }
 
@@ -466,7 +460,7 @@ public class GroupPageTests : BunitContext
 
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Story A is rated above the folder cap."));
         cut.FindAll("aside [role='alert']").Should().BeEmpty("a filing refusal shows above the stories, not in the tree");
-        SignInLinks(cut).Should().Be(0);
+        cut.SignInLinks().Should().Be(0);
     }
 
     [Fact]
@@ -478,6 +472,6 @@ public class GroupPageTests : BunitContext
         cut.Find("[aria-label='Remove Story B from Folder X']").Click();
 
         cut.WaitForAssertion(() => cut.Find("aside [role='alert']").TextContent.Should().Contain("session has expired"));
-        SignInLinks(cut).Should().Be(1);
+        cut.SignInLinks().Should().Be(1);
     }
 }

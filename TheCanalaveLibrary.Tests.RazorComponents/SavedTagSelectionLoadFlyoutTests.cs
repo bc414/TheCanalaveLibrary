@@ -124,7 +124,7 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
             .Add(c => c.OnApply, (SavedTagSelectionDetailDto d) => received = d));
 
         await cut.Find("button").ClickAsync(new MouseEventArgs());
-        IElement applyButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Apply");
+        IElement applyButton = cut.FindButton("Apply");
         await applyButton.ClickAsync(new MouseEventArgs());
 
         received.Should().NotBeNull();
@@ -149,7 +149,7 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
 
         // Open the row's ⋯ menu, then click Delete.
         await cut.Find("button[aria-label='More actions']").ClickAsync(new MouseEventArgs());
-        IElement deleteButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Delete");
+        IElement deleteButton = cut.FindButton("Delete");
         await deleteButton.ClickAsync(new MouseEventArgs());
 
         // ConfirmDialog is now open — click its destructive Confirm button (bg-danger, unambiguous

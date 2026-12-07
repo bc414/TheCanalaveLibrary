@@ -16,7 +16,6 @@ public static class ReportDialogDriver
         where TComponent : IComponent
     {
         cut.Find("#report-reason").Change(reasonId.ToString());
-        await cut.FindAll("button").First(b => b.TextContent.Trim() == "Submit Report")
-            .ClickAsync(new MouseEventArgs());
+        await cut.FindButton("Submit Report").ClickAsync(new MouseEventArgs());
     }
 }

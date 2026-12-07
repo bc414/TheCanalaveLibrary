@@ -160,10 +160,10 @@ public class ModUsersPageTests : BunitContext
         IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Account action"));
 
-        FindButton(cut, "Reinstate").Click();
+        cut.FindButton("Reinstate").Click();
         cut.FindAll("input[type=datetime-local]").Should().BeEmpty("Reinstate has no end date");
         cut.Find("textarea").Change("Appeal upheld.");
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         writeService.LastReinstate.Should().Be((42, "Appeal upheld."),
             "Reinstate has its own method — the only path out of a ban (service §2.1.3)");
@@ -196,9 +196,9 @@ public class ModUsersPageTests : BunitContext
         IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Account action"));
 
-        FindButton(cut, "Ban").Click();
+        cut.FindButton("Ban").Click();
         cut.Find("textarea").Change("Ban evasion.");
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         // The user-keyed overload, not the report-keyed one — this page has no report to act on.
         writeService.LastUserAction.Should().NotBeNull();
@@ -223,7 +223,7 @@ public class ModUsersPageTests : BunitContext
 
         cut.Find("[data-testid=trust-line]").TextContent.Should()
             .Contain("3 approved submissions").And.Contain("auto-approve off");
-        FindButton(cut, "Restore auto-approve").Should().NotBeNull(
+        cut.FindButton("Restore auto-approve").Should().NotBeNull(
             "with the waiver revoked, the control offers the reverse move");
     }
 
@@ -238,9 +238,9 @@ public class ModUsersPageTests : BunitContext
         IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Account action"));
 
-        FindButton(cut, "Revoke auto-approve").Click();
+        cut.FindButton("Revoke auto-approve").Click();
         cut.Find("#auto-approve-reason").Change("Spam after approval.");
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         writeService.LastAutoApprove.Should().Be((42, false, (short)4, "Spam after approval."));
     }
@@ -255,16 +255,12 @@ public class ModUsersPageTests : BunitContext
         IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Account action"));
 
-        FindButton(cut, "Revoke auto-approve").Click();
-        await FindButton(cut, "Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.FindButton("Revoke auto-approve").Click();
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         writeService.LastAutoApprove.Should().BeNull();
         cut.Markup.Should().Contain("A reason is required.");
     }
-
-    // AngleSharp compound-selector fragility (testing.md) — button text isn't a CSS selector.
-    private static AngleSharp.Dom.IElement FindButton(IRenderedComponent<ModUsersPage> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == text);
 
     private sealed class StaticModerationReadService(
         UserModerationHistoryDto? history,

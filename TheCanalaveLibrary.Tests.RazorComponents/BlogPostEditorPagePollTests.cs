@@ -47,11 +47,8 @@ public class BlogPostEditorPagePollTests : BunitContext
         this.AddAuthorization().SetAuthorized("author").SetClaims(new Claim(ClaimTypes.NameIdentifier, AuthorId.ToString()));
     }
 
-    private static int SignInLinks(IRenderedComponent<BlogPostEditorPage> cut) =>
-        cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in");
-
     private static Task ClickAsync(IRenderedComponent<BlogPostEditorPage> cut, string text) =>
-        cut.FindAll("button").First(b => b.TextContent.Trim() == text).ClickAsync(new MouseEventArgs());
+        cut.FindButton(text).ClickAsync(new MouseEventArgs());
 
     [Fact]
     public async Task PollSave_AnExpiredSession_OffersSignIn_AndALaterRefusalDropsIt()
@@ -63,13 +60,13 @@ public class BlogPostEditorPagePollTests : BunitContext
         await ClickAsync(cut, "Create Poll");
 
         cut.Markup.Should().Contain("session has expired");
-        SignInLinks(cut).Should().Be(1, "the panel passes ErrorsIsSessionExpired with its error list");
+        cut.SignInLinks().Should().Be(1, "the panel passes ErrorsIsSessionExpired with its error list");
 
         _createPollException = new PollValidationException(["A poll needs a question."]);
         await ClickAsync(cut, "Create Poll");
 
         cut.Markup.Should().Contain("A poll needs a question.");
         cut.Markup.Should().NotContain("session has expired");
-        SignInLinks(cut).Should().Be(0, "the flag travels with the message");
+        cut.SignInLinks().Should().Be(0, "the flag travels with the message");
     }
 }

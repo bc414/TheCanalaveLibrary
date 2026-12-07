@@ -45,7 +45,7 @@ public class SavedTagSelectionSaveDialogTests : BunitContext
         await cut.Find("button").ClickAsync(new MouseEventArgs()); // open dialog
         await cut.Find("#stsd-nickname").InputAsync(new ChangeEventArgs { Value = "My Combo" });
 
-        IElement saveButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Save");
+        IElement saveButton = cut.FindButton("Save");
         saveButton.HasAttribute("disabled").Should().BeTrue(
             "Save must be disabled when there are no included or excluded tags to capture");
     }
@@ -59,7 +59,7 @@ public class SavedTagSelectionSaveDialogTests : BunitContext
 
         await cut.Find("button").ClickAsync(new MouseEventArgs());
 
-        IElement saveButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Save");
+        IElement saveButton = cut.FindButton("Save");
         saveButton.HasAttribute("disabled").Should().BeTrue("a nickname is required to save");
     }
 
@@ -76,7 +76,7 @@ public class SavedTagSelectionSaveDialogTests : BunitContext
         await cut.Find("#stsd-description").InputAsync(new ChangeEventArgs { Value = "cozy note" });
         await cut.Find("input[type='checkbox']").ChangeAsync(new ChangeEventArgs { Value = true });
 
-        IElement saveButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Save");
+        IElement saveButton = cut.FindButton("Save");
         await saveButton.ClickAsync(new MouseEventArgs());
 
         _writeService.LastCreateInput.Should().NotBeNull();
@@ -102,7 +102,7 @@ public class SavedTagSelectionSaveDialogTests : BunitContext
         await cut.Find("button").ClickAsync(new MouseEventArgs());
         await cut.Find("#stsd-nickname").InputAsync(new ChangeEventArgs { Value = "Dup" });
 
-        IElement saveButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Save");
+        IElement saveButton = cut.FindButton("Save");
         await saveButton.ClickAsync(new MouseEventArgs());
 
         cut.Markup.Should().Contain("already have a saved selection");
