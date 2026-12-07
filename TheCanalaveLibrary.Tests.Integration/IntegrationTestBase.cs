@@ -80,15 +80,6 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         Factory.Services.GetRequiredService<RecordingMailTransport>().Clear();
     }
 
-    /// <summary>
-    /// Drops the cached tag-hierarchy map. Only needed by a test that inserts or re-parents a Tag row
-    /// DIRECTLY (via ApplicationDbContext) AFTER it has already performed a filtered story read in the
-    /// same test — the per-test reset in <see cref="ResetSharedHostState"/> covers everything else.
-    /// Writes made through <c>ITagWriteService</c> invalidate on their own.
-    /// </summary>
-    protected void InvalidateTagHierarchy() =>
-        Factory.Services.GetRequiredService<ServerTagHierarchyCache>().Invalidate();
-
     // ── Seeding helpers ───────────────────────────────────────────────────────────
 
     /// <summary>

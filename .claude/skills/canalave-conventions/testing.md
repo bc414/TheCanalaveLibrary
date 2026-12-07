@@ -111,8 +111,8 @@ with "clean state per test":
   a fresh parent/child pair — order-dependent false negatives, not a crash, which makes it the
   quieter failure mode of the two. A test that inserts or re-parents a `Tag` row directly *after*
   already performing a filtered story read in the same method needs one more manual call —
-  `IntegrationTestBase.InvalidateTagHierarchy()` — since the per-test reset only covers the
-  boundary *between* tests.
+  `Factory.Services.GetRequiredService<ServerTagHierarchyCache>().Invalidate()` — since the
+  per-test reset only covers the boundary *between* tests.
 
 - **The upload folder is NOT reset.** The shared host's `WebRootPath` (a temp folder per run,
   `TestAppFactory.WebRootPath`) accumulates every file any test uploads; Respawn resets rows only.
@@ -517,5 +517,5 @@ reason they were deliberately kept.
 
 ## Fixtures duplicated across tiers
 
-- `TestImages` (Tests.Integration) / `TestImages` (Tests.Unit) — byte-identical ~50-LOC fixture classes. Collapsing requires a shared test-utility project (new csproj, solution wiring) for 50 LOC. **Classification: false economy — named and rejected.**
+- `TestImages` (Tests.Integration) / `TestImages` (Tests.Unit) — small fixture classes with identical PNG and WebP builders; each tier keeps only the builders its tests call. Collapsing requires a shared test-utility project (new csproj, solution wiring) for a few small builders. **Classification: false economy — named and rejected.**
 - `FakeActiveUserContext` (Integration) / `StubActiveUserContext` (Unit) — same shape, different defaults; same shared-project economics as above. **False economy to merge.**
