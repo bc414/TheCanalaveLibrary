@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0095
+next id: TA-0098
 
 ## Entries
 
@@ -590,4 +590,22 @@ next id: TA-0095
 - do: the comment on App.razor's HttpContext parameter says that pages other than the Identity pages render InteractiveAuto, which is the mode PageRenderMode returns, as a plain rewrite under the comments rule
 - why: the comment predates the Global Flip and still names InteractiveServer; C1R1-44's fidelity review found it and its finisher confirmed it on 2026-12-06, outside that item's client files
 - code: TheCanalaveLibrary.Server/Components/App.razor
+- added: 2026-12-06
+
+### TA-0095 · bug · A client catch site logs a server fault the server already logged
+- do: a catch site logs nothing for a `ServerFaultException`, whose failure the server logged at Error when it produced the envelope, and still shows the generic message with the server's trace id; every other exception that is not user-facing is still logged at Error
+- why: `IsUserFacing` excludes ServerFaultException, and CatchSiteLogging.UserMessageFor and the SharedUI catch sites that inline its gate log whatever it excludes, so on WASM every 5xx is logged again in the browser, against error-handling.md's logging note; found in C1R1-49's review and seen by its finisher on 2026-12-06, when TestUser's WASM Like on comment 3 and Follow on user 6, under a forced database failure, each logged `fail:` with ServerFaultException in the browser console
+- code: TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.Core/Errors/ExceptionPresenter.cs, TheCanalaveLibrary.SharedUI
+- added: 2026-12-06
+
+### TA-0096 · bug · A failed Claim on the report queue shows the moderator nothing
+- do: when claiming a report fails, the report queue shows its message beside the queue, with the sign-in link for an expired session, whether or not an action panel is open, in both render modes
+- why: ClaimAsync puts its message in the action panel's error, which ModReportsPage renders only inside an open panel, so with none open a failed claim shows nothing and with one open it shows under another report's panel; found in C1R1-49's correctness review and seen by its finisher on 2026-12-06, when AdminUser's circuit Claim on /mod/reports under a forced update failure logged `Claiming a report failed unexpectedly` and showed no alert
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
+- added: 2026-12-06
+
+### TA-0097 · bug · A save that fails leaves its changes for the circuit's next save to write
+- do: a write whose save fails leaves nothing of it tracked in the circuit's write context, so the next write on that circuit saves only its own changes; after a failed comment like, liking that comment again adds one like row for it and raises its count by one
+- why: the write context lives as long as the circuit and ToggleLikeAsync keeps its added like tracked when SaveChanges throws, so the next toggle takes the failed like for an existing one, drives the count to -1 and saves another comment's failed like, the pending-changes hazard layer2-services.md names for a refused save; found in C1R1-49's correctness review on 2026-12-06 under a forced database failure, and confirmed by its finisher against the code
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs
 - added: 2026-12-06
