@@ -54,8 +54,6 @@ public class ServerGroupReadService(
 
     public async Task<GroupDetailDto?> GetByIdAsync(int groupId)
     {
-        int? currentUserId = ActiveUser.UserId;
-
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
         // Reveal-aware (WU-AccessGate, Direct-navigation plane): a per-group consent or a
@@ -85,12 +83,6 @@ public class ServerGroupReadService(
                 MemberCount = g.GroupMembers.Count,
                 AdminCount = g.GroupMembers.Count(m => m.Role == GroupRole.Admin),
                 g.DateCreated,
-                CurrentUserRole = currentUserId != null
-                    ? g.GroupMembers
-                        .Where(m => m.UserId == currentUserId)
-                        .Select(m => (GroupRole?)m.Role)
-                        .FirstOrDefault()
-                    : (GroupRole?)null,
                 Stories = g.GroupStories
                     .Select(gs => new GroupStoryDto(gs.GroupStoryId, gs.StoryId))
                     .ToList()
@@ -112,7 +104,6 @@ public class ServerGroupReadService(
             row.CreatorDisplayName,
             row.MemberCount,
             row.DateCreated,
-            row.CurrentUserRole,
             folderTree,
             row.Stories,
             row.AdminCount);

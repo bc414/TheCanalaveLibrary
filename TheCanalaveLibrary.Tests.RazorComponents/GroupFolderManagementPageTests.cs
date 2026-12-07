@@ -37,7 +37,7 @@ public class GroupFolderManagementPageTests : BunitContext
         TestGroupId, "Test Group", "A description.", GroupAudienceType.Standard, Rating.M,
         CreatorId: 1, CreatorDisplayName: "Creator", MemberCount: 3,
         DateCreated: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        CurrentUserRole: GroupRole.Admin, FolderTree: folderTree, Stories: [], AdminCount: 1);
+        FolderTree: folderTree, Stories: [], AdminCount: 1);
 
     private static GroupFolderDto NewFolder(int id, string name, int sortOrder, Rating rating = Rating.M,
         int? parentId = null, IReadOnlyList<GroupFolderDto>? children = null) =>

@@ -82,7 +82,7 @@ public class GroupPageTests : BunitContext
         TestGroupId, "Test Group", "A description.", GroupAudienceType.Standard, Rating.M,
         CreatorId: 1, CreatorDisplayName: "Creator", MemberCount: 3,
         DateCreated: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        CurrentUserRole: _groupService.Role, FolderTree: folderTree,
+        FolderTree: folderTree,
         Stories: [new GroupStoryDto(UnfiledGroupStoryId, UnfiledStoryId), new GroupStoryDto(FiledGroupStoryId, FiledStoryId)],
         AdminCount: adminCount);
 

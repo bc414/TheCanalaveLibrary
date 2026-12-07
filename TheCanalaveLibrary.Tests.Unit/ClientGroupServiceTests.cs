@@ -62,7 +62,7 @@ public class ClientGroupServiceTests
             {
                 "groupId": 7, "groupName": "Group", "description": null, "audienceType": 0,
                 "maxContentRating": 2, "creatorId": 1, "creatorDisplayName": "Creator",
-                "memberCount": 1, "dateCreated": "2026-01-01T00:00:00Z", "currentUserRole": 1,
+                "memberCount": 1, "dateCreated": "2026-01-01T00:00:00Z",
                 "folderTree": [
                     {
                         "groupFolderId": 100, "groupId": 7, "parentFolderId": null, "name": "Folder",

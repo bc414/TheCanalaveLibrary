@@ -55,7 +55,10 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         detail.CreatorId.Should().Be(_userId);
         detail.MemberCount.Should().Be(1, "creator is added as Admin member");
 
-        detail.CurrentUserRole.Should().Be(GroupRole.Admin, "creator is always Admin");
+        using IServiceScope scope = Factory.Services.CreateScope();
+        GroupRole? role = await scope.ServiceProvider.GetRequiredService<IGroupReadService>()
+            .GetCurrentUserRoleAsync(groupId);
+        role.Should().Be(GroupRole.Admin, "creator is always Admin");
     }
 
     [Fact]
