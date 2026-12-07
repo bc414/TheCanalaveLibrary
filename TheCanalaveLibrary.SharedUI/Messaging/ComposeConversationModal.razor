@@ -2,7 +2,7 @@
 
 @* Coordination composite — modal overlay for starting a new 1-on-1 conversation.
    Injection-free; owning page provides OnSubmit and OnCancel callbacks.
-   RecipientPreset is provided when navigating here from a UserCard "Send PM" caret action;
+   RecipientPreset is provided when the messages page is opened with a ?ComposeForUsername= preset;
    RecipientUsername is editable when the user opens compose from the standalone "New Message" button.
 
    Built on the shared Modal primitive (extracted WU-A11y, 2026-07-31 — see
@@ -86,7 +86,7 @@
     [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
 
     /// <summary>
-    /// When provided (navigation from UserCard "Send PM"), the recipient field is pre-filled
+    /// When provided (the messages page's <c>?ComposeForUsername=</c> preset), the recipient field is pre-filled
     /// and read-only. When null, the user types a recipient username manually.
     /// </summary>
     [Parameter] public MessagingParticipantDto? RecipientPreset { get; set; }

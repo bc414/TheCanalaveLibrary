@@ -123,7 +123,7 @@ else
     [Parameter] public int? ConversationId { get; set; }
 
     /// <summary>
-    /// Pre-fill the compose modal recipient when navigating from a UserCard "Send PM" action.
+    /// Pre-fill the compose modal recipient from the query string.
     /// URL: <c>/messages?ComposeForUsername=Ash</c>
     /// </summary>
     [SupplyParameterFromQuery] private string? ComposeForUsername { get; set; }
@@ -222,7 +222,7 @@ else
         // listing refresh writes _conversations (see the property's doc).
         Conversations ??= await WriteService.GetConversationsAsync();
 
-        // Resolve compose preset when arriving from a UserCard "Send PM" action.
+        // Resolve the compose preset when the URL carries one.
         if (!string.IsNullOrWhiteSpace(ComposeForUsername))
         {
             _composePreset = await WriteService.FindUserByUsernameAsync(ComposeForUsername);

@@ -21,7 +21,7 @@
    URL state (spec §5.26): root/anchor lives in the route; degrees/edges/sort live in the query
    string (SupplyParameterFromQuery) and are pushed back via NavigateTo(replace: true) on Apply —
    filter/control changes never grow browser history; only navigating to a different root does
-   (ordinary <a href> navigation, e.g. UserCard's "Discover from this User").
+   (ordinary <a href> navigation).
 
    [PersistentState] on the root entity, §8.7 defaults, and the initial automatic traversal Result
    eliminates the prerender→interactive double fetch on full document loads (layer5-wasm.md

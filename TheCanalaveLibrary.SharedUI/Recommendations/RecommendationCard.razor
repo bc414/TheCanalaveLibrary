@@ -69,8 +69,7 @@
     <div class="mb-3">
         @if (Rec.Recommender is not null)
         {
-            <UserCard User="@Rec.Recommender"
-                      OnDiscoverFromUser="@(OnDiscoverFromRecommendation.HasDelegate ? OnDiscoverFromRecommendation : default)" />
+            <UserCard User="@Rec.Recommender" />
         }
         else
         {
@@ -256,7 +255,6 @@
     [Parameter] public EventCallback<int> OnDelete { get; set; }
     [Parameter] public EventCallback<int> OnToggleHiddenGem { get; set; }
     [Parameter] public EventCallback<int> OnToggleHighlight { get; set; }
-    [Parameter] public EventCallback OnDiscoverFromRecommendation { get; set; }
     // WU-RecLifecycle author actions — the section wires them per-rec by status + ownership.
     [Parameter] public EventCallback<int> OnRequestRevision { get; set; }
     [Parameter] public EventCallback<int> OnRemove { get; set; }

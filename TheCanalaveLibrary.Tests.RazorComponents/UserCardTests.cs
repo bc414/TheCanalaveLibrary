@@ -8,8 +8,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// Render tests for <see cref="UserCard"/> (WU10). The card is a pure leaf — it injects no service,
-/// takes a <see cref="UserCardDto"/> and four optional EventCallback parameters
-/// (OnDiscoverFromUser, OnCopyLink, OnReport, OnSendMessage), and renders a user-summary widget
+/// takes a <see cref="UserCardDto"/> and an optional OnReport EventCallback, and renders a user-summary widget
 /// with a profile link, optional tagline/badges, and a toggleable caret menu. All behaviours are
 /// exercisable without a host or DB.
 /// </summary>
@@ -106,7 +105,7 @@ public class UserCardTests : BunitContext
         await cut.Find("button[aria-label='More options']")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        // Only "View Profile" link — no optional buttons (Report, Send PM, etc.).
+        // Only "View Profile" link — no Report button.
         cut.FindAll("div.absolute button").Should().BeEmpty(
             "with no optional EventCallbacks, only the 'View Profile' link appears in the menu (no buttons)");
     }

@@ -3,8 +3,8 @@
 
 @* Leaf, spec §5.30.6. Universal story-summary atom (Stories/ cluster — consumed by StoryDeck,
    Bookshelves, Profiles, Discovery, Groups, Also-Favorited). Pure leaf: takes StoryListingDto +
-   optional InteractionState (batch-loaded by parent via GetStatesByStoryIdsAsync) + optional
-   gated caret EventCallbacks. Injects no service — UserStoryInteractionPanel owns its own write.
+   optional InteractionState (batch-loaded by parent via GetStatesByStoryIdsAsync) + an optional
+   gated Report callback. Injects no service — UserStoryInteractionPanel owns its own write.
    Author byline is a plain hyperlink, NOT UserCard (spec §5.30.7 — card is too compact).
    Cover art: CoverArtRelativeUrl is a stored relative URL, used verbatim (same discipline as
    avatars; never resolved through a service). _coverArtFailed fallback guards broken URLs.
@@ -42,16 +42,6 @@
         <div class="absolute right-4 top-12 z-(--z-dropdown) min-w-44 rounded-xl border border-(--color-border) bg-(--color-surface-raised) py-1 shadow-medium">
             <a href="@StoryHref" class="block px-3 py-1.5 text-sm hover:bg-surface-hover"
                @onclick="CloseMenu">View Story</a>
-            @if (OnDiscoverFromStory.HasDelegate)
-            {
-                <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
-                        @onclick="() => InvokeAndClose(OnDiscoverFromStory)">Discover from this Story</button>
-            }
-            @if (OnCopyLink.HasDelegate)
-            {
-                <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
-                        @onclick="() => InvokeAndClose(OnCopyLink)">Copy link</button>
-            }
             @if (OnReport.HasDelegate)
             {
                 <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
@@ -153,10 +143,7 @@
     /// </summary>
     [Parameter] public EventCallback<UserStoryInteractionStateDto> OnUserStoryInteractionStateSaved { get; set; }
 
-    // Optional caret-menu actions — consumers wire only what exists (HasDelegate gating).
-    // (Download is NOT one of these — it's per-format anchor links, never a callback; WU38c.)
-    [Parameter] public EventCallback OnDiscoverFromStory { get; set; }
-    [Parameter] public EventCallback OnCopyLink { get; set; }
+    // Optional caret-menu action — the Report button renders only when a host wires it (HasDelegate gating).
     [Parameter] public EventCallback OnReport { get; set; }
 
     private bool _menuOpen;
