@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0099
+next id: TA-0100
 
 ## Entries
 
@@ -615,4 +615,10 @@ next id: TA-0099
 - why: ActivateAsync and MarkAllReadAsync in NotificationBellInner have no catch, so on WASM an expired session's refusal escapes into MainLayout's chrome boundary, while the error-handling ruling keeps boundaries for the unexpected and has a write handler show its refusal inline; ActivateAsync also marks the notification read and lowers the count before the write and never restores them; TA-0066 covers the notification pages but not the bell; found as C1R1-58 by reading the code
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor
 - source: .claude/rules/layers/error-handling.md
+- added: 2026-12-07
+
+### TA-0099 · bug · A tag moved between a type's Include and Exclude selectors still shows in the one it left
+- do: when TagFilter removes a tag from one of a type's Include and Exclude selectors because it was picked in the other, that selector stops showing the tag's chip, so every chip shown matches the filter TagFilter emits
+- why: OnIncludeChangedAsync and OnExcludeChangedAsync remove the tag only from TagFilter's own lists, and TagSelector seeds its chips once at init and remounts only on a saved-selection Apply, so the chip stays and a later change in that selector adds the tag back; found in C1R1-63's review and seen by its finisher on 2026-12-07, when on /discover Adventure picked in Exclude genre tags still showed in Include genre tags
+- code: TheCanalaveLibrary.SharedUI/Tags/TagFilter.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor
 - added: 2026-12-07
