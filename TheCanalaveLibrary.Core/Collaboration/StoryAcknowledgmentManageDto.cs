@@ -18,14 +18,13 @@ public record StoryAcknowledgmentOutgoingDto(
 /// <summary>
 /// One incoming <see cref="StoryAcknowledgmentStatus.Pending"/> credit where the caller is the
 /// RECIPIENT (<see cref="AcknowledgmentRoleId"/> row's <c>AcknowledgedUserId</c> is the caller) —
-/// the approval-inbox half of the owner-wide management page. <see cref="CreditingAuthorId"/>/
-/// <see cref="CreditingAuthorName"/> is the story's author (nullable — a deleted account leaves the
-/// request orphaned but still visible/declinable).
+/// the approval-inbox half of the owner-wide management page. <see cref="CreditingAuthorName"/>
+/// is the story's author (nullable — a deleted account leaves the request orphaned but still
+/// visible/declinable).
 /// </summary>
 public record StoryAcknowledgmentIncomingRequestDto(
     int StoryId,
     string StoryTitle,
-    int? CreditingAuthorId,
     string? CreditingAuthorName,
     short RoleId,
     string RoleName);

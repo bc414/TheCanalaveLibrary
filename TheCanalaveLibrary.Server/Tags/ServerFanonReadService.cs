@@ -219,7 +219,7 @@ public class ServerFanonReadService(
                     })
                     .ToListAsync();
                 rows.AddRange(mine.Select(m => new TagAdoptionRowDto(
-                    m.StoryId, m.Title, TagTypeEnum.Character, link.BaseName, m.CustomName!, m.Nuance, m.Collides)));
+                    m.StoryId, m.Title, link.BaseName, m.CustomName!, m.Nuance, m.Collides)));
             }
             else
             {
@@ -239,7 +239,7 @@ public class ServerFanonReadService(
                     })
                     .ToListAsync();
                 rows.AddRange(mine.Select(m => new TagAdoptionRowDto(
-                    m.StoryId, m.Title, link.BaseTypeId, link.BaseName, m.CustomName!, m.Nuance, m.Collides)));
+                    m.StoryId, m.Title, link.BaseName, m.CustomName!, m.Nuance, m.Collides)));
             }
         }
 

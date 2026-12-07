@@ -6,8 +6,6 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Returns the seeded theme list for the Appearance settings control (WU30).
 /// Themes are small and change only via migrations, so the full list is projected in one query.
-/// <c>PreviewColor</c> is projected as <c>null</c> — the <c>Theme</c> entity has no color column yet;
-/// add it when the swatch design is finalised.
 /// </summary>
 public class ServerThemeReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory) : IThemeReadService
@@ -17,7 +15,7 @@ public class ServerThemeReadService(
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         return await readDb.Themes
             .OrderBy(t => t.ThemeId)
-            .Select(t => new ThemeDto(t.ThemeId, t.Name, null))
+            .Select(t => new ThemeDto(t.ThemeId, t.Name))
             .ToListAsync();
     }
 }

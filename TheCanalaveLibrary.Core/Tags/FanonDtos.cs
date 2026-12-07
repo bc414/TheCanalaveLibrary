@@ -35,7 +35,6 @@ public sealed record FanonLinkCreateDto(string Name, int BaseTagId, int TargetTa
 public sealed record TagAdoptionRowDto(
     int StoryId,
     string StoryTitle,
-    TagTypeEnum Axis,
     string BaseTagName,
     string CustomName,
     string? Nuance,

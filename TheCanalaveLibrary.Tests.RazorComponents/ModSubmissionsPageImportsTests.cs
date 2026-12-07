@@ -112,8 +112,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         _verification.PendingLinks =
         [
             new PendingLinkVerificationDto(42, 5, "Placed Story", "/story/5", 1, "Archive of Our Own",
-                "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover",
-                "https://archiveofourown.org/users/gengarlover", DateTime.UtcNow)
+                "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover", DateTime.UtcNow)
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
@@ -130,8 +129,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         _verification.PendingLinks =
         [
             new PendingLinkVerificationDto(42, 5, "Placed Story", "/story/5", 1, "Archive of Our Own",
-                "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover",
-                "https://archiveofourown.org/users/gengarlover", DateTime.UtcNow)
+                "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover", DateTime.UtcNow)
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
@@ -147,8 +145,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         _verification.PendingLinks =
         [
             new PendingLinkVerificationDto(42, 5, "Placed Story", "/story/5", 1, "Archive of Our Own",
-                "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover",
-                "https://archiveofourown.org/users/gengarlover", DateTime.UtcNow)
+                "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover", DateTime.UtcNow)
         ];
 
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
@@ -170,8 +167,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
             _verification.PendingLinks =
             [
                 new PendingLinkVerificationDto(42, 5, "Placed Story", "/story/5", 1, "Archive of Our Own",
-                    "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover",
-                    "https://archiveofourown.org/users/gengarlover", DateTime.UtcNow)
+                    "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover", DateTime.UtcNow)
             ];
         else
             _verification.PendingAccounts =

@@ -83,7 +83,6 @@ public class ServerStoryLineageReadService(
             select new StoryLineageIncomingRequestDto(
                 sl.SourceStoryId,
                 source.StoryListing != null ? source.StoryListing.StoryTitle : string.Empty,
-                source.AuthorId,
                 source.Author != null ? source.Author.UserName : null,
                 sl.TargetStoryId,
                 target.StoryListing != null ? target.StoryListing.StoryTitle : string.Empty,

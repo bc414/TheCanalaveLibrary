@@ -75,7 +75,6 @@ public class ServerStoryAcknowledgmentReadService(
             select new StoryAcknowledgmentIncomingRequestDto(
                 sa.StoryId,
                 story.StoryListing != null ? story.StoryListing.StoryTitle : string.Empty,
-                story.AuthorId,
                 story.Author != null ? story.Author.UserName : null,
                 sa.AcknowledgmentRoleId,
                 sa.AcknowledgmentRole.RoleName))

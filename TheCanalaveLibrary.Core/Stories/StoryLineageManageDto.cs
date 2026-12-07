@@ -20,14 +20,13 @@ public record StoryLineageOutgoingDto(
 /// <summary>
 /// One incoming <see cref="StoryLineageStatus.Pending"/> request targeting a story the caller owns
 /// (the caller owns <see cref="TargetStoryId"/>) — the approval-inbox half of the owner-wide
-/// management page. <see cref="RequesterUserId"/>/<see cref="RequesterUserName"/> are the source
-/// story's author (nullable — a deleted account leaves the request orphaned but still visible/
-/// rejectable, matching the SET NULL policy elsewhere on this site).
+/// management page. <see cref="RequesterUserName"/> is the source story's author (nullable — a
+/// deleted account leaves the request orphaned but still visible/rejectable, matching the SET NULL
+/// policy elsewhere on this site).
 /// </summary>
 public record StoryLineageIncomingRequestDto(
     int SourceStoryId,
     string SourceTitle,
-    int? RequesterUserId,
     string? RequesterUserName,
     int TargetStoryId,
     string TargetTitle,

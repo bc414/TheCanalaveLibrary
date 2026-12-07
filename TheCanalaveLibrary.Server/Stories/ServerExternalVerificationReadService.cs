@@ -100,9 +100,6 @@ public class ServerExternalVerificationReadService(
                 el.Story.Author!.UserExternalIdentities
                     .Where(i => i.ExternalPlatformId == el.ExternalPlatformId && i.VerificationStatus == VerificationStatusEnum.Verified)
                     .Select(i => i.Handle).First(),
-                el.Story.Author!.UserExternalIdentities
-                    .Where(i => i.ExternalPlatformId == el.ExternalPlatformId && i.VerificationStatus == VerificationStatusEnum.Verified)
-                    .Select(i => i.ProfileUrl).First(),
                 el.DateVerificationRequested!.Value))
             .ToListAsync();
     }

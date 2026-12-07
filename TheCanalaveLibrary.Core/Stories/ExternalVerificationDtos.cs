@@ -43,7 +43,6 @@ public record PendingLinkVerificationDto(
     int AuthorUserId,
     string AuthorUserName,
     string AccountHandle,
-    string AccountProfileUrl,
     DateTime DateRequested);
 
 /// <summary>Author-facing per-link status, derived (never stored) from <see cref="VerificationStatusEnum"/> + the requested flag.</summary>

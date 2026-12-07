@@ -43,7 +43,7 @@ public class MyStoryLineagesPageTests : BunitContext
     }
 
     private static StoryLineageIncomingRequestDto Request(int source, int target, string sourceTitle, string targetTitle) =>
-        new(source, sourceTitle, RequesterUserId: 5, RequesterUserName: "AuthorBeta",
+        new(source, sourceTitle, RequesterUserName: "AuthorBeta",
             target, targetTitle, TypeId: 1, TypeName: "Inspired By");
 
     private static IElement IncomingRow(IRenderedComponent<MyStoryLineagesPage> cut, string sourceTitle) =>
