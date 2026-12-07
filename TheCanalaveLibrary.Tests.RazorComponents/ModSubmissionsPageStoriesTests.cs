@@ -182,19 +182,4 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         public Task ReinstateUserAsync(int targetUserId, string reason) => throw new NotImplementedException();
         public Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes) => throw new NotImplementedException();
     }
-
-    private sealed class EmptyExternalVerificationWriteService : IExternalVerificationWriteService
-    {
-        public Task<IReadOnlyList<VerificationPlatformDto>> GetVerificationPlatformsAsync() => Task.FromResult<IReadOnlyList<VerificationPlatformDto>>([]);
-        public Task<IReadOnlyList<ExternalAccountDto>> GetMyExternalAccountsAsync() => Task.FromResult<IReadOnlyList<ExternalAccountDto>>([]);
-        public Task<IReadOnlyList<PendingAccountVerificationDto>> GetPendingAccountVerificationsAsync() => Task.FromResult<IReadOnlyList<PendingAccountVerificationDto>>([]);
-        public Task<IReadOnlyList<PendingLinkVerificationDto>> GetPendingLinkVerificationsAsync() => Task.FromResult<IReadOnlyList<PendingLinkVerificationDto>>([]);
-        public Task<string> EnsureMyVerificationCodeAsync() => throw new NotImplementedException();
-        public Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request) => throw new NotImplementedException();
-        public Task RequestLinkVerificationAsync(int storyExternalLinkId) => throw new NotImplementedException();
-        public Task ApproveAccountVerificationAsync(int userExternalIdentityId) => throw new NotImplementedException();
-        public Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason) => throw new NotImplementedException();
-        public Task ApproveLinkVerificationAsync(int storyExternalLinkId) => throw new NotImplementedException();
-        public Task RejectLinkVerificationAsync(int storyExternalLinkId, string reason) => throw new NotImplementedException();
-    }
 }

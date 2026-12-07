@@ -47,7 +47,7 @@ public class StoryEditorPageTests : BunitContext
         Services.AddLogging();
         Services.AddSingleton<IStoryReadService>(_reads);
         Services.AddSingleton<IStoryWriteService>(_writes);
-        EmptyExternalVerificationService verification = new();
+        EmptyExternalVerificationWriteService verification = new();
         Services.AddSingleton<IExternalVerificationReadService>(verification);
         Services.AddSingleton<IExternalVerificationWriteService>(verification);
         Services.AddSingleton<ITagReadService>(new FakeTagReadService());
@@ -700,20 +700,5 @@ public class StoryEditorPageTests : BunitContext
         public Task<TagAdoptionPageDto?> GetMyAdoptionPageAsync(int targetTagId) => throw new NotImplementedException();
         public Task<IReadOnlyList<MyTagAdoptionSummaryDto>> GetMyAdoptionIndexAsync() => throw new NotImplementedException();
         public Task<TagChipDto?> FindOfficialTagByNameAsync(TagTypeEnum axis, string name) => Task.FromResult<TagChipDto?>(null);
-    }
-
-    private sealed class EmptyExternalVerificationService : IExternalVerificationWriteService
-    {
-        public Task<IReadOnlyList<VerificationPlatformDto>> GetVerificationPlatformsAsync() => Task.FromResult<IReadOnlyList<VerificationPlatformDto>>([]);
-        public Task<IReadOnlyList<ExternalAccountDto>> GetMyExternalAccountsAsync() => Task.FromResult<IReadOnlyList<ExternalAccountDto>>([]);
-        public Task<IReadOnlyList<PendingAccountVerificationDto>> GetPendingAccountVerificationsAsync() => Task.FromResult<IReadOnlyList<PendingAccountVerificationDto>>([]);
-        public Task<IReadOnlyList<PendingLinkVerificationDto>> GetPendingLinkVerificationsAsync() => Task.FromResult<IReadOnlyList<PendingLinkVerificationDto>>([]);
-        public Task<string> EnsureMyVerificationCodeAsync() => throw new NotImplementedException();
-        public Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request) => throw new NotImplementedException();
-        public Task RequestLinkVerificationAsync(int storyExternalLinkId) => throw new NotImplementedException();
-        public Task ApproveAccountVerificationAsync(int userExternalIdentityId) => throw new NotImplementedException();
-        public Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason) => throw new NotImplementedException();
-        public Task ApproveLinkVerificationAsync(int storyExternalLinkId) => throw new NotImplementedException();
-        public Task RejectLinkVerificationAsync(int storyExternalLinkId, string reason) => throw new NotImplementedException();
     }
 }
