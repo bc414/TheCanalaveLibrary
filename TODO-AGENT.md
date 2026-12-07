@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0102
+next id: TA-0103
 
 ## Entries
 
@@ -633,4 +633,11 @@ next id: TA-0102
 - do: an author whose mature setting is off sees and can pick their own M stories in the blog-post story picker, the settings pinnable-stories list, the series editor's member and addable lists, and the own-story pickers on /acknowledgments and /story-lineages, as the My Stories bookshelf tab already shows them; another viewer's reads stay rating-filtered
 - why: each page fetches the author's ids with GetStoryIdsByAuthorAsync, which lifts the rating filter for the author, then hydrates them with GetListingsByIdsAsync, which applies it again, against the author-lockout ruling; found as C1R1-82 and seen on 2026-12-07, when AuthorBeta with mature content off got ids 4, 5, 6, 9 and 12 from GET /api/stories/by-author/5 while /acknowledgments and /story-lineages offered only the three T stories
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
+- added: 2026-12-07
+
+### TA-0102 · ruling · A moderator can hard-delete illegal content from the report queue
+- do: the report queue's action panel offers, for a Story, Comment, BlogPost or Recommendation target, a separate illegal-content removal beside Hide content that resolves the report with ResolveWithRemovalAsync's hard delete after a confirmation that it cannot be undone, in both render modes; Hide content stays the default soft takedown, and a User or Message target gets no such control, a message's removal already being a delete
+- why: the hard delete is built through the service, the endpoint's hardDelete parameter and the WASM client, but ModReportsPage's removal always calls ResolveWithRemovalAsync without it, so a moderator reaches the ruling's illegal-content path only with a hand-built POST; found as C1R2-01 and seen on 2026-12-07, when AdminUser's action panel on /mod/reports for a story report offered only No action, Hide content, Warn user, Suspend user, Ban user and Cancel
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
+- source: .claude/rules/features/moderation.md
 - added: 2026-12-07
