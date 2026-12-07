@@ -2,14 +2,27 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// What <see cref="IStoryReadService.GetStoryForEditAsync"/> returns: the editable properties
-/// (<see cref="StoryUpdateDTO"/>) plus the story's current cover as a <b>read echo</b>. The cover is not
-/// a property edit (owner ruling): the write path never reads this field. The editor shows it, sets
-/// it through <see cref="IStoryWriteService.UploadCoverArtAsync"/> (which persists it) and clears it
-/// through <see cref="IStoryWriteService.RemoveCoverArtAsync"/>. Passing a <see cref="StoryEditDTO"/> to
-/// <see cref="IStoryWriteService.UpdateStoryAsync"/> is harmless: the cover rides along unread.
+/// (<see cref="StoryUpdateDTO"/>) plus <b>read echoes</b> the write path never reads: the status and
+/// rejection reason, the cover and the takedown flag. The cover is not a property edit (owner ruling).
+/// The editor shows it, sets it through <see cref="IStoryWriteService.UploadCoverArtAsync"/> (which
+/// persists it) and clears it through <see cref="IStoryWriteService.RemoveCoverArtAsync"/>. Passing a
+/// <see cref="StoryEditDTO"/> to <see cref="IStoryWriteService.UpdateStoryAsync"/> is harmless: the
+/// echoes ride along unread.
 /// </summary>
 public class StoryEditDTO : StoryUpdateDTO
 {
+    /// <summary>
+    /// Read echo only — ignored by <c>UpdateStoryAsync</c>. Lifecycle moves go through
+    /// <c>TransitionStatusAsync</c> (owner ruling).
+    /// </summary>
+    public StoryStatusEnum StoryStatusId { get; set; }
+
+    /// <summary>
+    /// Read echo only: the moderator's rejection reason while the story is <c>Rejected</c>, null in
+    /// every other status — so the author can see why before revising (spec §5.1).
+    /// </summary>
+    public string? RejectionReason { get; set; }
+
     /// <summary>The stored relative path of the current cover, or null. Read echo only.</summary>
     public string? CoverArtRelativeUrl { get; set; }
 

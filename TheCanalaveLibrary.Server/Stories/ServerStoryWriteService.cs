@@ -108,8 +108,8 @@ public class ServerStoryWriteService(
         await ValidateStructuredTagGatesAsync(dto, writeDb);
 
         // Never changes status (WU-StoryLifecycle, owner ruling): the mapper does not copy StoryStatusId, and
-        // dto.StoryStatusId is a read echo. An in-queue (PendingApproval) edit is allowed and stays
-        // PendingApproval — the moderator approves the row as it stands (owner rec).
+        // the write DTO carries none (StoryEditDTO's is a read echo). An in-queue (PendingApproval) edit is
+        // allowed and stays PendingApproval — the moderator approves the row as it stands (owner rec).
         // Never touches the cover either (owner ruling): it is on neither the DTO nor the mapper,
         // so a property edit cannot set, clear or delete it. UploadCoverArtAsync and
         // RemoveCoverArtAsync own the cover and its blob.

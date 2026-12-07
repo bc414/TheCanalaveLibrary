@@ -59,7 +59,7 @@ public class StoryMappersTests
         Story story = MakeDto().ToStory(); // seeds one tag (TagId 5)
         story.StoryStatusId = StoryStatusEnum.InProgress;
 
-        StoryUpdateDTO update = new()
+        StoryEditDTO update = new()
         {
             StoryId = 1,
             Title = "Updated Title",
@@ -76,7 +76,7 @@ public class StoryMappersTests
         story.StoryListing.StoryTitle.Should().Be("Updated Title");
         story.Rating.Should().Be(Rating.M);
         story.StoryStatusId.Should().Be(StoryStatusEnum.InProgress,
-            "StoryUpdateDTO.StoryStatusId is a read echo — the mapper must ignore it (WU-StoryLifecycle, owner ruling)");
+            "StoryEditDTO.StoryStatusId is a read echo — the mapper must ignore it (owner ruling)");
     }
 
     /// <summary>

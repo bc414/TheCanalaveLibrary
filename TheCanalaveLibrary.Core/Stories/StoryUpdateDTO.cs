@@ -3,7 +3,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Data Transfer Object for fetching a story's properties for editing and sending the new values back to the server.
+/// Data Transfer Object for sending a story's edited properties back to the server. The edit read,
+/// <c>GetStoryForEditAsync</c>, returns <see cref="StoryEditDTO"/>: these plus the read echoes.
 /// </summary>
 public class StoryUpdateDTO : IEditableStoryProperties
 {
@@ -12,20 +13,8 @@ public class StoryUpdateDTO : IEditableStoryProperties
     public string? ShortDescription { get; set; } = string.Empty;
     public Rating Rating { get; set; }
 
-    /// <summary>
-    /// Read echo only, populated by <c>GetStoryForEditAsync</c> — ignored by <c>UpdateStoryAsync</c>.
-    /// Lifecycle moves go through <c>TransitionStatusAsync</c> (WU-StoryLifecycle, owner ruling).
-    /// </summary>
-    public StoryStatusEnum StoryStatusId { get; set; }
-
-    /// <summary>
-    /// Read echo only: the moderator's rejection reason while the story is <c>Rejected</c>, null in
-    /// every other status — so the author can see why before revising (spec §5.1). Ignored on write.
-    /// </summary>
-    public string? RejectionReason { get; set; }
-
-    // No CoverArtRelativeUrl (owner ruling): UpdateStoryAsync cannot touch the cover. The editor
-    // reads it from StoryEditDTO, GetStoryForEditAsync's read echo.
+    // No StoryStatusId, RejectionReason or CoverArtRelativeUrl (owner rulings): UpdateStoryAsync
+    // changes neither status nor cover. The editor reads them from StoryEditDTO's read echoes.
     public string? LongDescription { get; set; }
     public StoryStatusEnum PostApprovalStatus { get; set; }
     public List<IStoryTag> StoryTags { get; set; } = new();

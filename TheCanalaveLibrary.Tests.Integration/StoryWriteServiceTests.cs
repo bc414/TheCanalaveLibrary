@@ -201,7 +201,6 @@ public class StoryWriteServiceTests(PostgresFixture postgres) : IntegrationTestB
         Title = title,
         ShortDescription = "Integration test story",
         Rating = Rating.T,
-        StoryStatusId = StoryStatusEnum.InProgress,
         LongDescription = "Integration test long description",
         PostApprovalStatus = StoryStatusEnum.InProgress,
         // CanSave() requires at least one Setting and one Genre tag.

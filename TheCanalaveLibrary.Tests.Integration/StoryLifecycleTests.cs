@@ -225,7 +225,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         {
             IStoryWriteService write = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
             IStoryReadService reads = scope.ServiceProvider.GetRequiredService<IStoryReadService>();
-            StoryUpdateDTO dto = (await reads.GetStoryForEditAsync(storyId))!;
+            StoryEditDTO dto = (await reads.GetStoryForEditAsync(storyId))!;
             dto.Title = "Edited while queued";
             dto.StoryStatusId = StoryStatusEnum.Completed; // forged — the echo must be ignored
             await write.UpdateStoryAsync(dto);
@@ -246,8 +246,8 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
 
         using IServiceScope scope = Factory.Services.CreateScope();
         IStoryReadService reads = scope.ServiceProvider.GetRequiredService<IStoryReadService>();
-        StoryUpdateDTO rejected = (await reads.GetStoryForEditAsync(rejectedId))!;
-        StoryUpdateDTO draft = (await reads.GetStoryForEditAsync(draftId))!;
+        StoryEditDTO rejected = (await reads.GetStoryForEditAsync(rejectedId))!;
+        StoryEditDTO draft = (await reads.GetStoryForEditAsync(draftId))!;
 
         rejected.StoryStatusId.Should().Be(StoryStatusEnum.Rejected);
         rejected.RejectionReason.Should().Be("Needs a summary.");
