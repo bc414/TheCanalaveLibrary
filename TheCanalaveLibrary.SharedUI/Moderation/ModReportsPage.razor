@@ -75,7 +75,7 @@
                             <td class="py-2 pr-4 text-(--color-text-muted)">@(r.ReporterUserName ?? "anonymous")</td>
                             <td class="py-2 pr-4 text-(--color-text-muted) text-xs">@r.DateReported.ToString("yyyy-MM-dd")</td>
                             <td class="py-2 pr-4">
-                                <span class="rounded px-1.5 py-0.5 text-xs font-medium @StatusBadgeClass(r.Status)">
+                                <span class="rounded px-1.5 py-0.5 text-xs font-medium @StatusBadges.ForReport(r.Status)">
                                     @r.Status
                                 </span>
                             </td>
@@ -342,13 +342,4 @@
         }
         finally { _acting = false; }
     }
-
-    private static string StatusBadgeClass(ReportStatusEnum status) => status switch
-    {
-        ReportStatusEnum.Open => "bg-warning/20 text-warning",
-        ReportStatusEnum.UnderReview => "bg-(--color-action-ink)/20 text-(--color-action-ink)",
-        ReportStatusEnum.ResolvedNoAction => "bg-(--color-surface-raised) text-(--color-text-muted)",
-        ReportStatusEnum.ResolvedActionTaken => "bg-success/20 text-success",
-        _ => "bg-(--color-surface-raised) text-(--color-text-muted)"
-    };
 }
