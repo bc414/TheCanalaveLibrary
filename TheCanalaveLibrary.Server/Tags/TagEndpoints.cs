@@ -25,9 +25,6 @@ public static class TagEndpoints
         group.MapGet("/directory", async (ITagReadService tags) =>
             Results.Ok(await tags.GetTagDirectoryAsync()));
 
-        group.MapGet("/", async (ITagReadService tags, TagTypeEnum type) =>
-            Results.Ok(await tags.GetTagsByTypeAsync(type)));
-
         group.MapGet("/chips/search", async (ITagReadService tags, TagTypeEnum type, string term) =>
             Results.Ok(await tags.SearchTagChipsAsync(type, term)));
 

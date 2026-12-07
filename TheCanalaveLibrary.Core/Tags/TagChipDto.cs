@@ -6,7 +6,6 @@ namespace TheCanalaveLibrary.Core;
 /// (e.g. <c>"bulbasaur"</c>) — NOT a resolved URL. Render components call
 /// <c>ISpriteReadService.GetSpriteUrl(ThemeContext.Slug, id, ThemeContext.PrefersAnimated)</c>
 /// themselves (see <c>layer2-services.md</c> "Sprite URLs Are Resolved At Render Time").
-/// Distinct from the lean <see cref="TagDropDownDTO"/> used as a typeahead source.
 ///
 /// <para><b>WU-TagFanon:</b> the per-tag fields (<see cref="IsFanon"/>,
 /// <see cref="AllowCustomName"/>, <see cref="ParentTagId"/>, <see cref="ParentTagName"/>) are

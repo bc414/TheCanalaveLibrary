@@ -16,9 +16,6 @@ public class ClientTagReadService(HttpClient http) : ITagReadService
     public async Task<List<TagDirectoryGroupDto>> GetTagDirectoryAsync() =>
         await Http.GetFromJsonAsync<List<TagDirectoryGroupDto>>("api/tags/directory") ?? [];
 
-    public async Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) =>
-        await Http.GetFromJsonAsync<List<TagDropDownDTO>>($"api/tags?type={(short)type}") ?? [];
-
     public async Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term)
     {
         // Mirror the server impl's blank-term short-circuit — no round trip for a no-op.

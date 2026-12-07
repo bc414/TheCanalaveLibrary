@@ -125,17 +125,4 @@ public class ServerTagReadService(
 
         return groups;
     }
-
-    // Block-bodied with an awaited query — returning the bare Task would dispose the factory
-    // context before the query streams (same lifetime pitfall as testing.md §"async methods that
-    // create a scope must await the call inside it").
-    public async Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type)
-    {
-        await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
-        return await readDb.Tags
-            .Where(t => t.TagTypeId == type)
-            .OrderBy(t => t.TagName)
-            .Select(t => new TagDropDownDTO { TagId = t.TagId, TagName = t.TagName })
-            .ToListAsync();
-    }
 }

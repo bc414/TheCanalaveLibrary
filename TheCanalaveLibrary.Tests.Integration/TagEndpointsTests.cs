@@ -46,14 +46,14 @@ public class TagEndpointsTests(PostgresFixture postgres) : IntegrationTestBase(p
     }
 
     [Fact]
-    public async Task GetByType_BindsEnumFromQuery()
+    public async Task SearchChips_BindsEnumFromQuery()
     {
         string name = $"TypeTag-{Guid.NewGuid():N}"[..20];
         await SeedTagAsync(name, TagTypeEnum.Setting);
 
         HttpClient client = Factory.CreateClient();
-        List<TagDropDownDTO>? tags = await client.GetFromJsonAsync<List<TagDropDownDTO>>(
-            $"/api/tags?type={(short)TagTypeEnum.Setting}");
+        List<TagChipDto>? tags = await client.GetFromJsonAsync<List<TagChipDto>>(
+            $"/api/tags/chips/search?type={(short)TagTypeEnum.Setting}&term={name}");
 
         tags.Should().NotBeNull();
         tags!.Should().Contain(t => t.TagName == name);

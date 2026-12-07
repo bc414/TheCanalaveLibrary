@@ -7,14 +7,10 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Integration tests for <see cref="ServerTagReadService"/> (WU3). Covers the two public behaviours:
-/// <list type="bullet">
-///   <item><see cref="ITagReadService.SearchTagChipsAsync"/> — ILike case-insensitive substring search
-///   against real Postgres, alphabetical ordering, MaxSearchResults cap (10), SpriteUrl resolution via
-///   FakeActiveUserContext theme/animation flags, empty/whitespace short-circuit.</item>
-///   <item><see cref="ITagReadService.GetTagsByTypeAsync"/> — type filter + alphabetical order,
-///   exercised with <see cref="TagTypeEnum.Genre"/>.</item>
-/// </list>
+/// Integration tests for <see cref="ServerTagReadService"/>:
+/// <see cref="ITagReadService.SearchTagChipsAsync"/> — ILike case-insensitive substring search
+/// against real Postgres, type filter, alphabetical ordering, MaxSearchResults cap (10), raw
+/// SpriteIdentifier, empty/whitespace short-circuit — and <see cref="ITagReadService.GetTagDirectoryAsync"/>.
 /// Uses Guid-suffixed fixture names and asserts only relative order/presence — never absolute position
 /// or total count — per the shared-accumulating-state rule in <c>canalave-conventions/testing.md</c>.
 /// </summary>
@@ -27,7 +23,7 @@ public class TagReadServiceTests(PostgresFixture postgres) : IntegrationTestBase
     private int _genreTagBelugaId;
     private int _genreTagCetaceanId;
 
-    // One Character tag — used to verify GetTagsByTypeAsync type-filter exclusion.
+    // One Character tag — used to verify SearchTagChipsAsync type-filter exclusion.
     private int _characterTagId;
 
     // Shared suffix keeps all fixture names globally unique within a test run.
@@ -157,40 +153,6 @@ public class TagReadServiceTests(PostgresFixture postgres) : IntegrationTestBase
         List<TagChipDto> result = await tagReadService.SearchTagChipsAsync(TagTypeEnum.Genre, capSuffix);
 
         result.Should().HaveCountLessThanOrEqualTo(10, "MaxSearchResults caps the result at 10 rows");
-    }
-
-    // ── GetTagsByTypeAsync ───────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetTagsByTypeAsync_Genre_ReturnsGenreTagsOrderedByName()
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ITagReadService tagReadService = scope.ServiceProvider.GetRequiredService<ITagReadService>();
-
-        List<TagDropDownDTO> result = await tagReadService.GetTagsByTypeAsync(TagTypeEnum.Genre);
-
-        // All three fixture Genre tags must appear (relative assertion — other tags may also be present).
-        List<int> ids = result.Select(t => t.TagId).ToList();
-        ids.Should().Contain([_genreTagAardvarkId, _genreTagBelugaId, _genreTagCetaceanId]);
-
-        // They must be in alphabetical order relative to each other.
-        int aardvarkIdx = ids.IndexOf(_genreTagAardvarkId);
-        int belugaIdx = ids.IndexOf(_genreTagBelugaId);
-        int cetaceanIdx = ids.IndexOf(_genreTagCetaceanId);
-        belugaIdx.Should().BeGreaterThan(aardvarkIdx);
-        cetaceanIdx.Should().BeGreaterThan(belugaIdx);
-    }
-
-    [Fact]
-    public async Task GetTagsByTypeAsync_Genre_DoesNotIncludeCharacterTags()
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ITagReadService tagReadService = scope.ServiceProvider.GetRequiredService<ITagReadService>();
-
-        List<TagDropDownDTO> result = await tagReadService.GetTagsByTypeAsync(TagTypeEnum.Genre);
-
-        result.Select(t => t.TagId).Should().NotContain(_characterTagId,
-            "GetTagsByTypeAsync(Genre) must filter to Genre tags only");
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────

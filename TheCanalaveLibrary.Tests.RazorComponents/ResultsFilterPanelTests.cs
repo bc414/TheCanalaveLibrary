@@ -334,8 +334,6 @@ public class ResultsFilterPanelTests : BunitContext
 /// </summary>
 internal sealed class FakeTagReadService : ITagReadService
 {
-    public Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) =>
-        Task.FromResult(new List<TagDropDownDTO>());
     public Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term) =>
         Task.FromResult(new List<TagChipDto>());
     public Task<List<TagChipDto>> GetTagChipsByIdsAsync(IReadOnlyList<int> tagIds) =>
