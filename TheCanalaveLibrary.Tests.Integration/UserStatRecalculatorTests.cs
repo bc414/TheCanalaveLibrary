@@ -105,15 +105,7 @@ public class UserStatRecalculatorTests(PostgresFixture postgres) : IntegrationTe
     {
         int followerId = await SeedUserAsync("Follower");
         int followedId = await SeedUserAsync("Followed");
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.FollowedUsers.Add(new FollowedUser
-            {
-                UserId = followerId, FollowedUserId = followedId, DateFollowed = DateTime.UtcNow,
-            });
-            await db.SaveChangesAsync();
-        }
+        await SeedFollowAsync(followerId, followedId);
 
         await RecalculateAsync();
 

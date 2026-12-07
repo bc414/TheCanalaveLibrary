@@ -159,6 +159,18 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
                 .SetProperty(u => u.SuspendedUntilUtc, suspendedUntilUtc));
     }
 
+    protected async Task SeedFollowAsync(int followerId, int followedId, bool receiveAlerts = true)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.FollowedUsers.Add(new FollowedUser
+        {
+            UserId = followerId, FollowedUserId = followedId,
+            DateFollowed = DateTime.UtcNow, ReceiveAlerts = receiveAlerts
+        });
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>
     /// Inserts a minimal story row and returns the new <c>StoryId</c>.
     /// <paramref name="authorId"/> is optional; pass the seeded user's id when a test needs

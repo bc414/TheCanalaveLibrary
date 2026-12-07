@@ -195,7 +195,7 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
     {
         await SetRecipientPrivacyAsync(_recipientId, SocialInteractionPermission.Following);
         // Seed the follow edge: recipient follows sender.
-        await SeedFollowAsync(followerId: _recipientId, followedId: _senderId);
+        await SeedFollowAsync(followerId: _recipientId, followedId: _senderId, receiveAlerts: false);
 
         Func<Task> act = async () => await CallStartAsync("Hello", "<p>Test</p>");
         await act.Should().NotThrowAsync();
@@ -546,25 +546,6 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
 
         User user = await db.Users.FindAsync(userId) ?? throw new InvalidOperationException("User not found.");
         user.PrivacySettings.AllowPrivateMessages = permission;
-        await db.SaveChangesAsync();
-    }
-
-    /// <summary>
-    /// Seeds a <see cref="FollowedUser"/> row so <paramref name="followerId"/> follows
-    /// <paramref name="followedId"/>. Used for the Following-tier gate test.
-    /// </summary>
-    private async Task SeedFollowAsync(int followerId, int followedId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        db.FollowedUsers.Add(new FollowedUser
-        {
-            UserId = followerId,
-            FollowedUserId = followedId,
-            DateFollowed = DateTime.UtcNow,
-            ReceiveAlerts = false
-        });
         await db.SaveChangesAsync();
     }
 }

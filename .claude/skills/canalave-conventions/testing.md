@@ -232,6 +232,8 @@ helpers on `IntegrationTestBase`:
   computed value.
 - `SetProfileVisibilityAsync(userId, visibility)` and `SetAccountStatusAsync(userId, status,
   suspendedUntilUtc = null)` — set those columns on a seeded user; do not add a private copy.
+- `SeedFollowAsync(followerId, followedId, receiveAlerts = true)` — inserts the `FollowedUser` row
+  of one user following another; do not add a private copy.
 - `SetActiveUser(FakeActiveUserContext value)` — swaps the `IActiveUserContext` singleton
   for this test's factory.
 

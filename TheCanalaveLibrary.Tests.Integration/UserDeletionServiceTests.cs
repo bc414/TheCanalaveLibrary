@@ -102,7 +102,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         int targetUserId = await SeedUserAsync();
         int followerUserId = await SeedUserAsync();
 
-        await SeedFollowedUserAsync(followerId: followerUserId, followedId: targetUserId);
+        await SeedFollowAsync(followerId: followerUserId, followedId: targetUserId);
 
         // Deleting the target would fail with a FK violation if the service did NOT clean up
         // FollowedUser rows where FollowedUserId == targetUserId first.
@@ -531,19 +531,6 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────
-
-    private async Task SeedFollowedUserAsync(int followerId, int followedId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.FollowedUsers.Add(new FollowedUser
-        {
-            UserId = followerId,
-            FollowedUserId = followedId,
-            DateFollowed = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync();
-    }
 
     private async Task SeedVouchAsync(int vouchingUserId, int vouchedUserId)
     {

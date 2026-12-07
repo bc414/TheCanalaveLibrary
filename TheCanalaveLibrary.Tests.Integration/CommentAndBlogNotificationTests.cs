@@ -768,18 +768,6 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
         return post.BlogPostId;
     }
 
-    private async Task SeedFollowAsync(int followerId, int followedId, bool receiveAlerts)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.FollowedUsers.Add(new FollowedUser
-        {
-            UserId = followerId, FollowedUserId = followedId,
-            DateFollowed = DateTime.UtcNow, ReceiveAlerts = receiveAlerts
-        });
-        await db.SaveChangesAsync();
-    }
-
     private async Task SeedInteractionAsync(
         int userId, int storyId,
         bool followed = false, bool favorite = false, bool readItLater = false, bool completed = false,

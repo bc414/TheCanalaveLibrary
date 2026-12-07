@@ -517,20 +517,6 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await db.SaveChangesAsync();
     }
 
-    private async Task SeedFollowAsync(int followerId, int followedId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.FollowedUsers.Add(new FollowedUser
-        {
-            UserId = followerId,
-            FollowedUserId = followedId,
-            ReceiveAlerts = true,
-            DateFollowed = DateTime.UtcNow,
-        });
-        await db.SaveChangesAsync();
-    }
-
     private async Task<int> CountProfileCommentsByAsync(int userId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

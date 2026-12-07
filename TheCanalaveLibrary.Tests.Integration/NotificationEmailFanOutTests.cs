@@ -410,7 +410,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
         // The recipient follows a story, and collapses NewChapterOnFollowedStory in the panel. The
         // settings page submits BOTH effective values, so email arrives as its current default (on).
         int storyId = await SeedStoryAsync(_actorId);
-        await SeedFollowAsync(_recipientId, storyId);
+        await SeedStoryFollowAsync(_recipientId, storyId);
 
         SetActiveUser(_recipientId);
         using (IServiceScope scope = Factory.Services.CreateScope())
@@ -617,7 +617,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
         Buffer.Enqueue(Enumerable.Range(0, count)
             .Select(i => new OutboundEmailWork(OutboundEmailKind.Notification, 9_000_000_000L + i)));
 
-    private async Task SeedFollowAsync(int userId, int storyId)
+    private async Task SeedStoryFollowAsync(int userId, int storyId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

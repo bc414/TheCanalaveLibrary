@@ -1482,20 +1482,6 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
     // ── Following: alerts on is a raise, alerts off a clear ───────────────────────────
 
-    private async Task SeedFollowAsync(int followerId, int followedId, bool receiveAlerts)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
-        db.FollowedUsers.Add(new FollowedUser
-        {
-            UserId = followerId,
-            FollowedUserId = followedId,
-            ReceiveAlerts = receiveAlerts,
-            DateFollowed = DateTime.UtcNow,
-        });
-        await db.SaveChangesAsync();
-    }
-
     private async Task<bool?> LoadReceiveAlertsAsync(int followerId, int followedId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

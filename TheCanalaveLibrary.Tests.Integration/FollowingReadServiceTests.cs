@@ -95,24 +95,6 @@ public class FollowingReadServiceTests(PostgresFixture postgres) : IntegrationTe
 
     // ── helpers ──────────────────────────────────────────────────────────────────
 
-    private async Task SeedFollowAsync(int userId, int followedId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        bool exists = await db.FollowedUsers.AnyAsync(f => f.UserId == userId && f.FollowedUserId == followedId);
-        if (!exists)
-        {
-            db.FollowedUsers.Add(new FollowedUser
-            {
-                UserId = userId,
-                FollowedUserId = followedId,
-                DateFollowed = DateTime.UtcNow
-            });
-            await db.SaveChangesAsync();
-        }
-    }
-
     private async Task SeedVouchAsync(int vouchingId, int vouchedId, string? text)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
