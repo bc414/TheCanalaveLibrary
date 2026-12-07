@@ -31,7 +31,7 @@ public class StoryPropertiesFormTests : BunitContext
         // form fields without needing a real JS runtime.
         JSInterop.Mode = JSRuntimeMode.Loose;
         // StoryPropertiesForm renders TagSelector children, which inject ITagReadService.
-        Services.AddSingleton<ITagReadService>(new FakeTagReadServiceForForm());
+        Services.AddSingleton<ITagReadService>(new FakeTagReadService());
         // TagChip and TagSelector inject ISpriteReadService for sprite URL resolution.
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
     }
@@ -441,16 +441,4 @@ public class StoryPropertiesFormTests : BunitContext
         cut.Render(p => p.Add(f => f.ViewModel, vm));
         cut.Markup.Should().NotContain("at least one Setting tag");
     }
-}
-
-file sealed class FakeTagReadServiceForForm : ITagReadService
-{
-    public Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) =>
-        Task.FromResult(new List<TagDropDownDTO>());
-    public Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term) =>
-        Task.FromResult(new List<TagChipDto>());
-    public Task<List<TagChipDto>> GetTagChipsByIdsAsync(IReadOnlyList<int> tagIds) =>
-        Task.FromResult(new List<TagChipDto>());
-    public Task<List<TagDirectoryGroupDto>> GetTagDirectoryAsync() =>
-        Task.FromResult(new List<TagDirectoryGroupDto>());
 }

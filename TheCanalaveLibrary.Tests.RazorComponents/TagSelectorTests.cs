@@ -32,15 +32,13 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class TagSelectorTests : BunitContext
 {
-    private readonly FakeTagReadService _fakeTagService = new();
-
     public TagSelectorTests()
     {
         // Loose JSInterop kept for uniformity with sibling suites (CanalaveTypeahead itself is JS-free).
         // Loose mode silently ignores unexpected calls rather than throwing.
         JSInterop.Mode = JSRuntimeMode.Loose;
 
-        Services.AddScoped<ITagReadService>(_ => _fakeTagService);
+        Services.AddScoped<ITagReadService>(_ => new FakeTagReadService());
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
     }
 
@@ -115,20 +113,4 @@ public class TagSelectorTests : BunitContext
 
     private static TagChipDto MakeChip(int id, string name, TagTypeEnum type) =>
         new() { TagId = id, TagName = name, TagTypeId = type };
-
-    // A minimal fake ITagReadService — TagSelector only calls SearchTagChipsAsync (typeahead),
-    // which we return an empty list for so no dropdown search paths are triggered.
-    private sealed class FakeTagReadService : ITagReadService
-    {
-        public Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term) =>
-            Task.FromResult(new List<TagChipDto>());
-
-        public Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) =>
-            Task.FromResult(new List<TagDropDownDTO>());
-
-        public Task<List<TagChipDto>> GetTagChipsByIdsAsync(IReadOnlyList<int> tagIds) =>
-            Task.FromResult(new List<TagChipDto>());
-        public Task<List<TagDirectoryGroupDto>> GetTagDirectoryAsync() =>
-            Task.FromResult(new List<TagDirectoryGroupDto>());
-    }
 }

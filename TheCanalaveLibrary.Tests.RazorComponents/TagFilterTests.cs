@@ -29,7 +29,7 @@ public class TagFilterTests : BunitContext
 
     public TagFilterTests()
     {
-        Services.AddScoped<ITagReadService>(_ => new FakeTagReadServiceForTagFilter());
+        Services.AddScoped<ITagReadService>(_ => new FakeTagReadService());
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
         Services.AddScoped<ISavedTagSelectionReadService>(_ => _stsReadService);
         Services.AddScoped<ISavedTagSelectionWriteService>(_ => _stsWriteService);
@@ -135,20 +135,5 @@ public class TagFilterTests : BunitContext
             .Add(c => c.IncludedTags, [new TagChipDto { TagId = 100, TagName = "Adventure", TagTypeId = TagTypeEnum.Genre }]));
 
         cut.Markup.Should().NotContain("Adventure");
-    }
-
-    /// <summary>
-    /// A fake ITagReadService whose SearchTagChipsAsync is never expected to be exercised in these
-    /// tests (no typeahead interaction) — present only so TagSelector (nested under TagFilter) can
-    /// construct without a missing-service DI failure.
-    /// </summary>
-    private sealed class FakeTagReadServiceForTagFilter : ITagReadService
-    {
-        public Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term) =>
-            Task.FromResult(new List<TagChipDto>());
-        public Task<List<TagDropDownDTO>> GetTagsByTypeAsync(TagTypeEnum type) =>
-            Task.FromResult(new List<TagDropDownDTO>());
-        public Task<List<TagChipDto>> GetTagChipsByIdsAsync(IReadOnlyList<int> tagIds) => Task.FromResult(new List<TagChipDto>());
-        public Task<List<TagDirectoryGroupDto>> GetTagDirectoryAsync() => Task.FromResult(new List<TagDirectoryGroupDto>());
     }
 }
