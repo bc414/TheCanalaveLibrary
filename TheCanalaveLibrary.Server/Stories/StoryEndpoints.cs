@@ -13,11 +13,13 @@ namespace TheCanalaveLibrary.Server;
 /// Read auth: public for every browse/listing/detail read — mirrors the public
 /// <c>StoryPage</c> (<c>/story/{StoryId:int}/{*StorySlug}</c>, no <c>[Authorize]</c> — "stories are
 /// publicly visible") and the public discovery surfaces that consume
-/// <see cref="IStoryReadService.GetListingsAsync"/>/<see cref="IStoryReadService.GetRandomBatchAsync"/>/
-/// <see cref="IStoryReadService.FilterCandidateIdsAsync"/>. This includes
+/// <see cref="IStoryReadService.GetListingsAsync"/>/<see cref="IStoryReadService.GetRandomBatchAsync"/>.
+/// This includes
 /// <see cref="IStoryReadService.GetStoryIdsByAuthorAsync"/> (anonymous-callable since
 /// WU-AccessGate Phase 1 — it feeds the public profile Stories tab; the service keeps the
-/// ContentRating bypass owner-only and enforces the author's ProfileVisibility). Two exceptions:
+/// ContentRating bypass owner-only and enforces the author's ProfileVisibility).
+/// <see cref="IStoryReadService.FilterCandidateIdsAsync"/> has no route: only
+/// <c>ServerTreeSearchReadService.SearchAsync</c> calls it, in-process. Two exceptions:
 /// <see cref="IStoryReadService.GetStoryForEditAsync"/>
 /// feeds only <c>StoryEditorPage</c> (<c>@attribute [Authorize]</c>), so it is gated to mirror that
 /// page. <see cref="IStoryReadService.SearchStoriesByTitleAsync"/> is gated too — genuinely unsure:
@@ -76,10 +78,9 @@ public static class StoryEndpoints
         // has no static check for minimal-API parameter-source inference).
         // Wrapped in ExecuteAsync (WU-ErrorHandling2 audit, 2026-07-30): ApplyFiltersAsync's
         // ValidateShipShape throws StoryValidationException for malformed ship criteria — this
-        // and the other two ApplyFiltersAsync-backed reads below (/random-batch,
-        // /filter-candidates) were left unwrapped after WU-TagFanon upgraded the exception type
-        // to a user-facing one but never touched the endpoint, so malformed ship input still
-        // 500'd instead of 400ing.
+        // and the other ApplyFiltersAsync-backed read below (/random-batch) were left unwrapped
+        // after WU-TagFanon upgraded the exception type to a user-facing one but never touched the
+        // endpoint, so malformed ship input still 500'd instead of 400ing.
         group.MapPost("/query", (
                 IStoryReadService stories, StoryFilterDto filter, [FromQuery] int[]? restrictToStoryIds,
                 [FromQuery] bool personalScope = false) =>
@@ -110,13 +111,6 @@ public static class StoryEndpoints
                 IStoryReadService stories, StoryFilterDto filter, int batchSize) =>
             EndpointHelpers.ExecuteAsync(async () =>
                 Results.Ok(await stories.GetRandomBatchAsync(filter, batchSize))));
-
-        // Same [FromQuery] requirement as /query above — candidateIds sits alongside the
-        // body-inferred filter DTO in one handler.
-        group.MapPost("/filter-candidates", (
-                IStoryReadService stories, [FromQuery] int[] candidateIds, StoryFilterDto filter) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-                Results.Ok(await stories.FilterCandidateIdsAsync(candidateIds, filter))));
 
         // Anonymous-callable (WU-AccessGate Phase 1): feeds the PUBLIC profile Stories tab, which
         // 401-crashed on the anonymous WASM pass under the old RequireAuthorization gate (the

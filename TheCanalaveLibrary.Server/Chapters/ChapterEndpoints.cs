@@ -60,9 +60,6 @@ public static class ChapterEndpoints
             async (IChapterReadService chapters, int storyId) =>
                 Results.Json(await chapters.GetViewerLastInteractionUtcAsync(storyId)));
 
-        group.MapGet("/{storyId:int}/export", async (IChapterReadService chapters, int storyId) =>
-            Results.Ok(await chapters.GetChaptersForExportAsync(storyId)));
-
         // Author-only editor read — see class doc's authorization note. Wrapped in
         // ExecuteAsync (unlike the other reads) because GetChapterForEditAsync enforces the
         // author gate and throws UnauthorizedAccessException for a non-author — the shared helper

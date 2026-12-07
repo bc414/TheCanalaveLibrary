@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
@@ -144,6 +146,25 @@ public sealed class TreeSearchComposeTests(PostgresFixture postgres) : Integrati
 
         result.Items.Select(i => i.Story.StoryId).Should().BeEquivalentTo([notIgnored],
             "the viewer's Ignored story is excluded by the composed EF filter, not by the raw-reached traversal");
+    }
+
+    [Fact]
+    public async Task SearchEndpoint_TooManyShipMembers_Returns400()
+    {
+        // The composed filter's ship validation throws only once the traversal reaches a story, and
+        // the /search route's ExecuteAsync wrap answers it 400, not an unhandled 500.
+        int root = await SeedStoryAsync();
+        int reached = await SeedStoryAsync();
+        int user = await SeedUserAsync();
+        await FavoriteAsync(user, root); await FavoriteAsync(user, reached);
+        await RebuildMartsAsync();
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsJsonAsync("/api/tree-search/search",
+            new TreeSearchListingRequest(
+                new TreeSearchRequest { RootStoryId = root, MaxDegrees = 2, EdgeTypes = [TreeSearchEdgeType.Favorite] },
+                new StoryFilterDto { IncludedShips = [new ShipFilterDto { MemberTagIds = [1, 2, 3, 4] }] }));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     // ── Rating filter still applies (via the EF global query filter, not the rCTE) ───────────

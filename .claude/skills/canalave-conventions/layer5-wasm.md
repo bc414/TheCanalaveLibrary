@@ -102,15 +102,15 @@ with `PostAsJsonAsync`; the pattern is `StoryEndpoints`' `/query` and
   must read), so the endpoint is wrapped in `EndpointHelpers.ExecuteAsync`: the client reuses
   `ClientHttpHelpers.ThrowIfWriteFailedAsync` with that family's factory, so the exception type and
   its error list survive the hop.
-- **The endpoint is wrapped but throws only BCL guard exceptions** (`TraverseAsync`'s
-  `ArgumentException`): `ThrowIfReadFailedAsync`, whose 400 arm surfaces the detail as an
+- **The endpoint is wrapped but throws only BCL guard exceptions** (an `ArgumentException`):
+  `ThrowIfReadFailedAsync`, whose 400 arm surfaces the detail as an
   `InvalidOperationException` (§"The Error-Translation Contract").
 - **The endpoint is a plain pass-through that never answers a typed 400**:
   `EnsureSuccessStatusCode` — a failure there is a client bug or a fault, not a user-facing
   validation case.
 
 Sub-route naming: `/query` when the interface has exactly one such read; a short descriptive
-segment (`/neighbors/story`, `/neighbors/user`, `/traverse`) when it has more than one — mirror the
+segment (`/neighbors/story`, `/neighbors/user`) when it has more than one — mirror the
 method name, don't invent new vocabulary.
 
 **Gotcha: array/collection parameters on non-GET handlers ALWAYS need explicit `[FromQuery]`** —

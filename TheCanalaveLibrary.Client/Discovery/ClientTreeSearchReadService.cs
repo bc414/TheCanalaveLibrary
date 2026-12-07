@@ -18,15 +18,15 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public class ClientTreeSearchReadService(HttpClient http) : ITreeSearchReadService
 {
-    public async Task<TreeSearchResultDto> TraverseAsync(TreeSearchRequest request, CancellationToken ct = default)
-    {
-        // Server-side Validate(request) throws ArgumentException (400) for a malformed request —
-        // now wrapped in ExecuteAsync server-side (WU-ErrorHandling2, 2026-07-30, same WU); read
-        // translator here so it surfaces as a 400, not an unhandled 500.
-        HttpResponseMessage response = await http.PostAsJsonAsync("api/tree-search/traverse", request);
-        await ClientHttpHelpers.ThrowIfReadFailedAsync(response);
-        return (await response.Content.ReadFromJsonAsync<TreeSearchResultDto>())!;
-    }
+    /// <summary>
+    /// Server-internal — TreeSearchEndpoints maps no route for it (only the dev diagnostics endpoint
+    /// calls it, in-process). Implemented only to satisfy the interface; reaching it over WASM is a
+    /// bug — same pattern as <c>ClientBadgeWriteService.AwardAsync</c>.
+    /// </summary>
+    public Task<TreeSearchResultDto> TraverseAsync(TreeSearchRequest request, CancellationToken ct = default) =>
+        throw new NotSupportedException(
+            "TraverseAsync is server-internal. TreeSearchEndpoints maps no HTTP surface for it, " +
+            "so it must never be reachable from a WASM component.");
 
     public async Task<TreeSearchListingResultDto> SearchAsync(
         TreeSearchRequest request, StoryFilterDto filter, CancellationToken ct = default)

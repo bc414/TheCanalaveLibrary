@@ -88,16 +88,17 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
         return await response.Content.ReadFromJsonAsync<StoryListingDto[]>() ?? [];
     }
 
-    public async Task<IReadOnlyList<int>> FilterCandidateIdsAsync(
-        IReadOnlyCollection<int> candidateIds, StoryFilterDto filter)
-    {
-        if (candidateIds.Count == 0) return []; // mirrors the server impl's short-circuit
-
-        string query = string.Join('&', candidateIds.Select(id => $"candidateIds={id}"));
-        HttpResponseMessage response = await Http.PostAsJsonAsync($"api/stories/filter-candidates?{query}", filter);
-        await ThrowIfWriteFailedAsync(response);
-        return await response.Content.ReadFromJsonAsync<List<int>>() ?? [];
-    }
+    /// <summary>
+    /// Server-internal — StoryEndpoints maps no route for it (only
+    /// <c>ServerTreeSearchReadService.SearchAsync</c> calls it, in-process). Implemented only to
+    /// satisfy the interface; reaching it over WASM is a bug — same pattern as
+    /// <c>ClientBadgeWriteService.AwardAsync</c>.
+    /// </summary>
+    public Task<IReadOnlyList<int>> FilterCandidateIdsAsync(
+        IReadOnlyCollection<int> candidateIds, StoryFilterDto filter) =>
+        throw new NotSupportedException(
+            "FilterCandidateIdsAsync is server-internal. StoryEndpoints maps no HTTP surface for it, " +
+            "so it must never be reachable from a WASM component.");
 
     public async Task<IReadOnlyList<int>> GetStoryIdsByAuthorAsync(int authorId) =>
         await Http.GetFromJsonAsync<List<int>>($"api/stories/by-author/{authorId}") ?? [];

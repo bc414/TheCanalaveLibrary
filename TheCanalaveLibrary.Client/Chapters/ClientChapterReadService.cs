@@ -56,6 +56,14 @@ public class ClientChapterReadService(HttpClient http) : IChapterReadService
         return await ClientHttpHelpers.ReadNullableFromJsonAsync<ChapterReadingDto?>(response.Content);
     }
 
-    public async Task<IReadOnlyList<ChapterExportDto>> GetChaptersForExportAsync(int storyId) =>
-        await Http.GetFromJsonAsync<List<ChapterExportDto>>($"api/chapters/{storyId}/export") ?? [];
+    /// <summary>
+    /// Server-internal — ChapterEndpoints maps no route for it (only <c>ServerExportService</c>
+    /// calls it, in-process; the export download is ExportEndpoints' plain GET). Implemented only to
+    /// satisfy the interface; reaching it over WASM is a bug — same pattern as
+    /// <c>ClientBadgeWriteService.AwardAsync</c>.
+    /// </summary>
+    public Task<IReadOnlyList<ChapterExportDto>> GetChaptersForExportAsync(int storyId) =>
+        throw new NotSupportedException(
+            "GetChaptersForExportAsync is server-internal. ChapterEndpoints maps no HTTP surface for " +
+            "it, so it must never be reachable from a WASM component.");
 }

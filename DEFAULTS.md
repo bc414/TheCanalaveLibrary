@@ -82,11 +82,11 @@ next id: DF-0021
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Comments
 - taken: 2026-12-01
 
-### DF-0013 · convention · Where the methods only other server services may call live
-- default: the generation methods other server services call in-process, every notification-minting `Notify*` method and the badge `AwardAsync`, stay on the shared write interfaces; their WASM client implementations throw `NotSupportedException`, no component calls them and no endpoint maps them
-- why: one write interface per service serves the circuit, the server's producers and the client alike; the cost is that a component calling one works on the circuit and throws on WASM, and an endpoint mapped to make it work would let any WASM caller mint notifications or badges, with nothing but the client classes' comments to say so (was worksheet D37)
-- code: TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.Client/Notifications/ClientNotificationWriteService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.Client/Badges/ClientBadgeWriteService.cs, TheCanalaveLibrary.Server/Program.cs
-- taken: 2026-12-01
+### DF-0013 · convention · Where the methods only server code calls live
+- default: a method only server code calls in-process, such as every notification-minting `Notify*` method, the badge `AwardAsync` and the reads only another server service or the dev diagnostics use, stays on its shared interface; its WASM client implementation throws `NotSupportedException`, no component calls it and no endpoint maps it
+- why: one interface per service serves the circuit, the server's callers and the client alike; the cost is that a component calling one works on the circuit and throws on WASM, with nothing but the client classes' comments to say so; an endpoint mapped for a read no WASM component calls is surface nothing uses, and one mapped for a generation method would let any WASM caller mint notifications or badges (was worksheet D37)
+- code: TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.Client/Notifications/ClientNotificationWriteService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.Client/Badges/ClientBadgeWriteService.cs, TheCanalaveLibrary.Client/Chapters/ClientChapterReadService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryReadService.cs, TheCanalaveLibrary.Client/Discovery/ClientTreeSearchReadService.cs, TheCanalaveLibrary.Server/Program.cs
+- taken: 2026-12-07
 
 ### DF-0014 · unseen · What keeps another site from acting through a signed-in member's cookie
 - default: the auth cookie's `SameSite=Lax` is the only cross-site request forgery control for the cookie-authenticated JSON API and for the upload and form endpoints that disable antiforgery; no endpoint changes data on a GET on the strength of the cookie alone, a GET that writes (the email confirmations) carrying a single-use token in its link, and the cookie is never set looser than `Lax`

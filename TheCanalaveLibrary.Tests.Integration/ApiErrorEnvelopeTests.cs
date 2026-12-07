@@ -22,17 +22,17 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
     // ── TreeSearchEndpoints — Validate(request)'s ArgumentException ─────────────
 
     [Fact]
-    public async Task TreeSearchTraverse_NeitherRootSet_Returns400WithDetailMessage()
+    public async Task TreeSearchSearch_NeitherRootSet_Returns400WithDetailMessage()
     {
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/tree-search/traverse", new TreeSearchRequest
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/tree-search/search", new TreeSearchListingRequest(new TreeSearchRequest
         {
             RootStoryId = null,
             RootUserId = null,
             EdgeTypes = [TreeSearchEdgeType.Favorite],
             MaxDegrees = 2,
             ResultCap = 50,
-        });
+        }, new StoryFilterDto()));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         string body = await response.Content.ReadAsStringAsync();
@@ -40,16 +40,16 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
     }
 
     [Fact]
-    public async Task TreeSearchTraverse_NoEdgeTypes_Returns400()
+    public async Task TreeSearchSearch_NoEdgeTypes_Returns400()
     {
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/tree-search/traverse", new TreeSearchRequest
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/tree-search/search", new TreeSearchListingRequest(new TreeSearchRequest
         {
             RootStoryId = 1,
             EdgeTypes = [],
             MaxDegrees = 2,
             ResultCap = 50,
-        });
+        }, new StoryFilterDto()));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -94,22 +94,6 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         string body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("Story validation failed");
-    }
-
-    [Fact]
-    public async Task StoryFilterCandidates_TooManyShipMembers_Returns400()
-    {
-        HttpClient client = Factory.CreateClient();
-        int storyId = await SeedStoryAsync();
-        StoryFilterDto filter = new()
-        {
-            IncludedShips = [new ShipFilterDto { MemberTagIds = [1, 2, 3, 4] }],
-        };
-
-        HttpResponseMessage response = await client.PostAsJsonAsync(
-            $"/api/stories/filter-candidates?candidateIds={storyId}", filter);
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     // ── MessagingEndpoints — the membership-guard KeyNotFoundException + auth safety net ──
@@ -191,11 +175,11 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
     public async Task ANonValidation400_CarriesNoErrorsExtension()
     {
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/tree-search/traverse", new TreeSearchRequest
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/tree-search/search", new TreeSearchListingRequest(new TreeSearchRequest
         {
             RootStoryId = null, RootUserId = null, EdgeTypes = [TreeSearchEdgeType.Favorite],
             MaxDegrees = 2, ResultCap = 50,
-        });
+        }, new StoryFilterDto()));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
