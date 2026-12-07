@@ -19,15 +19,6 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    private async Task SetProfileVisibilityAsync(int userId, ProfileVisibility visibility)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        User user = await db.Users.SingleAsync(u => u.Id == userId);
-        user.PrivacySettings.ProfileVisibility = visibility;
-        await db.SaveChangesAsync();
-    }
-
     private async Task SetActivityStatusAsync(int userId, bool showActivityStatus, DateTime lastActiveUtc)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -137,6 +138,25 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         configure?.Invoke(stat);
         db.UserStats.Add(stat);
         await db.SaveChangesAsync();
+    }
+
+    protected async Task SetProfileVisibilityAsync(int userId, ProfileVisibility visibility)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        User user = await db.Users.FirstAsync(u => u.Id == userId);
+        user.PrivacySettings.ProfileVisibility = visibility;
+        await db.SaveChangesAsync();
+    }
+
+    protected async Task SetAccountStatusAsync(int userId, AccountStatusEnum status, DateTime? suspendedUntilUtc = null)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Users.Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.AccountStatus, status)
+                .SetProperty(u => u.SuspendedUntilUtc, suspendedUntilUtc));
     }
 
     /// <summary>

@@ -545,7 +545,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
                 target, _reasonId, ModeratorActionType.WarnUser, "x"))
             .Should().ThrowAsync<ModerationValidationException>().WithMessage("*would lift the suspension*");
 
-        await SetUserStatusAsync(target, AccountStatusEnum.Suspended, DateTime.UtcNow.AddDays(-1));
+        await SetAccountStatusAsync(target, AccountStatusEnum.Suspended, DateTime.UtcNow.AddDays(-1));
         await Mod().ApplyAccountActionToUserAsync(target, _reasonId, ModeratorActionType.WarnUser, "Expired, now warned.");
         User user = await LoadUserAsync(target);
         user.AccountStatus.Should().Be(AccountStatusEnum.Warned);
@@ -954,14 +954,6 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await Db(scope).Users.AsNoTracking().SingleAsync(u => u.Id == userId);
-    }
-
-    private async Task SetUserStatusAsync(int userId, AccountStatusEnum status, DateTime? until)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        await Db(scope).Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s
-            .SetProperty(u => u.AccountStatus, status)
-            .SetProperty(u => u.SuspendedUntilUtc, until));
     }
 
     private async Task DeleteUserAsync(int userId)

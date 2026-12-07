@@ -710,14 +710,6 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmed, confirmed));
     }
 
-    private async Task SetAccountStatusAsync(int userId, AccountStatusEnum status)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await db.Users.Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.AccountStatus, status));
-    }
-
     private async Task<string> EmailOfAsync(int userId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

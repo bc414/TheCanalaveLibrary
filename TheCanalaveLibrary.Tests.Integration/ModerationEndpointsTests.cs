@@ -262,12 +262,4 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         response.StatusCode.Should().Be(HttpStatusCode.NotFound,
             "the history read now runs inside ExecuteAsync (its service can throw) and keeps its 404");
     }
-
-    private async Task SetAccountStatusAsync(int userId, AccountStatusEnum status)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
-            .Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.AccountStatus, status));
-    }
 }

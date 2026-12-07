@@ -313,13 +313,7 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
         int favoriterId = await SeedUserAsync("PvFavoriter");
         await SeedFollowAsync(followerId, _authorId, receiveAlerts: true);
         await SeedInteractionAsync(favoriterId, storyId, favorite: true);
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            User author = await db.Users.FirstAsync(u => u.Id == _authorId);
-            author.PrivacySettings.ProfileVisibility = visibility;
-            await db.SaveChangesAsync();
-        }
+        await SetProfileVisibilityAsync(_authorId, visibility);
 
         await CreateAndPublishProfilePostAsync(_authorId, storyId);
 
@@ -724,15 +718,6 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
     }
 
     // ── Seeding helpers ──────────────────────────────────────────────────────────
-
-    private async Task SetProfileVisibilityAsync(int userId, ProfileVisibility visibility)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        User user = await db.Users.FirstAsync(u => u.Id == userId);
-        user.PrivacySettings.ProfileVisibility = visibility;
-        await db.SaveChangesAsync();
-    }
 
     private async Task<int> SeedGroupAsync(int creatorId)
     {

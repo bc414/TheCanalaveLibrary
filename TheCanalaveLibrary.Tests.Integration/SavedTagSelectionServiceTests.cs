@@ -568,15 +568,6 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     // Seeding helper — local to this class (mirrors TreeSearchComposeTests.SeedTagAsync)
     // ─────────────────────────────────────────────────────────────────────────────
 
-    private async Task SetProfileVisibilityAsync(int userId, ProfileVisibility visibility)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        User user = await db.Users.FirstAsync(u => u.Id == userId);
-        user.PrivacySettings.ProfileVisibility = visibility;
-        await db.SaveChangesAsync();
-    }
-
     private async Task<int> SeedTagAsync()
     {
         using IServiceScope scope = Factory.Services.CreateScope();

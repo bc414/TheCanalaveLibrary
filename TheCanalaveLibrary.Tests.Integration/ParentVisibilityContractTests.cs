@@ -149,16 +149,6 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         return group.GroupId;
     }
 
-    private async Task SetProfileVisibilityAsync(int userId, ProfileVisibility visibility)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
-
-        User user = await db.Users.FirstAsync(u => u.Id == userId);
-        user.PrivacySettings.ProfileVisibility = visibility;
-        await db.SaveChangesAsync();
-    }
-
     private async Task TakeDownStoryAsync(int storyId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

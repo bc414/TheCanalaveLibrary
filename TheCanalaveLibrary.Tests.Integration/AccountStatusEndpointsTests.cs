@@ -92,16 +92,6 @@ public class AccountStatusEndpointsTests(PostgresFixture postgres) : Integration
 
     // ── helpers ──────────────────────────────────────────────────────────────────
 
-    private async Task SetAccountStatusAsync(int userId, AccountStatusEnum status, DateTime? suspendedUntilUtc = null)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await db.Users.Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(u => u.AccountStatus, status)
-                .SetProperty(u => u.SuspendedUntilUtc, suspendedUntilUtc));
-    }
-
     /// <summary>Seeds a report targeting a User (required by ApplyAccountActionAsync).</summary>
     private async Task<long> SeedUserReportAsync(int targetUserId, int reporterId)
     {

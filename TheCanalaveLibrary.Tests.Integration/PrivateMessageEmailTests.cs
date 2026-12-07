@@ -201,12 +201,7 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
         // Account status is not a gate: a built default. What bounds it is the run rule. A recipient
         // who cannot sign in never reads, so the run never reopens. Changing the default must fail
         // this test and be argued for.
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
-                .Where(u => u.Id == _recipientId)
-                .ExecuteUpdateAsync(s => s.SetProperty(u => u.AccountStatus, AccountStatusEnum.Banned));
-        }
+        await SetAccountStatusAsync(_recipientId, AccountStatusEnum.Banned);
         int conversationId = await StartAsync();
         (await FlushAsync()).Should().Be(1, "a restricted account is mailed like any other");
 

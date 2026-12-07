@@ -218,16 +218,6 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
         return await signInManager.CanSignInAsync(user);
     }
 
-    private async Task SetAccountStatusAsync(int userId, AccountStatusEnum status, DateTime? suspendedUntilUtc = null)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await db.Users.Where(u => u.Id == userId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(u => u.AccountStatus, status)
-                .SetProperty(u => u.SuspendedUntilUtc, suspendedUntilUtc));
-    }
-
     private async Task<string?> GetSecurityStampAsync(int userId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
