@@ -183,7 +183,7 @@ else
                         <PollView @key="poll.PollId"
                                   Poll="poll"
                                   CurrentUserId="_currentUserId"
-                                  OnPollChanged="p => HandlePollChanged(poll.PollId, p)" />
+                                  OnPollChanged="p => Polls = PollView.ApplyChange(Polls, poll.PollId, p)" />
                     }
                 </div>
             </CanalaveErrorBoundary>
@@ -334,13 +334,6 @@ else
             _spoilerRevealed = true;
         else
             _showSpoilerConfirm = true;
-    }
-
-    private void HandlePollChanged(int pollId, PollDto? updated)
-    {
-        Polls = updated is null
-            ? (Polls ?? []).Where(p => p.PollId != pollId).ToArray()
-            : (Polls ?? []).Select(p => p.PollId == pollId ? updated : p).ToArray();
     }
 
     private async Task HandleLikeAsync()

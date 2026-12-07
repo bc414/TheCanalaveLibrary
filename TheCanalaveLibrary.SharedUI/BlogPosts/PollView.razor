@@ -230,6 +230,12 @@
     /// vote withdrawal on a poll the viewer can no longer see.</summary>
     [Parameter] public EventCallback<PollDto?> OnPollChanged { get; set; }
 
+    /// <summary>A host's list after <see cref="OnPollChanged"/> for poll <paramref name="pollId"/>:
+    /// the refreshed poll replaces it, null removes it.</summary>
+    public static PollDto[] ApplyChange(PollDto[]? polls, int pollId, PollDto? updated) => updated is null
+        ? (polls ?? []).Where(p => p.PollId != pollId).ToArray()
+        : (polls ?? []).Select(p => p.PollId == pollId ? updated : p).ToArray();
+
     /// <summary>Raised when the manager clicks Edit — the parent owns the edit form.</summary>
     [Parameter] public EventCallback<PollDto> OnEditRequested { get; set; }
 

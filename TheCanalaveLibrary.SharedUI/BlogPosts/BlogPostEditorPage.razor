@@ -67,7 +67,7 @@
                                       Poll="poll"
                                       CurrentUserId="@ResolvedUserId"
                                       CanManage="true"
-                                      OnPollChanged="p => HandlePollChanged(poll.PollId, p)"
+                                      OnPollChanged="p => _polls = PollView.ApplyChange(_polls, poll.PollId, p)"
                                       OnEditRequested="StartPollEdit" />
                         }
 
@@ -199,10 +199,7 @@
         _pollEditingConfigLocked = false;
         _pollErrors = null;
         _pollErrorsIsSessionExpired = false;
-        _pollEditing = new PollEditDto
-        {
-            Options = [new PollOptionEditDto(null, ""), new PollOptionEditDto(null, "")],
-        };
+        _pollEditing = PollEditorForm.NewModel();
     }
 
     private void StartPollEdit(PollDto poll)
@@ -211,20 +208,7 @@
         _pollEditingConfigLocked = poll.ConfigLocked;
         _pollErrors = null;
         _pollErrorsIsSessionExpired = false;
-        _pollEditing = new PollEditDto
-        {
-            PollName = poll.PollName,
-            Description = poll.Description,
-            DateOpened = poll.DateOpened,
-            DateClosed = poll.DateClosed,
-            AllowMultiple = poll.AllowMultiple,
-            ResultsVisibility = poll.ResultsVisibility,
-            AnonymityMode = poll.AnonymityMode,
-            Options = poll.Options
-                .OrderBy(o => o.SortOrder)
-                .Select(o => new PollOptionEditDto(o.PollOptionId, o.Text))
-                .ToList(),
-        };
+        _pollEditing = PollEditorForm.ModelFor(poll);
     }
 
     private void CancelPollEditor()
@@ -244,13 +228,6 @@
 
         try
         {
-            // datetime-local yields Kind=Unspecified; entered values are UTC by contract
-            // (Npgsql rejects non-UTC writes to timestamptz).
-            if (_pollEditing.DateOpened is DateTime opened)
-                _pollEditing.DateOpened = DateTime.SpecifyKind(opened, DateTimeKind.Utc);
-            if (_pollEditing.DateClosed is DateTime closed)
-                _pollEditing.DateClosed = DateTime.SpecifyKind(closed, DateTimeKind.Utc);
-
             if (_pollEditingId is int pollId)
                 await PollService.UpdatePollAsync(pollId, _pollEditing);
             else
@@ -271,13 +248,6 @@
         {
             _pollSaving = false;
         }
-    }
-
-    private void HandlePollChanged(int pollId, PollDto? updated)
-    {
-        _polls = updated is null
-            ? _polls.Where(p => p.PollId != pollId).ToArray()
-            : _polls.Select(p => p.PollId == pollId ? updated : p).ToArray();
     }
 
     private async Task<IReadOnlyList<(int Id, string Title)>> LoadAuthorStoriesAsync(int authorId)

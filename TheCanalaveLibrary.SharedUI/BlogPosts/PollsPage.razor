@@ -64,7 +64,7 @@
                               CurrentUserId="_currentUserId"
                               CanManage="_isManager"
                               ShowArchiveToggle="_isManager"
-                              OnPollChanged="p => HandlePollChanged(poll.PollId, p)"
+                              OnPollChanged="p => Polls = PollView.ApplyChange(Polls, poll.PollId, p)"
                               OnEditRequested="StartEdit" />
                 }
             </div>
@@ -84,7 +84,7 @@
                                   CurrentUserId="_currentUserId"
                                   CanManage="_isManager"
                                   ShowArchiveToggle="_isManager"
-                                  OnPollChanged="p => HandlePollChanged(poll.PollId, p)"
+                                  OnPollChanged="p => Polls = PollView.ApplyChange(Polls, poll.PollId, p)"
                                   OnEditRequested="StartEdit" />
                     }
                 </div>
@@ -146,10 +146,7 @@
         _editingConfigLocked = false;
         _editorErrors = null;
         _editorErrorsIsSessionExpired = false;
-        _editing = new PollEditDto
-        {
-            Options = [new PollOptionEditDto(null, ""), new PollOptionEditDto(null, "")],
-        };
+        _editing = PollEditorForm.NewModel();
     }
 
     private void StartEdit(PollDto poll)
@@ -158,20 +155,7 @@
         _editingConfigLocked = poll.ConfigLocked;
         _editorErrors = null;
         _editorErrorsIsSessionExpired = false;
-        _editing = new PollEditDto
-        {
-            PollName = poll.PollName,
-            Description = poll.Description,
-            DateOpened = poll.DateOpened,
-            DateClosed = poll.DateClosed,
-            AllowMultiple = poll.AllowMultiple,
-            ResultsVisibility = poll.ResultsVisibility,
-            AnonymityMode = poll.AnonymityMode,
-            Options = poll.Options
-                .OrderBy(o => o.SortOrder)
-                .Select(o => new PollOptionEditDto(o.PollOptionId, o.Text))
-                .ToList(),
-        };
+        _editing = PollEditorForm.ModelFor(poll);
     }
 
     private void CancelEditor()
@@ -191,13 +175,6 @@
 
         try
         {
-            // datetime-local yields Kind=Unspecified; entered values are UTC by contract
-            // (Npgsql rejects non-UTC writes to timestamptz).
-            if (_editing.DateOpened is DateTime opened)
-                _editing.DateOpened = DateTime.SpecifyKind(opened, DateTimeKind.Utc);
-            if (_editing.DateClosed is DateTime closed)
-                _editing.DateClosed = DateTime.SpecifyKind(closed, DateTimeKind.Utc);
-
             if (_editingPollId is int pollId)
                 await PollService.UpdatePollAsync(pollId, _editing);
             else
@@ -217,12 +194,5 @@
         {
             _saving = false;
         }
-    }
-
-    private void HandlePollChanged(int pollId, PollDto? updated)
-    {
-        Polls = updated is null
-            ? (Polls ?? []).Where(p => p.PollId != pollId).ToArray()
-            : (Polls ?? []).Select(p => p.PollId == pollId ? updated : p).ToArray();
     }
 }
