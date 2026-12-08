@@ -21,26 +21,9 @@ public class ServerExportService(
             return null; // not found, or filtered out by the viewer's content-rating ceiling
         }
 
-        IReadOnlyList<ChapterExportDto> chapters =
-            await chapterReadService.GetChaptersForExportAsync(storyId);
-
-        var model = new StoryExportModel(
-            storyId,
-            story.StoryTitle ?? "Untitled",
-            story.AuthorName ?? "Unknown",
-            story.Rating,
-            story.LongDescription,
-            story.PublishDate,
-            story.LastUpdatedDate,
-            chapters);
-
-        string slug = StorySlug.Slugify(model.Title);
-        if (slug.Length == 0)
-        {
-            slug = $"story-{storyId}";
-        }
-
-        return WriteAs(model, format, slug);
+        StoryExportModel model =
+            ToModel(story, storyId, await chapterReadService.GetChaptersForExportAsync(storyId));
+        return WriteAs(model, format, SlugFor(model));
     }
 
     public async Task<StoryExportResult?> ExportChapterAsync(
@@ -62,7 +45,13 @@ public class ServerExportService(
             return null;
         }
 
-        var model = new StoryExportModel(
+        StoryExportModel model = ToModel(story, storyId, [chapter]);
+        return WriteAs(model, format, $"{SlugFor(model)}-ch{chapterNumber}");
+    }
+
+    private static StoryExportModel ToModel(
+        StoryDetailsDTO story, int storyId, IReadOnlyList<ChapterExportDto> chapters) =>
+        new(
             storyId,
             story.StoryTitle ?? "Untitled",
             story.AuthorName ?? "Unknown",
@@ -70,15 +59,12 @@ public class ServerExportService(
             story.LongDescription,
             story.PublishDate,
             story.LastUpdatedDate,
-            [chapter]);
+            chapters);
 
+    private static string SlugFor(StoryExportModel model)
+    {
         string slug = StorySlug.Slugify(model.Title);
-        if (slug.Length == 0)
-        {
-            slug = $"story-{storyId}";
-        }
-
-        return WriteAs(model, format, $"{slug}-ch{chapterNumber}");
+        return slug.Length == 0 ? $"story-{model.StoryId}" : slug;
     }
 
     // One dispatch for both granularities — the writers are pure functions over the model, so a

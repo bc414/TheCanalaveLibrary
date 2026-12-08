@@ -176,6 +176,22 @@ public class ExportServiceTests(PostgresFixture postgres) : IntegrationTestBase(
         txt.Should().NotContain("unfinished draft text", "drafts never leave the site");
     }
 
+    [Fact]
+    public async Task ExportChapterAsync_ExportsOnlyThatChapter_WithChapterSuffixedFileName()
+    {
+        await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
+        IExportService export = scope.ServiceProvider.GetRequiredService<IExportService>();
+
+        StoryExportResult? result = await export.ExportChapterAsync(_storyId, 2, ExportFormat.Txt);
+
+        result.Should().NotBeNull();
+        result!.FileName.Should().StartWith("test-story-").And.EndWith("-ch2.txt");
+        string txt = Encoding.UTF8.GetString(result.Content);
+        txt.Should().Contain("Second chapter text.").And.NotContain("Quoted words.");
+        (await export.ExportChapterAsync(_storyId, 99, ExportFormat.Txt))
+            .Should().BeNull("an absent chapter exports nothing");
+    }
+
     // ── HTTP surface ─────────────────────────────────────────────────────────────
 
     [Fact]
