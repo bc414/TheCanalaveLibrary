@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0103
+next id: TA-0104
 
 ## Entries
 
@@ -640,4 +640,10 @@ next id: TA-0103
 - why: the hard delete is built through the service, the endpoint's hardDelete parameter and the WASM client, but ModReportsPage's removal always calls ResolveWithRemovalAsync without it, so a moderator reaches the ruling's illegal-content path only with a hand-built POST; found as C1R2-01 and seen on 2026-12-07, when AdminUser's action panel on /mod/reports for a story report offered only No action, Hide content, Warn user, Suspend user, Ban user and Cancel
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
 - source: .claude/rules/features/moderation.md
+- added: 2026-12-07
+
+### TA-0103 · bug · A story save stores a pairing type or tag priority outside its enum
+- do: the story create and update refuse, with a validation message, a character pairing whose pairing type, or a story tag, character or pairing whose priority, is not a defined value of its enum, as they already refuse an undefined rating or post-approval status
+- why: an out-of-range short binds silently into either enum and ServerStoryWriteService's validation checks only the pairing members, so a hand-built write stores it in the plain smallint columns; found by C1R2-06's reviewers on 2026-12-07
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs
 - added: 2026-12-07
