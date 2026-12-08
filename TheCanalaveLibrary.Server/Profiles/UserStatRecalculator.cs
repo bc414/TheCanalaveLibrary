@@ -49,12 +49,6 @@ public sealed record UserStatRecalcResult(int RowsInserted, long CountersCorrect
 /// mints badges would hide a broken producer instead of surfacing it — the same reasoning that keeps
 /// <c>SpotlightCount</c> deferred above.
 ///
-/// Every counter UPDATE runs in two passes: one that corrects rows whose ground truth differs
-/// (guarded by <c>IS DISTINCT FROM</c> so the rows-affected count is a genuine "drift corrected"
-/// signal, not "rows visited"), and one that zeroes rows with **no** matching ground-truth rows at
-/// all (a plain inner join would silently skip these — a user whose true count is 0 but whose
-/// persisted value drifted positive would never be corrected otherwise).
-///
 /// Step 1 inserts any missing <c>UserStat</c> row before recomputing — no write path creates one at
 /// user registration (checked: DataSeeder only seeds fixture users), so this is not just a safety
 /// net but the primary mechanism by which most real users get a row at all. Real-time
@@ -299,7 +293,8 @@ public sealed class UserStatRecalculator(ApplicationDbContext context)
 
             long countersCorrected = 0;
             foreach (CounterSpec spec in CounterSpecs)
-                countersCorrected += await ApplyCounterAsync(spec, ct);
+                countersCorrected += await CounterReconciler.ApplyAsync(context.Database, "user_stats",
+                    "user_id", spec.ColumnName, spec.AggregateSql, "user_id", ct);
 
             // Step 3 — sync UserBadge.EarnedCount from the now-corrected UserStat columns above.
             // Folded into the same signal as the UserStat counters: both are "denormalized value
@@ -325,49 +320,16 @@ public sealed class UserStatRecalculator(ApplicationDbContext context)
     }
 
     /// <summary>
-    /// Corrects one counter column against its aggregate. Two statements: the first fixes rows
-    /// whose ground truth differs from the persisted value (an inner join against the aggregate,
-    /// `IS DISTINCT FROM`-guarded so the rows-affected count means "actually changed"); the second
-    /// zeroes rows with no matching ground-truth row at all — an inner join alone would silently
-    /// skip a user who has drifted to a wrong positive value but has zero true occurrences (e.g.
-    /// every favorite was removed), since they'd never appear in the aggregate's GROUP BY output.
-    /// </summary>
-    private async Task<long> ApplyCounterAsync(CounterSpec spec, CancellationToken ct)
-    {
-        string updateMatched =
-            $"""
-            UPDATE user_stats us
-            SET {spec.ColumnName} = agg.value
-            FROM ({spec.AggregateSql}) agg
-            WHERE us.user_id = agg.user_id
-              AND us.{spec.ColumnName} IS DISTINCT FROM agg.value
-            """;
-
-        string zeroUnmatched =
-            $"""
-            UPDATE user_stats us
-            SET {spec.ColumnName} = 0
-            WHERE us.{spec.ColumnName} <> 0
-              AND NOT EXISTS (SELECT 1 FROM ({spec.AggregateSql}) agg WHERE agg.user_id = us.user_id)
-            """;
-
-        int matched = await context.Database.ExecuteSqlRawAsync(updateMatched, ct);
-        int zeroed = await context.Database.ExecuteSqlRawAsync(zeroUnmatched, ct);
-        return matched + zeroed;
-    }
-
-    /// <summary>
     /// Syncs one badge's <c>EarnedCount</c> from its backing <c>UserStat</c> column. No "zero
-    /// unmatched" pass like <see cref="ApplyCounterAsync"/> — a <c>UserBadge</c> row only exists
+    /// unmatched" pass like <see cref="CounterReconciler.ApplyAsync"/>'s — a <c>UserBadge</c> row only exists
     /// once earned, and this method never creates or removes one (award stays the producers' job;
     /// see the class doc). <c>IS DISTINCT FROM</c>-guarded so rows-affected stays a genuine
     /// "drift corrected" signal.
     /// </summary>
     private async Task<long> SyncBadgeEarnedCountAsync(BadgeCounterSpec spec, CancellationToken ct)
     {
-        // BadgeKey is interpolated directly, not parameterized — same trust level as ColumnName
-        // above (both come from this file's own hardcoded specs, never external input; matches
-        // this file's existing style of interpolating trusted identifiers straight into the SQL).
+        // BadgeKey is interpolated directly, not parameterized — same trust level as the counter
+        // columns CounterReconciler interpolates (all come from hardcoded specs, never external input).
         string sql =
             $"""
             UPDATE user_badges ub

@@ -29,9 +29,6 @@ public sealed record ContentCounterRecalcResult(long CountersCorrected);
 ///
 /// Each counter is the question its column caches; the recompute is the definition and a wired path
 /// that permanently disagrees is the defect (<c>layer2-services.md</c> §"Counter recompute principle").
-/// Same two-statement shape as <see cref="UserStatRecalculator"/>: an <c>IS DISTINCT FROM</c>-guarded
-/// match-and-correct pass, and a zero-unmatched pass for a row whose ground truth has no rows at all
-/// (an inner join alone would never visit it). Rows-affected therefore means "actually corrected".
 ///
 /// Runs <b>before</b> <see cref="UserStatRecalculator"/> in the worker, because <c>words_written</c>
 /// sums the <c>stories.word_count</c> this pass corrects. Scoped and separate from the hosted
@@ -126,7 +123,8 @@ public sealed class ContentCounterRecalculator(ApplicationDbContext context)
         {
             long countersCorrected = 0;
             foreach (CounterSpec spec in CounterSpecs)
-                countersCorrected += await ApplyCounterAsync(spec, ct);
+                countersCorrected += await CounterReconciler.ApplyAsync(context.Database, spec.Table,
+                    spec.KeyColumn, spec.CounterColumn, spec.AggregateSql, "id", ct);
 
             activity?.SetTag("canalave.contentcounterrecalc.counters_corrected", countersCorrected);
             return new ContentCounterRecalcResult(countersCorrected);
@@ -137,35 +135,5 @@ public sealed class ContentCounterRecalculator(ApplicationDbContext context)
             activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
             throw;
         }
-    }
-
-    /// <summary>
-    /// Corrects one counter column against its aggregate: a match-and-correct pass guarded by
-    /// <c>IS DISTINCT FROM</c>, then a zero-unmatched pass. Identifiers are interpolated straight into
-    /// the SQL — all come from this file's own constant specs, never from input (the same trust level
-    /// and style as <see cref="UserStatRecalculator"/>).
-    /// </summary>
-    private async Task<long> ApplyCounterAsync(CounterSpec spec, CancellationToken ct)
-    {
-        string updateMatched =
-            $"""
-            UPDATE {spec.Table} t
-            SET {spec.CounterColumn} = agg.value
-            FROM ({spec.AggregateSql}) agg
-            WHERE t.{spec.KeyColumn} = agg.id
-              AND t.{spec.CounterColumn} IS DISTINCT FROM agg.value
-            """;
-
-        string zeroUnmatched =
-            $"""
-            UPDATE {spec.Table} t
-            SET {spec.CounterColumn} = 0
-            WHERE t.{spec.CounterColumn} <> 0
-              AND NOT EXISTS (SELECT 1 FROM ({spec.AggregateSql}) agg WHERE agg.id = t.{spec.KeyColumn})
-            """;
-
-        int matched = await context.Database.ExecuteSqlRawAsync(updateMatched, ct);
-        int zeroed = await context.Database.ExecuteSqlRawAsync(zeroUnmatched, ct);
-        return matched + zeroed;
     }
 }
