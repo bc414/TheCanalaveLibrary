@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0107
+next id: TA-0108
 
 ## Entries
 
@@ -664,4 +664,10 @@ next id: TA-0107
 - do: the story page's related-stories section keeps its `Filter these suggestions` control after a live filter change leaves Also Favorited and Also Recommended both empty, so the change can be undone in place, in both render modes; a story with nothing related on its first load still renders nothing
 - why: RelatedStoriesSection's `@if (BothEmpty)` wraps the filter as well as the two strips, so a choice that empties both removes the control that made it until a reload brings back the defaults; found by C1R2-18's correctness reviewer, who saw it when TestUser on /story/1 ticked `Hide stories I've privately favorited` and the filter left the page
 - code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
+- added: 2026-12-08
+
+### TA-0107 · bug · A refused second recommendation makes every later write of the circuit fail
+- do: a recommendation submit refused because the user already holds one for the story leaves nothing pending in the write context, so the next write on the same circuit saves normally, and the refusal catches only a violation of the one-per-user index, matched by `DbErrors.IsViolationOf` on its SQL state and constraint name, as the other race backstops are
+- why: ServerRecommendationWriteService's catch matches on the inner exception's message and never detaches the refused row, which stays Added in the circuit-scoped context; found by C1R2-19's fidelity reviewer and seen by its finisher on 2026-12-08, when AdminUser on a server-rendered /story/6 submitted a recommendation after one for the story had landed elsewhere, and the next click, Following, failed on `ix_recommendations_recommender_id_story_id` and saved no follow
+- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs
 - added: 2026-12-08
