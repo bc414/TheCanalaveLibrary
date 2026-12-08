@@ -95,10 +95,8 @@ public class ServerUserProfileReadService(
                 s.RecommendationsReceived,
                 s.BlogPostsWritten,
                 s.GroupsJoined,
-                s.FavoritesOnStories,
                 s.StoriesRead,
-                s.StoriesInProgress,
-                s.StoriesIgnored);
+                s.StoriesInProgress);
         }
 
         // "Last seen" is gated exactly like Stats: hidden from non-owners when the owner opted

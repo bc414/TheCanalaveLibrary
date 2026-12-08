@@ -2,8 +2,8 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Denormalized counter snapshot from <see cref="UserStat"/>, projected for display in the
-/// profile banner's <c>UserStatsBlock</c>. Counters for unbuilt features are omitted
-/// (ViewsOnStories WU38, SpotlightCount post-MVP). <c>ActiveReportCount</c> was dropped from
+/// profile banner's <c>UserStatsBlock</c>; it carries only the counters that block renders.
+/// <c>ActiveReportCount</c> was dropped from
 /// <see cref="UserStat"/> entirely (WU-UserStatRecalc) — it was an orphaned duplicate never
 /// populated; live report counts live on each target entity's own column (see
 /// <c>ServerModerationWriteService.AdjustActiveReportCountAsync</c>).
@@ -21,7 +21,5 @@ public record UserStatsDto(
     int RecommendationsReceived,
     int BlogPostsWritten,
     int GroupsJoined,
-    int FavoritesOnStories,
     int StoriesRead,
-    int StoriesInProgress,
-    int StoriesIgnored);
+    int StoriesInProgress);
