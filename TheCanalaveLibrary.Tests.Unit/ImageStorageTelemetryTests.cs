@@ -15,8 +15,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// pilot — the worked example logging.md §"Custom Instrumentation" points at). Uses the Local
 /// impl because it is directly constructible (fake <see cref="IWebHostEnvironment"/> over a temp
 /// folder — no host, no DB, per testing.md's placement rule); the S3 impl emits through the
-/// identical span/metric/log shape (shared <c>CanalaveTelemetry.ImageStorage</c> instruments +
-/// <c>RecordUpload</c>), and its storage round-trip is covered in Integration against Garage.
+/// same span/metric/log code (<see cref="ImageStorageServiceBase"/>), and its storage round-trip
+/// is covered in Integration against Garage.
 ///
 /// Pattern reference for later components (ViewCount, Email, Marts):
 /// <see cref="ActivityListener"/> filtered to the component's source name asserts spans;

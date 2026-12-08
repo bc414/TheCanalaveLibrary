@@ -35,9 +35,9 @@ change. The full roster of record is `Core/Diagnostics/CanalaveTelemetry.cs` its
 - The bare app name is NOT a source name — it would collide with `service.name` /
   `ApplicationName`, which already carries app identity on every signal.
 - **Emission idiom is null-safe** — `StartActivity` returns `null` with no listener/sampler
-  (unit tests, unsubscribed source); the pattern is `S3ImageStorageService.SaveAsync`.
+  (unit tests, unsubscribed source); the pattern is `ImageStorageServiceBase.SaveAsync`.
 - On failure: record on the span, rethrow, **don't also log** (see "no double-log" below); the
-  pattern is `S3ImageStorageService.SaveAsync`'s `catch`.
+  pattern is `ImageStorageServiceBase.SaveAsync`'s `catch`.
 - Metric instruments are `static readonly` fields beside their Meter; multi-instrument
   emissions get a helper so the tag shape can't drift between callers (see
   `CanalaveTelemetry.ImageStorage.RecordUpload`).
@@ -129,7 +129,7 @@ boilerplate; the boundary owns ambient context).
 
 ## Recipes per surface type
 
-**External call** (worked example: `S3ImageStorageService` / `LocalImageStorageService`):
+**External call** (worked example: `ImageStorageServiceBase`, for both storage providers):
 custom span named `{Component}.{Operation}` + provider/kind tags; success = `Information` log
 with key + size and the completed-work metrics; failure = exception on span, rethrow, no log
 (no double-log: the exception is logged once, wherever it finally surfaces, and the trace

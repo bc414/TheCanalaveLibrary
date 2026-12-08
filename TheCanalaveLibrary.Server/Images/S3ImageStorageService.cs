@@ -32,9 +32,9 @@ public class S3ImageStorageService(
     IAmazonS3 s3,
     IOptions<S3ImageStorageOptions> options,
     ImageUploadProcessor processor,
-    ILogger<S3ImageStorageService> logger) : IImageStorageService
+    ILogger<S3ImageStorageService> logger) : ImageStorageServiceBase(processor, logger)
 {
-    private const string Provider = "s3";
+    protected override string Provider => "s3";
 
     /// <summary>
     /// Builds the one client configuration that works against both Garage and R2. Static and
@@ -65,83 +65,26 @@ public class S3ImageStorageService(
             });
     }
 
-    public async Task<string> SaveAsync(Stream content, string contentType, ImageKind kind, int ownerId)
+    protected override async Task<long> StoreAsync(string key, ProcessedImage processed)
     {
-        // Custom span: HttpClient instrumentation sees only the raw PUT to the S3 endpoint —
-        // nothing names "one cover-image save" as a unit (logging.md §"Custom Instrumentation").
-        using Activity? activity = CanalaveTelemetry.ImageStorage.Source.StartActivity("ImageStorage.Save");
-        activity?.SetTag("canalave.image.provider", Provider);
-        activity?.SetTag("canalave.image.kind", kind.ToString());
-
-        try
+        // The processed buffer is seekable with a fixed size, which the unchunked signed payload
+        // needs up front. The object ContentType follows the SNIFFED format.
+        await s3.PutObjectAsync(new PutObjectRequest
         {
-            // Sniff + re-encode + size/dimension caps — the shared hardening step; never write
-            // caller-supplied bytes (security.md "Upload Content Pipeline"). Also satisfies the
-            // unchunked-signed-payload need for a known length up front: the processed buffer is
-            // seekable with a fixed size. Stored extension + object ContentType follow the
-            // SNIFFED format, not the browser's claimed content type.
-            using ProcessedImage processed = await processor.ProcessAsync(content, contentType);
-
-            string key = ImageUploadRules.BuildKey(kind, ownerId, processed.Extension);
-
-            await s3.PutObjectAsync(new PutObjectRequest
-            {
-                BucketName = options.Value.BucketName,
-                Key = key,
-                InputStream = processed.Content,
-                ContentType = processed.ContentType,
-                AutoCloseStream = false,       // the using block owns the buffer
-                UseChunkEncoding = false,      // R2: no SigV4 streaming — see class doc
-            });
-
-            activity?.SetTag("canalave.image.size_bytes", processed.Content.Length);
-            CanalaveTelemetry.ImageStorage.RecordUpload(kind, Provider, processed.Content.Length);
-            logger.LogInformation(
-                "Saved {ImageKind} image {ImageKey} ({SizeBytes} bytes) via S3",
-                kind, key, processed.Content.Length);
-
-            return ImageUploadRules.UploadsPrefix + key;
-        }
-        catch (Exception ex)
-        {
-            // Recorded on the span; not logged here — the exception propagates and is logged
-            // (with this scope's trace context) wherever it surfaces (logging.md: no double-log).
-            activity?.AddException(ex);
-            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            throw;
-        }
+            BucketName = options.Value.BucketName,
+            Key = key,
+            InputStream = processed.Content,
+            ContentType = processed.ContentType,
+            AutoCloseStream = false,       // the caller's using block owns the buffer
+            UseChunkEncoding = false,      // R2: no SigV4 streaming — see class doc
+        });
+        return processed.Content.Length;
     }
 
-    public async Task DeleteAsync(string relativePath)
-    {
-        using Activity? activity = CanalaveTelemetry.ImageStorage.Source.StartActivity("ImageStorage.Delete");
-        activity?.SetTag("canalave.image.provider", Provider);
-
-        string? key = ImageUploadRules.TryExtractKey(relativePath);
-        if (key is null)
-        {
-            // Not a value this service family produced — no-op, per the interface contract. Still
-            // a data-shape surprise worth a trace (a stored URL nothing here wrote).
-            logger.LogWarning(
-                "Image delete no-op: {ImagePath} is not an uploads key this service family produces",
-                relativePath);
-            activity?.SetTag("canalave.image.delete_noop", true);
-            return;
-        }
-
-        try
-        {
-            // S3 DeleteObject is idempotent: deleting a nonexistent key succeeds (204), which
-            // matches the interface's "no-ops if not found" contract without a HEAD round-trip.
-            await s3.DeleteObjectAsync(options.Value.BucketName, key);
-        }
-        catch (Exception ex)
-        {
-            activity?.AddException(ex);
-            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            throw;
-        }
-    }
+    // S3 DeleteObject is idempotent: deleting a nonexistent key succeeds (204), which matches the
+    // interface's "no-ops if not found" contract without a HEAD round-trip.
+    protected override Task DeleteKeyAsync(string key, Activity? activity) =>
+        s3.DeleteObjectAsync(options.Value.BucketName, key);
 
     /// <summary>
     /// Pages <c>ListObjectsV2</c> once per upload prefix (<see cref="ImageUploadRules.KeyPrefixes"/>,
@@ -149,7 +92,7 @@ public class S3ImageStorageService(
     /// keys a page, following the continuation token until the listing is no longer truncated. No span:
     /// the orphan sweep's span covers the listing (owner ruling).
     /// </summary>
-    public async IAsyncEnumerable<StoredImage> EnumerateAsync(
+    public override async IAsyncEnumerable<StoredImage> EnumerateAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         foreach (string prefix in ImageUploadRules.KeyPrefixes)
