@@ -1342,7 +1342,7 @@ pre-publication gate was rejected: `.claude/rules/features/recommendations.md`.
 - **Flag invariant:** `IsHiddenGem`/`IsHighlightedByAuthor` are only ever true on Approved recs.
   Both lifecycle exits clear both flags (slots freed); return to Approved does NOT restore them;
   both setters refuse on non-Approved.
-- Story-author authorization uses the `SetHighlightedByAuthorAsync` ownership pattern
+- Story-author authorization goes through `ServerRecommendationWriteService.RequireStoryAuthorAsync`
   (`Stories.AnyAsync(s => s.StoryId == rec.StoryId && s.AuthorId == userId)`); co-authors
   deliberately excluded until the dormant `CoAuthor` feature is built.
 - Deliberate asymmetry with comment removal: `.claude/rules/features/recommendations.md`.

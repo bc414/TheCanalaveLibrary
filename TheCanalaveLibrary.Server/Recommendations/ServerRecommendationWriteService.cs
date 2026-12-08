@@ -84,9 +84,8 @@ public class ServerRecommendationWriteService(
     }
 
     /// <summary>
-    /// Loads a recommendation and authorizes the caller as the author of its story (the
-    /// SetHighlightedByAuthorAsync ownership pattern). Co-authors deliberately excluded until the
-    /// dormant CoAuthor feature is built.
+    /// Loads a recommendation and authorizes the caller as the author of its story. Co-authors
+    /// deliberately excluded until the dormant CoAuthor feature is built.
     /// </summary>
     private async Task<(Recommendation rec, int userId)> RequireStoryAuthorAsync(int recommendationId)
     {
@@ -372,10 +371,9 @@ public class ServerRecommendationWriteService(
         rec.IsHiddenGem = isHiddenGem;
         await writeDb.SaveChangesAsync();
 
+        // Best-effort post-commit notification to story author.
         if (isHiddenGem)
-        {
-            // Best-effort post-commit notification to story author.
-            try
+            await NotifyBestEffortAsync(async () =>
             {
                 // Anonymous-type projection so null AuthorId (authorless story) is not confused
                 // with "row not found" — mirrors SubmitAsync's projection above.
@@ -385,30 +383,14 @@ public class ServerRecommendationWriteService(
                     .FirstOrDefaultAsync();
                 if (storyRow is { AuthorId: int storyAuthorId })
                     await notifications.NotifyStoryHiddenGemAsync(storyAuthorId, userId);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Hidden Gem notification failed for recommendation {Id} — swallowed.", recommendationId);
-            }
-        }
+            }, "Hidden Gem", recommendationId);
     }
 
     // ── Author spotlight ─────────────────────────────────────────────────────────
 
     public async Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted)
     {
-        int userId = ActiveUser.RequireUserId();
-
-        Recommendation? rec = await writeDb.Recommendations
-            .FirstOrDefaultAsync(r => r.RecommendationId == recommendationId);
-        if (rec is null)
-            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
-
-        // Verify caller is the story author.
-        bool isStoryAuthor = await writeDb.Stories
-            .AnyAsync(s => s.StoryId == rec.StoryId && s.AuthorId == userId);
-        if (!isStoryAuthor)
-            throw new UnauthorizedAccessException("Only the story author can spotlight recommendations.");
+        (Recommendation rec, _) = await RequireStoryAuthorAsync(recommendationId);
 
         // Flag invariant (WU-RecLifecycle): curation flags only ever true on live (Approved) recs.
         if (isHighlighted && rec.StatusId != ApprovedStatusId)
