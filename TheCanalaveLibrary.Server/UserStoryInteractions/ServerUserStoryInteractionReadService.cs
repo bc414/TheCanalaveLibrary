@@ -83,10 +83,10 @@ public class ServerUserStoryInteractionReadService(
         return await query.Select(i => i.StoryId).ToListAsync();
     }
 
-    public async Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId, bool includePrivate)
+    public async Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId)
     {
-        // includePrivate = true when the owner views their own profile; false for visitors.
         // Hidden favorites (IsHiddenFavorite) are visible only to the owner.
+        bool includePrivate = activeUser.UserId == userId;
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
 
         // Class-A: public favorites are profile-tab data; respect the owner's ProfileVisibility

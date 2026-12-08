@@ -177,7 +177,7 @@ public class ContentGateTests(PostgresFixture postgres) : IntegrationTestBase(po
         using IServiceScope readScope = Factory.Services.CreateScope();
 
         (await readScope.ServiceProvider.GetRequiredService<IUserStoryInteractionReadService>()
-                .GetFavoriteStoryIdsAsync(ownerId, includePrivate: false))
+                .GetFavoriteStoryIdsAsync(ownerId))
             .Should().BeEmpty("a Private profile's favorites are Class-A gated at the service");
 
         (await readScope.ServiceProvider.GetRequiredService<IUserProfileReadService>()

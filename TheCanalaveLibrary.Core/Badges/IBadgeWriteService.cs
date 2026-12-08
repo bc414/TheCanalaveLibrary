@@ -28,7 +28,7 @@ public interface IBadgeWriteService : IBadgeReadService
 
     /// <summary>
     /// Owner curation: sets <c>DisplayOrder</c> for all earned badges belonging to
-    /// <paramref name="userId"/>. Keys in <paramref name="orderedVisibleKeys"/> receive
+    /// the active user. Keys in <paramref name="orderedVisibleKeys"/> receive
     /// <c>DisplayOrder = 1, 2, … n</c> in list order; all other earned keys receive
     /// <c>DisplayOrder = 0</c> (hidden from profile and UserCards).
     /// </summary>
@@ -37,5 +37,5 @@ public interface IBadgeWriteService : IBadgeReadService
     /// (a business-rule rejection → 400, distinct from the unauthenticated-caller
     /// <see cref="InvalidOperationException"/> → 401).
     /// </exception>
-    Task SetDisplayOrderAsync(int userId, IReadOnlyList<string> orderedVisibleKeys);
+    Task SetDisplayOrderAsync(IReadOnlyList<string> orderedVisibleKeys);
 }

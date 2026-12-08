@@ -11,8 +11,8 @@ namespace TheCanalaveLibrary.Server;
 /// <c>userId</c> and feeds the PUBLIC profile Favorites tab (an <c>[AllowAnonymous]</c> page), so
 /// its endpoint is <c>AllowAnonymous</c> (WU-AccessGate Phase 1 — the group-level gate made the
 /// tab 401-crash on the anonymous WASM pass, the recurring split-brain class). Privacy is
-/// enforced in the service: hidden favorites are owner-only (server-derived
-/// <c>includePrivate</c>), and the owner's <c>ProfileVisibility</c> gates the whole read.
+/// enforced in the service: hidden favorites are owner-only (the viewer is compared with
+/// <c>userId</c>), and the owner's <c>ProfileVisibility</c> gates the whole read.
 /// <para>
 /// Thin pass-throughs: no business logic here. <see cref="EndpointHelpers.ExecuteAsync"/>
 /// handles the exception→status translation (layer5-wasm.md §"The Error-Translation Contract").
@@ -57,14 +57,11 @@ public static class UserStoryInteractionEndpoints
             EndpointHelpers.ExecuteAsync(async () =>
                 Results.Ok(await interactions.GetBookshelfStoryIdsAsync(tab))));
 
-        // includePrivate is derived server-side (owner-only hidden favorites) — never accepted from
-        // the client, same pattern as UserProfileEndpoints' includePrivate derivation
-        // (endpoint-authz sweep 2026-07-18). AllowAnonymous overrides the group gate: this read
-        // feeds the public profile Favorites tab (see type doc comment).
+        // AllowAnonymous overrides the group gate: this read feeds the public profile Favorites tab
+        // (see type doc comment).
         group.MapGet("/favorites/{userId:int}",
-                async (IUserStoryInteractionReadService interactions, IActiveUserContext activeUser, int userId) =>
-                    Results.Ok(await interactions.GetFavoriteStoryIdsAsync(
-                        userId, includePrivate: activeUser.UserId == userId)))
+                async (IUserStoryInteractionReadService interactions, int userId) =>
+                    Results.Ok(await interactions.GetFavoriteStoryIdsAsync(userId)))
             .AllowAnonymous();
 
         // ── Writes ──

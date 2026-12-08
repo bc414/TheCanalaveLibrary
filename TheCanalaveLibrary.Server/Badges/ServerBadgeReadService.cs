@@ -9,7 +9,8 @@ namespace TheCanalaveLibrary.Server;
 /// Returns the full earned-badge list for the curation settings form.
 /// </summary>
 public class ServerBadgeReadService(
-    IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory) : IBadgeReadService
+    IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
+    IActiveUserContext activeUser) : IBadgeReadService
 {
     /// <summary>
     /// Protected so the derived write service can create read contexts without capturing the
@@ -19,9 +20,13 @@ public class ServerBadgeReadService(
     /// </summary>
     protected IDbContextFactory<ReadOnlyApplicationDbContext> ReadDbFactory { get; } = readDbFactory;
 
+    /// <summary>Protected for the derived write service — same no-re-capture reason as <see cref="ReadDbFactory"/>.</summary>
+    protected IActiveUserContext ActiveUser { get; } = activeUser;
+
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<EarnedBadgeDto>> GetMyBadgesForCurationAsync(int userId)
+    public async Task<IReadOnlyList<EarnedBadgeDto>> GetMyBadgesForCurationAsync()
     {
+        int userId = ActiveUser.RequireUserId();
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
         // Visible badges (DisplayOrder > 0) first, ordered by DisplayOrder ascending.

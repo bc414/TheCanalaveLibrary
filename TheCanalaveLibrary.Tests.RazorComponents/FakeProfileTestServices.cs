@@ -107,7 +107,7 @@ internal sealed class FakeInteractionReadService : IUserStoryInteractionReadServ
             ? Task.FromResult<IReadOnlyDictionary<int, UserStoryInteractionStateDto>>(new Dictionary<int, UserStoryInteractionStateDto>())
             : throw StatesException;
     public Task<IReadOnlyList<int>> GetBookshelfStoryIdsAsync(BookshelfTab tab) => Task.FromResult<IReadOnlyList<int>>([]);
-    public Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId, bool includePrivate) => Task.FromResult<IReadOnlyList<int>>([]);
+    public Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId) => Task.FromResult<IReadOnlyList<int>>([]);
 }
 
 // ── Recommendation (read) ─────────────────────────────────────────────────────────────────────

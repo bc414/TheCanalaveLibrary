@@ -7,10 +7,10 @@ namespace TheCanalaveLibrary.Core;
 public interface IBadgeReadService
 {
     /// <summary>
-    /// Returns ALL badges earned by <paramref name="userId"/> — including hidden ones
+    /// Returns ALL badges earned by the active user — including hidden ones
     /// (<see cref="EarnedBadgeDto.DisplayOrder"/> == 0). Visible badges come first, ordered by
     /// <see cref="EarnedBadgeDto.DisplayOrder"/> ascending; hidden badges follow, ordered by
-    /// <see cref="EarnedBadgeDto.SortOrder"/> ascending.
+    /// <see cref="EarnedBadgeDto.SortOrder"/> ascending. Anonymous → <see cref="InvalidOperationException"/>.
     /// </summary>
-    Task<IReadOnlyList<EarnedBadgeDto>> GetMyBadgesForCurationAsync(int userId);
+    Task<IReadOnlyList<EarnedBadgeDto>> GetMyBadgesForCurationAsync();
 }

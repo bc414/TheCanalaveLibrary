@@ -119,7 +119,7 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await CallAwardAsync(_userId, SiteBadges.BetaReader, 1);
 
         // Put only BetaReader first, hide Recommender.
-        await CallSetDisplayOrderAsync(_userId, [SiteBadges.BetaReader]);
+        await CallSetDisplayOrderAsync([SiteBadges.BetaReader]);
 
         UserBadge? betaReader = await LoadUserBadgeAsync(_userId, SiteBadges.BetaReader);
         UserBadge? recommender = await LoadUserBadgeAsync(_userId, SiteBadges.Recommender);
@@ -135,7 +135,7 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await CallAwardAsync(_userId, SiteBadges.BetaReader, 1);
 
         // Reverse the default order: BetaReader first, Recommender second.
-        await CallSetDisplayOrderAsync(_userId, [SiteBadges.BetaReader, SiteBadges.Recommender]);
+        await CallSetDisplayOrderAsync([SiteBadges.BetaReader, SiteBadges.Recommender]);
 
         UserBadge? betaReader = await LoadUserBadgeAsync(_userId, SiteBadges.BetaReader);
         UserBadge? recommender = await LoadUserBadgeAsync(_userId, SiteBadges.Recommender);
@@ -151,7 +151,7 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await CallAwardAsync(_userId, SiteBadges.Recommender, 1);
 
         Func<Task> act = async () =>
-            await CallSetDisplayOrderAsync(_userId, [SiteBadges.BetaReader]);
+            await CallSetDisplayOrderAsync([SiteBadges.BetaReader]);
 
         await act.Should().ThrowAsync<BadgeValidationException>(
             "SetDisplayOrderAsync must reject a key the user has not earned");
@@ -162,7 +162,7 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [Fact]
     public async Task GetMyBadgesForCurationAsync_NoBadges_ReturnsEmptyList()
     {
-        IReadOnlyList<EarnedBadgeDto> result = await CallGetCurationAsync(_userId);
+        IReadOnlyList<EarnedBadgeDto> result = await CallGetCurationAsync();
 
         result.Should().BeEmpty("a user with no earned badges must get an empty list");
     }
@@ -174,9 +174,9 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await CallAwardAsync(_userId, SiteBadges.Recommender, 1); // DisplayOrder 1
         await CallAwardAsync(_userId, SiteBadges.BetaReader, 1);  // DisplayOrder 2
         // Make BetaReader visible at 1, hide Recommender.
-        await CallSetDisplayOrderAsync(_userId, [SiteBadges.BetaReader]);
+        await CallSetDisplayOrderAsync([SiteBadges.BetaReader]);
 
-        IReadOnlyList<EarnedBadgeDto> result = await CallGetCurationAsync(_userId);
+        IReadOnlyList<EarnedBadgeDto> result = await CallGetCurationAsync();
 
         result.Should().HaveCount(2, "GetMyBadgesForCurationAsync returns ALL earned badges, visible and hidden");
         result[0].BadgeKey.Should().Be(SiteBadges.BetaReader,
@@ -196,18 +196,18 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
             .AwardAsync(userId, badgeKey, earnedCount);
     }
 
-    private async Task CallSetDisplayOrderAsync(int userId, IReadOnlyList<string> orderedVisibleKeys)
+    private async Task CallSetDisplayOrderAsync(IReadOnlyList<string> orderedVisibleKeys)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IBadgeWriteService>()
-            .SetDisplayOrderAsync(userId, orderedVisibleKeys);
+            .SetDisplayOrderAsync(orderedVisibleKeys);
     }
 
-    private async Task<IReadOnlyList<EarnedBadgeDto>> CallGetCurationAsync(int userId)
+    private async Task<IReadOnlyList<EarnedBadgeDto>> CallGetCurationAsync()
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IBadgeReadService>()
-            .GetMyBadgesForCurationAsync(userId);
+            .GetMyBadgesForCurationAsync();
     }
 
     private async Task<UserBadge?> LoadUserBadgeAsync(int userId, string badgeKey)

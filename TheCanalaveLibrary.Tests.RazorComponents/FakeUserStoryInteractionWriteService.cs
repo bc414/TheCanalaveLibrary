@@ -41,7 +41,7 @@ public class FakeUserStoryInteractionWriteService : IUserStoryInteractionWriteSe
     public Task<IReadOnlyList<int>> GetBookshelfStoryIdsAsync(BookshelfTab tab) =>
         Task.FromResult<IReadOnlyList<int>>([]);
 
-    public Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId, bool includePrivate) =>
+    public Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId) =>
         Task.FromResult<IReadOnlyList<int>>([]);
 
     // (storyId, direct-link recommendation id) — the second half is the ?rec= attribution carrier

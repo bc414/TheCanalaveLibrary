@@ -126,7 +126,7 @@ public class BadgeDisplayTests(PostgresFixture postgres) : IntegrationTestBase(p
         SetActiveUser(_holderId);
         using IServiceScope scope = Factory.Services.CreateScope();
         IReadOnlyList<EarnedBadgeDto> mine = await scope.ServiceProvider.GetRequiredService<IBadgeReadService>()
-            .GetMyBadgesForCurationAsync(_holderId);
+            .GetMyBadgesForCurationAsync();
 
         mine.Select(b => b.BadgeKey).Should().BeEquivalentTo(
             new[] { SiteBadges.Recommender, SiteBadges.Patron, SiteBadges.BetaReader },

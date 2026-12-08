@@ -171,7 +171,7 @@ else
             {
                 Task<string?> bioTask        = ProfileReadService.GetProfileTextAsync(userId);
                 Task<IReadOnlyList<ThemeDto>> themesTask = ThemeReadService.GetThemesAsync();
-                Task<IReadOnlyList<EarnedBadgeDto>> badgesTask = BadgeService.GetMyBadgesForCurationAsync(userId);
+                Task<IReadOnlyList<EarnedBadgeDto>> badgesTask = BadgeService.GetMyBadgesForCurationAsync();
                 Task<IReadOnlyList<StoryTitleSearchDto>> pinnableTask = LoadPinnableStoriesAsync(userId);
                 Task<IReadOnlyList<DiscoveryFilterModeDto>> discoveryTask = DiscoveryFilterSettings.GetMyMatrixAsync();
                 await Task.WhenAll(bioTask, themesTask, badgesTask, pinnableTask, discoveryTask);
@@ -291,14 +291,11 @@ else
             v => _appearanceBusy = v,
             "Appearance saved.");
 
-    private async Task HandleSaveBadgesAsync(IReadOnlyList<string> orderedVisibleKeys)
-    {
-        if (ActiveUser.UserId is not int userId) return;
+    private async Task HandleSaveBadgesAsync(IReadOnlyList<string> orderedVisibleKeys) =>
         await RunWithFeedbackAsync(
-            () => BadgeService.SetDisplayOrderAsync(userId, orderedVisibleKeys),
+            () => BadgeService.SetDisplayOrderAsync(orderedVisibleKeys),
             v => _badgesBusy = v,
             "Badge display saved.");
-    }
 
     private async Task HandleSubmitExternalAccountAsync(AddExternalAccountRequest request)
     {

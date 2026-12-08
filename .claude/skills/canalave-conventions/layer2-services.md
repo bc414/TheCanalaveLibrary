@@ -1177,7 +1177,7 @@ service, except these three sanctioned kinds:
    notification (§"Notification Generation"). It injects no feature service back.
 2. **`IBadgeWriteService`** — `ServerRecommendationWriteService` and
    `ServerStoryAcknowledgmentWriteService` award inline (§"Synchronous Inline Badge Awards"). It
-   injects only its two contexts.
+   injects only its two contexts and `IActiveUserContext`.
 3. **`ServerChapterReadMarkWriteService` → `IUserStoryInteractionWriteService`** — a manual read-mark
    is the durable producer of `MarkStartedAsync`/`MarkCompletedAsync` (§"`IsCompleted`
    auto-producer"). There is no back-edge: the interaction service injects only its contexts and
@@ -1766,23 +1766,11 @@ This is a narrow, named exception to the CQRS-lite split (`Core/Profiles/IUserSe
   service or a source switch.
 - Server impl uses `ReadOnlyApplicationDbContext` (`NoTracking`), never the write DbContext.
 
-**Variant: explicit `userId`, self-scope enforced at the edge — badge curation**.
-The third self-referential shape, beside the no-`userId` `IUserSettingsService` and the
-`includePrivate` predicate above.
-`IBadgeReadService.GetMyBadgesForCurationAsync(int userId)` and
-`IBadgeWriteService.SetDisplayOrderAsync(int userId, …)` are "My" operations that take a `userId`,
-and the badge services **trust it**. That breaks rule 1 above on purpose: the same write service's
-`AwardAsync` legitimately targets *another* user server-internally (`RecordSuccessAsync` awards the
-recommender when a reader records a success; `ServerStoryAcknowledgmentWriteService` awards the
-caller), so a blanket caller == target check inside the service would break it. Self-scope is
-enforced where the caller is known instead:
-- **HTTP:** `BadgeEndpoints` derives `userId` from `IActiveUserContext` and never accepts it from the
-  client; `AwardAsync` is deliberately unmapped.
-- **Circuit:** the only UI caller, `SettingsPage` (an `[Authorize]` page), passes
-  `ActiveUser.UserId`.
-
-A new method on these interfaces follows the same rule: any `userId` reaching it from a client is
-derived at the edge, never bound from the request.
+**Badge curation follows rules 1 and 2 inside a read/write pair.**
+`IBadgeReadService.GetMyBadgesForCurationAsync()` and `IBadgeWriteService.SetDisplayOrderAsync(…)`
+take no `userId`: the server services open with `ActiveUser.RequireUserId()`. Only the
+server-internal `AwardAsync` takes one and trusts it, since its caller names the user who earned
+the badge, who need not be the active user.
 
 ## Three-Tiered Validation
 
@@ -2123,7 +2111,7 @@ throw, no log.
 
 **A write service MAY depend on `IBadgeWriteService`** (inject it in the primary constructor; no DAG
 cycles since `IBadgeWriteService` depends only on `ApplicationDbContext` /
-`ReadOnlyApplicationDbContext`).
+`ReadOnlyApplicationDbContext` and `IActiveUserContext`).
 
 **Newly awarded badges are visible by default.** The curation UI lets users hide or reorder.
 

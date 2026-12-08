@@ -21,8 +21,9 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public class ServerBadgeWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
-    ApplicationDbContext writeDb)
-    : ServerBadgeReadService(readDbFactory), IBadgeWriteService
+    ApplicationDbContext writeDb,
+    IActiveUserContext activeUser)
+    : ServerBadgeReadService(readDbFactory, activeUser), IBadgeWriteService
 {
     /// <inheritdoc/>
     public async Task<bool> AwardAsync(int userId, string badgeKey, int earnedCount)
@@ -61,8 +62,10 @@ public class ServerBadgeWriteService(
     }
 
     /// <inheritdoc/>
-    public async Task SetDisplayOrderAsync(int userId, IReadOnlyList<string> orderedVisibleKeys)
+    public async Task SetDisplayOrderAsync(IReadOnlyList<string> orderedVisibleKeys)
     {
+        int userId = ActiveUser.RequireUserId();
+
         // Load all earned badges into the change tracker (typically ≤10 rows; safe for SaveChanges).
         List<UserBadge> earned = await writeDb.UserBadges
             .Where(ub => ub.UserId == userId)

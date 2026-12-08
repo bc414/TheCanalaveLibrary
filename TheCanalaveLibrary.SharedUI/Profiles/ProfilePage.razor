@@ -706,7 +706,7 @@ else
 
     private Task<IReadOnlyList<int>> GetCandidateIdsForTabAsync(ProfileTab tab) => tab switch
     {
-        ProfileTab.Favorites       => InteractionReadService.GetFavoriteStoryIdsAsync(UserId, includePrivate: _isOwner),
+        ProfileTab.Favorites       => InteractionReadService.GetFavoriteStoryIdsAsync(UserId),
         ProfileTab.Recommendations => RecommendationReadService.GetRecommendedStoryIdsByUserAsync(UserId),
         ProfileTab.Authored        => StoryReadService.GetStoryIdsByAuthorAsync(UserId),
         _                          => Task.FromResult<IReadOnlyList<int>>([])

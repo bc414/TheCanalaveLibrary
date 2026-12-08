@@ -74,7 +74,7 @@ internal sealed class FakeRelatedStoriesInteractionReadService : IUserStoryInter
     public Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesByStoryIdsAsync(
         IReadOnlyList<int> storyIds) => Task.FromResult(States);
     public Task<IReadOnlyList<int>> GetBookshelfStoryIdsAsync(BookshelfTab tab) => Task.FromResult<IReadOnlyList<int>>([]);
-    public Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId, bool includePrivate) =>
+    public Task<IReadOnlyList<int>> GetFavoriteStoryIdsAsync(int userId) =>
         Task.FromResult<IReadOnlyList<int>>([]);
 }
 

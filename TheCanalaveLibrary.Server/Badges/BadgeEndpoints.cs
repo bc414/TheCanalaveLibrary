@@ -7,16 +7,12 @@ namespace TheCanalaveLibrary.Server;
 /// Layer-5 API surface for <see cref="IBadgeReadService"/> / <see cref="IBadgeWriteService"/>
 /// (WU36). Thin pass-throughs — no business logic here.
 /// <para>
-/// <b>Caller-vs-target is enforced here, at the HTTP boundary, not in the service.</b>
-/// <c>ServerBadgeReadService</c>/<c>ServerBadgeWriteService</c> take an explicit <c>userId</c> and
-/// trust it — that's correct in-process, because <c>ServerRecommendationWriteService</c> legitimately
-/// calls <c>AwardAsync</c> server-internally to award the *other* user in a recommendation chain
-/// (never the caller of whatever request triggered it). A blanket caller==target check inside the
-/// service would break that path. Instead, every mapped route derives <c>userId</c> from
-/// <see cref="IActiveUserContext"/> and never accepts it as a client-supplied parameter — same
-/// pattern as <c>UserSettingsEndpoints</c> ("no userId parameter ever crosses HTTP"). This closes the
-/// IDOR that let any authenticated caller pass an arbitrary <c>userId</c> to read another user's
-/// hidden-badge curation view or overwrite another user's <c>DisplayOrder</c>.
+/// <b>No <c>userId</c> crosses HTTP.</b> The two curation methods take none: the service reads the
+/// caller's own id from <see cref="IActiveUserContext"/> (<c>RequireUserId</c>), so no caller can
+/// read another user's hidden-badge curation view or overwrite another user's <c>DisplayOrder</c>.
+/// Only <c>AwardAsync</c> takes an explicit <c>userId</c> and trusts it — correct in-process,
+/// because <c>ServerRecommendationWriteService</c> awards the *other* user in a recommendation chain
+/// (never the caller of whatever request triggered it) — and it is unmapped (below).
 /// </para>
 /// <para>
 /// <b><c>AwardAsync</c> is deliberately unmapped.</b> Awards are earned, never user-initiated: the
@@ -48,22 +44,20 @@ public static class BadgeEndpoints
         // (DisplayOrder == 0) — a self-curation view, not the public-profile subset (that's a
         // separate projection: UserCardDto.Badges via ServerUserProfileReadService et al., which
         // already filters to DisplayOrder > 0 and isn't touched by this interface at all).
-        // userId is the caller's own id (IActiveUserContext), never a client-supplied parameter.
-        group.MapGet("/", (IBadgeReadService badges, IActiveUserContext activeUser) =>
+        group.MapGet("/", (IBadgeReadService badges) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await badges.GetMyBadgesForCurationAsync(activeUser.RequireUserId()))));
+                    Results.Ok(await badges.GetMyBadgesForCurationAsync())));
 
         // No /award route — AwardAsync is server-internal generation; see class doc.
 
         // Curation reorder. [FromBody] pins the bare List<string> to the JSON body — minimal APIs
         // otherwise bind a bare List<T>/T[] parameter from the query string (SeriesEndpoints'
         // "/order" route hits the same trap). No wrapper DTO minted (layer5-wasm.md "Avoid").
-        // userId is the caller's own id, never client-supplied.
         group.MapPut("/display-order",
-                (IBadgeWriteService badges, IActiveUserContext activeUser, [FromBody] List<string> orderedVisibleKeys) =>
+                (IBadgeWriteService badges, [FromBody] List<string> orderedVisibleKeys) =>
                     EndpointHelpers.ExecuteAsync(async () =>
                     {
-                        await badges.SetDisplayOrderAsync(activeUser.RequireUserId(), orderedVisibleKeys);
+                        await badges.SetDisplayOrderAsync(orderedVisibleKeys);
                         return Results.NoContent();
                     }));
 
