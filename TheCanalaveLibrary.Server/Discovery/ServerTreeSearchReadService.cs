@@ -143,15 +143,7 @@ public class ServerTreeSearchReadService(
 
         int degreesReached = hits.Count > 0 ? hits.Max(h => h.Degree) : 0;
         bool truncated = totalHits > hits.Count;
-
-        double durationMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
-        CanalaveTelemetry.Discovery.TraversalDuration.Record(durationMs);
-        CanalaveTelemetry.Discovery.DegreesReached.Record(degreesReached);
-        CanalaveTelemetry.Discovery.ResultCount.Record(hits.Count);
-        if (truncated) CanalaveTelemetry.Discovery.CapTruncations.Add(1);
-        activity?.SetTag("canalave.treesearch.degrees_reached", degreesReached);
-        activity?.SetTag("canalave.treesearch.result_count", hits.Count);
-        activity?.SetTag("canalave.treesearch.cap_truncated", truncated);
+        RecordTraversal(activity, startTimestamp, degreesReached, hits.Count, truncated);
 
         return new TreeSearchResultDto
         {
@@ -211,15 +203,7 @@ public class ServerTreeSearchReadService(
         listingItems = await AttachPathHopsAsync(listingItems, ct);
 
         int degreesReached = listingItems.Length > 0 ? listingItems.Max(i => i.Degree) : 0;
-
-        double durationMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
-        CanalaveTelemetry.Discovery.TraversalDuration.Record(durationMs);
-        CanalaveTelemetry.Discovery.DegreesReached.Record(degreesReached);
-        CanalaveTelemetry.Discovery.ResultCount.Record(listingItems.Length);
-        if (truncated) CanalaveTelemetry.Discovery.CapTruncations.Add(1);
-        activity?.SetTag("canalave.treesearch.degrees_reached", degreesReached);
-        activity?.SetTag("canalave.treesearch.result_count", listingItems.Length);
-        activity?.SetTag("canalave.treesearch.cap_truncated", truncated);
+        RecordTraversal(activity, startTimestamp, degreesReached, listingItems.Length, truncated);
 
         return new TreeSearchListingResultDto
         {
@@ -227,6 +211,20 @@ public class ServerTreeSearchReadService(
             DegreesReached = degreesReached,
             ResultCapTruncated = truncated,
         };
+    }
+
+    /// <summary>One completed traversal: the Discovery traversal instruments and the span's
+    /// outcome tags, recorded the same way by both entry points.</summary>
+    private static void RecordTraversal(
+        Activity? activity, long startTimestamp, int degreesReached, int resultCount, bool truncated)
+    {
+        CanalaveTelemetry.Discovery.TraversalDuration.Record(Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds);
+        CanalaveTelemetry.Discovery.DegreesReached.Record(degreesReached);
+        CanalaveTelemetry.Discovery.ResultCount.Record(resultCount);
+        if (truncated) CanalaveTelemetry.Discovery.CapTruncations.Add(1);
+        activity?.SetTag("canalave.treesearch.degrees_reached", degreesReached);
+        activity?.SetTag("canalave.treesearch.result_count", resultCount);
+        activity?.SetTag("canalave.treesearch.cap_truncated", truncated);
     }
 
     /// <summary>
