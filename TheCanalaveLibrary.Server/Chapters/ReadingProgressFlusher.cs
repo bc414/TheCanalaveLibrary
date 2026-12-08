@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
@@ -16,13 +15,20 @@ namespace TheCanalaveLibrary.Server;
 /// EnableRetryOnFailure execution strategy can safely replay it.
 ///
 /// Normally invoked by <see cref="SignalFlushWorker{TFlusher}"/> on its cadence; tests call
-/// <see cref="FlushAsync"/> directly for deterministic flushes (testing.md — the timer alone would
-/// be flaky under the per-test Respawn reset).
+/// <see cref="SignalFlusher{TEntry}.FlushAsync"/> directly for deterministic flushes (testing.md — the
+/// timer alone would be flaky under the per-test Respawn reset).
 /// </summary>
 public sealed class ReadingProgressFlusher(
     ReadingProgressBuffer buffer,
     IServiceScopeFactory scopeFactory,
-    ILogger<ReadingProgressFlusher> logger) : ISignalFlusher
+    ILogger<ReadingProgressFlusher> logger)
+    : SignalFlusher<(int UserId, int ChapterId, float MaxProgress, DateTime LastTimestampUtc)>(
+        buffer.Drain, buffer.Restore, scopeFactory, logger,
+        CanalaveTelemetry.ReadingProgress.Source,
+        spanName: "ReadingProgress.Flush",
+        batchSizeTag: "canalave.readingprogress.batch_size",
+        CanalaveTelemetry.ReadingProgress.FlushBatchSize, CanalaveTelemetry.ReadingProgress.FlushDuration,
+        failureTemplate: "Reading-progress flush failed; {BatchSize} entries restored to the buffer for retry.")
 {
     // EXISTS guards drop pings whose chapter/user was deleted mid-read — without them one stale
     // ping would FK-fail the whole batch. is_read is computed in C# (same float comparison as the
@@ -52,63 +58,31 @@ public sealed class ReadingProgressFlusher(
             is_read               = user_chapter_interactions.is_read OR EXCLUDED.is_read
         """;
 
-    /// <summary>
-    /// Drains the buffer and writes one batched upsert. Returns the number of coalesced entries
-    /// written (0 = buffer was empty). On failure the batch is restored to the buffer for the next
-    /// cycle and the exception propagates (the worker logs it; a direct test caller sees it).
-    /// </summary>
-    public async Task<int> FlushAsync(CancellationToken cancellationToken = default)
+    protected override Task WriteAsync(
+        ApplicationDbContext writeDb,
+        List<(int UserId, int ChapterId, float MaxProgress, DateTime LastTimestampUtc)> batch,
+        CancellationToken cancellationToken)
     {
-        List<(int UserId, int ChapterId, float MaxProgress, DateTime LastTimestampUtc)> batch = buffer.Drain();
-        if (batch.Count == 0) return 0;
-
-        using Activity? activity = CanalaveTelemetry.ReadingProgress.Source.StartActivity("ReadingProgress.Flush");
-        activity?.SetTag("canalave.readingprogress.batch_size", batch.Count);
-        long startTimestamp = Stopwatch.GetTimestamp();
-
-        try
+        var userIds = new int[batch.Count];
+        var chapterIds = new int[batch.Count];
+        var progresses = new float[batch.Count];
+        var stamps = new DateTime[batch.Count];
+        var isReads = new bool[batch.Count];
+        for (int i = 0; i < batch.Count; i++)
         {
-            var userIds = new int[batch.Count];
-            var chapterIds = new int[batch.Count];
-            var progresses = new float[batch.Count];
-            var stamps = new DateTime[batch.Count];
-            var isReads = new bool[batch.Count];
-            for (int i = 0; i < batch.Count; i++)
-            {
-                (userIds[i], chapterIds[i], progresses[i], stamps[i]) = batch[i];
-                isReads[i] = batch[i].MaxProgress >= 0.9f;
-            }
-
-            // Fresh scope per flush: the singleton flusher must not capture a scoped DbContext.
-            // ServerActiveUserContext's anonymous fallback makes background scopes safe (its doc).
-            await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-            ApplicationDbContext writeDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await writeDb.Database.ExecuteSqlRawAsync(
-                UpsertSql,
-                [
-                    new NpgsqlParameter("user_ids", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = userIds },
-                    new NpgsqlParameter("chapter_ids", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = chapterIds },
-                    new NpgsqlParameter("progresses", NpgsqlDbType.Array | NpgsqlDbType.Real) { Value = progresses },
-                    new NpgsqlParameter("stamps", NpgsqlDbType.Array | NpgsqlDbType.TimestampTz) { Value = stamps },
-                    new NpgsqlParameter("is_reads", NpgsqlDbType.Array | NpgsqlDbType.Boolean) { Value = isReads },
-                ],
-                cancellationToken);
-
-            CanalaveTelemetry.ReadingProgress.FlushBatchSize.Record(batch.Count);
-            CanalaveTelemetry.ReadingProgress.FlushDuration.Record(
-                Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds);
-            return batch.Count;
+            (userIds[i], chapterIds[i], progresses[i], stamps[i]) = batch[i];
+            isReads[i] = batch[i].MaxProgress >= 0.9f;
         }
-        catch (Exception ex)
-        {
-            // Restore so the batch retries next cycle — a transient DB outage must not eat
-            // more than the loss-window contract allows.
-            buffer.Restore(batch);
-            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            logger.LogError(ex,
-                "Reading-progress flush failed; {BatchSize} entries restored to the buffer for retry.",
-                batch.Count);
-            throw;
-        }
+
+        return writeDb.Database.ExecuteSqlRawAsync(
+            UpsertSql,
+            [
+                new NpgsqlParameter("user_ids", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = userIds },
+                new NpgsqlParameter("chapter_ids", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = chapterIds },
+                new NpgsqlParameter("progresses", NpgsqlDbType.Array | NpgsqlDbType.Real) { Value = progresses },
+                new NpgsqlParameter("stamps", NpgsqlDbType.Array | NpgsqlDbType.TimestampTz) { Value = stamps },
+                new NpgsqlParameter("is_reads", NpgsqlDbType.Array | NpgsqlDbType.Boolean) { Value = isReads },
+            ],
+            cancellationToken);
     }
 }

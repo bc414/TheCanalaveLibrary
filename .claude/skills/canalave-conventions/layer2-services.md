@@ -337,14 +337,14 @@ within the loss window (one flush interval; hard crash loses at most that).
    entries (a racing ping lands in this batch or the next — never lost); `Restore(batch)` merges
    a failed flush back for retry; `Clear()` is test-only. The constructor registers a buffer-depth
    `ObservableGauge` on the feature's `CanalaveTelemetry` meter.
-2. **Flusher** — singleton taking the buffer + `IServiceScopeFactory` (fresh scope per flush —
-   never capture a scoped DbContext in a singleton). One batched raw-SQL upsert:
+2. **Flusher** — singleton deriving from `SignalFlusher<TEntry>` (`Server/SignalBuffering/`), handed
+   the buffer's `Drain`/`Restore`, its telemetry and `IServiceScopeFactory` (fresh scope per flush —
+   never capture a scoped DbContext in a singleton); it writes only its batch. One batched raw-SQL upsert:
    `unnest(@arrays…) … ON CONFLICT DO UPDATE` — the Postgres replacement for SQL-Server TVP+MERGE
    (`MERGE` itself would demand PG 15+; `unnest`+`ON CONFLICT` needs nothing). Guard each batch
    with `WHERE EXISTS` on FK parents so one mid-window-deleted row can't fail the batch. Prefer
    idempotent merge functions (`GREATEST`, `OR`) so `EnableRetryOnFailure` replays are safe;
    an additive `+=` (view counts) accepts a rare replay over-count — say so in a comment.
-   Records flush batch-size + duration histograms; on failure: `Restore`, log, rethrow.
 3. **Worker** — the one generic `SignalFlushWorker<TFlusher>` (`Server/SignalBuffering/`),
    registered once per flusher, which implements `ISignalFlusher`: `PeriodicTimer` (5 s), delegating
    to the flusher; catches and logs so the loop survives a failed cycle; **drains once more after

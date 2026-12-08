@@ -107,6 +107,21 @@ public class ViewCountFlushTests(PostgresFixture postgres) : IntegrationTestBase
     }
 
     [Fact]
+    public async Task FailedFlush_RestoresTheBatch_AndRethrows()
+    {
+        await RecordViewAsync(_storyId);
+        await RecordViewAsync(_storyId);
+
+        Func<Task> failing = () =>
+            Factory.Services.GetRequiredService<ViewCountFlusher>().FlushAsync(new CancellationToken(canceled: true));
+        await failing.Should().ThrowAsync<OperationCanceledException>("the worker must see a failed cycle");
+        (await LoadTodayViewsAsync(_storyId)).Should().BeNull();
+
+        (await FlushAsync()).Should().Be(1, "the failed batch went back into the buffer");
+        (await LoadTodayViewsAsync(_storyId)).Should().Be(2);
+    }
+
+    [Fact]
     public async Task DeletingAStory_CascadesItsStatRows()
     {
         await RecordViewAsync(_storyId);
