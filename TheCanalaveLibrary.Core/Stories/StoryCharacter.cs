@@ -26,10 +26,10 @@ public partial class StoryCharacter
     /// <see cref="CustomName"/>) is legitimate: "features an OC Bulbasaur".</summary>
     public bool IsOc { get; set; }
 
-    [MaxLength(128)]
+    [MaxLength(TagValidations.MaxCustomNameLength)]
     public string? CustomName { get; set; }
 
-    [MaxLength(2048)]
+    [MaxLength(TagValidations.MaxNuanceLength)]
     public string? Nuance { get; set; }
 
     public virtual Tag CharacterTag { get; set; } = null!;

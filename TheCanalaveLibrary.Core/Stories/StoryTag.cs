@@ -20,10 +20,10 @@ public partial class StoryTag : IStoryTag
 
     public TagPriority Priority { get; set; }
 
-    [MaxLength(128)]
+    [MaxLength(TagValidations.MaxCustomNameLength)]
     public string? CustomName { get; set; }
 
-    [MaxLength(2048)]
+    [MaxLength(TagValidations.MaxNuanceLength)]
     public string? Nuance { get; set; }
 
     public virtual Story Story { get; set; } = null!;
