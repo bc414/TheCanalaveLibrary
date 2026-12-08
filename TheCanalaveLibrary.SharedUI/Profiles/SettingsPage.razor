@@ -315,19 +315,14 @@ else
         // Optimistic local update first — the checkbox is already visually toggled by the
         // browser; this keeps DiscoveryMatrix in sync so a later re-render (this method's own
         // success/error banner) doesn't revert it. Same reasoning as
-        // NotificationSettingsPage.HandleToggleAsync. IsOverridden is recomputed the same way the
-        // server's sparse contract decides it (differs from SystemDefault → a row exists).
+        // NotificationSettingsPage.HandleToggleAsync.
         DiscoveryMatrix = DiscoveryMatrix?.Select(mode => mode.SearchModeKey != args.SearchModeKey
             ? mode
             : mode with
             {
                 Rows = [.. mode.Rows.Select(row => row.FilterKey != args.FilterKey
                     ? row
-                    : row with
-                    {
-                        EffectiveValue = args.IsEnabled,
-                        IsOverridden = args.IsEnabled != row.SystemDefault
-                    })]
+                    : row with { EffectiveValue = args.IsEnabled })]
             }).ToList();
 
         await RunWithFeedbackAsync(

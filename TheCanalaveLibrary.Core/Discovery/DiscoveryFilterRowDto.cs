@@ -16,15 +16,8 @@ namespace TheCanalaveLibrary.Core;
 /// The value actually applied to this mode's queries today: the user's override when one exists,
 /// otherwise <paramref name="SystemDefault"/>.
 /// </param>
-/// <param name="IsOverridden">
-/// <c>true</c> when a <see cref="UserStoryInteractionFilterSetting"/> row exists for this
-/// (user × mode × key). <c>false</c> means the row is absent and <see cref="EffectiveValue"/> is
-/// just the system default — the sparse-override contract
-/// <see cref="IDiscoveryFilterSettingsService.SetOverrideAsync"/> maintains.
-/// </param>
 public record DiscoveryFilterRowDto(
     string FilterKey,
     UserStoryInteractionTypeEnum InteractionType,
     bool SystemDefault,
-    bool EffectiveValue,
-    bool IsOverridden);
+    bool EffectiveValue);

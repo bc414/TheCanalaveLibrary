@@ -75,7 +75,7 @@ public class ServerDiscoveryFilterSettingsService(
                 bool systemDefault = defaults.GetValueOrDefault((mode, filterKey), false);
                 bool isOverridden = overrides.TryGetValue((mode, filterKey), out bool overrideValue);
                 bool effective = isOverridden ? overrideValue : systemDefault;
-                rows.Add(new DiscoveryFilterRowDto(filterKey, type, systemDefault, effective, isOverridden));
+                rows.Add(new DiscoveryFilterRowDto(filterKey, type, systemDefault, effective));
             }
             result.Add(new DiscoveryFilterModeDto(mode, modeNames.GetValueOrDefault(mode, mode), rows));
         }

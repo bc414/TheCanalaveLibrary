@@ -22,7 +22,7 @@ public interface IDiscoveryFilterSettingsService
     /// <summary>
     /// Returns the full override matrix for the current user: one <see cref="DiscoveryFilterModeDto"/>
     /// per confirmed-consumer search mode, each carrying every mappable filter key's system
-    /// default, the user's effective value, and whether an override row exists.
+    /// default and the user's effective value.
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task<IReadOnlyList<DiscoveryFilterModeDto>> GetMyMatrixAsync();

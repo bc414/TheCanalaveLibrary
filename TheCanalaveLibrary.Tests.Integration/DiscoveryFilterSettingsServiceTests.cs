@@ -52,12 +52,10 @@ public class DiscoveryFilterSettingsServiceTests(PostgresFixture postgres) : Int
         DiscoveryFilterRowDto ignoredRow = searchPage.Rows.Single(r => r.FilterKey == UserStoryInteractionFilters.Ignored);
         ignoredRow.SystemDefault.Should().BeTrue("Ignored=true is the seeded default for SearchPage");
         ignoredRow.EffectiveValue.Should().BeTrue();
-        ignoredRow.IsOverridden.Should().BeFalse();
 
         DiscoveryFilterRowDto favoritedRow = searchPage.Rows.Single(r => r.FilterKey == UserStoryInteractionFilters.Favorited);
         favoritedRow.SystemDefault.Should().BeFalse("no seeded row exists for Favorited on any mode");
         favoritedRow.EffectiveValue.Should().BeFalse();
-        favoritedRow.IsOverridden.Should().BeFalse();
     }
 
     [Fact]
@@ -75,7 +73,6 @@ public class DiscoveryFilterSettingsServiceTests(PostgresFixture postgres) : Int
 
         row.SystemDefault.Should().BeTrue();
         row.EffectiveValue.Should().BeFalse("the override disables what the system default enables");
-        row.IsOverridden.Should().BeTrue();
     }
 
     [Fact]

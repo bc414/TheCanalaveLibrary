@@ -20,8 +20,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 public class DiscoverySettingsFormTests : BunitContext
 {
     private static DiscoveryFilterRowDto Row(
-        string key, UserStoryInteractionTypeEnum type, bool systemDefault, bool effective, bool overridden) =>
-        new(key, type, systemDefault, effective, overridden);
+        string key, UserStoryInteractionTypeEnum type, bool systemDefault, bool effective) =>
+        new(key, type, systemDefault, effective);
 
     private static DiscoveryFilterModeDto MakeMode(string key, string displayName, params DiscoveryFilterRowDto[] rows) =>
         new(key, displayName, rows);
@@ -32,9 +32,9 @@ public class DiscoverySettingsFormTests : BunitContext
         DiscoveryFilterModeDto[] modes =
         [
             MakeMode(SiteSearchModes.SearchPage, "Search Page",
-                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true, false)),
+                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true)),
             MakeMode(SiteSearchModes.AlsoFavorited, "Also Favorited",
-                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true, false))
+                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true))
         ];
 
         IRenderedComponent<DiscoverySettingsForm> cut = Render<DiscoverySettingsForm>(p => p
@@ -49,8 +49,8 @@ public class DiscoverySettingsFormTests : BunitContext
         DiscoveryFilterModeDto[] modes =
         [
             MakeMode(SiteSearchModes.SearchPage, "Search Page",
-                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true, false),
-                Row(UserStoryInteractionFilters.Favorited, UserStoryInteractionTypeEnum.Favorite, false, false, false))
+                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true),
+                Row(UserStoryInteractionFilters.Favorited, UserStoryInteractionTypeEnum.Favorite, false, false))
         ];
 
         IRenderedComponent<DiscoverySettingsForm> cut = Render<DiscoverySettingsForm>(p => p
@@ -68,7 +68,7 @@ public class DiscoverySettingsFormTests : BunitContext
         DiscoveryFilterModeDto[] modes =
         [
             MakeMode(SiteSearchModes.SearchPage, "Search Page",
-                Row(UserStoryInteractionFilters.Favorited, UserStoryInteractionTypeEnum.Favorite, false, false, false))
+                Row(UserStoryInteractionFilters.Favorited, UserStoryInteractionTypeEnum.Favorite, false, false))
         ];
 
         IRenderedComponent<DiscoverySettingsForm> cut = Render<DiscoverySettingsForm>(p => p
@@ -86,7 +86,7 @@ public class DiscoverySettingsFormTests : BunitContext
         DiscoveryFilterModeDto[] modes =
         [
             MakeMode(SiteSearchModes.SearchPage, "Search Page",
-                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true, false))
+                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true))
         ];
 
         IRenderedComponent<DiscoverySettingsForm> cut = Render<DiscoverySettingsForm>(p => p
@@ -110,7 +110,7 @@ public class DiscoverySettingsFormTests : BunitContext
         DiscoveryFilterModeDto[] modes =
         [
             MakeMode(SiteSearchModes.SearchPage, "Search Page",
-                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true, false))
+                Row(UserStoryInteractionFilters.Ignored, UserStoryInteractionTypeEnum.Ignore, true, true))
         ];
 
         IRenderedComponent<DiscoverySettingsForm> cut = Render<DiscoverySettingsForm>(p => p
