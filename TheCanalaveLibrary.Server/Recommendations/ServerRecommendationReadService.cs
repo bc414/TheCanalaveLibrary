@@ -14,7 +14,6 @@ public class ServerRecommendationReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser) : IRecommendationReadService
 {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
     private const short ApprovedStatusId = (short)RecommendationStatusEnum.Approved;
 
     /// <summary>
@@ -69,7 +68,7 @@ public class ServerRecommendationReadService(
                     r.Recommender.Id,
                     r.Recommender.UserName!,
                     r.Recommender.Tagline,
-                    r.Recommender.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
+                    r.Recommender.ProfilePictureRelativeUrl ?? ServerUserProfileReadService.DefaultAvatarUrl,
                     r.Recommender.UserBadges
                         .AsQueryable().Where(SiteBadges.IsDisplayed)
                         .OrderBy(ub => ub.DisplayOrder)
@@ -159,7 +158,7 @@ public class ServerRecommendationReadService(
                 r.Recommender.Id,
                 r.Recommender.UserName!,
                 r.Recommender.Tagline,
-                r.Recommender.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
+                r.Recommender.ProfilePictureRelativeUrl ?? ServerUserProfileReadService.DefaultAvatarUrl,
                 r.Recommender.UserBadges
                     .AsQueryable().Where(SiteBadges.IsDisplayed)
                     .OrderBy(ub => ub.DisplayOrder)

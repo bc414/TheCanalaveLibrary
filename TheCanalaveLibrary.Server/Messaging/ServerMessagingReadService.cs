@@ -13,7 +13,7 @@ public partial class ServerMessagingReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser) : IMessagingReadService
 {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
+    private const string DefaultAvatarUrl = ServerUserProfileReadService.DefaultAvatarUrl;
 
     /// <summary>
     /// How a participant whose account was deleted reads: the site-wide "[deleted user]" placeholder

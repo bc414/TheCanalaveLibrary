@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using TheCanalaveLibrary.Core;
 
@@ -19,7 +20,21 @@ public class ServerUserProfileReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser) : IUserProfileReadService
 {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
+    internal const string DefaultAvatarUrl = "/img/default-avatar.svg";
+
+    // The full user card projection. Applying it to a user inside another projection would mean
+    // compiling or invoking it, which EF cannot translate, so a nested card (the vouch card here, the
+    // recommender cards in ServerRecommendationReadService) keeps its own copy.
+    internal static readonly Expression<Func<User, UserCardDto>> ToUserCard = u => new UserCardDto(
+        u.Id,
+        u.UserName!,
+        u.Tagline,
+        u.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
+        u.UserBadges
+            .AsQueryable().Where(SiteBadges.IsDisplayed)
+            .OrderBy(ub => ub.DisplayOrder)
+            .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
+            .ToList());
 
     public async Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate)
     {
@@ -168,16 +183,7 @@ public class ServerUserProfileReadService(
             .Where(u => EF.Functions.ILike(u.UserName!, $"%{term}%"))
             .OrderBy(u => u.UserName)
             .Take(MaxUsernameSearchResults)
-            .Select(u => new UserCardDto(
-                u.Id,
-                u.UserName!,
-                u.Tagline,
-                u.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
-                u.UserBadges
-                    .AsQueryable().Where(SiteBadges.IsDisplayed)
-                    .OrderBy(ub => ub.DisplayOrder)
-                    .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
-                    .ToList()))
+            .Select(ToUserCard)
             .ToListAsync();
     }
 }

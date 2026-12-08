@@ -160,8 +160,6 @@ public class ServerGroupReadService(
         int totalCount = await query.CountAsync();
         if (totalCount == 0) return ([], 0);
 
-        string defaultAvatar = "/img/default-avatar.svg";
-
         List<GroupMemberDto> members = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -169,8 +167,8 @@ public class ServerGroupReadService(
                 m.UserId,
                 m.User != null ? m.User.UserName : null,
                 m.User != null
-                    ? (m.User.ProfilePictureRelativeUrl ?? defaultAvatar)
-                    : defaultAvatar,
+                    ? (m.User.ProfilePictureRelativeUrl ?? ServerUserProfileReadService.DefaultAvatarUrl)
+                    : ServerUserProfileReadService.DefaultAvatarUrl,
                 m.Role,
                 m.DateJoined))
             .ToListAsync();

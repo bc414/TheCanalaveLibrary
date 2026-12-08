@@ -41,7 +41,6 @@ public class ServerManualTreeSearchReadService(
     ITagHierarchyReadService tagHierarchy,
     IActiveUserContext activeUser) : IManualTreeSearchReadService
 {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
     private const short ApprovedStatusId = (short)RecommendationStatusEnum.Approved;
 
     public async Task<ManualTreeNeighborsDto> GetStoryNeighborsAsync(
@@ -62,16 +61,8 @@ public class ServerManualTreeSearchReadService(
             // no author (and empty sections below) rather than leaking through the pivot.
             author = await readDb.Stories
                 .Where(s => s.StoryId == request.StoryId && s.Author != null)
-                .Select(s => new UserCardDto(
-                    s.Author!.Id,
-                    s.Author.UserName!,
-                    s.Author.Tagline,
-                    s.Author.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
-                    s.Author.UserBadges
-                        .AsQueryable().Where(SiteBadges.IsDisplayed)
-                        .OrderBy(ub => ub.DisplayOrder)
-                        .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
-                        .ToList()))
+                .Select(s => s.Author!)
+                .Select(ServerUserProfileReadService.ToUserCard)
                 .FirstOrDefaultAsync(ct);
         }
 
@@ -104,16 +95,7 @@ public class ServerManualTreeSearchReadService(
                 .OrderBy(u => u.UserName)
                 .Skip((Math.Max(request.FavoritersPage, 1) - 1) * request.PageSize)
                 .Take(request.PageSize)
-                .Select(u => new UserCardDto(
-                    u.Id,
-                    u.UserName!,
-                    u.Tagline,
-                    u.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
-                    u.UserBadges
-                        .AsQueryable().Where(SiteBadges.IsDisplayed)
-                        .OrderBy(ub => ub.DisplayOrder)
-                        .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
-                        .ToList()))
+                .Select(ServerUserProfileReadService.ToUserCard)
                 .ToListAsync(ct);
             favoriters = new ManualTreeSectionDto<UserCardDto>(items, total);
         }
