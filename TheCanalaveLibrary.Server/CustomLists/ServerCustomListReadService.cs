@@ -132,13 +132,8 @@ public class ServerCustomListReadService(
             .Where(e => e.ListId == listId)
             .Join(readDb.Stories.IgnoreQueryFilters(["ContentRating"]).Where(s => s.Rating > ceiling),
                 e => e.StoryId, s => s.StoryId,
-                (e, s) => new GatedMetadataDto(
-                    RevealedEntityType.Story,
-                    s.StoryId,
-                    s.StoryListing != null ? s.StoryListing.StoryTitle : string.Empty,
-                    s.AuthorId,
-                    s.Author != null ? s.Author.UserName : null,
-                    s.Rating))
+                (e, s) => s)
+            .Select(ServerStoryReadService.ToGatedCard)
             .ToListAsync();
     }
 

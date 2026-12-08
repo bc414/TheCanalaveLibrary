@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NpgsqlTypes;
 using TheCanalaveLibrary.Core;
@@ -17,6 +18,18 @@ public class ServerStoryReadService(
     /// without double-capturing the constructor parameter (eliminates CS9107/CS9124 warnings).
     /// </summary>
     protected IActiveUserContext ActiveUser { get; } = activeUser;
+
+    // A gated story's interstitial card: title/author/rating only, never cover or description (owner
+    // ruling: both can themselves be explicit). The chapter gate (ServerChapterReadService
+    // .GetChapterGateAsync) keeps its own copy: it reaches the story through a chapter version and
+    // shows Rating.M, since an M version can sit under a T story.
+    internal static readonly Expression<Func<Story, GatedMetadataDto>> ToGatedCard = s => new GatedMetadataDto(
+        RevealedEntityType.Story,
+        s.StoryId,
+        s.StoryListing != null ? s.StoryListing.StoryTitle : string.Empty,
+        s.AuthorId,
+        s.Author != null ? s.Author.UserName : null,
+        s.Rating);
 
     public async Task<StoryDetailsDTO?> GetStoryByIdAsync(int storyId)
     {
@@ -307,13 +320,7 @@ public class ServerStoryReadService(
             .IgnoreQueryFilters(["ContentRating"])
             .Where(s => storyIds.Contains(s.StoryId) && s.Rating > ceiling)
             .OrderByDescending(s => s.LastUpdatedDate)
-            .Select(s => new GatedMetadataDto(
-                RevealedEntityType.Story,
-                s.StoryId,
-                s.StoryListing != null ? s.StoryListing.StoryTitle : string.Empty,
-                s.AuthorId,
-                s.Author != null ? s.Author.UserName : null,
-                s.Rating))
+            .Select(ToGatedCard)
             .ToListAsync();
     }
 
@@ -336,13 +343,7 @@ public class ServerStoryReadService(
             .IgnoreQueryFilters(["ContentRating"])
             .Where(s => s.AuthorId == authorId && s.Rating > ceiling)
             .OrderByDescending(s => s.LastUpdatedDate)
-            .Select(s => new GatedMetadataDto(
-                RevealedEntityType.Story,
-                s.StoryId,
-                s.StoryListing != null ? s.StoryListing.StoryTitle : string.Empty,
-                s.AuthorId,
-                s.Author != null ? s.Author.UserName : null,
-                s.Rating))
+            .Select(ToGatedCard)
             .ToListAsync();
     }
 
@@ -374,18 +375,11 @@ public class ServerStoryReadService(
         // elevated read: gated-existence metadata — ContentRating bypassed so the interstitial
         // can acknowledge the story exists; "IsTakenDown" stays ACTIVE so taken-down stories
         // remain a true 404 (takedown is Class-A enforcement, not consent). Only M stories gate;
-        // a null here means genuinely absent → the page 404s. Metadata is title/author/rating
-        // ONLY — no cover, no description (settled 2026-07-19; both can themselves be explicit).
+        // a null here means genuinely absent → the page 404s.
         return await readDb.Stories
             .IgnoreQueryFilters(["ContentRating"])
             .Where(s => s.StoryId == storyId && s.Rating == Rating.M)
-            .Select(s => new GatedMetadataDto(
-                RevealedEntityType.Story,
-                s.StoryId,
-                s.StoryListing != null ? s.StoryListing.StoryTitle : string.Empty,
-                s.AuthorId,
-                s.Author != null ? s.Author.UserName : null,
-                s.Rating))
+            .Select(ToGatedCard)
             .FirstOrDefaultAsync();
     }
 
