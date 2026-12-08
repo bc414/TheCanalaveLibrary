@@ -25,7 +25,7 @@ public static class ImportFormats
     public const string AcceptBulkFiles = AcceptSingle;
 
     /// <summary>Accept string for the whole-document bulk mode.</summary>
-    public const string AcceptDocument = ".docx,.html,.htm,.txt,.md,.markdown";
+    public const string AcceptDocument = AcceptSingle;
 
     /// <summary>Accept string for the EPUB mode.</summary>
     public const string AcceptEpub = ".epub";
