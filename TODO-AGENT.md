@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0106
+next id: TA-0107
 
 ## Entries
 
@@ -659,3 +659,9 @@ next id: TA-0106
 - why: ServerStoryWriteService validates no overlay length, so a hand-built write past a bound reaches Postgres, fails with 22001 and answers a 500 with an Error log line; found by C1R2-11's reviewers and seen on 2026-12-07, when AuthorAlpha's PUT /api/stories/1 with a 129-char story tag custom name or a 2049-char nuance answered 500 while the same body within the bounds answered 204
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs
 - added: 2026-12-07
+
+### TA-0106 · bug · The story page's related-stories filter vanishes when a choice empties both strips
+- do: the story page's related-stories section keeps its `Filter these suggestions` control after a live filter change leaves Also Favorited and Also Recommended both empty, so the change can be undone in place, in both render modes; a story with nothing related on its first load still renders nothing
+- why: RelatedStoriesSection's `@if (BothEmpty)` wraps the filter as well as the two strips, so a choice that empties both removes the control that made it until a reload brings back the defaults; found by C1R2-18's correctness reviewer, who saw it when TestUser on /story/1 ticked `Hide stories I've privately favorited` and the filter left the page
+- code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
+- added: 2026-12-08
