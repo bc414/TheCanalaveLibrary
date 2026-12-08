@@ -63,15 +63,7 @@ public class ServerCoOccurrenceReadService(
             WHERE m.story_id = @storyId
               AND {DiscoveryMartSchema.VisibleStory}
               AND s.rating <= @maxRating
-              AND NOT EXISTS (
-                  SELECT 1 FROM user_story_interactions x
-                  WHERE x.user_id = @viewerId AND x.story_id = m.{relatedColumn}
-                    AND ((@exFavorite AND x.is_favorite)
-                      OR (@exHiddenFavorite AND x.is_hidden_favorite)
-                      OR (@exFollowed AND x.is_followed)
-                      OR (@exCompleted AND x.is_completed)
-                      OR (@exReadItLater AND x.is_read_it_later)
-                      OR (@exIgnored AND x.is_ignored)))
+              AND {ExcludedByViewerSql($"m.{relatedColumn}")}
             ORDER BY m.score DESC, m.{relatedColumn}
             LIMIT @take
             """;
@@ -119,8 +111,9 @@ public class ServerCoOccurrenceReadService(
         }
     }
 
-    /// <summary>Maps the viewer's effective §8.7 exclusions onto the six flag parameters shared
-    /// by every discovery read (one boolean parameter per <c>user_story_interactions</c> flag).</summary>
+    /// <summary>Maps the viewer's effective §8.7 exclusions onto the six flag parameters
+    /// <see cref="ExcludedByViewerSql"/> reads (one boolean parameter per
+    /// <c>user_story_interactions</c> flag).</summary>
     internal static void AddExclusionParameters(
         DbCommand command, IReadOnlyList<UserStoryInteractionTypeEnum> exclusions)
     {
@@ -131,4 +124,18 @@ public class ServerCoOccurrenceReadService(
         command.Parameters.Add(new NpgsqlParameter("exReadItLater", exclusions.Contains(UserStoryInteractionTypeEnum.ReadLater)));
         command.Parameters.Add(new NpgsqlParameter("exIgnored", exclusions.Contains(UserStoryInteractionTypeEnum.Ignore)));
     }
+
+    /// <summary>The clause dropping a story the viewer has an excluded interaction with: it reads
+    /// <see cref="AddExclusionParameters"/>' flags and the caller's <c>@viewerId</c>.</summary>
+    internal static string ExcludedByViewerSql(string storyIdColumn) => $"""
+        NOT EXISTS (
+            SELECT 1 FROM user_story_interactions x
+            WHERE x.user_id = @viewerId AND x.story_id = {storyIdColumn}
+              AND ((@exFavorite AND x.is_favorite)
+                OR (@exHiddenFavorite AND x.is_hidden_favorite)
+                OR (@exFollowed AND x.is_followed)
+                OR (@exCompleted AND x.is_completed)
+                OR (@exReadItLater AND x.is_read_it_later)
+                OR (@exIgnored AND x.is_ignored)))
+        """;
 }

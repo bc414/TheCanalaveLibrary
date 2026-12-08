@@ -93,7 +93,7 @@ public class ServerTreeSearchReadService(
         IReadOnlyList<UserStoryInteractionTypeEnum> exclusions =
             await discoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.AutoTreeSearch);
 
-        const string sql = $"""
+        string sql = $"""
             {TraversalCtes},
             filtered AS (
                 SELECT h.story_id, h.degree, h.shortest_path
@@ -102,15 +102,7 @@ public class ServerTreeSearchReadService(
                 WHERE {DiscoveryMartSchema.VisibleStory}
                   AND s.rating <= @maxRating
                   AND NOT (@rootIsStory AND h.story_id = @rootId)
-                  AND NOT EXISTS (
-                      SELECT 1 FROM user_story_interactions x
-                      WHERE x.user_id = @viewerId AND x.story_id = h.story_id
-                        AND ((@exFavorite AND x.is_favorite)
-                          OR (@exHiddenFavorite AND x.is_hidden_favorite)
-                          OR (@exFollowed AND x.is_followed)
-                          OR (@exCompleted AND x.is_completed)
-                          OR (@exReadItLater AND x.is_read_it_later)
-                          OR (@exIgnored AND x.is_ignored)))
+                  AND {ServerCoOccurrenceReadService.ExcludedByViewerSql("h.story_id")}
             )
             SELECT f.story_id, f.degree,
                    CASE WHEN @includePaths THEN f.shortest_path END AS shortest_path,
