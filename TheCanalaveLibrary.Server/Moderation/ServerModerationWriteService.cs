@@ -158,14 +158,10 @@ public class ServerModerationWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        // The first catch of a named unique-index violation in this codebase: the AnyAsync above and a
-        // concurrent submit by the same reporter can both pass, and the index refuses the second insert.
-        // Matching the constraint name keeps any other 23505 a genuine fault. The rejected row is
-        // detached so a circuit-scoped context does not retry it on its next save.
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-        {
-            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: OpenReporterTargetIndex,
-        })
+        // The AnyAsync above and a concurrent submit by the same reporter can both pass, and the index
+        // refuses the second insert. The rejected row is detached so a circuit-scoped context does not
+        // retry it on its next save.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, OpenReporterTargetIndex))
         {
             writeDb.Entry(report).State = EntityState.Detached;
             throw new ModerationValidationException([DuplicateReport]);

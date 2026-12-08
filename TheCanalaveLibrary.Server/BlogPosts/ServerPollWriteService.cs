@@ -234,7 +234,7 @@ public class ServerPollWriteService(
         }
         // A first vote committed after the hasVotes read: the mode FK (no ON UPDATE action) refuses the
         // set-based UPDATE above and the transaction rolls back. Same answer as the service check.
-        catch (Exception ex) when (modeChange && IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+        catch (Exception ex) when (modeChange && DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
                                        PollVoteConfiguration.PollModeForeignKey))
         {
             throw new PollValidationException(VoteModeLockedMessage);
@@ -410,10 +410,10 @@ public class ServerPollWriteService(
     /// </summary>
     private static bool IsLostVoteRace(DbUpdateException ex) =>
         ex is DbUpdateConcurrencyException
-        || IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.SingleChoiceIndex)
-        || IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.OptionUserIndex)
-        || IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, PollVoteConfiguration.PollModeForeignKey)
-        || IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, OptionForeignKey);
+        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.SingleChoiceIndex)
+        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.OptionUserIndex)
+        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, PollVoteConfiguration.PollModeForeignKey)
+        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, OptionForeignKey);
 
     /// <summary>
     /// After a lost race: whether the caller's rows on the poll are now exactly what
@@ -430,16 +430,6 @@ public class ServerPollWriteService(
         return rows.Count == picked.Length
             && rows.All(r => picked.Contains(r.PollOptionId) && r.IsAnonymous == isAnonymous);
     }
-
-    /// <summary>
-    /// True when <paramref name="ex"/> (a <c>DbUpdateException</c> from <c>SaveChanges</c>, or the
-    /// <see cref="PostgresException"/> a set-based write throws directly) is <paramref name="sqlState"/>
-    /// on the named constraint.
-    /// </summary>
-    private static bool IsViolationOf(Exception ex, string sqlState, string constraintName) =>
-        (ex as PostgresException ?? ex.InnerException as PostgresException) is { } pg
-        && pg.SqlState == sqlState
-        && pg.ConstraintName == constraintName;
 
     /// <summary>
     /// Detaches the tracked poll and every tracked option and vote of it (see

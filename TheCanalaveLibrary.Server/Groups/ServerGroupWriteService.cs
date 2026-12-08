@@ -85,7 +85,7 @@ public class ServerGroupWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupNameIndex))
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupNameIndex))
         {
             // A concurrent create took the name after the pre-check. Same refusal; detach both rows so
             // the circuit-scoped context never retries them on its next save.
@@ -132,7 +132,7 @@ public class ServerGroupWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupNameIndex))
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupNameIndex))
         {
             // A concurrent create or rename took the name after the pre-check. Detach the pending edit
             // so the circuit's next save does not retry it; the next read reloads the stored row.
@@ -266,7 +266,7 @@ public class ServerGroupWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupStoryIndex))
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupStoryIndex))
         {
             // Another request added this story between the check and the insert: the add happened,
             // once. No folder assignment and no second fan-out. Detached so the circuit-scoped context
@@ -397,13 +397,13 @@ public class ServerGroupWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
             // A sibling with this name was created after the check: the same answer as the check.
             writeDb.Entry(folder).State = EntityState.Detached;
             throw new GroupValidationException([GroupFolderValidations.DuplicateName(name)]);
         }
-        catch (DbUpdateException ex) when (IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FolderParentForeignKey))
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FolderParentForeignKey))
         {
             // The parent was deleted after the check: the same answer as a missing parent.
             writeDb.Entry(folder).State = EntityState.Detached;
@@ -437,7 +437,7 @@ public class ServerGroupWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
             writeDb.Entry(folder).State = EntityState.Detached;
             throw new GroupValidationException([GroupFolderValidations.DuplicateName(name)]);
@@ -519,7 +519,7 @@ public class ServerGroupWriteService(
                 await tx.CommitAsync();
             });
         }
-        catch (Exception ex) when (IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
             // A top-level folder with a promoted sub-folder's name was created after the check. The
             // transaction rolled back; answer as the check would have.
@@ -555,17 +555,6 @@ public class ServerGroupWriteService(
                                            && f.ParentFolderId == parentFolderId
                                            && f.Name == name
                                            && f.GroupFolderId != exceptFolderId);
-
-    /// <summary>
-    /// True when <paramref name="ex"/> (a <c>DbUpdateException</c> from <c>SaveChanges</c>, or the
-    /// <see cref="PostgresException"/> a set-based write throws directly) is <paramref name="sqlState"/>
-    /// on the named constraint. Matching the name keeps every other violation a genuine fault.
-    /// </summary>
-    private static bool IsViolationOf(Exception ex, string sqlState, string constraintName) =>
-        (ex as PostgresException ?? ex.InnerException as PostgresException) is { } pg
-        && pg.SqlState == sqlState
-        && pg.ConstraintName == constraintName;
-
 
     private async Task RequireMemberAsync(int groupId, int userId)
     {
