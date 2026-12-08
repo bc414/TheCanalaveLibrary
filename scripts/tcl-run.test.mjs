@@ -27,6 +27,7 @@ const healthy = (label) => {
   if (label.startsWith('review:')) return { findings: [], skipped: '' };
   if (label.startsWith('finish:')) return { outcome: 'committed', note: '', commit: 'c1', skipped: '' };
   if (label.startsWith('use:')) return { entries: [], commit: '', skipped: '' };
+  if (label === 'triage') return { groups: [], skipped: '' };
   throw new Error(`no stub for ${label}`);
 };
 
@@ -53,24 +54,37 @@ test('a round is audited, returned as a checkpoint, then worked; the second roun
   assert.ok(third.labels.includes('use:consolidate-1'));
   assert.equal(third.result.status, 'checkpoint');
   assert.equal(third.result.next.phase, 'expand');
+  assert.equal(third.result.next.priority, null, 'expansion starts untriaged');
 });
 
-test('expansion takes entries in kind order, skips blocked ones, and makes one use pass before its phase ends', async () => {
+test('expansion is triaged once, works its root-cause groups first and the rest in kind order, skips blocked entries, and makes one use pass', async () => {
   let entries = [
     { id: 'TA-0005', kind: 'polish', title: 'p', blocked: false },
     { id: 'TA-0002', kind: 'ruling', title: 'r', blocked: false },
     { id: 'TA-0009', kind: 'bug', title: 'b', blocked: true },
     { id: 'TA-0007', kind: 'bug', title: 'b', blocked: false },
+    { id: 'TA-0004', kind: 'bug', title: 'b', blocked: false },
   ];
   const answer = (label) => {
+    if (label === 'triage') return { groups: [{ cause: 'One save path.', ids: ['TA-0005', 'TA-0002'] }], skipped: '' };
     if (label === 'queue') return { entries, skipped: '' };
     if (label.startsWith('finish:')) entries = entries.filter((e) => !label.endsWith(e.id));
     return healthy(label);
   };
-  const { result, labels } = await launch({ phase: 'expand' }, answer);
-  assert.deepEqual(labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')), ['build:TA-0007', 'build:TA-0002', 'build:TA-0005', 'use:expand']);
+  const triaged = await launch({ phase: 'expand' }, answer);
+  assert.equal(triaged.result.status, 'checkpoint');
+  assert.deepEqual(triaged.result.next.priority.map((g) => g.ids), [['TA-0005', 'TA-0002']]);
+  assert.ok(!triaged.labels.some((l) => l.startsWith('build:')), 'nothing is built before the order is written down');
+
+  const { result, labels, prompt } = await launch({ ...triaged.result.next }, answer);
+  assert.ok(!labels.includes('triage'), 'a phase is triaged once');
+  assert.deepEqual(labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')), ['build:TA-0005', 'build:TA-0002', 'build:TA-0004', 'build:TA-0007', 'use:expand']);
+  assert.match(prompt('build:TA-0005'), /shares a root cause with TA-0002: One save path\./);
+  assert.match(prompt('finish:TA-0002'), /shares a root cause with TA-0005/);
+  assert.doesNotMatch(prompt('build:TA-0007'), /shares a root cause/);
   assert.equal(result.status, 'checkpoint');
   assert.equal(result.next.phase, 'consolidate-2');
+  assert.equal(result.next.priority, null, 'the order does not outlive its phase');
 });
 
 test('a reviewer that returns nothing halts the run, and the relaunch starts fresh with the other findings for its finisher', async () => {

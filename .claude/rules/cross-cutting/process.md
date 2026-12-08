@@ -12,6 +12,11 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   ending a phase when a round finds nothing above `nice to have` was rejected, since an audit of a
   codebase this size does not come back empty, and so was splitting slices until no audit hits its
   finding cap (chosen 2026-11-28).
+- **Expansion works by root cause, foundations first, not by the plugin's kind order or by severity
+  to users:** entries that share a root cause are fixed once, in the code all of them go through,
+  and their groups come before the rest; with no users and no real data, engineering soundness
+  sets the order (typed 2026-12-08: "The site isn't ready for any usage. I want the best path to
+  engineering soundness. There isn't any real data yet.").
 - **The run's skills and workflow are TCL's own:** expansion, consolidation and the run's workflow
   live in this repo and nowhere in the plugin, since StoryPlanner 3, the plugin's other user, has no
   use for them and plugin edits go live in its sessions (typed 2026-11-28: "Go with A, only in

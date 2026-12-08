@@ -1,6 +1,6 @@
 ---
 name: expansion
-description: The Canalave Library's expansion pass, for the agents of the TCL run's workflow (.claude/workflows/tcl-run.js) and for a session asked to work TODO-AGENT.md. Each entry is built in kind order into one commit that removes it, its defaults recorded.
+description: The Canalave Library's expansion pass, for the agents of the TCL run's workflow (.claude/workflows/tcl-run.js) and for a session asked to work TODO-AGENT.md. Each entry is built, root causes first, into one commit that removes it and every entry its fix settles, its defaults recorded.
 ---
 
 # Expansion
@@ -9,7 +9,15 @@ The plugin's `Kinds of work`, `TODO-AGENT.md` and `Doing a piece of work` hold h
 built; this file adds how TCL runs the pass.
 
 - **The queue:** the next entry is chosen after each one is done, so an entry added while the
-  pass runs joins it in its place.
+  pass runs joins it in its place. The pass starts with a triage that groups the entries sharing
+  one root cause and orders the groups foundations first; the groups are worked before the rest,
+  which follow the plugin's kind order.
+- **A defect is fixed at its root cause, once:** the fix goes in the code every path sharing the
+  defect goes through, and its commit removes every entry the fix settles; a path whose defect
+  only looks like the others', by the same one-decision test as reuse below, keeps its own entry.
+- **A value with a fixed domain** (an enum, a range, a length) is refused at the API boundary with
+  a 400 and enforced by the database as well; while the site holds no real data, the migration
+  that adds such a constraint needs no backfill.
 - **A `ruling` entry** is built against its `source:` as well as its `do:`.
 - **Tests** go at the tier `canalave-conventions/testing.md` names.
 - **Reuse what shares a decision, never what only looks alike:** before writing a helper, a

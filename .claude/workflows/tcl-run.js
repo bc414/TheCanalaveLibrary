@@ -4,7 +4,7 @@ export const meta = {
   phases: [
     { title: 'Preflight', detail: 'Docker, Postgres, the dev port, a browser' },
     { title: 'Audit', detail: "one read-only audit per slice gives a round's fixed queue" },
-    { title: 'Queue', detail: 'the next TODO-AGENT.md entry in kind order' },
+    { title: 'Queue', detail: "the expansion's root-cause groups, then the next TODO-AGENT.md entry in kind order" },
     { title: 'Build', detail: 'one builder per item' },
     { title: 'Review', detail: 'correctness, fidelity and lean, read-only, in parallel' },
     { title: 'Finish', detail: 'confirm and fix the findings, verify, commit' },
@@ -63,7 +63,7 @@ const KINDS = ['bug', 'ruling', 'feature', 'polish']
 const CANNED = A.rehearse ?? {}
 const next = {
   repo: R, date: D, model: MODEL,
-  phase: A.phase ?? 'consolidate-1', round: A.round ?? 1, base: A.base ?? null, queue: A.queue ?? null,
+  phase: A.phase ?? 'consolidate-1', round: A.round ?? 1, base: A.base ?? null, queue: A.queue ?? null, priority: A.priority ?? null,
   leftOut: A.leftOut ?? [], reported: A.reported ?? [], usePassDone: A.usePassDone ?? false, blocksInARow: A.blocksInARow ?? 0,
   outcomes: { ...A.outcomes }, attempts: { ...A.attempts }, deaths: { ...A.deaths }, earlier: { ...A.earlier },
 }
@@ -85,6 +85,7 @@ const report = p => obj({ ...p, skipped: { type: 'string', description: 'what yo
 const PRE = report({ ok: B, problems: L, head: S })
 const AUDIT = report({ findings: { type: 'array', items: obj({ kind: oneOf('consolidation', 'behaviour'), finding: S, files: L, evidence: S }) }, leftOut: B })
 const QUEUE = report({ entries: { type: 'array', items: obj({ id: S, kind: S, title: S, blocked: B }) } })
+const TRIAGE = report({ groups: { type: 'array', items: obj({ cause: S, ids: L }) } })
 const BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'queued', 'parked', 'failed', 'stop-requested'), note: S, commit: S })
 const REVIEW = report({ findings: { type: 'array', items: obj({ severity: oneOf('must-fix', 'should-fix', 'note'), file: S, finding: S, evidence: S }) } })
 const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S })
@@ -101,9 +102,13 @@ const COMMON = `
 - Never wait for Brian: what only he could settle takes a default, recorded, or is parked as your mode's skill says. Never touch another repo.
 - Report facts only, never argument for Brian.
 `
-const describe = (item, mode) => mode === 'consolidation'
-  ? `consolidation finding ${item.id} (slice ${item.slice}, kind ${item.kind}): ${item.finding}\nFiles: ${item.files.join(', ')}\nThe audit's evidence: ${item.evidence}`
-  : `TODO-AGENT.md entry ${item.id} (${item.kind}): ${item.title}; its full text is in TODO-AGENT.md`
+const groupOf = id => (next.priority ?? []).find(g => g.ids.includes(id))
+const describe = (item, mode) => {
+  if (mode === 'consolidation') return `consolidation finding ${item.id} (slice ${item.slice}, kind ${item.kind}): ${item.finding}\nFiles: ${item.files.join(', ')}\nThe audit's evidence: ${item.evidence}`
+  const g = groupOf(item.id), mates = g ? g.ids.filter(x => x !== item.id) : []
+  return `TODO-AGENT.md entry ${item.id} (${item.kind}): ${item.title}; its full text is in TODO-AGENT.md${mates.length ? `
+By the triage, it shares a root cause with ${mates.join(', ')}: ${g.cause} The cause is fixed once, as the expansion skill says, and the item's commit removes each of those entries the fix settles.` : ''}`
+}
 const skill = mode => `.claude/skills/${mode}/SKILL.md`
 const lastTry = (mode, attempt) => attempt === 2 && mode === 'expansion' ? ", then, this being the last attempt, write the entry's `blocked:` line as the expansion skill says and commit it" : ''
 
@@ -117,6 +122,9 @@ Return ok when all four hold, each problem met, and \`git rev-parse HEAD\` as he
 const auditPrompt = (slice, P) => `You are the read-only audit of the \`${slice}\` slice, round ${next.round} of consolidation phase ${P}, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
 Read ${skill('consolidation')} whole: its audit section is your brief.${next.round === 2 ? ` The first round's commits follow ${next.base}, and your slice's first audit ${next.leftOut.includes(slice) ? 'left findings out' : 'left nothing out'}. The first round already reported these in your slice, with what came of each; report none of them again:
 ${JSON.stringify(next.reported.filter(f => f.slice === slice).map(({ finding, outcome }) => ({ finding, outcome })), null, 1)}` : ''}`
+
+const TRIAGE_PROMPT = `You are the read-only triage at the start of the expansion phase, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
+Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the entries that share one root cause: a defect or a missing control that one fix, in code all of them go through, would settle. Read the code each entry names to confirm the cause is shared, and leave out of a group an entry that only looks like the others. Order the groups foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first. An entry is in at most one group, and an entry that shares its cause with none is left out. For each group give its cause in one sentence and its entries' ids, the most foundational first.`
 
 const QUEUE_PROMPT = `Read ${R}/TODO-AGENT.md's entry headings and \`blocked:\` lines (\`grep -n -e '^### TA-' -e '^- blocked:' TODO-AGENT.md\`) and return every entry: its id, its kind (the heading's second field), its title, and whether it has a \`blocked:\` line. Edit nothing.`
 
@@ -256,13 +264,26 @@ async function consolidate(head) {
   return next.usePassDone ? null : usePass()
 }
 
+// The triage's root-cause groups come first, foundations first, and the rest follow in kind order (owner ruling): a
+// cause fixed once, in the code its entries share, before any fix of one of them alone.
 async function expand() {
+  if (!next.priority) {
+    phase('Queue')
+    const t = await call('triage', TRIAGE_PROMPT, { phase: 'Queue', schema: TRIAGE, effort: 'xhigh' })
+    steps.push(`triage: ${t ? `${t.groups.length} root-cause groups` : 'no result'}`)
+    if (!t) return end('halted', 'dead agent: the triage')
+    next.priority = t.groups
+    // The order lives only in the result until the session writes it down: return it before working by it.
+    return end('checkpoint', `the expansion order: ${t.groups.length} root-cause groups`)
+  }
+  const order = next.priority.flatMap(g => g.ids)
+  const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i }
   for (;;) {
     phase('Queue')
     const q = await call('queue', QUEUE_PROMPT, { phase: 'Queue', schema: QUEUE, effort: 'low' })
     if (!q) return end('halted', 'dead agent: the queue')
     const item = q.entries.filter(e => !e.blocked && !next.outcomes[e.id])
-      .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.id.localeCompare(b.id))[0]
+      .sort((a, b) => rank(a.id) - rank(b.id) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.id.localeCompare(b.id))[0]
     const r = item ? await work(item, 'expansion') : next.usePassDone ? 'phase done' : await usePass()
     if (r === 'phase done') return null
     if (r) return r
@@ -279,6 +300,6 @@ if (next.phase === 'done') return end('done', 'the run is done')
 const r = next.phase === 'expand' ? await expand() : await consolidate(pre.head)
 if (r) return r
 next.phase = { 'consolidate-1': 'expand', expand: 'consolidate-2', 'consolidate-2': 'done' }[next.phase]
-Object.assign(next, { round: 1, base: null, queue: null, leftOut: [], reported: [], usePassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {} })
+Object.assign(next, { round: 1, base: null, queue: null, priority: null, leftOut: [], reported: [], usePassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {} })
 // A phase starts in a launch of its own, so the preflight's head is the base its first audits diff from.
 return end(next.phase === 'done' ? 'done' : 'checkpoint', next.phase === 'done' ? 'the run is done' : `phase ${next.phase} begins`)
