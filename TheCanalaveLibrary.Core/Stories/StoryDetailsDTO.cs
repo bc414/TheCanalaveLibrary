@@ -67,6 +67,5 @@ public sealed record PairingDisplayEntry(
     TagPriority Priority,
     IReadOnlyList<string> MemberNames)
 {
-    public string Separator => PairingType == CharacterPairingType.Romantic ? " ♥ " : " & ";
-    public string DisplayNames => string.Join(Separator, MemberNames);
+    public string DisplayNames => ShipFilterDto.JoinMemberNames(PairingType, MemberNames);
 }

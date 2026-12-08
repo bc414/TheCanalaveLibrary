@@ -12,9 +12,8 @@
     {
         int idx = i;
         StoryCharacterPairingDto pairing = Pairings[idx];
-        string memberNames = string.Join(
-            pairing.PairingType == CharacterPairingType.Romantic ? " ♥ " : " & ",
-            pairing.MemberIndexes.Select(m => NameForRow(m)));
+        string memberNames = ShipFilterDto.JoinMemberNames(
+            pairing.PairingType, pairing.MemberIndexes.Select(m => NameForRow(m)));
         <div class="flex items-center justify-between gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
             <span class="text-(--color-text)">
                 @memberNames
