@@ -63,41 +63,16 @@ public class ServerModerationReadService(
 
         // Step 1: materialize all matching reports with reason name + reporter username.
         // Note: Report table has no named filters; no IgnoreQueryFilters needed here.
-        var q = readDb.Reports
+        var rows = await ProjectReportRows(readDb, readDb.Reports
             .Where(r => includeResolved ||
                         r.ReportStatusId == ReportStatusEnum.Open ||
-                        r.ReportStatusId == ReportStatusEnum.UnderReview);
-
-        var rows = await (
-            from r in q
-            join rr in readDb.ReportReasons on r.ReportReasonId equals rr.ReportReasonId
-            join reporter in readDb.Users on r.ReporterUserId equals reporter.Id into reporters
-            from rep in reporters.DefaultIfEmpty()
-            select new
-            {
-                r.ReportId,
-                r.ReportedEntityType,
-                r.ReportedEntityId,
-                r.ReportStatusId,
-                r.Notes,
-                r.ModeratorUserId,
-                r.ActionTaken,
-                r.DateReported,
-                r.DateResolved,
-                ReasonName = rr.ReasonName,
-                ReporterUserName = (string?)rep.UserName,
-            }
-        ).ToListAsync();
-
-        if (rows.Count == 0) return [];
+                        r.ReportStatusId == ReportStatusEnum.UnderReview))
+            .ToListAsync();
 
         // Step 2: batch-load target labels, URLs, and ActiveReportCount per entity type present.
         // ContentRating/GroupAudience are bypassed here (see BatchLoadTargetsAsync) — the report
         // queue is a work surface, not scoped by the moderator's personal rating preference.
-        var typesPresent = rows.Select(r => r.ReportedEntityType).Distinct().ToList();
-        var labelMap = await BatchLoadTargetsAsync(readDb, typesPresent, rows
-            .GroupBy(r => r.ReportedEntityType)
-            .ToDictionary(g => g.Key, g => g.Select(r => r.ReportedEntityId).Distinct().ToList()));
+        var labelMap = await BatchLoadTargetsAsync(readDb, rows);
 
         // Step 3: stitch — drop report rows whose target no longer materializes (e.g. hard-deleted
         // between report submission and queue load). Not a rating-based drop — see Step 2. Such a row
@@ -108,27 +83,7 @@ public class ServerModerationReadService(
             .Where(r =>
                 labelMap.TryGetValue(r.ReportedEntityType, out var dict) &&
                 dict.ContainsKey(r.ReportedEntityId))
-            .Select(r =>
-            {
-                var (label, url, reportCount) =
-                    labelMap[r.ReportedEntityType][r.ReportedEntityId];
-
-                return new ReportQueueItemDto(
-                    r.ReportId,
-                    r.ReportedEntityType,
-                    r.ReportedEntityId,
-                    label,
-                    url,
-                    r.ReasonName,
-                    r.Notes,
-                    r.ReportStatusId,
-                    r.ReporterUserName,
-                    r.ModeratorUserId,
-                    r.ActionTaken,
-                    r.DateReported,
-                    r.DateResolved,
-                    reportCount);
-            })
+            .Select(r => ToItem(r, labelMap[r.ReportedEntityType][r.ReportedEntityId]))
             // Most-reported first; ties broken by oldest report first (triage urgency).
             .OrderByDescending(r => r.TargetActiveReportCount)
             .ThenBy(r => r.DateReported)];
@@ -203,61 +158,19 @@ public class ServerModerationReadService(
         // account answerable for the artifact when the report was filed — the user for a User report,
         // the author or sender otherwise, and the target of every moderator-filed row. It replaced a
         // User-only predicate whose page had to warn that reports on the person's content were missing.
-        var rows = await (
-            from r in readDb.Reports
-            where r.ReportedUserId == userId
-            join rr in readDb.ReportReasons on r.ReportReasonId equals rr.ReportReasonId
-            join reporter in readDb.Users on r.ReporterUserId equals reporter.Id into reporters
-            from rep in reporters.DefaultIfEmpty()
-            orderby r.DateReported descending, r.ReportId descending
-            select new
-            {
-                r.ReportId,
-                r.ReportedEntityType,
-                r.ReportedEntityId,
-                r.ReportStatusId,
-                r.Notes,
-                r.ModeratorUserId,
-                r.ActionTaken,
-                r.DateReported,
-                r.DateResolved,
-                ReasonName = rr.ReasonName,
-                ReporterUserName = (string?)rep.UserName,
-            }
-        ).ToListAsync();
+        var rows = await ProjectReportRows(readDb, readDb.Reports.Where(r => r.ReportedUserId == userId))
+            .OrderByDescending(r => r.DateReported)
+            .ThenByDescending(r => r.ReportId)
+            .ToListAsync();
 
-        Dictionary<ReportedEntityType, Dictionary<long, (string Label, string? Url, int Count)>> labelMap = rows.Count == 0
-            ? new()
-            : await BatchLoadTargetsAsync(readDb,
-                rows.Select(r => r.ReportedEntityType).Distinct().ToList(),
-                rows.GroupBy(r => r.ReportedEntityType)
-                    .ToDictionary(g => g.Key, g => g.Select(r => r.ReportedEntityId).Distinct().ToList()));
+        var labelMap = await BatchLoadTargetsAsync(readDb, rows);
 
         // Unlike the queue, rows are never dropped here: the Report row is the ledger and outlives its
         // target (owner ruling), so a target that no longer materializes keeps its row, labelled as deleted.
-        List<ReportQueueItemDto> reports = [..rows.Select(r =>
-        {
-            (string targetLabel, string? targetUrl, int count) =
-                labelMap.TryGetValue(r.ReportedEntityType, out var dict) && dict.TryGetValue(r.ReportedEntityId, out var hit)
-                    ? hit
-                    : ($"[deleted {r.ReportedEntityType}]", null, 0);
-
-            return new ReportQueueItemDto(
-                r.ReportId,
-                r.ReportedEntityType,
-                r.ReportedEntityId,
-                targetLabel,
-                targetUrl,
-                r.ReasonName,
-                r.Notes,
-                r.ReportStatusId,
-                r.ReporterUserName,
-                r.ModeratorUserId,
-                r.ActionTaken,
-                r.DateReported,
-                r.DateResolved,
-                count);
-        })];
+        List<ReportQueueItemDto> reports = [..rows.Select(r => ToItem(r,
+            labelMap.TryGetValue(r.ReportedEntityType, out var dict) && dict.TryGetValue(r.ReportedEntityId, out var hit)
+                ? hit
+                : ($"[deleted {r.ReportedEntityType}]", null, 0)))];
 
         return new UserModerationHistoryDto(
             user.Id,
@@ -271,11 +184,65 @@ public class ServerModerationReadService(
             user.CanAutoApprove);
     }
 
+    // ── Private: the report row both lists build from ─────────────────────────────
+
+    // Init properties, not a positional record, so a caller can order on its members in SQL.
+    private sealed class ReportRow
+    {
+        public long ReportId { get; init; }
+        public ReportedEntityType ReportedEntityType { get; init; }
+        public long ReportedEntityId { get; init; }
+        public ReportStatusEnum ReportStatusId { get; init; }
+        public string? Notes { get; init; }
+        public int? ModeratorUserId { get; init; }
+        public string? ActionTaken { get; init; }
+        public DateTime DateReported { get; init; }
+        public DateTime? DateResolved { get; init; }
+        public required string ReasonName { get; init; }
+        public string? ReporterUserName { get; init; }
+    }
+
+    private static IQueryable<ReportRow> ProjectReportRows(ReadOnlyApplicationDbContext readDb, IQueryable<Report> reports) =>
+        from r in reports
+        join rr in readDb.ReportReasons on r.ReportReasonId equals rr.ReportReasonId
+        join reporter in readDb.Users on r.ReporterUserId equals reporter.Id into reporters
+        from rep in reporters.DefaultIfEmpty()
+        select new ReportRow
+        {
+            ReportId = r.ReportId,
+            ReportedEntityType = r.ReportedEntityType,
+            ReportedEntityId = r.ReportedEntityId,
+            ReportStatusId = r.ReportStatusId,
+            Notes = r.Notes,
+            ModeratorUserId = r.ModeratorUserId,
+            ActionTaken = r.ActionTaken,
+            DateReported = r.DateReported,
+            DateResolved = r.DateResolved,
+            ReasonName = rr.ReasonName,
+            ReporterUserName = (string?)rep.UserName,
+        };
+
+    private static ReportQueueItemDto ToItem(ReportRow r, (string Label, string? Url, int Count) target) =>
+        new(r.ReportId,
+            r.ReportedEntityType,
+            r.ReportedEntityId,
+            target.Label,
+            target.Url,
+            r.ReasonName,
+            r.Notes,
+            r.ReportStatusId,
+            r.ReporterUserName,
+            r.ModeratorUserId,
+            r.ActionTaken,
+            r.DateReported,
+            r.DateResolved,
+            target.Count);
+
     // ── Private: two-pass batch target resolution ─────────────────────────────────
 
     /// <summary>
     /// Returns one dictionary per <see cref="ReportedEntityType"/> present in
-    /// <paramref name="idsPerType"/>, each mapping <c>entityId → (label, url, activeReportCount)</c>.
+    /// <paramref name="rows"/>, each mapping <c>entityId → (label, url, activeReportCount)</c>.
     /// <c>IsTakenDown</c> and, for <see cref="ReportedEntityType.Story"/>, <c>ContentRating</c> are
     /// bypassed — the report queue is a moderator work surface, not scoped by the reviewer's personal
     /// rating preference (settled 2026-07-18; see <c>content-safety.md</c> §"Moderator review
@@ -287,14 +254,14 @@ public class ServerModerationReadService(
     private static async Task<Dictionary<ReportedEntityType, Dictionary<long, (string Label, string? Url, int Count)>>>
         BatchLoadTargetsAsync(
             ReadOnlyApplicationDbContext readDb,
-            IReadOnlyList<ReportedEntityType> typesPresent,
-            Dictionary<ReportedEntityType, List<long>> idsPerType)
+            List<ReportRow> rows)
     {
         var result = new Dictionary<ReportedEntityType, Dictionary<long, (string, string?, int)>>();
 
-        foreach (var type in typesPresent)
+        foreach (var group in rows.GroupBy(r => r.ReportedEntityType))
         {
-            var ids = idsPerType[type];
+            var type = group.Key;
+            var ids = group.Select(r => r.ReportedEntityId).Distinct().ToList();
 
             switch (type)
             {
