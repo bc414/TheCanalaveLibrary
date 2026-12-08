@@ -176,15 +176,13 @@ public class ServerNotificationReadService(
                     nt.DisplayName,
                     nt.Description,
                     nt.DefaultEmailEnabled,
-                    nt.DefaultCollapsed,
-                    true,
-                    true))
+                    nt.DefaultCollapsed))
                 .ToArrayAsync();
         }
 
         // LEFT JOIN UserNotificationSettings onto NotificationTypes, resolved per field (owner ruling): a
-        // missing row OR a NULL column → that field follows the type default (and its *IsDefault
-        // flag is true); a non-NULL column is the user's override for that field alone.
+        // missing row OR a NULL column → that field follows the type default; a non-NULL column is
+        // the user's override for that field alone.
         return await (
             from nt in readDb.NotificationTypes
             join uns in readDb.UserNotificationSettings.Where(s => s.UserId == userId)
@@ -197,9 +195,7 @@ public class ServerNotificationReadService(
                 nt.DisplayName,
                 nt.Description,
                 s != null && s.EmailEnabled != null ? s.EmailEnabled.Value : nt.DefaultEmailEnabled,
-                s != null && s.Collapsed != null ? s.Collapsed.Value : nt.DefaultCollapsed,
-                s == null || s.EmailEnabled == null,  // EmailIsDefault
-                s == null || s.Collapsed == null      // CollapsedIsDefault
+                s != null && s.Collapsed != null ? s.Collapsed.Value : nt.DefaultCollapsed
             )
         ).ToArrayAsync();
     }

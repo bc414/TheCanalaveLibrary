@@ -223,9 +223,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
             NotificationSettingDto setting = (await CallGetSettingsAsync())
                 .Single(s => s.TypeId == NotificationTypeEnum.NewFollowerOnYou);
             setting.Collapsed.Should().BeTrue();
-            setting.CollapsedIsDefault.Should().BeTrue("a row exists, but its collapsed field is not overridden");
             setting.EmailEnabled.Should().BeFalse();
-            setting.EmailIsDefault.Should().BeFalse();
 
             // An overridden collapsed wins over the (now true) default at the feed.
             await CallSetSettingAsync(NotificationTypeEnum.NewFollowerOnYou, emailEnabled: false, collapsed: false);
@@ -312,9 +310,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         NotificationSettingDto? followerSetting = settings.FirstOrDefault(
             s => s.TypeId == NotificationTypeEnum.NewFollowerOnYou);
         followerSetting.Should().NotBeNull();
-        followerSetting!.EmailIsDefault.Should().BeTrue("no override row → both fields follow the default");
-        followerSetting.CollapsedIsDefault.Should().BeTrue();
-        followerSetting.EmailEnabled.Should().BeTrue(
+        followerSetting!.EmailEnabled.Should().BeTrue(
             "NewFollowerOnYou has DefaultEmailEnabled = true in the seed data");
         followerSetting.Collapsed.Should().BeFalse(
             "NewFollowerOnYou has DefaultCollapsed = false in the seed data");
@@ -337,8 +333,6 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         followerSetting.Should().NotBeNull();
         followerSetting!.EmailEnabled.Should().BeFalse("override must be applied");
         followerSetting.Collapsed.Should().BeTrue("override must be applied");
-        followerSetting.EmailIsDefault.Should().BeFalse("email is overridden");
-        followerSetting.CollapsedIsDefault.Should().BeFalse("collapsed is overridden");
     }
 
     [Fact]
@@ -356,8 +350,6 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
             settings.FirstOrDefault(s => s.TypeId == NotificationTypeEnum.NewFollowerOnYou);
 
         followerSetting.Should().NotBeNull();
-        (followerSetting!.EmailIsDefault && followerSetting.CollapsedIsDefault).Should().BeTrue(
-            "sparse model: both values back at their defaults means both fields follow the default");
         (await SettingRowAsync(_recipientId, NotificationTypeEnum.NewFollowerOnYou)).Should().BeNull(
             "both fields at default must delete the override row, not keep an all-NULL one");
     }
@@ -385,9 +377,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
 
         NotificationSettingDto dto = (await CallGetSettingsAsync()).Single(s => s.TypeId == NotificationTypeEnum.NewFollowerOnYou);
         dto.EmailEnabled.Should().BeTrue();
-        dto.EmailIsDefault.Should().BeTrue();
         dto.Collapsed.Should().BeTrue();
-        dto.CollapsedIsDefault.Should().BeFalse();
 
         // Both at default: the row goes.
         await CallSetSettingAsync(NotificationTypeEnum.NewFollowerOnYou, emailEnabled: true, collapsed: false);

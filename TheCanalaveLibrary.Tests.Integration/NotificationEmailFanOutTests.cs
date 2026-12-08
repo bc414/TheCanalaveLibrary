@@ -437,9 +437,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
                     .Single(s => s.TypeId == NotificationTypeEnum.NewChapterOnFollowedStory);
             }
             dto.EmailEnabled.Should().BeFalse("the default flip reaches a user who only ever collapsed the type");
-            dto.EmailIsDefault.Should().BeTrue();
             dto.Collapsed.Should().BeTrue();
-            dto.CollapsedIsDefault.Should().BeFalse();
 
             // Read site 2: the flusher's eligibility gate agrees, so a fresh chapter sends nothing.
             SetActiveUser(_actorId);

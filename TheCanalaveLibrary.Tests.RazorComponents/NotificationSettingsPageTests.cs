@@ -25,8 +25,7 @@ public class NotificationSettingsPageTests : BunitContext
         Settings =
         [
             new NotificationSettingDto(NotificationTypeEnum.NewFollowerOnYou, NotificationCategoryEnum.YourProfile,
-                "New Follower", "Someone followed you.", EmailEnabled: true, Collapsed: false,
-                EmailIsDefault: true, CollapsedIsDefault: true),
+                "New Follower", "Someone followed you.", EmailEnabled: true, Collapsed: false),
         ],
     };
 
