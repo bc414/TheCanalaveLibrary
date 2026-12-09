@@ -24,17 +24,16 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    private FakeActiveUserContext _fake = null!;
     private int _userId;
     private int _otherUserId;
 
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _fake = Factory.Services.GetRequiredService<FakeActiveUserContext>();
         _userId = await SeedUserAsync();
         _otherUserId = await SeedUserAsync();
-        SetActiveUser(_userId);
+        // Bookshelf tests need to see all ratings.
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_userId, showMatureContent: true));
     }
 
     // ════════════════════════════════════════════════════════════════════════════
@@ -107,7 +106,7 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     {
         int story = await SeedStoryAsync();
         await SeedUsiAsync(_userId, story, isFavorite: true);
-        SetAnonymous();
+        SetActiveUser(FakeActiveUserContext.Anonymous());
 
         IReadOnlyList<int> ids = await CallGetBookshelfStoryIdsAsync(BookshelfTab.Favorites);
 
@@ -143,7 +142,7 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     public async Task GetStoryIdsByAuthor_IncludesMatureStories_IgnoresContentRatingFilter()
     {
         // Viewer cannot see mature content — but must still see their own mature story.
-        _fake.ShowMatureContent = false;
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_userId, showMatureContent: false));
 
         int matureOwn = await SeedStoryAsync(authorId: _userId, rating: Rating.M);
 
@@ -160,10 +159,9 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task GetListingsAsync_WithRestrictToStoryIds_IncludesOnlyRestrictedStories()
     {
-        string suffix = Guid.NewGuid().ToString("N")[..8];
-        int a = await SeedStoryAsync($"Restrict-A-{suffix}");
-        int b = await SeedStoryAsync($"Restrict-B-{suffix}");
-        int c = await SeedStoryAsync($"Restrict-C-{suffix}");
+        int a = await SeedStoryAsync();
+        int b = await SeedStoryAsync();
+        int c = await SeedStoryAsync();
 
         (StoryListingDto[] items, _) = await CallGetListingsAsync(new StoryFilterDto(), restrictTo: [a, b]);
 
@@ -175,7 +173,7 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task GetListingsAsync_WithRestrictToStoryIds_ContentRatingFilterStillApplies()
     {
-        _fake.ShowMatureContent = false;
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_userId, showMatureContent: false));
 
         int mature = await SeedStoryAsync(rating: Rating.M);
 
@@ -188,8 +186,7 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task GetListingsAsync_NullRestrict_BehavesLikeUnrestricted()
     {
-        string suffix = Guid.NewGuid().ToString("N")[..8];
-        int story = await SeedStoryAsync($"NullRestrict-{suffix}");
+        int story = await SeedStoryAsync();
 
         (StoryListingDto[] items, int total) = await CallGetListingsAsync(new StoryFilterDto(), restrictTo: null);
 
@@ -206,8 +203,7 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     [Fact]
     public async Task GetListingsAsync_EmptyRestrict_ReturnsNothing()
     {
-        string suffix = Guid.NewGuid().ToString("N")[..8];
-        await SeedStoryAsync($"EmptyRestrict-{suffix}");
+        await SeedStoryAsync();
 
         (StoryListingDto[] items, int total) = await CallGetListingsAsync(new StoryFilterDto(), restrictTo: []);
 
@@ -257,7 +253,7 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     {
         int story = await SeedStoryAsync();
         await SeedRecAsync(recommenderId: _userId, storyId: story, statusId: RecommendationStatusEnum.Approved);
-        SetAnonymous();
+        SetActiveUser(FakeActiveUserContext.Anonymous());
 
         IReadOnlyList<int> ids = await CallGetRecommendedStoryIdsAsync();
 
@@ -281,43 +277,6 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
     // ════════════════════════════════════════════════════════════════════════════
     // Helpers
     // ════════════════════════════════════════════════════════════════════════════
-
-    private new void SetActiveUser(int userId)
-    {
-        // Override to also set ShowMatureContent = true — bookshelf tests need to see all ratings.
-        _fake.UserId = userId;
-        _fake.IsAuthenticated = true;
-        _fake.ShowMatureContent = true;
-    }
-
-    private void SetAnonymous()
-    {
-        _fake.UserId = null;
-        _fake.IsAuthenticated = false;
-    }
-
-    private async Task<int> SeedStoryAsync(
-        string? title = null, int? authorId = null, Rating rating = Rating.E)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        string suffix = Guid.NewGuid().ToString("N")[..8];
-        Story story = new()
-        {
-            AuthorId = authorId,
-            Rating = rating,
-            StoryStatusId = StoryStatusEnum.InProgress,
-            PublishedDate = DateTime.UtcNow,
-            LastUpdatedDate = DateTime.UtcNow,
-            StoryListing = new StoryListing
-                { StoryTitle = title ?? $"BookshelfTest-{suffix}", ShortDescription = "test" },
-            StoryDetail = new StoryDetail
-                { LongDescription = "test", PostApprovalStatus = StoryStatusEnum.InProgress }
-        };
-        db.Stories.Add(story);
-        await db.SaveChangesAsync();
-        return story.StoryId;
-    }
 
     private async Task SeedUsiAsync(
         int userId, int storyId,
