@@ -231,21 +231,8 @@
 
     // ── Parent-folder select (nested creation) ──────────────────────────────────
 
-    private void RefreshParentOptions()
-    {
-        _parentOptions = [];
-        if (Group is not null)
-            FlattenForParentSelect(Group.FolderTree, depth: 0);
-    }
-
-    private void FlattenForParentSelect(IReadOnlyList<GroupFolderDto> folders, int depth)
-    {
-        foreach (GroupFolderDto folder in folders)
-        {
-            _parentOptions.Add((folder.GroupFolderId, new string('—', depth) + " " + folder.Name));
-            FlattenForParentSelect(folder.Children, depth + 1);
-        }
-    }
+    private void RefreshParentOptions() =>
+        _parentOptions = Group is null ? [] : GroupDisplayFormat.FolderOptions(Group.FolderTree);
 
     private static GroupFolderDto? FindFolder(IReadOnlyList<GroupFolderDto> folders, int id)
     {

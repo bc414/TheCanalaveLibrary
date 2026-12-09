@@ -638,12 +638,9 @@ else
         _storiesById = (Stories ?? []).ToDictionary(s => s.StoryId);
 
         _folderIdsByStoryId = new Dictionary<int, List<int>>();
-        _folderOptions = [];
+        _folderOptions = Group is null ? [] : GroupDisplayFormat.FolderOptions(Group.FolderTree);
         if (Group is not null)
-        {
             CollectFolderMembership(Group.FolderTree);
-            FlattenFoldersForSelect(Group.FolderTree, depth: 0);
-        }
     }
 
     private void CollectFolderMembership(IReadOnlyList<GroupFolderDto> folders)
@@ -657,15 +654,6 @@ else
                 list.Add(folder.GroupFolderId);
             }
             CollectFolderMembership(folder.Children);
-        }
-    }
-
-    private void FlattenFoldersForSelect(IReadOnlyList<GroupFolderDto> folders, int depth)
-    {
-        foreach (GroupFolderDto folder in folders)
-        {
-            _folderOptions.Add((folder.GroupFolderId, new string('—', depth) + " " + folder.Name));
-            FlattenFoldersForSelect(folder.Children, depth + 1);
         }
     }
 
