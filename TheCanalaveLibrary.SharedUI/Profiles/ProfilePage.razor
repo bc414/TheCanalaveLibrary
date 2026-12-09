@@ -55,7 +55,7 @@ else if (Header is null)
             <p class="text-(--color-text-muted)">This profile is visible to signed-in members only.</p>
             @* Link ink is --color-action-ink (the ratified links/active-text token) — the
                once-referenced --color-link never existed in @theme. *@
-            <p><a class="underline text-(--color-action-ink)" href="@($"/Account/Login?ReturnUrl={Uri.EscapeDataString(Nav.ToBaseRelativePath(Nav.Uri))}")">Sign in to view this profile</a></p>
+            <p><a class="underline text-(--color-action-ink)" href="@Nav.SignInHref()">Sign in to view this profile</a></p>
         </div>
     }
     else

@@ -507,9 +507,7 @@ else
         // so a full load).
         if (CurrentUserId is null)
         {
-            Nav.NavigateTo(
-                $"/Account/Login?ReturnUrl={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}",
-                forceLoad: true);
+            Nav.NavigateTo(Nav.SignInHref(), forceLoad: true);
             return;
         }
 

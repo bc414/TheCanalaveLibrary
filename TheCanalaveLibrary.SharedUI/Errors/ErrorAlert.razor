@@ -16,7 +16,7 @@
         <InlineAlert Messages="@Messages" Message="@Message" Variant="@Variant" />
         @if (ShowSignIn)
         {
-            <a href="@SignInHref"
+            <a href="@Nav.SignInHref()"
                class="self-start text-sm font-semibold text-(--color-action-ink) hover:underline">
                 Sign in
             </a>
@@ -40,7 +40,4 @@
     [Parameter] public bool ShowSignIn { get; set; }
 
     private bool HasContent => !string.IsNullOrWhiteSpace(Message) || (Messages?.Count ?? 0) > 0;
-
-    private string SignInHref =>
-        $"/Account/Login?ReturnUrl={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}";
 }

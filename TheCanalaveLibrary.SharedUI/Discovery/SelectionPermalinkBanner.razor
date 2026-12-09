@@ -83,6 +83,5 @@
     /// <summary>Viewer id, so the owner isn't offered a copy of their own selection.</summary>
     [Parameter] public int? CurrentUserId { get; set; }
 
-    private string LoginUrl =>
-        $"/Account/Login?ReturnUrl={Uri.EscapeDataString($"/discover/selection/{Selection.Id}")}";
+    private string LoginUrl => SignInLink.Href($"/discover/selection/{Selection.Id}");
 }

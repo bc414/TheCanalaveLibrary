@@ -55,9 +55,7 @@
         if (CurrentUserId is null)
         {
             // Identity pages are server-rendered — a full load, returning here afterwards.
-            Nav.NavigateTo(
-                $"/Account/Login?ReturnUrl={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}",
-                forceLoad: true);
+            Nav.NavigateTo(Nav.SignInHref(), forceLoad: true);
             return;
         }
 

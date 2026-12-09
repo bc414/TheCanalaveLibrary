@@ -39,7 +39,7 @@ else if (_requiresLogin)
 {
     <div class="mx-auto max-w-2xl px-4 py-12 text-center text-(--color-text-muted)">
         <p>
-            <a href="@($"/Account/Login?ReturnUrl={Uri.EscapeDataString("/discover/me")}")"
+            <a href="@SignInLink.Href("/discover/me")"
                class="text-(--color-action-ink) hover:underline">Log in</a>
             to discover from yourself.
         </p>
