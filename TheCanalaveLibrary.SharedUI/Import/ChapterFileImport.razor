@@ -10,7 +10,7 @@
 
 <div class="flex flex-col gap-2">
     <label class="flex cursor-pointer items-center gap-2 self-start rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
-        @(_isParsing ? "Importing…" : Label)
+        @(_isParsing ? "Importing…" : "Import from file…")
         <InputFile OnChange="HandleFileSelected" accept="@ImportFormats.AcceptSingle"
                    disabled="@_isParsing" class="hidden" />
     </label>
@@ -35,8 +35,6 @@
 @code {
     /// <summary>Fires with the sanitized draft after a successful parse.</summary>
     [Parameter] public EventCallback<ImportedChapterDraft> OnImported { get; set; }
-
-    [Parameter] public string Label { get; set; } = "Import from file…";
 
     private bool _isParsing;
     private readonly List<string> _errors = [];

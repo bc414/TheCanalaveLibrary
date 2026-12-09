@@ -60,13 +60,10 @@
                          Label="@("Include " + TypeLabel(type) + " tags")"
                          SelectedTags="@(_included.GetValueOrDefault(type, []))"
                          OnSelectionChanged="@(tags => OnIncludeChangedAsync(type, tags))" />
-            @if (AllowExclude)
-            {
-                <TagSelector TagType="@type"
-                             Label="@("Exclude " + TypeLabel(type) + " tags")"
-                             SelectedTags="@(_excluded.GetValueOrDefault(type, []))"
-                             OnSelectionChanged="@(tags => OnExcludeChangedAsync(type, tags))" />
-            }
+            <TagSelector TagType="@type"
+                         Label="@("Exclude " + TypeLabel(type) + " tags")"
+                         SelectedTags="@(_excluded.GetValueOrDefault(type, []))"
+                         OnSelectionChanged="@(tags => OnExcludeChangedAsync(type, tags))" />
         </div>
     }
 </div>
@@ -78,10 +75,6 @@
     /// </summary>
     [Parameter]
     public IReadOnlyList<TagTypeEnum> TagTypes { get; set; } = DefaultFilterTypes;
-
-    /// <summary>When false, the exclude selectors are hidden. Defaults to true.</summary>
-    [Parameter]
-    public bool AllowExclude { get; set; } = true;
 
     /// <summary>
     /// When true, renders an AND/OR segmented control above the include selectors so the

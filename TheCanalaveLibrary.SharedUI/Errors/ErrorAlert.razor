@@ -13,7 +13,7 @@
 @if (HasContent)
 {
     <div class="flex flex-col gap-2">
-        <InlineAlert Messages="@Messages" Message="@Message" Variant="@Variant" />
+        <InlineAlert Messages="@Messages" Message="@Message" />
         @if (ShowSignIn)
         {
             <a href="@Nav.SignInHref()"
@@ -31,8 +31,6 @@
 
     /// <summary>Single-message convenience (mirrors <see cref="InlineAlert"/>).</summary>
     [Parameter] public string? Message { get; set; }
-
-    [Parameter] public InlineAlertVariant Variant { get; set; } = InlineAlertVariant.Danger;
 
     /// <summary>Set by the catch site when the underlying failure was
     /// <c>SessionExpiredException</c> (<c>ex is SessionExpiredException</c>) — appends the Sign

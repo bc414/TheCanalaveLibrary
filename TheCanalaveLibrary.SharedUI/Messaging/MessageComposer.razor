@@ -8,7 +8,7 @@
 
 <div class="flex flex-col gap-3">
     <ContentSurface Variant="ContentSurfaceVariant.Input">
-        <EditorView @ref="_editor" Html="@Html" Placeholder="@Placeholder" />
+        <EditorView @ref="_editor" Placeholder="Write your message…" />
     </ContentSurface>
 
     <div class="flex items-center gap-2">
@@ -34,12 +34,6 @@
 </div>
 
 @code {
-    /// <summary>Seed HTML for editing or replying to a draft. Null/empty for a fresh compose.</summary>
-    [Parameter] public string? Html { get; set; }
-
-    /// <summary>Placeholder text shown in the empty editor.</summary>
-    [Parameter] public string Placeholder { get; set; } = "Write your message…";
-
     /// <summary>Primary button label. Defaults to "Send".</summary>
     [Parameter] public string SendLabel { get; set; } = "Send";
 
@@ -66,9 +60,9 @@
 
     /// <summary>
     /// Empties the editor. The owner calls this via @ref after a successful send on the persistent
-    /// reply composer: Quill stays mounted and ignores later changes to <see cref="Html"/>, so without
-    /// it the sent text lingers and a second click sends it again (<c>EditorView.SetHtmlAsync</c>;
-    /// <c>CommentEditor.ClearAsync</c> is the precedent). Never called after a failed send, so a
+    /// reply composer: Quill stays mounted, so without it the sent text lingers and a second click
+    /// sends it again (<c>EditorView.SetHtmlAsync</c>; <c>CommentEditor.ClearAsync</c> is the
+    /// precedent). Never called after a failed send, so a
     /// refused message keeps its text. Found by the WU-UserDeletion browser pass (2026-10-13).
     /// </summary>
     public async Task ClearAsync()

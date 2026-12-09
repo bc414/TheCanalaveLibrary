@@ -81,9 +81,8 @@
 </Modal>
 
 @code {
-    /// <summary>Controls modal visibility. Use @bind-IsOpen from the owning page.</summary>
+    /// <summary>Controls modal visibility. Only the owning page changes it.</summary>
     [Parameter] public bool IsOpen { get; set; }
-    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
 
     /// <summary>
     /// When provided (the messages page's <c>?ComposeForUsername=</c> preset), the recipient field is pre-filled
@@ -116,17 +115,12 @@
         await OnSubmit.InvokeAsync((resolvedUsername, Subject, html));
     }
 
-    /// <summary>Modal's only closing action today is backdrop-click (no trap/Escape yet — see
-    /// Modal.razor). Treat that exactly like the previous hand-rolled backdrop handler did:
-    /// invoke OnCancel, then cascade to this component's own IsOpenChanged so @bind-IsOpen
-    /// consumers stay correct if one ever binds two-way (MessagesPage currently doesn't —
-    /// it closes via OnCancel alone).</summary>
+    /// <summary>Modal closing itself (a backdrop click) counts as a cancel.</summary>
     private async Task HandleModalIsOpenChanged(bool value)
     {
         if (!value)
         {
             await OnCancel.InvokeAsync();
         }
-        await IsOpenChanged.InvokeAsync(value);
     }
 }

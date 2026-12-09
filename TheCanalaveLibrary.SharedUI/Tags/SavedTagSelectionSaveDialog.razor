@@ -15,8 +15,7 @@
 <AuthorizeView>
     <Authorized>
         <SavedTagSelectionSaveDialogInner IncludedTagIds="@IncludedTagIds"
-                                          ExcludedTagIds="@ExcludedTagIds"
-                                          OnSaved="@OnSaved" />
+                                          ExcludedTagIds="@ExcludedTagIds" />
     </Authorized>
 </AuthorizeView>
 
@@ -26,7 +25,4 @@
 
     /// <summary>Current on-screen excluded tag ids (from TagFilter's aggregate, across all types).</summary>
     [Parameter] public IReadOnlyList<int> ExcludedTagIds { get; set; } = [];
-
-    /// <summary>Raised after a successful save with the new selection's id.</summary>
-    [Parameter] public EventCallback<int> OnSaved { get; set; }
 }

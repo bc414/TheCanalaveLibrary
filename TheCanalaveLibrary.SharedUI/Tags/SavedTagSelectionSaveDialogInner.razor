@@ -66,13 +66,6 @@
     /// <summary>Current on-screen excluded tag ids (from TagFilter's aggregate, across all types).</summary>
     [Parameter] public IReadOnlyList<int> ExcludedTagIds { get; set; } = [];
 
-    /// <summary>
-    /// Raised after a successful save with the new selection's id. Optional — a hosting page may use
-    /// it to refresh an already-open Load flyout; the flyout also re-reads fresh on its own next open
-    /// regardless, so this is a convenience, not a requirement.
-    /// </summary>
-    [Parameter] public EventCallback<int> OnSaved { get; set; }
-
     private bool _open;
     private bool _saving;
     private string _nickname = string.Empty;
@@ -101,9 +94,8 @@
         try
         {
             SavedTagSelectionInput input = new(_nickname, _description, _isPublic, IncludedTagIds, ExcludedTagIds);
-            int id = await WriteService.CreateAsync(input);
+            await WriteService.CreateAsync(input);
             _open = false;
-            await OnSaved.InvokeAsync(id);
         }
         catch (SavedTagSelectionValidationException ex)
         {
