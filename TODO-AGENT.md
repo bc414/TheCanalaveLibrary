@@ -486,7 +486,7 @@ next id: TA-0112
 
 ### TA-0077 · bug · A word count just under a million reads as 1000K words
 - do: every word count the site shows is given in the largest unit it reaches once rounded, so a count just under a million reads `1.0M`, never `1000K` or `1000.0k`, on the story card, the story page, the chapter list and a profile's words-written stat alike
-- why: the thousands branch is picked before rounding, so those counts round up to a thousand thousands; the extract into one story formatter kept the quirk on purpose, and the chapter list and the profile stats block each keep their own copy of the formatter (was MA-209)
+- why: the thousands branch is picked before rounding, so those counts round up to a thousand thousands; the extract into one story formatter kept the quirk on purpose, the chapter list goes through that formatter, and the profile stats block keeps its own copy (was MA-209)
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor
 - added: 2026-12-01
 

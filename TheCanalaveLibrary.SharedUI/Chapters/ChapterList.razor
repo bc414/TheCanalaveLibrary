@@ -246,7 +246,7 @@
                         {
                             <span>@published.ToString("MMM d, yyyy") &middot; </span>
                         }
-                        @WordCountDisplay(chapter.WordCount) &rsaquo;
+                        @StoryDisplayFormat.WordCount(chapter.WordCount) &rsaquo;
                     </span>
                 </a>
 
@@ -282,7 +282,7 @@
                         <span class="shrink-0 text-(--color-text-muted)">&#8627;</span>
                         <span class="truncate text-(--color-text-muted)">@chapter.Title — @AltVersionLabel(alt)</span>
                     </span>
-                    <span class="shrink-0 text-xs tabular-nums text-(--color-text-muted)">@WordCountDisplay(alt.WordCount) &rsaquo;</span>
+                    <span class="shrink-0 text-xs tabular-nums text-(--color-text-muted)">@StoryDisplayFormat.WordCount(alt.WordCount) &rsaquo;</span>
                 </a>
             }
         </div>;
@@ -299,13 +299,6 @@
         ("EPUB", "epub"), ("PDF", "pdf"), ("HTML", "html"),
         ("Text", "txt"), ("Markdown", "markdown"), ("DOCX", "docx")
     ];
-
-    private static string WordCountDisplay(int wordCount) => wordCount switch
-    {
-        < 1_000     => $"{wordCount} words",
-        < 1_000_000 => $"{wordCount / 1000.0:F0}K words",
-        _           => $"{wordCount / 1_000_000.0:F1}M words"
-    };
 
     /// <summary>
     /// Label for a non-primary alternate version sub-row.
