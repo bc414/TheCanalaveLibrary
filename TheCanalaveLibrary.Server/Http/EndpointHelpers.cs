@@ -42,7 +42,7 @@ public static class EndpointHelpers
         {
             return await action();
         }
-        catch (Exception ex) when (IsValidationException(ex))
+        catch (Exception ex) when (ex is CanalaveValidationException or ArgumentException or VouchLimitException or ImportException)
         {
             // Every `{Feature}ValidationException` (matched via the shared
             // CanalaveValidationException base) plus
@@ -67,11 +67,7 @@ public static class EndpointHelpers
         {
             return Results.Problem(statusCode: StatusCodes.Status403Forbidden);
         }
-        catch (MessagingPermissionException ex)
-        {
-            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
-        }
-        catch (ContentRatingExceededException ex)
+        catch (Exception ex) when (ex is MessagingPermissionException or ContentRatingExceededException)
         {
             return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
         }
@@ -111,7 +107,4 @@ public static class EndpointHelpers
         // Anything else (e.g. the one domain-invariant NotSupportedException) → unhandled → 500;
         // the client surfaces it via HttpRequestException/EnsureSuccessStatusCode().
     }
-
-    private static bool IsValidationException(Exception ex) =>
-        ex is CanalaveValidationException or ArgumentException or VouchLimitException or ImportException;
 }
