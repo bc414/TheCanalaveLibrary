@@ -178,9 +178,7 @@
                 _localState = _confirmedState;
                 _flushPending = false;
             }
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving interaction state for story {StoryId} failed unexpectedly", StoryId);
-            _error = ExceptionPresenter.GetUserMessage(ex);
+            _error = Logger.UserMessageFor(ex, "Saving interaction state for story {StoryId} failed unexpectedly", StoryId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
 

@@ -129,10 +129,8 @@
             }
             catch (Exception ex)
             {
-                if (!ExceptionPresenter.IsUserFacing(ex))
-                    Logger.LogError(ex, "Loading report reasons failed unexpectedly for {EntityType} {EntityId}",
-                        _entityType, _entityId);
-                _errorMessage = ExceptionPresenter.GetUserMessage(ex);
+                _errorMessage = Logger.UserMessageFor(ex, "Loading report reasons failed unexpectedly for {EntityType} {EntityId}",
+                    _entityType, _entityId);
                 _errorIsSessionExpired = ex is SessionExpiredException;
             }
         }
@@ -163,13 +161,8 @@
         }
         catch (Exception ex)
         {
-            // Exception-message discipline: typed user-facing exceptions translate; a genuine
-            // unexpected fault (e.g. server 500) logs at Error so it carries a trace — never
-            // silently swallowed.
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Submitting a report for {EntityType} {EntityId} failed unexpectedly",
-                    _entityType, _entityId);
-            _errorMessage = ExceptionPresenter.GetUserMessage(ex);
+            _errorMessage = Logger.UserMessageFor(ex, "Submitting a report for {EntityType} {EntityId} failed unexpectedly",
+                _entityType, _entityId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally

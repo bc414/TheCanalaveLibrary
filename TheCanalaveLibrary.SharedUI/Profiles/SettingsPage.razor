@@ -352,11 +352,7 @@ else
         }
         catch (Exception ex)
         {
-            // Typed user-facing exceptions translate; unexpected ones log at Error first — raw
-            // ex.Message never reaches the UI (error-handling.md exception-message discipline).
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Settings save failed unexpectedly");
-            _errorMessage = ExceptionPresenter.GetUserMessage(ex);
+            _errorMessage = Logger.UserMessageFor(ex, "Settings save failed unexpectedly");
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
         finally

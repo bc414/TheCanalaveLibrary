@@ -71,11 +71,7 @@
         }
         catch (Exception ex)
         {
-            // Exception-message discipline (error-handling.md): user-facing types translate without a
-            // log; anything unexpected is logged before the generic message.
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Read It Later from recommendation {RecommendationId} failed unexpectedly", recommendationId);
-            _error = ExceptionPresenter.GetUserMessage(ex);
+            _error = Logger.UserMessageFor(ex, "Read It Later from recommendation {RecommendationId} failed unexpectedly", recommendationId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }

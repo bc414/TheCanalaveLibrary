@@ -163,9 +163,7 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Assigning an admin to group {GroupId} failed unexpectedly", GroupId);
-            _error = ExceptionPresenter.GetUserMessage(ex);
+            _error = Logger.UserMessageFor(ex, "Assigning an admin to group {GroupId} failed unexpectedly", GroupId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally

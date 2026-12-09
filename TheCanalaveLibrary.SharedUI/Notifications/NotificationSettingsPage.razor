@@ -200,9 +200,7 @@ else
         catch (Exception ex)
         {
             NewMessageEmailEnabled = previous;
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Turning new-message email {EmailState} failed unexpectedly", requested ? "on" : "off");
-            _pmEmailError = ExceptionPresenter.GetUserMessage(ex);
+            _pmEmailError = Logger.UserMessageFor(ex, "Turning new-message email {EmailState} failed unexpectedly", requested ? "on" : "off");
             _pmEmailErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally

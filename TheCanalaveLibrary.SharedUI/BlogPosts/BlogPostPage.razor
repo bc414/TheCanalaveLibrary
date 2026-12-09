@@ -360,10 +360,7 @@ else
             // Rollback optimistic update.
             _isLiked   = !newLiked;
             _likeCount = newLiked ? Math.Max(0, _likeCount - 1) : _likeCount + 1;
-            // Exception-message discipline: raw ex.Message never reaches the UI; unexpected → log.
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Toggling like on blog post {BlogPostId} failed unexpectedly", BlogPostId);
-            _likeError = ExceptionPresenter.GetUserMessage(ex);
+            _likeError = Logger.UserMessageFor(ex, "Toggling like on blog post {BlogPostId} failed unexpectedly", BlogPostId);
             _likeErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
