@@ -19,24 +19,23 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public class ClientCoOccurrenceReadService(HttpClient http) : ICoOccurrenceReadService
 {
-    public async Task<IReadOnlyList<RelatedStoryScoreDto>> GetAlsoFavoritedAsync(
+    public Task<IReadOnlyList<RelatedStoryScoreDto>> GetAlsoFavoritedAsync(
         int storyId, int take = 10,
         IReadOnlyList<UserStoryInteractionTypeEnum>? excludedInteractions = null,
-        CancellationToken ct = default)
-    {
-        HttpResponseMessage response = await http.PostAsJsonAsync(
-            "api/co-occurrence/also-favorited", new CoOccurrenceRequest(storyId, take, excludedInteractions));
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<List<RelatedStoryScoreDto>>() ?? [];
-    }
+        CancellationToken ct = default) =>
+        Post("also-favorited", storyId, take, excludedInteractions);
 
-    public async Task<IReadOnlyList<RelatedStoryScoreDto>> GetAlsoRecommendedAsync(
+    public Task<IReadOnlyList<RelatedStoryScoreDto>> GetAlsoRecommendedAsync(
         int storyId, int take = 10,
         IReadOnlyList<UserStoryInteractionTypeEnum>? excludedInteractions = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        Post("also-recommended", storyId, take, excludedInteractions);
+
+    private async Task<IReadOnlyList<RelatedStoryScoreDto>> Post(
+        string kind, int storyId, int take, IReadOnlyList<UserStoryInteractionTypeEnum>? excludedInteractions)
     {
         HttpResponseMessage response = await http.PostAsJsonAsync(
-            "api/co-occurrence/also-recommended", new CoOccurrenceRequest(storyId, take, excludedInteractions));
+            $"api/co-occurrence/{kind}", new CoOccurrenceRequest(storyId, take, excludedInteractions));
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<RelatedStoryScoreDto>>() ?? [];
     }
