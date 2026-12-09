@@ -203,10 +203,10 @@ is the backstop, not a substitute for wrapping a read that's known to throw.
 
 **Client side:** detail-extraction is shared (`ClientHttpHelpers.ReadProblemDetailAsync` in
 `Client/Http/ClientHttpHelpers.cs`), so no class hand-rolls its own copy. Exception
-**construction** stays per-feature, in each `Client{Feature}WriteService`'s own
-`ThrowIfWriteFailedAsync(HttpResponseMessage)`, or in a `protected static` wrapper on the read base
-when the feature's reads translate too, through the validation factory it hands the shared
-helper — the `{Feature}ValidationException` constructor shapes differ too much to share (some take
+**construction** stays per-feature, in the validation factory each class hands the shared helper:
+inline at the call, or in the write service's own `ThrowIfWriteFailedAsync(HttpResponseMessage)`
+when several calls share it, or in a `protected static` wrapper on the read base when the
+feature's reads translate too — the `{Feature}ValidationException` constructor shapes differ too much to share (some take
 `string message`, others `List<string>`/`IReadOnlyList<string> errors`). **The factory is
 `Func<IReadOnlyList<string>, Exception>`.** Where its list comes from, and why the helper reads it
 tolerantly: `EndpointHelpers.ExecuteAsync`'s 400 arm and `ClientHttpHelpers.ReadValidationErrorsAsync`'s

@@ -19,11 +19,6 @@ public sealed class ClientSpotlightWriteService(HttpClient http)
     public async Task RedeemSlotAsync(RedeemSpotlightSlotDto dto)
     {
         HttpResponseMessage response = await Http.PostAsJsonAsync("api/spotlight/redeem", dto);
-        await ThrowIfWriteFailedAsync(response);
+        await ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new SpotlightValidationException([.. errs]));
     }
-
-    /// <summary>Status-code → contract-exception translation (inverse of SpotlightEndpoints') — the
-    /// shared shape.</summary>
-    private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
-        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new SpotlightValidationException([.. errs]));
 }

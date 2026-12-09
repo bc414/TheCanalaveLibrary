@@ -20,9 +20,6 @@ public sealed class ClientDiscoveryFilterSettingsService(HttpClient http) : IDis
             $"api/discovery-defaults/my-matrix/{Uri.EscapeDataString(searchModeKey)}/{Uri.EscapeDataString(filterKey)}" +
             $"?isEnabled={(isEnabled ? "true" : "false")}",
             content: null);
-        await ThrowIfFailedAsync(response);
+        await ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new InvalidOperationException(string.Join(" ", errs)));
     }
-
-    private static Task ThrowIfFailedAsync(HttpResponseMessage response) =>
-        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new InvalidOperationException(string.Join(" ", errs)));
 }
