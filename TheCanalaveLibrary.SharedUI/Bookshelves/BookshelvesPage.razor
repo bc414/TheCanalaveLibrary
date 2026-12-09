@@ -197,20 +197,8 @@ else
         // One-time: resolve the authenticated user id (auth doesn't change mid-session).
         _currentUserId = (await AuthState).User.GetUserId();
 
-        if (_currentUserId is int)
-        {
-            // Best-effort (layer3.5-structure.md, the page-size seed): a failed preference read keeps 20.
-            try
-            {
-                int preferred = (await SettingsService.GetMySettingsAsync()).Reader.DefaultPaginationSize;
-                if (preferred > 0) _pageSize = preferred;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning(ex, "Reader page-size read failed for viewer {UserId} — keeping {PageSize}",
-                    _currentUserId, _pageSize);
-            }
-        }
+        ReaderSettingsDto? reader = await SettingsService.GetViewerReaderSettingsAsync(_currentUserId, Logger);
+        if (reader is { DefaultPaginationSize: > 0 }) _pageSize = reader.DefaultPaginationSize;
 
         await LoadTabAsync();
         _initialized = true;

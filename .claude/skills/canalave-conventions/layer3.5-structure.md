@@ -389,7 +389,8 @@ The rule these components follow — "the panel is injection-free" is not a blan
   `StoryFilterDto.PageSize` reaches `ResultsFilterPanel` through `InitialFilter`. The dispatcher
   resolves it from the viewer's `ReaderSettingsDto.DefaultPaginationSize` (signed-in viewers only:
   anonymous viewers keep the DTO's 20, and the WASM settings read requires auth) in
-  `OnInitializedAsync`, before the first listing load, on both render passes. The read is
+  `OnInitializedAsync`, before the first listing load, on both render passes, through
+  `ReaderSettingsSeed.GetViewerReaderSettingsAsync`. The read is
   best-effort, like `ReaderDisplayProvider`'s: a failure (a WASM tab whose cookie expired after
   prerender answers 401 → `SessionExpiredException`) logs at Warning and keeps 20, because a
   page-size preference must never take down the page around it. The same holds for

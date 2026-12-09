@@ -235,22 +235,7 @@ else if (_selectionUnavailable)
         // initializer). A later device-local restore (OnAfterRenderAsync) still wins over the sort —
         // it runs after this and only applies when it narrows differently (owner ruling) — but
         // never over the sizes: the snapshot stores ids only.
-        //
-        // Best-effort (layer3.5-structure.md, the page-size seed): a failed read keeps the anonymous
-        // defaults rather than taking down this public page.
-        ReaderSettingsDto? reader = null;
-        if (_currentUserId is int)
-        {
-            try
-            {
-                reader = (await SettingsService.GetMySettingsAsync()).Reader;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning(ex, "Reader settings read failed for viewer {UserId} — keeping the defaults",
-                    _currentUserId);
-            }
-        }
+        ReaderSettingsDto? reader = await SettingsService.GetViewerReaderSettingsAsync(_currentUserId, Logger);
         if (reader is not null)
         {
             // The same setting sizes a sorted page: it rides _filter.PageSize into the
