@@ -144,6 +144,25 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         cut.SignInLinks().Should().Be(0);
     }
 
+    [Fact]
+    public async Task Reject_Cancel_ClosesThePanel_AndItReopensEmpty()
+    {
+        _moderation.Queue = [Row(1, DateTime.UtcNow)];
+
+        IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
+        await cut.FindButton("Reject").ClickAsync(new());
+        await cut.FindButton("Confirm reject").ClickAsync(new());
+        cut.Find("textarea").Change("Spam.");
+        await cut.FindButton("Cancel").ClickAsync(new());
+
+        cut.FindAll("textarea").Should().BeEmpty("Cancel closes the panel");
+
+        await cut.FindButton("Reject").ClickAsync(new());
+
+        cut.Markup.Should().NotContain("Spam.", "the reopened panel starts with no reason");
+        cut.Markup.Should().NotContain("A rejection reason is required.", "nor the earlier error");
+    }
+
     // ── Fakes ─────────────────────────────────────────────────────────────────────
 
     private sealed class ScriptedModerationWriteService : IModerationWriteService
