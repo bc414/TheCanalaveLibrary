@@ -69,18 +69,10 @@ public static class StoryEndpoints
 
         // POST-for-complex-read (layer5-wasm.md §"Reads with non-scalar parameters"): StoryFilterDto
         // isn't GET-bindable. restrictToStoryIds still binds from the query string (repeated-key
-        // array) alongside the JSON-bound filter. [FromQuery] is REQUIRED here, not cosmetic:
-        // RequestDelegateFactory's automatic array-from-query inference doesn't fire once another
-        // parameter in the same handler is already being inferred as [FromBody] — left unattributed,
-        // it resolves to an un-bindable "UNKNOWN" source and throws at app startup (every endpoint's
-        // metadata is built eagerly for the AuthorizationPolicyCache, so this one bad handler took
-        // down every Integration test — caught via `dotnet test`, not `dotnet build`, since MSBuild
-        // has no static check for minimal-API parameter-source inference).
-        // Wrapped in ExecuteAsync (WU-ErrorHandling2 audit, 2026-07-30): ApplyFiltersAsync's
-        // ValidateShipShape throws StoryValidationException for malformed ship criteria — this
-        // and the other ApplyFiltersAsync-backed read below (/random-batch) were left unwrapped
-        // after WU-TagFanon upgraded the exception type to a user-facing one but never touched the
-        // endpoint, so malformed ship input still 500'd instead of 400ing.
+        // array) alongside the JSON-bound filter. [FromQuery] is required: an unattributed array
+        // beside the body parameter fails at startup.
+        // Wrapped in ExecuteAsync, as /random-batch below is: ValidateShipShape throws
+        // StoryValidationException for malformed ship criteria, a 400 rather than a 500.
         group.MapPost("/query", (
                 IStoryReadService stories, StoryFilterDto filter, [FromQuery] int[]? restrictToStoryIds,
                 [FromQuery] bool personalScope = false) =>
@@ -90,12 +82,7 @@ public static class StoryEndpoints
                 // see IStoryReadService doc (only effective with a restrict set; a forged flag is a
                 // deliberate API call per the Intentionality Doctrine, not a browse leak).
                 //
-                // An absent restrictToStoryIds binds as an EMPTY array, never null, and the service reads
-                // an empty set as "narrow to nothing". So "no restriction" is the empty array here, and
-                // ClientStoryReadService answers an empty restrict set itself, without a request (the
-                // repeated-key form has no spelling for an empty set). Before this, every unrestricted
-                // WASM listing came back empty: /discover's Date-published sort showed no stories
-                // (WU-TrackerFixes browser pass, 2026-10-13).
+                // An absent key binds as empty, so empty means unrestricted.
                 IReadOnlyCollection<int>? restrictTo = restrictToStoryIds is { Length: > 0 } ? restrictToStoryIds : null;
                 return EndpointHelpers.Paged(await stories.GetListingsAsync(filter, restrictTo, personalScope));
             }));
