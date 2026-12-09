@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0112
+next id: TA-0114
 
 ## Entries
 
@@ -694,4 +694,16 @@ next id: TA-0112
 - do: every text field that sets `value` from a field and writes that field back in `@oninput` keeps every keystroke on the circuit, as the `@bind` fields with `@bind:event="oninput"` already do
 - why: on the circuit each render sends the server's older value back into a field the user is still typing in; fast typing into /discover's search box kept `C typing test` of `Circuit mystery typing test`, and the Save dialog's Nickname saved `Cery` of `Circuit mystery`, while the compose Subject field (`@bind:event="oninput"`) kept every character; found by C1R2-42's correctness reviewer and confirmed by its finisher on 2026-12-09
 - code: TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
+- added: 2026-12-09
+
+### TA-0112 · bug · A signed-in member without the role who moves in-app to a role-gated page gets the page instead of its not-authorized view
+- do: a client-side move to a page whose `[Authorize(Roles = ...)]` the viewer's roles do not meet renders the router's not-authorized view, as a full load does, and the page's own reads never run for that viewer
+- why: as AuthorAlpha on WASM, an in-app move to /news/4/edit ran SiteAnnouncementEditorPage despite its moderator-only attribute and the Client router's AuthorizeRouteView, and its read's 403 reached the error boundary; seen by C1R2-34's finisher on 2026-12-09, not queued by it (was C1R2-34)
+- code: TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor
+- added: 2026-12-09
+
+### TA-0113 · bug · A session that has expired while the story editor loads shows the error boundary, not the session-expired message
+- do: the story editor's load shows the session-expired message with its Sign in link when its read is refused for an expired session, as the site's write handlers do
+- why: StoryEditorPage catches nothing around its edit read, so the read's SessionExpiredException reaches the error boundary; seen by C1R2-34's correctness reviewer and finisher on 2026-12-09, not queued by them (was C1R2-34)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-09
