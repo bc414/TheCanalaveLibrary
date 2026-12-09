@@ -350,11 +350,11 @@ public class ServerModerationReadService(
                     var msgIds = ids;
                     var msgs = await readDb.PrivateMessages
                         .Where(m => msgIds.Contains(m.MessageId))
-                        .Select(m => new { m.MessageId, m.ConversationId })
+                        .Select(m => m.MessageId)
                         .ToListAsync();
                     result[type] = msgs.ToDictionary(
-                        x => x.MessageId,
-                        x => ($"Private Message #{x.MessageId}", (string?)null, 0));
+                        id => id,
+                        id => ($"Private Message #{id}", (string?)null, 0));
                     break;
                 case ReportedEntityType.Group:
                 {

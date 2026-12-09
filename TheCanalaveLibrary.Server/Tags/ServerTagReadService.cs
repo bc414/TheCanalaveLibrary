@@ -75,7 +75,6 @@ public class ServerTagReadService(
                 t.SpriteIdentifier,
                 t.ParentTagId,
                 ParentTagName = t.ParentTag != null ? t.ParentTag.TagName : null,
-                ParentSpriteIdentifier = t.ParentTag != null ? t.ParentTag.SpriteIdentifier : null,
                 t.IsFanon,
                 t.AllowCustomName
             })

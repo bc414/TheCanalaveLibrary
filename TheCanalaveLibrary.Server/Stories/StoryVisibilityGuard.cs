@@ -37,13 +37,11 @@ public static class StoryVisibilityGuard
         // Missing the fast path means one of the three filters dropped it. Only the rating gate is
         // consent-bypassable, so re-ask with just that one lifted: if the row still doesn't load,
         // it's absent, non-public status, or taken down — all final.
-        var row = await readDb.Stories
+        bool exists = await readDb.Stories
             .IgnoreQueryFilters(["ContentRating"]) // elevated read: consent decided post-load
-            .Where(s => s.StoryId == storyId)
-            .Select(s => new { s.Rating })
-            .FirstOrDefaultAsync();
+            .AnyAsync(s => s.StoryId == storyId);
 
-        if (row is null) return false;
+        if (!exists) return false;
         if (viewer.IsVerifiedBot) return true;
 
         return await RevealCheck.IsRevealedAsync(readDb, viewer, RevealedEntityType.Story, storyId);
