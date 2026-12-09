@@ -9,9 +9,6 @@ namespace TheCanalaveLibrary.Client;
 /// needs"; WU-ParityAndRemaining, 2026-10-13). Registered as a singleton; <c>Client/Program.cs</c> calls
 /// <see cref="LoadAsync"/> after <c>builder.Build()</c> and before <c>RunAsync()</c>, and services that
 /// need a value read it through a lazy factory, so nothing reads it before the load.
-/// <para>Before this, <c>Client/Program.cs</c> hardcoded the sprite root, so the server's
-/// <c>Sprites:BaseUrl</c> seam reached only the circuit and every WASM render would have kept the old
-/// root at a CDN cutover.</para>
 /// </summary>
 public sealed class ClientRuntimeConfig
 {

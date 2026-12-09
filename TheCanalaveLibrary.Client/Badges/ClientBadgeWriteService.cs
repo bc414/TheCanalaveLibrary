@@ -12,8 +12,7 @@ namespace TheCanalaveLibrary.Client;
 /// <see cref="BadgeValidationException"/> server-side → 400, reconstructed here carrying
 /// <c>ProblemDetails.Detail</c> (user-facing, surfaces the real cause). Everything else is the
 /// standard mapping — delegates to <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>
-/// (WU-ErrorHandling2, 2026-07-30 — this class previously collapsed 401/403 into one
-/// <see cref="InvalidOperationException"/> arm, predating <see cref="SessionExpiredException"/>).
+/// (WU-ErrorHandling2, 2026-07-30).
 /// </para>
 /// </summary>
 public sealed class ClientBadgeWriteService(HttpClient http) : ClientBadgeReadService(http), IBadgeWriteService

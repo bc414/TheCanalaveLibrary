@@ -10,8 +10,7 @@ namespace TheCanalaveLibrary.Client;
 /// Identity cookie. Both methods can only ever 401/404/500 — the service never throws a
 /// validation exception — so this delegates entirely to the shared
 /// <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/> (WU-ErrorHandling2, 2026-07-30; the
-/// unreachable 400 arm is never exercised). Previously collapsed 401/403 into one
-/// <see cref="InvalidOperationException"/>, predating <see cref="SessionExpiredException"/>.
+/// unreachable 400 arm is never exercised).
 /// </summary>
 public sealed class ClientChapterReadMarkWriteService(HttpClient http) : IChapterReadMarkWriteService
 {

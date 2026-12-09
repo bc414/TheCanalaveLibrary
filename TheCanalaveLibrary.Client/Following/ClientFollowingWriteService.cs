@@ -14,8 +14,7 @@ namespace TheCanalaveLibrary.Client;
 /// "you don't follow this user" guard, and the 6th-vouch <see cref="VouchLimitException"/>; the
 /// concrete server type isn't distinguishable from a bare 400, but both are user-facing and the
 /// message is what components display). 401/403/404 are the shared helper's standard arms
-/// (WU-ErrorHandling2, 2026-07-30 — previously collapsed both into one
-/// <see cref="UnauthorizedAccessException"/>, predating <see cref="SessionExpiredException"/>).
+/// (WU-ErrorHandling2, 2026-07-30).
 /// </para>
 /// </summary>
 public sealed class ClientFollowingWriteService(HttpClient http)

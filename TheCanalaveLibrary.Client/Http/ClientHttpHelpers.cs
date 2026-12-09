@@ -214,9 +214,7 @@ internal static class ClientHttpHelpers
     /// The 429 arm (WU-ThrottleCoverage, 2026-10-13). The service throttle's 429 is a
     /// <c>ProblemDetails</c> whose <c>writeActionKind</c>/<c>retryAfterSeconds</c> extensions
     /// (<c>EndpointHelpers.ExecuteAsync</c>) rebuild <see cref="WriteRateLimitExceededException"/>
-    /// with no help from the calling client class — before this, only callers that named their kind
-    /// got the "wait N seconds" message and every other throttled write fell through to
-    /// <see cref="ServerFaultException"/>. Any other 429 — an edge limiter's plain-text body
+    /// with no help from the calling client class. Any other 429 — an edge limiter's plain-text body
     /// (<c>TagWrites</c>, <c>ImportParse</c>, <c>ExportGenerate</c>), or JSON naming no known kind —
     /// becomes <c>EnsureSuccessStatusCode</c>'s <see cref="HttpRequestException"/> (429). The body is
     /// read tolerantly: the strict reader would turn the edge limiters' plain text into a

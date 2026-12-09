@@ -10,8 +10,7 @@ namespace TheCanalaveLibrary.Client;
 /// <see cref="GetConversationsAsync"/>/<see cref="GetConversationThreadAsync"/> are wrapped in
 /// <c>ExecuteAsync</c> server-side (RequireAuthenticatedUser's 401 safety net; the thread read's
 /// membership-guard 404) and translated here via the shared read translator (WU-ErrorHandling2,
-/// 2026-07-30 — previously an unhandled <see cref="HttpRequestException"/>, since reads didn't
-/// carry the write path's typed-exception contract). <see cref="GetUnreadConversationCountAsync"/>/
+/// 2026-07-30). <see cref="GetUnreadConversationCountAsync"/>/
 /// <see cref="FindUserByUsernameAsync"/> stay untranslated — neither throws server-side (anon
 /// short-circuits to 0 / null-safe lookup).
 /// </summary>

@@ -51,10 +51,7 @@ public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStory
     /// ValidationException type, so this delegates to the shared
     /// <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/> with an <c>ArgumentOutOfRangeException</c>
     /// factory (the exact type the server's <c>GetBookshelfStoryIdsAsync</c> throws for 400).
-    /// 401/403/404 are the shared helper's standard arms (WU-ErrorHandling2, 2026-07-30 —
-    /// previously its own private 401 → <c>InvalidOperationException</c> arm, predating
-    /// <see cref="SessionExpiredException"/> — this closes the "shipped behavior
-    /// change" for this cluster).
+    /// 401/403/404 are the shared helper's standard arms (WU-ErrorHandling2, 2026-07-30).
     /// </summary>
     protected static Task ThrowIfFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(

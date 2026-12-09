@@ -64,9 +64,8 @@ public sealed class ClientUserSettingsService(HttpClient http) : IUserSettingsSe
 
     /// <summary>
     /// Status-code → contract-exception translation, delegated to the shared
-    /// <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/> (WU-ErrorHandling2, 2026-07-30 —
-    /// previously collapsed 401/403 into one <see cref="InvalidOperationException"/>, predating
-    /// <see cref="SessionExpiredException"/>). <c>UpdateAuthorSettingsAsync</c>'s pinned-story
+    /// <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/> (WU-ErrorHandling2, 2026-07-30).
+    /// <c>UpdateAuthorSettingsAsync</c>'s pinned-story
     /// ownership/visibility business rule throws <see cref="UserSettingsValidationException"/>
     /// server-side → 400, reconstructed here carrying <c>ProblemDetails.Detail</c>.
     /// </summary>
