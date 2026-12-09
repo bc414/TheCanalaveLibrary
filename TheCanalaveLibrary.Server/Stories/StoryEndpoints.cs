@@ -34,7 +34,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>UnauthorizedAccessException</c>, translated to 403 by <see cref="EndpointHelpers.ExecuteAsync"/>.
 /// <c>POST /{storyId}/status</c> (WU-StoryLifecycle) is author-only for the same reason: the author
 /// lifecycle table is enforced in the service; moderator approve/reject live on ModerationEndpoints.
-/// No <c>RequireRateLimiting(...)</c> — unlike Tags (the one write surface that is plain HTTP today),
+/// No <c>RequireRateLimiting(...)</c> — unlike the Tag writes, whose service spends no token bucket,
 /// <see cref="ServerStoryWriteService.CreateStoryAsync"/> already throttles via the transport-agnostic
 /// <c>IWriteRateLimitService</c> token bucket (<c>WriteActionKind.ContentCreate</c>), which surfaces as
 /// a 429 through the same <see cref="EndpointHelpers.ExecuteAsync"/> path

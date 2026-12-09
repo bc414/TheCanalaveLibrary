@@ -104,7 +104,7 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
 // Named moderator policy (identity-and-authorization.md §"Role-Based (Moderator) Gating") — the
 // edge role gate the mod endpoint groups apply on top of the services' own RequireModerator()
 // checks (defense in depth). No FallbackPolicy: the operative posture is default-allow
-// with explicit gates (see identity-and-authorization.md §"Default-Deny for MVP" note).
+// with explicit gates (see identity-and-authorization.md §"Authorization Posture: Default-Allow").
 builder.Services.AddAuthorization(options =>
     options.AddPolicy(AuthorizationPolicies.RequireModerator, p => p.RequireRole("Moderator", "Admin")));
 
@@ -465,7 +465,7 @@ builder.Services.AddHostedService<SignalFlushWorker<UserActivityFlusher>>();
 // display-only, deliberately not claim-based. See identity-and-authorization.md §"Account Status
 // Is Display-Only, Read Live".
 builder.Services.AddScoped<IAccountStatusReadService, ServerAccountStatusReadService>();
-// Comments (WU19) — L2 read/write services (chapter context only for MVP).
+// Comments (WU19) — L2 read/write services.
 builder.Services.AddScoped<ICommentReadService, ServerCommentReadService>();
 builder.Services.AddScoped<ICommentWriteService, ServerCommentWriteService>();
 // Recommendations (WU29) — L2 read/write services.
@@ -478,7 +478,7 @@ builder.Services.AddScoped<IFollowingWriteService, ServerFollowingWriteService>(
 builder.Services.AddScoped<IUserStoryInteractionReadService, ServerUserStoryInteractionReadService>();
 builder.Services.AddScoped<IUserStoryInteractionWriteService, ServerUserStoryInteractionWriteService>();
 // Blog Posts (WU31/WU32) — L2 read/write services. Profile blog posts shipped
-// WU31; GroupBlogPost create/view added WU32. Feature contributions deferred post-MVP.
+// WU31; GroupBlogPost create/view added WU32.
 // Read binds to the read impl (2026-07-18 — previously bound to the derived write class,
 // handing read-only consumers the full write impl and minting two write instances per scope).
 builder.Services.AddScoped<IBlogPostReadService, ServerBlogPostReadService>();
