@@ -51,7 +51,7 @@ test('a round is audited, returned as a checkpoint, then worked; the second roun
   assert.ok(second.calls.every((c) => c.type === 'run-browser-agent'), 'every agent of the run is of its own type');
 
   const third = await launch({ ...second.result.next }, healthy);
-  assert.ok(third.labels.includes('use:consolidate-1'));
+  assert.ok(!third.labels.some((l) => l.startsWith('use:')), 'no use pass before the known bugs are fixed');
   assert.equal(third.result.status, 'checkpoint');
   assert.equal(third.result.next.phase, 'expand');
   assert.equal(third.result.next.priority, null, 'expansion starts untriaged');
@@ -147,6 +147,8 @@ test('a stop request, a dead preflight and a failed preflight each end the launc
 
   const last = await launch({ phase: 'consolidate-2', round: 3, usePassDone: true }, healthy);
   assert.equal(last.result.status, 'done');
+  const closing = await launch({ phase: 'consolidate-2', round: 3 }, healthy);
+  assert.ok(closing.labels.includes('use:consolidate-2'), 'the last consolidation still ends with a use pass');
 
   const bare = await workflow(async () => assert.fail('no agent starts without args'), async () => [], () => {}, undefined);
   assert.equal(bare.status, 'refused');

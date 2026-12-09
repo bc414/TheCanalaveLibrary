@@ -8,7 +8,7 @@ export const meta = {
     { title: 'Build', detail: 'one builder per item' },
     { title: 'Review', detail: 'correctness, fidelity and lean, read-only, in parallel' },
     { title: 'Finish', detail: 'confirm and fix the findings, verify, commit' },
-    { title: 'Use', detail: 'a stand-in use pass after each phase' },
+    { title: 'Use', detail: 'a stand-in use pass after expansion and after the last consolidation' },
   ],
 }
 // CLAUDE.md points here. The launching session, left open, runs this script and keeps its state, since the script
@@ -261,7 +261,9 @@ async function consolidate(head) {
     next.round++
     next.queue = null
   }
-  return next.usePassDone ? null : usePass()
+  // No use pass ends the first consolidation (owner ruling): the known bugs are fixed first, and a pass before them
+  // only finds them again.
+  return next.usePassDone || next.phase === 'consolidate-1' ? null : usePass()
 }
 
 // The triage's root-cause groups come first, foundations first, and the rest follow in kind order (owner ruling): a
