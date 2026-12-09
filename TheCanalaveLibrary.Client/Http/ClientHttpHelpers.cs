@@ -188,9 +188,15 @@ internal static class ClientHttpHelpers
     /// <summary>Empty-body-tolerant twin of <c>ReadFromJsonAsync</c> — see
     /// <see cref="GetNullableFromJsonAsync{T}"/> for why this exists. Also correct for 204s and for
     /// write responses whose contract returns a nullable (e.g. <c>ITagWriteService.UpdateTagAsync</c>'s
-    /// <c>string?</c>).</summary>
-    public static async Task<T?> ReadNullableFromJsonAsync<T>(HttpContent content) =>
-        DeserializeNullable<T>(await content.ReadAsStringAsync());
+    /// <c>string?</c>). It deserializes with the web options (camelCase, case-insensitive) that
+    /// <c>GetFromJsonAsync</c> uses, never the case-sensitive defaults.</summary>
+    public static async Task<T?> ReadNullableFromJsonAsync<T>(HttpContent content)
+    {
+        string raw = await content.ReadAsStringAsync();
+        return string.IsNullOrWhiteSpace(raw) || raw == "null"
+            ? default
+            : JsonSerializer.Deserialize<T>(raw, JsonSerializerOptions.Web);
+    }
 
     /// <summary>The form every client upload posts: one <c>file</c> part, which the endpoint reads
     /// back as <c>IFormFile</c>, carrying <paramref name="contentType"/> when one is given. Disposing
@@ -203,14 +209,6 @@ internal static class ClientHttpHelpers
         form.Add(streamContent, "file", fileName);
         return form;
     }
-
-    /// <summary>Every client JSON read through these helpers deserializes here, with the web options
-    /// (camelCase, case-insensitive), so none can fall back to the case-sensitive defaults
-    /// (layer5-wasm.md §"Client Service Implementations").</summary>
-    private static T? DeserializeNullable<T>(string raw) =>
-        string.IsNullOrWhiteSpace(raw) || raw == "null"
-            ? default
-            : JsonSerializer.Deserialize<T>(raw, JsonSerializerOptions.Web);
 
     /// <summary>
     /// The 429 arm (WU-ThrottleCoverage, 2026-10-13). The service throttle's 429 is a
