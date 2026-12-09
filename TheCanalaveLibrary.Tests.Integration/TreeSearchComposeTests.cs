@@ -22,15 +22,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public sealed class TreeSearchComposeTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    // ── Seeding helpers (mirrors DiscoveryMartTests / StoryListingsTests) ───────────────────────
-
-    private async Task FavoriteAsync(int userId, int storyId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.UserStoryInteractions.Add(new UserStoryInteraction { UserId = userId, StoryId = storyId, IsFavorite = true });
-        await db.SaveChangesAsync();
-    }
+    // ── Seeding helpers ───────────────────────────────────────────────────────────────────────
 
     private async Task MarkIgnoredAsync(int userId, int storyId)
     {
@@ -57,13 +49,6 @@ public sealed class TreeSearchComposeTests(PostgresFixture postgres) : Integrati
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.StoryTags.Add(new StoryTag { StoryId = storyId, TagId = tagId });
         await db.SaveChangesAsync();
-    }
-
-    private async Task RebuildMartsAsync()
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        DiscoveryMartRebuilder rebuilder = scope.ServiceProvider.GetRequiredService<DiscoveryMartRebuilder>();
-        await rebuilder.RebuildAllAsync();
     }
 
     private async Task<TreeSearchListingResultDto> SearchAsync(TreeSearchRequest request, StoryFilterDto filter)

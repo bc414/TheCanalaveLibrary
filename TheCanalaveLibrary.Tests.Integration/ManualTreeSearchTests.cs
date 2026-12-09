@@ -11,35 +11,14 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// plus the Pinned Story write gate (<see cref="IUserSettingsService.UpdateAuthorSettingsAsync"/>)
 /// and the WU40 path-hop hydration on <see cref="ITreeSearchReadService.SearchAsync"/>.
 ///
-/// <b>Per-test seeding plan:</b> every test seeds its own users/stories/recommendations via the base
-/// helpers and its own interactions/vouches via direct <c>ApplicationDbContext</c> rows
-/// (mirrors <c>DiscoveryMartTests</c>). No mart rebuild is needed for the pivots — manual tree
-/// search reads live tables by design. Tier: Integration (Testcontainers Postgres, real EF).
+/// <b>Per-test seeding plan:</b> every test seeds its own users, stories, recommendations,
+/// favorites and vouches via the base helpers. No mart rebuild is needed for the pivots — manual
+/// tree search reads live tables by design. Tier: Integration (Testcontainers Postgres, real EF).
 /// </summary>
 [Collection("Postgres")]
 public sealed class ManualTreeSearchTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    // ── Seeding helpers (mirrors DiscoveryMartTests) ────────────────────────────────────────────
-
-    private async Task FavoriteAsync(int userId, int storyId, bool hidden = false)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.UserStoryInteractions.Add(new UserStoryInteraction
-        {
-            UserId = userId, StoryId = storyId,
-            IsFavorite = !hidden, IsHiddenFavorite = hidden,
-        });
-        await db.SaveChangesAsync();
-    }
-
-    private async Task VouchAsync(int voucherId, int voucheeId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.Vouches.Add(new Vouch { VouchingUserId = voucherId, VouchedUserId = voucheeId, DateVouched = DateTime.UtcNow });
-        await db.SaveChangesAsync();
-    }
+    // ── Seeding helpers ──────────────────────────────────────────────────────────────────────────
 
     private async Task PinAsync(int userId, int? storyId)
     {
@@ -171,7 +150,7 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
 
         int vouchee = await SeedUserAsync("Vouchee");
         int voucheeStory = await SeedStoryAsync(authorId: vouchee);
-        await VouchAsync(viewerUser, vouchee);
+        await SeedVouchAsync(viewerUser, vouchee);
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
         ManualTreeNeighborsDto dto = await UserPivotAsync(new UserNeighborsRequest { UserId = viewerUser });
@@ -303,7 +282,7 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         int vouchMiss = await SeedStoryAsync(authorId: vouchee);
         await TagStoryAsync(vouchMatch, parent);
         await TagStoryAsync(vouchMiss, other);
-        await VouchAsync(pivotUser, vouchee);
+        await SeedVouchAsync(pivotUser, vouchee);
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
         ManualTreeNeighborsDto dto = await UserPivotAsync(new UserNeighborsRequest
@@ -492,10 +471,7 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         await SeedRecommendationAsync(recommenderId: gemmer, storyId: root, isHiddenGem: true);
         await SeedRecommendationAsync(recommenderId: gemmer, storyId: gemStory, isHiddenGem: true);
 
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<DiscoveryMartRebuilder>().RebuildAllAsync();
-        }
+        await RebuildMartsAsync();
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
         using IServiceScope searchScope = Factory.Services.CreateScope();

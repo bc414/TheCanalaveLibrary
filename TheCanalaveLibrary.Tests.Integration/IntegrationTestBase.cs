@@ -162,6 +162,41 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Inserts the <c>Vouch</c> row of one user vouching for another, with no vouch text.</summary>
+    protected async Task SeedVouchAsync(int vouchingUserId, int vouchedUserId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Vouches.Add(new Vouch { VouchingUserId = vouchingUserId, VouchedUserId = vouchedUserId, DateVouched = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Inserts the user's <c>UserStoryInteraction</c> row favoriting the story: a public favorite, or
+    /// a hidden one when <paramref name="hidden"/>.
+    /// </summary>
+    protected async Task FavoriteAsync(int userId, int storyId, bool hidden = false)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.UserStoryInteractions.Add(new UserStoryInteraction
+        {
+            UserId = userId, StoryId = storyId, IsFavorite = !hidden, IsHiddenFavorite = hidden,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Rebuilds every discovery mart from the rows seeded so far. The hosted worker is removed by
+    /// <see cref="TestAppFactory"/>, and the mart tables sit outside Respawn's reset, so a test that
+    /// reads a mart rebuilds after its own seeding.
+    /// </summary>
+    protected async Task RebuildMartsAsync()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<DiscoveryMartRebuilder>().RebuildAllAsync();
+    }
+
     /// <summary>
     /// Seeds a reader's attribution the way the real producers leave it (owner ruling): the reader
     /// saved the story to Read It Later from the recommendation's card, so their USI row (the FK

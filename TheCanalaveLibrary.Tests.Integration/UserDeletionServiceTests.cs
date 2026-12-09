@@ -532,19 +532,6 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
 
     // ── helpers ──────────────────────────────────────────────────────────────────
 
-    private async Task SeedVouchAsync(int vouchingUserId, int vouchedUserId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.Vouches.Add(new Vouch
-        {
-            VouchingUserId = vouchingUserId,
-            VouchedUserId = vouchedUserId,
-            DateVouched = DateTime.UtcNow
-        });
-        await db.SaveChangesAsync();
-    }
-
     private async Task<long> SeedNotificationAsync(int sourceUserId, int recipientUserId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

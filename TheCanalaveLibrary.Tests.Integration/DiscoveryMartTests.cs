@@ -28,17 +28,6 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
 
     // ── Seeding helpers (direct ground-truth rows, DataSeeder-style service bypass) ──────────
 
-    private async Task FavoriteAsync(int userId, int storyId, bool hidden = false)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.UserStoryInteractions.Add(new UserStoryInteraction
-        {
-            UserId = userId, StoryId = storyId, IsFavorite = !hidden, IsHiddenFavorite = hidden,
-        });
-        await db.SaveChangesAsync();
-    }
-
     private async Task MarkInteractionAsync(int userId, int storyId, Action<UserStoryInteraction> mutate)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -58,14 +47,6 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         await db.SaveChangesAsync();
     }
 
-    private async Task VouchAsync(int voucherId, int voucheeId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.Vouches.Add(new Vouch { VouchingUserId = voucherId, VouchedUserId = voucheeId, DateVouched = DateTime.UtcNow });
-        await db.SaveChangesAsync();
-    }
-
     private async Task<int> SeedDraftStoryAsync(int authorId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -80,13 +61,6 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         db.Stories.Add(story);
         await db.SaveChangesAsync();
         return story.StoryId;
-    }
-
-    private async Task RebuildMartsAsync()
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        DiscoveryMartRebuilder rebuilder = scope.ServiceProvider.GetRequiredService<DiscoveryMartRebuilder>();
-        await rebuilder.RebuildAllAsync();
     }
 
     private async Task<List<(int UserId, int StoryId, short EdgeType)>> ReadTreeEdgesAsync()
@@ -128,7 +102,7 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         await SeedRecommendationAsync(recommenderId: spotlightRecommender, storyId: story,
             isHighlightedByAuthor: true);                                     // → Recommendation + AuthorSpotlight
         await SeedRecommendationAsync(recommenderId: null, storyId: story);   // anonymized → nothing
-        await VouchAsync(voucher, author);                                    // → Vouch on the author's story
+        await SeedVouchAsync(voucher, author);                                // → Vouch on the author's story
 
         // Draft story: no edges at all, even with a favorite and the vouch projection in play.
         int draftStory = await SeedDraftStoryAsync(author);
@@ -444,7 +418,7 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         int published2 = await SeedStoryAsync(upAndComer);
         int draft = await SeedDraftStoryAsync(upAndComer);
         int voucher = await SeedUserAsync("voucher");
-        await VouchAsync(voucher, upAndComer);
+        await SeedVouchAsync(voucher, upAndComer);
         await RebuildMartsAsync();
 
         SetActiveUser(FakeActiveUserContext.Anonymous());

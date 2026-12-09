@@ -1497,17 +1497,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     public async Task Following_UnfollowAndRemoveVouch_PrivateProfile_Succeed()
     {
         await SeedFollowAsync(_strangerId, _authorId, receiveAlerts: true);
-        using (IServiceScope seedScope = Factory.Services.CreateScope())
-        {
-            ApplicationDbContext db = Resolve<ApplicationDbContext>(seedScope);
-            db.Vouches.Add(new Vouch
-            {
-                VouchingUserId = _strangerId,
-                VouchedUserId = _authorId,
-                DateVouched = DateTime.UtcNow,
-            });
-            await db.SaveChangesAsync();
-        }
+        await SeedVouchAsync(_strangerId, _authorId);
         await SetProfileVisibilityAsync(_authorId, ProfileVisibility.Private);
 
         SetActiveUser(_strangerId);
