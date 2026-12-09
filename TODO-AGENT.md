@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0108
+next id: TA-0109
 
 ## Entries
 
@@ -671,3 +671,9 @@ next id: TA-0108
 - why: ServerRecommendationWriteService's catch matches on the inner exception's message and never detaches the refused row, which stays Added in the circuit-scoped context; found by C1R2-19's fidelity reviewer and seen by its finisher on 2026-12-08, when AdminUser on a server-rendered /story/6 submitted a recommendation after one for the story had landed elsewhere, and the next click, Following, failed on `ix_recommendations_recommender_id_story_id` and saved no follow
 - code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs
 - added: 2026-12-08
+
+### TA-0108 · bug · The moderator stats series asked for a negative day count answers 500
+- do: the site-stats series read takes a day count below 0 as 0 and answers an empty series, as it already does for 0, so no days value a moderator's request sends gives a negative LIMIT
+- why: ServerSiteDailyStatReadService.GetSeriesAsync passes days to Take unguarded and Postgres refuses the negative LIMIT; found by C1R2-30's correctness reviewer and seen by its finisher on 2026-12-09, when ModUser's GET /api/site-daily-stats/series?days=-5 answered 500 and logged `2201W: LIMIT must not be negative`
+- code: TheCanalaveLibrary.Server/Moderation/ServerSiteDailyStatReadService.cs
+- added: 2026-12-09
