@@ -312,9 +312,9 @@ next id: TA-0108
 - added: 2026-12-01
 
 ### TA-0050 · bug · A malformed request or an unknown lookup id answers 400, never 500
-- do: an API request whose body cannot be read, or whose required query parameter is missing or cannot be bound, answers 400 in every environment, and a request naming a lookup id that does not exist (a report's reason id, and every other lookup id a request body carries) is refused with a validation error naming the field, never a 500
-- why: the API exception handler answers any unhandled exception 500, so a body the binder cannot read (thrown on the Development host) and a report with reason id 0 (a foreign-key failure on insert) both answer 500 and write an Error line an alert would watch; C1R1-29's finisher saw the same on 2026-12-06 for a paged GET without its page parameter, /api/blog-posts/by-author/4?pageSize=2 (was tracker E8)
-- code: TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- do: an API request whose body cannot be read, or whose required query parameter is missing or cannot be bound, answers 400 in every environment, and a request naming a lookup id that does not exist (a report's reason id, the appearance write's theme id, and every other lookup id a request carries in its body or query) is refused with a validation error naming the field, never a 500
+- why: the API exception handler answers any unhandled exception 500, so a body the binder cannot read (thrown on the Development host) and a report with reason id 0 (a foreign-key failure on insert) both answer 500 and write an Error line an alert would watch; C1R1-29's finisher saw the same on 2026-12-06 for a paged GET without its page parameter, /api/blog-posts/by-author/4?pageSize=2, and C1R2-25's reviewer on 2026-12-08 for PUT /api/user-settings/appearance?themeId=999999, a foreign-key failure in UpdateAppearanceAsync's ExecuteUpdateAsync (was tracker E8)
+- code: TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
 - added: 2026-12-01
 
 ### TA-0051 · feature · A database race a service handles writes no Error log line
