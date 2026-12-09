@@ -67,8 +67,7 @@ public static class GroupEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (groupId != dto.GroupId)
-                        return Results.Problem(detail: "Route groupId does not match body GroupId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("groupId", "GroupId");
                     await groups.UpdateGroupAsync(dto);
                     return Results.NoContent();
                 }))

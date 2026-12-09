@@ -90,9 +90,7 @@ public static class ChapterEndpoints
                     EndpointHelpers.ExecuteAsync(async () =>
                     {
                         if (chapterContentId != dto.ChapterContentId)
-                            return Results.Problem(
-                                detail: "Route chapterContentId does not match body ChapterContentId.",
-                                statusCode: StatusCodes.Status400BadRequest);
+                            return EndpointHelpers.RouteBodyMismatch("chapterContentId", "ChapterContentId");
                         await chapters.UpdateChapterContentAsync(dto);
                         return Results.NoContent();
                     }))

@@ -155,8 +155,7 @@ public static class StoryEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (storyId != dto.StoryId)
-                        return Results.Problem(detail: "Route storyId does not match body StoryId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("storyId", "StoryId");
                     await stories.UpdateStoryAsync(dto);
                     return Results.NoContent();
                 }))

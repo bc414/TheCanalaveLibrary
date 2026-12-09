@@ -79,8 +79,7 @@ public static class CommentEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (commentId != dto.CommentId)
-                        return Results.Problem(detail: "Route commentId does not match body CommentId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("commentId", "CommentId");
                     await comments.EditCommentAsync(dto);
                     return Results.NoContent();
                 }))

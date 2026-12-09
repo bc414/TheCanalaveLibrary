@@ -89,9 +89,7 @@ public static class RecommendationEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (recommendationId != dto.RecommendationId)
-                        return Results.Problem(
-                            detail: "Route recommendationId does not match body RecommendationId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("recommendationId", "RecommendationId");
                     await recs.EditAsync(dto);
                     return Results.NoContent();
                 }))

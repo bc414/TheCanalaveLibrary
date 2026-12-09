@@ -95,8 +95,7 @@ public static class BlogPostEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (blogPostId != dto.BlogPostId)
-                        return Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("blogPostId", "BlogPostId");
                     await blogPosts.UpdateBlogPostAsync(dto);
                     return Results.NoContent();
                 }))
@@ -122,8 +121,7 @@ public static class BlogPostEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (blogPostId != dto.BlogPostId)
-                        return Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("blogPostId", "BlogPostId");
                     await blogPosts.UpdateGroupBlogPostAsync(dto);
                     return Results.NoContent();
                 }))
@@ -145,8 +143,7 @@ public static class BlogPostEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (blogPostId != dto.BlogPostId)
-                        return Results.Problem(detail: "Route blogPostId does not match body BlogPostId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("blogPostId", "BlogPostId");
                     await blogPosts.UpdateSiteBlogPostAsync(dto);
                     return Results.NoContent();
                 }))

@@ -46,8 +46,7 @@ public static class StoryArcEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (storyArcId != dto.StoryArcId)
-                        return Results.Problem(detail: "Route storyArcId does not match body StoryArcId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("storyArcId", "StoryArcId");
                     await arcs.UpdateArcAsync(dto);
                     return Results.NoContent();
                 }))

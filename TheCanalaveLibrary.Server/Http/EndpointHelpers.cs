@@ -28,6 +28,11 @@ public static class EndpointHelpers
     public static IResult Paged<T>((T[] Items, int TotalCount) page) =>
         Results.Ok(new PagedResult<T>(page.Items, page.TotalCount));
 
+    /// <summary>The 400 a PUT answers when its route id differs from its body's id.</summary>
+    public static IResult RouteBodyMismatch(string routeName, string bodyName) =>
+        Results.Problem(detail: $"Route {routeName} does not match body {bodyName}.",
+            statusCode: StatusCodes.Status400BadRequest);
+
     /// <summary>A write whose service call returns nothing: 204 inside <see cref="ExecuteAsync"/>'s translation.</summary>
     public static Task<IResult> NoContentAsync(Func<Task> action) =>
         ExecuteAsync(async () =>

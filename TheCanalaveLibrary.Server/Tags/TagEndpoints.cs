@@ -47,8 +47,7 @@ public static class TagEndpoints
         group.MapPut("/{tagId:int}", (ITagWriteService tags, int tagId, UpdateTagDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                     tagId != dto.TagId
-                        ? Results.Problem(detail: "Route tagId does not match body TagId.",
-                            statusCode: StatusCodes.Status400BadRequest)
+                        ? EndpointHelpers.RouteBodyMismatch("tagId", "TagId")
                         // Body is the raw sprite-warning string (or JSON null) — the service contract
                         // returns string?, and Layer 5 is a body-swap: no new wrapper DTO is minted.
                         : Results.Json(await tags.UpdateTagAsync(dto))))

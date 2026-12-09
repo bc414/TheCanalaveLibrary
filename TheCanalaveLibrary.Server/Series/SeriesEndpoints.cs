@@ -59,8 +59,7 @@ public static class SeriesEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     if (seriesId != dto.SeriesId)
-                        return Results.Problem(detail: "Route seriesId does not match body SeriesId.",
-                            statusCode: StatusCodes.Status400BadRequest);
+                        return EndpointHelpers.RouteBodyMismatch("seriesId", "SeriesId");
                     await series.UpdateSeriesAsync(dto);
                     return Results.NoContent();
                 }))
