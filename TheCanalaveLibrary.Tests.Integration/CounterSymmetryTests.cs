@@ -23,9 +23,9 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// The interleaved tests skip that pass: their competing rows bypass the counter by design.
 /// </para>
 /// <para>
-/// <b>Per-test seeding:</b> users and stories via the base helpers; <c>UserStat</c> rows for every user
-/// whose counter is asserted (SeedUserAsync never creates one); the group via the real service; the
-/// recommendation (Approved, with its detail row) and the pre-existing USI row inline.
+/// <b>Per-test seeding:</b> users, stories and the recommendation via the base helpers; <c>UserStat</c>
+/// rows for every user whose counter is asserted (SeedUserAsync never creates one); the group via the
+/// real service; the pre-existing USI row inline.
 /// </para>
 /// Tier: Integration (Testcontainers Postgres).
 /// </summary>
@@ -308,7 +308,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task ReadItLaterFromCard_ACompetingSave_IsAdopted_AndRecordsNoAttribution()
     {
         int recommenderId = await SeedUserAsync("Recommender");
-        int recId = await SeedApprovedRecommendationAsync(recommenderId);
+        int recId = await SeedRecommendationAsync(recommenderId: recommenderId, storyId: _storyId);
 
         SetActiveUser(_readerId);
         InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO user_story_interactions",
@@ -399,7 +399,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     [Fact]
     public async Task RecommendationLike_ReturnsTheLandedCount_IncludingALikeThatLandedMeanwhile()
     {
-        int recId = await SeedApprovedRecommendationAsync(await SeedUserAsync("Recommender"));
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);
         int otherLiker = await SeedUserAsync("OtherLiker");
 
         SetActiveUser(_readerId);
@@ -510,21 +510,6 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         using IServiceScope scope = Factory.Services.CreateScope();
         Db(scope).UserStoryInteractions.Add(row);
         await Db(scope).SaveChangesAsync();
-    }
-
-    /// <summary>An Approved recommendation on <c>_storyId</c> (StatusId 2 via the HasData lookup,
-    /// detail row required) by a third user, so the reader's card save is attributable.</summary>
-    private async Task<int> SeedApprovedRecommendationAsync(int recommenderId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        Recommendation rec = new()
-        {
-            StoryId = _storyId, RecommenderId = recommenderId, StatusId = 2, DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>Read it.</p>" },
-        };
-        Db(scope).Recommendations.Add(rec);
-        await Db(scope).SaveChangesAsync();
-        return rec.RecommendationId;
     }
 
     /// <summary>A comment by the author on a published chapter of <c>_storyId</c>, so the reader can

@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// directly via <see cref="SetSettingAsync"/>.</para>
 ///
 /// <para><b>FK parents per test:</b> users via <c>SeedUserAsync</c>; stories via
-/// <c>SeedStoryAsync</c>; recommendations via <see cref="SeedRecAsync"/> (needs story parent);
+/// <c>SeedStoryAsync</c>; recommendations via <c>SeedRecommendationAsync</c> (needs story parent);
 /// slots via the allocator under a moderator context (needs user parents); placements via
 /// redemption (needs slot + story parents). Notification types are HasData-seeded and survive
 /// Respawn.</para>
@@ -109,7 +109,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
     [Fact]
     public async Task Redeem_CurrentBlock_BooksPlacement_AndAppearsOnHomepage()
     {
-        int recId = await SeedRecAsync(_sponsorId, _storyId);
+        int recId = await SeedRecommendationAsync(recommenderId: _sponsorId, storyId: _storyId);
         int slotId = await GrantToSponsorAsync();
 
         SetActiveUser(_sponsorId);
@@ -178,7 +178,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
     public async Task Redeem_RecommendationOfDifferentStory_Rejects()
     {
         int otherStoryId = await SeedStoryAsync(_authorId);
-        int recOnOtherStory = await SeedRecAsync(_sponsorId, otherStoryId);
+        int recOnOtherStory = await SeedRecommendationAsync(recommenderId: _sponsorId, storyId: otherStoryId);
         int slotId = await GrantToSponsorAsync();
 
         SetActiveUser(_sponsorId);
@@ -192,7 +192,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
     {
         // Self-STORY is banned; someone else's recommendation is explicitly fine (and so is the
         // sponsor's own — the rule settled 2026-07-11).
-        int othersRecId = await SeedRecAsync(_authorId, _storyId);
+        int othersRecId = await SeedRecommendationAsync(recommenderId: _authorId, storyId: _storyId);
         int slotId = await GrantToSponsorAsync();
 
         SetActiveUser(_sponsorId);
@@ -292,7 +292,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
     public async Task Sweep_LivePlacement_NotifiesAuthorAndRecommender_Once()
     {
         int recommenderId = await SeedUserAsync("Recommender");
-        int recId = await SeedRecAsync(recommenderId, _storyId);
+        int recId = await SeedRecommendationAsync(recommenderId: recommenderId, storyId: _storyId);
         int slotId = await GrantToSponsorAsync();
 
         SetActiveUser(_sponsorId);
@@ -323,7 +323,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
         // stand-in source of 0, which notifications.source_user_id's FK refused: the placement was
         // never stamped, re-failed every minute for its whole window, and the author was never told.
         int recommenderId = await SeedUserAsync("Recommender");
-        int recId = await SeedRecAsync(recommenderId, _storyId);
+        int recId = await SeedRecommendationAsync(recommenderId: recommenderId, storyId: _storyId);
         int slotId = await GrantToSponsorAsync();
         SetActiveUser(_sponsorId);
         await CallWriteAsync(w => w.RedeemSlotAsync(new RedeemSpotlightSlotDto(slotId, _storyId, recId, CurrentBlockStart)));
@@ -363,7 +363,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
     [Fact]
     public async Task DeletedRecommendation_BlanksPlacementRecHalf()
     {
-        int recId = await SeedRecAsync(_authorId, _storyId);
+        int recId = await SeedRecommendationAsync(recommenderId: _authorId, storyId: _storyId);
         int slotId = await GrantToSponsorAsync();
         SetActiveUser(_sponsorId);
         await CallWriteAsync(w => w.RedeemSlotAsync(new RedeemSpotlightSlotDto(slotId, _storyId, recId, CurrentBlockStart)));
@@ -457,23 +457,6 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<SpotlightGoLiveSweeper>().SweepAsync();
-    }
-
-    private async Task<int> SeedRecAsync(int? recommenderId, int storyId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Recommendation rec = new()
-        {
-            StoryId = storyId,
-            RecommenderId = recommenderId,
-            StatusId = (short)RecommendationStatusEnum.Approved,
-            DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = new string('x', 500) }
-        };
-        db.Recommendations.Add(rec);
-        await db.SaveChangesAsync();
-        return rec.RecommendationId;
     }
 
     private async Task SetSettingAsync(string key, string value)

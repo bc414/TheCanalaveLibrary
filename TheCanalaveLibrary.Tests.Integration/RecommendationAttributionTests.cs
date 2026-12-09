@@ -22,7 +22,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   clear starts a new attribution.</item>
 /// </list>
 /// Seeding (testing.md "FK parents"): every test seeds its users, story and recommendation via the
-/// base helpers / an inline <see cref="ApplicationDbContext"/> insert; the USI parent row is either
+/// base helpers; the USI parent row is either
 /// absent on purpose (the FK-order pin) or seeded explicitly.
 /// Tier: <b>Integration</b> (Testcontainers Postgres).
 /// </summary>
@@ -42,7 +42,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
         _authorId = await SeedUserAsync("StoryAuthor");
         _recommenderId = await SeedUserAsync("Recommender");
         _storyId = await SeedStoryAsync(_authorId);
-        _recId = await SeedRecAsync(_storyId, _recommenderId);
+        _recId = await SeedRecommendationAsync(recommenderId: _recommenderId, storyId: _storyId);
         SetActiveUser(_readerId);
     }
 
@@ -101,7 +101,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
     [Fact]
     public async Task ReadItLaterFromCard_WhenAnAttributionAlreadyExists_FirstWins()
     {
-        int otherRec = await SeedRecAsync(_storyId, await SeedUserAsync("OtherRecommender"));
+        int otherRec = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("OtherRecommender"), storyId: _storyId);
         // A direct-link reader: started via rec A, never saved the story.
         await MarkStartedAsync(_storyId, _recId);
 
@@ -115,7 +115,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
     [Fact]
     public async Task ReRilAfterAClear_FromADifferentRecommendation_StartsANewAttribution()
     {
-        int otherRec = await SeedRecAsync(_storyId, await SeedUserAsync("SecondRecommender"));
+        int otherRec = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("SecondRecommender"), storyId: _storyId);
         await ReadItLaterFromCardAsync(_recId);
         await SetStateAsync(_storyId, readItLater: false, favorite: true); // un-RIL (trigger 1)
 
@@ -137,7 +137,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
     {
         int storyId = await SeedStoryAsync(_authorId,
             status: state == "DraftStory" ? StoryStatusEnum.Draft : StoryStatusEnum.InProgress);
-        int recId = await SeedRecAsync(storyId, _recommenderId);
+        int recId = await SeedRecommendationAsync(recommenderId: _recommenderId, storyId: storyId);
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
             ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -208,7 +208,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
     {
         int recId = _recId;
         if (bogus == "OtherStory")
-            recId = await SeedRecAsync(await SeedStoryAsync(_authorId), _recommenderId);
+            recId = await SeedRecommendationAsync(recommenderId: _recommenderId, storyId: await SeedStoryAsync(_authorId));
         else if (bogus == "Rejected")
         {
             using IServiceScope scope = Factory.Services.CreateScope();
@@ -310,23 +310,6 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
             .SetUserStoryInteractionStateAsync(storyId, new UserStoryInteractionStateUpdate(
                 IsFavorite: favorite, IsHiddenFavorite: false, IsFollowed: false,
                 IsCompleted: false, IsReadItLater: readItLater, IsIgnored: false));
-    }
-
-    private async Task<int> SeedRecAsync(int storyId, int recommenderId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Recommendation rec = new()
-        {
-            StoryId = storyId,
-            RecommenderId = recommenderId,
-            StatusId = (short)RecommendationStatusEnum.Approved,
-            DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>endorsement</p>" },
-        };
-        db.Recommendations.Add(rec);
-        await db.SaveChangesAsync();
-        return rec.RecommendationId;
     }
 
     private async Task SeedRowAsync(int userId, int storyId,

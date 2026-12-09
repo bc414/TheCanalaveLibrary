@@ -185,6 +185,31 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     }
 
     /// <summary>
+    /// Inserts an Approved recommendation of <paramref name="storyId"/>, with its required detail row,
+    /// and returns the new <c>RecommendationId</c>. A null <paramref name="recommenderId"/> is an
+    /// anonymized recommendation.
+    /// </summary>
+    protected async Task<int> SeedRecommendationAsync(
+        int? recommenderId, int storyId, bool isHiddenGem = false, bool isHighlightedByAuthor = false)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Recommendation rec = new()
+        {
+            StoryId = storyId,
+            RecommenderId = recommenderId,
+            StatusId = (short)RecommendationStatusEnum.Approved,
+            IsHiddenGem = isHiddenGem,
+            IsHighlightedByAuthor = isHighlightedByAuthor,
+            DatePosted = DateTime.UtcNow,
+            RecommendationDetail = new RecommendationDetail { Text = "<p>test rec</p>" },
+        };
+        db.Recommendations.Add(rec);
+        await db.SaveChangesAsync();
+        return rec.RecommendationId;
+    }
+
+    /// <summary>
     /// Inserts a minimal story row and returns the new <c>StoryId</c>.
     /// <paramref name="authorId"/> is optional; pass the seeded user's id when a test needs
     /// author-owned story semantics (e.g. Hidden-Gem notification, highlight-ownership guard).

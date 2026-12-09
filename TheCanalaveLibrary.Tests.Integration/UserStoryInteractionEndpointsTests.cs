@@ -86,7 +86,7 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
     [Fact]
     public async Task ReadItLaterFromRecommendation_Anonymous_Returns401()
     {
-        int recId = await SeedApprovedRecAsync(_publicFavoriteStoryId);
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync(), storyId: _publicFavoriteStoryId);
         SetActiveUser(FakeActiveUserContext.Anonymous());
 
         HttpResponseMessage response = await Factory.CreateClient().PostAsync(
@@ -98,7 +98,7 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
     [Fact]
     public async Task ReadItLaterFromRecommendation_Authenticated_Returns204_AndRecordsTheAttribution()
     {
-        int recId = await SeedApprovedRecAsync(_publicFavoriteStoryId);
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync(), storyId: _publicFavoriteStoryId);
         int readerId = await SeedUserAsync("ril-reader");
         SetActiveUser(readerId);
 
@@ -115,7 +115,7 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
     [Fact]
     public async Task Started_WithRecommendationIdQuery_BindsItAsTheDirectLinkAttribution()
     {
-        int recId = await SeedApprovedRecAsync(_publicFavoriteStoryId);
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync(), storyId: _publicFavoriteStoryId);
         int readerId = await SeedUserAsync("direct-reader");
         SetActiveUser(readerId);
 
@@ -127,23 +127,5 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.UserStoryRecommendationSources.Should().ContainSingle(s =>
             s.UserId == readerId && s.SourceRecommendationId == recId);
-    }
-
-    private async Task<int> SeedApprovedRecAsync(int storyId)
-    {
-        int recommenderId = await SeedUserAsync();
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Recommendation rec = new()
-        {
-            StoryId = storyId,
-            RecommenderId = recommenderId,
-            StatusId = (short)RecommendationStatusEnum.Approved,
-            DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>endorsement</p>" },
-        };
-        db.Recommendations.Add(rec);
-        await db.SaveChangesAsync();
-        return rec.RecommendationId;
     }
 }

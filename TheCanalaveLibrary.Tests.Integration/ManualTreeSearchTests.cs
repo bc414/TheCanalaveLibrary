@@ -11,8 +11,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// plus the Pinned Story write gate (<see cref="IUserSettingsService.UpdateAuthorSettingsAsync"/>)
 /// and the WU40 path-hop hydration on <see cref="ITreeSearchReadService.SearchAsync"/>.
 ///
-/// <b>Per-test seeding plan:</b> every test seeds its own users/stories via the base helpers and
-/// its own recommendations/interactions/vouches via direct <c>ApplicationDbContext</c> rows
+/// <b>Per-test seeding plan:</b> every test seeds its own users/stories/recommendations via the base
+/// helpers and its own interactions/vouches via direct <c>ApplicationDbContext</c> rows
 /// (mirrors <c>DiscoveryMartTests</c>). No mart rebuild is needed for the pivots — manual tree
 /// search reads live tables by design. Tier: Integration (Testcontainers Postgres, real EF).
 /// </summary>
@@ -20,26 +20,6 @@ namespace TheCanalaveLibrary.Tests.Integration;
 public sealed class ManualTreeSearchTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
     // ── Seeding helpers (mirrors DiscoveryMartTests) ────────────────────────────────────────────
-
-    private async Task<int> RecommendAsync(
-        int? recommenderId, int storyId, bool gem = false, bool spotlight = false)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Recommendation rec = new()
-        {
-            StoryId = storyId,
-            RecommenderId = recommenderId,
-            StatusId = (short)RecommendationStatusEnum.Approved,
-            IsHiddenGem = gem,
-            IsHighlightedByAuthor = spotlight,
-            DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>test rec</p>" },
-        };
-        db.Recommendations.Add(rec);
-        await db.SaveChangesAsync();
-        return rec.RecommendationId;
-    }
 
     private async Task FavoriteAsync(int userId, int storyId, bool hidden = false)
     {
@@ -114,8 +94,8 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         int story = await SeedStoryAsync(authorId: author);
         int plainRec = await SeedUserAsync("Plain");
         int gemAndSpot = await SeedUserAsync("GemSpot");
-        await RecommendAsync(plainRec, story);
-        await RecommendAsync(gemAndSpot, story, gem: true, spotlight: true);
+        await SeedRecommendationAsync(recommenderId: plainRec, storyId: story);
+        await SeedRecommendationAsync(recommenderId: gemAndSpot, storyId: story, isHiddenGem: true, isHighlightedByAuthor: true);
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
 
@@ -208,8 +188,8 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         int recommender = await SeedUserAsync("Recommender");
         int storyA = await SeedStoryAsync();
         int storyB = await SeedStoryAsync();
-        await RecommendAsync(recommender, storyA, gem: true);
-        await RecommendAsync(recommender, storyB);
+        await SeedRecommendationAsync(recommenderId: recommender, storyId: storyA, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: recommender, storyId: storyB);
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
         ManualTreeNeighborsDto dto = await UserPivotAsync(new UserNeighborsRequest { UserId = recommender });
@@ -315,8 +295,8 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         int recMiss = await SeedStoryAsync();
         await TagStoryAsync(recMatch, parent);
         await TagStoryAsync(recMiss, other);
-        await RecommendAsync(pivotUser, recMatch);
-        await RecommendAsync(pivotUser, recMiss);
+        await SeedRecommendationAsync(recommenderId: pivotUser, storyId: recMatch);
+        await SeedRecommendationAsync(recommenderId: pivotUser, storyId: recMiss);
 
         int vouchee = await SeedUserAsync("FilterVouchee");
         int vouchMatch = await SeedStoryAsync(authorId: vouchee);
@@ -509,8 +489,8 @@ public sealed class ManualTreeSearchTests(PostgresFixture postgres) : Integratio
         int root = await SeedStoryAsync(authorId: author);
         int gemStory = await SeedStoryAsync(authorId: author);
         int gemmer = await SeedUserAsync("Gemmer");
-        await RecommendAsync(gemmer, root, gem: true);
-        await RecommendAsync(gemmer, gemStory, gem: true);
+        await SeedRecommendationAsync(recommenderId: gemmer, storyId: root, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: gemmer, storyId: gemStory, isHiddenGem: true);
 
         using (IServiceScope scope = Factory.Services.CreateScope())
         {

@@ -236,6 +236,9 @@ helpers on `IntegrationTestBase`:
   of one user following another; do not add a private copy.
 - `SeedAttributionAsync(userId, storyId, recId)` — the reader's Read It Later USI row (inserted, or
   set on an existing row) plus the sources row naming the recommendation; do not add a private copy.
+- `SeedRecommendationAsync(recommenderId, storyId, isHiddenGem = false, isHighlightedByAuthor =
+  false)` — inserts an Approved recommendation with its detail row and returns its id (a null
+  recommender is an anonymized one); call it with named arguments; do not add a private copy.
 - `SetActiveUser(FakeActiveUserContext value)` — swaps the `IActiveUserContext` singleton
   for this test's factory.
 

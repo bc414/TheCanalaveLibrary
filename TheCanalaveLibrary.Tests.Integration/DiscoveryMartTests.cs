@@ -58,27 +58,6 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         await db.SaveChangesAsync();
     }
 
-    private async Task<int> RecommendAsync(
-        int? recommenderId, int storyId, bool gem = false, bool spotlight = false, bool takenDown = false)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Recommendation rec = new()
-        {
-            StoryId = storyId,
-            RecommenderId = recommenderId,
-            StatusId = (short)RecommendationStatusEnum.Approved,
-            IsHiddenGem = gem,
-            IsHighlightedByAuthor = spotlight,
-            IsTakenDown = takenDown,
-            DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>test rec</p>" },
-        };
-        db.Recommendations.Add(rec);
-        await db.SaveChangesAsync();
-        return rec.RecommendationId;
-    }
-
     private async Task VouchAsync(int voucherId, int voucheeId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -145,9 +124,10 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         await SetConsentAsync(consentingHider, true);
         await FavoriteAsync(consentingHider, story, hidden: true);            // → Favorite (consented)
         await FavoriteAsync(nonConsentingHider, story, hidden: true);         // → nothing (no consent)
-        await RecommendAsync(gemRecommender, story, gem: true);               // → Recommendation + HiddenGem
-        await RecommendAsync(spotlightRecommender, story, spotlight: true);   // → Recommendation + AuthorSpotlight
-        await RecommendAsync(recommenderId: null, story);                     // anonymized → nothing
+        await SeedRecommendationAsync(recommenderId: gemRecommender, storyId: story, isHiddenGem: true); // → Recommendation + HiddenGem
+        await SeedRecommendationAsync(recommenderId: spotlightRecommender, storyId: story,
+            isHighlightedByAuthor: true);                                     // → Recommendation + AuthorSpotlight
+        await SeedRecommendationAsync(recommenderId: null, storyId: story);   // anonymized → nothing
         await VouchAsync(voucher, author);                                    // → Vouch on the author's story
 
         // Draft story: no edges at all, even with a favorite and the vouch projection in play.
@@ -319,10 +299,10 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         int storyB = await SeedStoryAsync();
         int storyC = await SeedStoryAsync();
         int recommender = await SeedUserAsync("rec");
-        await RecommendAsync(recommender, storyA);
-        await RecommendAsync(recommender, storyB);
-        await RecommendAsync(recommenderId: null, storyA); // anonymized pair-partner would be storyC
-        await RecommendAsync(recommenderId: null, storyC);
+        await SeedRecommendationAsync(recommenderId: recommender, storyId: storyA);
+        await SeedRecommendationAsync(recommenderId: recommender, storyId: storyB);
+        await SeedRecommendationAsync(recommenderId: null, storyId: storyA); // anonymized pair-partner would be storyC
+        await SeedRecommendationAsync(recommenderId: null, storyId: storyC);
 
         await RebuildMartsAsync();
         SetActiveUser(FakeActiveUserContext.Anonymous());
@@ -388,9 +368,12 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         int curator1 = await SeedUserAsync("curator1");
         int curator2 = await SeedUserAsync("curator2");
         int curator3 = await SeedUserAsync("curator3");
-        await RecommendAsync(curator1, gem1, gem: true); await RecommendAsync(curator1, gem2, gem: true);
-        await RecommendAsync(curator2, gem2, gem: true); await RecommendAsync(curator2, gem3, gem: true);
-        await RecommendAsync(curator3, gem3, gem: true); await RecommendAsync(curator3, gem4, gem: true);
+        await SeedRecommendationAsync(recommenderId: curator1, storyId: gem1, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator1, storyId: gem2, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator2, storyId: gem2, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator2, storyId: gem3, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator3, storyId: gem3, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator3, storyId: gem4, isHiddenGem: true);
         await RebuildMartsAsync();
 
         SetActiveUser(FakeActiveUserContext.Anonymous());

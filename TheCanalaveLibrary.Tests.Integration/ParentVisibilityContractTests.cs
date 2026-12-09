@@ -806,7 +806,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         // The owner-ruled RIL-from-card producer is a raise (owner ruling): a rec on a story the reader can't see must not
         // save the story or mint an attribution that would later feed RecordSuccessAsync credit.
         int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Draft);
-        int recId = await SeedApprovedRecAsync(storyId);
+        int recId = await SeedRecommendationAsync(recommenderId: _strangerId, storyId: storyId);
 
         int readerId = await SeedUserAsync("pv-attrib");
         SetActiveUser(readerId);
@@ -824,7 +824,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     public async Task Recommendations_HelpfulPrompt_HiddenStory_ReturnsNull()
     {
         int storyId = await SeedStoryAsync(_authorId);
-        int recId = await SeedApprovedRecAsync(storyId);
+        int recId = await SeedRecommendationAsync(recommenderId: _strangerId, storyId: storyId);
         int readerId = await SeedUserAsync("pv-prompt");
         await SeedAttributionAsync(readerId, storyId, recId);
 
@@ -842,7 +842,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         // Owner ruling: a clear of the caller's own row is never guarded — a reader whose story went hidden can
         // still remove their attribution.
         int storyId = await SeedStoryAsync(_authorId);
-        int recId = await SeedApprovedRecAsync(storyId);
+        int recId = await SeedRecommendationAsync(recommenderId: _strangerId, storyId: storyId);
         int readerId = await SeedUserAsync("pv-dismiss");
         await SeedAttributionAsync(readerId, storyId, recId);
 
@@ -855,23 +855,6 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         using IServiceScope verify = Factory.Services.CreateScope();
         (await Resolve<ApplicationDbContext>(verify).UserStoryRecommendationSources
             .AnyAsync(s => s.UserId == readerId)).Should().BeFalse();
-    }
-
-    private async Task<int> SeedApprovedRecAsync(int storyId)
-    {
-        using IServiceScope seedScope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Resolve<ApplicationDbContext>(seedScope);
-        Recommendation rec = new()
-        {
-            StoryId = storyId,
-            RecommenderId = _strangerId,
-            StatusId = (short)RecommendationStatusEnum.Approved,
-            DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>endorsement</p>" },
-        };
-        db.Recommendations.Add(rec);
-        await db.SaveChangesAsync();
-        return rec.RecommendationId;
     }
 
     [Fact]

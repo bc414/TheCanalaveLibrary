@@ -204,8 +204,10 @@ public sealed class TreeSearchComposeTests(PostgresFixture postgres) : Integrati
         int degree4 = await SeedStoryAsync();
         int curator1 = await SeedUserAsync("curator1");
         int curator2 = await SeedUserAsync("curator2");
-        await RecommendGemAsync(curator1, root); await RecommendGemAsync(curator1, degree2);
-        await RecommendGemAsync(curator2, degree2); await RecommendGemAsync(curator2, degree4);
+        await SeedRecommendationAsync(recommenderId: curator1, storyId: root, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator1, storyId: degree2, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator2, storyId: degree2, isHiddenGem: true);
+        await SeedRecommendationAsync(recommenderId: curator2, storyId: degree4, isHiddenGem: true);
         await RebuildMartsAsync();
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
@@ -258,23 +260,5 @@ public sealed class TreeSearchComposeTests(PostgresFixture postgres) : Integrati
         result.Items.Should().HaveCount(1);
         result.ResultCapTruncated.Should().BeTrue();
         result.Items[0].Story.StoryId.Should().BeOneOf(taggedA, taggedB);
-    }
-
-    // ── Helper: hidden-gem recommendation (mirrors DiscoveryMartTests.RecommendAsync) ────────
-
-    private async Task RecommendGemAsync(int recommenderId, int storyId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.Recommendations.Add(new Recommendation
-        {
-            StoryId = storyId,
-            RecommenderId = recommenderId,
-            StatusId = (short)RecommendationStatusEnum.Approved,
-            IsHiddenGem = true,
-            DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>test rec</p>" },
-        });
-        await db.SaveChangesAsync();
     }
 }

@@ -38,7 +38,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   regression.</item>
 /// </list>
 /// FK parents: users via <see cref="IntegrationTestBase.SeedUserAsync"/>, stories via
-/// <see cref="IntegrationTestBase.SeedStoryAsync"/>; comments, blog posts, recommendations and messages
+/// <see cref="IntegrationTestBase.SeedStoryAsync"/>, recommendations via
+/// <see cref="IntegrationTestBase.SeedRecommendationAsync"/>; comments, blog posts and messages
 /// (conversation + participants + message) inline; <c>report_reasons</c>/<c>report_statuses</c> are
 /// Respawn-ignored seeds. Multi-report tests seed distinct reporters — the partial unique index allows
 /// one open report per reporter per target.
@@ -389,7 +390,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         int storyId = await SeedStoryAsync(author);
         long commentId = await SeedProfileCommentAsync(profileOwner, commenter);
         int blogPostId = await SeedBlogPostAsync(author);
-        int recId = await SeedRecommendationAsync(storyId, recommender);
+        int recId = await SeedRecommendationAsync(recommenderId: recommender, storyId: storyId);
         long messageId = await SeedMessageAsync(sender, reporter);
 
         var expectations = new (ReportedEntityType Type, long Id, int Expected)[]
@@ -990,22 +991,6 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         db.ProfileBlogPosts.Add(post);
         await db.SaveChangesAsync();
         return post.BlogPostId;
-    }
-
-    /// <summary>FK parents: the story and the recommender. Approved, so a reporter can see it.</summary>
-    private async Task<int> SeedRecommendationAsync(int storyId, int recommenderId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Db(scope);
-        Recommendation rec = new()
-        {
-            StoryId = storyId, RecommenderId = recommenderId,
-            StatusId = (short)RecommendationStatusEnum.Approved, DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>read this</p>" },
-        };
-        db.Recommendations.Add(rec);
-        await db.SaveChangesAsync();
-        return rec.RecommendationId;
     }
 
     /// <summary>FK parents: a conversation (parentless), both participants, then the message.</summary>
