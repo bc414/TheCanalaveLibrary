@@ -297,7 +297,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task DeleteBlogPost_WithASitePostId_ThrowsKeyNotFound()
     {
-        int sitePostId = await SeedSitePostAsync(_authorId);
+        int sitePostId = await SeedSiteBlogPostAsync(_authorId);
 
         Func<Task> act = () => CallDeleteAsync(sitePostId);
 
@@ -527,20 +527,6 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.GroupBlogPosts.AsNoTracking().FirstOrDefaultAsync(p => p.BlogPostId == postId);
-    }
-
-    private async Task<int> SeedSitePostAsync(int authorId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        SiteBlogPost post = new()
-        {
-            AuthorId = authorId, Title = "Site news", Content = "<p>news</p>", Rating = Rating.E,
-            IsPublished = true, DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
-        };
-        db.SiteBlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
     }
 
     private async Task ClearAuthorAsync(int postId)

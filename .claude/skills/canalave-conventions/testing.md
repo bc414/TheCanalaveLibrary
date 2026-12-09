@@ -225,6 +225,8 @@ helpers on `IntegrationTestBase`:
 - `SeedChapterAsync(storyId, chapterNumber = 1, isPublished = true, title = null)` — inserts a bare
   chapter row (no `ChapterContent`), `FirstPublishedDate` set when published; do not add a private
   copy.
+- `SeedProfileBlogPostAsync(authorId)` and `SeedSiteBlogPostAsync(authorId)` — insert a published,
+  E-rated profile post or site announcement and return its `BlogPostId`; do not add a private copy.
 - `SeedUserStatAsync(int userId, Action<UserStat>? configure = null)` — inserts the user's
   `UserStat` row, optionally pre-setting counters (`s => s.StoriesWritten = n`). No production path
   creates the row at registration, so every counter producer (an `ExecuteUpdateAsync`) silently

@@ -153,7 +153,7 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task BlogComment_OnProfilePost_NotifiesBlogAuthor()
     {
-        int postId = await SeedPublishedProfilePostAsync(_authorId);
+        int postId = await SeedProfileBlogPostAsync(_authorId);
 
         await PostBlogCommentAsync(new PostBlogPostCommentDto
         {
@@ -184,7 +184,7 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task BlogReply_OwnerIsParentAuthor_GetsOnlyCommentReply()
     {
-        int postId = await SeedPublishedProfilePostAsync(_authorId);
+        int postId = await SeedProfileBlogPostAsync(_authorId);
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorId, showMatureContent: false));
         long rootId = await PostBlogCommentAsync(new PostBlogPostCommentDto
@@ -735,21 +735,6 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
         db.Groups.Add(group);
         await db.SaveChangesAsync();
         return group.GroupId;
-    }
-
-    private async Task<int> SeedPublishedProfilePostAsync(int authorId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        ProfileBlogPost post = new()
-        {
-            AuthorId = authorId, Title = "Seeded post", Content = "<p>Body.</p>",
-            Rating = Rating.E, IsPublished = true,
-            DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
-        };
-        db.BlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
     }
 
     private async Task<int> SeedGroupPostAsync(int authorId)

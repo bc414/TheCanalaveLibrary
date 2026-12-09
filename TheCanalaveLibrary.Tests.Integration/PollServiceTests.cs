@@ -16,8 +16,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   <c>SeedUserAsync</c> — a moderator (site-poll owner), a blog author, and two voters. Never
 ///   queried by name; ids only.</description></item>
 ///   <item><description><b>FK parents:</b> <c>SitePoll.OwnerId</c> ← the seeded moderator.
-///   <c>BlogPostPoll.BlogPostId</c> ← a <c>ProfileBlogPost</c> seeded inline via
-///   <c>ApplicationDbContext</c> (<see cref="SeedBlogPostAsync"/>) with the seeded author as
+///   <c>BlogPostPoll.BlogPostId</c> ← a <c>ProfileBlogPost</c> seeded via
+///   <see cref="IntegrationTestBase.SeedProfileBlogPostAsync"/> with the seeded author as
 ///   FK parent. Votes reference options created by the service itself.</description></item>
 ///   <item><description><b>Count-sensitive:</b> none — polls have no numeric limits beyond
 ///   min-2 options (validated, not counted).</description></item>
@@ -64,26 +64,6 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         Options = (options.Length > 0 ? options : ["Turtwig", "Chimchar", "Piplup"])
             .Select(t => new PollOptionEditDto(null, t)).ToList(),
     };
-
-    /// <summary>FK parent for BlogPostPolls — minimal published profile blog post.</summary>
-    private async Task<int> SeedBlogPostAsync(int authorId)
-    {
-        using IServiceScope scope = NewScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        ProfileBlogPost post = new()
-        {
-            AuthorId = authorId,
-            Title = "Test post",
-            Content = "<p>hi</p>",
-            Rating = Rating.E,
-            IsPublished = true,
-            DateCreated = DateTime.UtcNow,
-            LastUpdatedDate = DateTime.UtcNow,
-        };
-        db.BlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
-    }
 
     private async Task<int> CreateSitePollAsync(PollEditDto? dto = null)
     {
@@ -152,7 +132,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task CreateBlogPostPoll_AsAuthor_Creates_AsOther_Throws()
     {
-        int blogPostId = await SeedBlogPostAsync(_authorId);
+        int blogPostId = await SeedProfileBlogPostAsync(_authorId);
 
         SetActiveUser(_authorId);
         using (IServiceScope scope = NewScope())
@@ -215,8 +195,8 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task GetPollsForBlogPost_ReturnsOnlyThatPostsPolls()
     {
-        int blogPostId = await SeedBlogPostAsync(_authorId);
-        int otherPostId = await SeedBlogPostAsync(_authorId);
+        int blogPostId = await SeedProfileBlogPostAsync(_authorId);
+        int otherPostId = await SeedProfileBlogPostAsync(_authorId);
         await CreateSitePollAsync(); // site poll must NOT leak into the blog list
 
         SetActiveUser(_authorId);
@@ -429,7 +409,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     {
         // The blog-post create path carries its own copy of the check (WU-SchemaHardening review fixes,
         // 2026-10-13: only the site-poll path was tested).
-        int blogPostId = await SeedBlogPostAsync(_authorId);
+        int blogPostId = await SeedProfileBlogPostAsync(_authorId);
 
         Func<Task> act = () => CreateBlogPollAsync(blogPostId, NewDto(closed: DateTime.UtcNow.AddDays(-1)));
 
@@ -589,7 +569,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task BlogPoll_Manage_NonOwnerThrows()
     {
-        int blogPostId = await SeedBlogPostAsync(_authorId);
+        int blogPostId = await SeedProfileBlogPostAsync(_authorId);
         SetActiveUser(_authorId);
         int pollId;
         using (IServiceScope scope = NewScope())
@@ -612,7 +592,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task Sweeper_QuietPeriodElapsed_NotifiesVotersOnce_NotOwner()
     {
-        int blogPostId = await SeedBlogPostAsync(_authorId);
+        int blogPostId = await SeedProfileBlogPostAsync(_authorId);
         SetActiveUser(_authorId);
         int pollId;
         using (IServiceScope scope = NewScope())
@@ -709,7 +689,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     {
         // C# `null != null` is false: the pre-ruling gate (`UserId != OwnerId`) would have let an anonymous
         // caller through on an ownerless poll. NULL owner = nobody.
-        int pollId = await CreateBlogPollAsync(await SeedBlogPostAsync(_authorId));
+        int pollId = await CreateBlogPollAsync(await SeedProfileBlogPostAsync(_authorId));
         await ClearOwnerAsync(pollId);
 
         foreach (FakeActiveUserContext caller in new[]
@@ -751,7 +731,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     {
         // The read-side twin of the gate above: `UserId == OwnerId` is true for two nulls, which would
         // have shown an anonymous viewer the owner's live tallies of an AfterClose poll.
-        int pollId = await CreateBlogPollAsync(await SeedBlogPostAsync(_authorId),
+        int pollId = await CreateBlogPollAsync(await SeedProfileBlogPostAsync(_authorId),
             NewDto(visibility: PollResultsVisibility.AfterClose));
         PollDto seeded = await GetPollAsync(pollId, _authorId);
         await VoteAsync(pollId, _voterId, [seeded.Options[0].PollOptionId]);
@@ -772,7 +752,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         // Owner ruling (WU-UserDeletion): a deleted voter's vote survives with user_id NULL. The
         // sweep must not try to notify it (a NULL recipient fails the insert, and the poll would retry
         // forever) — the live voter alone is told.
-        int blogPostId = await SeedBlogPostAsync(_authorId);
+        int blogPostId = await SeedProfileBlogPostAsync(_authorId);
         int pollId = await CreateBlogPollAsync(blogPostId);
         PollDto seeded = await GetPollAsync(pollId, _authorId);
         await VoteAsync(pollId, _voterId, [seeded.Options[0].PollOptionId]);
@@ -809,7 +789,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     {
         // Pins the behavior: nothing groups an anonymized voter's
         // rows, so on an AllowMultiple poll one deleted voter who ticked k options counts k voters.
-        int pollId = await CreateBlogPollAsync(await SeedBlogPostAsync(_authorId), NewDto(allowMultiple: true));
+        int pollId = await CreateBlogPollAsync(await SeedProfileBlogPostAsync(_authorId), NewDto(allowMultiple: true));
         PollDto seeded = await GetPollAsync(pollId, _authorId);
         int[] both = [seeded.Options[0].PollOptionId, seeded.Options[1].PollOptionId];
         await VoteAsync(pollId, _voterId, both);
@@ -830,7 +810,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     {
         // The owner edited, then deleted their account before the quiet period ran out (owner ruling). The
         // notification goes out with no source — an owner ruling's "actor since deleted" null.
-        int blogPostId = await SeedBlogPostAsync(_authorId);
+        int blogPostId = await SeedProfileBlogPostAsync(_authorId);
         int pollId = await CreateBlogPollAsync(blogPostId);
         PollDto seeded = await GetPollAsync(pollId, _authorId);
         await VoteAsync(pollId, _voterId, [seeded.Options[0].PollOptionId]);

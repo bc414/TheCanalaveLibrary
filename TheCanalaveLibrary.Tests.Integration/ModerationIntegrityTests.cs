@@ -39,7 +39,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// </list>
 /// FK parents: users via <see cref="IntegrationTestBase.SeedUserAsync"/>, stories via
 /// <see cref="IntegrationTestBase.SeedStoryAsync"/>, recommendations via
-/// <see cref="IntegrationTestBase.SeedRecommendationAsync"/>; comments, blog posts and messages
+/// <see cref="IntegrationTestBase.SeedRecommendationAsync"/>, blog posts via
+/// <see cref="IntegrationTestBase.SeedProfileBlogPostAsync"/>; comments and messages
 /// (conversation + participants + message) inline; <c>report_reasons</c>/<c>report_statuses</c> are
 /// Respawn-ignored seeds. Multi-report tests seed distinct reporters — the partial unique index allows
 /// one open report per reporter per target.
@@ -389,7 +390,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         int reporter = await SeedUserAsync("Reporter");
         int storyId = await SeedStoryAsync(author);
         long commentId = await SeedProfileCommentAsync(profileOwner, commenter);
-        int blogPostId = await SeedBlogPostAsync(author);
+        int blogPostId = await SeedProfileBlogPostAsync(author);
         int recId = await SeedRecommendationAsync(recommenderId: recommender, storyId: storyId);
         long messageId = await SeedMessageAsync(sender, reporter);
 
@@ -960,21 +961,6 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         db.UserProfileComments.Add(comment);
         await db.SaveChangesAsync();
         return comment.CommentId;
-    }
-
-    /// <summary>FK parent: the author. Published and E-rated, so a reporter can see it.</summary>
-    private async Task<int> SeedBlogPostAsync(int authorId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Db(scope);
-        ProfileBlogPost post = new()
-        {
-            AuthorId = authorId, Title = "A post", Content = "<p>content</p>", IsPublished = true,
-            DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow, Rating = Rating.E,
-        };
-        db.ProfileBlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
     }
 
     /// <summary>FK parents: a conversation (parentless), both participants, then the message.</summary>

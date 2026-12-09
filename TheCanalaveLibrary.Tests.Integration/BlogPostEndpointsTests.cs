@@ -231,7 +231,7 @@ public class BlogPostEndpointsTests(PostgresFixture postgres) : IntegrationTestB
     {
         // BlogPostPage offers Edit for Kind == Profile only; on WASM the kind arrives through this JSON.
         int groupPostId = await SeedGroupPostAsync(_authorId);
-        int sitePostId = await SeedSitePostAsync(_authorId);
+        int sitePostId = await SeedSiteBlogPostAsync(_authorId);
         SetActiveUser(_authorId);
         HttpClient client = Factory.CreateClient();
 
@@ -242,21 +242,6 @@ public class BlogPostEndpointsTests(PostgresFixture postgres) : IntegrationTestB
         profile!.Kind.Should().Be(BlogPostKind.Profile);
         group!.Kind.Should().Be(BlogPostKind.Group);
         site!.Kind.Should().Be(BlogPostKind.Site, "a site announcement's author is a moderator, who must get no Edit link (U9)");
-    }
-
-    /// <summary>Inline published site announcement (FK parent: the author user).</summary>
-    private async Task<int> SeedSitePostAsync(int authorId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        SiteBlogPost post = new()
-        {
-            AuthorId = authorId, Title = "Site news", Content = "<p>news</p>", Rating = Rating.E,
-            IsPublished = true, DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
-        };
-        db.SiteBlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
     }
 
     [Fact]

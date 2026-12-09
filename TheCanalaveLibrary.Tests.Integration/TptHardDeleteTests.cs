@@ -28,10 +28,10 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   users (commenter/voter) and a moderator via <c>SeedUserAsync</c>; ids only.</description></item>
 ///   <item><description><b>FK parents:</b> stories via <c>SeedStoryAsync(author)</c>; chapters via
 ///   <c>IChapterWriteService.CreateChapterAsync</c> (real <c>PrimaryContentId</c>); profile and site
-///   posts inline (author / moderator as FK parent); groups via
-///   <c>IGroupWriteService.CreateGroupAsync</c> (creator becomes a member); comments, replies, likes,
-///   polls, options and votes inline (users and parents above); reports inline (reporter user;
-///   <c>ReportReasons</c> from <c>HasData</c>).</description></item>
+///   posts via <c>SeedProfileBlogPostAsync</c> / <c>SeedSiteBlogPostAsync</c> (author / moderator as
+///   FK parent); groups via <c>IGroupWriteService.CreateGroupAsync</c> (creator becomes a member);
+///   comments, replies, likes, polls, options and votes inline (users and parents above); reports via
+///   <c>SeedReportAsync</c> (reporter user; <c>ReportReasons</c> from <c>HasData</c>).</description></item>
 ///   <item><description><b>Count-sensitive:</b> none.</description></item>
 /// </list></para>
 /// Tier: Integration (Testcontainers Postgres; the migrations under test are the schema).
@@ -110,7 +110,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task ProfilePostDelete_LeavesNoBaseComment_OrPollRows()
     {
-        int postId = await SeedProfilePostAsync(_authorId);
+        int postId = await SeedProfileBlogPostAsync(_authorId);
         long[] commentIds = await SeedBlogPostCommentsAsync(postId);
         (int pollId, int[] optionIds) = await SeedPollWithVotesAsync(postId, _authorId);
 
@@ -124,7 +124,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task SitePostDelete_LeavesNoBaseComment_OrPollRows()
     {
-        int postId = await SeedSitePostAsync(_modId);
+        int postId = await SeedSiteBlogPostAsync(_modId);
         long[] commentIds = await SeedBlogPostCommentsAsync(postId);
         (int pollId, int[] optionIds) = await SeedPollWithVotesAsync(postId, _modId);
 
@@ -192,7 +192,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task ModerationHardDelete_OfABlogPost_LeavesNoBaseComment_OrPollRows()
     {
-        int postId = await SeedProfilePostAsync(_authorId);
+        int postId = await SeedProfileBlogPostAsync(_authorId);
         long[] commentIds = await SeedBlogPostCommentsAsync(postId);
         (int pollId, int[] optionIds) = await SeedPollWithVotesAsync(postId, _authorId);
         long reportId = await SeedReportAsync(ReportedEntityType.BlogPost, postId, _otherId, reportedUserId: _authorId);
@@ -228,7 +228,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task RawDelete_OfABlogPostWithAComment_IsRefusedByTheBlogPostCommentsFk()
     {
-        int postId = await SeedProfilePostAsync(_authorId);
+        int postId = await SeedProfileBlogPostAsync(_authorId);
         await SeedBlogPostCommentsAsync(postId);
 
         await AssertParentDeleteRefusedAsync(
@@ -239,7 +239,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     [Fact]
     public async Task RawDelete_OfABlogPostWithAPoll_IsRefusedByTheBlogPostPollsFk()
     {
-        int postId = await SeedProfilePostAsync(_authorId);
+        int postId = await SeedProfileBlogPostAsync(_authorId);
         await SeedPollWithVotesAsync(postId, _authorId);
 
         await AssertParentDeleteRefusedAsync(
@@ -442,34 +442,6 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
         db.PollVotes.Add(new PollVote { PollId = poll.PollId, PollOptionId = optionIds[1], UserId = _thirdId });
         await db.SaveChangesAsync();
         return (poll.PollId, optionIds);
-    }
-
-    private async Task<int> SeedProfilePostAsync(int authorId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        ProfileBlogPost post = new()
-        {
-            AuthorId = authorId, Title = "Profile post", Content = "<p>body</p>", Rating = Rating.E,
-            IsPublished = true, DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
-        };
-        db.ProfileBlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
-    }
-
-    private async Task<int> SeedSitePostAsync(int authorId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        SiteBlogPost post = new()
-        {
-            AuthorId = authorId, Title = "Site news", Content = "<p>news</p>", Rating = Rating.E,
-            IsPublished = true, DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
-        };
-        db.SiteBlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
     }
 
     private async Task<int> CreateGroupAsync(int creatorId)

@@ -288,6 +288,36 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         return chapter.ChapterId;
     }
 
+    /// <summary>Inserts a published, E-rated profile blog post and returns its <c>BlogPostId</c>.</summary>
+    protected async Task<int> SeedProfileBlogPostAsync(int authorId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        ProfileBlogPost post = new()
+        {
+            AuthorId = authorId, Title = "Profile post", Content = "<p>body</p>", Rating = Rating.E,
+            IsPublished = true, DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
+        };
+        db.ProfileBlogPosts.Add(post);
+        await db.SaveChangesAsync();
+        return post.BlogPostId;
+    }
+
+    /// <summary>Inserts a published, E-rated site announcement and returns its <c>BlogPostId</c>.</summary>
+    protected async Task<int> SeedSiteBlogPostAsync(int authorId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        SiteBlogPost post = new()
+        {
+            AuthorId = authorId, Title = "Site news", Content = "<p>news</p>", Rating = Rating.E,
+            IsPublished = true, DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
+        };
+        db.SiteBlogPosts.Add(post);
+        await db.SaveChangesAsync();
+        return post.BlogPostId;
+    }
+
     /// <summary>
     /// Swaps the <see cref="FakeActiveUserContext"/> singleton that the current factory's
     /// <see cref="IActiveUserContext"/> resolves to. Call before the service call under test.

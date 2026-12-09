@@ -223,7 +223,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         int ownerId = await SeedUserAsync("owner");
         int voterB  = await SeedUserAsync("voterB");
         int voterC  = await SeedUserAsync("voterC");
-        int postId  = await SeedProfilePostAsync(ownerId);
+        int postId  = await SeedProfileBlogPostAsync(ownerId);
         (int pollId, int[] optionIds) = await SeedPollAsync<BlogPostPoll>(ownerId, postId, voterB, voterC);
 
         await DeleteUserViaServiceAsync(ownerId);
@@ -242,7 +242,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         int pollOwnerId = await SeedUserAsync("pollOwner");
         int postAuthor  = await SeedUserAsync("postAuthor");
         int voterC      = await SeedUserAsync("voterC");
-        int postId      = await SeedProfilePostAsync(postAuthor);
+        int postId      = await SeedProfileBlogPostAsync(postAuthor);
         (int pollId, int[] optionIds) = await SeedPollAsync<BlogPostPoll>(pollOwnerId, postId, postAuthor, voterC);
 
         await DeleteUserViaServiceAsync(pollOwnerId);
@@ -278,7 +278,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         int v1 = await SeedUserAsync("v1");
         int v2 = await SeedUserAsync("v2");
         int v3 = await SeedUserAsync("v3");
-        int postId = await SeedProfilePostAsync(authorId);
+        int postId = await SeedProfileBlogPostAsync(authorId);
         (int pollId, int[] optionIds) = await SeedPublicPollAsync(authorId, postId);
         await SeedVoteAsync(optionIds[0], v1);
         await SeedVoteAsync(optionIds[0], v2);
@@ -321,7 +321,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         // anonymized row fail, and dropping uniqueness would let the duplicate live vote in.
         int authorId = await SeedUserAsync("author");
         int voter = await SeedUserAsync("voter");
-        (int pollId, int[] optionIds) = await SeedPublicPollAsync(authorId, await SeedProfilePostAsync(authorId));
+        (int pollId, int[] optionIds) = await SeedPublicPollAsync(authorId, await SeedProfileBlogPostAsync(authorId));
         int optionId = optionIds[0];
 
         // The poll is single-choice, so since WU-PollVoteIntegrity the single-choice guard's index must keep
@@ -583,20 +583,6 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         await db.SaveChangesAsync();
 
         return comment.CommentId;
-    }
-
-    private async Task<int> SeedProfilePostAsync(int authorId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        ProfileBlogPost post = new()
-        {
-            AuthorId = authorId, Title = "Post", Content = "<p>body</p>", Rating = Rating.E,
-            IsPublished = true, DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow
-        };
-        db.ProfileBlogPosts.Add(post);
-        await db.SaveChangesAsync();
-        return post.BlogPostId;
     }
 
     /// <summary>A two-option poll owned by <paramref name="ownerId"/>, one vote per voter (FK parents:
