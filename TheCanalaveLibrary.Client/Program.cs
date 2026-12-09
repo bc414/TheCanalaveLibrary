@@ -67,7 +67,6 @@ builder.Services.AddScoped<IChapterReadService, ClientChapterReadService>();
 builder.Services.AddScoped<IChapterWriteService, ClientChapterWriteService>();
 builder.Services.AddScoped<IChapterReadMarkWriteService, ClientChapterReadMarkWriteService>();
 builder.Services.AddScoped<IReadingProgressWriteService, ClientReadingProgressWriteService>();
-builder.Services.AddScoped<ICommentReadService, ClientCommentReadService>();
 builder.Services.AddScoped<ICommentWriteService, ClientCommentWriteService>();
 builder.Services.AddScoped<IUserStoryInteractionReadService, ClientUserStoryInteractionReadService>();
 builder.Services.AddScoped<IUserStoryInteractionWriteService, ClientUserStoryInteractionWriteService>();
@@ -88,7 +87,6 @@ builder.Services.AddScoped<IBlogPostReadService, ClientBlogPostReadService>();
 builder.Services.AddScoped<IBlogPostWriteService, ClientBlogPostWriteService>();
 builder.Services.AddScoped<IPollReadService, ClientPollReadService>();
 builder.Services.AddScoped<IPollWriteService, ClientPollWriteService>();
-builder.Services.AddScoped<INotificationReadService, ClientNotificationReadService>();
 builder.Services.AddScoped<INotificationWriteService, ClientNotificationWriteService>();
 builder.Services.AddScoped<IManualTreeSearchReadService, ClientManualTreeSearchReadService>();
 builder.Services.AddScoped<ITreeSearchReadService, ClientTreeSearchReadService>();
@@ -114,8 +112,9 @@ builder.Services.AddScoped<IAccountStatusReadService, ClientAccountStatusReadSer
 // Remaining unregistered interfaces are deliberate structural exclusions — never client-implemented
 // (server-only infra) or with no client consumer. See layer5-wasm.md "Avoid": IImageStorageService,
 // IHtmlSanitizationService, IWriteRateLimitService, IExportService (anchor-link download, no client
-// impl). IBadgeReadService and ISiteSettingsReadService have no client consumer: components read
-// through the write interfaces, which inherit them. ISpriteReadService is registered above: the
+// impl). IBadgeReadService, ISiteSettingsReadService, ICommentReadService and
+// INotificationReadService have no client consumer: components read through the write interfaces,
+// which inherit them. ISpriteReadService is registered above: the
 // shared Core OptimisticSpriteReadService over the server's sprite root from ClientRuntimeConfig.
 
 // Register HttpClient for dependency injection into services
