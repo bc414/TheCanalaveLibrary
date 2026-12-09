@@ -140,10 +140,11 @@ compiler error until some unrelated file's reference happens to break, if ever.
   `@using` directives, not a namespace).
 - **When moving or renaming a folder that contains `.razor` files**, see
   `.claude/rules/layers/components.md`.
-- **`_Imports.razor` cascades to subfolders only, never to siblings.** Each top-level folder branch
-  (e.g. `Identity/Pages`, `Identity/Pages/Manage`, `Identity/Shared`) needs its own `_Imports.razor`
-  for cross-project usings (`TheCanalaveLibrary.Core`, `TheCanalaveLibrary.SharedUI`), even though
-  every component in the project ultimately shares one flat namespace.
+- **`_Imports.razor` cascades to subfolders only, never to siblings.** A `@using` goes in the
+  `_Imports.razor` at the root of the folders that share it (`Identity/_Imports.razor` serves
+  `Identity/Pages`, `Identity/Pages/Manage` and `Identity/Shared`), and a subfolder's own
+  `_Imports.razor` holds only what that subfolder alone adds, such as its `[Authorize]` attribute
+  or layout; a component repeats no `@using` its folder's `_Imports.razor` already supplies.
 - **Co-located component assets** (`Component.razor.js`, `Component.razor.css`) are referenced via
   `@Assets["PhysicalFolderPath/Component.razor.js"]` — the *physical* folder path, not the
   namespace. Folder renames break these silently (404 at runtime, no compile error).
