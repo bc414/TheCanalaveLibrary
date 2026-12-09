@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0110
+next id: TA-0111
 
 ## Entries
 
@@ -682,4 +682,10 @@ next id: TA-0110
 - do: the interface's doc comment says that components read notifications through INotificationWriteService, which inherits it, and that the WASM host registers only the write interface, as a plain rewrite under the comments rule
 - why: the comment says the bell injects INotificationReadService directly, but NotificationBellInner injects INotificationWriteService, and since C1R2-33 the WASM host no longer registers the read interface, so a component written to the comment works on the circuit and throws on WASM; found by C1R2-33's lean reviewer and confirmed by its finisher on 2026-12-09, outside that item's file
 - code: TheCanalaveLibrary.Core/Notifications/INotificationReadService.cs
+- added: 2026-12-09
+
+### TA-0110 · bug · Re-requesting a rejected link's verification puts it back in the moderator queue
+- do: an author's verification request on a story link resets it to Unverified, clearing its earlier review, as the account tier's re-submit does, so the link appears in the moderator's pending link queue again
+- why: RequestLinkVerificationAsync sets only the request date and clears the rejection reason, so a Rejected link stays Rejected, never reaches the queue (which lists only Unverified links) and loses the moderator's reason; found by C1R2-41's correctness reviewer on the running app and confirmed in the code by its finisher on 2026-12-09, outside that item's file
+- code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs
 - added: 2026-12-09
