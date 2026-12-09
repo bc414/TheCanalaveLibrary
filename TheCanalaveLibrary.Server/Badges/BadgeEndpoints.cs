@@ -55,11 +55,7 @@ public static class BadgeEndpoints
         // "/order" route hits the same trap). No wrapper DTO minted (layer5-wasm.md "Avoid").
         group.MapPut("/display-order",
                 (IBadgeWriteService badges, [FromBody] List<string> orderedVisibleKeys) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await badges.SetDisplayOrderAsync(orderedVisibleKeys);
-                        return Results.NoContent();
-                    }));
+                    EndpointHelpers.NoContentAsync(() => badges.SetDisplayOrderAsync(orderedVisibleKeys)));
 
         return app;
     }

@@ -74,11 +74,7 @@ public static class FanonEndpoints
             .RequireRateLimiting("TagWrites");
 
         group.MapPut("/adopt/{tagId:int}/dismissed", (IFanonWriteService fanon, int tagId, bool dismissed) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await fanon.SetDismissedAsync(tagId, dismissed);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => fanon.SetDismissedAsync(tagId, dismissed)))
             .RequireAuthorization()
             .RequireRateLimiting("TagWrites");
 

@@ -49,46 +49,26 @@ public static class FollowingEndpoints
         //    see class summary "Status-code seam resolved") ──
 
         group.MapPost("/{targetUserId:int}", (IFollowingWriteService following, int targetUserId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await following.FollowAsync(targetUserId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => following.FollowAsync(targetUserId)))
             .RequireAuthorization();
 
         group.MapDelete("/{targetUserId:int}", (IFollowingWriteService following, int targetUserId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await following.UnfollowAsync(targetUserId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => following.UnfollowAsync(targetUserId)))
             .RequireAuthorization();
 
         group.MapPut("/{targetUserId:int}/alerts",
                 (IFollowingWriteService following, int targetUserId, bool receiveAlerts) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await following.SetReceiveAlertsAsync(targetUserId, receiveAlerts);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => following.SetReceiveAlertsAsync(targetUserId, receiveAlerts)))
             .RequireAuthorization();
 
         group.MapPost("/vouches/{targetUserId:int}",
                 (IFollowingWriteService following, int targetUserId, [FromBody] string? vouchText) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await following.VouchAsync(targetUserId, vouchText);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => following.VouchAsync(targetUserId, vouchText)))
             .RequireAuthorization();
 
         group.MapDelete("/vouches/{targetUserId:int}",
                 (IFollowingWriteService following, int targetUserId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await following.RemoveVouchAsync(targetUserId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => following.RemoveVouchAsync(targetUserId)))
             .RequireAuthorization();
 
         return app;

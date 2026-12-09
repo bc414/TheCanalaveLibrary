@@ -60,45 +60,25 @@ public static class CustomListEndpoints
             .RequireAuthorization();
 
         group.MapPut("/{listId:int}/name", (ICustomListWriteService lists, int listId, string newName) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await lists.RenameListAsync(listId, newName);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => lists.RenameListAsync(listId, newName)))
             .RequireAuthorization();
 
         group.MapPut("/{listId:int}/visibility", (ICustomListWriteService lists, int listId, bool isPublic) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await lists.SetListVisibilityAsync(listId, isPublic);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => lists.SetListVisibilityAsync(listId, isPublic)))
             .RequireAuthorization();
 
         group.MapDelete("/{listId:int}", (ICustomListWriteService lists, int listId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await lists.DeleteListAsync(listId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => lists.DeleteListAsync(listId)))
             .RequireAuthorization();
 
         group.MapPost("/{listId:int}/stories/{storyId:int}",
                 (ICustomListWriteService lists, int listId, int storyId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await lists.AddStoryAsync(listId, storyId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => lists.AddStoryAsync(listId, storyId)))
             .RequireAuthorization();
 
         group.MapDelete("/{listId:int}/stories/{storyId:int}",
                 (ICustomListWriteService lists, int listId, int storyId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await lists.RemoveStoryAsync(listId, storyId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => lists.RemoveStoryAsync(listId, storyId)))
             .RequireAuthorization();
 
         group.MapPost("/{sourceListId:int}/clone", (ICustomListWriteService lists, int sourceListId) =>

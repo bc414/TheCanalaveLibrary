@@ -187,7 +187,8 @@ Bodied results are skipped by that middleware; success statuses (`Results.Ok`,
 `Results.NoContent`, and the 202s in `UserActivityEndpoints`/`ViewCountEndpoints`) are unaffected.
 
 **Server side:** every handler — write **or read** — whose service can throw a typed exception
-wraps in the **shared** `EndpointHelpers.ExecuteAsync(Func<Task<IResult>>)`
+wraps in the **shared** `EndpointHelpers.ExecuteAsync(Func<Task<IResult>>)`, or, for a write whose
+service returns nothing, `EndpointHelpers.NoContentAsync(Func<Task>)`, its 204 inside the same translation
 (`Server/Http/EndpointHelpers.cs`; unwrapped reads that throw turn a legitimate 400/403/404 into an
 unhandled 500) — one copy of the table above, not a per-class try/catch. Adding a new feature's
 validation (or giving an authenticated business-rule rejection its own

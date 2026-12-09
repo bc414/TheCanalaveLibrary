@@ -72,7 +72,8 @@ status-code re-assert (the pattern `StatusCodePage.razor` uses for the *status-c
 path, a different middleware) is needed here.
 
 **Server side.** Every write **and** read handler that calls a service capable of throwing a typed
-exception wraps in `EndpointHelpers.ExecuteAsync` — the single copy of the status mapping. Reads
+exception wraps in `EndpointHelpers.ExecuteAsync` (a write whose service returns nothing in
+`EndpointHelpers.NoContentAsync`, which delegates to it) — the single copy of the status mapping. Reads
 throw the same typed exceptions writes do: an unwrapped read endpoint turns a legitimate
 400/403/404 into a 500. Every API error status is a **bodied** `Results.Problem`, never a bare
 `Results.NotFound()`/`Results.StatusCode(...)` — see `layer5-wasm.md` §"The Error-Translation

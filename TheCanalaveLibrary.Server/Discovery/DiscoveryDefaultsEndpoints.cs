@@ -40,11 +40,7 @@ public static class DiscoveryDefaultsEndpoints
                 string searchModeKey,
                 string filterKey,
                 bool isEnabled) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-            {
-                await filterSettings.SetOverrideAsync(searchModeKey, filterKey, isEnabled);
-                return Results.NoContent();
-            }));
+            EndpointHelpers.NoContentAsync(() => filterSettings.SetOverrideAsync(searchModeKey, filterKey, isEnabled)));
 
         return app;
     }

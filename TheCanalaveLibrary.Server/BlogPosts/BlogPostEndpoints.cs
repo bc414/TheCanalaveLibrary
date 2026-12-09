@@ -103,11 +103,7 @@ public static class BlogPostEndpoints
             .RequireAuthorization();
 
         group.MapDelete("/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await blogPosts.DeleteBlogPostAsync(blogPostId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => blogPosts.DeleteBlogPostAsync(blogPostId)))
             .RequireAuthorization();
 
         group.MapPost("/{blogPostId:int}/like", (IBlogPostWriteService blogPosts, int blogPostId) =>
@@ -134,11 +130,7 @@ public static class BlogPostEndpoints
             .RequireAuthorization();
 
         group.MapDelete("/group/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await blogPosts.DeleteGroupBlogPostAsync(blogPostId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => blogPosts.DeleteGroupBlogPostAsync(blogPostId)))
             .RequireAuthorization();
 
         // Site announcements (WU-SiteNews) — RequireAuthorization() only; the real
@@ -161,11 +153,7 @@ public static class BlogPostEndpoints
             .RequireAuthorization();
 
         group.MapDelete("/site/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await blogPosts.DeleteSiteBlogPostAsync(blogPostId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => blogPosts.DeleteSiteBlogPostAsync(blogPostId)))
             .RequireAuthorization();
 
         return app;

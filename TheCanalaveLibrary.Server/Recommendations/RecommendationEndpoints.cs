@@ -99,11 +99,7 @@ public static class RecommendationEndpoints
 
         group.MapDelete("/{recommendationId:int}",
                 (IRecommendationWriteService recs, int recommendationId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await recs.DeleteAsync(recommendationId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => recs.DeleteAsync(recommendationId)))
             .RequireAuthorization();
 
         group.MapPost("/{recommendationId:int}/like",
@@ -116,31 +112,19 @@ public static class RecommendationEndpoints
                 IRecommendationWriteService recs,
                 int recommendationId,
                 bool isHiddenGem) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await recs.SetHiddenGemAsync(recommendationId, isHiddenGem);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => recs.SetHiddenGemAsync(recommendationId, isHiddenGem)))
             .RequireAuthorization();
 
         group.MapPut("/{recommendationId:int}/spotlight", (
                 IRecommendationWriteService recs,
                 int recommendationId,
                 bool isHighlighted) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await recs.SetHighlightedByAuthorAsync(recommendationId, isHighlighted);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => recs.SetHighlightedByAuthorAsync(recommendationId, isHighlighted)))
             .RequireAuthorization();
 
         group.MapPost("/{recommendationId:int}/success",
                 (IRecommendationWriteService recs, int recommendationId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await recs.RecordSuccessAsync(recommendationId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => recs.RecordSuccessAsync(recommendationId)))
             .RequireAuthorization();
 
         // ── Author lifecycle actions (WU-RecLifecycle — story-ownership enforced in the service) ──
@@ -149,29 +133,17 @@ public static class RecommendationEndpoints
                 IRecommendationWriteService recs,
                 int recommendationId,
                 [FromBody] string note) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await recs.RequestRevisionAsync(recommendationId, note);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => recs.RequestRevisionAsync(recommendationId, note)))
             .RequireAuthorization();
 
         group.MapPost("/{recommendationId:int}/remove",
                 (IRecommendationWriteService recs, int recommendationId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await recs.RemoveAsync(recommendationId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => recs.RemoveAsync(recommendationId)))
             .RequireAuthorization();
 
         group.MapPost("/{recommendationId:int}/unblock",
                 (IRecommendationWriteService recs, int recommendationId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await recs.UnblockAsync(recommendationId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => recs.UnblockAsync(recommendationId)))
             .RequireAuthorization();
 
         // The helpful prompt's X (owner ruling): deletes the caller's own attribution for this rec.
@@ -179,11 +151,7 @@ public static class RecommendationEndpoints
         // Read It Later card button and the Ch.1 90% MarkStarted call; see UserStoryInteractionEndpoints.)
         group.MapPost("/{recommendationId:int}/helpful-prompt/dismiss",
                 (IRecommendationWriteService recs, int recommendationId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await recs.DismissHelpfulPromptAsync(recommendationId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => recs.DismissHelpfulPromptAsync(recommendationId)))
             .RequireAuthorization();
 
         return app;

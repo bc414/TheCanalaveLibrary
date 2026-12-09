@@ -65,62 +65,38 @@ public static class ExternalVerificationEndpoints
         // AddExternalAccountRequest is a request object → POST-with-body per layer5-wasm.md's
         // non-scalar-parameter rule.
         group.MapPost("/accounts", (IExternalVerificationWriteService svc, AddExternalAccountRequest request) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await svc.SubmitAccountForVerificationAsync(request);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => svc.SubmitAccountForVerificationAsync(request)))
             .RequireAuthorization();
 
         // ── Writes — author, per-link tier ────────────────────────────────────────
 
         group.MapPost("/links/{storyExternalLinkId:int}/request",
                 (IExternalVerificationWriteService svc, int storyExternalLinkId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.RequestLinkVerificationAsync(storyExternalLinkId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.RequestLinkVerificationAsync(storyExternalLinkId)))
             .RequireAuthorization();
 
         // ── Writes — moderator, account tier ──────────────────────────────────────
 
         group.MapPost("/accounts/{userExternalIdentityId:int}/approve",
                 (IExternalVerificationWriteService svc, int userExternalIdentityId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.ApproveAccountVerificationAsync(userExternalIdentityId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.ApproveAccountVerificationAsync(userExternalIdentityId)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         group.MapPost("/accounts/{userExternalIdentityId:int}/reject",
                 (IExternalVerificationWriteService svc, int userExternalIdentityId, string reason) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.RejectAccountVerificationAsync(userExternalIdentityId, reason);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.RejectAccountVerificationAsync(userExternalIdentityId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // ── Writes — moderator, per-link tier ─────────────────────────────────────
 
         group.MapPost("/links/{storyExternalLinkId:int}/approve",
                 (IExternalVerificationWriteService svc, int storyExternalLinkId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.ApproveLinkVerificationAsync(storyExternalLinkId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.ApproveLinkVerificationAsync(storyExternalLinkId)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         group.MapPost("/links/{storyExternalLinkId:int}/reject",
                 (IExternalVerificationWriteService svc, int storyExternalLinkId, string reason) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.RejectLinkVerificationAsync(storyExternalLinkId, reason);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.RejectLinkVerificationAsync(storyExternalLinkId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         return app;

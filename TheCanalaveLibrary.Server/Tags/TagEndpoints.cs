@@ -56,11 +56,7 @@ public static class TagEndpoints
             .RequireRateLimiting("TagWrites");
 
         group.MapDelete("/{tagId:int}", (ITagWriteService tags, int tagId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await tags.DeleteTagAsync(tagId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => tags.DeleteTagAsync(tagId)))
             .RequireAuthorization()
             .RequireRateLimiting("TagWrites");
 

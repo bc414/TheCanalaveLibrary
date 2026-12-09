@@ -76,19 +76,11 @@ public static class MessagingEndpoints
 
         group.MapPut("/conversations/{conversationId:int}/read",
                 (IMessagingWriteService messaging, int conversationId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await messaging.MarkConversationReadAsync(conversationId);
-                        return Results.NoContent();
-                    }));
+                    EndpointHelpers.NoContentAsync(() => messaging.MarkConversationReadAsync(conversationId)));
 
         group.MapPut("/conversations/{conversationId:int}/archived",
                 (IMessagingWriteService messaging, int conversationId, bool archived) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await messaging.SetArchivedAsync(conversationId, archived);
-                        return Results.NoContent();
-                    }));
+                    EndpointHelpers.NoContentAsync(() => messaging.SetArchivedAsync(conversationId, archived)));
 
         // ── New-message email preference (owner ruling, WU-PrivateMessageEmail) ──
         // Messaging-owned; the notification settings page reads and writes it through these. Both
@@ -100,11 +92,7 @@ public static class MessagingEndpoints
                     Results.Ok(await messaging.GetMyNewMessageEmailEnabledAsync())));
 
         group.MapPut("/email-preference", (IMessagingWriteService messaging, bool enabled) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await messaging.SetMyNewMessageEmailEnabledAsync(enabled);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => messaging.SetMyNewMessageEmailEnabledAsync(enabled)));
 
         return app;
     }

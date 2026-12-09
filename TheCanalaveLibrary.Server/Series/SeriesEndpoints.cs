@@ -67,29 +67,17 @@ public static class SeriesEndpoints
             .RequireAuthorization();
 
         group.MapDelete("/{seriesId:int}", (ISeriesWriteService series, int seriesId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await series.DeleteSeriesAsync(seriesId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => series.DeleteSeriesAsync(seriesId)))
             .RequireAuthorization();
 
         group.MapPost("/{seriesId:int}/stories/{storyId:int}",
                 (ISeriesWriteService series, int seriesId, int storyId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await series.AddStoryAsync(seriesId, storyId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => series.AddStoryAsync(seriesId, storyId)))
             .RequireAuthorization();
 
         group.MapDelete("/{seriesId:int}/stories/{storyId:int}",
                 (ISeriesWriteService series, int seriesId, int storyId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await series.RemoveStoryAsync(seriesId, storyId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => series.RemoveStoryAsync(seriesId, storyId)))
             .RequireAuthorization();
 
         // Body-bound (not query-bound) — a reorder list can exceed a handful of ids and this is a
@@ -99,11 +87,7 @@ public static class SeriesEndpoints
         // bare List<int>/int[] parameter defaults to query-string binding in minimal APIs).
         group.MapPut("/{seriesId:int}/order",
                 (ISeriesWriteService series, int seriesId, [FromBody] List<int> orderedStoryIds) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await series.ReorderAsync(seriesId, orderedStoryIds);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => series.ReorderAsync(seriesId, orderedStoryIds)))
             .RequireAuthorization();
 
         return app;

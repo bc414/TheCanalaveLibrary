@@ -100,38 +100,22 @@ public static class ChapterEndpoints
 
         group.MapPut("/{chapterId:int}/primary/{chapterContentId:long}",
                 (IChapterWriteService chapters, int chapterId, long chapterContentId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await chapters.SetPrimaryVersionAsync(chapterId, chapterContentId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => chapters.SetPrimaryVersionAsync(chapterId, chapterContentId)))
             .RequireAuthorization();
 
         group.MapPut("/{chapterId:int}/published",
                 (IChapterWriteService chapters, int chapterId, bool isPublished) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await chapters.SetPublishedAsync(chapterId, isPublished);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => chapters.SetPublishedAsync(chapterId, isPublished)))
             .RequireAuthorization();
 
         group.MapPut("/{storyId:int}/move",
                 (IChapterWriteService chapters, int storyId, int fromNumber, int toNumber) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await chapters.MoveChapterAsync(storyId, fromNumber, toNumber);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => chapters.MoveChapterAsync(storyId, fromNumber, toNumber)))
             .RequireAuthorization();
 
         group.MapDelete("/{chapterId:int}",
                 (IChapterWriteService chapters, int chapterId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await chapters.DeleteChapterAsync(chapterId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => chapters.DeleteChapterAsync(chapterId)))
             .RequireAuthorization();
 
         return app;

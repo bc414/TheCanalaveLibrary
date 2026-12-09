@@ -30,11 +30,7 @@ public static class SpotlightSlotAllocatorEndpoints
                 Results.Ok(await allocator.GrantSlotAsync(toUserId, source, maxStoryRating))));
 
         group.MapDelete("/{slotId:int}", (ISpotlightSlotAllocator allocator, int slotId) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-            {
-                await allocator.RevokeSlotAsync(slotId);
-                return Results.NoContent();
-            }));
+            EndpointHelpers.NoContentAsync(() => allocator.RevokeSlotAsync(slotId)));
 
         group.MapGet("/remaining-capacity", (ISpotlightSlotAllocator allocator) =>
             EndpointHelpers.ExecuteAsync(async () =>

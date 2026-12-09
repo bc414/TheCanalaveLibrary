@@ -58,35 +58,19 @@ public static class PollEndpoints
             .RequireAuthorization();
 
         group.MapPut("/{pollId:int}", (IPollWriteService polls, int pollId, PollEditDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await polls.UpdatePollAsync(pollId, dto);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => polls.UpdatePollAsync(pollId, dto)))
             .RequireAuthorization();
 
         group.MapPost("/{pollId:int}/close", (IPollWriteService polls, int pollId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await polls.ClosePollAsync(pollId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => polls.ClosePollAsync(pollId)))
             .RequireAuthorization();
 
         group.MapPost("/{pollId:int}/archive", (IPollWriteService polls, int pollId, bool archived) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await polls.SetSitePollArchivedAsync(pollId, archived);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => polls.SetSitePollArchivedAsync(pollId, archived)))
             .RequireAuthorization();
 
         group.MapDelete("/{pollId:int}", (IPollWriteService polls, int pollId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await polls.DeletePollAsync(pollId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => polls.DeletePollAsync(pollId)))
             .RequireAuthorization();
 
         // optionIds is a repeated-key query array (?optionIds=1&optionIds=2). [FromQuery] is

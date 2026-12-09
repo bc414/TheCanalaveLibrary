@@ -75,53 +75,29 @@ public static class GroupEndpoints
             .RequireAuthorization();
 
         group.MapPost("/{groupId:int}/join", (IGroupWriteService groups, int groupId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await groups.JoinAsync(groupId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => groups.JoinAsync(groupId)))
             .RequireAuthorization();
 
         group.MapPost("/{groupId:int}/leave", (IGroupWriteService groups, int groupId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await groups.LeaveAsync(groupId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => groups.LeaveAsync(groupId)))
             .RequireAuthorization();
 
         group.MapPost("/stories", (IGroupWriteService groups, AddGroupStoryDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await groups.AddStoryAsync(dto);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => groups.AddStoryAsync(dto)))
             .RequireAuthorization();
 
         group.MapDelete("/stories/{groupStoryId:int}", (IGroupWriteService groups, int groupStoryId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await groups.RemoveStoryAsync(groupStoryId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => groups.RemoveStoryAsync(groupStoryId)))
             .RequireAuthorization();
 
         group.MapPut("/stories/{groupStoryId:int}/folder/{groupFolderId:int}",
                 (IGroupWriteService groups, int groupStoryId, int groupFolderId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await groups.AssignStoryToFolderAsync(groupStoryId, groupFolderId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => groups.AssignStoryToFolderAsync(groupStoryId, groupFolderId)))
             .RequireAuthorization();
 
         group.MapDelete("/stories/{groupStoryId:int}/folder/{groupFolderId:int}",
                 (IGroupWriteService groups, int groupStoryId, int groupFolderId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await groups.UnassignStoryFromFolderAsync(groupStoryId, groupFolderId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => groups.UnassignStoryFromFolderAsync(groupStoryId, groupFolderId)))
             .RequireAuthorization();
 
         group.MapPost("/folders", (IGroupWriteService groups, CreateFolderDto dto) =>
@@ -133,28 +109,16 @@ public static class GroupEndpoints
         // string from the query string by default (same reasoning as FollowingEndpoints' vouchText).
         group.MapPut("/folders/{groupFolderId:int}/name",
                 (IGroupWriteService groups, int groupFolderId, [FromBody] string newName) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await groups.RenameFolderAsync(groupFolderId, newName);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => groups.RenameFolderAsync(groupFolderId, newName)))
             .RequireAuthorization();
 
         group.MapDelete("/folders/{groupFolderId:int}", (IGroupWriteService groups, int groupFolderId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await groups.DeleteFolderAsync(groupFolderId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => groups.DeleteFolderAsync(groupFolderId)))
             .RequireAuthorization();
 
         group.MapPut("/folders/{groupFolderId:int}/sort-order",
                 (IGroupWriteService groups, int groupFolderId, int newSortOrder) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await groups.ReorderFolderAsync(groupFolderId, newSortOrder);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => groups.ReorderFolderAsync(groupFolderId, newSortOrder)))
             .RequireAuthorization();
 
         return app;

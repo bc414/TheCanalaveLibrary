@@ -117,11 +117,7 @@ public static class ContentGateEndpoints
 
         api.MapDelete("/reveals/{entityType:int}/{entityId:int}", (
                 IContentRevealService reveals, int entityType, int entityId) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-            {
-                await reveals.RemoveAsync((RevealedEntityType)entityType, entityId);
-                return Results.NoContent();
-            }));
+            EndpointHelpers.NoContentAsync(() => reveals.RemoveAsync((RevealedEntityType)entityType, entityId)));
 
         return app;
     }

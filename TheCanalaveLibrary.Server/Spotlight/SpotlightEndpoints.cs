@@ -53,11 +53,7 @@ public static class SpotlightEndpoints
         // ── Writes ──
 
         group.MapPost("/redeem", (ISpotlightWriteService spotlights, RedeemSpotlightSlotDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await spotlights.RedeemSlotAsync(dto);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => spotlights.RedeemSlotAsync(dto)))
             .RequireAuthorization();
 
         return app;

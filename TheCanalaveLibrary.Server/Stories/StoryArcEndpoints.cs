@@ -54,11 +54,7 @@ public static class StoryArcEndpoints
             .RequireAuthorization();
 
         group.MapDelete("/{storyArcId:int}", (IStoryArcWriteService arcs, int storyArcId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await arcs.DeleteArcAsync(storyArcId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => arcs.DeleteArcAsync(storyArcId)))
             .RequireAuthorization();
 
         return app;

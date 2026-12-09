@@ -5,7 +5,8 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// Shared write-endpoint exception→status translation (layer5-wasm.md §"The Error-Translation
 /// Contract"), and the paged reads' envelope (<see cref="Paged{T}"/>). Every <c>{Feature}Endpoints.cs</c> write handler wraps its body in
-/// <see cref="ExecuteAsync"/> instead of hand-rolling its own try/catch — this is the single
+/// <see cref="ExecuteAsync"/> (a write whose service returns nothing calls <see cref="NoContentAsync"/>,
+/// which delegates to it) instead of hand-rolling its own try/catch — this is the single
 /// copy of the mapping, extended past TagEndpoints' original 3-case version to the full set of
 /// exception types thrown across the service layer.
 /// </summary>
@@ -26,6 +27,14 @@ public static class EndpointHelpers
     /// <summary>A paged read's <c>(Items, TotalCount)</c> tuple as a 200 <see cref="PagedResult{T}"/> body.</summary>
     public static IResult Paged<T>((T[] Items, int TotalCount) page) =>
         Results.Ok(new PagedResult<T>(page.Items, page.TotalCount));
+
+    /// <summary>A write whose service call returns nothing: 204 inside <see cref="ExecuteAsync"/>'s translation.</summary>
+    public static Task<IResult> NoContentAsync(Func<Task> action) =>
+        ExecuteAsync(async () =>
+        {
+            await action();
+            return Results.NoContent();
+        });
 
     public static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action)
     {

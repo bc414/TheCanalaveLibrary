@@ -186,22 +186,14 @@ public static class StoryEndpoints
         // (which checks form-binding endpoints only) asks for no token. Its CSRF posture is the rest of
         // the cookie-authenticated JSON API's.
         group.MapDelete("/{storyId:int}/cover", (IStoryWriteService stories, int storyId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await stories.RemoveCoverArtAsync(storyId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => stories.RemoveCoverArtAsync(storyId)))
             .RequireAuthorization();
 
         // The author story delete (owner ruling, WU-AuthorStoryDelete): a hard delete, primary author
         // only, under any moderation state. 204, or 401/403/404 through ExecuteAsync. Bodiless like the
         // cover DELETE above, so the same antiforgery note applies.
         group.MapDelete("/{storyId:int}", (IStoryWriteService stories, int storyId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await stories.DeleteStoryAsync(storyId);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => stories.DeleteStoryAsync(storyId)))
             .RequireAuthorization();
 
         return app;

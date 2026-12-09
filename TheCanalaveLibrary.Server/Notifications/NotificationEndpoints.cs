@@ -56,29 +56,17 @@ public static class NotificationEndpoints
 
         group.MapPost("/{notificationId:long}/mark-read",
             (INotificationWriteService notifications, long notificationId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await notifications.MarkAsReadAsync(notificationId);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => notifications.MarkAsReadAsync(notificationId)));
 
         group.MapPost("/mark-all-read", (INotificationWriteService notifications) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-            {
-                await notifications.MarkAllAsReadAsync();
-                return Results.NoContent();
-            }));
+            EndpointHelpers.NoContentAsync(() => notifications.MarkAllAsReadAsync()));
 
         group.MapPut("/settings/{notifType}", (
                 INotificationWriteService notifications,
                 NotificationTypeEnum notifType,
                 bool emailEnabled,
                 bool collapsed) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-            {
-                await notifications.SetSettingAsync(notifType, emailEnabled, collapsed);
-                return Results.NoContent();
-            }));
+            EndpointHelpers.NoContentAsync(() => notifications.SetSettingAsync(notifType, emailEnabled, collapsed)));
 
         return app;
     }

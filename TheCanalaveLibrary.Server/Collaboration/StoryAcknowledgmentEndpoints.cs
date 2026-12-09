@@ -44,38 +44,22 @@ public static class StoryAcknowledgmentEndpoints
         // ── Writes (authenticated — ownership/recipient identity enforced by the service) ──
 
         group.MapPost("/", (IStoryAcknowledgmentWriteService svc, CreateStoryAcknowledgmentDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await svc.RequestAcknowledgmentAsync(dto);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => svc.RequestAcknowledgmentAsync(dto)))
             .RequireAuthorization();
 
         group.MapPost("/{storyId:int}/{roleId}/accept",
                 (IStoryAcknowledgmentWriteService svc, int storyId, short roleId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.AcceptAsync(storyId, roleId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.AcceptAsync(storyId, roleId)))
             .RequireAuthorization();
 
         group.MapPost("/{storyId:int}/{roleId}/decline",
                 (IStoryAcknowledgmentWriteService svc, int storyId, short roleId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.DeclineAsync(storyId, roleId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.DeclineAsync(storyId, roleId)))
             .RequireAuthorization();
 
         group.MapDelete("/{storyId:int}/{acknowledgedUserId:int}/{roleId}",
                 (IStoryAcknowledgmentWriteService svc, int storyId, int acknowledgedUserId, short roleId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await svc.RevokeAsync(storyId, acknowledgedUserId, roleId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => svc.RevokeAsync(storyId, acknowledgedUserId, roleId)))
             .RequireAuthorization();
 
         return app;

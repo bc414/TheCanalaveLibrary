@@ -19,19 +19,11 @@ public static class ChapterReadMarkEndpoints
 
         group.MapPut("/{chapterId:int}",
                 (IChapterReadMarkWriteService marks, int chapterId, bool isRead) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await marks.SetChapterReadAsync(chapterId, isRead);
-                        return Results.NoContent();
-                    }));
+                    EndpointHelpers.NoContentAsync(() => marks.SetChapterReadAsync(chapterId, isRead)));
 
         group.MapPut("/story/{storyId:int}",
                 (IChapterReadMarkWriteService marks, int storyId, bool isRead) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await marks.SetAllChaptersReadAsync(storyId, isRead);
-                        return Results.NoContent();
-                    }));
+                    EndpointHelpers.NoContentAsync(() => marks.SetAllChaptersReadAsync(storyId, isRead)));
 
         return app;
     }

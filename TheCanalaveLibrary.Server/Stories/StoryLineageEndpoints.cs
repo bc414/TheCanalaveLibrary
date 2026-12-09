@@ -48,38 +48,22 @@ public static class StoryLineageEndpoints
         // ── Writes (authenticated — source/target ownership enforced by the service) ──
 
         group.MapPost("/", (IStoryLineageWriteService lineage, CreateStoryLineageDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await lineage.RequestLineageAsync(dto);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => lineage.RequestLineageAsync(dto)))
             .RequireAuthorization();
 
         group.MapPost("/{sourceStoryId:int}/{targetStoryId:int}/{typeId}/approve",
                 (IStoryLineageWriteService lineage, int sourceStoryId, int targetStoryId, short typeId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await lineage.ApproveLineageAsync(sourceStoryId, targetStoryId, typeId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => lineage.ApproveLineageAsync(sourceStoryId, targetStoryId, typeId)))
             .RequireAuthorization();
 
         group.MapPost("/{sourceStoryId:int}/{targetStoryId:int}/{typeId}/reject",
                 (IStoryLineageWriteService lineage, int sourceStoryId, int targetStoryId, short typeId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await lineage.RejectLineageAsync(sourceStoryId, targetStoryId, typeId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => lineage.RejectLineageAsync(sourceStoryId, targetStoryId, typeId)))
             .RequireAuthorization();
 
         group.MapDelete("/{sourceStoryId:int}/{targetStoryId:int}/{typeId}",
                 (IStoryLineageWriteService lineage, int sourceStoryId, int targetStoryId, short typeId) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await lineage.DeleteLineageAsync(sourceStoryId, targetStoryId, typeId);
-                        return Results.NoContent();
-                    }))
+                    EndpointHelpers.NoContentAsync(() => lineage.DeleteLineageAsync(sourceStoryId, targetStoryId, typeId)))
             .RequireAuthorization();
 
         return app;

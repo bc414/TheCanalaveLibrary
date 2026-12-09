@@ -50,11 +50,7 @@ public static class SiteSettingsEndpoints
         // plain scalar from the body implicitly; mirrors GroupEndpoints'/FollowingEndpoints' pattern).
         group.MapPost("/{settingKey}",
                 (ISiteSettingsWriteService settings, string settingKey, [FromBody] int value) =>
-                    EndpointHelpers.ExecuteAsync(async () =>
-                    {
-                        await settings.SetIntAsync(settingKey, value);
-                        return Results.NoContent();
-                    }));
+                    EndpointHelpers.NoContentAsync(() => settings.SetIntAsync(settingKey, value)));
 
         return app;
     }

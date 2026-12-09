@@ -63,19 +63,11 @@ public static class SavedTagSelectionEndpoints
             .RequireAuthorization();
 
         group.MapPut("/{id:int}", (ISavedTagSelectionWriteService selections, int id, SavedTagSelectionInput input) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await selections.UpdateAsync(id, input);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => selections.UpdateAsync(id, input)))
             .RequireAuthorization();
 
         group.MapDelete("/{id:int}", (ISavedTagSelectionWriteService selections, int id) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await selections.DeleteAsync(id);
-                    return Results.NoContent();
-                }))
+                EndpointHelpers.NoContentAsync(() => selections.DeleteAsync(id)))
             .RequireAuthorization();
 
         group.MapPost("/{sourceId:int}/copy", (ISavedTagSelectionWriteService selections, int sourceId) =>

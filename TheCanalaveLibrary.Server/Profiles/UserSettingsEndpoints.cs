@@ -49,42 +49,22 @@ public static class UserSettingsEndpoints
         // ── Writes — JSON sub-forms ──
 
         group.MapPut("/profile", (IUserSettingsService settings, UpdateProfileDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await settings.UpdateProfileAsync(dto);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => settings.UpdateProfileAsync(dto)));
 
         group.MapPut("/reader", (IUserSettingsService settings, ReaderSettingsDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await settings.UpdateReaderSettingsAsync(dto);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => settings.UpdateReaderSettingsAsync(dto)));
 
         group.MapPut("/privacy", (IUserSettingsService settings, PrivacySettingsDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await settings.UpdatePrivacySettingsAsync(dto);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => settings.UpdatePrivacySettingsAsync(dto)));
 
         group.MapPut("/author", (IUserSettingsService settings, AuthorSettingsDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await settings.UpdateAuthorSettingsAsync(dto);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => settings.UpdateAuthorSettingsAsync(dto)));
 
         // Two hot scalar columns, not a JSON group — GET-bindable scalars query-bind even on a
         // PUT (same pattern as FollowingEndpoints' SetReceiveAlertsAsync ?receiveAlerts=...).
         group.MapPut("/appearance", (
                 IUserSettingsService settings, int themeId, bool prefersAnimated) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await settings.UpdateAppearanceAsync(themeId, prefersAnimated);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => settings.UpdateAppearanceAsync(themeId, prefersAnimated)));
 
         // ── Write — multipart (layer5-wasm.md §"Streams and multipart") ──
         // DisableAntiforgery(): this is a stateless API call authenticated by the same-origin

@@ -70,41 +70,25 @@ public static class UserStoryInteractionEndpoints
                 IUserStoryInteractionWriteService interactions,
                 int storyId,
                 UserStoryInteractionStateUpdate update) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-            {
-                await interactions.SetUserStoryInteractionStateAsync(storyId, update);
-                return Results.NoContent();
-            }));
+            EndpointHelpers.NoContentAsync(() => interactions.SetUserStoryInteractionStateAsync(storyId, update)));
 
         // ?recommendationId= is the direct-link attribution the reader arrived with (owner ruling) —
         // optional, untrusted, silently ignored by the service when it can't be attributed.
         group.MapPost("/{storyId:int}/started",
             (IUserStoryInteractionWriteService interactions, int storyId, int? recommendationId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await interactions.MarkStartedAsync(storyId, recommendationId);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => interactions.MarkStartedAsync(storyId, recommendationId)));
 
         // The recommendation card's Read It Later button (the owner ruling's durable entry point): one targeted
         // single-bit write plus the attribution, never the six-bit panel set.
         group.MapPost("/read-it-later/from-recommendation/{recommendationId:int}",
             (IUserStoryInteractionWriteService interactions, int recommendationId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await interactions.SetReadItLaterFromRecommendationAsync(recommendationId);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => interactions.SetReadItLaterFromRecommendationAsync(recommendationId)));
 
         // Mirrors /started (2026-07-24) — MarkCompletedAsync is likewise a direct DbContext
         // write, not a buffered signal, so 204 No Content like an ordinary write.
         group.MapPost("/{storyId:int}/completed",
             (IUserStoryInteractionWriteService interactions, int storyId) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    await interactions.MarkCompletedAsync(storyId);
-                    return Results.NoContent();
-                }));
+                EndpointHelpers.NoContentAsync(() => interactions.MarkCompletedAsync(storyId)));
 
         return app;
     }
