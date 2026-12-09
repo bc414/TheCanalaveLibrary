@@ -21,17 +21,8 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
     public async Task<GatedMetadataDto?> GetStoryGateAsync(int storyId) =>
         await Http.GetNullableFromJsonAsync<GatedMetadataDto?>($"api/stories/{storyId}/gate");
 
-    public async Task<StoryEditDTO?> GetStoryForEditAsync(int storyId)
-    {
-        // 401 → SessionExpiredException, 403 → UnauthorizedAccessException (the server's author
-        // gate — StoryEditorPage's forbidden handling works identically under both render modes),
-        // delegated to the shared read translator (WU-ErrorHandling2, 2026-07-30 — previously
-        // collapsed both statuses into one UnauthorizedAccessException, predating the session/
-        // permission distinction).
-        using HttpResponseMessage response = await Http.GetAsync($"api/stories/{storyId}/edit");
-        await ClientHttpHelpers.ThrowIfReadFailedAsync(response);
-        return await ClientHttpHelpers.ReadNullableFromJsonAsync<StoryEditDTO?>(response.Content);
-    }
+    public async Task<StoryEditDTO?> GetStoryForEditAsync(int storyId) =>
+        await Http.GetTranslatedNullableFromJsonAsync<StoryEditDTO?>($"api/stories/{storyId}/edit");
 
     public async Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds)
     {

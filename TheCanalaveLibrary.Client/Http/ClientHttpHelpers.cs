@@ -167,6 +167,16 @@ internal static class ClientHttpHelpers
         return await ReadNullableFromJsonAsync<T>(response.Content);
     }
 
+    /// <summary><see cref="GetNullableFromJsonAsync{T}"/> for the gated edit reads, failing
+    /// through <see cref="ThrowIfReadFailedAsync"/>: 401 → <see cref="SessionExpiredException"/>,
+    /// 403 → <see cref="UnauthorizedAccessException"/> (the server's author or moderator gate).</summary>
+    public static async Task<T?> GetTranslatedNullableFromJsonAsync<T>(this HttpClient http, string url)
+    {
+        using HttpResponseMessage response = await http.GetAsync(url);
+        await ThrowIfReadFailedAsync(response);
+        return await ReadNullableFromJsonAsync<T>(response.Content);
+    }
+
     /// <summary>GET of a paged endpoint: unwraps the <see cref="PagedResult{T}"/> envelope into the
     /// tuple the read-service interfaces return.</summary>
     public static async Task<(T[] Items, int TotalCount)> GetPagedFromJsonAsync<T>(this HttpClient http, string url)

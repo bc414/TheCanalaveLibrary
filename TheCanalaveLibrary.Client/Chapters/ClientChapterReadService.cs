@@ -47,14 +47,8 @@ public class ClientChapterReadService(HttpClient http) : IChapterReadService
     public async Task<DateTime?> GetViewerLastInteractionUtcAsync(int storyId) =>
         await Http.GetNullableFromJsonAsync<DateTime?>($"api/chapters/{storyId}/last-interaction");
 
-    public async Task<ChapterReadingDto?> GetChapterForEditAsync(long chapterContentId)
-    {
-        // 401 → SessionExpiredException, 403 → UnauthorizedAccessException (the server's author
-        // gate), delegated to the shared read translator (WU-ErrorHandling2, 2026-07-30).
-        using HttpResponseMessage response = await Http.GetAsync($"api/chapters/edit/{chapterContentId}");
-        await ClientHttpHelpers.ThrowIfReadFailedAsync(response);
-        return await ClientHttpHelpers.ReadNullableFromJsonAsync<ChapterReadingDto?>(response.Content);
-    }
+    public async Task<ChapterReadingDto?> GetChapterForEditAsync(long chapterContentId) =>
+        await Http.GetTranslatedNullableFromJsonAsync<ChapterReadingDto?>($"api/chapters/edit/{chapterContentId}");
 
     /// <summary>
     /// Server-internal — ChapterEndpoints maps no route for it (only <c>ServerExportService</c>

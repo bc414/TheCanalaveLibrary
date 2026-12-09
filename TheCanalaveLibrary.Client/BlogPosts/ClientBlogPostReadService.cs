@@ -25,14 +25,8 @@ public class ClientBlogPostReadService(HttpClient http) : IBlogPostReadService
         await Http.GetPagedFromJsonAsync<BlogPostListingDto>(
             $"api/blog-posts/by-author/{authorId}?page={page}&pageSize={pageSize}&includeUnpublished={includeUnpublished}");
 
-    public async Task<BlogPostEditDto?> GetForEditAsync(int blogPostId)
-    {
-        // 401 → SessionExpiredException, 403 → UnauthorizedAccessException (the server's author
-        // gate), delegated to the shared read translator (WU-ErrorHandling2, 2026-07-30).
-        using HttpResponseMessage response = await Http.GetAsync($"api/blog-posts/{blogPostId}/edit");
-        await ClientHttpHelpers.ThrowIfReadFailedAsync(response);
-        return await ClientHttpHelpers.ReadNullableFromJsonAsync<BlogPostEditDto?>(response.Content);
-    }
+    public async Task<BlogPostEditDto?> GetForEditAsync(int blogPostId) =>
+        await Http.GetTranslatedNullableFromJsonAsync<BlogPostEditDto?>($"api/blog-posts/{blogPostId}/edit");
 
     public async Task<(BlogPostListingDto[] Items, int TotalCount)> GetByGroupAsync(
         int groupId, int page, int pageSize) =>
@@ -44,11 +38,6 @@ public class ClientBlogPostReadService(HttpClient http) : IBlogPostReadService
         await Http.GetPagedFromJsonAsync<BlogPostListingDto>(
             $"api/blog-posts/site?page={page}&pageSize={pageSize}&includeUnpublished={includeUnpublished}");
 
-    public async Task<SiteAnnouncementEditDto?> GetSiteAnnouncementForEditAsync(int blogPostId)
-    {
-        // Same error-translation contract as GetForEditAsync.
-        using HttpResponseMessage response = await Http.GetAsync($"api/blog-posts/site/{blogPostId}/edit");
-        await ClientHttpHelpers.ThrowIfReadFailedAsync(response);
-        return await ClientHttpHelpers.ReadNullableFromJsonAsync<SiteAnnouncementEditDto?>(response.Content);
-    }
+    public async Task<SiteAnnouncementEditDto?> GetSiteAnnouncementForEditAsync(int blogPostId) =>
+        await Http.GetTranslatedNullableFromJsonAsync<SiteAnnouncementEditDto?>($"api/blog-posts/site/{blogPostId}/edit");
 }

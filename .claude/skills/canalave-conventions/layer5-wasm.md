@@ -56,7 +56,9 @@ Minimal-API endpoints in a feature-cluster extension class —
 - **Read endpoints:** public where the page is public; return the same DTOs the service returns.
 - **Nullable-returning methods (`Task<T?>`) produce an EMPTY 200 body when null — the client
   must tolerate it.** Every client deserialization of a nullable return goes through
-  `ClientHttpHelpers.GetNullableFromJsonAsync<T>` (reads) or
+  `ClientHttpHelpers.GetNullableFromJsonAsync<T>` (reads),
+  `ClientHttpHelpers.GetTranslatedNullableFromJsonAsync<T>` (gated edit reads, failing
+  through `ThrowIfReadFailedAsync`) or
   `ClientHttpHelpers.ReadNullableFromJsonAsync<T>` (write responses), which map empty → null; their
   doc comments hold why. Server side keeps `Results.Ok`/`Results.Json` (they behave identically);
   non-nullable returns keep plain `GetFromJsonAsync`.
