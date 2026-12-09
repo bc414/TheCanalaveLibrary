@@ -252,6 +252,8 @@ helpers on `IntegrationTestBase`:
   Do not add a private copy; wrap it when a test needs the counter.
 - `SetActiveUser(FakeActiveUserContext value)` — swaps the `IActiveUserContext` singleton
   for this test's factory.
+- `ReadNullableAsync<T>(response)` — reads an endpoint's nullable JSON body, an empty 200 or `null`
+  being `default`; do not add a private copy.
 
 Because tests reset cleanly, **absolute assertions are allowed and expected**: exact counts,
 ordering from empty, "must be the only row", reject-at-limit. Write the natural test — call

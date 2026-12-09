@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
@@ -56,16 +55,6 @@ public class BlogPostEndpointsTests(PostgresFixture postgres) : IntegrationTestB
         db.ProfileBlogPosts.Add(post);
         await db.SaveChangesAsync();
         return post.BlogPostId;
-    }
-
-    // Mirrors UserProfileEndpointsTests.ReadNullableAsync — a null Results.Json(...) writes an
-    // empty 200 body that ReadFromJsonAsync chokes on.
-    private static async Task<T?> ReadNullableAsync<T>(HttpResponseMessage response)
-    {
-        string raw = await response.Content.ReadAsStringAsync();
-        return string.IsNullOrWhiteSpace(raw) || raw == "null"
-            ? default
-            : JsonSerializer.Deserialize<T>(raw, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 
     private const string ByAuthorWithDraftsQuery = "?page=1&pageSize=10&includeUnpublished=true";

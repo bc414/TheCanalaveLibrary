@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,16 +25,6 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    // ASP.NET's HttpResultsHelper writes an EMPTY 200 body for a null Results.Json(...) result —
-    // ReadFromJsonAsync throws on that. Mirrors UserProfileEndpointsTests.ReadNullableAsync.
-    private static async Task<T?> ReadNullableAsync<T>(HttpResponseMessage response)
-    {
-        string raw = await response.Content.ReadAsStringAsync();
-        return string.IsNullOrWhiteSpace(raw) || raw == "null"
-            ? default
-            : JsonSerializer.Deserialize<T>(raw, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    }
-
     // ── GET /api/stories/{id}/edit — author-only editor read ─────────────────────
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -352,6 +353,21 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         db.SiteBlogPosts.Add(post);
         await db.SaveChangesAsync();
         return post.BlogPostId;
+    }
+
+    // ── HTTP helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Reads a JSON body that may be null: ASP.NET writes an EMPTY 200 body for a null
+    /// <c>Results.Json(...)</c>, which <c>ReadFromJsonAsync</c> throws on, so an empty or <c>null</c>
+    /// body is <c>default</c>. Mirrors the internal <c>ClientHttpHelpers.ReadNullableFromJsonAsync</c>.
+    /// </summary>
+    protected static async Task<T?> ReadNullableAsync<T>(HttpResponseMessage response)
+    {
+        string raw = await response.Content.ReadAsStringAsync();
+        return string.IsNullOrWhiteSpace(raw) || raw == "null"
+            ? default
+            : JsonSerializer.Deserialize<T>(raw, JsonSerializerOptions.Web);
     }
 
     // ── Raw-SQL helpers ───────────────────────────────────────────────────────────
