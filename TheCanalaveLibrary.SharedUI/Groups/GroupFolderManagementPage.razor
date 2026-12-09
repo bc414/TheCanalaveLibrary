@@ -3,9 +3,7 @@
 @attribute [Authorize]
 @inject IGroupWriteService GroupService
 @inject NavigationManager Nav
-@using TheCanalaveLibrary.Core
 @using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.Authorization
 
 @* Group folder-management page (L3.5) — admin-only CRUD + reorder for a group's folder tree.
    The "Manage" link at GroupPage.razor has pointed here since WU32 with no page behind it (folder

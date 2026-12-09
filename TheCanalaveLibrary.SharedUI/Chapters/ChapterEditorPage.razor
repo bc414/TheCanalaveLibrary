@@ -3,9 +3,7 @@
 @page "/story/{StoryId:int}/chapter/{ChapterNumber:int}/edit"
 @page "/story/{StoryId:int}/chapter/{ChapterNumber:int}/{VersionOrder:int}/edit"
 @attribute [Authorize]
-@using TheCanalaveLibrary.Core
 @using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.Authorization
 @inject IChapterWriteService ChapterService
 @inject IStoryReadService StoryReadService
 @inject NavigationManager NavigationManager

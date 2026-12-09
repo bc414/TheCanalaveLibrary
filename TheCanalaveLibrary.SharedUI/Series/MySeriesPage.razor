@@ -2,9 +2,7 @@
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
 @inject ISeriesReadService SeriesService
-@using TheCanalaveLibrary.Core
 @using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.Authorization
 
 @* "My Series" — the owner-only listing of the current user's series (WU41 settled decision: no
    global /series directory, this is scoped to the signed-in author). Entry point from UserMenu

@@ -4,10 +4,7 @@
 @attribute [Authorize]
 @inject IGroupWriteService GroupService
 @inject NavigationManager Nav
-@using TheCanalaveLibrary.Core
 @using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.AspNetCore.Components.Forms
 
 @* Group create/edit page — Pattern 1 edit side (identity-and-authorization.md "Two content-editing patterns, by content weight").
    Audience type is selected as a preset radio (Standard/SFW Only/Mature) which maps to the

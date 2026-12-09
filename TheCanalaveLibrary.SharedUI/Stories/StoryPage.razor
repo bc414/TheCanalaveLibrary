@@ -1,8 +1,6 @@
 @page "/story/{StoryId:int}/{*StorySlug}"
 @namespace TheCanalaveLibrary.SharedUI
-@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.JSInterop
-@using TheCanalaveLibrary.Core
 @inject IStoryReadService StoryReadService
 @inject IChapterReadService ChapterReadService
 @inject IUserStoryInteractionReadService UsiReadService

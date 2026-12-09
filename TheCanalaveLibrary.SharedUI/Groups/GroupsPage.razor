@@ -1,8 +1,6 @@
 @page "/groups"
 @namespace TheCanalaveLibrary.SharedUI
 @inject IGroupWriteService GroupService
-@using TheCanalaveLibrary.Core
-@using Microsoft.AspNetCore.Components.Authorization
 
 @* Groups listing page. No @attribute [Authorize] — anonymous visitors may browse public groups.
    IGroupWriteService (: IGroupReadService) injected so the Join button on GroupPage can reuse
