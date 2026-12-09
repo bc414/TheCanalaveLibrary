@@ -232,8 +232,8 @@ builder.Services.AddRateLimiter(options =>
             context.HttpContext.Response.Headers.RetryAfter =
                 ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
         }
-        // The body is load-bearing: UseStatusCodePagesWithReExecute re-executes BODY-LESS error
-        // responses into /not-found with the original method (the TagEndpoints.cs trap).
+        // The body is load-bearing: UseStatusCodePagesWithReExecute re-executes a BODY-LESS error
+        // on a GET into the HTML /status-code/{code} page.
         await context.HttpContext.Response.WriteAsync(
             "Too many requests - please slow down and try again shortly.", cancellationToken);
     };
