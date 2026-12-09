@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0115
+next id: TA-0116
 
 ## Entries
 
@@ -712,4 +712,11 @@ next id: TA-0115
 - do: after a bulk chapter import on the story editor commits, its Chapters panel and its Story Arcs panel's chapter preview list the imported drafts at once, without a reload, on the circuit and on WASM
 - why: StoryChapterImport raises OnChaptersImported after its drafts are created, but StoryEditorPage never wires it and each panel loads its chapter list only at init or after its own writes; TA-0068 is the same two panels after a delete or reorder; found as C1R2-47 and seen on 2026-12-09 as AuthorAlpha on /story/2/edit, where an import's success message showed while both panels kept the old list on WASM and on the circuit, the database holding the new chapters (was C1R2-47)
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- added: 2026-12-09
+
+### TA-0115 · ruling · Component catch-alls log no unexpected fault, and some show fixed text over a refusal's own message
+- do: where no narrower catch takes the exception, each of these handlers shows a typed user-facing refusal's own message, with the Sign in link when the session expired, and otherwise the generic message with its error id, and logs a fault that is not user-facing at Error with the ids it acted on: MessagesPage's reply, archived-list load, archive toggle and new conversation; ChapterList's mark-read and mark-all; GroupCreateEditPage's save; GroupFolderManagementPage's create, rename, delete, move and reload after a refusal; PollView's actions; ChapterManagerPanel's reorder and delete; SeriesCreateEditPage's member add, remove and reorder; MyAcknowledgmentsPage's create, accept and decline; MyStoryLineagesPage's create, approve, reject and reload after a refusal; StoryArcManagerPanel's save and delete
+- why: these catch-alls log nothing, against logging.md's no-silent-catches rule, and MessagesPage's, ChapterList's and the two group pages' show fixed text in a plain InlineAlert, ChapterManagerPanel's and StoryArcManagerPanel's fixed text without the error id; found as C1R2-48 and seen on 2026-12-09 as TestUser on WASM /messages/1, where Archive after a sign-out in another tab answered 401 and showed `Failed to update this conversation. Please try again.` with no Sign in link; TA-0052 covers these pages' toast sites (was C1R2-48)
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- source: .claude/rules/layers/error-handling.md
 - added: 2026-12-09
