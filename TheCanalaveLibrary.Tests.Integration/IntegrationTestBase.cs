@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -351,6 +352,35 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         db.SiteBlogPosts.Add(post);
         await db.SaveChangesAsync();
         return post.BlogPostId;
+    }
+
+    // ── Raw-SQL helpers ───────────────────────────────────────────────────────────
+
+    /// <summary>Runs one raw statement on its own autocommit connection, as a writer that skips the services would.</summary>
+    protected async Task ExecuteAsync(string sql)
+    {
+        await using NpgsqlConnection conn = new(ConnectionString);
+        await conn.OpenAsync();
+        await using NpgsqlCommand cmd = new(sql, conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Asserts that <see cref="ExecuteAsync"/> of the statement is refused with this SQLSTATE by this constraint.</summary>
+    protected async Task ExpectViolationAsync(string sql, string sqlState, string constraintName)
+    {
+        Func<Task> act = () => ExecuteAsync(sql);
+
+        PostgresException ex = (await act.Should().ThrowAsync<PostgresException>()).Which;
+        ex.SqlState.Should().Be(sqlState, sql);
+        ex.ConstraintName.Should().Be(constraintName, sql);
+    }
+
+    /// <summary>Runs a <c>SELECT COUNT(*)::int AS "Value"</c> query in a fresh scope and returns the count.</summary>
+    protected async Task<int> CountAsync(FormattableString sql)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Database.SqlQuery<int>(sql).SingleAsync();
     }
 
     /// <summary>

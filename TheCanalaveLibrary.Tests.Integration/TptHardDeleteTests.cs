@@ -303,13 +303,6 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
 
     // ── Assertion helpers ────────────────────────────────────────────────────────
 
-    private async Task<int> CountAsync(FormattableString sql)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Database.SqlQuery<int>(sql).SingleAsync();
-    }
-
     private Task<int> CountBaseCommentsAsync(long[] ids) =>
         CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_id = ANY({ids})");
 

@@ -288,7 +288,9 @@ FKs: the cases that bite are in `.claude/rules/layers/testing.md` (same section)
 
 **A CHECK, FK or unique index is pinned with one raw statement.** Write the row a writer that skipped
 the service would write, on its own `NpgsqlConnection`, and assert the `PostgresException`'s
-`SqlState` (23514 check, 23505 unique, 23503 FK) and its exact `ConstraintName`. Add each new CHECK to
+`SqlState` (23514 check, 23505 unique, 23503 FK) and its exact `ConstraintName`:
+`IntegrationTestBase.ExpectViolationAsync(sql, sqlState, constraintName)` does both, and its
+`ExecuteAsync(sql)` runs a setup statement the same way; do not add a private copy. Add each new CHECK to
 `SchemaConstraintTests`' catalog inventory, which compares `pg_constraint` (`contype = 'c'`, `conrelid
 <> 0`, schema `public`) with the documented set. Then a regeneration that loses a constraint, or an
 undocumented one, fails a test.
@@ -299,8 +301,8 @@ A content-parent delete that forgets its TPT children leaves **orphaned base row
 `base_comments` row with no child row — `layer1-data-model.md` §"Hard-deleting a content parent").
 An EF query over the base set (`db.BaseComments…`) *throws* when it materializes such a row, so a test
 asserting "no orphan" through EF fails with an unreadable materialization error instead of a count.
-Capture the ids before the delete and count with raw SQL:
-`db.Database.SqlQuery<int>($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_id = ANY({ids})").SingleAsync()`.
+Capture the ids before the delete and count with raw SQL, which `IntegrationTestBase.CountAsync`
+runs in a fresh scope: `CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_id = ANY({ids})")`.
 To pin an FK's delete posture rather than the service code, delete the parent with raw SQL while a
 child exists and assert the `PostgresException`: an `ON DELETE RESTRICT` refusal is `SqlState`
 **23001** (`PostgresErrorCodes.RestrictViolation` — 23503 is NO ACTION's) plus the expected

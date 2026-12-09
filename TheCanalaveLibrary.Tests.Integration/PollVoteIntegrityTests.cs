@@ -460,21 +460,4 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Polls
             .Where(p => p.PollId == pollId).Select(p => p.AllowMultiple).SingleAsync();
     }
-
-    private async Task ExpectViolationAsync(string sql, string sqlState, string constraintName)
-    {
-        Func<Task> act = () => ExecuteAsync(sql);
-
-        PostgresException ex = (await act.Should().ThrowAsync<PostgresException>()).Which;
-        ex.SqlState.Should().Be(sqlState, sql);
-        ex.ConstraintName.Should().Be(constraintName, sql);
-    }
-
-    private async Task ExecuteAsync(string sql)
-    {
-        await using NpgsqlConnection conn = new(ConnectionString);
-        await conn.OpenAsync();
-        await using NpgsqlCommand cmd = new(sql, conn);
-        await cmd.ExecuteNonQueryAsync();
-    }
 }

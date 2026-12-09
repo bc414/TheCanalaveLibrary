@@ -586,13 +586,6 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         await db.SaveChangesAsync();
     }
 
-    private async Task<int> CountAsync(FormattableString sql)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Database.SqlQuery<int>(sql).SingleAsync();
-    }
-
     private async Task<int> CreateChapterAsync(string title)
     {
         SetActiveUser(_authorId);
