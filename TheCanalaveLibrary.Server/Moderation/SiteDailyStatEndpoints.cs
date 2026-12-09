@@ -14,11 +14,6 @@ namespace TheCanalaveLibrary.Server;
 /// (2026-07-18). Both handlers wrap in <see cref="EndpointHelpers.ExecuteAsync"/>, since the service can
 /// now throw (layer5-wasm.md: every handler, write or read, whose service can throw).
 /// </para>
-/// <para>
-/// <c>CancellationToken</c> parameters are dropped at the client boundary per layer5-wasm.md's
-/// "CancellationToken parameters" note — the endpoint binds ASP.NET's own request-aborted token;
-/// the client impl never threads one through.
-/// </para>
 /// </summary>
 public static class SiteDailyStatEndpoints
 {
@@ -27,13 +22,13 @@ public static class SiteDailyStatEndpoints
         RouteGroupBuilder group = app.MapGroup("/api/site-daily-stats")
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
-        group.MapGet("/latest", (ISiteDailyStatReadService stats, HttpContext http) =>
+        group.MapGet("/latest", (ISiteDailyStatReadService stats, CancellationToken ct) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Json(await stats.GetLatestAsync(http.RequestAborted))));
+                    Results.Json(await stats.GetLatestAsync(ct))));
 
-        group.MapGet("/series", (ISiteDailyStatReadService stats, int days, HttpContext http) =>
+        group.MapGet("/series", (ISiteDailyStatReadService stats, int days, CancellationToken ct) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await stats.GetSeriesAsync(days, http.RequestAborted))));
+                    Results.Ok(await stats.GetSeriesAsync(days, ct))));
 
         return app;
     }
