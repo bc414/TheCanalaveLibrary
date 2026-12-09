@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0109
+next id: TA-0110
 
 ## Entries
 
@@ -676,4 +676,10 @@ next id: TA-0109
 - do: the site-stats series read takes a day count below 0 as 0 and answers an empty series, as it already does for 0, so no days value a moderator's request sends gives a negative LIMIT
 - why: ServerSiteDailyStatReadService.GetSeriesAsync passes days to Take unguarded and Postgres refuses the negative LIMIT; found by C1R2-30's correctness reviewer and seen by its finisher on 2026-12-09, when ModUser's GET /api/site-daily-stats/series?days=-5 answered 500 and logged `2201W: LIMIT must not be negative`
 - code: TheCanalaveLibrary.Server/Moderation/ServerSiteDailyStatReadService.cs
+- added: 2026-12-09
+
+### TA-0109 · polish · INotificationReadService's doc comment says the notification bell injects it
+- do: the interface's doc comment says that components read notifications through INotificationWriteService, which inherits it, and that the WASM host registers only the write interface, as a plain rewrite under the comments rule
+- why: the comment says the bell injects INotificationReadService directly, but NotificationBellInner injects INotificationWriteService, and since C1R2-33 the WASM host no longer registers the read interface, so a component written to the comment works on the circuit and throws on WASM; found by C1R2-33's lean reviewer and confirmed by its finisher on 2026-12-09, outside that item's file
+- code: TheCanalaveLibrary.Core/Notifications/INotificationReadService.cs
 - added: 2026-12-09
