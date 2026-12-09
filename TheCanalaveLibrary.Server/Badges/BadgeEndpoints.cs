@@ -50,9 +50,7 @@ public static class BadgeEndpoints
 
         // No /award route — AwardAsync is server-internal generation; see class doc.
 
-        // Curation reorder. [FromBody] pins the bare List<string> to the JSON body — minimal APIs
-        // otherwise bind a bare List<T>/T[] parameter from the query string (SeriesEndpoints'
-        // "/order" route hits the same trap). No wrapper DTO minted (layer5-wasm.md "Avoid").
+        // Curation reorder: the ordered keys ride the JSON body as a bare list, no wrapper DTO.
         group.MapPut("/display-order",
                 (IBadgeWriteService badges, [FromBody] List<string> orderedVisibleKeys) =>
                     EndpointHelpers.NoContentAsync(() => badges.SetDisplayOrderAsync(orderedVisibleKeys)));

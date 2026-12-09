@@ -80,11 +80,7 @@ public static class SeriesEndpoints
                     EndpointHelpers.NoContentAsync(() => series.RemoveStoryAsync(seriesId, storyId)))
             .RequireAuthorization();
 
-        // Body-bound (not query-bound) — a reorder list can exceed a handful of ids and this is a
-        // write, so it rides the JSON body like CreateSeriesDto/UpdateSeriesDto rather than the
-        // repeated-key query-array pattern GET reads use (layer5-wasm.md's POST-for-complex-reads
-        // rule is a read-only concern; [FromBody] here just pins binding unambiguously since a
-        // bare List<int>/int[] parameter defaults to query-string binding in minimal APIs).
+        // Body-bound, not query-bound: a reorder list can run past a handful of ids.
         group.MapPut("/{seriesId:int}/order",
                 (ISeriesWriteService series, int seriesId, [FromBody] List<int> orderedStoryIds) =>
                     EndpointHelpers.NoContentAsync(() => series.ReorderAsync(seriesId, orderedStoryIds)))

@@ -105,8 +105,7 @@ public static class GroupEndpoints
                     Results.Ok(await groups.CreateFolderAsync(dto))))
             .RequireAuthorization();
 
-        // [FromBody] pins a bare string parameter to the JSON body — minimal APIs bind a plain
-        // string from the query string by default (same reasoning as FollowingEndpoints' vouchText).
+        // [FromBody]: minimal APIs bind a bare string from the query string by default.
         group.MapPut("/folders/{groupFolderId:int}/name",
                 (IGroupWriteService groups, int groupFolderId, [FromBody] string newName) =>
                     EndpointHelpers.NoContentAsync(() => groups.RenameFolderAsync(groupFolderId, newName)))

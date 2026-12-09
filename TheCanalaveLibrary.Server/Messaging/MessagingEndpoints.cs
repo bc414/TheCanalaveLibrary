@@ -67,8 +67,7 @@ public static class MessagingEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await messaging.StartConversationAsync(dto))));
 
-        // [FromBody] pins the bare string parameter to the JSON body — minimal APIs bind a plain
-        // string from the query string by default (same reasoning as FollowingEndpoints' vouchText).
+        // [FromBody]: minimal APIs bind a bare string from the query string by default.
         group.MapPost("/conversations/{conversationId:int}/messages",
                 (IMessagingWriteService messaging, int conversationId, [FromBody] string messageHtml) =>
                     EndpointHelpers.ExecuteAsync(async () =>
