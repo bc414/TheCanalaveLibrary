@@ -230,7 +230,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         if (takenDown)
             await SeedAsync(db => db.Database.ExecuteSql(
                 $"UPDATE stories SET is_taken_down = true, takedown_date = {DateTime.UtcNow}, takedown_reason = 'x' WHERE story_id = {storyId}"));
-        long reportId = await SeedReportAsync(storyId);
+        long reportId = await SeedReportAsync(ReportedEntityType.Story, storyId, _readerId, reportedUserId: _authorId);
 
         await DeleteAsAsync(_authorId, storyId);
 
@@ -622,22 +622,6 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         db.ChapterComments.Add(comment);
         await db.SaveChangesAsync();
         return comment.CommentId;
-    }
-
-    private async Task<long> SeedReportAsync(int storyId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        short reasonId = await db.ReportReasons.OrderBy(r => r.ReportReasonId).Select(r => r.ReportReasonId).FirstAsync();
-        Report report = new()
-        {
-            ReportedEntityType = ReportedEntityType.Story, ReportedEntityId = storyId, ReportReasonId = reasonId,
-            ReporterUserId = _readerId, ReportedUserId = _authorId, ReportStatusId = ReportStatusEnum.Open,
-            DateReported = DateTime.UtcNow,
-        };
-        db.Reports.Add(report);
-        await db.SaveChangesAsync();
-        return report.ReportId;
     }
 
     private async Task<int> GrantSlotToReaderAsync()

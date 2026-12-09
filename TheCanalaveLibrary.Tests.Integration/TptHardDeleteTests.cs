@@ -169,7 +169,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
         long c2    = await SeedChapterCommentAsync(ch2, _otherId, "on chapter 2");
         await SeedCommentLikeAsync(c2, _thirdId);
         long[] ids = [c1, reply, c2];
-        long reportId = await SeedReportAsync(ReportedEntityType.Story, storyId, _otherId);
+        long reportId = await SeedReportAsync(ReportedEntityType.Story, storyId, _otherId, reportedUserId: _authorId);
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using (IServiceScope scope = Factory.Services.CreateScope())
@@ -195,7 +195,7 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
         int postId = await SeedProfilePostAsync(_authorId);
         long[] commentIds = await SeedBlogPostCommentsAsync(postId);
         (int pollId, int[] optionIds) = await SeedPollWithVotesAsync(postId, _authorId);
-        long reportId = await SeedReportAsync(ReportedEntityType.BlogPost, postId, _otherId);
+        long reportId = await SeedReportAsync(ReportedEntityType.BlogPost, postId, _otherId, reportedUserId: _authorId);
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using (IServiceScope scope = Factory.Services.CreateScope())
@@ -488,26 +488,5 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IBlogPostWriteService>().CreateGroupBlogPostAsync(
             new CreateGroupBlogPostDto { GroupId = groupId, Title = "Group post", Content = "<p>hello</p>", Rating = Rating.E });
-    }
-
-    private async Task<long> SeedReportAsync(ReportedEntityType type, long entityId, int reporterId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        short reasonId = await db.ReportReasons.OrderBy(r => r.ReportReasonId)
-            .Select(r => r.ReportReasonId).FirstAsync();
-        Report report = new()
-        {
-            ReportedEntityType = type,
-            ReportedEntityId   = entityId,
-            ReportReasonId     = reasonId,
-            ReporterUserId     = reporterId,
-            ReportedUserId     = _authorId,
-            ReportStatusId     = ReportStatusEnum.Open,
-            DateReported       = DateTime.UtcNow,
-        };
-        db.Reports.Add(report);
-        await db.SaveChangesAsync();
-        return report.ReportId;
     }
 }

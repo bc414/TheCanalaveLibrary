@@ -239,6 +239,9 @@ helpers on `IntegrationTestBase`:
 - `SeedRecommendationAsync(recommenderId, storyId, isHiddenGem = false, isHighlightedByAuthor =
   false)` — inserts an Approved recommendation with its detail row and returns its id (a null
   recommender is an anonymized one); call it with named arguments; do not add a private copy.
+- `SeedReportAsync(type, entityId, reporterId, reportedUserId = null)` — inserts an Open report with
+  the first reason by id and returns its id; no target counter moves and no submission check runs.
+  Do not add a private copy; wrap it when a test needs the counter.
 - `SetActiveUser(FakeActiveUserContext value)` — swaps the `IActiveUserContext` singleton
   for this test's factory.
 

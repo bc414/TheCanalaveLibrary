@@ -182,7 +182,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         int storyId = await SeedStoryAsync(await SeedUserAsync("Author"));
         long primary = await SubmitAsAsync(await SeedUserAsync("R1"), ReportedEntityType.Story, storyId);
         // "Comment N" where N is the story's id: reports carry no FK, so the row stands on its own.
-        long commentNumbered = await SeedReportRowAsync(ReportedEntityType.Comment, storyId, await SeedUserAsync("R2"));
+        long commentNumbered = await SeedReportAsync(ReportedEntityType.Comment, storyId, await SeedUserAsync("R2"));
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await Mod().ResolveWithRemovalAsync(primary, "Removed.");
@@ -368,9 +368,9 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     {
         int storyId = await SeedStoryAsync();
         int reporter = await SeedUserAsync("R1");
-        await SeedReportRowAsync(ReportedEntityType.Story, storyId, reporter);
+        await SeedReportAsync(ReportedEntityType.Story, storyId, reporter);
 
-        Func<Task> second = () => SeedReportRowAsync(ReportedEntityType.Story, storyId, reporter);
+        Func<Task> second = () => SeedReportAsync(ReportedEntityType.Story, storyId, reporter);
         (await second.Should().ThrowAsync<DbUpdateException>())
             .Which.InnerException.Should().BeOfType<PostgresException>()
             .Which.SqlState.Should().Be(PostgresErrorCodes.UniqueViolation);
@@ -927,22 +927,6 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         return await Db(scope).Reports
             .Where(r => r.ReporterUserId == reporterId && r.ReportedEntityType == type && r.ReportedEntityId == id)
             .OrderByDescending(r => r.ReportId).Select(r => r.ReportId).FirstAsync();
-    }
-
-    /// <summary>Inserts an Open report row directly (no counter, no checks) — for shapes the submit path
-    /// cannot produce, and for exercising the index itself.</summary>
-    private async Task<long> SeedReportRowAsync(ReportedEntityType type, long id, int? reporterId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = Db(scope);
-        Report report = new()
-        {
-            ReportedEntityType = type, ReportedEntityId = id, ReportReasonId = _reasonId,
-            ReporterUserId = reporterId, ReportStatusId = ReportStatusEnum.Open, DateReported = DateTime.UtcNow,
-        };
-        db.Reports.Add(report);
-        await db.SaveChangesAsync();
-        return report.ReportId;
     }
 
     private async Task<int> StoryCounterAsync(int storyId)

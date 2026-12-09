@@ -1368,39 +1368,23 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     /// <summary>
-    /// Inserts a report row for the given target and returns the <c>ReportId</c>.
-    /// Increments the target's <c>ActiveReportCount</c> inline so the report queue
-    /// returns a meaningful count.
+    /// The base report insert, plus a story target's <c>ActiveReportCount</c> increment so the
+    /// report queue returns a meaningful count.
     /// </summary>
-    private async Task<long> SeedReportAsync(ReportedEntityType type, long entityId, int reporterId,
+    private new async Task<long> SeedReportAsync(ReportedEntityType type, long entityId, int? reporterId,
         int? reportedUserId = null)
     {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        long reportId = await base.SeedReportAsync(type, entityId, reporterId, reportedUserId);
 
-        short reasonId = await db.ReportReasons.OrderBy(r => r.ReportReasonId)
-            .Select(r => r.ReportReasonId).FirstAsync();
-
-        Report report = new()
-        {
-            ReportedEntityType = type,
-            ReportedEntityId = entityId,
-            ReportReasonId = reasonId,
-            ReporterUserId = reporterId,
-            ReportedUserId = reportedUserId,
-            ReportStatusId = ReportStatusEnum.Open,
-            DateReported = DateTime.UtcNow,
-        };
-        db.Reports.Add(report);
-
-        // Increment target count inline (mirrors what SubmitReportAsync does via ExecuteUpdate).
+        // Mirrors what SubmitReportAsync does via ExecuteUpdate.
         if (type == ReportedEntityType.Story)
-            await db.Stories.IgnoreQueryFilters(["IsTakenDown"])
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Stories.IgnoreQueryFilters(["IsTakenDown"])
                 .Where(s => s.StoryId == (int)entityId)
                 .ExecuteUpdateAsync(u => u.SetProperty(s => s.ActiveReportCount, s => s.ActiveReportCount + 1));
-
-        await db.SaveChangesAsync();
-        return report.ReportId;
+        }
+        return reportId;
     }
 
     /// <summary>

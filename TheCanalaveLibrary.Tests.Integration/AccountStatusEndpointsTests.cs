@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -68,7 +67,7 @@ public class AccountStatusEndpointsTests(PostgresFixture postgres) : Integration
     {
         int modId = await SeedUserAsync("Moderator");
         int targetUserId = await SeedUserAsync("ToWarn");
-        long reportId = await SeedUserReportAsync(targetUserId, modId);
+        long reportId = await SeedReportAsync(ReportedEntityType.User, targetUserId, modId);
 
         SetActiveUser(targetUserId);
         HttpClient client = Factory.CreateClient();
@@ -88,30 +87,5 @@ public class AccountStatusEndpointsTests(PostgresFixture postgres) : Integration
         AccountStatusDto? after = await client.GetFromJsonAsync<AccountStatusDto>("/api/account-status");
         after!.Status.Should().Be(AccountStatusEnum.Warned,
             "the same HttpClient, same endpoint, re-queried after a moderator action — a claim-derived read would still say Active");
-    }
-
-    // ── helpers ──────────────────────────────────────────────────────────────────
-
-    /// <summary>Seeds a report targeting a User (required by ApplyAccountActionAsync).</summary>
-    private async Task<long> SeedUserReportAsync(int targetUserId, int reporterId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        short reasonId = await db.ReportReasons.OrderBy(r => r.ReportReasonId)
-            .Select(r => r.ReportReasonId).FirstAsync();
-
-        Report report = new()
-        {
-            ReportedEntityType = ReportedEntityType.User,
-            ReportedEntityId = targetUserId,
-            ReportReasonId = reasonId,
-            ReporterUserId = reporterId,
-            ReportStatusId = ReportStatusEnum.Open,
-            DateReported = DateTime.UtcNow,
-        };
-        db.Reports.Add(report);
-        await db.SaveChangesAsync();
-        return report.ReportId;
     }
 }

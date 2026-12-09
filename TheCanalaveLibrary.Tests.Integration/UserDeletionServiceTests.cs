@@ -350,7 +350,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         int a = await SeedUserAsync("a");
         int b = await SeedUserAsync("b");
         (int conversationId, long[] messageIds) = await SeedConversationAsync(a, b);
-        long reportId = await SeedMessageReportAsync(messageIds[0], reporterId: b);
+        long reportId = await SeedReportAsync(ReportedEntityType.Message, messageIds[0], reporterId: b);
 
         await DeleteUserViaServiceAsync(a);
 
@@ -387,7 +387,7 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         int c = await SeedUserAsync("c");
         (int conversationId, long[] messageIds) = await SeedConversationAsync(a, b);
         (int otherConversationId, _) = await SeedConversationAsync(bystander, c); // unrelated, must survive
-        long reportId = await SeedMessageReportAsync(messageIds[1], reporterId: bystander);
+        long reportId = await SeedReportAsync(ReportedEntityType.Message, messageIds[1], reporterId: bystander);
 
         await DeleteUserViaServiceAsync(a);
         await DeleteUserViaServiceAsync(b);
@@ -677,22 +677,6 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         db.Conversations.Add(conversation);
         await db.SaveChangesAsync();
         return (conversation.ConversationId, [..messages.Select(m => m.MessageId)]);
-    }
-
-    /// <summary>An open member report on a message (reason 1 "Other" is migration-seeded).</summary>
-    private async Task<long> SeedMessageReportAsync(long messageId, int reporterId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Report report = new()
-        {
-            ReportedEntityType = ReportedEntityType.Message, ReportedEntityId = messageId,
-            ReportReasonId = 1, ReporterUserId = reporterId, ReportStatusId = ReportStatusEnum.Open,
-            DateReported = DateTime.UtcNow,
-        };
-        db.Reports.Add(report);
-        await db.SaveChangesAsync();
-        return report.ReportId;
     }
 
     private async Task DeleteUserViaServiceAsync(int userId)

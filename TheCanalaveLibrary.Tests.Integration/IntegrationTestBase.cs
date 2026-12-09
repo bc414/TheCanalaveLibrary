@@ -210,6 +210,30 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     }
 
     /// <summary>
+    /// Inserts an Open report on the target with the first reason by id and returns the new
+    /// <c>ReportId</c>. A direct row insert: no target counter moves and no submission check runs.
+    /// </summary>
+    protected async Task<long> SeedReportAsync(
+        ReportedEntityType type, long entityId, int? reporterId, int? reportedUserId = null)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Report report = new()
+        {
+            ReportedEntityType = type,
+            ReportedEntityId = entityId,
+            ReportReasonId = await db.ReportReasons.OrderBy(r => r.ReportReasonId).Select(r => r.ReportReasonId).FirstAsync(),
+            ReporterUserId = reporterId,
+            ReportedUserId = reportedUserId,
+            ReportStatusId = ReportStatusEnum.Open,
+            DateReported = DateTime.UtcNow,
+        };
+        db.Reports.Add(report);
+        await db.SaveChangesAsync();
+        return report.ReportId;
+    }
+
+    /// <summary>
     /// Inserts a minimal story row and returns the new <c>StoryId</c>.
     /// <paramref name="authorId"/> is optional; pass the seeded user's id when a test needs
     /// author-owned story semantics (e.g. Hidden-Gem notification, highlight-ownership guard).

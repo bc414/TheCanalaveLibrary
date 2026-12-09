@@ -143,7 +143,7 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
     {
         int modId = await SeedUserAsync("Moderator");
         int targetUserId = await SeedUserAsync("ToSuspend");
-        long reportId = await SeedUserReportAsync(targetUserId, modId);
+        long reportId = await SeedReportAsync(ReportedEntityType.User, targetUserId, modId);
 
         string? stampBefore = await GetSecurityStampAsync(targetUserId);
 
@@ -161,7 +161,7 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
     {
         int modId = await SeedUserAsync("Moderator");
         int targetUserId = await SeedUserAsync("ToBan");
-        long reportId = await SeedUserReportAsync(targetUserId, modId);
+        long reportId = await SeedReportAsync(ReportedEntityType.User, targetUserId, modId);
 
         string? stampBefore = await GetSecurityStampAsync(targetUserId);
 
@@ -177,7 +177,7 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
     {
         int modId = await SeedUserAsync("Moderator");
         int targetUserId = await SeedUserAsync("ToWarn");
-        long reportId = await SeedUserReportAsync(targetUserId, modId);
+        long reportId = await SeedReportAsync(ReportedEntityType.User, targetUserId, modId);
 
         string? stampBefore = await GetSecurityStampAsync(targetUserId);
 
@@ -239,28 +239,5 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
         foreach (IServiceScope scope in _scopes)
             scope.Dispose();
         await base.DisposeAsync();
-    }
-
-    /// <summary>Seeds a report targeting a User (required by ApplyAccountActionAsync).</summary>
-    private async Task<long> SeedUserReportAsync(int targetUserId, int reporterId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        short reasonId = await db.ReportReasons.OrderBy(r => r.ReportReasonId)
-            .Select(r => r.ReportReasonId).FirstAsync();
-
-        Report report = new()
-        {
-            ReportedEntityType = ReportedEntityType.User,
-            ReportedEntityId = targetUserId,
-            ReportReasonId = reasonId,
-            ReporterUserId = reporterId,
-            ReportStatusId = ReportStatusEnum.Open,
-            DateReported = DateTime.UtcNow,
-        };
-        db.Reports.Add(report);
-        await db.SaveChangesAsync();
-        return report.ReportId;
     }
 }
