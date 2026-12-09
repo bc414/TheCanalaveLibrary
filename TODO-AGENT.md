@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0114
+next id: TA-0115
 
 ## Entries
 
@@ -706,4 +706,10 @@ next id: TA-0114
 - do: the story editor's load shows the session-expired message with its Sign in link when its read is refused for an expired session, as the site's write handlers do
 - why: StoryEditorPage catches nothing around its edit read, so the read's SessionExpiredException reaches the error boundary; seen by C1R2-34's correctness reviewer and finisher on 2026-12-09, not queued by them (was C1R2-34)
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- added: 2026-12-09
+
+### TA-0114 · bug · A bulk chapter import leaves the story editor's Chapters and Story Arcs panels listing the chapters from before it
+- do: after a bulk chapter import on the story editor commits, its Chapters panel and its Story Arcs panel's chapter preview list the imported drafts at once, without a reload, on the circuit and on WASM
+- why: StoryChapterImport raises OnChaptersImported after its drafts are created, but StoryEditorPage never wires it and each panel loads its chapter list only at init or after its own writes; TA-0068 is the same two panels after a delete or reorder; found as C1R2-47 and seen on 2026-12-09 as AuthorAlpha on /story/2/edit, where an import's success message showed while both panels kept the old list on WASM and on the circuit, the database holding the new chapters (was C1R2-47)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
 - added: 2026-12-09
