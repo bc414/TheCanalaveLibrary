@@ -339,14 +339,9 @@ public class UserStatRecalculatorTests(PostgresFixture postgres) : IntegrationTe
     public async Task RecalculateAllAsync_ZeroesDriftedCounterWithNoGroundTruth()
     {
         int userId = await SeedUserAsync("Drifted");
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            // Simulate drift: a wrong positive value with zero backing ground-truth rows (e.g. a
-            // bug or manual DB edit left a stale value after every interaction was removed).
-            db.UserStats.Add(new UserStat { UserId = userId, StoriesRead = 5, FollowerCount = 3 });
-            await db.SaveChangesAsync();
-        }
+        // Simulate drift: a wrong positive value with zero backing ground-truth rows (e.g. a
+        // bug or manual DB edit left a stale value after every interaction was removed).
+        await SeedUserStatAsync(userId, s => { s.StoriesRead = 5; s.FollowerCount = 3; });
 
         UserStatRecalcResult result = await RecalculateAsync();
         result.CountersCorrected.Should().BeGreaterThanOrEqualTo(2);
@@ -364,12 +359,7 @@ public class UserStatRecalculatorTests(PostgresFixture postgres) : IntegrationTe
         // Only SpotlightCount remains deferred — AcknowledgedAsBetaReaderCount/AcknowledgedAsInspirationCount
         // are now recomputed, covered by the tests below.
         int userId = await SeedUserAsync("Deferred");
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.UserStats.Add(new UserStat { UserId = userId, SpotlightCount = 7 });
-            await db.SaveChangesAsync();
-        }
+        await SeedUserStatAsync(userId, s => s.SpotlightCount = 7);
 
         await RecalculateAsync();
 

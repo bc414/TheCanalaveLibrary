@@ -73,8 +73,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task Create_IncrementsUserStatsBlogPostsWritten()
     {
-        // Ensure a UserStat row exists (created by seeding path or SeedUserAsync extension).
-        await EnsureUserStatRowAsync(_authorId);
+        await SeedUserStatAsync(_authorId);
 
         int before = await GetBlogPostsWrittenAsync(_authorId);
 
@@ -352,7 +351,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         // one's probe and its first statement (InterleavingCommandInterceptor), so this one deletes 0
         // base rows. It must answer 404, as a sequential re-delete does, and leave the counter alone —
         // the old stub delete threw on 0 rows; the raw-SQL delete must not report success instead.
-        await EnsureUserStatRowAsync(_authorId);
+        await SeedUserStatAsync(_authorId);
         int id = await CreatePostAsync();
         int before = await GetBlogPostsWrittenAsync(_authorId);
         InterleavingCommandInterceptor otherClickDeletes = new(ConnectionString, "DELETE FROM base_comments",
@@ -619,17 +618,6 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         return await db.ProfileBlogPosts
             .IgnoreQueryFilters(["IsTakenDown"])
             .FirstOrDefaultAsync(p => p.BlogPostId == blogPostId);
-    }
-
-    private async Task EnsureUserStatRowAsync(int userId)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        if (!await db.UserStats.AnyAsync(s => s.UserId == userId))
-        {
-            db.UserStats.Add(new UserStat { UserId = userId });
-            await db.SaveChangesAsync();
-        }
     }
 
     private async Task<int> GetBlogPostsWrittenAsync(int userId)

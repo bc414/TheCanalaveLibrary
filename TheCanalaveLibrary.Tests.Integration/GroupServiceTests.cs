@@ -320,10 +320,8 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
 
     private async Task SeedUserStatsAsync()
     {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.UserStats.AddRange(new UserStat { UserId = _userId }, new UserStat { UserId = _otherUserId });
-        await db.SaveChangesAsync();
+        await SeedUserStatAsync(_userId);
+        await SeedUserStatAsync(_otherUserId);
     }
 
     private async Task<int> GroupsJoinedAsync(int userId)
