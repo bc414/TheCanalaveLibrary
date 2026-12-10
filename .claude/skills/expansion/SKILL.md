@@ -10,8 +10,10 @@ built; this file adds how TCL runs the pass.
 
 - **The queue:** the next entry is chosen after each one is done, so an entry added while the
   pass runs joins it in its place. The pass starts with a triage that groups the entries sharing
-  one root cause and orders the groups foundations first; the groups are worked before the rest,
-  which follow the plugin's kind order.
+  one root cause and orders the groups foundations first. The corrective work comes first: the
+  groups, then the remaining bugs. A use pass then checks the fixed site before the rulings,
+  features and polish follow in the plugin's kind order, and another ends the pass; a use pass
+  that adds entries sends the queue back to the triage.
 - **A defect is fixed at its root cause, once:** the fix goes in the code every path sharing the
   defect goes through, and its commit removes every entry the fix settles; a path whose defect
   only looks like the others', by the same one-decision test as reuse below, keeps its own entry.

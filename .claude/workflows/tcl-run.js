@@ -8,7 +8,7 @@ export const meta = {
     { title: 'Build', detail: 'one builder per item' },
     { title: 'Review', detail: 'correctness, fidelity and lean, read-only, in parallel' },
     { title: 'Finish', detail: 'confirm and fix the findings, verify, commit' },
-    { title: 'Use', detail: 'a stand-in use pass after expansion and after the last consolidation' },
+    { title: 'Use', detail: "a stand-in use pass once expansion's fixes are done, at its end, and after the last consolidation" },
   ],
 }
 // CLAUDE.md points here. The launching session, left open, runs this script and keeps its state, since the script
@@ -35,7 +35,8 @@ export const meta = {
 //   relaunches: launch.
 // - On a return: set the tree aside, so a halt leaves it clean; write the result's `next` to state.json's args, clear
 //   `active`, and append to log.md the status, the reason, the steps, every item accounted for with its outcome and
-//   commit, and any stash. Then by status:
+//   commit, and any stash. A step saying `outside the item, not queued` gets its TODO-AGENT.md entry, committed, before
+//   any relaunch. Then by status:
 //   - `checkpoint`: launch again at once.
 //   - `halted` by a dead agent or the preflight: after a dead agent, stop the app it may have left running
 //     (`scripts/stop-dev-server.ps1`). The watchdog's next firing relaunches, since a usage limit kills every agent
@@ -64,7 +65,8 @@ const CANNED = A.rehearse ?? {}
 const next = {
   repo: R, date: D, model: MODEL,
   phase: A.phase ?? 'consolidate-1', round: A.round ?? 1, base: A.base ?? null, queue: A.queue ?? null, priority: A.priority ?? null,
-  leftOut: A.leftOut ?? [], reported: A.reported ?? [], usePassDone: A.usePassDone ?? false, blocksInARow: A.blocksInARow ?? 0,
+  leftOut: A.leftOut ?? [], reported: A.reported ?? [], usePassDone: A.usePassDone ?? false, fixedPassDone: A.fixedPassDone ?? false,
+  blocksInARow: A.blocksInARow ?? 0,
   outcomes: { ...A.outcomes }, attempts: { ...A.attempts }, deaths: { ...A.deaths }, earlier: { ...A.earlier },
 }
 const accounted = [], steps = []
@@ -88,7 +90,8 @@ const QUEUE = report({ entries: { type: 'array', items: obj({ id: S, kind: S, ti
 const TRIAGE = report({ groups: { type: 'array', items: obj({ cause: S, ids: L }) } })
 const BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'queued', 'parked', 'failed', 'stop-requested'), note: S, commit: S })
 const REVIEW = report({ findings: { type: 'array', items: obj({ severity: oneOf('must-fix', 'should-fix', 'note'), file: S, finding: S, evidence: S }) } })
-const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S })
+const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S,
+  outside: { type: 'array', items: obj({ finding: S, entry: { type: 'string', description: 'the TA- id of the TODO-AGENT.md entry that covers it' } }) } })
 const USE = report({ entries: L, commit: S })
 
 const COMMON = `
@@ -123,7 +126,7 @@ const auditPrompt = (slice, P) => `You are the read-only audit of the \`${slice}
 Read ${skill('consolidation')} whole: its audit section is your brief.${next.round === 2 ? ` The first round's commits follow ${next.base}, and your slice's first audit ${next.leftOut.includes(slice) ? 'left findings out' : 'left nothing out'}. The first round already reported these in your slice, with what came of each; report none of them again:
 ${JSON.stringify(next.reported.filter(f => f.slice === slice).map(({ finding, outcome }) => ({ finding, outcome })), null, 1)}` : ''}`
 
-const TRIAGE_PROMPT = `You are the read-only triage at the start of the expansion phase, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
+const TRIAGE_PROMPT = `You are the read-only triage of the expansion phase's queue, at its start or after a use pass added to it, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
 Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the entries that share one root cause: a defect or a missing control that one fix, in code all of them go through, would settle. Read the code each entry names to confirm the cause is shared, and leave out of a group an entry that only looks like the others. Order the groups foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first. An entry is in at most one group, and an entry that shares its cause with none is left out. For each group give its cause in one sentence and its entries' ids, the most foundational first.`
 
 const QUEUE_PROMPT = `Read ${R}/TODO-AGENT.md's entry headings and \`blocked:\` lines (\`grep -n -e '^### TA-' -e '^- blocked:' TODO-AGENT.md\`) and return every entry: its id, its kind (the heading's second field), its title, and whether it has a \`blocked:\` line. Edit nothing.`
@@ -160,14 +163,14 @@ ${JSON.stringify(findings, null, 1)}${earlier.length ? `
 ## Findings from an earlier attempt or launch on this item, which the change may since have fixed
 ${JSON.stringify(earlier, null, 1)}` : ''}
 ## Do
-1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed; a confirmed finding outside the item becomes a TODO-AGENT.md entry, committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own.
+1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed; a confirmed finding outside the item becomes a TODO-AGENT.md entry, committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own. Every fault outside the item that you or a reviewer saw and you confirmed, however small, goes in \`outside\` with the id of the entry that covers it: one you wrote, or one already in the list.
 2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, which runs every tier on code no full check has passed and on the builder's passed code says so, then start the app, drive the surfaces the change touches with your own browsers, and stop it.
 3. Commit the item in one commit, listing the findings you refuted and why. A move, rename or formatting pass it mixes with edits, which CLAUDE.md's Commits puts in a commit of its own, is committed first, its subject starting with the item's id and then \`move only:\`.
 4. Your outcome: committed; or failed, no passing and verified change after real effort: set the changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} finisher, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return.`
 
-const usePrompt = () => `You are the stand-in use pass after phase ${next.phase}, in a fresh context. ${COMMON}
+const usePrompt = stage => `You are the stand-in use pass ${stage ? `of phase ${next.phase}, once its root-cause groups and its bugs are fixed and before its rulings, features and polish` : `at the end of phase ${next.phase}`}, in a fresh context. ${COMMON}
 Use the site the way its people would, beyond any diff: start the app and, with your own browsers, as a reader signed out and as the seeded member, author and moderator (signed in through /dev/wu12/login-as/<user>), do what each comes to the site to do: find and read stories, follow, comment, write and publish, moderate, in both render modes. Note every defect you meet: what you did, what you expected, what happened. Stop the app.
-For each defect that happens again when you repeat it, write one TODO-AGENT.md entry, kind bug or polish, by the plugin's TODO-AGENT.md rules, unless an entry already covers it; commit the entries in one commit, its subject starting with "use ${next.phase}". Report each entry's id.`
+For each defect that happens again when you repeat it, write one TODO-AGENT.md entry, kind bug or polish, by the plugin's TODO-AGENT.md rules, unless an entry already covers it; commit the entries in one commit, its subject starting with "use ${next.phase}${stage ? ` ${stage}` : ''}". Report each entry's id.`
 
 async function workItem(item, mode) {
   const id = item.id
@@ -215,6 +218,9 @@ async function workItem(item, mode) {
     { phase: 'Finish', schema: FINISH, effort: 'xhigh' })
   steps.push(`finish ${id}#${attempt}: ${f ? f.outcome : 'no result'}`)
   if (!f) return died('the finisher', findings)
+  // A fault seen outside the item is never left to a note (incident 2026-12-09: two finishers saw faults and queued none).
+  const loose = (f.outside ?? []).filter(o => !/\bTA-\d{4}\b/.test(o.entry ?? ''))
+  if (loose.length) steps.push(`finish ${id}: outside the item, not queued: ${loose.map(o => o.finding).join(' | ')}`)
   if (f.outcome === 'failed') return failed(f.note, findings)
   delete next.earlier[id]
   account('committed', f.note, f.commit)
@@ -227,12 +233,14 @@ async function work(item, mode) {
   return r ?? (++worked >= ITEMS_PER_LAUNCH ? end('checkpoint', `${worked} items worked in this launch`) : null)
 }
 
-async function usePass() {
+async function usePass(stage) {
   phase('Use')
-  const u = await call(`use:${next.phase}`, usePrompt(), { phase: 'Use', schema: USE, effort: 'xhigh' })
-  steps.push(`use ${next.phase}: ${u ? `entries ${u.entries.join(', ') || 'none'}, commit ${u.commit || 'none'}` : 'no result'}`)
+  const label = `use:${next.phase}${stage ? `:${stage}` : ''}`
+  const u = await call(label, usePrompt(stage), { phase: 'Use', schema: USE, effort: 'xhigh' })
+  steps.push(`${label}: ${u ? `entries ${u.entries.join(', ') || 'none'}, commit ${u.commit || 'none'}` : 'no result'}`)
   if (!u) return end('halted', 'dead agent: the use pass')
-  next.usePassDone = true
+  // A pass that adds entries sends expansion's queue back to the triage, so its findings join a root-cause group too.
+  if (next.phase === 'expand' && u.entries.length) next.priority = null
   return null
 }
 
@@ -263,32 +271,49 @@ async function consolidate(head) {
   }
   // No use pass ends the first consolidation (owner ruling): the known bugs are fixed first, and a pass before them
   // only finds them again.
-  return next.usePassDone || next.phase === 'consolidate-1' ? null : usePass()
+  if (next.usePassDone || next.phase === 'consolidate-1') return null
+  const r = await usePass()
+  if (!r) next.usePassDone = true
+  return r
 }
 
-// The triage's root-cause groups come first, foundations first, and the rest follow in kind order (owner ruling): a
-// cause fixed once, in the code its entries share, before any fix of one of them alone.
+// The corrective work comes first: the triage's root-cause groups, foundations first, then the remaining bugs, each
+// cause fixed once in the code its entries share. A use pass checks the fixed site before the rulings, features and
+// polish build on it, and another ends the phase (owner rulings).
 async function expand() {
-  if (!next.priority) {
-    phase('Queue')
-    const t = await call('triage', TRIAGE_PROMPT, { phase: 'Queue', schema: TRIAGE, effort: 'xhigh' })
-    steps.push(`triage: ${t ? `${t.groups.length} root-cause groups` : 'no result'}`)
-    if (!t) return end('halted', 'dead agent: the triage')
-    next.priority = t.groups
-    // The order lives only in the result until the session writes it down: return it before working by it.
-    return end('checkpoint', `the expansion order: ${t.groups.length} root-cause groups`)
-  }
-  const order = next.priority.flatMap(g => g.ids)
-  const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i }
   for (;;) {
+    if (!next.priority) {
+      phase('Queue')
+      const t = await call('triage', TRIAGE_PROMPT, { phase: 'Queue', schema: TRIAGE, effort: 'xhigh' })
+      steps.push(`triage: ${t ? `${t.groups.length} root-cause groups` : 'no result'}`)
+      if (!t) return end('halted', 'dead agent: the triage')
+      next.priority = t.groups
+      // The order lives only in the result until the session writes it down: return it before working by it.
+      return end('checkpoint', `the expansion order: ${t.groups.length} root-cause groups`)
+    }
+    const order = next.priority.flatMap(g => g.ids)
+    const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i }
     phase('Queue')
     const q = await call('queue', QUEUE_PROMPT, { phase: 'Queue', schema: QUEUE, effort: 'low' })
     if (!q) return end('halted', 'dead agent: the queue')
     const item = q.entries.filter(e => !e.blocked && !next.outcomes[e.id])
       .sort((a, b) => rank(a.id) - rank(b.id) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.id.localeCompare(b.id))[0]
-    const r = item ? await work(item, 'expansion') : next.usePassDone ? 'phase done' : await usePass()
-    if (r === 'phase done') return null
+    const corrective = item && (rank(item.id) < order.length || item.kind === 'bug')
+    if (corrective || (item && next.fixedPassDone)) {
+      const r = await work(item, 'expansion')
+      if (r) return r
+      continue
+    }
+    if (next.fixedPassDone && next.usePassDone) return null
+    const stage = next.fixedPassDone ? '' : 'fixed'
+    const r = await usePass(stage)
     if (r) return r
+    // With nothing queued before or after it (a pass that added entries left priority null), the pass on the fixed
+    // site is also the phase's last.
+    if (next.fixedPassDone || (!item && next.priority)) next.usePassDone = true
+    next.fixedPassDone = true
+    // A pass is an hour's work: its flags are written down at once, so a launch that dies later never repeats it.
+    return end('checkpoint', `use pass ${stage || 'at the end'} of phase expand`)
   }
 }
 
@@ -302,6 +327,6 @@ if (next.phase === 'done') return end('done', 'the run is done')
 const r = next.phase === 'expand' ? await expand() : await consolidate(pre.head)
 if (r) return r
 next.phase = { 'consolidate-1': 'expand', expand: 'consolidate-2', 'consolidate-2': 'done' }[next.phase]
-Object.assign(next, { round: 1, base: null, queue: null, priority: null, leftOut: [], reported: [], usePassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {} })
+Object.assign(next, { round: 1, base: null, queue: null, priority: null, leftOut: [], reported: [], usePassDone: false, fixedPassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {} })
 // A phase starts in a launch of its own, so the preflight's head is the base its first audits diff from.
 return end(next.phase === 'done' ? 'done' : 'checkpoint', next.phase === 'done' ? 'the run is done' : `phase ${next.phase} begins`)

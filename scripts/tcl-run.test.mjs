@@ -19,6 +19,19 @@ async function launch(args, answer) {
   return { result, calls, labels: calls.map((c) => c.label), prompt: (label) => calls.find((c) => c.label === label)?.prompt };
 }
 
+/** Relaunches from each result's `next`, as the session does at a checkpoint, until the phase leaves `expand`. */
+async function untilPhaseEnds(args, answer) {
+  const labels = [];
+  let next = args, result;
+  for (let i = 0; i < 10 && next.phase === 'expand'; i++) {
+    const l = await launch(next, answer);
+    labels.push(...l.labels);
+    result = l.result;
+    next = { ...result.next };
+  }
+  return { labels, result };
+}
+
 const finding = (text) => ({ kind: 'consolidation', finding: text, files: ['A.cs'], evidence: 'e' });
 const healthy = (label) => {
   if (label === 'preflight') return { ok: true, problems: [], head: 'h0', skipped: '' };
@@ -57,13 +70,14 @@ test('a round is audited, returned as a checkpoint, then worked; the second roun
   assert.equal(third.result.next.priority, null, 'expansion starts untriaged');
 });
 
-test('expansion is triaged once, works its root-cause groups first and the rest in kind order, skips blocked entries, and makes one use pass', async () => {
+test('expansion is triaged, fixes its root-cause groups and bugs, checks the fixed site, then builds the rest in kind order and checks again', async () => {
   let entries = [
     { id: 'TA-0005', kind: 'polish', title: 'p', blocked: false },
     { id: 'TA-0002', kind: 'ruling', title: 'r', blocked: false },
     { id: 'TA-0009', kind: 'bug', title: 'b', blocked: true },
     { id: 'TA-0007', kind: 'bug', title: 'b', blocked: false },
     { id: 'TA-0004', kind: 'bug', title: 'b', blocked: false },
+    { id: 'TA-0003', kind: 'feature', title: 'f', blocked: false },
   ];
   const answer = (label) => {
     if (label === 'triage') return { groups: [{ cause: 'One save path.', ids: ['TA-0005', 'TA-0002'] }], skipped: '' };
@@ -76,15 +90,66 @@ test('expansion is triaged once, works its root-cause groups first and the rest 
   assert.deepEqual(triaged.result.next.priority.map((g) => g.ids), [['TA-0005', 'TA-0002']]);
   assert.ok(!triaged.labels.some((l) => l.startsWith('build:')), 'nothing is built before the order is written down');
 
-  const { result, labels, prompt } = await launch({ ...triaged.result.next }, answer);
-  assert.ok(!labels.includes('triage'), 'a phase is triaged once');
-  assert.deepEqual(labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')), ['build:TA-0005', 'build:TA-0002', 'build:TA-0004', 'build:TA-0007', 'use:expand']);
-  assert.match(prompt('build:TA-0005'), /shares a root cause with TA-0002: One save path\./);
-  assert.match(prompt('finish:TA-0002'), /shares a root cause with TA-0005/);
-  assert.doesNotMatch(prompt('build:TA-0007'), /shares a root cause/);
+  const fixed = await launch({ ...triaged.result.next }, answer);
+  assert.equal(fixed.result.status, 'checkpoint', "a use pass's flags are written down as soon as it ends");
+  assert.deepEqual(fixed.labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')),
+    ['build:TA-0005', 'build:TA-0002', 'build:TA-0004', 'build:TA-0007', 'use:expand:fixed']);
+  assert.match(fixed.prompt('use:expand:fixed'), /once its root-cause groups and its bugs are fixed/);
+
+  assert.match(fixed.prompt('build:TA-0005'), /shares a root cause with TA-0002: One save path\./);
+  assert.match(fixed.prompt('finish:TA-0002'), /shares a root cause with TA-0005/);
+  assert.doesNotMatch(fixed.prompt('build:TA-0007'), /shares a root cause/);
+
+  const { result, labels } = await untilPhaseEnds({ ...fixed.result.next }, answer);
+  assert.ok(!labels.includes('triage'), 'a pass that adds nothing sends nothing back to the triage');
+  assert.deepEqual(labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')), ['build:TA-0003', 'use:expand']);
   assert.equal(result.status, 'checkpoint');
   assert.equal(result.next.phase, 'consolidate-2');
   assert.equal(result.next.priority, null, 'the order does not outlive its phase');
+  assert.equal(result.next.fixedPassDone, false, 'nor does the pass on the fixed site');
+});
+
+test('a use pass that adds entries sends them to the triage; a lone pass on an empty queue is also the last', async () => {
+  let entries = [
+    { id: 'TA-0004', kind: 'bug', title: 'b', blocked: false },
+    { id: 'TA-0003', kind: 'feature', title: 'f', blocked: false },
+  ];
+  let triages = 0;
+  const answer = (label) => {
+    if (label === 'triage') { triages++; return { groups: [], skipped: '' }; }
+    if (label === 'queue') return { entries, skipped: '' };
+    if (label === 'use:expand:fixed') { entries = [...entries, { id: 'TA-0010', kind: 'bug', title: 'new', blocked: false }]; return { entries: ['TA-0010'], commit: 'u1', skipped: '' }; }
+    if (label.startsWith('finish:')) entries = entries.filter((e) => !label.endsWith(e.id));
+    return healthy(label);
+  };
+  const run = await untilPhaseEnds({ phase: 'expand', priority: [] }, answer);
+  assert.deepEqual(run.labels.filter((l) => l.startsWith('build:') || l.startsWith('use:') || l === 'triage'),
+    ['build:TA-0004', 'use:expand:fixed', 'triage', 'build:TA-0010', 'build:TA-0003', 'use:expand'],
+    "the pass's bug is triaged, then fixed before the feature, and no second pass on the fixed site runs");
+  assert.equal(triages, 1);
+
+  const lone = await untilPhaseEnds({ phase: 'expand', priority: [] }, (l) => (l === 'queue' ? { entries: [], skipped: '' } : healthy(l)));
+  assert.deepEqual(lone.labels.filter((l) => l.startsWith('use:')), ['use:expand:fixed'], 'a pass that adds nothing to an empty queue is also the last');
+  assert.equal(lone.result.next.phase, 'consolidate-2');
+
+  // A pass on an empty queue that adds entries is not the last: what it found gets a pass after its fix.
+  let found = [];
+  const finds = await untilPhaseEnds({ phase: 'expand', priority: [] }, (l) => {
+    if (l === 'queue') return { entries: found, skipped: '' };
+    if (l === 'use:expand:fixed') { found = [{ id: 'TA-0011', kind: 'bug', title: 'new', blocked: false }]; return { entries: ['TA-0011'], commit: 'u1', skipped: '' }; }
+    if (l.startsWith('finish:')) found = [];
+    return healthy(l);
+  });
+  assert.deepEqual(finds.labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')), ['use:expand:fixed', 'build:TA-0011', 'use:expand']);
+});
+
+test('a fault a finisher saw outside its item with no entry is flagged in the steps', async () => {
+  const queue = [{ ...finding('x'), slice: 'core', id: 'C1R1-01' }];
+  const answer = (label) => (label.startsWith('finish:')
+    ? { outcome: 'committed', note: '', commit: 'c1', outside: [{ finding: 'the bell drops a refusal', entry: '' }, { finding: 'queued one', entry: 'TA-0120' }], skipped: '' }
+    : healthy(label));
+  const { result } = await launch({ queue, base: 'h0' }, answer);
+  assert.ok(result.steps.includes('finish C1R1-01: outside the item, not queued: the bell drops a refusal'));
 });
 
 test('a reviewer that returns nothing halts the run, and the relaunch starts fresh with the other findings for its finisher', async () => {
