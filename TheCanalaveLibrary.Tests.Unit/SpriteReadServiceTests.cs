@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Microsoft.AspNetCore.Hosting;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -7,7 +6,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// Unit tests for <see cref="OptimisticSpriteReadService"/> (WU38 sprite redesign).
-/// The service is a pure string builder with no host/disk dependency — no FakeWebHostEnvironment
+/// The service is a pure string builder with no host/disk dependency — no TempWebHostEnvironment
 /// needed. Tests verify the URL shape from (slug, identifier, animated) triples.
 /// </summary>
 public class SpriteReadServiceTests
@@ -164,7 +163,7 @@ public class LocalSpriteAssetProbeTests : IDisposable
     // ── helpers ─────────────────────────────────────────────────────────────────
 
     private LocalSpriteAssetProbe BuildProbe() =>
-        new(new FakeWebHostEnvironment(_webRoot));
+        new(new TempWebHostEnvironment(_webRoot));
 
     private void CreateStaticSprite(string theme, string identifier)
     {
@@ -178,15 +177,5 @@ public class LocalSpriteAssetProbeTests : IDisposable
         string dir = Path.Combine(_webRoot, "sprites", "themes", theme, "animated");
         Directory.CreateDirectory(dir);
         File.WriteAllBytes(Path.Combine(dir, $"{identifier}.webp"), []);
-    }
-
-    private sealed class FakeWebHostEnvironment(string webRootPath) : IWebHostEnvironment
-    {
-        public string WebRootPath { get; set; } = webRootPath;
-        public string EnvironmentName { get; set; } = "Test";
-        public string ApplicationName { get; set; } = "Test";
-        public string ContentRootPath { get; set; } = webRootPath;
-        public Microsoft.Extensions.FileProviders.IFileProvider WebRootFileProvider { get; set; } = null!;
-        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
     }
 }

@@ -2,7 +2,6 @@ using System.Diagnostics;
 using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using TheCanalaveLibrary.Core;
@@ -34,7 +33,7 @@ public sealed class ImageStorageTelemetryTests : IDisposable
     private readonly FakeLogger<LocalImageStorageService> _logger = new();
 
     private LocalImageStorageService BuildSut() => new(
-        new FakeWebHostEnvironment(_webRoot),
+        new TempWebHostEnvironment(_webRoot),
         // Anonymous viewer + recording limiter: the processor skips the throttle for null UserId,
         // and this suite asserts telemetry, not throttling (ImageUploadProcessorTests covers that).
         new ImageUploadProcessor(
@@ -145,16 +144,5 @@ public sealed class ImageStorageTelemetryTests : IDisposable
         };
         ActivitySource.AddActivityListener(listener);
         return listener;
-    }
-
-    /// <summary>Temp-folder WebRoot; nothing else on the interface is touched by the impl.</summary>
-    private sealed class FakeWebHostEnvironment(string webRoot) : IWebHostEnvironment
-    {
-        public string WebRootPath { get; set; } = webRoot;
-        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
-        public string ApplicationName { get; set; } = "Tests";
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-        public string ContentRootPath { get; set; } = webRoot;
-        public string EnvironmentName { get; set; } = "Development";
     }
 }

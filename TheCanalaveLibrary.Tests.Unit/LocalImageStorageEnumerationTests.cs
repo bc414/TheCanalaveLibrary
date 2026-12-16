@@ -1,6 +1,4 @@
 using FluentAssertions;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -19,7 +17,7 @@ public sealed class LocalImageStorageEnumerationTests : IDisposable
     private readonly string _webRoot =
         Path.Combine(Path.GetTempPath(), "canalave-enumeration-tests", Guid.NewGuid().ToString("N"));
 
-    // Never call SaveAsync on this SUT: see the note above TempWebHostEnvironment.
+    // Never call SaveAsync on this SUT: see the note after the tests.
     private LocalImageStorageService BuildSut() => new(
         new TempWebHostEnvironment(_webRoot),
         new ImageUploadProcessor(new RecordingWriteRateLimitService(), new StubActiveUserContext(),
@@ -119,14 +117,4 @@ public sealed class LocalImageStorageEnumerationTests : IDisposable
     // ImageStorageTelemetryTests' process-wide ActivityListener (run in parallel) would catch it. The
     // save → enumerate round trip is Integration-covered: BlobCleanupTests saves covers through SaveAsync
     // and the sweep finds every one of them referenced.
-
-    private sealed class TempWebHostEnvironment(string webRoot) : IWebHostEnvironment
-    {
-        public string WebRootPath { get; set; } = webRoot;
-        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
-        public string ApplicationName { get; set; } = "Tests";
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-        public string ContentRootPath { get; set; } = webRoot;
-        public string EnvironmentName { get; set; } = "Development";
-    }
 }

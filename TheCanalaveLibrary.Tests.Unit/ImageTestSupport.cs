@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.FileProviders;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Metadata.Profiles.Exif;
@@ -49,6 +51,17 @@ public static class TestImages
         image.SaveAsJpeg(ms);
         return ms.ToArray();
     }
+}
+
+/// <summary>Temp-folder WebRoot for the local storage and sprite SUTs, which read only <c>WebRootPath</c>.</summary>
+internal sealed class TempWebHostEnvironment(string webRoot) : IWebHostEnvironment
+{
+    public string WebRootPath { get; set; } = webRoot;
+    public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+    public string ApplicationName { get; set; } = "Tests";
+    public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    public string ContentRootPath { get; set; } = webRoot;
+    public string EnvironmentName { get; set; } = "Development";
 }
 
 /// <summary>Pass-through limiter for directly-constructed SUTs; records calls for assertions.</summary>
