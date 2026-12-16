@@ -2,7 +2,6 @@ using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using System.Security.Claims;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
@@ -112,11 +111,6 @@ public class StoryPageTests : BunitContext
         return Render<StoryPage>(p => p.Add(c => c.StoryId, story.StoryId));
     }
 
-    /// <summary>Authenticates the viewer as the given user id (drives _isAuthor on the page).</summary>
-    private void AuthenticateAs(int userId) =>
-        _auth.SetAuthorized($"user-{userId}")
-             .SetClaims(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
-
     // ── Publish date (owner ruling: NULL = never published on this site) ─────────────────────
 
     [Fact]
@@ -178,7 +172,7 @@ public class StoryPageTests : BunitContext
     [Fact]
     public void StoryPage_ViewerIsAuthor_RendersEditStoryLink()
     {
-        AuthenticateAs(42); // matches MakeStory's default AuthorId
+        _auth.SignInAs(42); // matches MakeStory's default AuthorId
 
         IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(storyId: 5, authorId: 42));
 
@@ -298,7 +292,7 @@ public class StoryPageTests : BunitContext
     {
         // The author identity forces the section to render even with 0 published chapters,
         // so the author can see the empty state and know to add chapters.
-        AuthenticateAs(42);
+        _auth.SignInAs(42);
 
         IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(storyId: 3, authorId: 42));
 
@@ -337,7 +331,7 @@ public class StoryPageTests : BunitContext
         // Owner ruling + the panel-clobber closure (WU-InertFeatures): the card writes the same
         // IsReadItLater bit the page's panel owns, so the page re-reads the state and hands it down.
         Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _fakeRecommendations.SetGetForStoryResult(
         [
             new RecommendationDto(5, 1, new UserCardDto(43, "Recommender", null, null, []), "<p>read it</p>",
@@ -363,7 +357,7 @@ public class StoryPageTests : BunitContext
         // The other direction (WU-InertFeatures review fixes): the panel reports its accepted flush, the
         // page keeps its copy current, and the section's cards — which latch nothing — come back.
         Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _fakeInteractions.States[1] = UserStoryInteractionStateDto.AllFalse(1) with { IsReadItLater = true };
         _fakeRecommendations.SetGetForStoryResult(
         [

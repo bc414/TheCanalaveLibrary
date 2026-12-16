@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
@@ -147,7 +146,7 @@ public class BookshelvesPageTests : BunitContext
     public void SignedInViewer_ListingsAreSizedByTheirDefaultPaginationSize()
     {
         // The page is [Authorize] in production; the settings read runs before the first load.
-        _auth.SetAuthorized("user-7").SetClaims(new Claim(ClaimTypes.NameIdentifier, "7"));
+        _auth.SignInAs(7);
         _settingsService.DefaultPaginationSize = 50;
 
         RenderPage(BookshelfTab.Favorites);
@@ -160,7 +159,7 @@ public class BookshelvesPageTests : BunitContext
     public void SignedInViewer_WhoseSettingsReadFails_StillGetsTheShelf_AtTwenty()
     {
         // The read is best-effort (WU-TrackerFixes review fixes): a failure keeps 20 and loads the shelf.
-        _auth.SetAuthorized("user-7").SetClaims(new Claim(ClaimTypes.NameIdentifier, "7"));
+        _auth.SignInAs(7);
         _settingsService.GetMySettingsException = new SessionExpiredException();
 
         RenderPage(BookshelfTab.Favorites);

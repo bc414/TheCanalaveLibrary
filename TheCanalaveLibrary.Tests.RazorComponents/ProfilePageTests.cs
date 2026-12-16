@@ -3,7 +3,6 @@ using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using System.Security.Claims;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
@@ -48,9 +47,6 @@ public class ProfilePageTests : BunitContext
     // The viewer: anonymous unless a test calls SignInAs before rendering. AddAuthorization (not a
     // bare cascading value) because the story tabs' TagFilter renders an AuthorizeView.
     private readonly BunitAuthorizationContext _auth;
-
-    private void SignInAs(int userId) =>
-        _auth.SetAuthorized($"user-{userId}").SetClaims(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
 
     public ProfilePageTests()
     {
@@ -159,7 +155,7 @@ public class ProfilePageTests : BunitContext
     [Fact]
     public void SignedInViewer_StoryTabs_AreSizedByTheViewersDefaultPaginationSize()
     {
-        SignInAs(99); // a visitor, not the profile's owner: the size is the VIEWER's preference
+        _auth.SignInAs(99); // a visitor, not the profile's owner: the size is the VIEWER's preference
         _settingsService.DefaultPaginationSize = 50;
 
         Render<ProfilePage>(p => p
@@ -175,7 +171,7 @@ public class ProfilePageTests : BunitContext
         // A WASM tab whose cookie expired after prerender: the auth state still says signed in, the
         // settings read answers 401. Every other read on this public page degrades, so this one must
         // too (WU-TrackerFixes review fixes) — before, the exception reached the page's error boundary.
-        SignInAs(99);
+        _auth.SignInAs(99);
         _settingsService.GetMySettingsException = new SessionExpiredException();
 
         IRenderedComponent<ProfilePage> cut = Render<ProfilePage>(p => p
@@ -212,7 +208,7 @@ public class ProfilePageTests : BunitContext
     [Fact]
     public async Task BlogTab_SignedInVisitor_CanReportAPost_ThroughThePagesDialog()
     {
-        SignInAs(99);
+        _auth.SignInAs(99);
 
         IRenderedComponent<ProfilePage> cut = RenderBlogTab();
         cut.FindAll("button").Where(IsReportButton).Should().ContainSingle(
@@ -234,7 +230,7 @@ public class ProfilePageTests : BunitContext
     [InlineData(true)]  // the owner: never offered on their own posts
     public void BlogTab_NoReport_ForAnonymousViewers_OrTheOwner(bool signedInAsOwner)
     {
-        if (signedInAsOwner) SignInAs(TestUserId);
+        if (signedInAsOwner) _auth.SignInAs(TestUserId);
 
         IRenderedComponent<ProfilePage> cut = RenderBlogTab();
 
@@ -261,7 +257,7 @@ public class ProfilePageTests : BunitContext
     {
         // Wired for everyone, an anonymous Report crashed the page on WASM (the reasons read 401'd) and
         // filed an anonymous report on the circuit.
-        if (signedIn) SignInAs(99);
+        if (signedIn) _auth.SignInAs(99);
 
         IRenderedComponent<ProfilePage> cut = RenderAuthoredTabWithOneStory();
         cut.Find("button[aria-label='Story options']").Click();
@@ -274,7 +270,7 @@ public class ProfilePageTests : BunitContext
     {
         // A WASM tab whose cookie expired after prerender: the marks read answers 401. It took the story
         // tab down through the page's error boundary; the cards now render unmarked.
-        SignInAs(99);
+        _auth.SignInAs(99);
         _interactionReadService.StatesException = new SessionExpiredException();
 
         IRenderedComponent<ProfilePage> cut = RenderAuthoredTabWithOneStory();

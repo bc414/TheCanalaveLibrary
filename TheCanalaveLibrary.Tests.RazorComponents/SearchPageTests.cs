@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
@@ -66,12 +65,6 @@ public class SearchPageTests : BunitContext
         // discovery is public). TagFilter's WU43 flyouts stay off the DOM the same way.
         _auth = this.AddAuthorization();
     }
-
-    /// <summary>Authenticates the viewer as the given user id (drives the reader-setting-default
-    /// path in SearchPage.OnInitializedAsync — WU-DiscoveryOverrideUI).</summary>
-    private void AuthenticateAs(int userId) =>
-        _auth.SetAuthorized($"user-{userId}")
-             .SetClaims(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
 
     // ── Factory helpers ──────────────────────────────────────────────────────────
 
@@ -250,7 +243,7 @@ public class SearchPageTests : BunitContext
     [Fact]
     public void Authenticated_RandomBatch_UsesReaderSettingDefaultPaginationSize()
     {
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.DefaultPaginationSize = 35;
         _settingsService.DefaultSearchSort = DefaultSortOrder.Random; // isolate the batch-size assertion
         _storyReadService.RandomBatch = [MakeStory(1)];
@@ -264,7 +257,7 @@ public class SearchPageTests : BunitContext
     [Fact]
     public void Authenticated_DefaultSearchSortDatePublished_LoadsSortedModeOnInitialRender()
     {
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.DefaultSearchSort = DefaultSortOrder.DatePublished;
         _storyReadService.ListingsResult = ([MakeStory(1), MakeStory(2)], 2);
 
@@ -283,7 +276,7 @@ public class SearchPageTests : BunitContext
         // every DefaultSortOrder value with no per-surface restriction) — a default set to it must
         // not be applied verbatim; the page falls back to Random rather than passing an
         // inapplicable sort straight through to the query.
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.DefaultSearchSort = DefaultSortOrder.Score;
         _storyReadService.RandomBatch = [MakeStory(1)];
 
@@ -299,7 +292,7 @@ public class SearchPageTests : BunitContext
     [Fact]
     public async Task Authenticated_SortedPages_UseTheReaderSettingsPageSize_OnLoadAndOnApply()
     {
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.DefaultSearchSort = DefaultSortOrder.DatePublished;
         _settingsService.DefaultPaginationSize = 35;
         _storyReadService.ListingsResult = ([MakeStory(1)], 1);
@@ -319,7 +312,7 @@ public class SearchPageTests : BunitContext
     {
         // The snapshot stores ids only, so its ToFilter carries the DTO's 20; the restore must keep the
         // viewer's size (WU-TrackerFixes review fixes: this path had no test).
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.DefaultSearchSort = DefaultSortOrder.Random; // first load is a random batch
         _settingsService.DefaultPaginationSize = 35;
         _storyReadService.ListingsResult = ([MakeStory(1)], 1);
@@ -342,7 +335,7 @@ public class SearchPageTests : BunitContext
     public void Authenticated_SettingsReadFails_KeepsTheAnonymousDefaults()
     {
         // Best-effort (WU-TrackerFixes review fixes): the page renders its random batch.
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.GetMySettingsException = new SessionExpiredException();
 
         IRenderedComponent<SearchPage> cut = RenderPage();
@@ -357,7 +350,7 @@ public class SearchPageTests : BunitContext
     {
         // The pager's total travels with the restored page. It was recomputed from Items on restore, so a
         // sorted first load showed three cards and no pager after the prerender handoff.
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.DefaultSearchSort = DefaultSortOrder.DatePublished;
         _settingsService.DefaultPaginationSize = 3;
         await this.RestoreDeclarativeStateAsync<SearchPage>(
@@ -380,7 +373,7 @@ public class SearchPageTests : BunitContext
         // filed an anonymous report on the circuit.
         if (signedIn)
         {
-            AuthenticateAs(7);
+            _auth.SignInAs(7);
             _settingsService.DefaultSearchSort = DefaultSortOrder.Random;
         }
         IRenderedComponent<SearchPage> cut = RenderPage(items: [MakeStory(1)]);
@@ -395,7 +388,7 @@ public class SearchPageTests : BunitContext
     {
         // A WASM tab whose cookie expired after prerender: the marks read answers 401. It took the page
         // down; the cards now render unmarked.
-        AuthenticateAs(7);
+        _auth.SignInAs(7);
         _settingsService.DefaultSearchSort = DefaultSortOrder.Random;
         _interactionReadService.StatesException = new SessionExpiredException();
 

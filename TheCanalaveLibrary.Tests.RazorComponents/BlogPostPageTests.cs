@@ -3,7 +3,6 @@ using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using System.Security.Claims;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
@@ -72,10 +71,6 @@ public class BlogPostPageTests : BunitContext
             Kind: kind,
             ViewerHasCompletedStory: viewerHasCompletedStory);
 
-    private void AuthenticateAs(int userId) =>
-        _auth.SetAuthorized($"user-{userId}")
-             .SetClaims(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
-
     private IRenderedComponent<BlogPostPage> RenderPage(BlogPostDto post)
     {
         _blogService.Post = post;
@@ -100,7 +95,7 @@ public class BlogPostPageTests : BunitContext
     {
         // The author link pointed at /profile/{id}, a route that does not exist (404) — found in the
         // WU-AccessGateSweep2 browser pass. Profiles live at /user/{id}.
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost());
 
         cut.FindAll("a").Single(a => a.TextContent.Trim() == "Author")
@@ -115,7 +110,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void ProfilePost_Author_SeesEditLink_ToTheProfileEditor()
     {
-        AuthenticateAs(AuthorId);
+        _auth.SignInAs(AuthorId);
         var cut = RenderPage(MakePost(kind: BlogPostKind.Profile));
 
         EditLink(cut).Should().NotBeNull();
@@ -129,7 +124,7 @@ public class BlogPostPageTests : BunitContext
     {
         // /blog/{id}/edit is the profile-post editor; the profile update path answers not-found for a
         // group or site id (the owner ruling's per-subtype lifecycle), so the link would dead-end.
-        AuthenticateAs(AuthorId);
+        _auth.SignInAs(AuthorId);
         var cut = RenderPage(MakePost(kind: kind));
 
         EditLink(cut).Should().BeNull($"a {kind} post's author has no profile-editor route");
@@ -138,7 +133,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void ProfilePost_NonAuthor_SeesNoEditLink()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(kind: BlogPostKind.Profile));
 
         EditLink(cut).Should().BeNull();
@@ -149,7 +144,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void SpoilerPost_NonAuthor_RendersBlurCurtain()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(hasSpoilers: true));
 
         CurtainShown(cut).Should().BeTrue("a HasSpoilers post must render spoiler-covered for non-authors");
@@ -167,7 +162,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void SpoilerPost_Author_SeesNoCurtain()
     {
-        AuthenticateAs(AuthorId);
+        _auth.SignInAs(AuthorId);
         var cut = RenderPage(MakePost(hasSpoilers: true));
 
         CurtainShown(cut).Should().BeFalse("the author wrote the spoiler — auto-reveal");
@@ -177,7 +172,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void NonSpoilerPost_HasNoCurtain()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(hasSpoilers: false));
 
         CurtainShown(cut).Should().BeFalse();
@@ -188,7 +183,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void NonStoryLinkedSpoiler_RevealClick_UnblursImmediately()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(hasSpoilers: true, storyId: null));
 
         RevealButton(cut).Click();
@@ -201,7 +196,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void StoryLinked_ViewerCompleted_RevealClick_UnblursWithoutDialog()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(hasSpoilers: true, storyId: 5, viewerHasCompletedStory: true));
 
         RevealButton(cut).Click();
@@ -213,7 +208,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void StoryLinked_ViewerNotCompleted_RevealClick_OpensConfirmDialog_StaysBlurred()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(hasSpoilers: true, storyId: 5, viewerHasCompletedStory: false));
 
         RevealButton(cut).Click();
@@ -226,7 +221,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void StoryLinked_ViewerNotCompleted_ConfirmingDialog_Reveals()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(hasSpoilers: true, storyId: 5, viewerHasCompletedStory: false));
 
         RevealButton(cut).Click();
@@ -239,7 +234,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void StoryLinked_ViewerNotCompleted_CancellingDialog_StaysCovered()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost(hasSpoilers: true, storyId: 5, viewerHasCompletedStory: false));
 
         RevealButton(cut).Click();
@@ -324,7 +319,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public async Task SignedInNonAuthor_SeesReportPost_WhichOpensTheReportDialog_AndFilesABlogPostReport()
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         var cut = RenderPage(MakePost());
 
         ReportPostButton(cut).Should().NotBeNull();
@@ -341,7 +336,7 @@ public class BlogPostPageTests : BunitContext
     [Fact]
     public void ReportPost_IsHidden_ForTheAuthor()
     {
-        AuthenticateAs(AuthorId);
+        _auth.SignInAs(AuthorId);
         ReportPostButton(RenderPage(MakePost())).Should().BeNull("nobody reports their own post");
     }
 
@@ -350,7 +345,7 @@ public class BlogPostPageTests : BunitContext
     [InlineData(BlogPostKind.Site, false)] // staff announcements
     public void ReportPost_ByPostKind(BlogPostKind kind, bool offered)
     {
-        AuthenticateAs(ViewerId);
+        _auth.SignInAs(ViewerId);
         (ReportPostButton(RenderPage(MakePost(kind: kind))) is not null).Should().Be(offered);
     }
 
