@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0119
+next id: TA-0120
 
 ## Entries
 
@@ -738,4 +738,10 @@ next id: TA-0119
 - do: every page names a site icon the app serves, so a browser's request for it no longer answers 404
 - why: App.razor's head links no icon and the app serves no /favicon.ico, so each first page load logs a 404 to the browser console and the tab shows the browser's blank icon; seen on 2026-12-16 by C1R2-63's finisher on every page it loaded
 - code: TheCanalaveLibrary.Server/Components/App.razor
+- added: 2026-12-16
+
+### TA-0119 · bug · Five avatar images show a broken-image glyph when their file is missing
+- do: the avatar images in UserCard, UserPicker's results, ModUsersPage's user header, ComposeConversationModal's picked recipient and ModSpotlightPage's grant recipient each fall back to the default avatar when their URL fails to load, as the other avatar images do through data-fallback-src
+- why: the style ruling on out-of-band asset images has every avatar image handle a miss in markup, and these five carry src, alt and class only, so an uploaded avatar whose file is gone renders the browser's broken-image glyph; seen on 2026-12-16 by C1R2-68's fidelity reviewer in the diff and by its finisher on the running app, where each rendered with no data-fallback-src
+- code: TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Users/UserPicker.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor
 - added: 2026-12-16
