@@ -28,7 +28,7 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
     {
         if (storyIds.Count == 0) return [];
 
-        string query = string.Join('&', storyIds.Select(id => $"storyIds={id}"));
+        string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
         return await Http.GetFromJsonAsync<StoryListingDto[]>($"api/stories/by-ids?{query}") ?? [];
     }
 
@@ -43,7 +43,7 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
         string url = "api/stories/query";
         List<string> queryParts = [];
         if (restrictToStoryIds is { Count: > 0 })
-            queryParts.AddRange(restrictToStoryIds.Select(id => $"restrictToStoryIds={id}"));
+            queryParts.Add(ClientHttpHelpers.IdsQuery("restrictToStoryIds", restrictToStoryIds));
         if (personalScope)
             queryParts.Add("personalScope=true");
         if (queryParts.Count > 0)
@@ -64,7 +64,7 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
     {
         if (storyIds.Count == 0) return []; // mirrors the server impl's short-circuit
 
-        string query = string.Join('&', storyIds.Select(id => $"storyIds={id}"));
+        string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
         return await Http.GetFromJsonAsync<List<GatedMetadataDto>>($"api/stories/gated-cards?{query}") ?? [];
     }
 

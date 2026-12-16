@@ -29,7 +29,7 @@ public class ClientTagReadService(HttpClient http) : ITagReadService
     {
         if (tagIds.Count == 0) return [];
 
-        string query = string.Join('&', tagIds.Select(id => $"ids={id}"));
+        string query = ClientHttpHelpers.IdsQuery("ids", tagIds);
         return await Http.GetFromJsonAsync<List<TagChipDto>>($"api/tags/chips/by-ids?{query}") ?? [];
     }
 }

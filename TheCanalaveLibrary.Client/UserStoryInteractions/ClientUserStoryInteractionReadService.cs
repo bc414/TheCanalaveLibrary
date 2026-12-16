@@ -24,7 +24,7 @@ public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStory
     {
         if (storyIds.Count == 0) return new Dictionary<int, UserStoryInteractionStateDto>();
 
-        string query = string.Join('&', storyIds.Select(id => $"storyIds={id}"));
+        string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
         return await Http.GetFromJsonAsync<Dictionary<int, UserStoryInteractionStateDto>>(
             $"api/user-story-interactions/by-ids?{query}") ?? new Dictionary<int, UserStoryInteractionStateDto>();
     }

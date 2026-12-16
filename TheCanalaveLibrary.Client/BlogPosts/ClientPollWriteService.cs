@@ -59,9 +59,9 @@ public sealed class ClientPollWriteService(HttpClient http) : ClientPollReadServ
     {
         // optionIds may be empty (retract all votes) — build the query without a stray leading
         // '&' in that case.
-        string optionIdsQuery = string.Concat(optionIds.Select(id => $"optionIds={id}&"));
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/polls/{pollId}/vote?{optionIdsQuery}voteAnonymously={voteAnonymously}", content: null);
+        string query = $"voteAnonymously={voteAnonymously}";
+        if (optionIds.Length > 0) query = ClientHttpHelpers.IdsQuery("optionIds", optionIds) + "&" + query;
+        HttpResponseMessage response = await Http.PostAsync($"api/polls/{pollId}/vote?{query}", content: null);
         await ThrowIfWriteFailedAsync(response);
         // Null after a withdrawal from a poll the caller can no longer see (owner ruling) — the server writes
         // an empty 200 body for a null result, which ReadFromJsonAsync would throw on.

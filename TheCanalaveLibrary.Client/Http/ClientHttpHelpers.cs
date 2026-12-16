@@ -198,6 +198,12 @@ internal static class ClientHttpHelpers
             : JsonSerializer.Deserialize<T>(raw, JsonSerializerOptions.Web);
     }
 
+    /// <summary>The query form of a client id list sent in a URL, which the endpoint binds to an
+    /// <c>int[]</c>: one <c>name=id</c> pair per id, joined by <c>&amp;</c> (<c>name=1&amp;name=2</c>);
+    /// empty for no ids.</summary>
+    public static string IdsQuery(string name, IEnumerable<int> ids) =>
+        string.Join('&', ids.Select(id => $"{name}={id}"));
+
     /// <summary>The form every client upload posts: one <c>file</c> part, which the endpoint reads
     /// back as <c>IFormFile</c>, carrying <paramref name="contentType"/> when one is given. Disposing
     /// the form disposes the part and its stream.</summary>

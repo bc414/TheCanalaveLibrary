@@ -52,9 +52,12 @@ public class ClientManualTreeSearchReadService(HttpClient http) : IManualTreeSea
         // Mirror the server impl's no-op short-circuit — no round trip when nothing was asked for.
         if (storyIds.Count == 0 && userIds.Count == 0) return new ManualTreeNodeDisplaysDto([], []);
 
-        IEnumerable<string> storyParams = storyIds.Select(id => $"storyIds={id}");
-        IEnumerable<string> userParams = userIds.Select(id => $"userIds={id}");
-        string query = string.Join('&', storyParams.Concat(userParams));
+        // Either list may be empty: its empty part is dropped, so the query has no stray '&'.
+        string query = string.Join('&', new[]
+        {
+            ClientHttpHelpers.IdsQuery("storyIds", storyIds),
+            ClientHttpHelpers.IdsQuery("userIds", userIds),
+        }.Where(part => part.Length > 0));
 
         return (await http.GetFromJsonAsync<ManualTreeNodeDisplaysDto>(
             $"api/manual-tree-search/node-displays?{query}"))!;
