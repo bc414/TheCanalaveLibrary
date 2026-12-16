@@ -47,7 +47,7 @@
                 @if (_grantRecipient is not null)
                 {
                     <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-1.5">
-                        <img src="@(_grantRecipient.AvatarUrl ?? "/img/default-avatar.svg")" alt="" class="h-5 w-5 rounded-full object-cover" />
+                        <img src="@(_grantRecipient.AvatarUrl ?? ImageDefaults.AvatarUrl)" alt="" class="h-5 w-5 rounded-full object-cover" />
                         <span class="text-sm font-medium text-(--color-text)">@_grantRecipient.Username</span>
                         <button type="button" @onclick="() => _grantRecipient = null" disabled="@_busy"
                                 class="text-xs text-(--color-action-ink) hover:underline">

@@ -16,10 +16,10 @@
     <div class="flex items-start gap-3">
         @* alt="" (WU-A11y, 2026-07-31): the adjacent username <span> already carries the name -
            see AccessibleNameAssertions/check-a11y.ps1 rule F for the site-wide avatar convention. *@
-        <img src="@(Conversation.OtherParticipant?.AvatarUrl ?? DefaultAvatarUrl)"
+        <img src="@(Conversation.OtherParticipant?.AvatarUrl ?? ImageDefaults.AvatarUrl)"
              alt=""
              class="h-10 w-10 flex-none rounded-full object-cover"
-             data-fallback-src="@DefaultAvatarUrl" />
+             data-fallback-src="@ImageDefaults.AvatarUrl" />
 
         <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
@@ -68,8 +68,6 @@
 </a>
 
 @code {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
-
     [Parameter, EditorRequired] public ConversationSummaryDto Conversation { get; set; } = null!;
 
     /// <summary>Highlights this item when its conversation is the currently viewed one.</summary>

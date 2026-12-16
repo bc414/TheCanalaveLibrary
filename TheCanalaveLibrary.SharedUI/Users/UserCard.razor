@@ -10,7 +10,7 @@
    Badges render up to 3 (capped here, ordered by DisplayOrder — producers emit all visible). *@
 
 <div class="relative inline-flex items-center gap-2 rounded-xl bg-surface px-3 py-2">
-    <img src="@(User.AvatarUrl ?? DefaultAvatarUrl)" alt="" class="size-10 rounded-full shrink-0" loading="lazy" />
+    <img src="@(User.AvatarUrl ?? ImageDefaults.AvatarUrl)" alt="" class="size-10 rounded-full shrink-0" loading="lazy" />
 
     <div class="flex min-w-0 flex-col">
         <a href="@ProfileHref" class="block truncate font-bold text-text hover:underline">@User.Username</a>
@@ -60,8 +60,6 @@
 </div>
 
 @code {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
-
     [Parameter, EditorRequired]
     public UserCardDto User { get; set; } = null!;
 

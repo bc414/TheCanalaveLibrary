@@ -68,7 +68,7 @@ public class ServerRecommendationReadService(
                     r.Recommender.Id,
                     r.Recommender.UserName!,
                     r.Recommender.Tagline,
-                    r.Recommender.ProfilePictureRelativeUrl ?? ServerUserProfileReadService.DefaultAvatarUrl,
+                    r.Recommender.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl,
                     r.Recommender.UserBadges
                         .AsQueryable().Where(SiteBadges.IsDisplayed)
                         .OrderBy(ub => ub.DisplayOrder)
@@ -158,7 +158,7 @@ public class ServerRecommendationReadService(
                 r.Recommender.Id,
                 r.Recommender.UserName!,
                 r.Recommender.Tagline,
-                r.Recommender.ProfilePictureRelativeUrl ?? ServerUserProfileReadService.DefaultAvatarUrl,
+                r.Recommender.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl,
                 r.Recommender.UserBadges
                     .AsQueryable().Where(SiteBadges.IsDisplayed)
                     .OrderBy(ub => ub.DisplayOrder)

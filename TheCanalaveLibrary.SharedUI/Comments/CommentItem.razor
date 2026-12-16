@@ -15,11 +15,11 @@
 
     @* ── Author block ─────────────────────────────────────────────────────────── *@
     <div class="flex items-center gap-3">
-        <img src="@(Comment.AuthorAvatarUrl ?? DefaultAvatarUrl)"
+        <img src="@(Comment.AuthorAvatarUrl ?? ImageDefaults.AvatarUrl)"
              alt=""
              class="size-10 rounded-full object-cover flex-shrink-0"
              loading="lazy"
-             data-fallback-src="@DefaultAvatarUrl" />
+             data-fallback-src="@ImageDefaults.AvatarUrl" />
 
         <div class="flex flex-col leading-tight">
             @if (Comment.AuthorId is not null)
@@ -162,8 +162,6 @@
 </div>
 
 @code {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
-
     [Parameter, EditorRequired] public CommentDto Comment { get; set; } = default!;
 
     /// <summary>True when Comment.AuthorId == the viewing user's ID. Gated on author for edit/delete.</summary>

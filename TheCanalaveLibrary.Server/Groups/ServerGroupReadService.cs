@@ -167,8 +167,8 @@ public class ServerGroupReadService(
                 m.UserId,
                 m.User != null ? m.User.UserName : null,
                 m.User != null
-                    ? (m.User.ProfilePictureRelativeUrl ?? ServerUserProfileReadService.DefaultAvatarUrl)
-                    : ServerUserProfileReadService.DefaultAvatarUrl,
+                    ? (m.User.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl)
+                    : ImageDefaults.AvatarUrl,
                 m.Role,
                 m.DateJoined))
             .ToListAsync();

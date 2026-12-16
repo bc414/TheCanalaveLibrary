@@ -13,8 +13,6 @@ public partial class ServerMessagingReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser) : IMessagingReadService
 {
-    private const string DefaultAvatarUrl = ServerUserProfileReadService.DefaultAvatarUrl;
-
     /// <summary>
     /// How a participant whose account was deleted reads: the site-wide "[deleted user]" placeholder
     /// (owner ruling; was "[deleted]" for a sender and "[unknown]" for a vanished other
@@ -133,7 +131,7 @@ public partial class ServerMessagingReadService(
                     : new MessagingParticipantDto(
                         r.OtherParticipant.UserId,
                         r.OtherParticipant.Username ?? DeletedUserLabel,
-                        r.OtherParticipant.AvatarUrl ?? DefaultAvatarUrl),
+                        r.OtherParticipant.AvatarUrl ?? ImageDefaults.AvatarUrl),
                 r.LastMessageHtmlPrefix is null ? null : MakePreview(r.LastMessageHtmlPrefix),
                 r.LastMessageDate,
                 r.UnreadCount))
@@ -194,7 +192,7 @@ public partial class ServerMessagingReadService(
                     : new MessagingParticipantDto(
                         header.OtherParticipant.UserId,
                         header.OtherParticipant.Username ?? DeletedUserLabel,
-                        header.OtherParticipant.AvatarUrl ?? DefaultAvatarUrl),
+                        header.OtherParticipant.AvatarUrl ?? ImageDefaults.AvatarUrl),
                 [],
                 totalMessageCount,
                 header.IsArchived);
@@ -210,8 +208,8 @@ public partial class ServerMessagingReadService(
                 m.SenderUserId,
                 m.SenderUser != null ? m.SenderUser.UserName! : DeletedUserLabel,
                 m.SenderUser != null
-                    ? (m.SenderUser.ProfilePictureRelativeUrl ?? DefaultAvatarUrl)
-                    : DefaultAvatarUrl,
+                    ? (m.SenderUser.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl)
+                    : ImageDefaults.AvatarUrl,
                 m.MessageText,
                 m.DateSent,
                 m.SenderUserId == viewerId))
@@ -222,7 +220,7 @@ public partial class ServerMessagingReadService(
             : new MessagingParticipantDto(
                 header.OtherParticipant.UserId,
                 header.OtherParticipant.Username ?? DeletedUserLabel,
-                header.OtherParticipant.AvatarUrl ?? DefaultAvatarUrl);
+                header.OtherParticipant.AvatarUrl ?? ImageDefaults.AvatarUrl);
 
         return new ConversationThreadDto(
             conversationId,
@@ -265,7 +263,7 @@ public partial class ServerMessagingReadService(
             .Select(u => new MessagingParticipantDto(
                 u.Id,
                 u.UserName!,
-                u.ProfilePictureRelativeUrl ?? DefaultAvatarUrl))
+                u.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl))
             .FirstOrDefaultAsync();
     }
 

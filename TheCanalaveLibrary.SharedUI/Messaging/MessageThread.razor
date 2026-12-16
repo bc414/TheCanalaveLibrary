@@ -21,10 +21,10 @@ else
         @* Header *@
         <div class="flex items-center gap-3 border-b border-(--color-border) px-4 py-3">
             @* alt="" (WU-A11y, 2026-07-31): the adjacent name <p> already carries the name. *@
-            <img src="@(Thread.OtherParticipant?.AvatarUrl ?? DefaultAvatarUrl)"
+            <img src="@(Thread.OtherParticipant?.AvatarUrl ?? ImageDefaults.AvatarUrl)"
                  alt=""
                  class="h-9 w-9 rounded-full object-cover"
-                 data-fallback-src="@DefaultAvatarUrl" />
+                 data-fallback-src="@ImageDefaults.AvatarUrl" />
             <div class="min-w-0">
                 @if (Thread.OtherParticipant is { } other)
                 {
@@ -99,8 +99,6 @@ else
 }
 
 @code {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
-
     /// <summary>
     /// The current thread data. Messages should be newest-first for correct flex-col-reverse
     /// rendering. When null, a "no conversation selected" placeholder is shown.

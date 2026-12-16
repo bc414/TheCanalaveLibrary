@@ -19,15 +19,13 @@
                    NotFoundText="No users found">
     <ResultTemplate Context="user">
         <span class="flex items-center gap-2">
-            <img src="@(user.AvatarUrl ?? DefaultAvatarUrl)" alt="" class="size-6 rounded-full shrink-0" loading="lazy" />
+            <img src="@(user.AvatarUrl ?? ImageDefaults.AvatarUrl)" alt="" class="size-6 rounded-full shrink-0" loading="lazy" />
             <span>@user.Username</span>
         </span>
     </ResultTemplate>
 </CanalaveTypeahead>
 
 @code {
-    private const string DefaultAvatarUrl = "/img/default-avatar.svg";
-
     [Parameter] public string Placeholder { get; set; } = "Type to search for a user...";
 
     /// <summary>Excludes this user id from results — e.g. the caller's own id, so a self-credit

@@ -20,8 +20,6 @@ public class ServerUserProfileReadService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser) : IUserProfileReadService
 {
-    internal const string DefaultAvatarUrl = "/img/default-avatar.svg";
-
     // The full user card projection. Applying it to a user inside another projection would mean
     // compiling or invoking it, which EF cannot translate, so a nested card (the vouch card here, the
     // recommender cards in ServerRecommendationReadService) keeps its own copy.
@@ -29,7 +27,7 @@ public class ServerUserProfileReadService(
         u.Id,
         u.UserName!,
         u.Tagline,
-        u.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
+        u.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl,
         u.UserBadges
             .AsQueryable().Where(SiteBadges.IsDisplayed)
             .OrderBy(ub => ub.DisplayOrder)
@@ -84,7 +82,7 @@ public class ServerUserProfileReadService(
                     v.VouchedUser.Id,
                     v.VouchedUser.UserName!,
                     v.VouchedUser.Tagline,
-                    v.VouchedUser.ProfilePictureRelativeUrl ?? DefaultAvatarUrl,
+                    v.VouchedUser.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl,
                     v.VouchedUser.UserBadges
                     .AsQueryable().Where(SiteBadges.IsDisplayed)
                     .OrderBy(ub => ub.DisplayOrder)
@@ -121,7 +119,7 @@ public class ServerUserProfileReadService(
         return new ProfileHeaderDto(
             row.Id,
             row.Username,
-            row.AvatarUrl ?? DefaultAvatarUrl,
+            row.AvatarUrl ?? ImageDefaults.AvatarUrl,
             row.Tagline,
             row.Badges,
             vouches,
