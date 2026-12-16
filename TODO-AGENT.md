@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0120
+next id: TA-0121
 
 ## Entries
 
@@ -744,4 +744,10 @@ next id: TA-0120
 - do: the avatar images in UserCard, UserPicker's results, ModUsersPage's user header, ComposeConversationModal's picked recipient and ModSpotlightPage's grant recipient each fall back to the default avatar when their URL fails to load, as the other avatar images do through data-fallback-src
 - why: the style ruling on out-of-band asset images has every avatar image handle a miss in markup, and these five carry src, alt and class only, so an uploaded avatar whose file is gone renders the browser's broken-image glyph; seen on 2026-12-16 by C1R2-68's fidelity reviewer in the diff and by its finisher on the running app, where each rendered with no data-fallback-src
 - code: TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Users/UserPicker.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor
+- added: 2026-12-16
+
+### TA-0120 · bug · A list's owner with mature content off finds their own M entries hidden behind the mature line
+- do: the owner of a custom list whose mature setting is off sees, on the list's page in both render modes, every entry the list's count includes as a story card, and no `mature story isn't shown` line for their own list; any other viewer's cards stay rating-filtered and keep the line
+- why: the list's ids and count lift the rating filter for the owner, but CustomListPage hydrates the ids with GetListingsByIdsAsync, which applies it again, the re-filtering TA-0101 finds in five own-story lists, and GetListHiddenMatureAsync's gate lets the owner through though comments in it and in the page say it answers the owner []; seen on 2026-12-16 by C1R2-71's correctness reviewer and its finisher, when ReaderGamma's public list showed `3 stories`, two cards and `1 mature story isn't shown` over the circuit, and their private list `2 stories`, one card and the same line on WASM
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
 - added: 2026-12-16
