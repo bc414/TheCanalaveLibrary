@@ -33,7 +33,7 @@ public class ServerUserProfileReadService(
         u.UserBadges
             .AsQueryable().Where(SiteBadges.IsDisplayed)
             .OrderBy(ub => ub.DisplayOrder)
-            .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
+            .Select(SiteBadges.ToCardBadge)
             .ToList());
 
     public async Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate)
@@ -55,7 +55,7 @@ public class ServerUserProfileReadService(
                 Badges           = u.UserBadges
                     .AsQueryable().Where(SiteBadges.IsDisplayed)
                     .OrderBy(ub => ub.DisplayOrder)
-                    .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
+                    .Select(SiteBadges.ToCardBadge)
                     .ToList()
             })
             .FirstOrDefaultAsync();
@@ -88,7 +88,7 @@ public class ServerUserProfileReadService(
                     v.VouchedUser.UserBadges
                     .AsQueryable().Where(SiteBadges.IsDisplayed)
                     .OrderBy(ub => ub.DisplayOrder)
-                    .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
+                    .Select(SiteBadges.ToCardBadge)
                     .ToList()),
                 v.VouchText,
                 v.DateVouched))

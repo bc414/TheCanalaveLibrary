@@ -52,4 +52,11 @@ public static class SiteBadges
     /// </summary>
     public static readonly Expression<Func<UserBadge, bool>> IsDisplayed =
         ub => ub.DisplayOrder > 0 && (ub.EarnedCount > 0 || !CounterBackedKeys.Contains(ub.BadgeKey));
+
+    /// <summary>
+    /// The one <c>UserCardBadgeDto</c> projection, applied after <see cref="IsDisplayed"/> and the
+    /// <c>DisplayOrder</c> sort, so every card, nested ones included, shows a badge the same way.
+    /// </summary>
+    internal static readonly Expression<Func<UserBadge, UserCardBadgeDto>> ToCardBadge =
+        ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount);
 }

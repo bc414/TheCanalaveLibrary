@@ -72,7 +72,7 @@ public class ServerRecommendationReadService(
                     r.Recommender.UserBadges
                         .AsQueryable().Where(SiteBadges.IsDisplayed)
                         .OrderBy(ub => ub.DisplayOrder)
-                        .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
+                        .Select(SiteBadges.ToCardBadge)
                         .ToList()),
                 r.RecommendationDetail.Text,
                 r.LikeCount,
@@ -162,7 +162,7 @@ public class ServerRecommendationReadService(
                 r.Recommender.UserBadges
                     .AsQueryable().Where(SiteBadges.IsDisplayed)
                     .OrderBy(ub => ub.DisplayOrder)
-                    .Select(ub => new UserCardBadgeDto(ub.BadgeKeyNavigation.IconBaseUrl, ub.BadgeKeyNavigation.DisplayName, ub.EarnedCount))
+                    .Select(SiteBadges.ToCardBadge)
                     .ToList()),
             r.RecommendationDetail.Text,
             r.LikeCount,
