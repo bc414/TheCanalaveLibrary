@@ -32,5 +32,5 @@ public interface ISpotlightSlotAllocator
     Task<int> GetRemainingMonthlyGrantCapacityAsync();
 
     /// <summary>Most recent grants for the mod surface, newest first. Moderator-only.</summary>
-    Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync(int take = 50);
+    Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync();
 }

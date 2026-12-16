@@ -30,9 +30,8 @@ public sealed class ClientSpotlightSlotAllocator(HttpClient http) : ISpotlightSl
     public async Task<int> GetRemainingMonthlyGrantCapacityAsync() =>
         await http.GetFromJsonAsync<int>("api/spotlight-slots/remaining-capacity");
 
-    public async Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync(int take = 50) =>
-        await http.GetFromJsonAsync<IReadOnlyList<SpotlightSlotAdminDto>>(
-            $"api/spotlight-slots/recent-grants?take={take}") ?? [];
+    public async Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync() =>
+        await http.GetFromJsonAsync<IReadOnlyList<SpotlightSlotAdminDto>>("api/spotlight-slots/recent-grants") ?? [];
 
     private static Task ThrowIfFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new SpotlightValidationException([.. errs]));

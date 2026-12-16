@@ -97,14 +97,14 @@ public class ServerSpotlightSlotAllocator(
         return Math.Max(0, cap - granted);
     }
 
-    public async Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync(int take = 50)
+    public async Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync()
     {
         activeUser.RequireModerator();
 
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         return await readDb.SpotlightSlots
             .OrderByDescending(s => s.GrantedUtc)
-            .Take(take)
+            .Take(50)
             .Select(s => new SpotlightSlotAdminDto(
                 s.SlotId,
                 s.GrantedToUserId,

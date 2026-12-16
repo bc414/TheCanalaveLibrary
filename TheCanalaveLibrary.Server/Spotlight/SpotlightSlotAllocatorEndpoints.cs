@@ -36,9 +36,9 @@ public static class SpotlightSlotAllocatorEndpoints
             EndpointHelpers.ExecuteAsync(async () =>
                 Results.Ok(await allocator.GetRemainingMonthlyGrantCapacityAsync())));
 
-        group.MapGet("/recent-grants", (ISpotlightSlotAllocator allocator, int take) =>
+        group.MapGet("/recent-grants", (ISpotlightSlotAllocator allocator) =>
             EndpointHelpers.ExecuteAsync(async () =>
-                Results.Ok(await allocator.GetRecentGrantsAsync(take))));
+                Results.Ok(await allocator.GetRecentGrantsAsync())));
 
         return app;
     }

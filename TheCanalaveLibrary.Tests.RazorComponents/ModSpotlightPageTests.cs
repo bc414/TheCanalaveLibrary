@@ -95,7 +95,7 @@ public class ModSpotlightPageTests : BunitContext
 
         public Task RevokeSlotAsync(int slotId) => Task.CompletedTask;
         public Task<int> GetRemainingMonthlyGrantCapacityAsync() => Task.FromResult(Remaining);
-        public Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync(int take = 50) => Task.FromResult(Recent);
+        public Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync() => Task.FromResult(Recent);
     }
 
     private sealed class FakeSettings : ISiteSettingsWriteService
