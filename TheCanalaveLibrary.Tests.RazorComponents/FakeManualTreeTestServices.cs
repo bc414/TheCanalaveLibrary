@@ -32,3 +32,12 @@ internal sealed class FakeManualTreeSearchReadService : IManualTreeSearchReadSer
         IReadOnlyCollection<int> storyIds, IReadOnlyCollection<int> userIds, CancellationToken ct = default) =>
         Task.FromResult(Displays);
 }
+
+/// <summary>The user and recommendation builders the ExploreTab and DeepDiveTab tests share.</summary>
+internal static class ManualTreeTestSupport
+{
+    public static UserCardDto MakeUser(int id, string? name = null) => new(id, name ?? $"User{id}", null, null, []);
+
+    public static RecommendationDto MakeRec(int id, int storyId, UserCardDto recommender, bool gem = false, bool spotlight = false) =>
+        new(id, storyId, recommender, "<p>rec body</p>", 3, gem, spotlight, 1, DateTime.UtcNow, false, false);
+}

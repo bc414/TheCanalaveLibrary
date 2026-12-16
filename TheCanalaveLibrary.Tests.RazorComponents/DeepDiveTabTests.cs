@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.ManualTreeTestSupport;
 using static TheCanalaveLibrary.Tests.RazorComponents.StoryListingTestSupport;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
@@ -28,11 +29,6 @@ public class DeepDiveTabTests : BunitContext
         Services.AddScoped<DeviceStore>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
-
-    private static UserCardDto MakeUser(int id, string? name = null) => new(id, name ?? $"User{id}", null, null, []);
-
-    private static RecommendationDto MakeRec(int id, int storyId, UserCardDto recommender, bool gem = false, bool spotlight = false) =>
-        new(id, storyId, recommender, "<p>rec body</p>", 3, gem, spotlight, 1, DateTime.UtcNow, false, false);
 
     [Fact]
     public void RootStory_AutoOpensOnLoad_AddingAuthorAndSpotlightedRecommenders()
