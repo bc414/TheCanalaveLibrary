@@ -16,8 +16,16 @@ public class ClientRecommendationReadService(HttpClient http) : IRecommendationR
     public async Task<List<RecommendationDto>> GetForStoryAsync(int storyId) =>
         await Http.GetFromJsonAsync<List<RecommendationDto>>($"api/recommendations/story/{storyId}") ?? [];
 
+    /// <summary>
+    /// Server-internal — RecommendationEndpoints maps no route for it (only
+    /// <c>ServerSpotlightReadService</c> calls it, in-process). Implemented only to satisfy the
+    /// interface; reaching it over WASM is a bug — same pattern as
+    /// <c>ClientBadgeWriteService.AwardAsync</c>.
+    /// </summary>
     public Task<RecommendationDto?> GetByIdAsync(int recommendationId) =>
-        Http.GetNullableFromJsonAsync<RecommendationDto?>($"api/recommendations/{recommendationId}");
+        throw new NotSupportedException(
+            "GetByIdAsync is server-internal. RecommendationEndpoints maps no HTTP surface for it, " +
+            "so it must never be reachable from a WASM component.");
 
     public async Task<IReadOnlyList<int>> GetRecommendedStoryIdsAsync() =>
         await Http.GetFromJsonAsync<List<int>>("api/recommendations/mine/recommended-story-ids") ?? [];

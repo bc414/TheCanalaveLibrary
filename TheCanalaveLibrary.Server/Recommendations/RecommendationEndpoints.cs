@@ -18,6 +18,8 @@ namespace TheCanalaveLibrary.Server;
 /// from <c>IActiveUserContext</c> but the service degrades gracefully to an empty list/null for
 /// anonymous callers rather than throwing (mirrors <c>IFollowingReadService.GetRelationshipStateAsync</c>'s
 /// zero-state pattern), so they stay public rather than <c>RequireAuthorization()</c>-gated.
+/// <see cref="IRecommendationReadService.GetByIdAsync"/> has no route: only
+/// <c>ServerSpotlightReadService</c> calls it, in-process.
 /// </para>
 /// <para>
 /// Writes (submit/edit/delete/like/Hidden-Gem toggle/spotlight/helpful-prompt answers) require an
@@ -51,10 +53,6 @@ public static class RecommendationEndpoints
 
         group.MapGet("/story/{storyId:int}", async (IRecommendationReadService recs, int storyId) =>
             Results.Ok(await recs.GetForStoryAsync(storyId)));
-
-        group.MapGet("/{recommendationId:int}",
-            async (IRecommendationReadService recs, int recommendationId) =>
-                Results.Json(await recs.GetByIdAsync(recommendationId)));
 
         group.MapGet("/mine/recommended-story-ids", async (IRecommendationReadService recs) =>
             Results.Ok(await recs.GetRecommendedStoryIdsAsync()));
