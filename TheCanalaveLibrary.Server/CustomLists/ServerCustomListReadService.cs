@@ -31,22 +31,7 @@ public class ServerCustomListReadService(
     {
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        var header = await readDb.CustomLists
-            .Where(l => l.CustomListId == listId)
-            .Select(l => new
-            {
-                l.CustomListId,
-                l.ListName,
-                l.IsPublic,
-                l.DateCreated,
-                l.UserId,
-                OwnerUserName = l.User.UserName
-            })
-            .FirstOrDefaultAsync();
-
-        if (header is null) return null;
-        bool isOwner = header.UserId == ActiveUser.UserId;
-        if (!header.IsPublic && !isOwner) return null;
+        if (await VisibleListIsOwnerAsync(readDb, listId) is not bool isOwner) return null;
 
         // Viewer-visible count — matches what GetListStoryIdsAsync returns this viewer. The
         // OWNER counts unfiltered (Personal plane, WU-AccessGate): their own list must show and
@@ -54,31 +39,25 @@ public class ServerCustomListReadService(
         IQueryable<Story> countStories = readDb.Stories;
         if (isOwner)
             countStories = countStories.IgnoreQueryFilters(["ContentRating"]); // elevated read: Personal plane (own list)
-        int storyCount = await readDb.CustomListEntries
-            .CountAsync(e => e.ListId == listId && countStories.Any(s => s.StoryId == e.StoryId));
 
-        return new CustomListDetailDto(
-            header.CustomListId,
-            header.ListName,
-            header.IsPublic,
-            header.DateCreated,
-            header.UserId,
-            header.OwnerUserName ?? "(deleted user)",
-            storyCount);
+        return await readDb.CustomLists
+            .Where(l => l.CustomListId == listId)
+            .Select(l => new CustomListDetailDto(
+                l.CustomListId,
+                l.ListName,
+                l.IsPublic,
+                l.DateCreated,
+                l.UserId,
+                l.User.UserName ?? "(deleted user)",
+                l.CustomListEntries.Count(e => countStories.Any(s => s.StoryId == e.StoryId))))
+            .FirstOrDefaultAsync();
     }
 
     public async Task<IReadOnlyList<int>> GetListStoryIdsAsync(int listId, CustomListSortEnum sort)
     {
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        // Same visibility gate as GetListDetailAsync — not-visible and missing are both empty.
-        var gate = await readDb.CustomLists
-            .Where(l => l.CustomListId == listId)
-            .Select(l => new { l.IsPublic, l.UserId })
-            .FirstOrDefaultAsync();
-        if (gate is null) return [];
-        bool isOwner = gate.UserId == ActiveUser.UserId;
-        if (!gate.IsPublic && !isOwner) return [];
+        if (await VisibleListIsOwnerAsync(readDb, listId) is not bool isOwner) return [];
 
         // Join through the filtered Stories set so rating/takedown-hidden entries drop out here,
         // keeping pagination gap-free (GetListingsByIdsAsync would drop them post-page otherwise).
@@ -119,12 +98,7 @@ public class ServerCustomListReadService(
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        var gate = await readDb.CustomLists
-            .Where(l => l.CustomListId == listId)
-            .Select(l => new { l.IsPublic, l.UserId })
-            .FirstOrDefaultAsync();
-        if (gate is null) return [];
-        if (!gate.IsPublic && gate.UserId != ActiveUser.UserId) return [];
+        if (await VisibleListIsOwnerAsync(readDb, listId) is null) return [];
 
         Rating ceiling = ActiveUser.MaxRating;
         // elevated read: disclosure metadata only (title/author/rating); IsTakenDown stays active.
@@ -166,7 +140,22 @@ public class ServerCustomListReadService(
             .ToListAsync();
     }
 
-    // ── Shared projection ────────────────────────────────────────────────────────
+    // ── Shared gate and projection ───────────────────────────────────────────────
+
+    /// <summary>
+    /// The by-id visibility gate: null when the list is missing or is another user's private list
+    /// (the two answer alike), otherwise whether the viewer owns it.
+    /// </summary>
+    private async Task<bool?> VisibleListIsOwnerAsync(ReadOnlyApplicationDbContext readDb, int listId)
+    {
+        var gate = await readDb.CustomLists
+            .Where(l => l.CustomListId == listId)
+            .Select(l => new { l.IsPublic, l.UserId })
+            .FirstOrDefaultAsync();
+        if (gate is null) return null;
+        bool isOwner = gate.UserId == ActiveUser.UserId;
+        return gate.IsPublic || isOwner ? isOwner : null;
+    }
 
     /// <summary>Newest-created-first summary projection with the viewer-visible story count.</summary>
     private static Task<List<CustomListSummaryDto>> ProjectSummaries(

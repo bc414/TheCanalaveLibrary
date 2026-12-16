@@ -220,7 +220,7 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
     {
         // The write context is unfiltered: a user can file an M-rated story they opened (e.g.
         // before turning mature off) — no rating ceiling applies to personal filing. Their own
-        // READS then hide it (see GetListStoryIdsAsync_RatingFilter test below).
+        // list reads keep it (see MatureOffOwner_KeepsOwnMEntries_AndHiddenMatureFollowsTheListGate).
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_ownerId, showMatureContent: false));
         int mStory = await SeedStoryAsync(rating: Rating.M);
         int id = await CreateAsync("Mixed", false);
@@ -362,6 +362,30 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_otherUserId, showMatureContent: false));
         (await GetStoryIdsAsync(id, CustomListSortEnum.DateAddedAsc)).Should().Equal(eStory);
         (await GetDetailAsync(id))!.StoryCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task MatureOffOwner_KeepsOwnMEntries_AndHiddenMatureFollowsTheListGate()
+    {
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_ownerId, showMatureContent: false));
+        int eStory = await SeedStoryAsync(rating: Rating.E);
+        int mStory = await SeedStoryAsync(rating: Rating.M);
+        int publicId = await CreateAsync("Public Mixed", isPublic: true);
+        int privateId = await CreateAsync("Private Mixed", isPublic: false);
+        foreach (int id in new[] { publicId, privateId })
+        {
+            await AddStoryAsync(id, eStory);
+            await AddStoryAsync(id, mStory);
+        }
+
+        // Personal plane: the owner's ids and count keep their M entry with mature content off.
+        (await GetStoryIdsAsync(publicId, CustomListSortEnum.DateAddedAsc)).Should().Equal(eStory, mStory);
+        (await GetDetailAsync(publicId))!.StoryCount.Should().Be(2);
+
+        // A mature-off non-owner gets the hidden M entry's metadata for the public list only.
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_otherUserId, showMatureContent: false));
+        (await GetHiddenMatureAsync(publicId)).Select(g => g.RevealTargetId).Should().Equal(mStory);
+        (await GetHiddenMatureAsync(privateId)).Should().BeEmpty();
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -575,6 +599,13 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
         using IServiceScope scope = Factory.Services.CreateScope();
         ICustomListReadService svc = scope.ServiceProvider.GetRequiredService<ICustomListReadService>();
         return await svc.GetListStoryIdsAsync(listId, sort);
+    }
+
+    private async Task<IReadOnlyList<GatedMetadataDto>> GetHiddenMatureAsync(int listId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ICustomListReadService svc = scope.ServiceProvider.GetRequiredService<ICustomListReadService>();
+        return await svc.GetListHiddenMatureAsync(listId);
     }
 
     private async Task<List<CustomListSummaryDto>> GetPublicByUserAsync(int userId)
