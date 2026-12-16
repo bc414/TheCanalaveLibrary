@@ -26,13 +26,12 @@ public class ModSpotlightPageTests : BunitContext
 {
     private readonly FakeAllocator _allocator = new();
     private readonly FakeSettings _settings = new();
-    private readonly FakeUserProfileReadService _userSearch = new();
 
     public ModSpotlightPageTests()
     {
         Services.AddSingleton<ISpotlightSlotAllocator>(_allocator);
         Services.AddSingleton<ISiteSettingsWriteService>(_settings);
-        Services.AddSingleton<IUserProfileReadService>(_userSearch);
+        Services.AddSingleton<IUserProfileReadService>(new FakeUserProfileReadService());
         Services.AddSingleton<IToastService, ToastService>();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -111,16 +110,5 @@ public class ModSpotlightPageTests : BunitContext
             Values[settingKey] = value;
             return Task.CompletedTask;
         }
-    }
-
-    // The page only calls SearchUsersByNameAsync (via UserPicker) — everything else unreachable here.
-    private sealed class FakeUserProfileReadService : IUserProfileReadService
-    {
-        public Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate) =>
-            throw new NotSupportedException();
-        public Task<string?> GetProfileTextAsync(int userId) => throw new NotSupportedException();
-        public Task<ProfileAccessState> GetProfileAccessStateAsync(int userId) => throw new NotSupportedException();
-        public Task<IReadOnlyList<UserCardDto>> SearchUsersByNameAsync(string term) =>
-            Task.FromResult<IReadOnlyList<UserCardDto>>([]);
     }
 }

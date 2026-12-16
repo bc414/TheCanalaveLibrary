@@ -3,8 +3,7 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Minimal in-memory fakes for the services injected by <see cref="ProfilePage"/> and its
-/// sub-components. Used exclusively by <see cref="ProfilePageTests"/>. All methods not needed
+/// Minimal in-memory fakes shared by the tier's page and component tests. All methods not needed
 /// for the specific tests return empty/null defaults; the configurable ones expose public setters.
 /// </summary>
 
