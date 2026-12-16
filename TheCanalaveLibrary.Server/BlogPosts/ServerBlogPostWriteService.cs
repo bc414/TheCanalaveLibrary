@@ -338,57 +338,16 @@ public class ServerBlogPostWriteService(
         return post.BlogPostId;
     }
 
-    // ── Group-post lifecycle (owner ruling, WU-TptHardDelete) ────────────────────
+    // ── Group-post delete (owner ruling, WU-TptHardDelete) ───────────────────────
     // Author-only, gated on the GROUP child set (a profile or site id is not found). No membership
     // recheck: the author owns their row and may have left the group — the EditCommentAsync /
-    // DeleteCommentAsync precedent. No rating-vs-audience check on update: it mirrors create exactly
-    // (the waterfall ruling is pending). No fan-out and no rate limit, mirroring the
-    // profile and site update paths. No BlogPostsWritten move: group create does not move it either.
-
-    public async Task UpdateGroupBlogPostAsync(UpdateGroupBlogPostDto dto)
-    {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("Updating a group blog post requires an authenticated user.");
-
-        List<string> errors = dto.CanSave();
-        if (errors.Count > 0) throw new BlogPostValidationException(errors);
-
-        await RequireOwnGroupPostAsync(dto.BlogPostId, userId, "edit");
-
-        string sanitizedContent = sanitizer.Sanitize(dto.Content);
-
-        // Base-table columns: Title and Content only (author_id never changes after creation).
-        await writeDb.BlogPosts
-            .Where(b => b.BlogPostId == dto.BlogPostId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(b => b.Title,   dto.Title.Trim())
-                .SetProperty(b => b.Content, sanitizedContent));
-
-        // Child-table columns. IsPublished is untouched — group posts publish on create.
-        await writeDb.GroupBlogPosts
-            .Where(p => p.BlogPostId == dto.BlogPostId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(p => p.Rating,          dto.Rating)
-                .SetProperty(p => p.HasSpoilers,     dto.HasSpoilers)
-                .SetProperty(p => p.LastUpdatedDate, DateTime.UtcNow));
-    }
+    // DeleteCommentAsync precedent. No BlogPostsWritten move: group create does not move it either.
 
     public async Task DeleteGroupBlogPostAsync(int blogPostId)
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Deleting a group blog post requires an authenticated user.");
 
-        await RequireOwnGroupPostAsync(blogPostId, userId, "delete");
-        await DeleteWithDependentsAsync(blogPostId);
-    }
-
-    /// <summary>
-    /// The group-post gate: missing or not a group post → <see cref="KeyNotFoundException"/>; not the
-    /// caller's, or authorless (author's account deleted — owned by nobody) →
-    /// <see cref="UnauthorizedAccessException"/>.
-    /// </summary>
-    private async Task RequireOwnGroupPostAsync(int blogPostId, int userId, string verb)
-    {
         var existing = await writeDb.GroupBlogPosts
             .Where(p => p.BlogPostId == blogPostId)
             .Select(p => new { p.AuthorId })
@@ -397,8 +356,11 @@ public class ServerBlogPostWriteService(
         if (existing is null)
             throw new KeyNotFoundException($"Group blog post {blogPostId} not found.");
 
+        // An authorless post (author's account deleted — SET NULL) is owned by nobody.
         if (existing.AuthorId is not int authorId || authorId != userId)
-            throw new UnauthorizedAccessException($"You can only {verb} your own group blog posts.");
+            throw new UnauthorizedAccessException("You can only delete your own group blog posts.");
+
+        await DeleteWithDependentsAsync(blogPostId);
     }
 
     // ── Site announcements (WU-SiteNews) ──────────────────────────────────────────

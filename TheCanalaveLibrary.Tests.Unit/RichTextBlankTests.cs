@@ -48,7 +48,6 @@ public class RichTextBlankTests
         { "profile blog post", t => new CreateProfileBlogPostDto { Title = "T", Content = t }.CanSave() },
         { "blog post edit", t => new UpdateBlogPostDto { BlogPostId = 1, Title = "T", Content = t }.CanSave() },
         { "group blog post", t => new CreateGroupBlogPostDto { GroupId = 1, Title = "T", Content = t }.CanSave() },
-        { "group blog post edit", t => new UpdateGroupBlogPostDto { BlogPostId = 1, Title = "T", Content = t }.CanSave() },
         { "site announcement", t => new CreateSiteBlogPostDto { Title = "T", Content = t }.CanSave() },
         { "site announcement edit", t => new UpdateSiteBlogPostDto { BlogPostId = 1, Title = "T", Content = t }.CanSave() },
         { "chapter", t => new CreateChapterDto { StoryId = 1, ChapterText = t }.CanSave() },

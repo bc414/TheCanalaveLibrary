@@ -278,9 +278,10 @@ partial delete.
   with 23001, and a replayed delegate answers a completed delete as not found.
 - A comment, poll or recommendation delete removes a loaded entity of its own and needs no helper.
 
-**Blog-post lifecycle methods are per subtype.** Each subtype has its own update/delete pair with its
-own gate: profile posts (author-only), group posts (author-only, no membership recheck — the
-author-owns-own-row precedent of `EditCommentAsync`), site posts (moderator-gated). Each method **keys its existence-and-owner probe on its
+**Blog-post lifecycle methods are per subtype.** Each subtype has its own methods with its own gate:
+profile posts update and delete (author-only), group posts delete (author-only, no membership recheck
+— the author-owns-own-row precedent of `EditCommentAsync`), site posts update and delete
+(moderator-gated). Each method **keys its existence-and-owner probe on its
 own child set** (`writeDb.ProfileBlogPosts…Select(p => new { p.AuthorId })`), never on the base set: an
 id of another subtype is `KeyNotFoundException`, never a half-applied base-table update. An authorless
 post (`AuthorId` NULL after account deletion) is owned by nobody — `UnauthorizedAccessException`.

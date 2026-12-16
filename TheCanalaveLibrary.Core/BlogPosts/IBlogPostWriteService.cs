@@ -24,9 +24,8 @@ public interface IBlogPostWriteService : IBlogPostReadService
 
     /// <summary>
     /// Updates an existing <b>profile</b> blog post — profile posts only: a group or site id is
-    /// <see cref="KeyNotFoundException"/> (use <see cref="UpdateGroupBlogPostAsync"/> /
-    /// <see cref="UpdateSiteBlogPostAsync"/>). Author-only: throws
-    /// <see cref="UnauthorizedAccessException"/> if the caller is not the post's author, including on an
+    /// <see cref="KeyNotFoundException"/> (use <see cref="UpdateSiteBlogPostAsync"/> for a site post).
+    /// Author-only: throws <see cref="UnauthorizedAccessException"/> if the caller is not the post's author, including on an
     /// authorless post (author's account deleted — owned by nobody). Re-sanitizes <c>dto.Content</c>
     /// before persisting.
     /// </summary>
@@ -75,20 +74,8 @@ public interface IBlogPostWriteService : IBlogPostReadService
     Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto);
 
     /// <summary>
-    /// Updates an existing <see cref="GroupBlogPost"/>'s Title, Content, Rating and HasSpoilers (owner
-    /// ruling's group-post lifecycle). Author-only; an authorless post is owned by nobody. Group
-    /// membership is <b>not</b> rechecked — the author owns their row and may have left the group.
-    /// <c>IsPublished</c> is not editable (group posts publish on create). Re-sanitizes
-    /// <c>dto.Content</c>. No fan-out.
-    /// </summary>
-    /// <exception cref="BlogPostValidationException">Title or content validation fails.</exception>
-    /// <exception cref="KeyNotFoundException">Not found, or not a group post.</exception>
-    /// <exception cref="UnauthorizedAccessException">Caller is not the post's author.</exception>
-    /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task UpdateGroupBlogPostAsync(UpdateGroupBlogPostDto dto);
-
-    /// <summary>
-    /// Hard-deletes a <see cref="GroupBlogPost"/>. Same gate as <see cref="UpdateGroupBlogPostAsync"/>.
+    /// Hard-deletes a <see cref="GroupBlogPost"/>. Author-only; an authorless post is owned by nobody.
+    /// Group membership is <b>not</b> rechecked — the author owns their row and may have left the group.
     /// Comments and polls are removed through <c>TptDelete</c> (base rows first); likes cascade.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Not found, or not a group post.</exception>

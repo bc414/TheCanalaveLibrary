@@ -288,9 +288,6 @@ public class BlogPostPageTests : BunitContext
         public Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto) =>
             throw new NotImplementedException();
 
-        public Task UpdateGroupBlogPostAsync(UpdateGroupBlogPostDto dto) =>
-            throw new NotImplementedException();
-
         public Task DeleteGroupBlogPostAsync(int blogPostId) =>
             throw new NotImplementedException();
 

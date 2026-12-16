@@ -24,11 +24,12 @@ namespace TheCanalaveLibrary.Server;
 /// </para>
 /// <para>
 /// Write auth: <c>RequireAuthorization()</c> on every write — create/like require only an
-/// authenticated user; profile and group update/delete additionally enforce author-only ownership via
-/// <c>UnauthorizedAccessException</c>, translated to 403 by <c>ExecuteAsync</c>; site-announcement
-/// writes are moderator-gated the same way. Group blog post creation additionally enforces group
-/// membership (also 403). Each subtype has its own update/delete routes (<c>/{id}</c> profile,
-/// <c>/group/{id}</c>, <c>/site/{id}</c>); an id of another subtype is 404 (owner ruling).
+/// authenticated user; profile update/delete and group delete additionally enforce author-only
+/// ownership via <c>UnauthorizedAccessException</c>, translated to 403 by <c>ExecuteAsync</c>;
+/// site-announcement writes are moderator-gated the same way. Group blog post creation additionally
+/// enforces group membership (also 403). Each subtype has its own routes (<c>/{id}</c> profile
+/// update/delete, <c>/group/{id}</c> delete, <c>/site/{id}</c> update/delete); an id of another
+/// subtype is 404 (owner ruling).
 /// </para>
 /// </summary>
 public static class BlogPostEndpoints
@@ -115,18 +116,8 @@ public static class BlogPostEndpoints
                     Results.Ok(await blogPosts.CreateGroupBlogPostAsync(dto))))
             .RequireAuthorization();
 
-        // Group-post lifecycle (owner ruling, WU-TptHardDelete). Author-only in the service; a
+        // Group-post delete (owner ruling, WU-TptHardDelete). Author-only in the service; a
         // profile or site id is 404 there, as a group id is on the profile routes above.
-        group.MapPut("/group/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId, UpdateGroupBlogPostDto dto) =>
-                EndpointHelpers.ExecuteAsync(async () =>
-                {
-                    if (blogPostId != dto.BlogPostId)
-                        return EndpointHelpers.RouteBodyMismatch("blogPostId", "BlogPostId");
-                    await blogPosts.UpdateGroupBlogPostAsync(dto);
-                    return Results.NoContent();
-                }))
-            .RequireAuthorization();
-
         group.MapDelete("/group/{blogPostId:int}", (IBlogPostWriteService blogPosts, int blogPostId) =>
                 EndpointHelpers.NoContentAsync(() => blogPosts.DeleteGroupBlogPostAsync(blogPostId)))
             .RequireAuthorization();

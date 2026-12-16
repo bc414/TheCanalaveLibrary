@@ -147,7 +147,7 @@ public class BlogPostEndpointsTests(PostgresFixture postgres) : IntegrationTestB
         dto.Content.Should().Be("<p>draft body</p>");
     }
 
-    // ── Group-post lifecycle routes (owner ruling, WU-TptHardDelete) ─────────
+    // ── Group-post delete route (owner ruling, WU-TptHardDelete) ─────────────
 
     /// <summary>Inline group + group post (FK parents: the author user; the group row).</summary>
     private async Task<int> SeedGroupPostAsync(int authorId)
@@ -169,35 +169,6 @@ public class BlogPostEndpointsTests(PostgresFixture postgres) : IntegrationTestB
         db.GroupBlogPosts.Add(post);
         await db.SaveChangesAsync();
         return post.BlogPostId;
-    }
-
-    [Fact]
-    public async Task PutGroupPost_RouteBodyMismatch_Returns400()
-    {
-        int postId = await SeedGroupPostAsync(_authorId);
-        SetActiveUser(_authorId);
-
-        HttpResponseMessage response = await Factory.CreateClient().PutAsJsonAsync(
-            $"/api/blog-posts/group/{postId}",
-            new UpdateGroupBlogPostDto { BlogPostId = postId + 1, Title = "t", Content = "<p>c</p>" });
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task PutGroupPost_NonAuthor_Returns403_Author_Returns204()
-    {
-        int postId = await SeedGroupPostAsync(_authorId);
-        int otherId = await SeedUserAsync("other");
-        UpdateGroupBlogPostDto dto = new() { BlogPostId = postId, Title = "Edited", Content = "<p>c</p>", Rating = Rating.E };
-
-        SetActiveUser(otherId);
-        (await Factory.CreateClient().PutAsJsonAsync($"/api/blog-posts/group/{postId}", dto))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-
-        SetActiveUser(_authorId);
-        (await Factory.CreateClient().PutAsJsonAsync($"/api/blog-posts/group/{postId}", dto))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]

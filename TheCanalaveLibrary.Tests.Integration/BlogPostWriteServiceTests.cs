@@ -331,15 +331,13 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
-    public async Task GroupPostUpdateAndDelete_OnAnAuthorlessPost_ThrowUnauthorized_AndThePostSurvivesUnchanged()
+    public async Task GroupPostDelete_OnAnAuthorlessPost_ThrowsUnauthorized_AndThePostSurvivesUnchanged()
     {
         (_, int postId) = await CreateGroupWithPostAsync(_authorId);
         await ClearAuthorAsync(postId);
 
-        Func<Task> update = () => CallUpdateGroupAsync(GroupUpdate(postId));
         Func<Task> delete = () => CallDeleteGroupAsync(postId);
 
-        await update.Should().ThrowAsync<UnauthorizedAccessException>();
         await delete.Should().ThrowAsync<UnauthorizedAccessException>();
         (await LoadGroupPostAsync(postId))!.Title.Should().Be("Group post");
     }
@@ -374,84 +372,41 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
-    public async Task UpdateGroupBlogPost_ByAuthor_UpdatesEveryEditableField_AndStaysPublished()
-    {
-        (_, int postId) = await CreateGroupWithPostAsync(_authorId);
-        DateTime before = (await LoadGroupPostAsync(postId))!.LastUpdatedDate;
-
-        await CallUpdateGroupAsync(new UpdateGroupBlogPostDto
-        {
-            BlogPostId  = postId,
-            Title       = "  Edited title  ",
-            Content     = "<p>Edited</p><script>alert('x')</script>",
-            Rating      = Rating.T,
-            HasSpoilers = true
-        });
-
-        GroupBlogPost post = (await LoadGroupPostAsync(postId))!;
-        post.Title.Should().Be("Edited title");
-        post.Content.Should().Contain("Edited").And.NotContain("<script>");
-        post.Rating.Should().Be(Rating.T);
-        post.HasSpoilers.Should().BeTrue();
-        post.LastUpdatedDate.Should().BeAfter(before);
-        post.IsPublished.Should().BeTrue("group posts publish on create; the update carries no IsPublished");
-    }
-
-    [Fact]
-    public async Task GroupPostUpdateAndDelete_ByANonAuthor_ThrowUnauthorized()
+    public async Task GroupPostDelete_ByANonAuthor_ThrowsUnauthorized()
     {
         (int groupId, int postId) = await CreateGroupWithPostAsync(_authorId);
         SetActiveUser(_otherUserId);
         await JoinGroupAsync(groupId); // a fellow member is still not the author
 
-        Func<Task> update = () => CallUpdateGroupAsync(GroupUpdate(postId));
         Func<Task> delete = () => CallDeleteGroupAsync(postId);
 
-        await update.Should().ThrowAsync<UnauthorizedAccessException>();
         await delete.Should().ThrowAsync<UnauthorizedAccessException>();
         (await LoadGroupPostAsync(postId))!.Title.Should().Be("Group post");
     }
 
     [Fact]
-    public async Task GroupPostUpdateAndDelete_Anonymous_ThrowInvalidOperation()
+    public async Task GroupPostDelete_Anonymous_ThrowsInvalidOperation()
     {
         (_, int postId) = await CreateGroupWithPostAsync(_authorId);
         SetActiveUser(FakeActiveUserContext.Anonymous());
 
-        Func<Task> update = () => CallUpdateGroupAsync(GroupUpdate(postId));
         Func<Task> delete = () => CallDeleteGroupAsync(postId);
 
-        await update.Should().ThrowAsync<InvalidOperationException>();
         await delete.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
-    public async Task GroupPostUpdateAndDelete_OnAMissingOrProfileId_ThrowKeyNotFound()
+    public async Task GroupPostDelete_OnAMissingOrProfileId_ThrowsKeyNotFound()
     {
         int profilePostId = await CreatePostAsync();
 
-        await ((Func<Task>)(() => CallUpdateGroupAsync(GroupUpdate(int.MaxValue)))).Should().ThrowAsync<KeyNotFoundException>();
         await ((Func<Task>)(() => CallDeleteGroupAsync(int.MaxValue))).Should().ThrowAsync<KeyNotFoundException>();
-        await ((Func<Task>)(() => CallUpdateGroupAsync(GroupUpdate(profilePostId)))).Should().ThrowAsync<KeyNotFoundException>();
         await ((Func<Task>)(() => CallDeleteGroupAsync(profilePostId))).Should().ThrowAsync<KeyNotFoundException>();
         (await LoadPostAsync(profilePostId)).Should().NotBeNull("the group path never touches a profile post");
     }
 
     [Fact]
-    public async Task GroupPostUpdate_WithAnEmptyTitle_ThrowsValidation()
-    {
-        (_, int postId) = await CreateGroupWithPostAsync(_authorId);
-
-        Func<Task> act = () => CallUpdateGroupAsync(new UpdateGroupBlogPostDto
-        {
-            BlogPostId = postId, Title = "  ", Content = "<p>x</p>", Rating = Rating.E
-        });
-
-        await act.Should().ThrowAsync<BlogPostValidationException>();
-    }
-
-    [Fact]
-    public async Task GroupPost_AuthorWhoLeftTheGroup_CanStillEditAndDeleteIt()
+    public async Task GroupPost_AuthorWhoLeftTheGroup_CanStillDeleteIt()
     {
         // No membership recheck: the author owns their row (the EditCommentAsync precedent).
         int creatorId = await SeedUserAsync("creator");
@@ -462,18 +417,11 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         int postId = await CreateGroupPostAsync(groupId);
         await LeaveGroupAsync(groupId);
 
-        await CallUpdateGroupAsync(GroupUpdate(postId));
-        (await LoadGroupPostAsync(postId))!.Title.Should().Be("Edited");
         await CallDeleteGroupAsync(postId);
         (await LoadGroupPostAsync(postId)).Should().BeNull();
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
-
-    private static UpdateGroupBlogPostDto GroupUpdate(int postId) => new()
-    {
-        BlogPostId = postId, Title = "Edited", Content = "<p>Edited</p>", Rating = Rating.E
-    };
 
     /// <summary>The active user creates a group (becoming its admin member) and posts in it.</summary>
     private async Task<(int GroupId, int PostId)> CreateGroupWithPostAsync(int authorId)
@@ -507,12 +455,6 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IBlogPostWriteService>().CreateGroupBlogPostAsync(
             new CreateGroupBlogPostDto { GroupId = groupId, Title = "Group post", Content = "<p>hi</p>", Rating = Rating.E });
-    }
-
-    private async Task CallUpdateGroupAsync(UpdateGroupBlogPostDto dto)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IBlogPostWriteService>().UpdateGroupBlogPostAsync(dto);
     }
 
     private async Task CallDeleteGroupAsync(int postId)
