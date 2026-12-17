@@ -27,7 +27,14 @@ internal sealed class FakeCustomListWriteService : ICustomListWriteService
 
     public Task<List<CustomListSummaryDto>> GetMyListsAsync() => Task.FromResult(new List<CustomListSummaryDto>());
 
-    public Task<CustomListDetailDto?> GetListDetailAsync(int listId) => Task.FromResult(Detail);
+    /// <summary>Yield before answering the detail read, as a real read does (render-order tests).</summary>
+    public bool DetailYields { get; set; }
+
+    public async Task<CustomListDetailDto?> GetListDetailAsync(int listId)
+    {
+        if (DetailYields) await Task.Yield();
+        return Detail;
+    }
 
     public Task<IReadOnlyList<int>> GetListStoryIdsAsync(int listId, CustomListSortEnum sort) =>
         Task.FromResult<IReadOnlyList<int>>([]);

@@ -191,7 +191,8 @@ else
         // Route-param dispatcher: /lists/{a} → /lists/{b} reuses this instance. Internal SPA
         // navigations never prerender, so persisted values must not short-circuit the reload.
         if (!_initialized || ListId == _loadedListId) return;
-        Detail = null;
+        // Detail stays until the plain fetch replaces it: a PageTitle render queued earlier in this
+        // batch still reads Detail.ListName after this method yields.
         Items = null;
         _sort = CustomListSortEnum.DateAddedDesc;
         _page = 1;

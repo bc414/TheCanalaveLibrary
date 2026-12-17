@@ -11,16 +11,22 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 internal sealed class FakeUserProfileReadService : IUserProfileReadService
 {
-    private readonly ProfileHeaderDto? _header;
+    public ProfileHeaderDto? Header { get; set; }
     public string? BioHtml { get; set; }
 
-    public FakeUserProfileReadService(ProfileHeaderDto header) => _header = header;
+    /// <summary>Yield before answering the header read, as a real read does (render-order tests).</summary>
+    public bool HeaderYields { get; set; }
+
+    public FakeUserProfileReadService(ProfileHeaderDto header) => Header = header;
 
     /// <summary>For pages that only need the user search and never read a profile header.</summary>
-    public FakeUserProfileReadService() => _header = null;
+    public FakeUserProfileReadService() => Header = null;
 
-    public Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate) =>
-        Task.FromResult(_header);
+    public async Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate)
+    {
+        if (HeaderYields) await Task.Yield();
+        return Header;
+    }
 
     public Task<string?> GetProfileTextAsync(int userId) =>
         Task.FromResult(BioHtml);

@@ -34,7 +34,8 @@
 
    [PersistentState] on the header + initially-loaded tab payload eliminates the
    prerender→interactive double fetch on full document loads; tab clicks and UserId changes are
-   internal SPA navigations (never prerendered) and reload plain via ClearTabPayload().
+   internal SPA navigations (never prerendered) and fetch plain: ClearTabPayload() empties the tab
+   payload, and a UserId change reassigns the header without clearing it first.
 
    ProfileBanner always receives RelationshipState = null for anonymous or owner — no Follow/Vouch
    controls. The owner receives IsOwner = true; no other viewer does. *@
@@ -372,8 +373,9 @@ else
     // Persisted across the prerender→interactive handoff (layer5-wasm.md §"Avoiding the double
     // fetch"): the banner header plus the initially-loaded tab payload — exactly what the page
     // renders on a full document load, no superset. Only the initial load restores; tab clicks
-    // and UserId changes are internal SPA navigations (never prerendered), so those paths clear
-    // the persisted properties and fetch plain.
+    // and UserId changes are internal SPA navigations (never prerendered), so those paths fetch
+    // plain: the tab payload is cleared first, while Header is never cleared, only reassigned,
+    // since the page title still reads it during the reload.
     [PersistentState] public ProfileHeaderDto? Header { get; set; }
 
     // Profile tab. Null is ambiguous here (a legitimately-empty bio is also null), so a restore
@@ -503,7 +505,7 @@ else
         if (parsed is null) { Nav.NotFound(); _initialized = true; return; }
         _tab = parsed.Value;
 
-        await LoadHeaderAsync();
+        await LoadHeaderAsync(restore: true);
         if (Header is not null)
             await LoadTabPayloadAsync();
 
@@ -532,20 +534,21 @@ else
         _removeVouchErrorIsSessionExpired = false;
         _copyErrorSelectionId = null;
 
-        // Internal SPA navigations never prerender, so persisted values from the previous
-        // user/tab must not short-circuit the reload — clear them and let the loaders fetch
-        // plain (layer3-logic.md §"Route-Parameter Dispatchers").
+        // Internal SPA navigations never prerender, so the tab payload persisted from the previous
+        // user/tab must not short-circuit the reload — clear it and let the loaders fetch
+        // plain (layer3-logic.md §"Route-Parameter Dispatchers"). Header is handled below.
         ClearTabPayload();
 
         if (userChanged)
         {
-            // Banner + relationship are tied to UserId — reload both.
-            Header = null;
+            // Banner + relationship are tied to UserId — reload both. Header stays until the plain
+            // fetch replaces it: a PageTitle render queued earlier in this batch still reads
+            // Header.Username after this method yields.
             _isOwner = _currentUserId.HasValue && _currentUserId.Value == UserId;
             _loadedUserId = UserId;
             _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
             _blogPage = 1;
-            await LoadHeaderAsync();
+            await LoadHeaderAsync(restore: false);
             if (Header is not null)
                 await LoadTabPayloadAsync();
         }
@@ -561,13 +564,13 @@ else
         _isLoading = false;
     }
 
-    // Loads the tab-independent banner and relationship state. Restore-or-fetch on Header (??=):
-    // the initial load may restore it from the prerender payload; the userChanged reload path
-    // clears Header first, so it fetches plain there. The relationship overlay is per-viewer
-    // ephemeral and always fetches.
-    private async Task LoadHeaderAsync()
+    // Loads the tab-independent banner and relationship state. Restore-or-fetch on Header (??=)
+    // for the initial load, which may restore it from the prerender payload; the userChanged
+    // reload fetches plain. The relationship overlay is per-viewer ephemeral and always fetches.
+    private async Task LoadHeaderAsync(bool restore)
     {
-        Header ??= await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
+        if (restore) Header ??= await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
+        else Header = await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
         _relationship = null;
         if (Header is not null && _currentUserId.HasValue && !_isOwner)
             _relationship = await FollowingReadService.GetRelationshipStateAsync(UserId);

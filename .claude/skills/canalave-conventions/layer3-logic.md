@@ -329,8 +329,7 @@ protected override async Task OnParametersSetAsync()
     if (!_initialized) return;                    // skip the first pass (races OnInitializedAsync)
     if (RouteParam == _loadedRouteParam) return;  // skip unrelated re-renders (parent re-renders etc.)
 
-    // Reset any stale local state, then reload.
-    _data = null;
+    // Reset stale transient state, then reload; the load's plain assignment replaces _data.
     await LoadDataAsync();
 }
 
@@ -363,8 +362,17 @@ private async Task LoadDataAsync()
 for anti-flicker (e.g. `Story ??= await Service.GetAsync(StoryId);`), the `??=` is correct in
 `OnInitializedAsync` (where prerender state may already populate the field), but a **plain assignment**
 (`Story = await Service.GetAsync(StoryId);`) is required in `OnParametersSetAsync` for a new key —
-otherwise the non-null persisted field short-circuits the reload. Reset persisted fields to `null`
-before the reload.
+otherwise the non-null persisted field short-circuits the reload. Give the loader a `restore` flag
+(`CustomListPage.LoadListAsync`, `ProfilePage.LoadHeaderAsync`) rather than nulling the field first.
+
+**Never null a model the markup dereferences before the reload replaces it.** When the router
+navigates in place, the page renders once earlier in the same batch (the auth cascade re-supplies
+it), which queues its `<PageTitle>`; the title's fragment runs in `HeadOutlet`'s section outlet
+after `OnParametersSetAsync` has yielded and reads the page's state as it is then, so
+`<PageTitle>@Detail.ListName</PageTitle>` throws into the page's error boundary on both render modes
+while the page itself shows its loading branch. Keep the old model until the plain assignment
+replaces it; the loading flag already hides it. `InPlaceNavigationHost` in the RazorComponents tier
+reproduces that order.
 
 **Transient UI state survives in-place navigation too** (see `.claude/rules/layers/components.md`).
 

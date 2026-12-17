@@ -417,18 +417,6 @@ next id: TA-0134
 - code: TheCanalaveLibrary.Core/CustomLists/CopyNames.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs
 - added: 2026-12-03
 
-### TA-0082 · bug · Moving from one list's page to another throws in the page title
-- do: navigating from one custom list's page to another's, as a clone does, renders the new list's title without throwing, in both render modes
-- why: OnParametersSetAsync sets Detail to null while the PageTitle content still reads Detail.ListName, so CanalaveErrorBoundary logs a NullReferenceException at that line after every clone; found in C1R1-08's correctness review and seen again by its finisher on 2026-12-04, twice in the server log over the circuit and in the browser console under WASM
-- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
-- added: 2026-12-04
-
-### TA-0083 · bug · Moving from one profile to another throws in the page title
-- do: navigating client-side from one user's profile to another's, as a link in a vouch list does, renders the new profile's title without throwing, in both render modes
-- why: OnParametersSetAsync sets Header to null on a user change while the PageTitle content still reads Header.Username, so CanalaveErrorBoundary logs a NullReferenceException at that line; found in C1R1-12's correctness review and seen again by its finisher on 2026-12-05, in the server log over the circuit and in the browser console under WASM
-- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
-- added: 2026-12-05
-
 ### TA-0086 · bug · A consent route given a return address the local redirect refuses answers 500
 - do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
 - why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception

@@ -1,6 +1,7 @@
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
@@ -149,6 +150,28 @@ public class ProfilePageTests : BunitContext
         cut.Markup.Should().NotContain(BioText,
             "Profile tab bio text must not appear on the Blog tab after reload");
     }
+
+    // A vouch-list link navigates in place to another profile: the head outlet renders the old title
+    // fragment after the reload has started, so the page keeps a header the title can read.
+    [Fact]
+    public void MovingToAnotherProfile_TitlesTheNewProfile_WithoutThrowing()
+    {
+        var host = Render<InPlaceNavigationHost>(p => p.Add(h => h.Page, ProfileOf(TestUserId)));
+        host.WaitForAssertion(() => host.Find("title").TextContent.Should().Be("TestUser — Profile"));
+
+        _profileService.Header = _profileService.Header! with { UserId = 2, Username = "OtherUser" };
+        _profileService.HeaderYields = true;
+        host.Render(p => p.Add(h => h.Page, ProfileOf(2)));
+
+        host.WaitForAssertion(() => host.Find("title").TextContent.Should().Be("OtherUser — Profile"));
+    }
+
+    private static RenderFragment ProfileOf(int userId) => builder =>
+    {
+        builder.OpenComponent<ProfilePage>(0);
+        builder.AddComponentParameter(1, nameof(ProfilePage.UserId), userId);
+        builder.CloseComponent();
+    };
 
     // ── Story-tab page size ──────────────────────────────────────────────────────────────────
 
