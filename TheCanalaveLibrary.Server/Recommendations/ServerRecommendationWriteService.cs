@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Server;
 /// IsHiddenGem/IsHighlightedByAuthor only ever true on Approved recs. See layer2-services.md
 /// §"Publish-immediately + the Recommendation Lifecycle".</para>
 /// <para><b>One-per-user-per-story:</b> enforced by the DB unique index. Duplicate submissions are caught
-/// as <see cref="InvalidOperationException"/> with a friendly message. A Rejected row keeps the slot
+/// as <see cref="RecommendationValidationException"/> (400) with a friendly message. A Rejected row keeps the slot
 /// occupied — that persistence is what makes a removal sticky.</para>
 /// <para><b>Hidden Gem limit:</b> reject-at-5 (count against writeDb before setting). No auto-evict.
 /// On set, best-effort post-commit notification fires to the story author via INotificationProducer.</para>
@@ -174,7 +174,7 @@ public class ServerRecommendationWriteService(
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation,
                                                RecommendationConfiguration.OnePerRecommenderIndex))
         {
-            throw new InvalidOperationException("You have already submitted a recommendation for this story.");
+            throw new RecommendationValidationException(["You have already submitted a recommendation for this story."]);
         }
 
         // Increment UserStats counters (layer2-services.md §"UserStats Updates").
@@ -471,7 +471,7 @@ public class ServerRecommendationWriteService(
         (Recommendation rec, int userId) = await RequireStoryAuthorAsync(recommendationId);
 
         if (rec.StatusId != RejectedStatusId)
-            throw new InvalidOperationException("Only a removed recommendation can be unblocked.");
+            throw new RecommendationValidationException(["Only a removed recommendation can be unblocked."]);
 
         rec.StatusId = ApprovedStatusId; // straight to live — the author already read it when removing
         await writeDb.SaveChangesAsync();

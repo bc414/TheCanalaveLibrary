@@ -15,9 +15,9 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// translate to a friendly validation error.
     /// </summary>
     /// <returns>The new <c>RecommendationId</c>.</returns>
-    /// <exception cref="RecommendationValidationException">Body too short, or self-recommendation.</exception>
+    /// <exception cref="RecommendationValidationException">Body too short, self-recommendation, or a recommendation already exists for this user+story.</exception>
     /// <exception cref="KeyNotFoundException">Story not found.</exception>
-    /// <exception cref="InvalidOperationException">Caller is not authenticated, or a recommendation already exists for this user+story.</exception>
+    /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task<int> SubmitAsync(RecommendationSubmitDto dto);
 
     /// <summary>
@@ -78,9 +78,10 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// recommender (<c>RecommendationApproved</c> — its only trigger). Curation flags are NOT
     /// restored (re-designate manually).
     /// </summary>
+    /// <exception cref="RecommendationValidationException">Recommendation is not Rejected.</exception>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
-    /// <exception cref="InvalidOperationException">Recommendation is not Rejected, or caller is not authenticated.</exception>
+    /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task UnblockAsync(int recommendationId);
 
     /// <summary>
@@ -102,9 +103,10 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// no auto-evict). On successful set, fires a best-effort
     /// <c>INotificationProducer.NotifyStoryHiddenGemAsync</c> to the story author.
     /// </summary>
+    /// <exception cref="RecommendationValidationException">Caller already holds the maximum Hidden Gems.</exception>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the recommendation's author.</exception>
-    /// <exception cref="InvalidOperationException">Caller already holds the maximum Hidden Gems, or caller is not authenticated.</exception>
+    /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task SetHiddenGemAsync(int recommendationId, bool isHiddenGem);
 
     /// <summary>
@@ -113,8 +115,9 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// <see cref="RecommendationConstants.MaxHighlightedPerStory"/> spotlighted recommendations.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
+    /// <exception cref="RecommendationValidationException">Story already has the maximum spotlighted count.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
-    /// <exception cref="InvalidOperationException">Story already has the maximum spotlighted count, or caller is not authenticated.</exception>
+    /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted);
 
     /// <summary>

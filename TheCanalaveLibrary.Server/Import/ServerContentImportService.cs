@@ -107,7 +107,7 @@ public class ServerContentImportService(
     {
         if (parsed.NormalizedHtml is null)
         {
-            throw new InvalidOperationException(
+            throw new ImportException(
                 "Re-split requires a parsed document; EPUB chapters are spine-defined.");
         }
         return Task.FromResult(SplitToDrafts(parsed.NormalizedHtml, strategy));

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -73,14 +74,27 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     }
 
     [Fact]
-    public async Task Submit_DuplicateUserStory_ThrowsInvalidOperation()
+    public async Task Submit_DuplicateUserStory_ThrowsValidation()
     {
         await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         Func<Task> act = async () => await CallSubmitAsync(
             new RecommendationSubmitDto(_storyId, ValidHtml()));
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should().ThrowAsync<RecommendationValidationException>()
             .WithMessage("*already submitted*");
+    }
+
+    [Fact]
+    public async Task Submit_DuplicateOverHttp_WasmClientGetsTheMessageNotAnExpiredSession()
+    {
+        // A 401 here would reach the WASM user as SessionExpiredException; the refusal must answer 400.
+        ClientRecommendationWriteService client = new(Factory.CreateClient());
+        await client.SubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
+
+        Func<Task> act = () => client.SubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
+
+        await act.Should().ThrowAsync<RecommendationValidationException>()
+            .WithMessage("You have already submitted a recommendation for this story.");
     }
 
     [Fact]
@@ -649,7 +663,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     }
 
     [Fact]
-    public async Task Remove_ThenResubmit_ThrowsInvalidOperation()
+    public async Task Remove_ThenResubmit_ThrowsValidation()
     {
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyWithAuthorId, ValidHtml()));
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
@@ -658,7 +672,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_recommenderUserId, showMatureContent: false));
         Func<Task> act = async () => await CallSubmitAsync(
             new RecommendationSubmitDto(_storyWithAuthorId, ValidHtml()));
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should().ThrowAsync<RecommendationValidationException>()
             .WithMessage("*already submitted*", "the unique index keeps the slot occupied — removal is sticky");
     }
 
@@ -684,13 +698,26 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     }
 
     [Fact]
-    public async Task Unblock_NotRejected_ThrowsInvalidOperation()
+    public async Task Unblock_NotRejected_ThrowsValidation()
     {
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyWithAuthorId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
         Func<Task> act = async () => await CallUnblockAsync(recId);
-        await act.Should().ThrowAsync<InvalidOperationException>("only a removed recommendation can be unblocked");
+        await act.Should().ThrowAsync<RecommendationValidationException>()
+            .WithMessage("Only a removed recommendation can be unblocked.");
+    }
+
+    [Fact]
+    public async Task Unblock_NotRejectedOverHttp_WasmClientGetsTheMessageNotAnExpiredSession()
+    {
+        int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyWithAuthorId, ValidHtml()));
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
+
+        Func<Task> act = () => new ClientRecommendationWriteService(Factory.CreateClient()).UnblockAsync(recId);
+
+        await act.Should().ThrowAsync<RecommendationValidationException>()
+            .WithMessage("Only a removed recommendation can be unblocked.");
     }
 
     // ── WU-RecLifecycle: flag invariant on setters ────────────────────────────────

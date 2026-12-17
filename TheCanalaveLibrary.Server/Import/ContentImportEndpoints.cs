@@ -45,15 +45,6 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="ResplitRequest"/>-envelope reason as any other two-parameter JSON-body write (the
 /// method can't bind two complex parameters from one POST body otherwise).
 /// </para>
-/// <para>
-/// <b>Known EndpointHelpers mismatch (flagged, not fixed here — out of scope for this add-only
-/// pass):</b> when <see cref="ImportParseResult.NormalizedHtml"/> is null (EPUB results),
-/// <c>ResplitAsync</c> throws <see cref="InvalidOperationException"/> for a genuine business-rule reason
-/// ("re-split requires a parsed document; EPUB chapters are spine-defined"), not because the caller
-/// is unauthenticated — <see cref="EndpointHelpers.ExecuteAsync"/> still maps it to 401
-/// uniformly. Same shape as the flagged mismatch in <c>UserSettingsEndpoints</c> and
-/// <c>FollowingEndpoints</c>; the message survives via <c>ProblemDetails.Detail</c>.
-/// </para>
 /// </summary>
 public static class ContentImportEndpoints
 {

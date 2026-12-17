@@ -520,12 +520,6 @@ next id: TA-0121
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs
 - added: 2026-12-05
 
-### TA-0085 · bug · Re-splitting an EPUB's import answers a signed-in author 401
-- do: a re-split of an import result with no parsed document, such as an EPUB's, is refused with 400 and its message, as every other import refusal is, and the WASM client translates a failed re-split as it does the other three import calls, so a 401 there means only an expired session
-- why: ServerContentImportService.ResplitAsync throws InvalidOperationException, the type the error-translation contract keeps for the signed-out guard, so EndpointHelpers answers 401, which ContentImportEndpoints' doc records as a known mismatch and the client's re-split keeps its own 401 arm to carry; found as C1R1-27 and seen on 2026-12-06, when AuthorAlpha's POST to /api/content-import/resplit with a null normalizedHtml answered 401
-- code: TheCanalaveLibrary.Server/Import/ServerContentImportService.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Client/Import/ClientContentImportService.cs, TheCanalaveLibrary.Tests.Unit/WasmParityClientTests.cs
-- added: 2026-12-06
-
 ### TA-0086 · bug · A consent route given a return address the local redirect refuses answers 500
 - do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
 - why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception
@@ -548,12 +542,6 @@ next id: TA-0121
 - do: Give me more in /discover's Random mode adds only the drawn stories the deck does not already show, so a story drawn twice is shown once and the page never fails, in both render modes
 - why: SearchPage's LoadRandomBatchAsync appends each draw to Items whole, and StoryDeck keys its cards by StoryId, so a repeated story throws a duplicate-key render error; found in C1R1-38's correctness review and seen by its finisher on 2026-12-06, when a signed-out WASM Give me more on the 8-story seed answered 200 and the renderer then threw `same key value, '12'`
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor
-- added: 2026-12-06
-
-### TA-0090 · bug · A second recommendation for a story, or an unblock of one not removed, tells the signed-in user their session expired
-- do: a recommendation submit for a story the user already holds a recommendation on, and an unblock of a recommendation that is not removed, are refused with 400 and their message, as the service's other business-rule refusals are, so on both render modes the page shows that message, never the session-expired message or the generic error, and the WASM client's summary claims no 401 arm that carries the detail
-- why: ServerRecommendationWriteService throws InvalidOperationException for both, the type the error-translation contract keeps for the signed-out guard, so EndpointHelpers answers 401, which ClientHttpHelpers rebuilds as SessionExpiredException; found as C1R1-39 and seen on 2026-12-06, when TestUser's WASM submit on /story/3 from a second tab, after the first tab's submit answered 200, answered 401 and showed `Your session has expired — sign in again to continue.`
-- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.Tests.Integration/RecommendationWriteServiceTests.cs
 - added: 2026-12-06
 
 ### TA-0091 · bug · A profile picture or cover whose file has no type shows the generic error on WASM

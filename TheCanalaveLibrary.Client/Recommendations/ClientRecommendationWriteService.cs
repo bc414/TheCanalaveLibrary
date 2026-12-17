@@ -15,10 +15,8 @@ namespace TheCanalaveLibrary.Client;
 /// <see cref="RecommendationValidationException"/> and 429 reconstructs
 /// <see cref="WriteRateLimitExceededException"/> (<see cref="WriteActionKind.ContentCreate"/> on
 /// <c>SubmitAsync</c>, this service's only throttled write) — the shared helper reads the kind off
-/// the wire. The shared shape's 401 →
-/// <see cref="InvalidOperationException"/> arm carries <c>ProblemDetails.Detail</c> through — see
-/// RecommendationEndpoints' class summary on that mapping also covering the Hidden-Gem/spotlight
-/// reject-at-limit business rules alongside genuine "not signed in".
+/// the wire. A 401 reconstructs <see cref="SessionExpiredException"/>: the server service throws the
+/// 401 type only for a signed-out caller.
 /// </para>
 /// </summary>
 public sealed class ClientRecommendationWriteService(HttpClient http)

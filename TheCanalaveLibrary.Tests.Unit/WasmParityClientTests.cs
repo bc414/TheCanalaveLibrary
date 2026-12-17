@@ -56,16 +56,14 @@ public class WasmParityClientTests
     }
 
     [Fact]
-    public async Task Resplit_A401_KeepsTheBusinessMessage()
+    public async Task Resplit_A401_IsAnExpiredSession()
     {
-        // The documented deviation: Resplit's own InvalidOperationException is (mis)mapped to 401 by the
-        // server, and the client preserves the real message — which it could not read before.
-        ClientContentImportService svc = new(NewClient(new CannedHandler(HttpStatusCode.Unauthorized,
-            """{"status":401,"detail":"Re-split requires a parsed document; EPUB chapters are spine-defined."}""")));
+        // The re-split goes through the shared table: the server answers 401 only for a signed-out caller.
+        ClientContentImportService svc = new(NewClient(new CannedHandler(HttpStatusCode.Unauthorized, "")));
 
         Func<Task> act = () => svc.ResplitAsync(Parsed(), SplitStrategy.SubHeading);
 
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Re-split requires a parsed document*");
+        await act.Should().ThrowAsync<SessionExpiredException>();
     }
 
     // ── The Explore user pivot keeps its message ─────────────────────────

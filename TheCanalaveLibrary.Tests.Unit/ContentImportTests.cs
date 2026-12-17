@@ -277,6 +277,17 @@ public class ContentImportTests
     }
 
     [Fact]
+    public async Task ResplitAsync_WithoutAParsedDocument_ThrowsImportException()
+    {
+        // An ImportException answers 400 with its message; InvalidOperationException would answer 401.
+        ImportParseResult epubResult = new(null, SplitStrategy.None, [], [], []);
+
+        Func<Task> act = () => Service().ResplitAsync(epubResult, SplitStrategy.TopHeading);
+
+        await act.Should().ThrowAsync<ImportException>().WithMessage("Re-split requires a parsed document*");
+    }
+
+    [Fact]
     public async Task ParseSingleAsync_NonZipBytesAsDocx_ThrowsFriendlyError()
     {
         byte[] notAZip = Encoding.UTF8.GetBytes("This is not a zip file at all.");

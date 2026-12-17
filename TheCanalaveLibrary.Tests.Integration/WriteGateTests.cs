@@ -65,7 +65,7 @@ public class WriteGateTests(PostgresFixture postgres) : IntegrationTestBase(post
         await recs.SubmitAsync(new RecommendationSubmitDto(storyId, text));
 
         Func<Task> second = () => recs.SubmitAsync(new RecommendationSubmitDto(storyId, text));
-        await second.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already submitted*");
+        await second.Should().ThrowAsync<RecommendationValidationException>().WithMessage("*already submitted*");
 
         await recs.SubmitAsync(new RecommendationSubmitDto(otherStoryId, text));
 

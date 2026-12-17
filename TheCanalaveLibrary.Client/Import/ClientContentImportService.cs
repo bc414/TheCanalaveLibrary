@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using TheCanalaveLibrary.Core;
 
@@ -65,43 +64,10 @@ public sealed class ClientContentImportService(HttpClient http) : IContentImport
     {
         HttpResponseMessage response = await http.PostAsJsonAsync(
             "api/content-import/resplit", new ResplitRequest(parsed, strategy));
-        await ThrowIfResplitFailedAsync(response);
+        await ThrowIfFailedAsync(response);
         return await ClientHttpHelpers.ReadNullableFromJsonAsync<List<ImportedChapterDraft>>(response.Content) ?? [];
     }
 
     private static Task ThrowIfFailedAsync(HttpResponseMessage response) =>
         ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new ImportException(string.Join(" ", errs)));
-
-    /// <summary>
-    /// The re-split's own status translation. It differs from <see cref="ThrowIfFailedAsync"/> in one
-    /// arm: 401/403 map to <see cref="InvalidOperationException"/>, not
-    /// <see cref="SessionExpiredException"/>/<see cref="UnauthorizedAccessException"/>.
-    /// <para>
-    /// <c>ResplitAsync</c>'s own business-rule guard ("re-split requires a parsed document") is thrown
-    /// as <see cref="InvalidOperationException"/> server-side and gets uniformly (mis)mapped to 401 by
-    /// <c>EndpointHelpers.ExecuteAsync</c>'s documented, out-of-scope mismatch (see
-    /// <c>ContentImportEndpoints</c>' doc comment) — this preserves that exception type and the real
-    /// business message instead of the standard table's generic session-expired text, which would be
-    /// actively wrong for this specific mis-mapped case.
-    /// </para>
-    /// </summary>
-    private static async Task ThrowIfResplitFailedAsync(HttpResponseMessage response)
-    {
-        if (response.IsSuccessStatusCode) return;
-
-        switch (response.StatusCode)
-        {
-            case HttpStatusCode.BadRequest:
-                throw new ImportException(
-                    await ClientHttpHelpers.ReadProblemDetailAsync(response) ?? "This document couldn't be re-split.");
-            case HttpStatusCode.Unauthorized:
-            case HttpStatusCode.Forbidden:
-                throw new InvalidOperationException(
-                    await ClientHttpHelpers.ReadProblemDetailAsync(response)
-                    ?? "This operation requires an authenticated user.");
-            default:
-                response.EnsureSuccessStatusCode(); // throws HttpRequestException with the status
-                return;
-        }
-    }
 }
