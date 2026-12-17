@@ -516,12 +516,6 @@ next id: TA-0124
 - code: TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Client/Profiles/ClientUserSettingsService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryWriteService.cs
 - added: 2026-12-06
 
-### TA-0092 · bug · A signed-in non-author opening another author's chapter editor sees its forbidden state
-- do: a signed-in user who opens the chapter editor of a story they do not author sees the editor's forbidden state, as the story editor shows for the same user, on the circuit and on WASM, never the error boundary
-- why: the chapter editor reads the story's edit data before the try that catches UnauthorizedAccessException, so that read's refusal escapes it; found in C1R1-42's correctness review and seen by its finisher on 2026-12-06, when AuthorBeta's /story/1/chapter/1/edit on WASM answered 403 and showed `Something went wrong displaying this page.`
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
-- added: 2026-12-06
-
 ### TA-0093 · bug · A full load of /news with more than one page of announcements shows no pager to a non-manager
 - do: a non-manager's full load of /news shows the pager whenever the published announcements fill more than one page, on the circuit and on WASM, as a client-side navigation to /news already does
 - why: NewsPage persists its announcements but not their total, and restore-or-fetch skips the load for a non-manager, so the total stays 0 and the pager never renders; found in C1R1-43's correctness review and seen by its finisher on 2026-12-06, when an anonymous full load of /news on WASM with 22 published announcements showed 20 cards and no pager, while a client-side navigation showed `Showing 1–20 of 22`
@@ -605,12 +599,6 @@ next id: TA-0124
 - do: a client-side move to a page whose `[Authorize(Roles = ...)]` the viewer's roles do not meet renders the router's not-authorized view, as a full load does, and the page's own reads never run for that viewer
 - why: as AuthorAlpha on WASM, an in-app move to /news/4/edit ran SiteAnnouncementEditorPage despite its moderator-only attribute and the Client router's AuthorizeRouteView, and its read's 403 reached the error boundary; seen by C1R2-34's finisher on 2026-12-09, not queued by it (was C1R2-34)
 - code: TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor
-- added: 2026-12-09
-
-### TA-0113 · bug · A session that has expired while the story editor loads shows the error boundary, not the session-expired message
-- do: the story editor's load shows the session-expired message with its Sign in link when its read is refused for an expired session, as the site's write handlers do
-- why: StoryEditorPage catches nothing around its edit read, so the read's SessionExpiredException reaches the error boundary; seen by C1R2-34's correctness reviewer and finisher on 2026-12-09, not queued by them (was C1R2-34)
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-09
 
 ### TA-0114 · bug · A bulk chapter import leaves the story editor's Chapters and Story Arcs panels listing the chapters from before it

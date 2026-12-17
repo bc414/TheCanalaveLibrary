@@ -28,6 +28,10 @@ else if (_forbidden)
 {
     <p class="text-(--color-danger)">You don't have permission to edit this chapter.</p>
 }
+else if (_loadError is not null)
+{
+    <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />
+}
 else
 {
     <div class="mx-auto max-w-2xl px-4 py-8">
@@ -169,6 +173,8 @@ else
     private bool _isNew;
     private bool _isLoading = true;
     private bool _forbidden;
+    private string? _loadError;
+    private bool _loadErrorIsSessionExpired;
     private bool _isPrimary = true;
     private int _versionCount = 1;
     private int? _chapterId;
@@ -218,6 +224,8 @@ else
     {
         _isLoading = true;
         _forbidden = false;
+        _loadError = null;
+        _loadErrorIsSessionExpired = false;
         _viewModel = new();
         _chapterId = null;
         _contentId = null;
@@ -242,7 +250,16 @@ else
         {
             // A taken-down story's edit read reaches its author (owner ruling: for the story
             // editor's delete); its chapters stay closed to editing, as before (IsTakenDown echo).
-            StoryEditDTO? story = await StoryReadService.GetStoryForEditAsync(StoryId);
+            StoryEditDTO? story;
+            try
+            {
+                story = await StoryReadService.GetStoryForEditAsync(StoryId);
+            }
+            catch (Exception ex)
+            {
+                ShowLoadRefusal(ex);
+                return;
+            }
             if (story is null || story.IsTakenDown)
             {
                 NavigationManager.NotFound();
@@ -280,18 +297,13 @@ else
             _isPrimary = _currentVersion?.IsPrimary ?? false;
 
             // Load chapter content for the form (no rating ceiling — authors see their own).
-            // The service throws UnauthorizedAccessException for a non-author (the real gate,
-            // both render modes) — render the forbidden state, mirroring the affordance branch below.
             try
             {
                 EditSource ??= await ChapterService.GetChapterForEditAsync(resolvedContentId);
             }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex)
             {
-                _forbidden = true;
-                EditSource = null;
-                Versions = null;
-                _isLoading = false;
+                ShowLoadRefusal(ex);
                 return;
             }
             if (EditSource is null)
@@ -334,6 +346,28 @@ else
             _viewModel.VersionName       = EditSource.VersionName;
         }
 
+        _isLoading = false;
+    }
+
+    /// <summary>A refused story or chapter edit read. Both services throw UnauthorizedAccessException
+    /// for a non-author (the real gate, both render modes), which renders the forbidden state, as the
+    /// affordance branch does; any other failure (an expired WASM session's 401 among them) shows in place
+    /// of the editor, never the page boundary. Neither renders the fetched sources, so they are cleared
+    /// from the prerender payload (browser-exposure rule).</summary>
+    private void ShowLoadRefusal(Exception ex)
+    {
+        if (ex is UnauthorizedAccessException)
+        {
+            _forbidden = true;
+        }
+        else
+        {
+            _loadError = Logger.UserMessageFor(ex,
+                "Loading the editor of story {StoryId}, chapter {ChapterNumber} failed unexpectedly", StoryId, ChapterNumber);
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+        EditSource = null;
+        Versions = null;
         _isLoading = false;
     }
 

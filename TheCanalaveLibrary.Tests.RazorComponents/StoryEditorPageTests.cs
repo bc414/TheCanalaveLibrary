@@ -213,6 +213,19 @@ public class StoryEditorPageTests : BunitContext
         cut.SignInLinks().Should().Be(1);
     }
 
+    [Fact]
+    public void ALoadRefusedForAnExpiredSession_OffersSignIn_InPlaceOfTheEditor()
+    {
+        // On WASM the edit read's 401 escaped the load to the page boundary.
+        _reads.EditFailure = new SessionExpiredException();
+
+        IRenderedComponent<StoryEditorPage> cut = Render<StoryEditorPage>(p => p.Add(c => c.StoryId, StoryId));
+
+        cut.Markup.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.FindAll("form").Should().BeEmpty();
+    }
+
     // ── Cover: an immediate commit, never part of the save (owner ruling, WU-BlobCleanup) ──────
 
     private static readonly byte[] CoverBytes = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3, 4];

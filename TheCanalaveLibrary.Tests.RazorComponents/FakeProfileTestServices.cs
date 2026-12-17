@@ -41,7 +41,10 @@ internal sealed class FakeStoryReadService : IStoryReadService
     /// <summary>Configurable knob for editor-page tests (StoryEditorPageTests). Default null
     /// preserves the original no-op behavior.</summary>
     public StoryEditDTO? EditDto { get; set; }
-    public Task<StoryEditDTO?> GetStoryForEditAsync(int storyId) => Task.FromResult(EditDto);
+    /// <summary>When set, the edit read throws it instead (the editors' load-refusal tests).</summary>
+    public Exception? EditFailure { get; set; }
+    public Task<StoryEditDTO?> GetStoryForEditAsync(int storyId) =>
+        EditFailure is null ? Task.FromResult(EditDto) : Task.FromException<StoryEditDTO?>(EditFailure);
     public Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds) => Task.FromResult(Array.Empty<StoryListingDto>());
 
     /// <summary>Configurable knob for page tests whose listings load through the filter path

@@ -12,7 +12,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// version) clear the form's server error before they try (the WU-ErrorHandling2 follow-up, built by
 /// WU-TrackerFixes 2026-10-13; this test added by its review fixes). Before, they appended without
 /// clearing, so an earlier failure stayed on screen after a success. Publish stands for the four: each
-/// calls <c>ClearServerErrors()</c> the same way. Tier: RazorComponents (bUnit).
+/// calls <c>ClearServerErrors()</c> the same way. Also the load: a refused story or chapter edit read
+/// renders the forbidden state or the refusal in place of the editor. Tier: RazorComponents (bUnit).
 /// </summary>
 public class ChapterEditorPageErrorTests : BunitContext
 {
@@ -29,6 +30,7 @@ public class ChapterEditorPageErrorTests : BunitContext
     };
 
     private Exception? _publishException;
+    private Exception? _chapterReadFailure;
     private readonly List<(int ChapterId, bool Publish)> _publishCalls = [];
 
     public ChapterEditorPageErrorTests()
@@ -41,8 +43,9 @@ public class ChapterEditorPageErrorTests : BunitContext
         script
             .On(nameof(IChapterWriteService.GetChapterVersionsAsync), _ => Task.FromResult<IReadOnlyList<ChapterVersionDto>>(
                 [new ChapterVersionDto(ContentId, VersionOrder: 1, VersionName: null, Rating: null, WordCount: 3, IsPrimary: true)]))
-            .On(nameof(IChapterWriteService.GetChapterForEditAsync), _ => Task.FromResult<ChapterReadingDto?>(
-                new ChapterReadingDto(ChapterId, StoryId, ChapterNumber: 1, "Chapter one", "<p>Text.</p>", null, null,
+            .On(nameof(IChapterWriteService.GetChapterForEditAsync), _ => _chapterReadFailure is not null
+                ? Task.FromException<ChapterReadingDto?>(_chapterReadFailure)
+                : Task.FromResult<ChapterReadingDto?>(new ChapterReadingDto(ChapterId, StoryId, ChapterNumber: 1, "Chapter one", "<p>Text.</p>", null, null,
                     WordCount: 3, Rating.E, AuthorId: null, "Author", VersionOrder: 1, VersionName: null, PublishDate: null,
                     PreviousChapterNumber: null, NextChapterNumber: null, StoryRating: Rating.E)))
             .On(nameof(IChapterWriteService.GetChapterTocAsync), _ => Task.FromResult<IReadOnlyList<ChapterTocEntryDto>>(
@@ -79,5 +82,48 @@ public class ChapterEditorPageErrorTests : BunitContext
         cut.Markup.Should().Contain("Published");
         cut.Markup.Should().NotContain("session has expired", "a success clears the earlier failure");
         cut.SignInLinks().Should().Be(0);
+    }
+
+    // The story's edit read ran outside the load's try, so its refusals reached the page boundary.
+
+    [Fact]
+    public void ANonAuthorsStoryRead_RendersTheForbiddenState()
+    {
+        _reads.EditFailure = new UnauthorizedAccessException("You must be the author of this story.");
+
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+
+        cut.Markup.Should().Contain("You don't have permission to edit this chapter.");
+        cut.FindAll("form").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnExpiredSessionsStoryRead_OffersSignIn_InPlaceOfTheEditor()
+    {
+        _reads.EditFailure = new SessionExpiredException();
+
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+
+        cut.Markup.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.FindAll("form").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnExpiredSessionsChapterRead_OffersSignIn_InPlaceOfTheEditor()
+    {
+        _chapterReadFailure = new SessionExpiredException();
+
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+
+        cut.Markup.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.FindAll("form").Should().BeEmpty();
     }
 }

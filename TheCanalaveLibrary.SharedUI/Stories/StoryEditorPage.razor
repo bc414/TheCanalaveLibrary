@@ -35,6 +35,10 @@ else if (_forbidden)
 {
     <p class="text-(--color-danger)">You don't have permission to edit this story.</p>
 }
+else if (_loadError is not null)
+{
+    <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />
+}
 else
 {
     <div class="mx-auto max-w-2xl px-4 py-8">
@@ -184,6 +188,8 @@ else
     private IReadOnlyList<StoryCharacterPairingDto>? _initialPairings;
     private bool _isLoading = true;
     private bool _forbidden;
+    private string? _loadError;
+    private bool _loadErrorIsSessionExpired;
 
     // A moderator took the story down (the edit DTO's IsTakenDown echo): the page renders delete-only.
     private bool _takenDown;
@@ -250,7 +256,8 @@ else
         {
             // The service throws UnauthorizedAccessException for a non-author (the real gate,
             // both render modes — endpoint-authz sweep 2026-07-18) — render the forbidden state,
-            // mirroring ChapterEditorPage's load-path handling.
+            // mirroring ChapterEditorPage's load-path handling. Any other failure (an expired WASM
+            // session's 401 among them) shows in place of the editor, never the page boundary.
             StoryEditDTO? editData;
             try
             {
@@ -259,6 +266,13 @@ else
             catch (UnauthorizedAccessException)
             {
                 _forbidden = true;
+                _isLoading = false;
+                return;
+            }
+            catch (Exception ex)
+            {
+                _loadError = Logger.UserMessageFor(ex, "Loading story {StoryId} for editing failed unexpectedly", StoryId);
+                _loadErrorIsSessionExpired = ex is SessionExpiredException;
                 _isLoading = false;
                 return;
             }
