@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0133
+next id: TA-0134
 
 ## Entries
 
@@ -620,4 +620,10 @@ next id: TA-0133
 - do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test
 - why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher
 - code: TheCanalaveLibrary.Tests.Smoke/PageLoad.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
+- added: 2026-12-17
+
+### TA-0133 · bug · Discover, the group blog-post editor and a fanon axis page show the new route after an in-place move
+- do: an in-place move between two routes or route values of SearchPage (`/discover` and `/discover/selection/{id}/{slug}`), GroupBlogPostEditorPage (`/group/{id}/blog/new`) or FanonAxisPage (`/fanon/{AxisSlug}`) shows what a full load of the new route shows, with nothing of the route before, in both render modes
+- why: the three load only in OnInitializedAsync and the router reuses the instance, so the layout's Discover link from a selection permalink keeps the selection's banner and tag filter and skips the first-render filter restore; the other two are reached by a history jump between two of their routes; found by TA-0045's reviews on 2026-12-17 and confirmed by its finisher by reading the code, not observed
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
 - added: 2026-12-17
