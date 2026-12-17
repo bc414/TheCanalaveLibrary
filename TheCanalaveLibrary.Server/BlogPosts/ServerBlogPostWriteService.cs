@@ -241,31 +241,28 @@ public class ServerBlogPostWriteService(
         if (!alreadyLiked && !postVisible)
             throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
 
-        bool nowLiked;
-        if (alreadyLiked)
-        {
-            await writeDb.BlogPostLikes
+        // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
+        // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
+        bool nowLiked = !alreadyLiked;
+        int delta = nowLiked
+            ? await writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({blogPostId}, {userId})
+                ON CONFLICT (blog_post_id, user_id) DO NOTHING
+                """)
+            : -await writeDb.BlogPostLikes
                 .Where(l => l.BlogPostId == blogPostId && l.UserId == userId)
                 .ExecuteDeleteAsync();
-            nowLiked = false;
-        }
-        else
-        {
-            writeDb.BlogPostLikes.Add(new BlogPostLike { BlogPostId = blogPostId, UserId = userId });
-            await writeDb.SaveChangesAsync();
-            nowLiked = true;
-        }
 
         // LikeCount stays on the base table — updated via base DbSet as an atomic ±1 delta
         // (layer2-services.md counter rule — a C#-computed absolute is a read-then-write with a
         // lost-update window under concurrent likes by different users). The clamp keeps
         // the old Math.Max(0, …) guard against pre-existing drift.
-        int delta = nowLiked ? 1 : -1;
-        await writeDb.BlogPosts
-            .Where(b => b.BlogPostId == blogPostId)
-            .ExecuteUpdateAsync(s => s.SetProperty(
-                b => b.LikeCount,
-                b => b.LikeCount + delta < 0 ? 0 : b.LikeCount + delta));
+        if (delta != 0)
+            await writeDb.BlogPosts
+                .Where(b => b.BlogPostId == blogPostId)
+                .ExecuteUpdateAsync(s => s.SetProperty(
+                    b => b.LikeCount,
+                    b => b.LikeCount + delta < 0 ? 0 : b.LikeCount + delta));
 
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike on a post now hidden from the caller has landed, but its current

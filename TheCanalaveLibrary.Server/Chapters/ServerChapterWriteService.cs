@@ -54,6 +54,13 @@ public class ServerChapterWriteService(
             writeDb.ChangeTracker.Clear();
             await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
 
+            // At Read Committed the transaction alone does not serialize the MAX + 1 read below, so two
+            // concurrent creates read the same number and the unique (story_id, chapter_number) index
+            // refuses the loser as a 500. Locking the story row first makes the next create wait here
+            // until this one commits, then read the number after it. The index stays the guarantee.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM stories WHERE story_id = {dto.StoryId} FOR NO KEY UPDATE");
+
             // Assign the next chapter number (max + 1, or 1 if the story has no chapters yet).
             int nextChapterNumber = await writeDb.Chapters
                 .Where(c => c.StoryId == dto.StoryId)

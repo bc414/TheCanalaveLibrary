@@ -228,12 +228,6 @@ next id: TA-0126
 - code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
 - added: 2026-12-01
 
-### TA-0039 · bug · Two racing requests for the same write never answer a 500
-- do: when two requests race the same create or delete (a follow, unfollow, vouch removal, group leave, comment, recommendation or blog-post like and unlike, a custom-list or series story add, the reading-attribution row, the interaction row's cleanup), a moderator's admin assignment races the member leaving, or two chapter creates on one story race for the next number, each answers as it would alone or with the refusal it would get after the other, never a 500; an interaction write whose row the same user's concurrent clear deleted lands on a re-created row, so the write that finishes last wins
-- why: each site checks and then inserts, or loads and then removes or updates, so the race's loser hits a key or saves zero rows and answers a 500, though the data stays right (was tracker D11)
-- code: TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Tests.Integration/CounterSymmetryTests.cs
-- added: 2026-12-01
-
 ### TA-0041 · bug · A paged listing never skips or repeats a row across its pages
 - do: every offset-paged read orders by keys that end in a unique key, so rows tied on every sort key keep one order from page to page and none is skipped or shown twice
 - why: tied rows come back in an arbitrary order per query, so offset paging can skip one row and repeat another; only the notification feed's ordering was fixed (was tracker D13)
@@ -283,12 +277,6 @@ next id: TA-0126
 - do: an API request whose body cannot be read, or whose required query parameter is missing or cannot be bound, answers 400 in every environment, and a request naming a lookup id that does not exist (a report's reason id, the appearance write's theme id, and every other lookup id a request carries in its body or query) is refused with a validation error naming the field, never a 500
 - why: the API exception handler answers any unhandled exception 500, so a body the binder cannot read (thrown on the Development host) and a report with reason id 0 (a foreign-key failure on insert) both answer 500 and write an Error line an alert would watch; C1R1-29's finisher saw the same on 2026-12-06 for a paged GET without its page parameter, /api/blog-posts/by-author/4?pageSize=2, and C1R2-25's reviewer on 2026-12-08 for PUT /api/user-settings/appearance?themeId=999999, a foreign-key failure in UpdateAppearanceAsync's ExecuteUpdateAsync (was tracker E8)
 - code: TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
-- added: 2026-12-01
-
-### TA-0051 · feature · A database race a service handles writes no Error log line
-- do: a constraint violation a service catches and answers as designed (an add that was already done, a duplicate or stale request refused) writes no Error log line, while a database failure nothing handles still logs one Error line with its stack
-- why: EF Core logs every failed command and save at Error before the service's catch runs, so each handled race (group story and folder writes, duplicate reports and recommendations, poll votes and mode changes) is an Error line an alerting rule would watch, though the logging conventions keep Error for failures not handled by design; accepting the lines as documented noise was dropped since an alert on Error would then fire on races (was tracker E10)
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - added: 2026-12-01
 
 ### TA-0055 · polish · Dialogs, menus and the typeahead work from the keyboard and announce their state

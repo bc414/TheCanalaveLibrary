@@ -2340,12 +2340,18 @@ family"). A new one must clear that bar and be recorded; the one on record is
 **The ensure-row mechanism (USI).** A tracked-create site in `ServerUserStoryInteractionWriteService`
 that finds no row goes through `EnsureRowAsync` (`INSERT … ON CONFLICT DO NOTHING`, then a tracked
 re-read) and `EnsureDatePartitionAsync`; their doc comments carry the traps (the single source of
-defaults, no `ChangeTracker.Clear()`, the all-false row that commits on its own, the re-read that finds
-nothing, never `FirstAsync`). The ensure-insert runs **after** the raise guard, because it is a
-mutation.
+defaults, the all-false row that commits on its own, the re-read that finds nothing, never
+`FirstAsync`). The ensure-insert runs **after** the raise guard, because it is a mutation. Any other
+race a write there loses on the pair to the same user's write starts it over through
+`RetryLostRaceAsync`, whose doc comment carries its traps.
 
-`group_members` and `vouches` use the same `INSERT … ON CONFLICT DO NOTHING` shape, gated on
-rows-affected. They need no re-read, because nothing is computed from the winner's row.
+**A write that can lose a race resolves it in its statement, never with a check or a load first.** A
+join-row create is an `INSERT … ON CONFLICT DO NOTHING` and a delete a set-based
+`ExecuteDeleteAsync`; a counter, notification or answer that depends on the write is gated on its
+rows-affected. Where the loser is refused instead (an add already done), the catch names the
+constraint (`DbErrors.IsViolationOf`). A number read as `MAX + 1` cannot be resolved in the statement
+at Read Committed: its create locks the parent row (`FOR NO KEY UPDATE`) before the read, so the next
+create waits and reads the number after it, while the unique index stays the guarantee.
 
 ## Site Settings (`ISiteSettingsReadService`/`ISiteSettingsWriteService`) — DB-Backed Mod-Editable Runtime Knobs
 

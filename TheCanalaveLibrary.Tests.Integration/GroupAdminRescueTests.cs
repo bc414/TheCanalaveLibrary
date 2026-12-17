@@ -17,8 +17,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// null-sourced and anchored on the group; <c>GroupsJoined</c> unmoved (owner ruling); <c>AdminCount</c> 0 → 1);
 /// the type-62 row read back through <see cref="INotificationReadService"/> with the group's name and
 /// link, an M-audience group included (the enricher's Group kind);
-/// exactly three guards (a group that still has an admin, a non-member target, a non-moderator or
-/// anonymous caller) and the input checks (blank and over-long notes, an unknown group), each writing
+/// exactly three guards (a group that still has an admin, a non-member target, a target who leaves
+/// before the save included, a non-moderator or anonymous caller) and the input checks (blank and over-long notes, an unknown group), each writing
 /// nothing; no fourth guard (a moderator may assign themselves, and is not notified of their own act);
 /// <c>Group</c> stays out of report submission; the queue's "Show resolved" and the
 /// founder's history label the ledger row with the group's name.</para>
@@ -168,6 +168,31 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
         Func<Task> act = () => AssignAsModeratorAsync(groupId, outsider, Notes);
 
         await act.Should().ThrowAsync<ModerationValidationException>().WithMessage("*isn't a member*");
+        await AssertNothingWrittenAsync(groupId);
+    }
+
+    [Fact]
+    public async Task Assign_TargetWhoLeavesBeforeTheSave_IsRefusedAsANonMember_NotA500_AndWritesNothing()
+    {
+        int groupId = await CreateGroupWithMemberAsync();
+        await LeaveAsync(groupId, _creatorId);
+
+        // The member leaves after the target check loaded their row and before the role save.
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        InterleavingCommandInterceptor interceptor = new(ConnectionString, "UPDATE group_members",
+            interleavedSql: $"DELETE FROM group_members WHERE group_id = {groupId} AND user_id = {_memberId};",
+            interceptReaders: true);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerModerationWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerModerationWriteService>(scope, ConnectionString, interceptor);
+            await using (writeDb)
+            {
+                await FluentActions.Awaiting(() => svc.AssignGroupAdminAsync(groupId, _memberId, Notes))
+                    .Should().ThrowAsync<ModerationValidationException>().WithMessage("*isn't a member*");
+            }
+        }
+        interceptor.Fired.Should().BeTrue();
         await AssertNothingWrittenAsync(groupId);
     }
 

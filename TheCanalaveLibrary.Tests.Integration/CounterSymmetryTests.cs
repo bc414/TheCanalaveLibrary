@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -10,7 +11,9 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// The check-then-act sites an owner ruling hardens (WU-CounterSymmetry): <c>JoinAsync</c>, the vouch
 /// insert, every <c>ServerUserStoryInteractionWriteService</c> create site and its date partition — each
 /// now an <c>INSERT … ON CONFLICT DO NOTHING</c> — plus the lineage approve guard (a conditional
-/// <c>WHERE status = Pending</c>).
+/// <c>WHERE status = Pending</c>), and every other write whose loser to the same user's concurrent
+/// write answered a 500: it now lands 0 rows, starts over (an interaction write) or waits its turn (a
+/// chapter number).
 /// <para>
 /// Each race is made deterministic with <see cref="InterleavingCommandInterceptor"/> (testing.md
 /// §"Testing a check-then-act guard: interleave, don't race"): the competing row lands on a separate
@@ -221,31 +224,25 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     }
 
     [Fact]
-    public async Task SetState_TheRowDeletedBeforeItsPartitionRead_FailsAsAConcurrencyConflict_AndResurrectsNothing()
+    public async Task SetState_TheRowDeletedBeforeItsPartitionRead_StartsOver_AndLandsOnARecreatedRow()
     {
         // A partition only disappears with its parent (FK cascade). Here the parent is deleted between the
-        // partition's ensure-insert and its read, so the write cannot land: it fails as a concurrency
-        // conflict (the update-vs-delete case) instead of re-creating an orphan partition.
+        // partition's ensure-insert and its read, so this attempt cannot land (the update-vs-delete case):
+        // it never re-creates an orphan partition, and the write starts over from the deleted state.
         await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, HasStarted = true });
 
         SetActiveUser(_readerId);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "FROM user_story_interaction_dates AS",
-            interleavedSql: $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
-            interceptReaders: true);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerUserStoryInteractionWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerUserStoryInteractionWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            await FluentActions.Awaiting(() => svc.SetUserStoryInteractionStateAsync(_storyId, Favorite))
-                .Should().ThrowAsync<DbUpdateConcurrencyException>();
-        }
-        interceptor.Fired.Should().BeTrue();
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("FROM user_story_interaction_dates AS",
+            $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
+            svc => svc.SetUserStoryInteractionStateAsync(_storyId, Favorite));
 
         using IServiceScope verify = Factory.Services.CreateScope();
-        ApplicationDbContext db = Db(verify);
-        (await db.UserStoryInteractions.AnyAsync(i => i.UserId == _readerId && i.StoryId == _storyId)).Should().BeFalse();
-        (await db.UserStoryInteractionDates.AnyAsync(d => d.UserId == _readerId && d.StoryId == _storyId)).Should().BeFalse();
+        UserStoryInteraction row = await Db(verify).UserStoryInteractions
+            .Include(i => i.InteractionDatePartition)
+            .SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId);
+        row.IsFavorite.Should().BeTrue("the write that finished last wins");
+        row.HasStarted.Should().BeFalse("the re-created row starts from nothing; the panel never sets HasStarted");
+        row.InteractionDatePartition!.FavoriteDate.Should().NotBeNull();
     }
 
     [Fact]
@@ -422,6 +419,316 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         result.LikeCount.Should().Be(2, "the response re-reads the landed value, not 'loaded value + delta'");
     }
 
+    // ── Lost races that answered a 500: the loser lands 0 rows, or starts over ────
+    // Each competing write below is the same user's own, landing just before this call's statement.
+
+    [Fact]
+    public async Task Follow_ACompetingFollowLandingBeforeTheInsert_IsANoOp_AndCountsAndNotifiesNothing()
+    {
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerFollowingWriteService>("INSERT INTO followed_users",
+            $"INSERT INTO followed_users (user_id, followed_user_id, receive_alerts, date_followed) VALUES ({_readerId}, {_authorId}, true, now());",
+            svc => svc.FollowAsync(_authorId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        (await db.FollowedUsers.CountAsync(f => f.UserId == _readerId && f.FollowedUserId == _authorId)).Should().Be(1);
+        (await db.UserStats.Where(us => us.UserId == _authorId).Select(us => us.FollowerCount).SingleAsync())
+            .Should().Be(0, "only the insert that landed a row counts, and the competing raw insert counted nothing");
+        (await db.Notifications.CountAsync(n => n.NotificationTypeId == NotificationTypeEnum.NewFollowerOnYou)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Unfollow_ACompetingUnfollowLandingBeforeTheDelete_IsANoOp_AndUncountsNothing()
+    {
+        await SeedFollowAsync(_readerId, _authorId);
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerFollowingWriteService>("DELETE FROM followed_users",
+            $"DELETE FROM followed_users WHERE user_id = {_readerId} AND followed_user_id = {_authorId};",
+            svc => svc.UnfollowAsync(_authorId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).UserStats.Where(us => us.UserId == _authorId).Select(us => us.FollowerCount).SingleAsync())
+            .Should().Be(0, "only the delete that removed a row uncounts");
+    }
+
+    [Fact]
+    public async Task RemoveVouch_ACompetingRemovalLandingBeforeTheDelete_IsANoOp()
+    {
+        await SeedVouchAsync(_readerId, _authorId);
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerFollowingWriteService>("DELETE FROM vouches",
+            $"DELETE FROM vouches WHERE vouching_user_id = {_readerId} AND vouched_user_id = {_authorId};",
+            svc => svc.RemoveVouchAsync(_authorId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).Vouches.AnyAsync(v => v.VouchingUserId == _readerId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Leave_ACompetingLeaveLandingBeforeTheDelete_IsANoOp_AndUncountsNothing()
+    {
+        SetActiveUser(_authorId);
+        int groupId;
+        using (IServiceScope create = Factory.Services.CreateScope())
+            groupId = await create.ServiceProvider.GetRequiredService<IGroupWriteService>()
+                .CreateGroupAsync(new CreateGroupDto { GroupName = "Left twice" });
+        SetActiveUser(_readerId);
+        using (IServiceScope join = Factory.Services.CreateScope())
+            await join.ServiceProvider.GetRequiredService<IGroupWriteService>().JoinAsync(groupId);
+
+        await LoseRaceAsync<ServerGroupWriteService>("DELETE FROM group_members",
+            $"DELETE FROM group_members WHERE group_id = {groupId} AND user_id = {_readerId};",
+            svc => svc.LeaveAsync(groupId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).UserStats.Where(us => us.UserId == _readerId).Select(us => us.GroupsJoined).SingleAsync())
+            .Should().Be(1, "the join counted once, and the competing raw delete uncounted nothing, so neither does the loser");
+    }
+
+    [Fact]
+    public async Task CommentLike_ACompetingLikeLandingBeforeTheInsert_AnswersLiked_AndCountsNothing()
+    {
+        long commentId = await SeedCommentOnAPublishedChapterAsync();
+        SetActiveUser(_readerId);
+        LikeResultDto result = await LoseRaceAsync<ServerCommentWriteService, LikeResultDto>("INSERT INTO comment_likes",
+            $"INSERT INTO comment_likes (comment_id, user_id) VALUES ({commentId}, {_readerId});",
+            svc => svc.ToggleLikeAsync(commentId));
+
+        result.Should().Be(new LikeResultDto(0, true), "liked, as alone; the competing raw insert counted nothing, so neither does the loser");
+    }
+
+    [Fact]
+    public async Task CommentUnlike_ACompetingUnlikeLandingBeforeTheDelete_AnswersUnliked_AndUncountsNothing()
+    {
+        long commentId = await SeedCommentOnAPublishedChapterAsync();
+        await ExecuteAsync($"""
+            INSERT INTO comment_likes (comment_id, user_id) VALUES ({commentId}, {_readerId});
+            UPDATE base_comments SET like_count = 1 WHERE comment_id = {commentId};
+            """);
+        SetActiveUser(_readerId);
+        LikeResultDto result = await LoseRaceAsync<ServerCommentWriteService, LikeResultDto>("DELETE FROM comment_likes",
+            $"DELETE FROM comment_likes WHERE comment_id = {commentId} AND user_id = {_readerId};",
+            svc => svc.ToggleLikeAsync(commentId));
+
+        result.Should().Be(new LikeResultDto(1, false));
+    }
+
+    [Fact]
+    public async Task RecommendationLike_ACompetingLikeLandingBeforeTheInsert_AnswersLiked_AndCountsNothing()
+    {
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);
+        SetActiveUser(_readerId);
+        LikeResultDto result = await LoseRaceAsync<ServerRecommendationWriteService, LikeResultDto>("INSERT INTO recommendation_likes",
+            $"INSERT INTO recommendation_likes (recommendation_id, user_id) VALUES ({recId}, {_readerId});",
+            svc => svc.ToggleLikeAsync(recId));
+
+        result.Should().Be(new LikeResultDto(0, true));
+    }
+
+    [Fact]
+    public async Task RecommendationUnlike_ACompetingUnlikeLandingBeforeTheDelete_AnswersUnliked_AndUncountsNothing()
+    {
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);
+        await ExecuteAsync($"""
+            INSERT INTO recommendation_likes (recommendation_id, user_id) VALUES ({recId}, {_readerId});
+            UPDATE recommendations SET like_count = 1 WHERE recommendation_id = {recId};
+            """);
+        SetActiveUser(_readerId);
+        LikeResultDto result = await LoseRaceAsync<ServerRecommendationWriteService, LikeResultDto>("DELETE FROM recommendation_likes",
+            $"DELETE FROM recommendation_likes WHERE recommendation_id = {recId} AND user_id = {_readerId};",
+            svc => svc.ToggleLikeAsync(recId));
+
+        result.Should().Be(new LikeResultDto(1, false));
+    }
+
+    [Fact]
+    public async Task BlogPostLike_ACompetingLikeLandingBeforeTheInsert_AnswersLiked_AndCountsNothing()
+    {
+        int postId = await SeedProfileBlogPostAsync(_authorId);
+        SetActiveUser(_readerId);
+        LikeResultDto result = await LoseRaceAsync<ServerBlogPostWriteService, LikeResultDto>("INSERT INTO blog_post_likes",
+            $"INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({postId}, {_readerId});",
+            svc => svc.ToggleLikeAsync(postId));
+
+        result.Should().Be(new LikeResultDto(0, true));
+    }
+
+    [Fact]
+    public async Task BlogPostUnlike_ACompetingUnlikeLandingBeforeTheDelete_AnswersUnliked_AndUncountsNothing()
+    {
+        int postId = await SeedProfileBlogPostAsync(_authorId);
+        await ExecuteAsync($"""
+            INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({postId}, {_readerId});
+            UPDATE base_blog_posts SET like_count = 1 WHERE blog_post_id = {postId};
+            """);
+        SetActiveUser(_readerId);
+        LikeResultDto result = await LoseRaceAsync<ServerBlogPostWriteService, LikeResultDto>("DELETE FROM blog_post_likes",
+            $"DELETE FROM blog_post_likes WHERE blog_post_id = {postId} AND user_id = {_readerId};",
+            svc => svc.ToggleLikeAsync(postId));
+
+        result.Should().Be(new LikeResultDto(1, false));
+    }
+
+    [Fact]
+    public async Task CustomListAdd_ACompetingAddLandingBeforeTheInsert_IsANoOp()
+    {
+        SetActiveUser(_readerId);
+        int listId;
+        using (IServiceScope create = Factory.Services.CreateScope())
+            listId = await create.ServiceProvider.GetRequiredService<ICustomListWriteService>().CreateListAsync("Shelf", isPublic: false);
+
+        await LoseRaceAsync<ServerCustomListWriteService>("INSERT INTO custom_list_entries",
+            $"INSERT INTO custom_list_entries (list_id, story_id) VALUES ({listId}, {_storyId});",
+            svc => svc.AddStoryAsync(listId, _storyId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).CustomListEntries.CountAsync(e => e.ListId == listId)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SeriesAdd_ACompetingAddLandingBeforeTheInsert_IsANoOp()
+    {
+        SetActiveUser(_authorId);
+        int seriesId;
+        using (IServiceScope create = Factory.Services.CreateScope())
+            seriesId = await create.ServiceProvider.GetRequiredService<ISeriesWriteService>()
+                .CreateSeriesAsync(new CreateSeriesDto { Name = "Twice added" });
+
+        await LoseRaceAsync<ServerSeriesWriteService>("INSERT INTO series_entries",
+            $"INSERT INTO series_entries (series_id, story_id, order_index) VALUES ({seriesId}, {_storyId}, 0);",
+            svc => svc.AddStoryAsync(seriesId, _storyId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).SeriesEntries.CountAsync(e => e.SeriesId == seriesId)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CreateChapter_DuringAConcurrentCreateOnTheStory_WaitsForIt_AndTakesTheNumberAfterIt()
+    {
+        // A concurrent create holds the story's row lock, its chapter 1 not yet committed. Without the
+        // lock this create also read MAX + 1 = 1, and the unique index refused it once the other committed.
+        await using NpgsqlConnection competing = new(ConnectionString);
+        await competing.OpenAsync();
+        await using NpgsqlTransaction tx = await competing.BeginTransactionAsync();
+        await using (NpgsqlCommand open = new($"""
+            SELECT 1 FROM stories WHERE story_id = {_storyId} FOR NO KEY UPDATE;
+            INSERT INTO chapters (story_id, chapter_number, title, is_published, version_count) VALUES ({_storyId}, 1, 'Competing', false, 1);
+            """, competing, tx))
+            await open.ExecuteNonQueryAsync();
+
+        SetActiveUser(_authorId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        Task<int> create = scope.ServiceProvider.GetRequiredService<IChapterWriteService>()
+            .CreateChapterAsync(new CreateChapterDto { StoryId = _storyId, ChapterText = "<p>Mine.</p>" });
+        (await WaitUntilAsync(AnyLockWaitAsync)).Should().BeTrue("the create reached the story row the other create holds");
+        await tx.CommitAsync();
+        int chapterId = await create;
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        Chapter mine = await Db(verify).Chapters.SingleAsync(c => c.ChapterId == chapterId);
+        mine.ChapterNumber.Should().Be(2, "the create waited for the other, then read the number after it");
+        mine.Title.Should().Be("Chapter 2");
+        mine.PrimaryContentId.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task MarkStarted_ACompetingAttributionLandingBeforeTheSave_IsAdopted_AndCountsOnce()
+    {
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("INSERT INTO user_story_recommendation_sources",
+            $"INSERT INTO user_story_recommendation_sources (user_id, story_id, source_recommendation_id) VALUES ({_readerId}, {_storyId}, {recId});",
+            svc => svc.MarkStartedAsync(_storyId, recId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        (await db.UserStoryRecommendationSources.CountAsync(s => s.UserId == _readerId)).Should().Be(1);
+        (await db.UserStoryInteractions.SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId)).HasStarted
+            .Should().BeTrue("the retry lands the bit the lost attempt rolled back");
+        (await db.UserStats.Where(us => us.UserId == _readerId).Select(us => us.StoriesInProgress).SingleAsync())
+            .Should().Be(1, "one genuine start, counted once");
+    }
+
+    [Fact]
+    public async Task SetState_AConcurrentClearDeletingTheRowFirst_LeavesItDeleted_NotA500()
+    {
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, IsFavorite = true });
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("DELETE FROM user_story_interactions",
+            $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
+            svc => svc.SetUserStoryInteractionStateAsync(_storyId, AllFalse));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        (await db.UserStoryInteractions.AnyAsync(i => i.UserId == _readerId)).Should().BeFalse();
+        (await db.UserStats.Where(us => us.UserId == _authorId).Select(us => us.FavoritesOnStories).SingleAsync())
+            .Should().Be(0, "the retry finds no row and nothing to clear, so it uncounts nothing");
+    }
+
+    [Fact]
+    public async Task SetState_AConcurrentClearDeletingTheRowBeforeTheSave_LandsOnARecreatedRow()
+    {
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, IsFollowed = true });
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("UPDATE user_story_interactions",
+            $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
+            svc => svc.SetUserStoryInteractionStateAsync(_storyId, Favorite));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        UserStoryInteraction row = await db.UserStoryInteractions
+            .Include(i => i.InteractionDatePartition)
+            .SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId);
+        row.IsFavorite.Should().BeTrue("the write that finished last wins");
+        row.IsFollowed.Should().BeFalse("the panel writes its whole state");
+        row.InteractionDatePartition!.FavoriteDate.Should().NotBeNull();
+        (await db.UserStats.Where(us => us.UserId == _authorId).Select(us => us.FavoritesOnStories).SingleAsync())
+            .Should().Be(1, "one false-to-true flip on the re-created row");
+    }
+
+    [Fact]
+    public async Task SetState_AConcurrentClearDeletingTheRowBeforeItsPartitionInsert_LandsOnARecreatedRow()
+    {
+        // The all-false row has no partition, so the raise inserts one, and the parent's foreign key
+        // refuses that insert once the clear has deleted the row.
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId });
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("INSERT INTO user_story_interaction_dates",
+            $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
+            svc => svc.SetUserStoryInteractionStateAsync(_storyId, Favorite));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        UserStoryInteraction row = await db.UserStoryInteractions
+            .Include(i => i.InteractionDatePartition)
+            .SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId);
+        row.IsFavorite.Should().BeTrue("the write that finished last wins");
+        row.InteractionDatePartition!.FavoriteDate.Should().NotBeNull();
+        (await db.UserStats.Where(us => us.UserId == _authorId).Select(us => us.FavoritesOnStories).SingleAsync())
+            .Should().Be(1, "one false-to-true flip on the re-created row");
+    }
+
+    [Fact]
+    public async Task MarkStarted_AConcurrentClearDeletingTheRowBeforeTheAttributionInsert_LandsOnARecreatedRow()
+    {
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId });
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("INSERT INTO user_story_recommendation_sources",
+            $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
+            svc => svc.MarkStartedAsync(_storyId, recId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        (await db.UserStoryInteractions.SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId)).HasStarted
+            .Should().BeTrue("the retry lands the start on a re-created row");
+        (await db.UserStoryRecommendationSources.SingleAsync(s => s.UserId == _readerId)).SourceRecommendationId
+            .Should().Be(recId);
+        (await db.UserStats.Where(us => us.UserId == _readerId).Select(us => us.StoriesInProgress).SingleAsync())
+            .Should().Be(1, "one genuine start, counted once");
+    }
+
     // ── Lineage approve ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -486,8 +793,34 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         IsFavorite: true, IsHiddenFavorite: false, IsFollowed: false,
         IsCompleted: false, IsReadItLater: false, IsIgnored: false);
 
+    private static readonly UserStoryInteractionStateUpdate AllFalse = new(
+        IsFavorite: false, IsHiddenFavorite: false, IsFollowed: false,
+        IsCompleted: false, IsReadItLater: false, IsIgnored: false);
+
     private static ApplicationDbContext Db(IServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+    /// <summary>Runs <paramref name="act"/> on a <typeparamref name="TService"/> whose write context runs
+    /// <paramref name="competingSql"/> just before its first command containing <paramref name="marker"/>
+    /// (readers included, so a pre-fix tracked save matches too), and asserts the competitor landed.
+    /// Throws whatever <paramref name="act"/> throws, so a 500 fails the test.</summary>
+    private async Task<TResult> LoseRaceAsync<TService, TResult>(string marker, string competingSql, Func<TService, Task<TResult>> act)
+        where TService : notnull
+    {
+        InterleavingCommandInterceptor interceptor = new(ConnectionString, marker, interleavedSql: competingSql, interceptReaders: true);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (TService svc, ApplicationDbContext writeDb) = InterleavingCommandInterceptor.CreateService<TService>(scope, ConnectionString, interceptor);
+        TResult result;
+        await using (writeDb)
+        {
+            result = await act(svc);
+        }
+        interceptor.Fired.Should().BeTrue();
+        return result;
+    }
+
+    private Task LoseRaceAsync<TService>(string marker, string competingSql, Func<TService, Task> act) where TService : notnull =>
+        LoseRaceAsync<TService, bool>(marker, competingSql, async svc => { await act(svc); return true; });
 
     /// <summary>SeedStoryAsync bypasses CreateStoryAsync's +1. Before a convergence pass, each user's
     /// StoriesWritten gets the ground truth those direct inserts created (testing.md "Counter

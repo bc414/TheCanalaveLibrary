@@ -167,6 +167,11 @@ double-log rule):
    do not re-log. `CircuitOptions.DetailedErrors` stays Development-only (prod clients get
    generic circuit errors; the server log has the detail).
 
+EF Core's own failed-command and failed-save lines (`RelationalEventId.CommandError`,
+`CoreEventId.SaveChangesFailed`) are lowered to `Debug` in `ApplicationDbContext.OnConfiguring`:
+a database failure is logged by whichever tier above catches it (or `ApiExceptionHandler`, or a
+worker's cycle), so a constraint race a service answers by design writes no `Error` line.
+
 ## Testing telemetry (pattern reference: `Tests.Unit/ImageStorageTelemetryTests.cs`)
 
 - **Logs:** `FakeLogger<T>` (`Microsoft.Extensions.Diagnostics.Testing`, Unit csproj) — assert

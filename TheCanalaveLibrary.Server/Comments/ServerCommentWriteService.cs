@@ -569,32 +569,25 @@ public class ServerCommentWriteService(
         if (existingLike is null && !contextVisible)
             throw new KeyNotFoundException($"Comment {commentId} not found.");
 
-        bool nowLiked;
-        int delta;
-
-        if (existingLike is not null)
-        {
-            // Already liked — remove the like.
-            writeDb.CommentLikes.Remove(existingLike);
-            nowLiked = false;
-            delta = -1;
-        }
-        else
-        {
-            // Not yet liked — add the like.
-            writeDb.CommentLikes.Add(new CommentLike { CommentId = commentId, UserId = userId });
-            nowLiked = true;
-            delta = 1;
-        }
-
-        await writeDb.SaveChangesAsync();
+        // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
+        // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
+        bool nowLiked = existingLike is null;
+        int delta = nowLiked
+            ? await writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO comment_likes (comment_id, user_id) VALUES ({commentId}, {userId})
+                ON CONFLICT (comment_id, user_id) DO NOTHING
+                """)
+            : -await writeDb.CommentLikes
+                .Where(l => l.CommentId == commentId && l.UserId == userId)
+                .ExecuteDeleteAsync();
         // No notification generated — anti-addictive design (§6.11).
 
         // Atomic counter update — see layer2-services.md §"Counter mutation rule" for why
         // ExecuteUpdateAsync is used here instead of tracked read-modify-write.
-        await writeDb.BaseComments
-            .Where(c => c.CommentId == commentId)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.LikeCount, c => c.LikeCount + delta));
+        if (delta != 0)
+            await writeDb.BaseComments
+                .Where(c => c.CommentId == commentId)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.LikeCount, c => c.LikeCount + delta));
 
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike on a now-hidden comment has landed, but its aggregate is not disclosed.

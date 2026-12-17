@@ -54,20 +54,16 @@ public class ServerFollowingWriteService(
 
         await RequireProfileVisibleAsync(targetUserId);
 
-        bool alreadyFollowing = await writeDb.FollowedUsers
-            .AnyAsync(f => f.UserId == actorId && f.FollowedUserId == targetUserId);
-
-        if (alreadyFollowing) return; // idempotent
-
-        writeDb.FollowedUsers.Add(new FollowedUser
-        {
-            UserId = actorId,
-            FollowedUserId = targetUserId,
-            ReceiveAlerts = true,
-            DateFollowed = DateTime.UtcNow
-        });
-
-        await writeDb.SaveChangesAsync();
+        // Idempotent, and declaratively so (the JoinAsync shape): a concurrent double follow's loser
+        // lands 0 rows here instead of a 500 on pk_followed_users. Values from a C#-built entity, so its
+        // initializers stay the single source of defaults.
+        FollowedUser follow = new() { UserId = actorId, FollowedUserId = targetUserId, DateFollowed = DateTime.UtcNow };
+        int inserted = await writeDb.Database.ExecuteSqlAsync($"""
+            INSERT INTO followed_users (user_id, followed_user_id, receive_alerts, date_followed)
+            VALUES ({follow.UserId}, {follow.FollowedUserId}, {follow.ReceiveAlerts}, {follow.DateFollowed})
+            ON CONFLICT (user_id, followed_user_id) DO NOTHING
+            """);
+        if (inserted == 0) return; // already following: no counter, no second notification
 
         // Increment UserStats counters for both sides (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == targetUserId)
@@ -89,13 +85,11 @@ public class ServerFollowingWriteService(
     {
         int actorId = ActiveUser.RequireUserId();
 
-        FollowedUser? row = await writeDb.FollowedUsers
-            .FirstOrDefaultAsync(f => f.UserId == actorId && f.FollowedUserId == targetUserId);
-
-        if (row is null) return; // idempotent
-
-        writeDb.FollowedUsers.Remove(row);
-        await writeDb.SaveChangesAsync();
+        // Set-based, so a concurrent double unfollow's loser deletes 0 rows instead of a 500.
+        int deleted = await writeDb.FollowedUsers
+            .Where(f => f.UserId == actorId && f.FollowedUserId == targetUserId)
+            .ExecuteDeleteAsync();
+        if (deleted == 0) return; // idempotent
 
         // Decrement UserStats counters for both sides (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == targetUserId)
@@ -182,13 +176,10 @@ public class ServerFollowingWriteService(
     {
         int actorId = ActiveUser.RequireUserId();
 
-        Vouch? row = await writeDb.Vouches
-            .FirstOrDefaultAsync(v => v.VouchingUserId == actorId && v.VouchedUserId == targetUserId);
-
-        if (row is null) return; // idempotent
-
-        writeDb.Vouches.Remove(row);
-        await writeDb.SaveChangesAsync();
+        // Idempotent and set-based: a concurrent double removal's loser deletes 0 rows instead of a 500.
+        await writeDb.Vouches
+            .Where(v => v.VouchingUserId == actorId && v.VouchedUserId == targetUserId)
+            .ExecuteDeleteAsync();
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────

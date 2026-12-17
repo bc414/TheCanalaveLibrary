@@ -295,34 +295,25 @@ public class ServerRecommendationWriteService(
         if (existing is null && !storyVisible)
             throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
-        bool nowLiked;
-        int delta;
-
-        if (existing is not null)
-        {
-            writeDb.RecommendationLikes.Remove(existing);
-            nowLiked = false;
-            delta = -1;
-        }
-        else
-        {
-            writeDb.RecommendationLikes.Add(new RecommendationLike
-            {
-                RecommendationId = recommendationId,
-                UserId = userId
-            });
-            nowLiked = true;
-            delta = 1;
-        }
-
-        await writeDb.SaveChangesAsync();
+        // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
+        // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
+        bool nowLiked = existing is null;
+        int delta = nowLiked
+            ? await writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO recommendation_likes (user_id, recommendation_id) VALUES ({userId}, {recommendationId})
+                ON CONFLICT (user_id, recommendation_id) DO NOTHING
+                """)
+            : -await writeDb.RecommendationLikes
+                .Where(l => l.RecommendationId == recommendationId && l.UserId == userId)
+                .ExecuteDeleteAsync();
         // No notification — anti-addictive design (§6.11).
 
         // Atomic counter update — see layer2-services.md §"Counter mutation rule" for why
         // ExecuteUpdateAsync is used here instead of tracked read-modify-write.
-        await writeDb.Recommendations
-            .Where(r => r.RecommendationId == recommendationId)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount + delta));
+        if (delta != 0)
+            await writeDb.Recommendations
+                .Where(r => r.RecommendationId == recommendationId)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount + delta));
 
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike under a now-hidden story has landed, but its aggregate is not disclosed.

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using TheCanalaveLibrary.Core;
 
@@ -53,6 +54,14 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     {
         if (optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider is null)
             optionsBuilder.UseApplicationServiceProvider(OutsideDiServices);
+
+        // A failed command or save that nothing handles is logged at Error once, by whatever catches
+        // its exception last (logging.md §"Unhandled exceptions"), and one a service answers by design
+        // is no failure, so EF's own two lines drop to Debug: at Error they made every constraint race
+        // a service answers by design look like a failure.
+        optionsBuilder.ConfigureWarnings(w => w.Log(
+            (RelationalEventId.CommandError, LogLevel.Debug),
+            (CoreEventId.SaveChangesFailed, LogLevel.Debug)));
     }
 
     #region DbSets

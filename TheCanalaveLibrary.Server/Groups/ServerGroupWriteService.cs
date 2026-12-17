@@ -188,13 +188,12 @@ public class ServerGroupWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        // Idempotent — no-op if not a member.
-        GroupMember? member = await writeDb.GroupMembers
-            .FirstOrDefaultAsync(m => m.GroupId == groupId && m.UserId == userId);
-        if (member is null) return;
-
-        writeDb.GroupMembers.Remove(member);
-        await writeDb.SaveChangesAsync();
+        // Idempotent — no-op if not a member. Set-based, so a concurrent double leave's loser deletes
+        // 0 rows instead of a 500, and only the delete that landed moves the counter.
+        int deleted = await writeDb.GroupMembers
+            .Where(m => m.GroupId == groupId && m.UserId == userId)
+            .ExecuteDeleteAsync();
+        if (deleted == 0) return;
 
         // Decrement GroupsJoined counter (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == userId)

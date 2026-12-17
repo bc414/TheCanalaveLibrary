@@ -100,18 +100,12 @@ public class ServerCustomListWriteService(
                 throw new KeyNotFoundException($"Story {storyId} not found.");
         }
 
-        // Idempotent — composite PK (ListId, StoryId).
-        bool alreadyInList = await writeDb.CustomListEntries
-            .AnyAsync(e => e.ListId == listId && e.StoryId == storyId);
-        if (alreadyInList) return;
-
-        writeDb.CustomListEntries.Add(new CustomListEntry
-        {
-            ListId = listId,
-            StoryId = storyId,
-            DateAdded = DateTime.UtcNow
-        });
-        await writeDb.SaveChangesAsync();
+        // Idempotent on the composite PK (ListId, StoryId), in the statement: a concurrent double add's
+        // loser lands 0 rows instead of a 500.
+        await writeDb.Database.ExecuteSqlAsync($"""
+            INSERT INTO custom_list_entries (list_id, story_id, date_added) VALUES ({listId}, {storyId}, {DateTime.UtcNow})
+            ON CONFLICT (list_id, story_id) DO NOTHING
+            """);
     }
 
     public async Task RemoveStoryAsync(int listId, int storyId)
@@ -119,12 +113,10 @@ public class ServerCustomListWriteService(
         int userId = ActiveUser.RequireUserId();
         await RequireOwnedListAsync(listId, userId);
 
-        CustomListEntry? entry = await writeDb.CustomListEntries
-            .FirstOrDefaultAsync(e => e.ListId == listId && e.StoryId == storyId);
-        if (entry is null) return; // idempotent
-
-        writeDb.CustomListEntries.Remove(entry);
-        await writeDb.SaveChangesAsync();
+        // Idempotent and set-based: a concurrent double removal's loser deletes 0 rows instead of a 500.
+        await writeDb.CustomListEntries
+            .Where(e => e.ListId == listId && e.StoryId == storyId)
+            .ExecuteDeleteAsync();
     }
 
     public async Task<int> CloneListAsync(int sourceListId)

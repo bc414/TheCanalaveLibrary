@@ -18,38 +18,35 @@ namespace TheCanalaveLibrary.Tests.Integration;
 public class WriteGateTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
     [Fact]
-    public async Task AFailedCommentLike_LeavesNothingForTheScopesNextLike()
+    public async Task AFailedCommentPost_LeavesNothingForTheScopesNextPost()
     {
         int userId = await SeedUserAsync();
         int chapterId = await SeedChapterAsync(await SeedStoryAsync());
         SetActiveUser(userId);
         using IServiceScope scope = Factory.Services.CreateScope();
         ICommentWriteService comments = scope.ServiceProvider.GetRequiredService<ICommentWriteService>();
-        long commentId = await comments.PostChapterCommentAsync(
-            new PostChapterCommentDto { ChapterId = chapterId, CommentText = "<p>Like me.</p>" });
 
         // The database refuses this one insert, as a lost connection or a full disk would.
-        await ExecuteAsync($"""
-            CREATE OR REPLACE FUNCTION refuse_like() RETURNS trigger LANGUAGE plpgsql
+        await ExecuteAsync("""
+            CREATE OR REPLACE FUNCTION refuse_comment() RETURNS trigger LANGUAGE plpgsql
                 AS $$ BEGIN RAISE EXCEPTION 'forced failure'; END $$;
-            CREATE TRIGGER refuse_like BEFORE INSERT ON comment_likes FOR EACH ROW
-                WHEN (NEW.comment_id = {commentId}) EXECUTE FUNCTION refuse_like();
+            CREATE TRIGGER refuse_comment BEFORE INSERT ON base_comments FOR EACH ROW EXECUTE FUNCTION refuse_comment();
             """);
         try
         {
-            Func<Task> failed = () => comments.ToggleLikeAsync(commentId);
+            Func<Task> failed = () => comments.PostChapterCommentAsync(
+                new PostChapterCommentDto { ChapterId = chapterId, CommentText = "<p>Refused.</p>" });
             await failed.Should().ThrowAsync<DbUpdateException>();
         }
         finally
         {
-            await ExecuteAsync("DROP TRIGGER refuse_like ON comment_likes; DROP FUNCTION refuse_like();");
+            await ExecuteAsync("DROP TRIGGER refuse_comment ON base_comments; DROP FUNCTION refuse_comment();");
         }
 
-        LikeResultDto liked = await comments.ToggleLikeAsync(commentId);
+        await comments.PostChapterCommentAsync(new PostChapterCommentDto { ChapterId = chapterId, CommentText = "<p>Posted.</p>" });
 
-        liked.Should().Be(new LikeResultDto(LikeCount: 1, IsLiked: true));
-        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM comment_likes WHERE comment_id = {commentId}"))
-            .Should().Be(1);
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapter_comments WHERE chapter_id = {chapterId}"))
+            .Should().Be(1, "the refused comment's pending insert must not ride along with the next save");
     }
 
     [Fact]

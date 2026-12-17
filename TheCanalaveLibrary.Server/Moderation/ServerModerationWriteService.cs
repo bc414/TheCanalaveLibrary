@@ -521,7 +521,16 @@ public class ServerModerationWriteService(
         AddModeratorFiledReport(ReportedEntityType.Group, groupId, founderId, OtherReportReasonId,
             trimmed, trimmed, modId, DateTime.UtcNow);
 
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The member left between the load and this save: the role update matched no row and the
+            // ledger row rolled back with it. The refusal the assignment would get after the leave.
+            throw new ModerationValidationException([NotAGroupMember]);
+        }
 
         // "The promoted user is notified" (owner ruling): null-sourced, so the moderator is never named (a default
         // under the owner-ruled threat model). A moderator who assigned themselves

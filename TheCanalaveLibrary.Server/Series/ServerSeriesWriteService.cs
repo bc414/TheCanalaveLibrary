@@ -104,10 +104,6 @@ public class ServerSeriesWriteService(
         if (story.AuthorId != userId)
             throw new UnauthorizedAccessException("You can only add your own stories to a series.");
 
-        bool alreadyMember = await writeDb.SeriesEntries
-            .AnyAsync(se => se.SeriesId == seriesId && se.StoryId == storyId);
-        if (alreadyMember) return; // idempotent
-
         // Next OrderIndex = max existing + 1 (append to the end).
         int nextIndex = await writeDb.SeriesEntries
             .Where(se => se.SeriesId == seriesId)
@@ -115,13 +111,12 @@ public class ServerSeriesWriteService(
             .MaxAsync() ?? -1;
         nextIndex++;
 
-        writeDb.SeriesEntries.Add(new SeriesEntry
-        {
-            SeriesId   = seriesId,
-            StoryId    = storyId,
-            OrderIndex = nextIndex
-        });
-        await writeDb.SaveChangesAsync();
+        // Idempotent on the composite PK, in the statement: re-adding a member, or the loser of a
+        // concurrent double add, lands 0 rows instead of a 500.
+        await writeDb.Database.ExecuteSqlAsync($"""
+            INSERT INTO series_entries (series_id, story_id, order_index) VALUES ({seriesId}, {storyId}, {nextIndex})
+            ON CONFLICT (series_id, story_id) DO NOTHING
+            """);
     }
 
     public async Task RemoveStoryAsync(int seriesId, int storyId)
@@ -132,12 +127,11 @@ public class ServerSeriesWriteService(
         if (series is null) throw new KeyNotFoundException($"Series {seriesId} not found.");
         RequireOwner(series, userId);
 
-        SeriesEntry? entry = await writeDb.SeriesEntries
-            .FirstOrDefaultAsync(se => se.SeriesId == seriesId && se.StoryId == storyId);
-        if (entry is null) return; // idempotent — no-op if not a member
-
-        writeDb.SeriesEntries.Remove(entry);
-        await writeDb.SaveChangesAsync();
+        // Idempotent — no-op if not a member. Set-based, so a concurrent double removal's loser deletes
+        // 0 rows instead of a 500.
+        await writeDb.SeriesEntries
+            .Where(se => se.SeriesId == seriesId && se.StoryId == storyId)
+            .ExecuteDeleteAsync();
     }
 
     public async Task ReorderAsync(int seriesId, IReadOnlyList<int> orderedStoryIds)
