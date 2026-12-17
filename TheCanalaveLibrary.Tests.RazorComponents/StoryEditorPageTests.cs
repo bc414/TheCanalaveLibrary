@@ -26,11 +26,15 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// author's Authored tab with a full document load; a refusal stays in the dialog; Unpublish instead runs in
 /// place; the delete is a fourth write that never overlaps the others (the dialog itself:
 /// <see cref="StoryDeleteDialogTests"/>); and (its review fixes) a taken-down story opens delete-only.
+/// The page also passes a chapter change made in one chapter panel to the others: each holds its own
+/// list, and after a delete or a move the arcs panel kept the old numbers and arc ranges, and after an
+/// import both panels kept the list from before it, until a reload.
 /// <para>
-/// Setup: the chapter-manager, arc-manager and chapter-import panels (each with services of its own)
-/// are bUnit stubs. <see cref="StoryPropertiesForm"/> and <see cref="DraftAutosave"/> render for real —
-/// the page captures both with <c>@ref</c>, which a stub instance can't satisfy — over loose JS interop
-/// (Quill, device-store.js).
+/// Setup: the chapter-import panel (with a service of its own) is a bUnit stub. The chapter manager,
+/// the arcs panel, <see cref="StoryPropertiesForm"/> and <see cref="DraftAutosave"/> render for real —
+/// the page captures each with <c>@ref</c>, which a stub instance can't satisfy — the two chapter panels
+/// over <see cref="ScriptedProxy"/> chapter and arc services sharing the test's lists, the form over loose JS
+/// interop (Quill, device-store.js).
 /// </para>
 /// Tier: RazorComponents (bUnit).
 /// </summary>
@@ -56,9 +60,29 @@ public class StoryEditorPageTests : BunitContext
         Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
 
-        ComponentFactories.AddStub<ChapterManagerPanel>();
-        ComponentFactories.AddStub<StoryArcManagerPanel>();
+        // The two chapter panels answer from the test's lists; a chapter delete or move makes
+        // _afterChapterWrite the stored state, as its transaction would.
+        IChapterWriteService chapters = ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy chapterScript);
+        chapterScript
+            .On(nameof(IChapterReadService.GetChapterListAsync), _ => Task.FromResult(_chapters))
+            .On(nameof(IChapterWriteService.DeleteChapterAsync), _ => ApplyChapterWrite())
+            .On(nameof(IChapterWriteService.MoveChapterAsync), _ => ApplyChapterWrite());
+        Services.AddSingleton(chapters);
+        Services.AddSingleton<IChapterReadService>(chapters);
+        IStoryArcWriteService arcs = ScriptedProxy.Create<IStoryArcWriteService>(out ScriptedProxy arcScript);
+        arcScript.On(nameof(IStoryArcReadService.GetArcsForStoryAsync), _ => Task.FromResult(_arcs));
+        Services.AddSingleton(arcs);
         ComponentFactories.AddStub<StoryChapterImport>();
+    }
+
+    private IReadOnlyList<ChapterListEntryDto> _chapters = [];
+    private IReadOnlyList<StoryArcDto> _arcs = [];
+    private (IReadOnlyList<ChapterListEntryDto> Chapters, IReadOnlyList<StoryArcDto> Arcs) _afterChapterWrite;
+
+    private Task ApplyChapterWrite()
+    {
+        (_chapters, _arcs) = _afterChapterWrite;
+        return Task.CompletedTask;
     }
 
     private IRenderedComponent<StoryEditorPage> RenderEditor(
@@ -579,7 +603,7 @@ public class StoryEditorPageTests : BunitContext
         cut.Markup.Should().Contain("A moderator has taken this story down");
         cut.FindAll("form").Should().BeEmpty("a taken-down story's properties are not edited here");
         cut.FindAll("[data-testid=lifecycle-status]").Should().BeEmpty();
-        cut.FindComponents<Stub<ChapterManagerPanel>>().Should().BeEmpty();
+        cut.FindComponents<ChapterManagerPanel>().Should().BeEmpty();
         cut.FindComponents<DraftAutosave>().Should().BeEmpty();
 
         await OpenDeleteAsync(cut);
@@ -638,6 +662,77 @@ public class StoryEditorPageTests : BunitContext
         cut.FindAll("button[aria-label='Delete this story']").Should().BeEmpty();
         cut.FindComponents<StoryDeleteDialog>().Should().BeEmpty();
     }
+
+    // ── A chapter change reaches the other chapter panels ─────────────────────────
+
+    [Fact]
+    public async Task DeletingAChapter_TheArcsPanelListsTheNewNumbers_AndTheShiftedRange()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 3)];
+        _afterChapterWrite = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(5, "Book", 1, 2)]);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+
+        await ManagerRows(cut)[0].QuerySelectorAll("button").Single(b => b.TextContent == "Delete").ClickAsync(new());
+        await cut.Find("[role=dialog]").QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Delete")
+            .ClickAsync(new());
+
+        cut.WaitForAssertion(() => PreviewRows(cut).Should().Equal("1. Two", "2. Three"));
+        ArcRange(cut).Should().Equal("1", "2");
+        ManagerTitles(cut).Should().Equal("Two", "Three");
+    }
+
+    [Fact]
+    public void MovingAChapter_TheArcsPanelListsTheNewOrder_AndTheShiftedRange()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 3)];
+        _afterChapterWrite = ([Chapter(13, 1, "Three"), Chapter(11, 2, "One"), Chapter(12, 3, "Two")],
+            [new StoryArcDto(5, "Book", 3, 3)]);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+
+        ManagerRows(cut)[2].DragStart();
+        ManagerRows(cut)[0].Drop();
+
+        cut.WaitForAssertion(() => PreviewRows(cut).Should().Equal("1. Three", "2. One", "3. Two"));
+        ArcRange(cut).Should().Equal("3", "3");
+        ManagerTitles(cut).Should().Equal("Three", "One", "Two");
+    }
+
+    [Fact]
+    public async Task AnImport_BothChapterPanelsListTheImportedChapters_AndAnUnsavedArcEditStays()
+    {
+        _chapters = [Chapter(11, 1, "One")];
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        cut.FindComponent<StoryArcManagerPanel>().Find("input[placeholder^='Arc title']").Input("Book, renamed");
+
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Imported")];
+        await cut.InvokeAsync(() => cut.FindComponent<Stub<StoryChapterImport>>().Instance.Parameters
+            .Get(c => c.OnChaptersImported).InvokeAsync(1));
+
+        cut.WaitForAssertion(() => ManagerTitles(cut).Should().Equal("One", "Imported"));
+        PreviewRows(cut).Should().Equal("1. One", "2. Imported");
+        cut.FindComponent<StoryArcManagerPanel>().Find("input[placeholder^='Arc title']").GetAttribute("value")
+            .Should().Be("Book, renamed", "an import shifts no arc, so the rows are not rebuilt");
+    }
+
+    private static ChapterListEntryDto Chapter(int id, int number, string title) =>
+        new(id, number, title, 100, true, null, false, 0, []);
+
+    private static IReadOnlyList<IElement> ManagerRows(IRenderedComponent<StoryEditorPage> cut) =>
+        cut.FindComponent<ChapterManagerPanel>().FindAll("[draggable=true]");
+
+    private static IEnumerable<string> ManagerTitles(IRenderedComponent<StoryEditorPage> cut) =>
+        ManagerRows(cut).Select(r => r.QuerySelector("span.flex-1")!.TextContent);
+
+    /// <summary>The arcs panel's read-only chapter preview, as "number. title" rows.</summary>
+    private static IEnumerable<string> PreviewRows(IRenderedComponent<StoryEditorPage> cut) =>
+        cut.FindComponent<StoryArcManagerPanel>().FindAll("span.tabular-nums")
+            .Select(n => $"{n.TextContent} {n.NextElementSibling!.TextContent}");
+
+    private static IEnumerable<string?> ArcRange(IRenderedComponent<StoryEditorPage> cut) =>
+        cut.FindComponent<StoryArcManagerPanel>().FindAll("input[type=number]").Select(i => i.GetAttribute("value"));
 
     // ── Fakes ─────────────────────────────────────────────────────────────────────
 

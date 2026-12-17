@@ -120,7 +120,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // ??= — restore-or-fetch; post-write reloads (ReloadArcsAsync) plain-assign instead.
+        // ??= — restore-or-fetch; post-write reloads (ReloadArcsAsync, ReloadChaptersAsync) plain-assign instead.
         Chapters ??= await ChapterReadService.GetChapterListAsync(StoryId);
         Arcs ??= await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
         BuildRowsFromArcs();
@@ -131,6 +131,27 @@
     {
         Arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
         BuildRowsFromArcs();
+    }
+
+    /// <summary>
+    /// The page's call after chapters change outside this panel. A move or a delete also shifted the
+    /// arc ranges server-side, so the rows rebuild from the server's arcs, dropping any unsaved edit
+    /// made against the old numbers; an import only appends chapters, so unsaved edits stay.
+    /// </summary>
+    public async Task ReloadChaptersAsync(bool arcsShifted)
+    {
+        try
+        {
+            Chapters = await ChapterReadService.GetChapterListAsync(StoryId);
+            if (arcsShifted) await ReloadArcsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogUnexpected(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
+            _errorMessages = [.. ExceptionPresenter.GetUserMessages(ex)];
+            _errorMessagesIsSessionExpired = ex is SessionExpiredException;
+        }
+        StateHasChanged(); // the page's call renders nothing of this panel by itself
     }
 
     private void BuildRowsFromArcs()

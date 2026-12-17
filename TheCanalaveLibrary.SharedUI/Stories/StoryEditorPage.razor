@@ -110,14 +110,15 @@ else
                 @* Chapter reorder/delete + arc management (WU45) — edit-mode-only panels; the write
                    services author-gate every mutation (server authority, WU24 principle). *@
                 <div class="mt-8">
-                    <ChapterManagerPanel StoryId="@StoryId.Value" />
+                    <ChapterManagerPanel @ref="_chapterManager" StoryId="@StoryId.Value"
+                                         OnChaptersChanged="HandleChaptersMovedOrDeletedAsync" />
                 </div>
                 <div class="mt-8">
-                    <StoryArcManagerPanel StoryId="@StoryId.Value" />
+                    <StoryArcManagerPanel @ref="_arcManager" StoryId="@StoryId.Value" />
                 </div>
 
                 <div class="mt-8">
-                    <StoryChapterImport StoryId="@StoryId.Value" />
+                    <StoryChapterImport StoryId="@StoryId.Value" OnChaptersImported="HandleChaptersImportedAsync" />
                 </div>
 
                 @* Story Lineage management lives on its own owner-wide page (WU42 settled
@@ -253,6 +254,21 @@ else
     // whole, never diffed around Quill's DOM.
     private int? _loadedStoryId;
     private bool _reloading;
+
+    // The chapter manager, the arcs panel and the import each hold their own chapter list, so a change
+    // made in one reaches the others here. A move or a delete renumbers chapters and shifts arc ranges
+    // server-side; an import only appends chapters.
+    private ChapterManagerPanel? _chapterManager;
+    private StoryArcManagerPanel? _arcManager;
+
+    private Task HandleChaptersMovedOrDeletedAsync() =>
+        _arcManager?.ReloadChaptersAsync(arcsShifted: true) ?? Task.CompletedTask;
+
+    private async Task HandleChaptersImportedAsync()
+    {
+        if (_chapterManager is not null) await _chapterManager.ReloadAsync();
+        if (_arcManager is not null) await _arcManager.ReloadChaptersAsync(arcsShifted: false);
+    }
 
     protected override void OnParametersSet()
     {

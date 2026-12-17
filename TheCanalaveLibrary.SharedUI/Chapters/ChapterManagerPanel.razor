@@ -11,7 +11,8 @@
    library; first-principles per the WU45 settled direction). Moves apply IMMEDIATELY and
    silently — no link-breakage or arc-crossing warning (explicitly waived 2026-07-12); the
    re-rendered list is the feedback. Deletion is destructive → ConfirmDialog (universal shell).
-   Arc ranges shift server-side in the same transaction (IChapterWriteService contract).
+   Arc ranges shift server-side in the same transaction (IChapterWriteService contract), so
+   OnChaptersChanged tells the page, which reloads the arcs panel.
    Outer Margin Rule: no outer margin on the root; the parent spaces the panel. *@
 
 <section>
@@ -71,9 +72,13 @@
 @code {
     [Parameter, EditorRequired] public int StoryId { get; set; }
 
+    /// <summary>Raised after a move or a delete the server accepted, both of which renumber chapters.</summary>
+    [Parameter] public EventCallback OnChaptersChanged { get; set; }
+
     /// <summary>
     /// The chapter rows to manage — loaded by this panel itself on init (self-contained panel,
-    /// StoryChapterImport precedent) and re-fetched after every mutation so the server's
+    /// StoryChapterImport precedent) and re-fetched after every mutation, and when the page calls
+    /// <see cref="ReloadAsync"/> after an import, so the server's
     /// renumbering (and any arc shifts) is what renders, not a local guess.
     /// [PersistentState] carries the prerendered rows across the prerender→interactive handoff
     /// (layer5-wasm.md §"Avoiding the double fetch"); mutations plain-assign, never restore.
@@ -102,13 +107,22 @@
         _isLoading = false;
     }
 
-    private async Task ReloadAsync()
+    public async Task ReloadAsync()
     {
         _isLoading = true;
-        // Plain assignment — post-mutation refresh must show the server's renumbering, never a
-        // restored prerender value.
-        Chapters = (await ChapterReadService.GetChapterListAsync(StoryId)).ToArray();
+        try
+        {
+            // Plain assignment — post-mutation refresh must show the server's renumbering, never a
+            // restored prerender value.
+            Chapters = (await ChapterReadService.GetChapterListAsync(StoryId)).ToArray();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = Logger.UserMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
+            _errorMessageIsSessionExpired = ex is SessionExpiredException;
+        }
         _isLoading = false;
+        StateHasChanged(); // the page's call renders nothing of this panel by itself
     }
 
     private string RowClasses(int chapterNumber) =>
@@ -130,6 +144,7 @@
             _errorMessage = null;
             _errorMessageIsSessionExpired = false;
             await ChapterWriteService.MoveChapterAsync(StoryId, from, targetNumber);
+            await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -155,6 +170,7 @@
             _errorMessage = null;
             _errorMessageIsSessionExpired = false;
             await ChapterWriteService.DeleteChapterAsync(_deleteTarget.ChapterId);
+            await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
         }
         catch (Exception ex)

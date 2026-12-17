@@ -338,12 +338,6 @@ next id: TA-0134
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0068 · bug · The story editor's arcs panel follows a chapter delete or reorder without a reload
-- do: after a chapter is deleted or reordered in the story editor, its Story Arcs panel lists the chapters under their new numbers at once, so an arc edit never works from numbers the server has already shifted
-- why: the chapter manager and the arcs panel each load their own chapter list, so after a delete the arcs panel keeps the deleted chapter under its old number until a full reload, while the server shifted the arc ranges in the delete's transaction (was tracker H22 item 1)
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
-- added: 2026-12-01
-
 ### TA-0069 · bug · An optional rich-text field left empty is stored as empty
 - do: an optional rich-text field that holds no visible text (a chapter's top and bottom author's notes, a vouch's text, a profile bio) is stored as no value, whatever empty markup its editor hands back, so the reading page shows no empty note box
 - why: an untouched editor hands back `<p><br></p>`, which the chapter save stores as a note, so the reading page draws two empty note boxes; the required fields already refuse blank markup, and the vouch matches only that one exact string (was tracker H22 item 2)
@@ -524,12 +518,6 @@ next id: TA-0134
 - do: a client-side move to a page whose `[Authorize(Roles = ...)]` the viewer's roles do not meet renders the router's not-authorized view, as a full load does, and the page's own reads never run for that viewer
 - why: as AuthorAlpha on WASM, an in-app move to /news/4/edit ran SiteAnnouncementEditorPage despite its moderator-only attribute and the Client router's AuthorizeRouteView, and its read's 403 reached the error boundary; seen by C1R2-34's finisher on 2026-12-09, not queued by it (was C1R2-34)
 - code: TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor
-- added: 2026-12-09
-
-### TA-0114 · bug · A bulk chapter import leaves the story editor's Chapters and Story Arcs panels listing the chapters from before it
-- do: after a bulk chapter import on the story editor commits, its Chapters panel and its Story Arcs panel's chapter preview list the imported drafts at once, without a reload, on the circuit and on WASM
-- why: StoryChapterImport raises OnChaptersImported after its drafts are created, but StoryEditorPage never wires it and each panel loads its chapter list only at init or after its own writes; TA-0068 is the same two panels after a delete or reorder; found as C1R2-47 and seen on 2026-12-09 as AuthorAlpha on /story/2/edit, where an import's success message showed while both panels kept the old list on WASM and on the circuit, the database holding the new chapters (was C1R2-47)
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
 - added: 2026-12-09
 
 ### TA-0117 · bug · Every badge icon the catalogue names is a file the app does not serve

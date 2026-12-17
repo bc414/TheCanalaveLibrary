@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0023
+next id: DF-0024
 
 ## Entries
 
@@ -134,4 +134,10 @@ next id: DF-0023
 - default: a read takes an id list in its URL's query string, never in a body, so Kestrel's request-line limit bounds it over HTTP and SignalR's receive limit bounds it on the circuit, both left at their defaults; an id list a body must carry has a count cap of its own, which a read cuts the list to, a write refuses past with an error naming it, and every page that builds the list holds to; no read cuts a whole id set the server built
 - why: the bookshelf, profile, group and series pages pass whole id sets with no cap, so a cut there silently drops stories, while a list in a body is bounded only by the body ceiling; nothing fails when a new endpoint takes an id list in a body
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Tests.Integration/RequestBodyLimitsTests.cs
+- taken: 2026-12-17
+
+### DF-0023 · convention · Who passes a chapter change between the story editor's panels that each hold the chapter list
+- default: `StoryEditorPage` is the one place a chapter change made in one of its panels reaches the others: every write in a panel that adds, deletes or renumbers the story's chapters raises a callback to the page once it completes, and the page reloads every other panel that holds the chapter list or the arc ranges
+- why: the chapter manager, the arcs panel and the import each load their own list, so a write that skips the page leaves the others on numbers the server has shifted, where an arc saved from them covers the wrong chapters, and nothing fails when a new chapter write or panel skips it
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
 - taken: 2026-12-17
