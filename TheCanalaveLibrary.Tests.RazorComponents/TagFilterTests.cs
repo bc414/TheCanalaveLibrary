@@ -136,4 +136,19 @@ public class TagFilterTests : BunitContext
 
         cut.Markup.Should().NotContain("Adventure");
     }
+
+    [Fact]
+    public void IncludeListAtTheTermCeiling_OffersNoMoreIncludes_AndSaysWhy()
+    {
+        // The server reads each list cut to MaxTerms, so a chip past it would show as filtering
+        // while the results ignored it.
+        IRenderedComponent<TagFilter> cut = Render<TagFilter>(p => p
+            .Add(c => c.TagTypes, [TagTypeEnum.Genre])
+            .Add(c => c.IncludedTags, [.. Enumerable.Range(1, StoryFilterDto.MaxTerms)
+                .Select(id => new TagChipDto { TagId = id, TagName = $"Tag {id}", TagTypeId = TagTypeEnum.Genre })]));
+
+        cut.FindAll("input[aria-label='Search for a Include genre tags tag']").Should().BeEmpty();
+        cut.FindAll("input[aria-label='Search for a Exclude genre tags tag']").Should().ContainSingle();
+        cut.Markup.Should().Contain($"A filter can include at most {StoryFilterDto.MaxTerms} tags");
+    }
 }

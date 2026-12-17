@@ -20,6 +20,14 @@ namespace TheCanalaveLibrary.Core;
 public sealed record StoryFilterDto
 {
     /// <summary>
+    /// The most entries each of the tag and ship lists is read with: an included tag or ship is a
+    /// subquery of its own, so the server reads a longer list cut to its first entries. The filter's
+    /// pickers take no more, and a saved tag selection includes and excludes no more, so nothing a page
+    /// builds is cut.
+    /// </summary>
+    public const int MaxTerms = 100;
+
+    /// <summary>
     /// Free-text search query. Drives <c>SearchVector.Matches()</c> and enables
     /// <see cref="DefaultSortOrder.Relevance"/> as a sort option (ignored when null/empty).
     /// </summary>

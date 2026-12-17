@@ -59,29 +59,35 @@ public static class ContentImportEndpoints
         // security.md "Write Throttling". /resplit stays unthrottled — it
         // re-splits an already-parsed result (bounded by ImportLimits, no file decode).
 
+        const long fileBodyLimit = ImportLimits.MaxFileBytes + RequestBodyLimits.MultipartOverhead;
+
         group.MapPost("/single", (IContentImportService import, IFormFile file, ImportFormat format) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await import.ParseSingleAsync(
                         file.OpenReadStream(), file.FileName, format))))
             .RequireRateLimiting("ImportParse")
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithBodyLimit(fileBodyLimit);
 
         group.MapPost("/document", (IContentImportService import, IFormFile file, ImportFormat format) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await import.ParseDocumentAsync(
                         file.OpenReadStream(), file.FileName, format))))
             .RequireRateLimiting("ImportParse")
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithBodyLimit(fileBodyLimit);
 
         group.MapPost("/epub", (IContentImportService import, IFormFile file) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await import.ParseEpubAsync(file.OpenReadStream()))))
             .RequireRateLimiting("ImportParse")
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithBodyLimit(fileBodyLimit);
 
         group.MapPost("/resplit", (IContentImportService import, ResplitRequest request) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await import.ResplitAsync(request.Parsed, request.Strategy))));
+                    Results.Ok(await import.ResplitAsync(request.Parsed, request.Strategy))))
+            .WithBodyLimit(RequestBodyLimits.ChapterText);
 
         return app;
     }

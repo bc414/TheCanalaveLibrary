@@ -49,6 +49,13 @@
         </div>
     }
 
+    @if (IncludedFull || ExcludedFull)
+    {
+        <p class="text-sm text-(--color-text-muted)">
+            A filter can include at most @StoryFilterDto.MaxTerms tags and exclude at most @StoryFilterDto.MaxTerms.
+        </p>
+    }
+
     @* @key forces TagSelector to remount (re-run OnInitialized) when a saved selection is applied —
        TagSelector only seeds its chips once at init, so mutating _included/_excluded alone wouldn't
        visually refresh it. Composite key: unique per type (sibling identity) + _selectionGeneration
@@ -59,10 +66,12 @@
             <TagSelector TagType="@type"
                          Label="@("Include " + TypeLabel(type) + " tags")"
                          SelectedTags="@(_included.GetValueOrDefault(type, []))"
+                         CanAdd="@(!IncludedFull)"
                          OnSelectionChanged="@(tags => OnIncludeChangedAsync(type, tags))" />
             <TagSelector TagType="@type"
                          Label="@("Exclude " + TypeLabel(type) + " tags")"
                          SelectedTags="@(_excluded.GetValueOrDefault(type, []))"
+                         CanAdd="@(!ExcludedFull)"
                          OnSelectionChanged="@(tags => OnExcludeChangedAsync(type, tags))" />
         </div>
     }
@@ -214,6 +223,11 @@
 
     private IReadOnlyList<int> CurrentExcludedTagIds =>
         [.. _excluded.Values.SelectMany(l => l.Select(t => t.TagId))];
+
+    // The server reads each list cut to MaxTerms, so the pickers stop there: chips past it would be
+    // shown as filtering while the results ignore them.
+    private bool IncludedFull => _included.Values.Sum(l => l.Count) >= StoryFilterDto.MaxTerms;
+    private bool ExcludedFull => _excluded.Values.Sum(l => l.Count) >= StoryFilterDto.MaxTerms;
 
     /// <summary>
     /// Applied when the user clicks Apply in <c>SavedTagSelectionLoadFlyout</c> — DESTRUCTIVELY

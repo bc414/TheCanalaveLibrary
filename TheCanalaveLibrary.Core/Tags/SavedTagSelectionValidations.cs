@@ -32,6 +32,12 @@ public static class SavedTagSelectionValidations
         if (dto.IncludedTagIds.Count == 0 && dto.ExcludedTagIds.Count == 0)
             errors.Add("A saved selection must include or exclude at least one tag.");
 
+        // The filter a selection loads into reads no more than this per list.
+        if (dto.IncludedTagIds.Distinct().Count() > StoryFilterDto.MaxTerms)
+            errors.Add($"A saved selection can include at most {StoryFilterDto.MaxTerms} tags.");
+        if (dto.ExcludedTagIds.Distinct().Count() > StoryFilterDto.MaxTerms)
+            errors.Add($"A saved selection can exclude at most {StoryFilterDto.MaxTerms} tags.");
+
         if (nicknameExists)
             errors.Add($"You already have a saved selection named \"{dto.Nickname.Trim()}\".");
 

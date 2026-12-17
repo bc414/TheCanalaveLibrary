@@ -74,7 +74,8 @@ public static class UserSettingsEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await settings.UploadProfilePictureAsync(
                         file.OpenReadStream(), file.ContentType))))
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithBodyLimit(ImageUploadRules.MaxBytes + RequestBodyLimits.MultipartOverhead);
 
         return app;
     }

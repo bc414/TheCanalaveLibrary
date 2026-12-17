@@ -93,6 +93,26 @@ public class SavedTagSelectionValidationsTests
     }
 
     [Fact]
+    public void CanSave_ListsPastTheFilterCeiling_ReturnsAnErrorNamingTheLimitForEach()
+    {
+        int[] tooMany = [.. Enumerable.Range(1, StoryFilterDto.MaxTerms + 1)];
+
+        ValidInput(included: tooMany, excluded: [.. tooMany.Select(id => -id)]).CanSave(nicknameExists: false)
+            .Should().Equal(
+                $"A saved selection can include at most {StoryFilterDto.MaxTerms} tags.",
+                $"A saved selection can exclude at most {StoryFilterDto.MaxTerms} tags.");
+    }
+
+    [Fact]
+    public void CanSave_ListsAtTheCeiling_CountingDuplicatesOnce_ReturnsNoErrors()
+    {
+        int[] atCeiling = [.. Enumerable.Range(1, StoryFilterDto.MaxTerms)];
+
+        ValidInput(included: [.. atCeiling, 1], excluded: [.. atCeiling.Select(id => -id)])
+            .CanSave(nicknameExists: false).Should().BeEmpty();
+    }
+
+    [Fact]
     public void CanSave_NicknameExists_ReturnsError()
     {
         ValidInput().CanSave(nicknameExists: true)

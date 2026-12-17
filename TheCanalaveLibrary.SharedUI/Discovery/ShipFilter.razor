@@ -79,15 +79,21 @@
                 <option value="@CharacterPairingType.Romantic">Romantic</option>
                 <option value="@CharacterPairingType.Platonic">Platonic</option>
             </select>
-            <button type="button" @onclick="() => AddShipAsync(excluded: false)" disabled="@(_pickedMembers.Count == 0)"
+            <button type="button" @onclick="() => AddShipAsync(excluded: false)" disabled="@(_pickedMembers.Count == 0 || IncludedFull)"
                     class="rounded-md border border-(--color-border) px-2 py-1 text-xs text-(--color-text) hover:border-(--color-action-ink) disabled:opacity-50 transition-colors">
                 Include ship
             </button>
-            <button type="button" @onclick="() => AddShipAsync(excluded: true)" disabled="@(_pickedMembers.Count == 0)"
+            <button type="button" @onclick="() => AddShipAsync(excluded: true)" disabled="@(_pickedMembers.Count == 0 || ExcludedFull)"
                     class="rounded-md border border-(--color-border) px-2 py-1 text-xs text-(--color-text-muted) hover:border-(--color-danger) disabled:opacity-50 transition-colors">
                 Exclude ship
             </button>
         </div>
+        @if (IncludedFull || ExcludedFull)
+        {
+            <p class="text-xs text-(--color-text-muted)">
+                A filter can include at most @StoryFilterDto.MaxTerms ships and exclude at most @StoryFilterDto.MaxTerms.
+            </p>
+        }
     </div>
 </div>
 
@@ -123,6 +129,10 @@
 
     // Stops the re-seed loop once the user edits ships themselves.
     private bool _userHasInteracted;
+
+    // The server reads each list cut to MaxTerms, so adding stops there (TagFilter's rule).
+    private bool IncludedFull => _included.Count >= StoryFilterDto.MaxTerms;
+    private bool ExcludedFull => _excluded.Count >= StoryFilterDto.MaxTerms;
 
     protected override void OnParametersSet()
     {
@@ -163,7 +173,7 @@
 
     private async Task AddShipAsync(bool excluded)
     {
-        if (_pickedMembers.Count == 0) return;
+        if (_pickedMembers.Count == 0 || (excluded ? ExcludedFull : IncludedFull)) return;
 
         _userHasInteracted = true;
 

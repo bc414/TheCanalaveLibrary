@@ -4,6 +4,10 @@ namespace TheCanalaveLibrary.Core;
 
 public static class StoryValidations
 {
+    /// <summary>The most rows each of a story's tag, character and pairing lists takes: the save's tag
+    /// gates read each list whole, and no story needs more.</summary>
+    public const int MaxRowsPerList = 100;
+
     public static List<string> CanSave(this IEditableStoryProperties story)
     {
         
@@ -26,6 +30,12 @@ public static class StoryValidations
         }
         
         //2. Tag validation
+        if (story.StoryTags.Count > MaxRowsPerList)
+            errorReasons.Add($"A story can carry at most {MaxRowsPerList} tags.");
+        if (story.StoryCharacters.Count > MaxRowsPerList)
+            errorReasons.Add($"A story can carry at most {MaxRowsPerList} characters.");
+        if (story.StoryCharacterPairings.Count > MaxRowsPerList)
+            errorReasons.Add($"A story can carry at most {MaxRowsPerList} pairings.");
         if (!story.StoryTags.Any(t => t.TagTypeEnum == TagTypeEnum.Setting))
         {
             errorReasons.Add("Your story must have at least one Setting tag selected.");

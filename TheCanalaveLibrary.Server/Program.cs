@@ -10,6 +10,7 @@ using TheCanalaveLibrary.SharedUI;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = RequestBodyLimits.Default);
 // No distributed cache is wired. The Aspire AppHost provisions a "cache" container that nothing
 // consumes at N=1; the in-process signal buffers would swap their bodies to Valkey only at N>=2 (see
 // horizontal-scaling.md §3). Layer 7 ("Redis integration") was dissolved 2026-07-06. When something
@@ -658,6 +659,9 @@ app.UseCanonicalStorySlugRedirect();
 
 // This must come before MapRazorComponents
 app.UseStaticFiles();
+
+// After routing, so the endpoint's declared body ceiling is known; before anything reads a body.
+app.UseBodyLimitRefusal();
 
 // EXPLICIT placement (WU-AccessGate Phase 1): when these aren't called explicitly,
 // WebApplication auto-inserts UseAuthentication/UseAuthorization immediately after routing —

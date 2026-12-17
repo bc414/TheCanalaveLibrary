@@ -77,13 +77,15 @@ public static class ChapterEndpoints
         group.MapPost("/", (IChapterWriteService chapters, CreateChapterDto dto) =>
                 EndpointHelpers.ExecuteAsync(async () =>
                     Results.Ok(await chapters.CreateChapterAsync(dto))))
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithBodyLimit(RequestBodyLimits.ChapterText);
 
         group.MapPost("/{chapterId:int}/versions",
                 (IChapterWriteService chapters, int chapterId, CreateChapterDto dto) =>
                     EndpointHelpers.ExecuteAsync(async () =>
                         Results.Ok(await chapters.AddAlternateVersionAsync(chapterId, dto))))
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithBodyLimit(RequestBodyLimits.ChapterText);
 
         group.MapPut("/content/{chapterContentId:long}",
                 (IChapterWriteService chapters, long chapterContentId, UpdateChapterContentDto dto) =>
@@ -94,7 +96,8 @@ public static class ChapterEndpoints
                         await chapters.UpdateChapterContentAsync(dto);
                         return Results.NoContent();
                     }))
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithBodyLimit(RequestBodyLimits.ChapterText);
 
         group.MapPut("/{chapterId:int}/primary/{chapterContentId:long}",
                 (IChapterWriteService chapters, int chapterId, long chapterContentId) =>

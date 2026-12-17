@@ -167,7 +167,8 @@ public static class StoryEndpoints
                     Results.Ok(await stories.UploadCoverArtAsync(
                         file.OpenReadStream(), file.ContentType, storyId))))
             .RequireAuthorization()
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithBodyLimit(ImageUploadRules.MaxBytes + RequestBodyLimits.MultipartOverhead);
 
         // Clearing a cover is its own operation (owner ruling), never a null in the update DTO.
         // Author-only in the service (403). Bodiless, so it binds no form and the antiforgery middleware

@@ -108,6 +108,17 @@ public class ValidationErrorsWireContractTests
             .Which.Errors.Should().Equal("The request failed validation.");
     }
 
+    [Fact]
+    public async Task A413_ShowsItsDetail_AsTheFeaturesValidationError()
+    {
+        ClientBlogPostWriteService svc = new(NewClient(new CannedHandler(HttpStatusCode.RequestEntityTooLarge,
+            """{"status":413,"detail":"At most 1 MB."}""")));
+
+        Func<Task> act = () => svc.CreateProfileBlogPostAsync(new CreateProfileBlogPostDto());
+
+        (await act.Should().ThrowAsync<BlogPostValidationException>()).Which.Errors.Should().Equal("At most 1 MB.");
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
     /// <summary>Executes a minimal-API result the way the host would and returns the body it wrote.</summary>

@@ -55,7 +55,8 @@ internal static class StoryFilterPredicates
 
     /// <summary>
     /// Applies tag include (AND or OR per <c>filter.IncludeMode</c>), tag exclude (ANY/none), ship
-    /// filters, FTS, and viewer-relative interaction exclusions.
+    /// filters, FTS, and viewer-relative interaction exclusions. Each tag and ship list is read cut to
+    /// its first <see cref="StoryFilterDto.MaxTerms"/> entries.
     ///
     /// <para>Every tag id — include, exclude, and ship member — expands to {self} ∪ children via
     /// <paramref name="expansion"/> (hierarchy is one level deep). Symmetric: excluding a parent
@@ -67,6 +68,14 @@ internal static class StoryFilterPredicates
     public static IQueryable<Story> ApplyFilters(
         IQueryable<Story> query, StoryFilterDto filter, TagExpansionMap expansion, int? viewerId, bool hasFts)
     {
+        filter = filter with
+        {
+            IncludedTagIds = [.. filter.IncludedTagIds.Take(StoryFilterDto.MaxTerms)],
+            ExcludedTagIds = [.. filter.ExcludedTagIds.Take(StoryFilterDto.MaxTerms)],
+            IncludedShips = [.. filter.IncludedShips.Take(StoryFilterDto.MaxTerms)],
+            ExcludedShips = [.. filter.ExcludedShips.Take(StoryFilterDto.MaxTerms)],
+        };
+
         // ── Tag include ────────────────────────────────────────────────────────────────────
         // Character tags live in StoryCharacters; all others live in StoryTags. Since every
         // TagId belongs to exactly one entity type, the || always resolves to one side only —

@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0022
+next id: DF-0023
 
 ## Entries
 
@@ -128,4 +128,10 @@ next id: DF-0022
 - default: every offset-paged read pages through `Paging.Page`, naming the unique key that ends its order, and every read whose row count a caller supplies takes that count through `Paging.Size`; no read spells its own `Skip` or `Take` on a number a request sent
 - why: a caller's page and size reach Postgres as OFFSET and LIMIT, which answer a negative number with a 500, an unclamped size lets one request load a whole table, and an order with ties lets offset pages skip or repeat rows; nothing fails when a new read pages on its own
 - code: TheCanalaveLibrary.Server/Data/Paging.cs
+- taken: 2026-12-17
+
+### DF-0022 · convention · How an id list a request sends is bounded
+- default: a read takes an id list in its URL's query string, never in a body, so Kestrel's request-line limit bounds it over HTTP and SignalR's receive limit bounds it on the circuit, both left at their defaults; an id list a body must carry has a count cap of its own, which a read cuts the list to, a write refuses past with an error naming it, and every page that builds the list holds to; no read cuts a whole id set the server built
+- why: the bookshelf, profile, group and series pages pass whole id sets with no cap, so a cut there silently drops stories, while a list in a body is bounded only by the body ceiling; nothing fails when a new endpoint takes an id list in a body
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Tests.Integration/RequestBodyLimitsTests.cs
 - taken: 2026-12-17

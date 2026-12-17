@@ -324,6 +324,19 @@ public class ResultsFilterPanelTests : BunitContext
         await cut.Find("#rfp-apply").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         emitted!.IncludedShips.Should().BeEmpty("the user's removal wins over any later seed");
     }
+
+    [Fact]
+    public void ShipListAtTheTermCeiling_SaysNoMoreCanBeAdded()
+    {
+        string limit = $"A filter can include at most {StoryFilterDto.MaxTerms} ships";
+        IReadOnlyList<ShipFilterDto> ships(int count) =>
+            [.. Enumerable.Range(1, count).Select(id => new ShipFilterDto { MemberTagIds = [id] })];
+
+        Render<ShipFilter>(p => p.Add(c => c.InitialIncluded, ships(StoryFilterDto.MaxTerms - 1)))
+            .Markup.Should().NotContain(limit);
+        Render<ShipFilter>(p => p.Add(c => c.InitialIncluded, ships(StoryFilterDto.MaxTerms)))
+            .Markup.Should().Contain(limit);
+    }
 }
 
 // ── Test double ─────────────────────────────────────────────────────────────────────────────

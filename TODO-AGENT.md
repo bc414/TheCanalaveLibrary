@@ -140,12 +140,6 @@ next id: TA-0130
 - source: .claude/rules/layers/security.md
 - added: 2026-12-01
 
-### TA-0022 · feature · Every id list and request body a caller supplies has a ceiling
-- do: no request can ask for unbounded work: an id list and a saved tag selection's entries each have a ceiling no page of the site needs to pass, and a request body past the largest payload its endpoint takes is refused; a read clamps an oversized id list to its ceiling, while a write over a cap is refused with a validation error naming the limit
-- why: id lists and a selection's entries are taken as sent, so one anonymous request can make the server load the whole catalogue; clamping keeps a read answering, and a refusal tells a writer what to cut (was worksheet D20, tracker D17)
-- code: TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Program.cs
-- added: 2026-12-01
-
 ### TA-0023 · bug · A reading-progress ping outside 0 to 1 is stored as sent
 - do: a reading-progress ping is clamped to between 0 and 1 before it is buffered, and a ping that is not a finite number is dropped, so no ping can leave a chapter's progress above complete, below zero or not a number; with pings bounded, the database also refuses a stored progress outside 0 to 1
 - why: the ping endpoint and its buffer take any float and the flush keeps the greatest value, and since both .NET's `Math.Max` and Postgres's `GREATEST` let NaN win, one bad ping fixes that row's progress for good; the database bound waits on the clamp, since the flush writes a whole batch in one statement and one bad value would fail every row (was worksheet D20, tracker D14)

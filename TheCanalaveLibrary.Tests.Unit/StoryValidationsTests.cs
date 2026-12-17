@@ -172,4 +172,33 @@ public class StoryValidationsTests
 
         dto.CanSave().Should().BeEmpty();
     }
+
+    [Fact]
+    public void CanSave_ListsPastTheirCeiling_ReturnsAnErrorNamingTheLimitForEach()
+    {
+        CreateStoryDTO dto = MakeValidDto();
+        dto.StoryTags.AddRange(Enumerable.Range(3, StoryValidations.MaxRowsPerList - 1)
+            .Select(id => new StoryTagDTO { TagId = id, TagTypeEnum = TagTypeEnum.Genre, Priority = TagPriority.Supporting }));
+        dto.StoryCharacters = [.. Enumerable.Range(1, StoryValidations.MaxRowsPerList + 1)
+            .Select(id => new StoryCharacterDto { CharacterTagId = id, Priority = TagPriority.Supporting })];
+        dto.StoryCharacterPairings = [.. Enumerable.Range(1, StoryValidations.MaxRowsPerList + 1)
+            .Select(_ => new StoryCharacterPairingDto())];
+
+        dto.CanSave().Should().Equal(
+            "A story can carry at most 100 tags.",
+            "A story can carry at most 100 characters.",
+            "A story can carry at most 100 pairings.");
+    }
+
+    [Fact]
+    public void CanSave_ListsAtTheirCeiling_ReturnsNoErrors()
+    {
+        CreateStoryDTO dto = MakeValidDto();
+        dto.StoryTags.AddRange(Enumerable.Range(3, StoryValidations.MaxRowsPerList - 2)
+            .Select(id => new StoryTagDTO { TagId = id, TagTypeEnum = TagTypeEnum.Genre, Priority = TagPriority.Supporting }));
+        dto.StoryCharacters = [.. Enumerable.Range(1, StoryValidations.MaxRowsPerList)
+            .Select(id => new StoryCharacterDto { CharacterTagId = id, Priority = TagPriority.Supporting })];
+
+        dto.CanSave().Should().BeEmpty();
+    }
 }

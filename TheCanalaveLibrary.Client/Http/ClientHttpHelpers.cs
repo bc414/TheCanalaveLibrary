@@ -34,7 +34,8 @@ internal static class ClientHttpHelpers
     /// <c>errors</c> extension (the server-side <c>CanalaveValidationException.Errors</c> list, line for
     /// line — WU-ParityAndRemaining, 2026-10-13), or <c>[detail]</c> when the body has no usable
     /// <c>errors</c> array (a non-validation 400 such as <c>ArgumentException</c>, or a shape this
-    /// client doesn't know — see <see cref="ReadValidationErrorsAsync"/>); 401 →
+    /// client doesn't know — see <see cref="ReadValidationErrorsAsync"/>), and a 413 the same way, its
+    /// <c>detail</c> naming the body ceiling (<c>RequestBodyLimits.UseBodyLimitRefusal</c>); 401 →
     /// <see cref="SessionExpiredException"/> (the cookie handler's bare 401 and the server's
     /// "…requires an authenticated user" arm both land here — a session signal, not an
     /// authorization denial; error-handling.md §"The API error envelope"); 403 →
@@ -65,6 +66,7 @@ internal static class ClientHttpHelpers
         switch (response.StatusCode)
         {
             case HttpStatusCode.BadRequest:
+            case HttpStatusCode.RequestEntityTooLarge:
                 throw validationFactory(await ReadValidationErrorsAsync(response));
             case HttpStatusCode.TooManyRequests:
                 await ThrowRateLimitedAsync(response);

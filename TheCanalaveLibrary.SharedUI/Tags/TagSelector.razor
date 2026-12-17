@@ -18,6 +18,8 @@
         }
     </div>
 
+    @if (CanAdd)
+    {
     <CanalaveTypeahead TItem="TagChipDto"
                        SearchMethod="SearchMethod"
                        OnSelected="OnPicked"
@@ -41,6 +43,7 @@
             </span>
         </ResultTemplate>
     </CanalaveTypeahead>
+    }
 </div>
 
 @code {
@@ -65,6 +68,10 @@
     /// </summary>
     [Parameter]
     public bool AllowRepeatSelection { get; set; }
+
+    /// <summary>False hides the typeahead, so no tag can be added: the host's list is at its cap.</summary>
+    [Parameter]
+    public bool CanAdd { get; set; } = true;
 
     private List<TagChipDto> _selected = [];
 
