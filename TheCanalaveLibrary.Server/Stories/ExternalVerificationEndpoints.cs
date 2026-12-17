@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -82,8 +83,9 @@ public static class ExternalVerificationEndpoints
                     EndpointHelpers.NoContentAsync(() => svc.ApproveAccountVerificationAsync(userExternalIdentityId)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
+        // The reason is a JSON string body, never the query, like every moderator reason (ModerationEndpoints).
         group.MapPost("/accounts/{userExternalIdentityId:int}/reject",
-                (IExternalVerificationWriteService svc, int userExternalIdentityId, string reason) =>
+                (IExternalVerificationWriteService svc, int userExternalIdentityId, [FromBody] string reason) =>
                     EndpointHelpers.NoContentAsync(() => svc.RejectAccountVerificationAsync(userExternalIdentityId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
@@ -95,7 +97,7 @@ public static class ExternalVerificationEndpoints
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         group.MapPost("/links/{storyExternalLinkId:int}/reject",
-                (IExternalVerificationWriteService svc, int storyExternalLinkId, string reason) =>
+                (IExternalVerificationWriteService svc, int storyExternalLinkId, [FromBody] string reason) =>
                     EndpointHelpers.NoContentAsync(() => svc.RejectLinkVerificationAsync(storyExternalLinkId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 

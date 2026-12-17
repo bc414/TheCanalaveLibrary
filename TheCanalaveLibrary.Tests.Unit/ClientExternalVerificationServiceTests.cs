@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using FluentAssertions;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
@@ -119,15 +120,16 @@ public class ClientExternalVerificationServiceTests
     }
 
     [Fact]
-    public async Task RejectAccountVerificationAsync_PostsRejectRouteWithReasonQueryParam()
+    public async Task RejectAccountVerificationAsync_PostsRejectRoute_WithTheReasonAsTheJsonBody()
     {
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
         await svc.RejectAccountVerificationAsync(7, "Code not found on profile.");
 
-        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(
-            "/api/external-verification/accounts/7/reject?reason=Code%20not%20found%20on%20profile.");
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/api/external-verification/accounts/7/reject",
+            "a moderator's reason never travels in the URL");
+        (await handler.LastRequest.Content!.ReadFromJsonAsync<string>()).Should().Be("Code not found on profile.");
     }
 
     [Fact]
@@ -142,15 +144,16 @@ public class ClientExternalVerificationServiceTests
     }
 
     [Fact]
-    public async Task RejectLinkVerificationAsync_PostsRejectRouteWithReasonQueryParam()
+    public async Task RejectLinkVerificationAsync_PostsRejectRoute_WithTheReasonAsTheJsonBody()
     {
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
         await svc.RejectLinkVerificationAsync(42, "Author mismatch.");
 
-        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(
-            "/api/external-verification/links/42/reject?reason=Author%20mismatch.");
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/api/external-verification/links/42/reject",
+            "a moderator's reason never travels in the URL");
+        (await handler.LastRequest.Content!.ReadFromJsonAsync<string>()).Should().Be("Author mismatch.");
     }
 
     // ── Status-code → contract-exception translation ────────────────────────

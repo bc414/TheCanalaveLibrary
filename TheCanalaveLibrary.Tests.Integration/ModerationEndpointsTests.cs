@@ -1,8 +1,10 @@
+using System.Linq.Expressions;
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -43,8 +45,8 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         SetActiveUser(userId);
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsync(
-            "/api/moderation/users/123/auto-approve?enabled=false&reasonId=1&reason=x", null);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/moderation/users/123/auto-approve?enabled=false&reasonId=1", "x");
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
@@ -131,7 +133,7 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         SetActiveUser(userId);
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsync("/api/moderation/users/123/reinstate?reason=x", null);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/moderation/users/123/reinstate", "x");
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "the new route carries the edge RequireModerator policy");
     }
@@ -139,23 +141,18 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task Reinstate_Moderator_BannedUser_Returns204_AndTheUserIsActive()
     {
-        // L5: routing, the query-bound reason, and the handler reaching ReinstateUserAsync.
+        // L5: routing, the body-bound reason, and the handler reaching ReinstateUserAsync.
         int modId = await SeedUserAsync("mod");
         int target = await SeedUserAsync("banned");
         await SetAccountStatusAsync(target, AccountStatusEnum.Banned);
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsync(
-            $"/api/moderation/users/{target}/reinstate?reason={Uri.EscapeDataString("Appeal upheld.")}", null);
+        HttpResponseMessage response = await client.PostAsJsonAsync($"/api/moderation/users/{target}/reinstate", FreeText);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        (await db.Users.Where(u => u.Id == target).Select(u => u.AccountStatus).SingleAsync())
-            .Should().Be(AccountStatusEnum.Active);
-        (await db.Reports.Where(r => r.ReportedUserId == target).Select(r => r.ActionTaken).SingleAsync())
-            .Should().Be("Appeal upheld.", "the reason binds from the query string");
+        (await UserStatusAsync(target)).Should().Be(AccountStatusEnum.Active);
+        (await ActionTakenAsync(r => r.ReportedUserId == target)).Should().Be(FreeText);
     }
 
     [Fact]
@@ -166,11 +163,126 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsync($"/api/moderation/users/{target}/reinstate?reason=x", null);
+        HttpResponseMessage response = await client.PostAsJsonAsync($"/api/moderation/users/{target}/reinstate", "x");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest,
             "a business rule is a 400 — never the 401 an InvalidOperationException would map to");
         (await response.Content.ReadAsStringAsync()).Should().Contain("already active");
+    }
+
+    // ── A moderator's free text binds from the JSON body: the real client over HTTP ──
+
+    private const string FreeText = "Quoting the post: \"spam & more\", see #12?";
+
+    private ClientModerationWriteService ModeratorClient() => new(Factory.CreateClient());
+
+    [Theory]
+    [InlineData(FreeText)]
+    [InlineData(null)] // the page's empty notes box: the client sends a JSON null body
+    public async Task ResolveNoAction_BindsTheNotesFromTheBody(string? notes)
+    {
+        int modId = await SeedUserAsync("mod");
+        long reportId = await SeedReportAsync(ReportedEntityType.Story, await SeedStoryAsync(), await SeedUserAsync("reporter"));
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+
+        await ModeratorClient().ResolveNoActionAsync(reportId, notes);
+
+        (await ActionTakenAsync(r => r.ReportId == reportId)).Should().Be(notes);
+    }
+
+    [Fact]
+    public async Task ResolveWithRemoval_BindsTheReasonFromTheBody()
+    {
+        int modId = await SeedUserAsync("mod");
+        int storyId = await SeedStoryAsync(await SeedUserAsync("author"));
+        long reportId = await SeedReportAsync(ReportedEntityType.Story, storyId, await SeedUserAsync("reporter"));
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+
+        await ModeratorClient().ResolveWithRemovalAsync(reportId, FreeText);
+
+        (await ActionTakenAsync(r => r.ReportId == reportId)).Should().Be(FreeText);
+        (await StoryTakedownReasonAsync(storyId)).Should().Be(FreeText);
+    }
+
+    [Fact]
+    public async Task ReportAccountAction_BindsTheReasonFromTheBody_AndTheEndDateFromTheQuery()
+    {
+        int modId = await SeedUserAsync("mod");
+        int target = await SeedUserAsync("target");
+        long reportId = await SeedReportAsync(ReportedEntityType.User, target, await SeedUserAsync("reporter"), target);
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+
+        await ModeratorClient().ApplyAccountActionAsync(
+            reportId, ModeratorActionType.SuspendUser, FreeText, DateTime.UtcNow.AddDays(7));
+
+        (await UserStatusAsync(target)).Should().Be(AccountStatusEnum.Suspended);
+        (await ActionTakenAsync(r => r.ReportId == reportId)).Should().Be(FreeText);
+    }
+
+    [Fact]
+    public async Task UserAccountAction_BindsTheReasonFromTheBody()
+    {
+        int modId = await SeedUserAsync("mod");
+        int target = await SeedUserAsync("target");
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+
+        await ModeratorClient().ApplyAccountActionToUserAsync(
+            target, await FirstReportReasonIdAsync(), ModeratorActionType.WarnUser, FreeText);
+
+        (await UserStatusAsync(target)).Should().Be(AccountStatusEnum.Warned);
+        (await ActionTakenAsync(r => r.ReportedUserId == target)).Should().Be(FreeText);
+    }
+
+    [Fact]
+    public async Task RejectSubmission_BindsTheReasonFromTheBody()
+    {
+        int modId = await SeedUserAsync("mod");
+        int storyId = await SeedStoryAsync(await SeedUserAsync("author"), status: StoryStatusEnum.PendingApproval);
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+
+        await ModeratorClient().RejectStoryAsync(storyId, FreeText);
+
+        (await StoryTakedownReasonAsync(storyId)).Should().Be(FreeText);
+    }
+
+    [Fact]
+    public async Task SetAutoApprove_BindsTheReasonFromTheBody()
+    {
+        int modId = await SeedUserAsync("mod");
+        int target = await SeedUserAsync("target");
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+
+        await ModeratorClient().SetCanAutoApproveAsync(target, false, await FirstReportReasonIdAsync(), FreeText);
+
+        (await ActionTakenAsync(r => r.ReportedUserId == target)).Should().Be($"Auto-approve revoked: {FreeText}");
+    }
+
+    private async Task<string?> ActionTakenAsync(Expression<Func<Report, bool>> report)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Reports
+            .Where(report).Select(r => r.ActionTaken).SingleAsync();
+    }
+
+    private async Task<string?> StoryTakedownReasonAsync(int storyId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Stories
+            .Where(s => s.StoryId == storyId).Select(s => s.TakedownReason).SingleAsync();
+    }
+
+    private async Task<AccountStatusEnum> UserStatusAsync(int userId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
+            .Where(u => u.Id == userId).Select(u => u.AccountStatus).SingleAsync();
+    }
+
+    private async Task<short> FirstReportReasonIdAsync()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ReportReasons
+            .OrderBy(r => r.ReportReasonId).Select(r => r.ReportReasonId).FirstAsync();
     }
 
     // ── Group rescue (owner ruling, WU-UserDeletion) ──────────────────────────────

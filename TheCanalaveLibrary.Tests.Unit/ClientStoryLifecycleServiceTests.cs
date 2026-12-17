@@ -7,12 +7,13 @@ using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// The WASM side of WU-StoryLifecycle's two new write surfaces plus the pulled-forward moderation
+/// The WASM side of WU-StoryLifecycle's status transition plus the pulled-forward moderation
 /// 400 mapping — constructed directly over a canned
 /// <see cref="HttpMessageHandler"/>, no host (mirrors <c>ClientCustomListServiceTests</c>). Pins the
-/// route/verb shapes against <c>StoryEndpoints</c>/<c>ModerationEndpoints</c>, the resulting-status
+/// route/verb shape against <c>StoryEndpoints</c>, the resulting-status
 /// round-trip, and that a moderator guard's 400 reaches the page as the user-facing
-/// <see cref="ModerationValidationException"/> rather than a generic error.
+/// <see cref="ModerationValidationException"/> rather than a generic error. The auto-approve
+/// switch's wire shape is pinned with the other moderator reasons in <c>ModerationIntegrityClientTests</c>.
 /// Tier: Unit.
 /// </summary>
 public class ClientStoryLifecycleServiceTests
@@ -40,19 +41,6 @@ public class ClientStoryLifecycleServiceTests
         Func<Task> act = () => svc.TransitionStatusAsync(7, StoryStatusEnum.Rejected);
 
         await act.Should().ThrowAsync<StoryValidationException>();
-    }
-
-    [Fact]
-    public async Task SetCanAutoApproveAsync_PostsUserRouteWithEscapedQuery()
-    {
-        var handler = new CannedHandler(HttpStatusCode.NoContent, "");
-        ClientModerationWriteService svc = new(NewClient(handler));
-
-        await svc.SetCanAutoApproveAsync(42, canAutoApprove: false, reasonId: 3, reason: "Spam & more");
-
-        handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
-        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be(
-            "/api/moderation/users/42/auto-approve?enabled=False&reasonId=3&reason=Spam%20%26%20more");
     }
 
     [Fact]

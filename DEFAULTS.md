@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0024
+next id: DF-0025
 
 ## Entries
 
@@ -140,4 +140,10 @@ next id: DF-0024
 - default: `StoryEditorPage` is the one place a chapter change made in one of its panels reaches the others: every write in a panel that adds, deletes or renumbers the story's chapters raises a callback to the page once it completes, and the page reloads every other panel that holds the chapter list or the arc ranges
 - why: the chapter manager, the arcs panel and the import each load their own list, so a write that skips the page leaves the others on numbers the server has shifted, where an arc saved from them covers the wrong chapters, and nothing fails when a new chapter write or panel skips it
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
+- taken: 2026-12-17
+
+### DF-0024 · convention · Where a moderator's typed text travels in a request
+- default: every moderator write that carries text the moderator typed, a reason or notes, sends it as the request's JSON body, never in the URL's path or query string; ids, enums, flags and dates may ride the query
+- why: proxies and access logs record a URL and not a body, and such text can name a member or quote reported content; nothing fails when a new endpoint binds a bare string, which minimal APIs take from the query by default
+- code: TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Server/Stories/ExternalVerificationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientExternalVerificationWriteService.cs
 - taken: 2026-12-17

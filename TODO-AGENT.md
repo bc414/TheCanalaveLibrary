@@ -204,12 +204,6 @@ next id: TA-0135
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-01
 
-### TA-0037 · bug · A moderator's free-text reason never travels in a URL
-- do: every moderation action that carries a moderator's free text (a report's removal reason and no-action notes, the account action, the user action, reinstate, reject and the auto-approve switch) sends it in the request body, never in the query string
-- why: a reason of up to 1,024 characters, sometimes naming the user or quoting the content, lands in a URL that proxies and access logs record, while every other write sends free text in a JSON body (was tracker D9)
-- code: TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Core/Moderation/ModerationDtos.cs, TheCanalaveLibrary.Tests.Unit/ModerationIntegrityClientTests.cs
-- added: 2026-12-01
-
 ### TA-0038 · bug · A verification decision applies only to a request still pending
 - do: a moderator's approve or reject of an external account or story-link verification acts only on a request still pending; on one already decided it changes nothing, sends no notification and tells the moderator it was already handled
 - why: the four actions overwrite the status unconditionally, so a double click or a second moderator sends the author a second outcome notification, and a reject over a verified account silently un-verifies it (was tracker D10)

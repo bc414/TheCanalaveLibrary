@@ -7,11 +7,7 @@ public record SubmitReportRequest(
     short ReasonId,
     string? Notes);
 
-/// <summary>
-/// Body of <c>POST /api/moderation/groups/{groupId}/assign-admin</c> (owner ruling). A JSON
-/// body, not the query string the older moderator actions use: the notes are free text, and
-/// free text in a URL is a latent risk (WU-UserDeletion, 2026-10-13).
-/// </summary>
+/// <summary>Body of <c>POST /api/moderation/groups/{groupId}/assign-admin</c> (owner ruling).</summary>
 public record AssignGroupAdminRequest(int TargetUserId, string Notes);
 
 /// <summary>Lookup row for populating the reason dropdown in <c>ReportDialog</c>.</summary>

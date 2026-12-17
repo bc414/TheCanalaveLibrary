@@ -30,57 +30,56 @@ public sealed class ClientModerationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
+    // A moderator's free text (notes, a reason) is always the JSON body, never the query string:
+    // a URL is what proxies and access logs record.
+
     public async Task ResolveNoActionAsync(long reportId, string? actionNotes)
     {
-        string query = actionNotes is null ? "" : $"?actionNotes={Uri.EscapeDataString(actionNotes)}";
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/reports/{reportId}/resolve-no-action{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/moderation/reports/{reportId}/resolve-no-action", actionNotes);
         await ThrowIfWriteFailedAsync(response);
     }
 
     public async Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false)
     {
-        string query = $"?removalReason={Uri.EscapeDataString(removalReason)}&hardDelete={hardDelete}";
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/reports/{reportId}/resolve-removal{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/moderation/reports/{reportId}/resolve-removal?hardDelete={hardDelete}", removalReason);
         await ThrowIfWriteFailedAsync(response);
     }
 
     public async Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
         string reason, DateTime? suspendedUntilUtc = null)
     {
-        string query = $"?action={action}&reason={Uri.EscapeDataString(reason)}" +
+        string query = $"?action={action}" +
             (suspendedUntilUtc is DateTime s
                 ? $"&suspendedUntilUtc={Uri.EscapeDataString(s.ToString("o"))}"
                 : "");
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/reports/{reportId}/account-action{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/moderation/reports/{reportId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 
     public async Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId,
         ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null)
     {
-        string query = $"?reasonId={reasonId}&action={action}&reason={Uri.EscapeDataString(reason)}" +
+        string query = $"?reasonId={reasonId}&action={action}" +
             (suspendedUntilUtc is DateTime s
                 ? $"&suspendedUntilUtc={Uri.EscapeDataString(s.ToString("o"))}"
                 : "");
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/users/{targetUserId}/account-action{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/moderation/users/{targetUserId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 
     public async Task ReinstateUserAsync(int targetUserId, string reason)
     {
-        string query = $"?reason={Uri.EscapeDataString(reason)}";
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/users/{targetUserId}/reinstate{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/moderation/users/{targetUserId}/reinstate", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 
     public async Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes)
     {
-        // A JSON body, unlike the query-string reasons above: the notes are free text.
         HttpResponseMessage response = await Http.PostAsJsonAsync(
             $"api/moderation/groups/{groupId}/assign-admin", new AssignGroupAdminRequest(targetUserId, notes));
         await ThrowIfWriteFailedAsync(response);
@@ -95,17 +94,15 @@ public sealed class ClientModerationWriteService(HttpClient http)
 
     public async Task RejectStoryAsync(int storyId, string reason)
     {
-        string query = $"?reason={Uri.EscapeDataString(reason)}";
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/submissions/{storyId}/reject{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/moderation/submissions/{storyId}/reject", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 
     public async Task SetCanAutoApproveAsync(int targetUserId, bool canAutoApprove, short reasonId, string reason)
     {
-        string query = $"?enabled={canAutoApprove}&reasonId={reasonId}&reason={Uri.EscapeDataString(reason)}";
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/users/{targetUserId}/auto-approve{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/moderation/users/{targetUserId}/auto-approve?enabled={canAutoApprove}&reasonId={reasonId}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 

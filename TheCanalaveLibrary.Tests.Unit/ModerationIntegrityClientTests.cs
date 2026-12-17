@@ -18,7 +18,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 ///   report's message reaches the reporter), and 429 → <see cref="WriteRateLimitExceededException"/>
 ///   (submission sits behind the Report throttle; the shared helper reads the kind off the 429 body —
 ///   <c>WriteThrottleWireContractTests</c>).</item>
-///   <item><see cref="ClientModerationWriteService.ReinstateUserAsync"/>'s route.</item>
+///   <item>Every moderator write carrying free text sends it as the JSON body, never in the URL.</item>
 ///   <item><see cref="ClientModerationWriteService.AssignGroupAdminAsync"/>'s route, its JSON body and its
 ///   400 mapping (WU-UserDeletion review fixes, 2026-10-13).</item>
 /// </list>
@@ -123,20 +123,53 @@ public class ModerationIntegrityClientTests
         ex.RetryAfter.Should().Be(TimeSpan.FromSeconds(30));
     }
 
-    // ── ClientModerationWriteService.ReinstateUserAsync ──────────────────────────
+    // ── A moderator's free text rides the JSON body, never the URL ───────────────
 
-    [Fact]
-    public async Task ReinstateUserAsync_PostsTheReinstateRouteWithAnEscapedReason()
+    public static TheoryData<string, Func<ClientModerationWriteService, string, Task>, string>
+        ModeratorTextCalls => new()
+    {
+        { "reinstate", (svc, text) => svc.ReinstateUserAsync(42, text), "/api/moderation/users/42/reinstate" },
+        { "no action", (svc, text) => svc.ResolveNoActionAsync(9, text), "/api/moderation/reports/9/resolve-no-action" },
+        { "removal", (svc, text) => svc.ResolveWithRemovalAsync(9, text, hardDelete: true),
+            "/api/moderation/reports/9/resolve-removal?hardDelete=True" },
+        { "report account action", (svc, text) => svc.ApplyAccountActionAsync(9, ModeratorActionType.WarnUser, text),
+            "/api/moderation/reports/9/account-action?action=WarnUser" },
+        { "user account action", (svc, text) => svc.ApplyAccountActionToUserAsync(42, 3, ModeratorActionType.BanUser, text),
+            "/api/moderation/users/42/account-action?reasonId=3&action=BanUser" },
+        { "reject", (svc, text) => svc.RejectStoryAsync(5, text), "/api/moderation/submissions/5/reject" },
+        { "auto-approve", (svc, text) => svc.SetCanAutoApproveAsync(42, false, 3, text),
+            "/api/moderation/users/42/auto-approve?enabled=False&reasonId=3" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ModeratorTextCalls))]
+    public async Task ModeratorText_IsTheJsonBody_NeverInTheUrl(
+        string _, Func<ClientModerationWriteService, string, Task> call, string expectedPathAndQuery)
     {
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientModerationWriteService svc = new(NewClient(handler));
 
-        await svc.ReinstateUserAsync(42, "Appeal upheld & noted");
+        await call(svc, "Appeal upheld & noted, see #12?");
 
         handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
-        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be(
-            "/api/moderation/users/42/reinstate?reason=Appeal%20upheld%20%26%20noted");
+        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be(expectedPathAndQuery,
+            "a URL is what proxies and access logs record");
+        (await handler.LastRequest.Content!.ReadFromJsonAsync<string>()).Should().Be("Appeal upheld & noted, see #12?");
     }
+
+    [Fact]
+    public async Task ResolveNoActionAsync_NoNotes_SendsAJsonNullBody()
+    {
+        var handler = new CannedHandler(HttpStatusCode.NoContent, "");
+        ClientModerationWriteService svc = new(NewClient(handler));
+
+        await svc.ResolveNoActionAsync(9, null);
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/api/moderation/reports/9/resolve-no-action");
+        (await handler.LastRequest.Content!.ReadAsStringAsync()).Should().Be("null");
+    }
+
+    // ── ClientModerationWriteService.ReinstateUserAsync ──────────────────────────
 
     [Fact]
     public async Task ReinstateUserAsync_400_IsAModerationValidationException()
@@ -155,8 +188,7 @@ public class ModerationIntegrityClientTests
     [Fact]
     public async Task AssignGroupAdminAsync_PostsTheAssignAdminRoute_WithTheTargetAndNotesInAJsonBody()
     {
-        // The one moderation client method with a JSON body (the notes are free text), so the
-        // wire names are pinned here: the endpoint binds AssignGroupAdminRequest from exactly these.
+        // The wire names are pinned here: the endpoint binds AssignGroupAdminRequest from exactly these.
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientModerationWriteService svc = new(NewClient(handler));
 

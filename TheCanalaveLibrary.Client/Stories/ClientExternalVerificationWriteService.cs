@@ -47,11 +47,12 @@ public sealed class ClientExternalVerificationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
+    // A moderator's reason is the JSON body, never the query string: a URL is what proxies and
+    // access logs record.
     public async Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason)
     {
-        string query = $"?reason={Uri.EscapeDataString(reason)}";
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/external-verification/accounts/{userExternalIdentityId}/reject{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/external-verification/accounts/{userExternalIdentityId}/reject", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 
@@ -64,9 +65,8 @@ public sealed class ClientExternalVerificationWriteService(HttpClient http)
 
     public async Task RejectLinkVerificationAsync(int storyExternalLinkId, string reason)
     {
-        string query = $"?reason={Uri.EscapeDataString(reason)}";
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/external-verification/links/{storyExternalLinkId}/reject{query}", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/external-verification/links/{storyExternalLinkId}/reject", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 

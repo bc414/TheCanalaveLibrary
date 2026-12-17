@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -87,17 +88,18 @@ public static class ModerationEndpoints
                     EndpointHelpers.NoContentAsync(() => moderation.ClaimReportAsync(reportId)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
-        // actionNotes is a nullable string — minimal API treats nullable parameters as optional
-        // automatically, no lambda default needed (unlike the non-nullable bools above/below).
+        // A moderator's free text (notes, a reason) is a JSON string body, never the query: a URL is
+        // what proxies and access logs record. [FromBody] because minimal APIs bind a bare string from
+        // the query by default. A nullable string is optional, so an empty body binds null.
         group.MapPost("/reports/{reportId:long}/resolve-no-action",
-                (IModerationWriteService moderation, long reportId, string? actionNotes) =>
+                (IModerationWriteService moderation, long reportId, [FromBody] string? actionNotes) =>
                     EndpointHelpers.NoContentAsync(() => moderation.ResolveNoActionAsync(reportId, actionNotes)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // hardDelete has no lambda default — the client impl always sends it explicitly (see
         // includeResolved comment above).
         group.MapPost("/reports/{reportId:long}/resolve-removal",
-                (IModerationWriteService moderation, long reportId, string removalReason,
+                (IModerationWriteService moderation, long reportId, [FromBody] string removalReason,
                         bool hardDelete) =>
                     EndpointHelpers.NoContentAsync(() => moderation.ResolveWithRemovalAsync(reportId, removalReason, hardDelete)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
@@ -105,7 +107,7 @@ public static class ModerationEndpoints
         // suspendedUntilUtc is a nullable DateTime — automatically optional, no lambda default needed.
         group.MapPost("/reports/{reportId:long}/account-action",
                 (IModerationWriteService moderation, long reportId, ModeratorActionType action,
-                        string reason, DateTime? suspendedUntilUtc) =>
+                        [FromBody] string reason, DateTime? suspendedUntilUtc) =>
                     EndpointHelpers.NoContentAsync(() =>
                         moderation.ApplyAccountActionAsync(reportId, action, reason, suspendedUntilUtc)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
@@ -114,21 +116,20 @@ public static class ModerationEndpoints
         // service files the audit Report row itself; reasonId is one of the seeded ReportReasons.
         group.MapPost("/users/{userId:int}/account-action",
                 (IModerationWriteService moderation, int userId, short reasonId,
-                        ModeratorActionType action, string reason, DateTime? suspendedUntilUtc) =>
+                        ModeratorActionType action, [FromBody] string reason, DateTime? suspendedUntilUtc) =>
                     EndpointHelpers.NoContentAsync(() => moderation.ApplyAccountActionToUserAsync(
                         userId, reasonId, action, reason, suspendedUntilUtc)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // Reinstate (WU-ModerationIntegrity) — the only path back to Active and out of a
-        // ban; files its own audit Report row. `reason` rides the query like the other moderator reasons.
+        // ban; files its own audit Report row.
         group.MapPost("/users/{userId:int}/reinstate",
-                (IModerationWriteService moderation, int userId, string reason) =>
+                (IModerationWriteService moderation, int userId, [FromBody] string reason) =>
                     EndpointHelpers.NoContentAsync(() => moderation.ReinstateUserAsync(userId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // Group rescue (owner ruling, WU-UserDeletion) — a moderator makes a member the admin
-        // of an admin-less group; files its own audit Report row (Group target). The notes ride a JSON
-        // body, not the query (that shape is not extended to a new endpoint).
+        // of an admin-less group; files its own audit Report row (Group target).
         group.MapPost("/groups/{groupId:int}/assign-admin",
                 (IModerationWriteService moderation, int groupId, AssignGroupAdminRequest request) =>
                     EndpointHelpers.NoContentAsync(() =>
@@ -139,7 +140,7 @@ public static class ModerationEndpoints
         // its own audit Report row like the account action above. `enabled` is non-nullable with no
         // lambda default: the client impl always sends it explicitly.
         group.MapPost("/users/{userId:int}/auto-approve",
-                (IModerationWriteService moderation, int userId, bool enabled, short reasonId, string reason) =>
+                (IModerationWriteService moderation, int userId, bool enabled, short reasonId, [FromBody] string reason) =>
                     EndpointHelpers.NoContentAsync(() => moderation.SetCanAutoApproveAsync(userId, enabled, reasonId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
@@ -151,7 +152,7 @@ public static class ModerationEndpoints
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         group.MapPost("/submissions/{storyId:int}/reject",
-                (IModerationWriteService moderation, int storyId, string reason) =>
+                (IModerationWriteService moderation, int storyId, [FromBody] string reason) =>
                     EndpointHelpers.NoContentAsync(() => moderation.RejectStoryAsync(storyId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
