@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0126
+next id: TA-0127
 
 ## Entries
 
@@ -615,4 +615,10 @@ next id: TA-0126
 - do: every component parameter whose value is a field or property name is written `@`-prefixed, whatever the parameter's type, as the components rule on string parameters asks
 - why: the bare form is an expression only on a non-string parameter, and many SharedUI attributes still use it, StoryEditorPage's `ShowSignIn="_lifecycleErrorIsSessionExpired"` and `ShowSignIn="_deleteErrorIsSessionExpired"` among them (the rule's sweep, `[A-Z]\w*="_\w+"` over the .razor files less its `@bind-` hits, lists them); seen in TA-0113's correctness review and confirmed by its finisher on 2026-12-17
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
+- added: 2026-12-17
+
+### TA-0126 · bug · Six more writes answer a 500 when they lose a race to the same user's write
+- do: a chapter read mark and a whole story's read marks, a recommendation's recorded success, a follow's alerts switch racing an unfollow, an alternate chapter version's add, a credit revoke and a lineage delete each answer as they would alone, or with the refusal they would get after the other, when the same user's concurrent request wins, never a 500, by the conventions skill's rule that a write resolves its race in its statement
+- why: each checks or loads and then inserts, removes or updates, so the loser hits a key or saves zero rows; three concurrent read marks of one chapter answered two 500s on pk_user_chapter_interactions, and the rest were confirmed by reading; seen in TA-0039's reviews and confirmed by its finisher on 2026-12-17
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs
 - added: 2026-12-17
