@@ -56,7 +56,7 @@
         @* ── Stories tab ─────────────────────────────────────────────────────── *@
         @* Queue-level feedback for approve (whose failures had no surface before WU-StoryLifecycle
            — the only error slot lived inside the reject panel) and for a row handled elsewhere. *@
-        <ErrorAlert Message="@_storyActionError" ShowSignIn="@_storyActionErrorIsSessionExpired" />
+        <ErrorAlert Message="@_actionError" ShowSignIn="@_actionErrorIsSessionExpired" />
         @if (_loading || Submissions is null)
         {
             <p class="text-sm text-(--color-text-muted)">Loading…</p>
@@ -256,8 +256,8 @@
 
     private int? _actingStoryId;
     private readonly RejectReasonState _storyReject = new();
-    private string? _storyActionError;
-    private bool _storyActionErrorIsSessionExpired;
+    private string? _actionError;
+    private bool _actionErrorIsSessionExpired;
 
     // ── Imports tab state (WU39) — two independent queues ────────────
     [PersistentState]
@@ -309,16 +309,16 @@
         catch (Exception ex)
         {
             string reloadError = Logger.UserMessageFor(ex, "Reloading the submission queue after a refusal failed unexpectedly");
-            _storyActionError = _storyActionError is null ? reloadError : $"{_storyActionError} {reloadError}";
-            _storyActionErrorIsSessionExpired = ex is SessionExpiredException;
+            _actionError = _actionError is null ? reloadError : $"{_actionError} {reloadError}";
+            _actionErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 
     private async Task ApproveAsync(int storyId)
     {
         _actingStoryId = storyId;
-        _storyActionError = null;
-        _storyActionErrorIsSessionExpired = false;
+        _actionError = null;
+        _actionErrorIsSessionExpired = false;
         try
         {
             await ModerationService.ApproveStoryAsync(storyId);
@@ -328,13 +328,13 @@
         {
             // A guard refused (already handled elsewhere, non-live author, unpublishable status):
             // show why, and reload so a row another moderator / the author already moved disappears.
-            _storyActionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionError = ExceptionPresenter.GetUserMessage(ex);
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
-            _storyActionError = Logger.UserMessageFor(ex, "Approving a story submission failed unexpectedly");
-            _storyActionErrorIsSessionExpired = ex is SessionExpiredException;
+            _actionError = Logger.UserMessageFor(ex, "Approving a story submission failed unexpectedly");
+            _actionErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally { _actingStoryId = null; }
     }
@@ -345,8 +345,8 @@
 
         _actingStoryId = storyId;
         _storyReject.SetError(null);
-        _storyActionError = null;
-        _storyActionErrorIsSessionExpired = false;
+        _actionError = null;
+        _actionErrorIsSessionExpired = false;
         try
         {
             await ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!);
@@ -358,7 +358,7 @@
             // Already handled elsewhere — the row is gone after the reload, so the message moves to
             // the queue-level slot (the reject panel closes with its row).
             _storyReject.Cancel();
-            _storyActionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionError = ExceptionPresenter.GetUserMessage(ex);
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
