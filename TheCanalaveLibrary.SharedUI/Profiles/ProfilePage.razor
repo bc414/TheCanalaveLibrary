@@ -626,18 +626,20 @@ else
         {
             // Restored listings — the per-viewer states + disclosure still need fetching.
             await LoadInteractionStatesAsync();
-            await LoadGatedDisclosureAsync(_isOwner && _tab == ProfileTab.Favorites);
+            await LoadGatedDisclosureAsync(IsPersonalScope);
         }
     }
+
+    // Owner viewing their own Favorites or Authored tab hydrates Personal-plane (their own
+    // interaction graph and their own stories are never rating-filtered); every other viewer/tab
+    // is Discovery-filtered with the count-line disclosure supplying the hidden half.
+    private bool IsPersonalScope => _isOwner && _tab is ProfileTab.Favorites or ProfileTab.Authored;
 
     // Plain fetch — also the filter/page-change path, which must never be short-circuited by
     // persisted state.
     private async Task ReloadStoryListingsAsync()
     {
-        // Owner viewing their own Favorites tab hydrates Personal-plane (their own interaction
-        // graph is never rating-filtered — WU-AccessGate); every other viewer/tab is
-        // Discovery-filtered with the count-line disclosure supplying the hidden half.
-        bool personalScope = _isOwner && _tab == ProfileTab.Favorites;
+        bool personalScope = IsPersonalScope;
         (StoryItems, StoryTotalCount) = await StoryReadService.GetListingsAsync(_storyFilter, _candidateIds, personalScope);
         await LoadInteractionStatesAsync();
         await LoadGatedDisclosureAsync(personalScope);

@@ -35,13 +35,12 @@ public class ServerStoryReadService(
     {
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
 
-        // Reveal-aware (WU-AccessGate, Direct-navigation plane): a per-story consent or a
-        // verified crawler lifts the rating filter for THIS read only. IsTakenDown stays active.
+        // Reveal-aware (Direct-navigation plane): a per-story consent, a verified crawler or the
+        // story's own author lifts the rating filter for THIS read only. IsTakenDown stays active.
         IQueryable<Story> stories = readDb.Stories;
-        if (ActiveUser.IsVerifiedBot
-            || await RevealCheck.IsRevealedAsync(readDb, ActiveUser, RevealedEntityType.Story, storyId))
+        if (await StoryVisibilityGuard.IsRatingLiftedAsync(readDb, ActiveUser, storyId))
         {
-            // elevated read: per-story consent (or Pattern-B verified crawler) on the detail path
+            // elevated read: per-story consent, Pattern-B verified crawler or own story on the detail path
             stories = stories.IgnoreQueryFilters(["ContentRating"]);
         }
 
@@ -277,15 +276,15 @@ public class ServerStoryReadService(
             .ToListAsync();
     }
 
-    public async Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds)
+    public async Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds, bool personalScope = false)
     {
         if (storyIds.Count == 0) return [];
-        return await GetListingsByIdsCoreAsync(storyIds, personalScope: false);
+        return await GetListingsByIdsCoreAsync(storyIds, personalScope);
     }
 
-    // Shared hydration for GetListingsByIdsAsync (Discovery-plane, filtered) and
-    // GetListingsAsync's Personal-plane path (WU-AccessGate: owner interaction-backed candidate
-    // sets hydrate unfiltered so a viewer's own M favorites/history stay visible and manageable).
+    // Shared hydration for GetListingsByIdsAsync and GetListingsAsync, filtered unless personalScope
+    // (the viewer's own candidate sets, such as their interaction graph, their own list or their own
+    // stories, hydrate unfiltered so their M entries stay visible and manageable).
     private async Task<StoryListingDto[]> GetListingsByIdsCoreAsync(IReadOnlyList<int> storyIds, bool personalScope)
     {
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();

@@ -168,8 +168,10 @@ public class ContentRatingFilterTests(PostgresFixture postgres) : IntegrationTes
     }
 
     /// <summary>
-    /// Companion: the same story must be INVISIBLE on the read context (capped reader sees no M content).
-    /// Confirms the read filter still applies after the revamp.
+    /// Companion: the same story must be INVISIBLE on the read context to a capped reader, its own
+    /// author included: the filter has no author clause, so browse and search keep zero-trace for
+    /// an author's own M story, and the own-story reads lift the filter themselves (story page and
+    /// chapters: <c>ContentGateTests</c>, <c>ChapterReadServiceTests</c>).
     /// </summary>
     [Fact]
     public async Task MatureRatedStory_IsInvisible_OnReadContext_WhenViewerHasMatureContentOff()
@@ -185,7 +187,8 @@ public class ContentRatingFilterTests(PostgresFixture postgres) : IntegrationTes
         Story? story = await readDb.Stories.FindAsync(matureStoryId);
         story.Should().BeNull(
             "the read context applies the ContentRating filter — an M-rated story must not " +
-            "be returned to a viewer with ShowMatureContent=false, even when they are the author");
+            "be returned to a viewer with ShowMatureContent=false, its author included, so " +
+            "Discovery reads keep zero-trace");
     }
 
     private async Task<StoryListingDto[]> GetListingsAsync(IReadOnlyList<int> ids)

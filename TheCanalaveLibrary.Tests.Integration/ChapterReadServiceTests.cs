@@ -106,6 +106,24 @@ public class ChapterReadServiceTests(PostgresFixture postgres) : IntegrationTest
         versions.Should().Contain(v => v.IsPrimary && v.ChapterContentId == _primaryContentId);
     }
 
+    [Fact]
+    public async Task MatureOffAuthor_ReadsAndListsTheirOwnMRatedVersion()
+    {
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Story story = (await db.Stories.FindAsync(_storyId))!;
+            story.AuthorId = _viewerUserId;
+            await db.SaveChangesAsync();
+        }
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_viewerUserId, showMatureContent: false));
+
+        (await GetForReadingAsync(_storyId, _chapterNumber, _altSortOrder))
+            .Should().NotBeNull("an author reads every version of their own story whatever their mature setting");
+        (await GetVersionsAsync(_storyId, _chapterNumber))
+            .Should().Contain(v => v.ChapterContentId == _altMatureContentId);
+    }
+
     // --- GetChapterTocAsync — ordering ---
 
     [Fact]

@@ -219,7 +219,8 @@
         if (_currentUserId is not null)
         {
             IReadOnlyList<int> ownIds = await StoryService.GetStoryIdsByAuthorAsync(_currentUserId.Value);
-            OwnStories = ownIds.Count > 0 ? [.. await StoryService.GetListingsByIdsAsync(ownIds)] : [];
+            // Personal plane: the author's own stories, whatever their mature setting.
+            OwnStories = ownIds.Count > 0 ? [.. await StoryService.GetListingsByIdsAsync(ownIds, personalScope: true)] : [];
         }
         else
         {

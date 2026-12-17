@@ -45,7 +45,13 @@ internal sealed class FakeStoryReadService : IStoryReadService
     public Exception? EditFailure { get; set; }
     public Task<StoryEditDTO?> GetStoryForEditAsync(int storyId) =>
         EditFailure is null ? Task.FromResult(EditDto) : Task.FromException<StoryEditDTO?>(EditFailure);
-    public Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds) => Task.FromResult(Array.Empty<StoryListingDto>());
+    /// <summary>The personalScope the last <see cref="GetListingsByIdsAsync"/> call received (CustomListPageTests).</summary>
+    public bool? LastByIdsPersonalScope { get; private set; }
+    public Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds, bool personalScope = false)
+    {
+        LastByIdsPersonalScope = personalScope;
+        return Task.FromResult(Array.Empty<StoryListingDto>());
+    }
 
     /// <summary>Configurable knob for page tests whose listings load through the filter path
     /// (BookshelvesPageTests). Default empty preserves the original no-op behavior.</summary>
@@ -54,10 +60,13 @@ internal sealed class FakeStoryReadService : IStoryReadService
     /// <summary>The filter the last <see cref="GetListingsAsync"/> call received (the
     /// page-size tests check the dispatcher's resolved <c>PageSize</c> reaches the read).</summary>
     public StoryFilterDto? LastListingsFilter { get; private set; }
+    /// <summary>The personalScope the last <see cref="GetListingsAsync"/> call received (ProfilePageTests).</summary>
+    public bool? LastListingsPersonalScope { get; private set; }
 
     public Task<(StoryListingDto[] Items, int TotalCount)> GetListingsAsync(StoryFilterDto filter, IReadOnlyCollection<int>? restrictToStoryIds = null, bool personalScope = false)
     {
         LastListingsFilter = filter;
+        LastListingsPersonalScope = personalScope;
         return Task.FromResult(ListingsResult);
     }
     public Task<IReadOnlyList<GatedMetadataDto>> GetGatedCardsAsync(IReadOnlyCollection<int> storyIds) => Task.FromResult<IReadOnlyList<GatedMetadataDto>>([]);

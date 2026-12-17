@@ -24,7 +24,7 @@ public class ServerCustomListReadService(
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        return await ProjectSummaries(readDb, readDb.CustomLists.Where(l => l.UserId == userId));
+        return await ProjectSummaries(readDb, readDb.CustomLists.Where(l => l.UserId == userId), ownLists: true);
     }
 
     public async Task<CustomListDetailDto?> GetListDetailAsync(int listId)
@@ -93,12 +93,13 @@ public class ServerCustomListReadService(
     {
         // Mature count-line disclosure for a public list viewed below the M ceiling
         // (WU-AccessGate): interstitial-grade metadata for the entries the rating filter hid.
-        // The owner never needs this (their reads are Personal-plane unfiltered above).
+        // The owner never gets it (their reads are Personal-plane unfiltered above), nor does
+        // anyone for a list they may not see.
         if (ActiveUser.MaxRating >= Rating.M) return [];
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        if (await VisibleListIsOwnerAsync(readDb, listId) is null) return [];
+        if (await VisibleListIsOwnerAsync(readDb, listId) is not false) return [];
 
         Rating ceiling = ActiveUser.MaxRating;
         // elevated read: disclosure metadata only (title/author/rating); IsTakenDown stays active.
@@ -121,7 +122,7 @@ public class ServerCustomListReadService(
             return [];
 
         return await ProjectSummaries(
-            readDb, readDb.CustomLists.Where(l => l.UserId == userId && l.IsPublic));
+            readDb, readDb.CustomLists.Where(l => l.UserId == userId && l.IsPublic), ownLists: userId == ActiveUser.UserId);
     }
 
     public async Task<List<CustomListMembershipDto>> GetMyListMembershipsAsync(int storyId)
@@ -157,10 +158,18 @@ public class ServerCustomListReadService(
         return gate.IsPublic || isOwner ? isOwner : null;
     }
 
-    /// <summary>Newest-created-first summary projection with the viewer-visible story count.</summary>
+    /// <summary>
+    /// Newest-created-first summary projection with the viewer-visible story count, which for the
+    /// viewer's own lists counts as <see cref="GetListDetailAsync"/> does for their own list.
+    /// </summary>
     private static Task<List<CustomListSummaryDto>> ProjectSummaries(
-        ReadOnlyApplicationDbContext readDb, IQueryable<CustomList> lists) =>
-        lists
+        ReadOnlyApplicationDbContext readDb, IQueryable<CustomList> lists, bool ownLists)
+    {
+        IQueryable<Story> countStories = readDb.Stories;
+        if (ownLists)
+            countStories = countStories.IgnoreQueryFilters(["ContentRating"]); // elevated read: Personal plane (own lists)
+
+        return lists
             .OrderByDescending(l => l.DateCreated)
             .ThenByDescending(l => l.CustomListId)
             .Select(l => new CustomListSummaryDto(
@@ -168,6 +177,7 @@ public class ServerCustomListReadService(
                 l.ListName,
                 l.IsPublic,
                 l.DateCreated,
-                l.CustomListEntries.Count(e => readDb.Stories.Any(s => s.StoryId == e.StoryId))))
+                l.CustomListEntries.Count(e => countStories.Any(s => s.StoryId == e.StoryId))))
             .ToListAsync();
+    }
 }

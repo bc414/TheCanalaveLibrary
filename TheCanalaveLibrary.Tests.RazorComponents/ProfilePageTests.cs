@@ -196,6 +196,23 @@ public class ProfilePageTests : BunitContext
             "an anonymous viewer has no settings, and the WASM settings read requires auth");
     }
 
+    // ── Story-tab plane ──────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(TestUserId, ProfileTab.Authored, true)]
+    [InlineData(99, ProfileTab.Authored, false)]
+    [InlineData(TestUserId, ProfileTab.Recommendations, false)]
+    public void StoryTabs_HydratePersonalPlane_ForTheOwnersOwnStories(int viewerId, ProfileTab tab, bool personalScope)
+    {
+        _auth.SignInAs(viewerId);
+
+        Render<ProfilePage>(p => p
+            .Add(c => c.UserId, TestUserId)
+            .Add(c => c.Tab, ProfileTabSlug.For(tab)));
+
+        _storyReadService.LastListingsPersonalScope.Should().Be(personalScope);
+    }
+
     // ── Blog-tab Report ──────────────────────────────────────────────────────────────────────
 
     private IRenderedComponent<ProfilePage> RenderBlogTab() =>

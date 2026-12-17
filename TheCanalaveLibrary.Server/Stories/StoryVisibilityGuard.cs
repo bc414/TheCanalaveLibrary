@@ -15,17 +15,16 @@ namespace TheCanalaveLibrary.Server;
 /// <para>
 /// This guard leans on the filtered <c>readDb.Stories</c> set rather than restating its rules:
 /// <c>ContentRating</c>, <c>StoryStatus</c> (whose author clause already makes drafts self-visible),
-/// and <c>IsTakenDown</c> all live there. The only thing layered on top is per-story <b>reveal</b>
-/// consent, which the filter deliberately cannot express. Status and takedown are confidentiality,
-/// never consent — a reveal never bypasses them.
+/// and <c>IsTakenDown</c> all live there. The only thing layered on top is
+/// <see cref="IsRatingLiftedAsync"/>, which the filter deliberately cannot express. Status and
+/// takedown are confidentiality, never consent — no lift ever bypasses them.
 /// </para>
 /// </summary>
 public static class StoryVisibilityGuard
 {
     /// <summary>
     /// True when the viewer may see this story: it survives the read context's rating/status/takedown
-    /// filters, or it is rating-gated only and the viewer holds a per-story reveal (or is a verified
-    /// bot).
+    /// filters, or it is rating-gated only and <see cref="IsRatingLiftedAsync"/> holds.
     /// </summary>
     public static async Task<bool> IsStoryVisibleAsync(
         ReadOnlyApplicationDbContext readDb, IActiveUserContext viewer, int storyId)
@@ -35,17 +34,27 @@ public static class StoryVisibilityGuard
         if (await readDb.Stories.AnyAsync(s => s.StoryId == storyId)) return true;
 
         // Missing the fast path means one of the three filters dropped it. Only the rating gate is
-        // consent-bypassable, so re-ask with just that one lifted: if the row still doesn't load,
+        // liftable, so re-ask with just that one lifted: if the row still doesn't load,
         // it's absent, non-public status, or taken down — all final.
         bool exists = await readDb.Stories
-            .IgnoreQueryFilters(["ContentRating"]) // elevated read: consent decided post-load
+            .IgnoreQueryFilters(["ContentRating"]) // elevated read: the lift is decided post-load
             .AnyAsync(s => s.StoryId == storyId);
 
-        if (!exists) return false;
-        if (viewer.IsVerifiedBot) return true;
-
-        return await RevealCheck.IsRevealedAsync(readDb, viewer, RevealedEntityType.Story, storyId);
+        return exists && await IsRatingLiftedAsync(readDb, viewer, storyId);
     }
+
+    /// <summary>
+    /// True when this viewer's reads of this story's own page and subtree lift the
+    /// <c>ContentRating</c> filter: a verified crawler, the story's own author (authors always see
+    /// their own story, owner ruling), or a per-story reveal. Status and takedown stay applied.
+    /// </summary>
+    public static async Task<bool> IsRatingLiftedAsync(
+        ReadOnlyApplicationDbContext readDb, IActiveUserContext viewer, int storyId) =>
+        viewer.IsVerifiedBot
+        || (viewer.UserId is int uid && await readDb.Stories
+            .IgnoreQueryFilters(["ContentRating"]) // elevated read: is it the viewer's own story
+            .AnyAsync(s => s.StoryId == storyId && s.AuthorId == uid))
+        || await RevealCheck.IsRevealedAsync(readDb, viewer, RevealedEntityType.Story, storyId);
 
     /// <summary>
     /// The <b>confidentiality axis only</b>: the story exists, carries a public lifecycle status (or

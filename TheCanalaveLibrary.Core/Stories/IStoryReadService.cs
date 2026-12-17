@@ -36,9 +36,12 @@ public interface IStoryReadService
     /// selected (e.g. "which stories are favorited") into display-ready listing DTOs. That caller owns
     /// which IDs and what order; this owns the presentation projection. Results are reordered to match
     /// <paramref name="storyIds"/>; IDs filtered out by the content-rating master filter or otherwise
-    /// not found are silently dropped, not erred.
+    /// not found are silently dropped, not erred. <paramref name="personalScope"/> lifts the
+    /// content-rating filter exactly as <see cref="GetListingsAsync"/>'s does, for the same
+    /// Personal-plane surfaces (here the owner's view of their own list in the list's own order, and
+    /// an author's pickers of their own stories).
     /// </summary>
-    Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds);
+    Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds, bool personalScope = false);
 
     /// <summary>
     /// Full filtered listing query (WU23, spec §5.27). Source=All (every story visible to the

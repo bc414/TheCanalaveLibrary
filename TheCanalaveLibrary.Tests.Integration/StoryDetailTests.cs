@@ -116,8 +116,9 @@ public class StoryDetailTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task GetStoryByIdAsync_ContentRatingFilter_HidesMatureFromNonMatureViewer()
     {
-        // Viewer without ShowMatureContent cannot see a Mature story.
-        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorId, showMatureContent: false));
+        // Viewer without ShowMatureContent cannot see another author's Mature story (their own they
+        // always see).
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(await SeedUserAsync("reader"), showMatureContent: false));
         int matureId = await SeedStoryAsync(authorId: _authorId, rating: Rating.M);
 
         StoryDetailsDTO? dto = await GetStoryByIdAsync(matureId);

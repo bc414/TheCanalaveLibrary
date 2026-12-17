@@ -139,6 +139,34 @@ public class ContentGateTests(PostgresFixture postgres) : IntegrationTestBase(po
     }
 
     [Fact]
+    public async Task MatureOffAuthor_SeesOwnMStoryPage_ButDiscoveryKeepsZeroTrace()
+    {
+        int authorId = await SeedUserAsync("author", showMature: false);
+        int ownMStoryId = await SeedStoryAsync(authorId, Rating.M);
+        int otherMStoryId = await SeedStoryAsync(await SeedUserAsync("other"), Rating.M);
+        SetActiveUser(authorId);
+
+        (await CallStoryReadAsync(s => s.GetStoryByIdAsync(ownMStoryId)))
+            .Should().NotBeNull("authors always see their own story, with no interstitial and no reveal");
+        (await CallStoryReadAsync(s => s.GetStoryByIdAsync(otherMStoryId)))
+            .Should().BeNull("another author's M story still gates");
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ReadOnlyApplicationDbContext readDb = scope.ServiceProvider.GetRequiredService<ReadOnlyApplicationDbContext>();
+            (await StoryVisibilityGuard.IsStoryVisibleAsync(
+                    readDb, Factory.Services.GetRequiredService<FakeActiveUserContext>(), ownMStoryId))
+                .Should().BeTrue("the story page's child reads follow the story");
+        }
+
+        (await CallStoryReadAsync(s => s.GetListingsByIdsAsync([ownMStoryId], personalScope: true)))
+            .Should().ContainSingle("an own-story picker hydrates Personal-plane");
+        (await CallStoryReadAsync(s => s.GetListingsByIdsAsync([ownMStoryId])))
+            .Should().BeEmpty("Discovery hydration keeps zero-trace for the author's own M story");
+        (await CallStoryReadAsync(s => s.FilterCandidateIdsAsync([ownMStoryId], new StoryFilterDto())))
+            .Should().BeEmpty("so do search's candidates: the mature setting is the Discovery plane's");
+    }
+
+    [Fact]
     public async Task PersonalScope_HydratesMStoriesFromOwnCandidateSet()
     {
         int mStoryId = await SeedStoryAsync(rating: Rating.M);

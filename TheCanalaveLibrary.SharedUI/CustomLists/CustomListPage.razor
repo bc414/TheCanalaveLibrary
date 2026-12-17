@@ -229,7 +229,8 @@ else
     private async Task ReloadPageAsync()
     {
         int[] pageIds = [.. _storyIds.Skip((_page - 1) * PageSize).Take(PageSize)];
-        Items = await StoryReadService.GetListingsByIdsAsync(pageIds); // order-preserving
+        // Order-preserving; the owner's own list hydrates Personal-plane, as its ids and count do.
+        Items = await StoryReadService.GetListingsByIdsAsync(pageIds, personalScope: IsOwner);
         await LoadStatesAsync();
     }
 

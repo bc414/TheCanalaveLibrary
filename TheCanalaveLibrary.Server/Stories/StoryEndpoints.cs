@@ -64,8 +64,10 @@ public static class StoryEndpoints
 
         // Repeated-key query binding (?storyIds=1&storyIds=2), same shape as ITagReadService's
         // GetTagChipsByIdsAsync — order-preserving, matching the service's reorder-to-input contract.
-        group.MapGet("/by-ids", async (IStoryReadService stories, int[] storyIds) =>
-            Results.Ok(await stories.GetListingsByIdsAsync(storyIds)));
+        // personalScope: the hydration of the viewer's own list or own stories, trusted as /query's
+        // flag is (see below).
+        group.MapGet("/by-ids", async (IStoryReadService stories, int[] storyIds, bool personalScope = false) =>
+            Results.Ok(await stories.GetListingsByIdsAsync(storyIds, personalScope)));
 
         // POST-for-complex-read (layer5-wasm.md §"Reads with non-scalar parameters"): StoryFilterDto
         // isn't GET-bindable. restrictToStoryIds still binds from the query string (repeated-key

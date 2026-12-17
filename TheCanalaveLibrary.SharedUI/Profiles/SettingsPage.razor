@@ -226,7 +226,8 @@ else
         IReadOnlyList<int> ids = await StoryReadService.GetStoryIdsByAuthorAsync(userId);
         if (ids.Count == 0) return [];
 
-        StoryListingDto[] listings = await StoryReadService.GetListingsByIdsAsync(ids);
+        // Personal plane: the author's own stories, whatever their mature setting.
+        StoryListingDto[] listings = await StoryReadService.GetListingsByIdsAsync(ids, personalScope: true);
         return [.. listings
             .Where(s => s.StoryStatusId is >= StoryStatusEnum.InProgress and <= StoryStatusEnum.OpenBeta)
             .OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase)

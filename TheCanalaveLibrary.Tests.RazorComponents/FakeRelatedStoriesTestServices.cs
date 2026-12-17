@@ -42,7 +42,7 @@ internal sealed class FakeRelatedStoriesStoryReadService : IStoryReadService
     public Task<GatedMetadataDto?> GetStoryGateAsync(int storyId) => Task.FromResult<GatedMetadataDto?>(null);
     public Task<StoryEditDTO?> GetStoryForEditAsync(int storyId) => Task.FromResult<StoryEditDTO?>(null);
 
-    public Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds) =>
+    public Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds, bool personalScope = false) =>
         Task.FromResult(storyIds.Where(StoriesById.ContainsKey).Select(id => StoriesById[id]).ToArray());
 
     public Task<(StoryListingDto[] Items, int TotalCount)> GetListingsAsync(

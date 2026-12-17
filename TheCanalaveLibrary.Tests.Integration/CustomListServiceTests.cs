@@ -378,14 +378,29 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
             await AddStoryAsync(id, mStory);
         }
 
-        // Personal plane: the owner's ids and count keep their M entry with mature content off.
+        // Personal plane: the owner's ids, counts (the list page, /my-lists and their own profile's
+        // Lists tab alike) and page hydration keep their M entry with mature content off, and their
+        // own list's mature line discloses nothing.
         (await GetStoryIdsAsync(publicId, CustomListSortEnum.DateAddedAsc)).Should().Equal(eStory, mStory);
         (await GetDetailAsync(publicId))!.StoryCount.Should().Be(2);
+        (await GetMyListsAsync()).Select(l => l.StoryCount).Should().Equal(2, 2);
+        (await GetPublicByUserAsync(_ownerId)).Should().ContainSingle().Which.StoryCount.Should().Be(2);
+        (await HydrateAsync([eStory, mStory], personalScope: true)).Select(l => l.StoryId).Should().Equal(eStory, mStory);
+        (await GetHiddenMatureAsync(publicId)).Should().BeEmpty();
 
-        // A mature-off non-owner gets the hidden M entry's metadata for the public list only.
+        // A mature-off non-owner counts the public list without its M entry, and gets the hidden M
+        // entry's metadata for the public list only.
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_otherUserId, showMatureContent: false));
+        (await GetPublicByUserAsync(_ownerId)).Should().ContainSingle().Which.StoryCount.Should().Be(1);
         (await GetHiddenMatureAsync(publicId)).Select(g => g.RevealTargetId).Should().Equal(mStory);
         (await GetHiddenMatureAsync(privateId)).Should().BeEmpty();
+    }
+
+    private async Task<StoryListingDto[]> HydrateAsync(IReadOnlyList<int> storyIds, bool personalScope)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IStoryReadService>()
+            .GetListingsByIdsAsync(storyIds, personalScope);
     }
 
     // ─────────────────────────────────────────────────────────────────────────────

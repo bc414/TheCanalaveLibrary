@@ -35,6 +35,9 @@ public class ReadOnlyApplicationDbContext : ApplicationDbContext
         // live here. EF Core caches models per context type, so the base type remains unfiltered.
 
         // "Mature off ⇒ no trace of M-rated stories" (settled WU12).
+        // No author clause, unlike StoryStatus: browse and search keep zero-trace for an author's own
+        // M stories too (owner ruling: the mature setting is the Discovery plane's), so the own-story
+        // reads lift this filter themselves (StoryVisibilityGuard.IsRatingLiftedAsync, personalScope).
         modelBuilder.Entity<Story>().HasQueryFilter("ContentRating",
             s => s.Rating <= (_activeUser.ShowMatureContent ? Rating.M : Rating.T));
 

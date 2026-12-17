@@ -378,4 +378,21 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         items.Select(i => i.StoryId).Should().Equal(kept);
         total.Should().Be(1);
     }
+
+    // ── GET /api/stories/by-ids — personalScope rides the wire (the owner's list hydration) ──
+
+    [Fact]
+    public async Task ByIds_PersonalScope_HydratesAnMStoryForAMatureOffViewer_InInputOrder()
+    {
+        int authorId = await SeedUserAsync("author");
+        int mStoryId = await SeedStoryAsync(authorId, Rating.M);
+        int eStoryId = await SeedStoryAsync(authorId);
+        SetActiveUser(await SeedUserAsync("reader")); // ShowMatureContent = false
+        ClientStoryReadService client = new(Factory.CreateClient());
+
+        (await client.GetListingsByIdsAsync([mStoryId, eStoryId], personalScope: true))
+            .Select(i => i.StoryId).Should().Equal(mStoryId, eStoryId);
+        (await client.GetListingsByIdsAsync([mStoryId, eStoryId]))
+            .Select(i => i.StoryId).Should().Equal([eStoryId], "without the flag the rating filter applies");
+    }
 }

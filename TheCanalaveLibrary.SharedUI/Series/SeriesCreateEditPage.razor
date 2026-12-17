@@ -302,8 +302,9 @@
 
     private async Task LoadMembersAsync(IReadOnlyList<int> orderedStoryIds)
     {
+        // Both lists are the owner's own stories (Personal plane), whatever their mature setting.
         Members = orderedStoryIds.Count > 0
-            ? [.. await StoryService.GetListingsByIdsAsync(orderedStoryIds)]
+            ? [.. await StoryService.GetListingsByIdsAsync(orderedStoryIds, personalScope: true)]
             : [];
 
         // Candidates: the owner's own stories not already in this series.
@@ -313,7 +314,7 @@
             HashSet<int> memberIds = [.. Members.Select(m => m.StoryId)];
             IReadOnlyList<int> candidateIds = [.. authoredIds.Where(id => !memberIds.Contains(id))];
             AddableStories = candidateIds.Count > 0
-                ? [.. await StoryService.GetListingsByIdsAsync(candidateIds)]
+                ? [.. await StoryService.GetListingsByIdsAsync(candidateIds, personalScope: true)]
                 : [];
         }
         else

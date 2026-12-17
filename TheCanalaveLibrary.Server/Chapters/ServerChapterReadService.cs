@@ -14,8 +14,9 @@ public class ServerChapterReadService(
     protected IActiveUserContext ActiveUser { get; } = activeUser;
 
     /// <summary>
-    /// Reveal-aware effective ceiling (WU-AccessGate, Direct-navigation plane): a per-story
-    /// consent or a verified crawler raises this story's reads to the M ceiling. When elevated,
+    /// Reveal-aware effective ceiling (Direct-navigation plane): a per-story consent, a verified
+    /// crawler or the story's own author (<see cref="StoryVisibilityGuard.IsRatingLiftedAsync"/>)
+    /// raises this story's reads to the M ceiling. When elevated,
     /// the caller must ALSO apply <c>IgnoreQueryFilters(["ContentRating"])</c> to its query —
     /// the <c>Story</c> navigation otherwise drops M-story rows at the join regardless of the
     /// per-version rating predicate. One story reveal covers the whole subtree: reading page,
@@ -24,8 +25,7 @@ public class ServerChapterReadService(
     private async Task<(Rating Ceiling, bool Elevated)> EffectiveCeilingAsync(
         ReadOnlyApplicationDbContext readDb, int storyId)
     {
-        bool elevated = ActiveUser.IsVerifiedBot
-            || await RevealCheck.IsRevealedAsync(readDb, ActiveUser, RevealedEntityType.Story, storyId);
+        bool elevated = await StoryVisibilityGuard.IsRatingLiftedAsync(readDb, ActiveUser, storyId);
         return (elevated ? Rating.M : ActiveUser.MaxRating, elevated);
     }
 
@@ -63,7 +63,7 @@ public class ServerChapterReadService(
                 .Where(cc => (cc.Rating ?? cc.Chapter.Story.Rating) <= ratingCeiling);
 
         if (elevated)
-            contentQuery = contentQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler
+            contentQuery = contentQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler / own story
 
         // Viewer id for the ViewerHasCompletedStory correlated subquery below — anonymous (-1) never
         // matches a row (mirrors GetChapterTocAsync's viewerId sentinel pattern).
@@ -152,7 +152,7 @@ public class ServerChapterReadService(
 
         IQueryable<Chapter> chapters = readDb.Chapters;
         if (elevated)
-            chapters = chapters.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler
+            chapters = chapters.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler / own story
 
         return await chapters
             .Where(c => c.StoryId == storyId && (c.IsPublished || c.Story.AuthorId == viewerId))
@@ -183,7 +183,7 @@ public class ServerChapterReadService(
 
         IQueryable<Chapter> chapterQuery = readDb.Chapters;
         if (elevated)
-            chapterQuery = chapterQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler
+            chapterQuery = chapterQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler / own story
 
         // SelectMany from the matching chapter into its accessible ChapterContent rows.
         // OrderBy must be inside the SelectMany (on the entity field) — EF Core cannot translate
@@ -216,7 +216,7 @@ public class ServerChapterReadService(
 
         IQueryable<Chapter> chapterQuery = readDb.Chapters;
         if (elevated)
-            chapterQuery = chapterQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler
+            chapterQuery = chapterQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler / own story
 
         // Step 1: All viewer-visible chapters for the story, ordered by ChapterNumber.
         // PrimaryContent is nullable during the brief post-create window; default WordCount to 0.
@@ -319,7 +319,7 @@ public class ServerChapterReadService(
 
         IQueryable<Chapter> chapterQuery = readDb.Chapters;
         if (elevated)
-            chapterQuery = chapterQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler
+            chapterQuery = chapterQuery.IgnoreQueryFilters(["ContentRating"]); // elevated read: per-story consent / verified crawler / own story
 
         // Published chapters' primary versions only, viewer's rating ceiling applied
         // (COALESCE(cc.rating, story.rating) — same effective-rating rule as the reading paths).

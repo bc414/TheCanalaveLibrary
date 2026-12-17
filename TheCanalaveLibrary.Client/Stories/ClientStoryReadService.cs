@@ -24,11 +24,12 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
     public async Task<StoryEditDTO?> GetStoryForEditAsync(int storyId) =>
         await Http.GetTranslatedNullableFromJsonAsync<StoryEditDTO?>($"api/stories/{storyId}/edit");
 
-    public async Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds)
+    public async Task<StoryListingDto[]> GetListingsByIdsAsync(IReadOnlyList<int> storyIds, bool personalScope = false)
     {
         if (storyIds.Count == 0) return [];
 
         string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
+        if (personalScope) query += "&personalScope=true";
         return await Http.GetFromJsonAsync<StoryListingDto[]>($"api/stories/by-ids?{query}") ?? [];
     }
 

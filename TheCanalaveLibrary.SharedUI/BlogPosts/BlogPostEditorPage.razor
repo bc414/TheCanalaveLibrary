@@ -252,7 +252,8 @@
         IReadOnlyList<int> storyIds = await StoryService.GetStoryIdsByAuthorAsync(authorId);
         if (storyIds.Count == 0) return [];
 
-        StoryListingDto[] listings = await StoryService.GetListingsByIdsAsync(storyIds);
+        // Personal plane: the author's own stories, whatever their mature setting.
+        StoryListingDto[] listings = await StoryService.GetListingsByIdsAsync(storyIds, personalScope: true);
         return listings.Select(l => (l.StoryId, l.Title)).ToArray();
     }
 
