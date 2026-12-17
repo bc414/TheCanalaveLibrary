@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using TheCanalaveLibrary.Core;
@@ -239,13 +238,6 @@ public class ServerPollWriteService(
         {
             throw new PollValidationException(VoteModeLockedMessage);
         }
-        finally
-        {
-            // The write context is circuit-scoped. After a set-based mode write the tracked poll still holds
-            // the old AllowMultiple (identity resolution never refreshes it), and after a failure its edits
-            // are still pending; either way the next call must load it fresh.
-            DetachPoll(poll.PollId);
-        }
     }
 
     public async Task ClosePollAsync(int pollId)
@@ -369,11 +361,6 @@ public class ServerPollWriteService(
         }
         catch (DbUpdateException ex) when (IsLostVoteRace(ex))
         {
-            // Detach what this call touched, so a circuit-scoped context does not retry it on its next
-            // save and the next call reloads the voter's rows as they now stand.
-            foreach (PollVote vote in existing.Concat(added))
-                writeDb.Entry(vote).State = EntityState.Detached;
-
             // Lost to a request that left exactly what this one asked for (the voter's own double submit:
             // two tabs, a client retry): the vote stands as cast, so this is a success, as an owner ruling's
             // create-create rows count a racing duplicate as already done. Any other result is a refusal.
@@ -429,21 +416,6 @@ public class ServerPollWriteService(
             .ToListAsync();
         return rows.Count == picked.Length
             && rows.All(r => picked.Contains(r.PollOptionId) && r.IsAnonymous == isAnonymous);
-    }
-
-    /// <summary>
-    /// Detaches the tracked poll and every tracked option and vote of it (see
-    /// <see cref="UpdatePollAsync"/>); a vote can be tracked here when the owner voted on this circuit.
-    /// </summary>
-    private void DetachPoll(int pollId)
-    {
-        List<EntityEntry> entries = writeDb.ChangeTracker.Entries()
-            .Where(e => e.Entity is BasePoll p && p.PollId == pollId
-                        || e.Entity is PollOption o && o.PollId == pollId
-                        || e.Entity is PollVote v && v.PollId == pollId)
-            .ToList();
-        foreach (EntityEntry entry in entries)
-            entry.State = EntityState.Detached;
     }
 
     private static void ValidateOrThrow(PollEditDto dto)

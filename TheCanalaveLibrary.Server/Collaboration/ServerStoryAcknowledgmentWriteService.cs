@@ -70,7 +70,7 @@ public class ServerStoryAcknowledgmentWriteService(
         // request spends a RepeatRequest token — first requests too, because a revoke followed by a
         // fresh request leaves no trace of the repeat. After validation (what is charged is the
         // notification, known only here) and BEFORE the tracked mutation below: a refusal must not
-        // leave a dirty row for this circuit's next SaveChanges (security.md §"Write Throttling").
+        // leave a dirty row for a later SaveChanges in the same call (security.md §"Write Throttling").
         rateLimit.EnsureAllowed(WriteActionKind.RepeatRequest, userId);
 
         if (existing is not null)

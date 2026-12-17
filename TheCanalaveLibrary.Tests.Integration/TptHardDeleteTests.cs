@@ -80,10 +80,10 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
     public async Task ChapterDelete_InTheScopeThatPostedAComment_Succeeds()
     {
         // One DI scope stands in for one Blazor Server circuit, whose write context is circuit-scoped:
-        // the author replies to a reader on chapter X, then deletes chapter X. PostChapterCommentAsync
-        // leaves its ChapterComment tracked, and EF refuses to delete a principal while a tracked
-        // dependent of a RESTRICT relationship remains — so the delete's delegate must clear the
-        // tracker first (WU-TptHardDelete review fix; layer2-services.md §"Hard deletes of content parents").
+        // the author replies to a reader on chapter X, then deletes chapter X. EF refuses to delete a
+        // principal while a tracked dependent of a RESTRICT relationship remains, so the reply's
+        // ChapterComment must not still be tracked when the delete runs (WU-TptHardDelete review fix;
+        // layer2-services.md §"Hard deletes of content parents").
         int storyId = await SeedStoryAsync(_authorId);
         int chapterId = await CreateChapterAsync(storyId, "Ch 1");
         long rootId = await SeedChapterCommentAsync(chapterId, _otherId, "root");

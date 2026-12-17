@@ -254,22 +254,10 @@ next id: TA-0121
 - code: TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Tests.Integration/CounterSymmetryTests.cs
 - added: 2026-12-01
 
-### TA-0040 · feature · Two writes started together on one circuit never show the generic error
-- do: on the circuit, a write started while another is still running (a double-clicked Join, Leave or any other write button) runs after the first or is ignored as a repeat, and neither shows the generic error
-- why: every write on a circuit shares one scoped write context, so a second handler querying while the first awaits throws `A second operation was started on this context instance`, and buttons with no busy state leave the window open; the outcome is chosen and the mechanism left to the build, since a re-entry check, per-circuit serialization and a context per write each reach differently (was tracker D12)
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
-- added: 2026-12-01
-
 ### TA-0041 · bug · A paged listing never skips or repeats a row across its pages
 - do: every offset-paged read orders by keys that end in a unique key, so rows tied on every sort key keep one order from page to page and none is skipped or shown twice
 - why: tied rows come back in an arbitrary order per query, so offset paging can skip one row and repeat another; only the notification feed's ordering was fixed (was tracker D13)
 - code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
-- added: 2026-12-01
-
-### TA-0042 · bug · Removing a row and adding it back on one circuit never fails
-- do: on one circuit, removing a natural-keyed row and adding the same one again (a blog-post like, unlike, like again, and every other such row a service deletes set-based and adds through the change tracker) succeeds each time
-- why: a set-based delete leaves the circuit's earlier tracked copy in the write context, so adding the same key throws `already being tracked` and the viewer gets the generic error until the circuit ends; only the discovery-settings toggle was fixed (was tracker D15)
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations
 - added: 2026-12-01
 
 ### TA-0043 · feature · An import commits all of its chapters or none
@@ -604,12 +592,6 @@ next id: TA-0121
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
 - added: 2026-12-06
 
-### TA-0097 · bug · A save that fails leaves its changes for the circuit's next save to write
-- do: a write whose save fails leaves nothing of it tracked in the circuit's write context, so the next write on that circuit saves only its own changes; after a failed comment like, liking that comment again adds one like row for it and raises its count by one
-- why: the write context lives as long as the circuit and ToggleLikeAsync keeps its added like tracked when SaveChanges throws, so the next toggle takes the failed like for an existing one, drives the count to -1 and saves another comment's failed like, the pending-changes hazard layer2-services.md names for a refused save; found in C1R1-49's correctness review on 2026-12-06 under a forced database failure, and confirmed by its finisher against the code
-- code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs
-- added: 2026-12-06
-
 ### TA-0098 · ruling · A refused write in the notification bell shows inline
 - do: a refused mark-read on clicking a notification in the bell's flyout, and a refused Mark all read, an expired session's included, show their message inline in the open flyout, with the sign-in link where one applies, never the header's chrome error boundary; a refused mark-read leaves that notification unread and the unread count as they were
 - why: ActivateAsync and MarkAllReadAsync in NotificationBellInner have no catch, so on WASM an expired session's refusal escapes into MainLayout's chrome boundary, while the error-handling ruling keeps boundaries for the unexpected and has a write handler show its refusal inline; ActivateAsync also marks the notification read and lowers the count before the write and never restores them; TA-0066 covers the notification pages but not the bell; found as C1R1-58 by reading the code
@@ -664,12 +646,6 @@ next id: TA-0121
 - do: the story page's related-stories section keeps its `Filter these suggestions` control after a live filter change leaves Also Favorited and Also Recommended both empty, so the change can be undone in place, in both render modes; a story with nothing related on its first load still renders nothing
 - why: RelatedStoriesSection's `@if (BothEmpty)` wraps the filter as well as the two strips, so a choice that empties both removes the control that made it until a reload brings back the defaults; found by C1R2-18's correctness reviewer, who saw it when TestUser on /story/1 ticked `Hide stories I've privately favorited` and the filter left the page
 - code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
-- added: 2026-12-08
-
-### TA-0107 · bug · A refused second recommendation makes every later write of the circuit fail
-- do: a recommendation submit refused because the user already holds one for the story leaves nothing pending in the write context, so the next write on the same circuit saves normally, and the refusal catches only a violation of the one-per-user index, matched by `DbErrors.IsViolationOf` on its SQL state and constraint name, as the other race backstops are
-- why: ServerRecommendationWriteService's catch matches on the inner exception's message and never detaches the refused row, which stays Added in the circuit-scoped context; found by C1R2-19's fidelity reviewer and seen by its finisher on 2026-12-08, when AdminUser on a server-rendered /story/6 submitted a recommendation after one for the story had landed elsewhere, and the next click, Following, failed on `ix_recommendations_recommender_id_story_id` and saved no follow
-- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs
 - added: 2026-12-08
 
 ### TA-0108 · bug · The moderator stats series asked for a negative day count answers 500

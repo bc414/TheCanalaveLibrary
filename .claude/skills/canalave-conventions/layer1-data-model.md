@@ -139,9 +139,9 @@ independently. The service layer rejects logically impossible write combinations
 - **A key column is read-only once saved.** EF holds every key property (primary or alternate)
   read-only after insert: a tracked change throws, and `SetAfterSaveBehavior(Save)` on a key fails
   model building. When the domain lets a key column change (`BasePoll.AllowMultiple`, before a poll's
-  first vote), change it with `ExecuteUpdateAsync` and then detach the tracked copy
-  (`layer2-services.md` §"Read-Context Concurrency: Factory Per Method" → "Set-based writes leave the
-  circuit's tracked copies stale"). The throw on a tracked change is the tripwire that keeps every
+  first vote), change it with `ExecuteUpdateAsync`, and read nothing from the tracked copy after it in that
+  call (`layer2-services.md` §"Read-Context Concurrency: Factory Per Method" → "Set-based writes leave a
+  call's tracked copies stale"). The throw on a tracked change is the tripwire that keeps every
   other writer on that path.
 - **A generated column is STORED** (`HasComputedColumnSql(sql, stored: true)`). Postgres 18 makes a
   bare `GENERATED ALWAYS AS` column virtual, and a virtual column cannot be indexed. Never set its

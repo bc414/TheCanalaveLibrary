@@ -88,15 +88,15 @@ public class GroupCreateIntegrityTests(PostgresFixture postgres) : IntegrationTe
                 $"VALUES ('Unova Fans', {_userId}, now(), 0, 2);",
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerGroupWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerGroupWriteService>(scope, ConnectionString, interceptor);
+        (IGroupWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IGroupWriteService, ServerGroupWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             (await FluentActions.Awaiting(() => svc.CreateGroupAsync(new CreateGroupDto { GroupName = "Unova Fans" }))
                     .Should().ThrowAsync<GroupValidationException>("the race is answered like the check — never a raw 500"))
                 .Which.Errors.Should().Equal(["A group named “Unova Fans” already exists."]);
             writeDb.ChangeTracker.Entries().Should().BeEmpty(
-                "the rejected group and membership are detached, so a circuit's next save cannot retry them");
+                "the WriteGate drops the rejected group and membership, so a circuit's next save cannot retry them");
         }
 
         interceptor.Fired.Should().BeTrue();
@@ -118,8 +118,8 @@ public class GroupCreateIntegrityTests(PostgresFixture postgres) : IntegrationTe
                 $"VALUES ('Paldea Fans', {_userId}, now(), 0, 2);",
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerGroupWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerGroupWriteService>(scope, ConnectionString, interceptor);
+        (IGroupWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IGroupWriteService, ServerGroupWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             (await FluentActions.Awaiting(() => svc.UpdateGroupAsync(new UpdateGroupDto
@@ -129,7 +129,7 @@ public class GroupCreateIntegrityTests(PostgresFixture postgres) : IntegrationTe
                     .Should().ThrowAsync<GroupValidationException>("the race is answered like the check — never a raw 500"))
                 .Which.Errors.Should().Equal(["A group named “Paldea Fans” already exists."]);
             writeDb.ChangeTracker.Entries().Should().BeEmpty(
-                "the pending rename is detached, so a circuit's next save cannot retry it");
+                "the WriteGate drops the pending rename, so a circuit's next save cannot retry it");
         }
 
         interceptor.Fired.Should().BeTrue();

@@ -70,8 +70,7 @@ public sealed class BasePollConfiguration : IEntityTypeConfiguration<BasePoll>
         // lock's AllowMultiple half lives in the data, not in UpdatePollAsync's hasVotes read.
         // EF holds every key property read-only once saved (a tracked change throws, and EF refuses
         // SetAfterSaveBehavior(Save) on a key — probed 2026-10-13). So the one legal change, before the
-        // first vote, is UpdatePollAsync's set-based write, which then detaches the tracked poll
-        // (layer1-data-model.md §"Column Conventions").
+        // first vote, is UpdatePollAsync's set-based write (layer1-data-model.md §"Column Conventions").
         builder.HasAlternateKey(p => new { p.PollId, p.AllowMultiple })
             .HasName("ak_base_polls_poll_id_allow_multiple");   // EF would name it after the DbSet
 

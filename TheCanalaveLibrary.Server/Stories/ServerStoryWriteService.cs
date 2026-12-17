@@ -312,10 +312,8 @@ public class ServerStoryWriteService(
         await strategy.ExecuteInTransactionAsync(
             async ct =>
             {
-                // Clear first: the circuit-scoped write context can still track rows of this story (a
-                // reply the author posted, the listing a cover call loaded), and a retried attempt must
-                // not inherit the failed one's state (layer2-services.md §"Hard deletes of content
-                // parents").
+                // Clear first: a retried attempt must not inherit the failed one's state
+                // (layer2-services.md §"Hard deletes of content parents").
                 writeDb.ChangeTracker.Clear();
 
                 // Captured inside the transaction, before the row delete (owner ruling): the
@@ -458,10 +456,8 @@ public class ServerStoryWriteService(
 
         // ── Tag existence and type (trust only Tag rows) ─────────────────────────────────
         // Projected BEFORE materializing: ToDictionaryAsync's selectors run in memory, so without the
-        // Select it would load and track whole Tag entities on this circuit-scoped context, and a later
-        // save on the same circuit would compare against that cached TagTypeId after an admin re-typed
-        // the tag (identity resolution never overwrites a tracked entity). A scalar projection is
-        // untracked and always fresh (WU-ParityAndRemaining review fixes, 2026-10-13).
+        // Select it would load and track whole Tag entities this gate only reads. A scalar projection
+        // is untracked and always fresh (WU-ParityAndRemaining review fixes, 2026-10-13).
         List<int> referencedIds = dto.StoryTags.Select(st => st.TagId)
             .Concat(dto.StoryCharacters.Select(sc => sc.CharacterTagId))
             .Distinct().ToList();

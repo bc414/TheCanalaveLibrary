@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.Server;
 
 namespace TheCanalaveLibrary.Tests.Integration;
 
@@ -59,10 +60,11 @@ public class ConcurrentReadAccessTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task OneService_ConcurrentReads_DoNotCollide()
     {
-        // The NotificationBell RefreshAsync shape: two parallel calls on ONE service instance.
+        // The NotificationBell RefreshAsync shape: two parallel calls on ONE service instance. The class
+        // itself, as a request's scope (the prerender) serves it: a circuit's WriteGate would run them in turn.
         using IServiceScope scope = Factory.Services.CreateScope();
         INotificationWriteService notifications =
-            scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
+            scope.ServiceProvider.GetRequiredService<ServerNotificationWriteService>();
 
         Task<int> countTask = notifications.GetUnreadCountAsync();
         Task<NotificationDto[]> previewTask = notifications.GetNotificationsAsync(1, 8);

@@ -260,8 +260,8 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
     public async Task AThrottledReRequest_LeavesNoDirtyRowForTheScopesNextSave()
     {
         // A circuit keeps one write context for many calls. The throttle sits before the Declined row is
-        // flipped back to Pending; were it after, the refused flip would stay tracked and the next
-        // successful save on the same scope would write it — a re-request the bucket had refused.
+        // flipped back to Pending, and the WriteGate clears the context when the refused call ends; the next
+        // successful save on the same scope must not write the flip, a re-request the bucket had refused.
         int storyId = await SeedStoryAsync(authorId: _posterId);
         int declinedRecipientId = await SeedUserAsync("ThrottleDecliner");
         int[] otherRecipients =
@@ -377,8 +377,8 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
     public async Task AThrottledLineageReRequest_LeavesNoDirtyRowForTheScopesNextSave()
     {
         // The acknowledgment test's lineage twin. The throttle sits before the Rejected row is flipped
-        // back to Pending; were it after, the refused flip would stay tracked on the circuit's write
-        // context and the scope's next successful save would write it — a re-request the bucket refused.
+        // back to Pending, and the WriteGate clears the context when the refused call ends; the scope's
+        // next successful save must not write the flip, a re-request the bucket refused.
         int[] ownStories = new int[TightLimit + 2];
         for (int i = 0; i < ownStories.Length; i++)
             ownStories[i] = await SeedStoryAsync(authorId: _posterId);

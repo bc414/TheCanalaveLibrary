@@ -346,8 +346,8 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     public async Task Delete_AfterTheAuthorRepliedThroughTheSameScope_Succeeds_AndLeavesNothingTracked()
     {
         // The write context is circuit-scoped: an author who replied and then deletes the story does both
-        // through one ApplicationDbContext. The tracker is cleared first, so nothing deleted set-based stays
-        // tracked for the circuit's next SaveChanges.
+        // through one ApplicationDbContext, and nothing deleted set-based stays tracked for the circuit's
+        // next SaveChanges.
         int ch = await CreateChapterAsync("Ch 1");
         await PublishAsync(ch);
         long root = await SeedCommentAsync(ch, _readerId, "a reader's comment");
@@ -357,7 +357,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         long reply = await scope.ServiceProvider.GetRequiredService<ICommentWriteService>().PostChapterCommentAsync(
             new PostChapterCommentDto { ChapterId = ch, ParentCommentId = root, CommentText = "<p>thanks</p>" });
         ApplicationDbContext writeDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        writeDb.ChangeTracker.Entries().Should().NotBeEmpty("precondition: the reply is still tracked");
+        writeDb.ChangeTracker.Entries().Should().BeEmpty("the WriteGate clears the context when the reply's call ends");
 
         await scope.ServiceProvider.GetRequiredService<IStoryWriteService>().DeleteStoryAsync(_storyId);
 

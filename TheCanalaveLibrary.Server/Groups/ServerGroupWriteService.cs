@@ -87,10 +87,7 @@ public class ServerGroupWriteService(
         }
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupNameIndex))
         {
-            // A concurrent create took the name after the pre-check. Same refusal; detach both rows so
-            // the circuit-scoped context never retries them on its next save.
-            writeDb.Entry(creatorMembership).State = EntityState.Detached;
-            writeDb.Entry(group).State = EntityState.Detached;
+            // A concurrent create took the name after the pre-check. Same refusal.
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
         }
 
@@ -134,9 +131,7 @@ public class ServerGroupWriteService(
         }
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupNameIndex))
         {
-            // A concurrent create or rename took the name after the pre-check. Detach the pending edit
-            // so the circuit's next save does not retry it; the next read reloads the stored row.
-            writeDb.Entry(group).State = EntityState.Detached;
+            // A concurrent create or rename took the name after the pre-check. Same refusal.
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
         }
     }
@@ -269,9 +264,7 @@ public class ServerGroupWriteService(
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, GroupStoryIndex))
         {
             // Another request added this story between the check and the insert: the add happened,
-            // once. No folder assignment and no second fan-out. Detached so the circuit-scoped context
-            // never retries the rejected row on its next save.
-            writeDb.Entry(groupStory).State = EntityState.Detached;
+            // once. No folder assignment and no second fan-out.
             return;
         }
 
@@ -400,13 +393,11 @@ public class ServerGroupWriteService(
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
             // A sibling with this name was created after the check: the same answer as the check.
-            writeDb.Entry(folder).State = EntityState.Detached;
             throw new GroupValidationException([GroupFolderValidations.DuplicateName(name)]);
         }
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FolderParentForeignKey))
         {
             // The parent was deleted after the check: the same answer as a missing parent.
-            writeDb.Entry(folder).State = EntityState.Detached;
             throw new KeyNotFoundException($"Folder {dto.ParentFolderId} not found.");
         }
         return folder.GroupFolderId;
@@ -439,7 +430,6 @@ public class ServerGroupWriteService(
         }
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
-            writeDb.Entry(folder).State = EntityState.Detached;
             throw new GroupValidationException([GroupFolderValidations.DuplicateName(name)]);
         }
     }
@@ -489,9 +479,7 @@ public class ServerGroupWriteService(
         {
             await strategy.ExecuteAsync(async () =>
             {
-                // The hard-delete precedent (layer2-services.md §"Hard deletes of content parents"): the
-                // write context is scoped per circuit and may still track a folder or a story's folder
-                // set from an earlier action, which the set-based writes below would leave stale; and a
+                // The hard-delete precedent (layer2-services.md §"Hard deletes of content parents"): a
                 // retried delegate must not inherit a failed attempt's tracked state.
                 writeDb.ChangeTracker.Clear();
                 await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();

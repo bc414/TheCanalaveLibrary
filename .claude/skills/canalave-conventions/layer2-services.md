@@ -28,7 +28,12 @@ code reads as one, and any per-scope state one of them accumulates is invisible 
 Where the concrete class serves an interface it does *not* inherit through the read/write pair,
 register the concrete class once and forward **every** interface to it — the same shape
 `ServerTagHierarchyCache` uses. Two separate classes (Story, Chapter, Comment, …) keep the plain
-two-line registration: there is no shared instance to preserve. `Program.cs` is the reference.
+two-line registration: there is no shared instance to preserve. A class that reaches the write context
+is registered once by `AddGatedScoped<IWrite, TImpl>()`, which serves the write interface behind the
+scope's `WriteGate` (§"Read-Context Concurrency: Factory Per Method"); an inherited read interface
+forwards to that write interface, and an interface it does not inherit wraps the class,
+`sp.GetRequiredService<WriteGate>().Wrap<I>(sp.GetRequiredService<TImpl>())`. `Program.cs` is the
+reference.
 
 - **Assembly-scanning/convention-based DI registration** in place of the explicit `AddScoped`/`Map*Endpoints` lines in the two Program.cs files: the explicit lists are load-bearing documentation (the client-registration audit, the "deliberate structural exclusions" trailing comment, per-line rationale comments) and greppable; scanning would save lines and cost that visibility. Rejected.
 
@@ -108,46 +113,34 @@ Mechanics:
 - **Base/derived (CS9107):** the base read service exposes
   `protected IDbContextFactory<ReadOnlyApplicationDbContext> ReadDbFactory { get; }`; derived
   write services use it for their read-side lookups.
-- **The write context stays plain `AddDbContext` (scoped).** Writes are triggered by discrete user
-  actions, effectively serialized per circuit, and a scoped `ApplicationDbContext` never collides
-  with factory-created read contexts (different instances). Revisit only if a real write-vs-write
-  interleaving surfaces. **"Serialized" is the page's job, not the circuit's:** async handlers
-  interleave at every `await`, so a page with more than one independent write keeps them mutually
-  exclusive itself. Each control is disabled while another write is in flight, and each handler
-  re-checks, for an event that beat the re-render. `StoryEditorPage` is the case: its immediate-commit
-  cover calls, the save and the status change. Two writes in
-  flight on one circuit share this context, which refuses a second operation mid-flight; a save that
-  reloads the page also aborts the other call.
-- **Set-based writes leave the circuit's tracked copies stale.** `ExecuteUpdateAsync` and
-  `ExecuteDeleteAsync` bypass the change tracker, and the scoped write context lives as long as the
-  circuit, so an entity an earlier call tracked (an `Add`, a tracked load) outlives a later set-based
-  delete of its row. For a **natural-keyed** row (no generated key) that is a crash: re-creating the
-  row `Add`s a second instance with the same key, and EF throws "another instance with the same key
-  value … is already being tracked". A surrogate-keyed `Add` gets a temporary key and cannot collide.
-  So a natural-keyed row that a service deletes set-based and may re-create is written with one
-  `INSERT … ON CONFLICT` and never tracked (`NotificationSettingUpsert`;
-  `ServerDiscoveryFilterSettingsService.SetOverrideAsync`), or it is deleted through the tracker. Integration
-  tests open one scope per call and cannot see this: test such a write by calling the whole sequence
-  through **one** service instance (one scope models the circuit).
-  The same staleness hits a tracked row whose **column** a set-based write changed: a later tracking
-  query hands back the tracked instance with the old value, because identity resolution never
-  refreshes it. Detach what the set-based write touched. `ServerPollWriteService.UpdatePollAsync`
-  detaches the poll, its options and any tracked votes of it in a `finally`, after every call: its
-  set-based `AllowMultiple` write leaves the tracked poll stale, and a refused save leaves the edit's
-  changes pending for the circuit's next `SaveChanges` to write.
-  Detaching only helps the circuit that wrote: a write from **another** scope (an HTTP request, another
-  user's circuit) leaves this circuit's copy stale with no way to tell it. That is harmless while the
-  copy only feeds a tracked save, which writes the columns it changed, but a **full-row writer** turns
-  it into a silent revert. Identity's `UserManager` update family (`UpdateAsync`,
-  `UpdateSecurityStampAsync`, …) marks every column modified, and the codebase's set-based `User`
-  writes never touch `concurrency_stamp`, so Identity's concurrency check passes and every column
-  changed since the load goes back to the old value: a counter, a member's message-email unsubscribe.
-  So a circuit-scoped method that hands a `User` to `UserManager`, or decides on its current values,
-  loads it fresh. `ServerModerationWriteService.LoadTargetUserAsync` detaches any tracked copy before
-  the query; the report-driven account action gets the same from `InResolveTransactionAsync`'s
-  `ChangeTracker.Clear()`. Per-request callers (the
-  Identity pages, the consent endpoints) load fresh by construction; what remains is the milliseconds
-  between their load and their save, Identity's own design, accepted.
+- **The write context stays plain `AddDbContext` (scoped), and every call that reaches it goes through
+  the scope's `WriteGate`** (`Server/Data/WriteGate.cs`, which says what the gate does and why). Every
+  Core interface whose server implementation reaches `ApplicationDbContext` is registered with
+  `AddGatedScoped<IService, TImpl>()`, or the gate's `Wrap` for another interface of the same class
+  (§"Registering an inherited pair"), and returns `Task` or `Task<T>` from every member; `WriteGateTests`
+  fails otherwise. An HTTP request's scope is served ungated, so a request may mix Identity's
+  `UserManager` with these services. On a circuit the gate runs a scope's calls one at a time, parallel
+  loads included, which still start together on WebAssembly and in the prerender. An Integration test of
+  a sequence on one circuit makes every call through **one** scope (one scope models the circuit). A
+  page with more than one independent write still disables each control while another is in flight
+  (`StoryEditorPage`: its immediate-commit cover calls, the save and the status change), since a save
+  that reloads the page aborts the other call.
+- **Set-based writes leave a call's tracked copies stale.** `ExecuteUpdateAsync` and
+  `ExecuteDeleteAsync` bypass the change tracker, so within one call an entity tracked before a
+  set-based write keeps its old values: a later tracking query hands back that instance (identity
+  resolution never refreshes it), and re-`Add`ing a **natural-keyed** row the call deleted set-based
+  throws "another instance with the same key value … is already being tracked". Within a call, detach
+  what the set-based write touched, or never track it; the gate's clear ends the staleness with the call.
+  A write from **another** scope (an HTTP request, another user's circuit) between a call's load and its
+  save is not seen at all. That is harmless while the copy only feeds a tracked save, which writes the
+  columns it changed, but a **full-row writer** turns it into a silent revert. Identity's `UserManager`
+  update family (`UpdateAsync`, `UpdateSecurityStampAsync`, …) marks every column modified, and the
+  codebase's set-based `User` writes never touch `concurrency_stamp`, so Identity's concurrency check
+  passes and every column changed since the load goes back to the old value: a counter, a member's
+  message-email unsubscribe. So a method that hands a `User` to `UserManager`, or decides on its current
+  values, loads it in the same call (`ServerModerationWriteService.LoadTargetUserAsync`; the
+  report-driven account action inside `InResolveTransactionAsync`); what remains is the milliseconds
+  between that load and the save, Identity's own design, accepted.
   **A gate that only reads another entity's values projects them; it never tracks the entity**
   (`.claude/rules/layers/services.md`, Gates project what they read).
 - **Non-circuit consumers may still inject `ReadOnlyApplicationDbContext` directly**
@@ -259,12 +252,12 @@ partial delete.
   the same transaction, or a failure between them leaves the children gone and the parent standing.
 - **A delegate that `Remove`s the parent through EF starts with `writeDb.ChangeTracker.Clear()` and
   loads the parent inside the delegate** (the existence/owner gate before the delegate is a projection).
-  Two reasons. The write context is scoped per **circuit** under InteractiveServer, so it can still
-  track a TPT child added earlier in the circuit — an author replies to a comment, then deletes that
-  chapter. The raw `DELETE` never reaches the tracker, and EF refuses to delete a principal while a
-  tracked dependent of a RESTRICT relationship remains (`InvalidOperationException`, "the association
-  … has been severed"). And a retried delegate must not inherit the failed attempt's tracked state.
-  Callers that delete the parent by raw SQL (`TptDelete.BlogPostAsync`) are immune to the first reason.
+  Two reasons. The `WriteGate` empties the context between calls, not within one, so a TPT child the
+  call tracked before the delegate is still tracked; the raw `DELETE` never reaches the tracker, and EF
+  refuses to delete a principal while a tracked dependent of a RESTRICT relationship remains
+  (`InvalidOperationException`, "the association … has been severed"). And a retried delegate must not
+  inherit the failed attempt's tracked state. Callers that delete the parent by raw SQL
+  (`TptDelete.BlogPostAsync`) are immune to the first reason.
 - **Never `Include` the TPT children on a delete path** — the same refusal, from the delete's own load.
 - **A 0-row base delete is a lost race, not a success.** Two deletes of one post can both pass the
   owner probe; `TptDelete.BlogPostAsync` returns the rows deleted, and the loser (0) throws
@@ -680,8 +673,8 @@ exception specific to the group content model, not a general cross-cutting conce
 UNIQUE. `CreateGroupAsync` and a renaming `UpdateGroupAsync` pre-check the trimmed name with `==`
 (exactly the index's comparison) and refuse a taken name with
 `GroupValidationException` (400) instead of the raw 23505 500. A concurrent create or rename that passes
-the pre-check hits the index; that save catches 23505 **on this index's name only**, answers the same
-refusal and detaches the rejected entity (the folder backstop's shape below). **A group and its first
+the pre-check hits the index; that save catches 23505 **on this index's name only** and answers the same
+refusal (the folder backstop's shape below). **A group and its first
 admin commit in one save:** `.claude/rules/features/groups.md`, Creating a group.
 
 ## Group Folder Integrity
@@ -698,8 +691,7 @@ admin commit in one save:** `.claude/rules/features/groups.md`, Creating a group
   to its own name is a no-op.
 - **Race backstop.** A concurrent create or rename that passes the pre-check hits the index.
   Each save catches 23505 **on that index's name only** (a `private const` mirroring
-  `HasDatabaseName`), answers with the same `GroupValidationException` as the pre-check, and detaches the
-  rejected entity so the circuit-scoped context never retries it.
+  `HasDatabaseName`) and answers with the same `GroupValidationException` as the pre-check.
 - **Parent.** A `ParentFolderId` must name a folder in the same group. A nonexistent id and another
   group's id both throw `KeyNotFoundException("Folder {id} not found.")`, so the answer
   never discloses that the id exists elsewhere (`identity-and-authorization.md`'s non-disclosure rule).
@@ -1225,8 +1217,7 @@ system matrix (user value wins per key; anonymous → system defaults only).
 `SetOverrideAsync` is a sparse upsert/delete — a **single-field** mirror of
 `INotificationWriteService.SetSettingAsync`'s contract (when the value matches the system default the
 override row is deleted, so absence means "use default"; a divergent value is one
-`INSERT … ON CONFLICT` on the natural key, never a tracked `Add` — see §"Read-Context Concurrency:
-Factory Per Method" → "Set-based writes leave the circuit's tracked copies stale"). Row-level here,
+`INSERT … ON CONFLICT` on the natural key). Row-level here,
 per-column on the notification table: `.claude/rules/features/notifications.md`, UserNotificationSetting
 granularity. Surfaces on `/settings` (`DiscoverySettingsForm.razor`), not
 `ResultsFilterPanel`.
@@ -1675,9 +1666,9 @@ transport and the outbound pipeline (§"Outbound email pipeline" → "Feature-ow
   group wholesale from the privacy form's DTO, so a field inside it would reset on every privacy
   save. Its only deliberate writers are `IMessagingWriteService.SetMyNewMessageEmailEnabledAsync` and
   the messaging unsubscribe endpoint, both set-based. Identity's full-row `UserManager` updates also
-  rewrite it, with whatever value their `User` instance holds, so the one circuit-scoped caller loads
-  that instance fresh (§"Read-Context Concurrency: Factory Per Method" → "Set-based writes leave the
-  circuit's tracked copies stale"); otherwise a moderator's account action could undo an unsubscribe.
+  rewrite it, with whatever value their `User` instance holds, so the moderator's account actions load
+  that instance in the same call (§"Read-Context Concurrency: Factory Per Method" → "Set-based writes
+  leave a call's tracked copies stale"); otherwise one could undo an unsubscribe.
 - **The suppression watermark, `ConversationParticipant.LastNotifiedTimestamp`** (nullable).
   Written only by the composer's after-send hook, set-based. No other code assigns it.
 
@@ -1734,9 +1725,7 @@ Every interpolated value is HTML-encoded.
 next tick, not a full 30 s, so "a reader who is already here is not mailed" holds only for a read
 that lands before that tick. A per-kind minimum age is not built.
 
-**Preference API.** Self-scoped. The write is one `ExecuteUpdateAsync`, then it detaches any
-tracked `User` it touched (§"Read-Context Concurrency: Factory Per Method" → "Set-based writes leave
-the circuit's tracked copies stale"). Unthrottled as a self-scoped setting (`security.md`
+**Preference API.** Self-scoped. The write is one `ExecuteUpdateAsync`. Unthrottled as a self-scoped setting (`security.md`
 enumeration). The one toggle is the "Private messages" section of `/notifications/settings` (why:
 `.claude/rules/features/messaging.md`, the settings page as composition surface). The privacy form's
 "Private messages" control carries a one-line pointer to that toggle (`PrivacySettingsForm`,
@@ -2309,12 +2298,10 @@ lives.
 **`AllowMultiple` is a key column, so the one legal change is set-based.** EF holds every key property
 read-only once saved and refuses to configure it otherwise (`layer1-data-model.md` §"Column
 Conventions"). `UpdatePollAsync` therefore writes a pre-vote mode change with `ExecuteUpdateAsync`
-inside its transaction. After **every** call, success or failure and with or without a mode change, it
-detaches the tracked poll, its options and any tracked votes of it, in a `finally`. After the set-based
-write the tracked poll still holds the old mode. After a refused or failed save the edit's changes are
-still pending, and the circuit's next `SaveChanges` (the owner voting, say) would write them (§"Read-Context
-Concurrency: Factory Per Method" → "Set-based writes leave the circuit's tracked copies stale"). A
-future writer that assigns `AllowMultiple` on a tracked
+inside its transaction. The tracked poll then holds the old mode until the `WriteGate` clears the
+context at the end of the call, so nothing after that write in the call reads the mode from it
+(§"Read-Context Concurrency: Factory Per Method" → "Set-based writes leave a call's tracked copies
+stale"). A future writer that assigns `AllowMultiple` on a tracked
 poll fails loudly in EF, which is the intended tripwire.
 
 **Not covered — the other three locked fields.** `AnonymityMode`, `ResultsVisibility` and `DateOpened`

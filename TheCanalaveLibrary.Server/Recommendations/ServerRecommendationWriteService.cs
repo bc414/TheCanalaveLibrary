@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.Server.Data.Configurations;
 
 namespace TheCanalaveLibrary.Server;
 
@@ -169,7 +171,8 @@ public class ServerRecommendationWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("ix_recommendations_recommender_id_story_id") == true)
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation,
+                                               RecommendationConfiguration.OnePerRecommenderIndex))
         {
             throw new InvalidOperationException("You have already submitted a recommendation for this story.");
         }

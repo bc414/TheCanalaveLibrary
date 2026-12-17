@@ -6,6 +6,9 @@ namespace TheCanalaveLibrary.Server.Data.Configurations;
 
 public sealed class RecommendationConfiguration : IEntityTypeConfiguration<Recommendation>
 {
+    /// <summary>The one-per-user-per-story index; the submit's race backstop matches it by name.</summary>
+    public const string OnePerRecommenderIndex = "ix_recommendations_recommender_id_story_id";
+
     public void Configure(EntityTypeBuilder<Recommendation> builder)
     {
         builder.Property(e => e.DatePosted).HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -14,7 +17,7 @@ public sealed class RecommendationConfiguration : IEntityTypeConfiguration<Recom
         // One-per-user-per-story: NULL RecommenderId values are each distinct under Postgres NULL semantics (correct).
         builder.HasIndex(e => new { e.RecommenderId, e.StoryId })
             .IsUnique()
-            .HasDatabaseName("ix_recommendations_recommender_id_story_id");
+            .HasDatabaseName(OnePerRecommenderIndex);
     }
 }
 

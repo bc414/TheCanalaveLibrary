@@ -159,11 +159,9 @@ public class ServerModerationWriteService(
             await writeDb.SaveChangesAsync();
         }
         // The AnyAsync above and a concurrent submit by the same reporter can both pass, and the index
-        // refuses the second insert. The rejected row is detached so a circuit-scoped context does not
-        // retry it on its next save.
+        // refuses the second insert.
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, OpenReporterTargetIndex))
         {
-            writeDb.Entry(report).State = EntityState.Detached;
             throw new ModerationValidationException([DuplicateReport]);
         }
 
@@ -839,25 +837,16 @@ public class ServerModerationWriteService(
     }
 
     /// <summary>
-    /// Loads the target of a moderator-initiated account path as the database holds it now, tracked.
-    /// The scoped write context lives as long as the moderator's circuit, so an earlier call (a Warn,
-    /// an auto-approve change) may already track this user, and a tracking query would hand that
-    /// instance back with the values it was loaded with — identity resolution never refreshes it. Any
-    /// write since, from another scope, would then be invisible: the transition checks would decide on
-    /// an old status, and <see cref="BumpSecurityStampIfEjectingAsync"/>'s full-row
-    /// <c>UserManager</c> write would put every changed column back (a member's message-email
-    /// unsubscribe, <c>ActiveReportCount</c>, <c>ApprovedStorySubmissions</c>). So any tracked copy is
-    /// detached first (<c>layer2-services.md</c> "Set-based writes leave the circuit's tracked copies
-    /// stale"; WU-PrivateMessageEmail review fixes, 2026-10-13). The report-driven path needs none of
-    /// this: <see cref="InResolveTransactionAsync{T}"/> clears the tracker before its load.
+    /// Loads the target of a moderator-initiated account path as the database holds it now, tracked. Fresh
+    /// because it is each caller's first load of the user, on a context the <see cref="WriteGate"/> leaves
+    /// empty between a circuit's calls (a request's scope is new): the transition checks decide on the current status, and
+    /// <see cref="BumpSecurityStampIfEjectingAsync"/>'s full-row <c>UserManager</c> write puts back every
+    /// column a stale copy held (a member's message-email unsubscribe, <c>ActiveReportCount</c>,
+    /// <c>ApprovedStorySubmissions</c>). The report-driven path's <see cref="InResolveTransactionAsync{T}"/>
+    /// clears the tracker before its own load.
     /// </summary>
-    private async Task<User?> LoadTargetUserAsync(int userId)
-    {
-        foreach (var entry in writeDb.ChangeTracker.Entries<User>().Where(e => e.Entity.Id == userId).ToList())
-            entry.State = EntityState.Detached;
-
-        return await writeDb.Users.SingleOrDefaultAsync(u => u.Id == userId);
-    }
+    private Task<User?> LoadTargetUserAsync(int userId) =>
+        writeDb.Users.SingleOrDefaultAsync(u => u.Id == userId);
 
     /// <summary>
     /// Writes the status. <c>SuspendedUntilUtc</c> is set only when the resulting status is

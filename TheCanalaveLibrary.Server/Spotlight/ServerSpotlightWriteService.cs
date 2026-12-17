@@ -63,8 +63,8 @@ public class ServerSpotlightWriteService(
         await strategy.ExecuteAsync(async () =>
         {
             // A transient-failure retry re-runs this whole delegate; without a clean tracker the
-            // previous attempt's Add would duplicate. Writes are discrete per-circuit actions, so
-            // nothing else is mid-flight on this context.
+            // previous attempt's Add would duplicate. Nothing else is mid-flight on this context: a
+            // circuit's WriteGate runs one call at a time, and a request makes one.
             writeDb.ChangeTracker.Clear();
 
             await using var transaction = await writeDb.Database.BeginTransactionAsync();

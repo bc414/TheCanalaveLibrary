@@ -632,9 +632,9 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     }
 
     // ── A moderator circuit that already tracks the target (WU-PrivateMessageEmail review fixes) ──
-    // One scope models the circuit: its write context outlives every call, so an earlier action's
-    // tracked User comes back from identity resolution with the values it was loaded with
-    // (layer2-services.md "Set-based writes leave the circuit's tracked copies stale").
+    // One scope models the circuit: its write context outlives every call, and an earlier action's
+    // tracked User must not come back from identity resolution with the values it was loaded with
+    // (layer2-services.md "Set-based writes leave a call's tracked copies stale").
 
     [Fact]
     public async Task ASuspend_OnACircuitThatTrackedTheTarget_KeepsEveryColumnChangedSince()

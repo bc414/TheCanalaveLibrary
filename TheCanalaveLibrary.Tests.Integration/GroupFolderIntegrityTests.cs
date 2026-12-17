@@ -305,15 +305,15 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
             interleavedSql: $"INSERT INTO group_stories (group_id, story_id, date_added) VALUES ({groupId}, {storyId}, now());",
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerGroupWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerGroupWriteService>(scope, ConnectionString, interceptor);
+        (IGroupWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IGroupWriteService, ServerGroupWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             await FluentActions.Awaiting(() => svc.AddStoryAsync(new AddGroupStoryDto
                     { GroupId = groupId, StoryId = storyId, GroupFolderId = folderId }))
                 .Should().NotThrowAsync("the unique index refuses the second row, and that counts as already added");
             writeDb.ChangeTracker.Entries<GroupStory>().Should().BeEmpty(
-                "the rejected row is detached, so a later save in the same circuit never retries it");
+                "the WriteGate drops the rejected row, so a later save in the same circuit never retries it");
         }
         interceptor.Fired.Should().BeTrue();
 
@@ -335,14 +335,14 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
             interleavedSql: $"INSERT INTO group_folders (group_id, name, max_rating, sort_order) VALUES ({groupId}, 'Late', 2, 0);",
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerGroupWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerGroupWriteService>(scope, ConnectionString, interceptor);
+        (IGroupWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IGroupWriteService, ServerGroupWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             (await FluentActions.Awaiting(() => svc.CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Late" }))
                     .Should().ThrowAsync<GroupValidationException>("the race is answered like the check — never a raw 500"))
                 .Which.Errors.Should().ContainSingle().Which.Should().Be(GroupFolderValidations.DuplicateName("Late"));
-            writeDb.ChangeTracker.Entries<GroupFolder>().Should().BeEmpty("the rejected row is detached");
+            writeDb.ChangeTracker.Entries<GroupFolder>().Should().BeEmpty("the WriteGate drops the rejected row");
         }
         interceptor.Fired.Should().BeTrue();
         (await FoldersAsync(groupId)).Should().ContainSingle();
@@ -381,13 +381,13 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
             interleavedSql: $"INSERT INTO group_folders (group_id, name, max_rating, sort_order) VALUES ({groupId}, 'After', 2, 1);",
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerGroupWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerGroupWriteService>(scope, ConnectionString, interceptor);
+        (IGroupWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IGroupWriteService, ServerGroupWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             await FluentActions.Awaiting(() => svc.RenameFolderAsync(folderId, "After"))
                 .Should().ThrowAsync<GroupValidationException>();
-            writeDb.ChangeTracker.Entries<GroupFolder>().Should().BeEmpty("the rejected rename is detached");
+            writeDb.ChangeTracker.Entries<GroupFolder>().Should().BeEmpty("the WriteGate drops the rejected rename");
         }
         interceptor.Fired.Should().BeTrue();
         (await FoldersAsync(groupId)).Single(f => f.GroupFolderId == folderId).Name.Should().Be("Before");

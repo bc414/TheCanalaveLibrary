@@ -29,8 +29,8 @@ public class ChapterCreateAtomicityTests(PostgresFixture postgres) : Integration
             failWith: new InvalidOperationException("injected: the second save fails"),
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerChapterWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerChapterWriteService>(scope, ConnectionString, interceptor);
+        (IChapterWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IChapterWriteService, ServerChapterWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             await FluentActions.Awaiting(() => svc.CreateChapterAsync(new CreateChapterDto

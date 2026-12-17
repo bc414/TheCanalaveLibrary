@@ -84,7 +84,7 @@ per `WriteActionKind`, whose limits are `ServerWriteRateLimitService.DefaultLimi
     validation (a self-owned lineage link auto-approves and notifies nobody; a target story whose
     author's account is gone has nobody to tell). So its call sits on the notifying branch, after
     validation and **before the first tracked mutation** (never between a mutation and its save: a
-    refused call would leave the dirty entity for the circuit's next `SaveChanges`). A side
+    refused call would leave the dirty entity for a later `SaveChanges` in the same call). A side
     benefit: failed validation never spends one of the five tokens.
   - **Why the bucket charges *every* notifying request, first requests included.** A state guard
     ("one re-request per decline"), which an owner ruling allows in place of the bucket

@@ -46,82 +46,70 @@ public class ServerChapterWriteService(
         // whose PrimaryContentId stayed NULL for good. The throttle charge, the author gate and
         // validation stay outside the delegate, so an execution-strategy retry never charges twice.
         IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
-        int chapterId;
-        try
+        int chapterId = await strategy.ExecuteAsync(async () =>
         {
-            chapterId = await strategy.ExecuteAsync(async () =>
-            {
-                // A retried attempt must not inherit the failed one's tracked graph (the Spotlight
-                // precedent). Safe because circuit writes are discrete actions: nothing else is
-                // mid-flight on this context.
-                writeDb.ChangeTracker.Clear();
-                await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
-
-                // Assign the next chapter number (max + 1, or 1 if the story has no chapters yet).
-                int nextChapterNumber = await writeDb.Chapters
-                    .Where(c => c.StoryId == dto.StoryId)
-                    .Select(c => (int?)c.ChapterNumber)
-                    .MaxAsync() ?? 0;
-                nextChapterNumber++;
-
-                string title = string.IsNullOrWhiteSpace(dto.Title)
-                    ? $"Chapter {nextChapterNumber}"  // spec intent: nullable title defaults to "Chapter N"
-                    : dto.Title;
-
-                // Build the connected graph inside the delegate, so a retry builds fresh entities.
-                // Chapter.PrimaryContentId is a Restrict FK to ChapterContent and the two rows point at
-                // each other, so:
-                // 1. Insert the Chapter with PrimaryContentId = null (the column is nullable, which
-                //    breaks the cycle), cascade-inserting the first ChapterContent (SortOrder = 0)
-                //    through the ChapterContents navigation.
-                // 2. With both keys generated, point PrimaryContentId at the version and save again.
-                // Both saves sit in this transaction, so the null pointer is never committed.
-                ChapterContent firstVersion = new()
-                {
-                    AuthorId         = userId,
-                    SortOrder        = 0,
-                    ChapterText      = sanitizedText,
-                    TopAuthorsNote   = sanitizedTop,
-                    BottomAuthorsNote = sanitizedBottom,
-                    WordCount        = wordCount,
-                    Rating           = dto.Rating,
-                    VersionName      = dto.VersionName,
-                    // Null: the chapter is created unpublished (below), so this version isn't publicly
-                    // readable yet. SetPublishedAsync stamps it on the chapter's first publish (owner ruling).
-                    PublishDate      = null
-                };
-
-                Chapter chapter = new()
-                {
-                    StoryId          = dto.StoryId,
-                    ChapterNumber    = nextChapterNumber,
-                    Title            = title,
-                    PrimaryContentId = null,  // set by the second save below
-                    IsPublished      = false, // author explicitly publishes via SetPublishedAsync
-                    VersionCount     = 1,
-                    ChapterContents  = [firstVersion]
-                };
-
-                // graph-tracked Add: Chapter + ChapterContent inserted in one SaveChanges,
-                // same as the Stories pattern (ServerStoryWriteService / WU12 lesson — no Attach()).
-                writeDb.Chapters.Add(chapter);
-                await writeDb.SaveChangesAsync();
-
-                chapter.PrimaryContentId = firstVersion.ChapterContentId;
-                await writeDb.SaveChangesAsync();
-
-                await tx.CommitAsync();
-                return chapter.ChapterId;
-            });
-        }
-        catch
-        {
-            // A rolled-back attempt leaves the tracker holding rows the database never kept (the
-            // first save marked them Unchanged, with keys the rollback erased). Drop them so the
-            // circuit's next save does not act on them. Rethrown untouched: cleanup, not handling.
+            // A retried attempt must not inherit the failed one's tracked graph (the Spotlight
+            // precedent). Safe because a circuit's WriteGate runs one call at a time on this context, and a
+            // request makes one.
             writeDb.ChangeTracker.Clear();
-            throw;
-        }
+            await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
+
+            // Assign the next chapter number (max + 1, or 1 if the story has no chapters yet).
+            int nextChapterNumber = await writeDb.Chapters
+                .Where(c => c.StoryId == dto.StoryId)
+                .Select(c => (int?)c.ChapterNumber)
+                .MaxAsync() ?? 0;
+            nextChapterNumber++;
+
+            string title = string.IsNullOrWhiteSpace(dto.Title)
+                ? $"Chapter {nextChapterNumber}"  // spec intent: nullable title defaults to "Chapter N"
+                : dto.Title;
+
+            // Build the connected graph inside the delegate, so a retry builds fresh entities.
+            // Chapter.PrimaryContentId is a Restrict FK to ChapterContent and the two rows point at
+            // each other, so:
+            // 1. Insert the Chapter with PrimaryContentId = null (the column is nullable, which
+            //    breaks the cycle), cascade-inserting the first ChapterContent (SortOrder = 0)
+            //    through the ChapterContents navigation.
+            // 2. With both keys generated, point PrimaryContentId at the version and save again.
+            // Both saves sit in this transaction, so the null pointer is never committed.
+            ChapterContent firstVersion = new()
+            {
+                AuthorId         = userId,
+                SortOrder        = 0,
+                ChapterText      = sanitizedText,
+                TopAuthorsNote   = sanitizedTop,
+                BottomAuthorsNote = sanitizedBottom,
+                WordCount        = wordCount,
+                Rating           = dto.Rating,
+                VersionName      = dto.VersionName,
+                // Null: the chapter is created unpublished (below), so this version isn't publicly
+                // readable yet. SetPublishedAsync stamps it on the chapter's first publish (owner ruling).
+                PublishDate      = null
+            };
+
+            Chapter chapter = new()
+            {
+                StoryId          = dto.StoryId,
+                ChapterNumber    = nextChapterNumber,
+                Title            = title,
+                PrimaryContentId = null,  // set by the second save below
+                IsPublished      = false, // author explicitly publishes via SetPublishedAsync
+                VersionCount     = 1,
+                ChapterContents  = [firstVersion]
+            };
+
+            // graph-tracked Add: Chapter + ChapterContent inserted in one SaveChanges,
+            // same as the Stories pattern (ServerStoryWriteService / WU12 lesson — no Attach()).
+            writeDb.Chapters.Add(chapter);
+            await writeDb.SaveChangesAsync();
+
+            chapter.PrimaryContentId = firstVersion.ChapterContentId;
+            await writeDb.SaveChangesAsync();
+
+            await tx.CommitAsync();
+            return chapter.ChapterId;
+        });
 
         // Recompute Story.WordCount (published primary versions only — a new chapter is a draft, so
         // this is delta 0 until SetPublishedAsync). Post-commit, the owner-ruled posture.
@@ -403,11 +391,8 @@ public class ServerChapterWriteService(
         var strategy = writeDb.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
-            // Clear first (layer2-services.md §"Hard deletes of content parents"). The write context is
-            // circuit-scoped, so it can still track a ChapterComment this circuit posted on this chapter
-            // (an author replies, then deletes the chapter). The raw DELETE below never reaches the
-            // tracker, and EF refuses to Remove a principal while a tracked RESTRICT dependent remains.
-            // Clearing also keeps a retried attempt from inheriting the failed one's tracked state.
+            // Clear first (layer2-services.md §"Hard deletes of content parents"): a retried attempt must
+            // not inherit the failed one's tracked state.
             writeDb.ChangeTracker.Clear();
             await using var tx = await writeDb.Database.BeginTransactionAsync();
 

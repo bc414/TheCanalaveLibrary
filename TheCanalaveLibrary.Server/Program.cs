@@ -312,10 +312,10 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddScoped<DataSeeder>();
 
 builder.Services.AddScoped<IStoryReadService, ServerStoryReadService>();
-builder.Services.AddScoped<IStoryWriteService, ServerStoryWriteService>();
+builder.Services.AddGatedScoped<IStoryWriteService, ServerStoryWriteService>();
 // External-link verification (WU39) — colocated in the Stories cluster.
 builder.Services.AddScoped<IExternalVerificationReadService, ServerExternalVerificationReadService>();
-builder.Services.AddScoped<IExternalVerificationWriteService, ServerExternalVerificationWriteService>();
+builder.Services.AddGatedScoped<IExternalVerificationWriteService, ServerExternalVerificationWriteService>();
 // Story export (WU38c) — composes the read services; "export = what you can read".
 // QuestPDF's Community license is set in PdfWriter's static ctor (covers app + test paths).
 builder.Services.AddScoped<IExportService, ServerExportService>();
@@ -331,7 +331,7 @@ builder.Services.AddHostedService<SignalFlushWorker<ViewCountFlusher>>();
 builder.Services.AddScoped<IDiscoveryDefaultsReadService, ServerDiscoveryDefaultsReadService>();
 // Self-referential write half (WU-DiscoveryOverrideUI): the /settings override editor. Separate
 // service/interface from the anonymous-callable read above — see the interface's doc comment.
-builder.Services.AddScoped<IDiscoveryFilterSettingsService, ServerDiscoveryFilterSettingsService>();
+builder.Services.AddGatedScoped<IDiscoveryFilterSettingsService, ServerDiscoveryFilterSettingsService>();
 // Discovery marts (WU-Marts, layer8-data-marts.md): the scoped rebuilder does the raw-SQL
 // staging-swap rebuilds; the hosted worker drives them daily (+ bootstrap when empty).
 // TestAppFactory removes the worker (tests rebuild deterministically via the rebuilder).
@@ -366,7 +366,7 @@ builder.Services.AddSingleton(clientConfig);
 // SpriteBaseUrl defaults to /sprites/themes (dev wwwroot); override in production for R2/CDN.
 builder.Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService(clientConfig.SpriteBaseUrl));
 builder.Services.AddScoped<ITagReadService, ServerTagReadService>();
-builder.Services.AddScoped<ITagWriteService, ServerTagWriteService>();
+builder.Services.AddGatedScoped<ITagWriteService, ServerTagWriteService>();
 // Tag hierarchy roll-up map (WU-ApplyFiltersPurity) — the
 // codebase's first cache. Singleton concrete + forwarded interface (same shape as
 // IFanonReadService/Write below): ServerTagWriteService and IntegrationTestBase need Invalidate(),
@@ -374,18 +374,18 @@ builder.Services.AddScoped<ITagWriteService, ServerTagWriteService>();
 builder.Services.AddSingleton<ServerTagHierarchyCache>();
 builder.Services.AddSingleton<ITagHierarchyReadService>(sp => sp.GetRequiredService<ServerTagHierarchyCache>());
 // WU-TagFanon: forwarding-delegate shape (the safer default) — one instance per scope.
-builder.Services.AddScoped<IFanonWriteService, ServerFanonWriteService>();
+builder.Services.AddGatedScoped<IFanonWriteService, ServerFanonWriteService>();
 builder.Services.AddScoped<IFanonReadService>(sp => sp.GetRequiredService<IFanonWriteService>());
 // WU43 — one concrete class serves both interfaces, but ISavedTagSelectionWriteService is the one
 // write interface that does NOT inherit its read interface, so BOTH forward to the concrete
 // registration (ServerTagHierarchyCache's shape) rather than read forwarding to write. Either way
 // it is one instance per scope (unified 2026-09-20 — Moderation below is the ordinary
 // inherited case).
-builder.Services.AddScoped<ServerSavedTagSelectionWriteService>();
-builder.Services.AddScoped<ISavedTagSelectionWriteService>(sp => sp.GetRequiredService<ServerSavedTagSelectionWriteService>());
-builder.Services.AddScoped<ISavedTagSelectionReadService>(sp => sp.GetRequiredService<ServerSavedTagSelectionWriteService>());
+builder.Services.AddGatedScoped<ISavedTagSelectionWriteService, ServerSavedTagSelectionWriteService>();
+builder.Services.AddScoped(sp => sp.GetRequiredService<WriteGate>()
+    .Wrap<ISavedTagSelectionReadService>(sp.GetRequiredService<ServerSavedTagSelectionWriteService>()));
 // WU-CustomLists — same forwarding shape as SavedTagSelections above.
-builder.Services.AddScoped<ICustomListWriteService, ServerCustomListWriteService>();
+builder.Services.AddGatedScoped<ICustomListWriteService, ServerCustomListWriteService>();
 builder.Services.AddScoped<ICustomListReadService>(sp => sp.GetRequiredService<ICustomListWriteService>());
 // Server-only write-time probe — checks File.Exists at mod-write time (never at render time).
 // Post-MVP: replace with R2SpriteAssetProbe behind this same interface.
@@ -442,11 +442,11 @@ builder.Services.AddHostedService<ImageOrphanSweepWorker>();
 builder.Services.AddSingleton<IHtmlSanitizationService, ServerHtmlSanitizationService>();
 // Chapters (WU17/WU26) — L2 read/write services + reading-progress tracker.
 builder.Services.AddScoped<IChapterReadService, ServerChapterReadService>();
-builder.Services.AddScoped<IChapterWriteService, ServerChapterWriteService>();
+builder.Services.AddGatedScoped<IChapterWriteService, ServerChapterWriteService>();
 builder.Services.AddScoped<IReadingProgressWriteService, ServerReadingProgressWriteService>();
 // Manual read-marks (WU45) — durable-direct seam, deliberately separate from the buffered
 // progress pipeline above (durable user intent never buffers; discards pending pings on mark).
-builder.Services.AddScoped<IChapterReadMarkWriteService, ServerChapterReadMarkWriteService>();
+builder.Services.AddGatedScoped<IChapterReadMarkWriteService, ServerChapterReadMarkWriteService>();
 // Reading-progress signal buffer (L2, layer2-services.md "Signal Buffering") — the
 // scoped writer above merges pings into this singleton buffer; the hosted worker batch-flushes.
 // TestAppFactory removes the worker so integration tests flush deterministically via the flusher.
@@ -467,54 +467,54 @@ builder.Services.AddHostedService<SignalFlushWorker<UserActivityFlusher>>();
 builder.Services.AddScoped<IAccountStatusReadService, ServerAccountStatusReadService>();
 // Comments (WU19) — L2 read/write services.
 builder.Services.AddScoped<ICommentReadService, ServerCommentReadService>();
-builder.Services.AddScoped<ICommentWriteService, ServerCommentWriteService>();
+builder.Services.AddGatedScoped<ICommentWriteService, ServerCommentWriteService>();
 // Recommendations (WU29) — L2 read/write services.
 builder.Services.AddScoped<IRecommendationReadService, ServerRecommendationReadService>();
-builder.Services.AddScoped<IRecommendationWriteService, ServerRecommendationWriteService>();
+builder.Services.AddGatedScoped<IRecommendationWriteService, ServerRecommendationWriteService>();
 // Following/Vouches (WU21) — L2 read/write services.
 builder.Services.AddScoped<IFollowingReadService, ServerFollowingReadService>();
-builder.Services.AddScoped<IFollowingWriteService, ServerFollowingWriteService>();
+builder.Services.AddGatedScoped<IFollowingWriteService, ServerFollowingWriteService>();
 // UserStoryInteractions (WU15) — L2 read/write services.
 builder.Services.AddScoped<IUserStoryInteractionReadService, ServerUserStoryInteractionReadService>();
-builder.Services.AddScoped<IUserStoryInteractionWriteService, ServerUserStoryInteractionWriteService>();
+builder.Services.AddGatedScoped<IUserStoryInteractionWriteService, ServerUserStoryInteractionWriteService>();
 // Blog Posts (WU31/WU32) — L2 read/write services. Profile blog posts shipped
 // WU31; GroupBlogPost create/view added WU32.
 // Read binds to the read impl (2026-07-18 — previously bound to the derived write class,
 // handing read-only consumers the full write impl and minting two write instances per scope).
 builder.Services.AddScoped<IBlogPostReadService, ServerBlogPostReadService>();
-builder.Services.AddScoped<IBlogPostWriteService, ServerBlogPostWriteService>();
+builder.Services.AddGatedScoped<IBlogPostWriteService, ServerBlogPostWriteService>();
 // Polls (WU-Polls) — L2 read/write services + the edit-notification sweep
 // (30-min quiet-period batch; owner ruling, settled 2026-07-12).
 // TestAppFactory removes the timer worker (tests drive PollEditNotificationSweeper directly).
 builder.Services.AddScoped<IPollReadService, ServerPollReadService>();
-builder.Services.AddScoped<IPollWriteService, ServerPollWriteService>();
+builder.Services.AddGatedScoped<IPollWriteService, ServerPollWriteService>();
 builder.Services.AddScoped<PollEditNotificationSweeper>();
 builder.Services.AddHostedService<PollEditNotificationWorker>();
 // Groups (WU32) — L2 read/write services.
 builder.Services.AddScoped<IGroupReadService, ServerGroupReadService>();
-builder.Services.AddScoped<IGroupWriteService, ServerGroupWriteService>();
+builder.Services.AddGatedScoped<IGroupWriteService, ServerGroupWriteService>();
 // Series (WU41) — L2 read/write services.
-builder.Services.AddScoped<ISeriesWriteService, ServerSeriesWriteService>();
+builder.Services.AddGatedScoped<ISeriesWriteService, ServerSeriesWriteService>();
 builder.Services.AddScoped<ISeriesReadService>(sp => sp.GetRequiredService<ISeriesWriteService>());
 // Story Lineage (WU42) — L2 read/write services (formerly "Story Relationships").
-builder.Services.AddScoped<IStoryLineageWriteService, ServerStoryLineageWriteService>();
+builder.Services.AddGatedScoped<IStoryLineageWriteService, ServerStoryLineageWriteService>();
 builder.Services.AddScoped<IStoryLineageReadService>(sp => sp.GetRequiredService<IStoryLineageWriteService>());
 // Story Acknowledgments (WU-StatBadgeProducers) — L2 read/write services.
-builder.Services.AddScoped<IStoryAcknowledgmentWriteService, ServerStoryAcknowledgmentWriteService>();
+builder.Services.AddGatedScoped<IStoryAcknowledgmentWriteService, ServerStoryAcknowledgmentWriteService>();
 builder.Services.AddScoped<IStoryAcknowledgmentReadService>(sp => sp.GetRequiredService<IStoryAcknowledgmentWriteService>());
 // Story Arcs (WU45) — L2 read/write services.
-builder.Services.AddScoped<IStoryArcWriteService, ServerStoryArcWriteService>();
+builder.Services.AddGatedScoped<IStoryArcWriteService, ServerStoryArcWriteService>();
 builder.Services.AddScoped<IStoryArcReadService>(sp => sp.GetRequiredService<IStoryArcWriteService>());
 // Site settings (WU-Spotlight) — cross-cutting mod-editable runtime knobs (layer2-services.md
 // "Site Settings"). First consumer: the spotlight tuning values.
 builder.Services.AddScoped<ISiteSettingsReadService, ServerSiteSettingsReadService>();
-builder.Services.AddScoped<ISiteSettingsWriteService, ServerSiteSettingsWriteService>();
+builder.Services.AddGatedScoped<ISiteSettingsWriteService, ServerSiteSettingsWriteService>();
 // Community Spotlight (WU-Spotlight) — L2 read/write + the grant seam
 // (mods grant now; the deferred donation pipeline becomes a second allocator caller).
 // TestAppFactory removes the go-live worker (tests drive SpotlightGoLiveSweeper directly).
 builder.Services.AddScoped<ISpotlightReadService, ServerSpotlightReadService>();
-builder.Services.AddScoped<ISpotlightWriteService, ServerSpotlightWriteService>();
-builder.Services.AddScoped<ISpotlightSlotAllocator, ServerSpotlightSlotAllocator>();
+builder.Services.AddGatedScoped<ISpotlightWriteService, ServerSpotlightWriteService>();
+builder.Services.AddGatedScoped<ISpotlightSlotAllocator, ServerSpotlightSlotAllocator>();
 builder.Services.AddScoped<SpotlightGoLiveSweeper>();
 // Server-only: the author story delete returns an unstarted booking's slot (owner ruling,
 // WU-AuthorStoryDelete). Not on ISpotlightWriteService, which is WASM-registered.
@@ -524,9 +524,9 @@ builder.Services.AddHostedService<SpotlightGoLiveWorker>();
 // which semantic methods, and which write services fire them: layer2-services.md §"Notification
 // Generation". One class serves the reader-facing pair and the server-only producer, so it is
 // registered once and all three forward to it.
-builder.Services.AddScoped<ServerNotificationWriteService>();
-builder.Services.AddScoped<INotificationWriteService>(sp => sp.GetRequiredService<ServerNotificationWriteService>());
-builder.Services.AddScoped<INotificationReadService>(sp => sp.GetRequiredService<ServerNotificationWriteService>());
+builder.Services.AddGatedScoped<INotificationWriteService, ServerNotificationWriteService>();
+builder.Services.AddScoped<INotificationReadService>(sp => sp.GetRequiredService<INotificationWriteService>());
+// Ungated: no component calls the producer, and its callers are gated writes or background sweeps.
 builder.Services.AddScoped<INotificationProducer>(sp => sp.GetRequiredService<ServerNotificationWriteService>());
 // Notification cleanup — daily prune of read notifications older than 60 days.
 // TestAppFactory removes the worker (tests drive NotificationCleanupSweeper directly).
@@ -537,23 +537,23 @@ builder.Services.AddHostedService<NotificationCleanupWorker>();
 // No Notification rows for PMs — messaging has its own LastReadTimestamp watermark bookkeeping.
 // See cross-cutting.md "Private Messaging Architecture" and layer2-services.md "AllowPrivateMessages Gate".
 builder.Services.AddScoped<IMessagingReadService, ServerMessagingReadService>();
-builder.Services.AddScoped<IMessagingWriteService, ServerMessagingWriteService>();
+builder.Services.AddGatedScoped<IMessagingWriteService, ServerMessagingWriteService>();
 // Moderation (WU34). The /mod/* pages are InteractiveAuto like every page (server
 // prerender, then the Client* twins over HTTP on WASM). One concrete class serves three interfaces —
 // the mod read/write pair and the member-facing IReportSubmissionService split out by owner ruling —
 // so the class is registered once and all three forward to it (layer2-services.md §"Registering an
 // inherited pair", the SavedTagSelection shape).
-builder.Services.AddScoped<ServerModerationWriteService>();
-builder.Services.AddScoped<IModerationWriteService>(sp => sp.GetRequiredService<ServerModerationWriteService>());
-builder.Services.AddScoped<IModerationReadService>(sp => sp.GetRequiredService<ServerModerationWriteService>());
-builder.Services.AddScoped<IReportSubmissionService>(sp => sp.GetRequiredService<ServerModerationWriteService>());
+builder.Services.AddGatedScoped<IModerationWriteService, ServerModerationWriteService>();
+builder.Services.AddScoped<IModerationReadService>(sp => sp.GetRequiredService<IModerationWriteService>());
+builder.Services.AddScoped(sp => sp.GetRequiredService<WriteGate>()
+    .Wrap<IReportSubmissionService>(sp.GetRequiredService<ServerModerationWriteService>()));
 // Profiles + Theme Selection (WU30) — L2 services.
 // IUserSettingsService: self-edit exception (spec §3.5) — no userId param; resolves from IActiveUserContext.
 // IUserProfileReadService: public display (includePrivate bool, not a source switch).
 // IThemeReadService: Sprites cluster (Sprite & Theme System owns Theme entity).
-builder.Services.AddScoped<IUserSettingsService, ServerUserSettingsService>();
+builder.Services.AddGatedScoped<IUserSettingsService, ServerUserSettingsService>();
 // ContentGate cluster (WU-AccessGate) — reveal management for /settings.
-builder.Services.AddScoped<IContentRevealService, ServerContentRevealService>();
+builder.Services.AddGatedScoped<IContentRevealService, ServerContentRevealService>();
 // The signed-in reveal's recorder (the owner ruling's Reveal throttle). Server-only by design: the
 // reveal is a full-document form POST, never a circuit or WASM call — do not register it in the Client.
 builder.Services.AddScoped<ContentRevealRecorder>();
@@ -562,7 +562,7 @@ builder.Services.AddScoped<IThemeReadService, ServerThemeReadService>();
 // Badges (WU36) — L2 services. Synchronous inline award-checks; curation UI.
 // Write service inherits read (CQRS-lite). Forwarding delegate ensures one instance per scope
 // when either interface is injected.
-builder.Services.AddScoped<IBadgeWriteService, ServerBadgeWriteService>();
+builder.Services.AddGatedScoped<IBadgeWriteService, ServerBadgeWriteService>();
 builder.Services.AddScoped<IBadgeReadService>(sp => sp.GetRequiredService<IBadgeWriteService>());
 
 WebApplication app = builder.Build();

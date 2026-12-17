@@ -285,7 +285,7 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
     {
         // One scope models one circuit: the send tracks the sender's User (FindAsync), then the
         // set-based preference write changes that row. A later tracked read must see the new value
-        // (layer2-services.md "Set-based writes leave the circuit's tracked copies stale").
+        // (layer2-services.md "Set-based writes leave a call's tracked copies stale").
         int conversationId = await StartAsync();
         SetActiveUser(_senderId);
         using IServiceScope scope = Factory.Services.CreateScope();

@@ -139,8 +139,8 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
 
         SetActiveUser(_voterId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
+        (IPollWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IPollWriteService, ServerPollWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             (await FluentActions.Awaiting(() => svc.VoteAsync(pollId, [options[0]], false))
@@ -149,7 +149,7 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
             interceptor.Fired.Should().BeTrue();
             (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[1]], "the database kept one vote");
 
-            // The same circuit retries: the refused row was detached, so the replace lands cleanly.
+            // The same circuit retries: the WriteGate dropped the refused row, so the replace lands cleanly.
             PollDto? retried = await svc.VoteAsync(pollId, [options[0]], false);
             retried!.ViewerVotedOptionIds.Should().Equal([options[0]]);
         }
@@ -192,8 +192,8 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
 
         SetActiveUser(_voterId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
+        (IPollWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IPollWriteService, ServerPollWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             PollDto? cast = await svc.VoteAsync(pollId, [options[0]], false);
@@ -201,7 +201,7 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
             cast!.ViewerVotedOptionIds.Should().Equal([options[0]]);
             (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[0]], "the vote was cast once");
 
-            // The refused INSERT was detached, so the circuit's next vote does not replay it.
+            // The WriteGate dropped the refused INSERT, so the circuit's next vote does not replay it.
             PollDto? changed = await svc.VoteAsync(pollId, [options[1]], false);
             changed!.ViewerVotedOptionIds.Should().Equal([options[1]]);
         }
@@ -342,16 +342,16 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
+        (IPollWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateGatedService<IPollWriteService, ServerPollWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
             (await FluentActions.Awaiting(() => svc.UpdatePollAsync(pollId, EditDto("Renamed", allowMultiple: true, options)))
                     .Should().ThrowAsync<PollValidationException>())
                 .WithMessage(ServerPollWriteService.VoteModeLockedMessage);
 
-            // The scope models the circuit. The refused edit's pending rename went with the detached poll, so
-            // the circuit's next save (the moderator voting) cannot write it.
+            // The scope models the circuit. The WriteGate dropped the refused edit's pending rename, so the
+            // circuit's next save (the moderator voting) cannot write it.
             writeDb.ChangeTracker.Entries().Should().BeEmpty("a refused edit leaves nothing pending on the context");
             await svc.VoteAsync(pollId, [options[1]], false);
         }
@@ -370,8 +370,8 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
     public async Task UpdatePoll_ModeChangedTwiceThroughOneScope_TheSecondEditSeesTheFirst()
     {
         // The mode is written set-based (it is a key column). One scope models the circuit: without the
-        // detach, the second call loads the tracked poll still holding single choice, sees no change and
-        // writes nothing, leaving the poll on multiple choice.
+        // WriteGate's clear, the second call loads the tracked poll still holding single choice, sees no
+        // change and writes nothing, leaving the poll on multiple choice.
         (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));

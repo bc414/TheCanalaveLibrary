@@ -98,7 +98,7 @@ public class ServerStoryLineageWriteService(
         // a first request too, because deleting a Rejected link and asking again leaves no trace of
         // the repeat. Self-owned links never draw the bucket. After validation (what is charged is the
         // notification, known only here) and BEFORE the tracked mutation below: a refusal must not
-        // leave a dirty row for this circuit's next SaveChanges (security.md §"Write Throttling").
+        // leave a dirty row for a later SaveChanges in the same call (security.md §"Write Throttling").
         if (notifies)
             rateLimit.EnsureAllowed(WriteActionKind.RepeatRequest, userId);
 
@@ -159,10 +159,6 @@ public class ServerStoryLineageWriteService(
             .Where(l => l.SourceStoryId == sourceStoryId && l.TargetStoryId == targetStoryId
                         && l.RelationshipTypeId == typeId && l.StatusId == StoryLineageStatus.Pending)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.StatusId, StoryLineageStatus.Approved));
-
-        // The set-based write bypassed the tracker: refresh the tracked copy so a later call in this
-        // scope (a circuit) never reads a stale status through FindAsync.
-        await writeDb.Entry(link).ReloadAsync();
 
         if (approved == 0)
             throw new StoryLineageValidationException(["This lineage request is no longer pending."]);

@@ -183,19 +183,12 @@ public class ServerMessagingWriteService(
     {
         int userId = RequireAuthenticatedUser();
 
-        // One column, set-based (owner ruling: Messaging owns this preference). Not a tracked
-        // save: the circuit's write context may already track this User (a send's FindAsync), and
-        // saving that instance would also write any edit still pending on it.
+        // One column, set-based (owner ruling: Messaging owns this preference).
         int updated = await writeDb.Users
             .Where(u => u.Id == userId)
             .ExecuteUpdateAsync(set => set.SetProperty(u => u.EmailOnNewMessage, enabled));
         if (updated == 0)
             throw new KeyNotFoundException($"User {userId} not found.");
-
-        // A tracked copy would now hold the old value, and a later tracking query would hand it back
-        // (layer2-services.md "Set-based writes leave the circuit's tracked copies stale").
-        foreach (var entry in writeDb.ChangeTracker.Entries<User>().Where(e => e.Entity.Id == userId).ToList())
-            entry.State = EntityState.Detached;
 
         logger.LogInformation(
             "User {UserId} turned new-message emails {EmailState}.", userId, enabled ? "on" : "off");

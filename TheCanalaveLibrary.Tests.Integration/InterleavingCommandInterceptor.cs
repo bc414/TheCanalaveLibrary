@@ -112,4 +112,16 @@ public sealed class InterleavingCommandInterceptor(
         TService service = ActivatorUtilities.CreateInstance<TService>(scope.ServiceProvider, writeDb);
         return (service, writeDb);
     }
+
+    /// <summary>
+    /// <see cref="CreateService{TService}"/> served as <typeparamref name="TService"/> behind a
+    /// <see cref="WriteGate"/> over its context, as a circuit calls it: each call leaves the context tracking nothing.
+    /// </summary>
+    public static (TService Service, ApplicationDbContext WriteDb) CreateGatedService<TService, TImpl>(
+        IServiceScope scope, string connectionString, InterleavingCommandInterceptor interceptor)
+        where TService : class where TImpl : class, TService
+    {
+        (TImpl service, ApplicationDbContext writeDb) = CreateService<TImpl>(scope, connectionString, interceptor);
+        return (new WriteGate(writeDb, scope.ServiceProvider).Wrap<TService>(service), writeDb);
+    }
 }
