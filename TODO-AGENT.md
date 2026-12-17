@@ -308,8 +308,8 @@ next id: TA-0135
 - added: 2026-12-01
 
 ### TA-0065 · bug · A moderation panel carries nothing over from the row or the action before
-- do: opening another submission's reject panel clears the queue's earlier refusal message, and switching the account-action panel from one action to another (Ban to Reinstate, Warn to Suspend) starts it with an empty reason and no suspension date, on the report queue and on a user's moderation page alike
-- why: the queue's `already handled` message stays beside the next row's panel, reading as if that row was handled, and both hosts reuse one panel instance across actions, so a ban's typed rationale lands in a reinstatement's audit row unless the moderator clears it (was tracker H15 item 2, tracker H20 item 2)
+- do: opening any reject panel on the submissions page (a story submission's, an external account's or a story link's) clears the page's earlier refusal message, and switching the account-action panel from one action to another (Ban to Reinstate, Warn to Suspend) starts it with an empty reason and no suspension date, on the report queue and on a user's moderation page alike
+- why: the page's `already handled` message, which both tabs share since TA-0038, stays beside the next row's panel, reading as if that row was handled (seen on the Imports tab on 2026-12-17), and both hosts reuse one panel instance across actions, so a ban's typed rationale lands in a reinstatement's audit row unless the moderator clears it (was tracker H15 item 2, tracker H20 item 2)
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - added: 2026-12-01
 
