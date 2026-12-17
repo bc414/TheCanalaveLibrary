@@ -337,7 +337,8 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         // null-sourced (owner ruling), so drop-self no longer keeps a moderator's own review out of their bell —
         // the call site must. Before that ruling the moderator was the source and drop-self did it.
         int storyId = await SeedStoryAsync(_modId);
-        int linkId = await SeedExternalLinkAsync(storyId, requestedAt: DateTime.UtcNow);
+        int approvedLink = await SeedExternalLinkAsync(storyId, requestedAt: DateTime.UtcNow);
+        int rejectedLink = await SeedExternalLinkAsync(storyId, url: "https://archiveofourown.org/works/1000", requestedAt: DateTime.UtcNow);
         await VerifyAccountAsync(_modId, 1, "modhandle");     // 76 — self-reviewed
         await SubmitAccountAsync(_modId, 2, "modhandle2");
         int rejectedIdentity = await GetIdentityIdAsync(_modId, 2);
@@ -347,8 +348,8 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         {
             IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
             await svc.RejectAccountVerificationAsync(rejectedIdentity, "Wrong handle.");   // 77
-            await svc.ApproveLinkVerificationAsync(linkId);                                   // 78
-            await svc.RejectLinkVerificationAsync(linkId, "Second look.");                   // 79
+            await svc.ApproveLinkVerificationAsync(approvedLink);                             // 78
+            await svc.RejectLinkVerificationAsync(rejectedLink, "Not theirs.");              // 79
         }
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
@@ -361,6 +362,68 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
             ], "a moderator gets no receipt for their own review");
         db.UserExternalIdentities.Single(i => i.UserExternalIdentityId == rejectedIdentity)
             .VerificationStatus.Should().Be(VerificationStatusEnum.Rejected, "the review itself still lands");
+    }
+
+    [Fact]
+    public async Task AnAccountDecision_OnARequestAlreadyDecided_ChangesNothing_AndSendsNoSecondNotification()
+    {
+        // A second moderator (or a double click) approving again, then rejecting over the approval.
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+        int identityId = await GetIdentityIdAsync(_authorId, 1);
+        int otherModId = await SeedUserAsync("OtherMod");
+
+        SetActiveUser(FakeActiveUserContext.Moderator(otherModId));
+        await using (AsyncServiceScope scope = Factory.Services.CreateAsyncScope())
+        {
+            IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
+            await FluentActions.Invoking(() => svc.ApproveAccountVerificationAsync(identityId))
+                .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*already handled*");
+            await FluentActions.Invoking(() => svc.RejectAccountVerificationAsync(identityId, "Second look."))
+                .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*already handled*");
+        }
+
+        using IServiceScope verifyScope = Factory.Services.CreateScope();
+        ApplicationDbContext db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        UserExternalIdentity identity = db.UserExternalIdentities.Single(i => i.UserExternalIdentityId == identityId);
+        identity.VerificationStatus.Should().Be(VerificationStatusEnum.Verified, "a reject never un-verifies a verified account");
+        identity.ReviewedByModeratorUserId.Should().Be(_modId, "the first decision's review stands");
+        identity.RejectionReason.Should().BeNull();
+        db.Notifications.Where(n => n.RecipientUserId == _authorId).Select(n => n.NotificationTypeId)
+            .Should().BeEquivalentTo([NotificationTypeEnum.ExternalAccountVerified], "the author hears one outcome, once");
+    }
+
+    [Fact]
+    public async Task ALinkDecision_OnALinkAlreadyDecidedOrNeverRequested_ChangesNothing_AndSendsNoSecondNotification()
+    {
+        int storyId = await SeedStoryAsync(_authorId);
+        int decidedLink = await SeedExternalLinkAsync(storyId, requestedAt: DateTime.UtcNow);
+        int unrequestedLink = await SeedExternalLinkAsync(storyId, url: "https://archiveofourown.org/works/1000");
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await using (AsyncServiceScope scope = Factory.Services.CreateAsyncScope())
+        {
+            IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
+            await svc.ApproveLinkVerificationAsync(decidedLink);
+
+            await FluentActions.Invoking(() => svc.ApproveLinkVerificationAsync(decidedLink))
+                .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*already handled*");
+            await FluentActions.Invoking(() => svc.RejectLinkVerificationAsync(decidedLink, "Second look."))
+                .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*already handled*");
+            await FluentActions.Invoking(() => svc.ApproveLinkVerificationAsync(unrequestedLink))
+                .Should().ThrowAsync<ExternalVerificationValidationException>("a link with no request on record is not pending");
+        }
+
+        using IServiceScope verifyScope = Factory.Services.CreateScope();
+        ApplicationDbContext db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        StoryExternalLink link = db.StoryExternalLinks.Single(l => l.StoryExternalLinkId == decidedLink);
+        link.VerificationStatus.Should().Be(VerificationStatusEnum.Verified);
+        link.RejectionReason.Should().BeNull();
+        db.StoryExternalLinks.Single(l => l.StoryExternalLinkId == unrequestedLink)
+            .VerificationStatus.Should().Be(VerificationStatusEnum.Unverified);
+        db.Notifications.Where(n => n.RecipientUserId == _authorId).Select(n => n.NotificationTypeId)
+            .Should().BeEquivalentTo([NotificationTypeEnum.ExternalAccountVerified, NotificationTypeEnum.ExternalLinkVerified],
+                "the author hears each outcome once");
     }
 
     // ── Moderator queues ─────────────────────────────────────────────────────────

@@ -190,6 +190,80 @@ public class ModSubmissionsPageImportsTests : BunitContext
         cut.SignInLinks().Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(false, false)] // account approve
+    [InlineData(false, true)]  // account reject
+    [InlineData(true, false)]  // link approve
+    [InlineData(true, true)]   // link reject
+    public async Task ImportsTab_ADecisionAlreadyHandled_ShowsWhy_AndReloadsTheQueue(bool link, bool reject)
+    {
+        SeedOneRow(link);
+        _verification.AlreadyHandled = true;
+
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        await DecideAsync(cut, reject);
+
+        cut.Markup.Should().Contain("This verification was already handled.");
+        cut.Markup.Should().Contain(link ? "No pending link verifications." : "No pending account verifications.",
+            "the queue reloads, so the row another moderator handled is gone");
+    }
+
+    [Fact]
+    public async Task ImportsTab_ARefusal_ThenTheReloadFails_KeepsTheMessage_AndTheQueue()
+    {
+        SeedOneRow(link: false);
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        _verification.AlreadyHandled = true;
+        _verification.LoadException = new HttpRequestException("Network down.");
+
+        await DecideAsync(cut, reject: false);
+
+        cut.Markup.Should().Contain("This verification was already handled.");
+        cut.Markup.Should().NotContain("Loading", "a failed reload must reset the loading state");
+        cut.Markup.Should().Contain("TCL-Verify-ABC234", "the stale queue stays on screen");
+    }
+
+    [Fact]
+    public async Task ARefusalMessage_DoesNotFollowTheModeratorToTheOtherTab()
+    {
+        SeedOneRow(link: false);
+        _verification.AlreadyHandled = true;
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        await DecideAsync(cut, reject: false);
+
+        await cut.FindButton("Stories").ClickAsync(new());
+
+        cut.Markup.Should().NotContain("already handled");
+    }
+
+    private void SeedOneRow(bool link)
+    {
+        if (link)
+            _verification.PendingLinks =
+            [
+                new PendingLinkVerificationDto(42, 5, "Placed Story", "/story/5", 1, "Archive of Our Own",
+                    "https://archiveofourown.org/works/123", 3, "gengarlover", "gengarlover", DateTime.UtcNow)
+            ];
+        else
+            _verification.PendingAccounts =
+            [
+                new PendingAccountVerificationDto(7, 3, "gengarlover", 1, "Archive of Our Own",
+                    "https://archiveofourown.org/users/gengarlover", "gengarlover", "TCL-Verify-ABC234", DateTime.UtcNow)
+            ];
+    }
+
+    private static async Task DecideAsync(IRenderedComponent<ModSubmissionsPage> cut, bool reject)
+    {
+        if (!reject)
+        {
+            await cut.FindButton("Approve").ClickAsync(new());
+            return;
+        }
+        await cut.FindButton("Reject").ClickAsync(new());
+        await cut.Find("textarea").ChangeAsync(new() { Value = "Not theirs." });
+        await cut.FindButton("Confirm reject").ClickAsync(new());
+    }
+
     // ── Fake ──────────────────────────────────────────────────────────────────────
 
     private sealed class FakeExternalVerificationWriteService : IExternalVerificationWriteService
@@ -205,6 +279,23 @@ public class ModSubmissionsPageImportsTests : BunitContext
         /// <summary>When set, both reject calls throw it (the stale-flag sequence).</summary>
         public Exception? RejectException { get; set; }
 
+        /// <summary>
+        /// When set, every decision finds its row decided by another moderator: the row leaves the
+        /// queue and the call refuses, as the server does.
+        /// </summary>
+        public bool AlreadyHandled { get; set; }
+
+        /// <summary>When set, both queue reads throw it (the reload-after-refusal failure).</summary>
+        public Exception? LoadException { get; set; }
+
+        private void ThrowIfAlreadyHandled()
+        {
+            if (!AlreadyHandled) return;
+            PendingAccounts = [];
+            PendingLinks = [];
+            throw new ExternalVerificationValidationException(["This verification was already handled."]);
+        }
+
         public Task<IReadOnlyList<VerificationPlatformDto>> GetVerificationPlatformsAsync() =>
             Task.FromResult((IReadOnlyList<VerificationPlatformDto>)Array.Empty<VerificationPlatformDto>());
 
@@ -212,10 +303,14 @@ public class ModSubmissionsPageImportsTests : BunitContext
             Task.FromResult((IReadOnlyList<ExternalAccountDto>)Array.Empty<ExternalAccountDto>());
 
         public Task<IReadOnlyList<PendingAccountVerificationDto>> GetPendingAccountVerificationsAsync() =>
-            Task.FromResult((IReadOnlyList<PendingAccountVerificationDto>)PendingAccounts);
+            LoadException is not null
+                ? throw LoadException
+                : Task.FromResult((IReadOnlyList<PendingAccountVerificationDto>)PendingAccounts);
 
         public Task<IReadOnlyList<PendingLinkVerificationDto>> GetPendingLinkVerificationsAsync() =>
-            Task.FromResult((IReadOnlyList<PendingLinkVerificationDto>)PendingLinks);
+            LoadException is not null
+                ? throw LoadException
+                : Task.FromResult((IReadOnlyList<PendingLinkVerificationDto>)PendingLinks);
 
         public Task<string> EnsureMyVerificationCodeAsync() =>
             throw new NotImplementedException("Not exercised by ModSubmissionsPage.");
@@ -228,6 +323,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
 
         public Task ApproveAccountVerificationAsync(int userExternalIdentityId)
         {
+            ThrowIfAlreadyHandled();
             ApprovedAccountId = userExternalIdentityId;
             PendingAccounts = PendingAccounts.Where(a => a.UserExternalIdentityId != userExternalIdentityId).ToList();
             return Task.CompletedTask;
@@ -236,6 +332,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         public Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason)
         {
             if (RejectException is not null) throw RejectException;
+            ThrowIfAlreadyHandled();
             RejectedAccount = (userExternalIdentityId, reason);
             PendingAccounts = PendingAccounts.Where(a => a.UserExternalIdentityId != userExternalIdentityId).ToList();
             return Task.CompletedTask;
@@ -243,6 +340,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
 
         public Task ApproveLinkVerificationAsync(int storyExternalLinkId)
         {
+            ThrowIfAlreadyHandled();
             ApprovedLinkId = storyExternalLinkId;
             PendingLinks = PendingLinks.Where(l => l.StoryExternalLinkId != storyExternalLinkId).ToList();
             return Task.CompletedTask;
@@ -251,6 +349,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         public Task RejectLinkVerificationAsync(int storyExternalLinkId, string reason)
         {
             if (RejectException is not null) throw RejectException;
+            ThrowIfAlreadyHandled();
             RejectedLink = (storyExternalLinkId, reason);
             PendingLinks = PendingLinks.Where(l => l.StoryExternalLinkId != storyExternalLinkId).ToList();
             return Task.CompletedTask;

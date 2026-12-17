@@ -204,12 +204,6 @@ next id: TA-0135
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-01
 
-### TA-0038 · bug · A verification decision applies only to a request still pending
-- do: a moderator's approve or reject of an external account or story-link verification acts only on a request still pending; on one already decided it changes nothing, sends no notification and tells the moderator it was already handled
-- why: the four actions overwrite the status unconditionally, so a double click or a second moderator sends the author a second outcome notification, and a reject over a verified account silently un-verifies it (was tracker D10)
-- code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
-- added: 2026-12-01
-
 ### TA-0043 · feature · An import commits all of its chapters or none
 - do: committing an import creates every chapter it holds or none of them, spending the write throttle once for the whole import, so an import of more than five chapters is never cut short and a commit retried after a refusal never duplicates a chapter
 - why: the page creates one chapter per call and each call spends a content-create token, so the sixth create is refused with five committed and a retry creates those five again; one charge per import keeps imports throttled while the import's own limits bound its size (was tracker D16)
