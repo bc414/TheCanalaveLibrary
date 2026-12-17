@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0121
+next id: TA-0122
 
 ## Entries
 
@@ -703,3 +703,9 @@ next id: TA-0121
 - why: the list's ids and count lift the rating filter for the owner, but CustomListPage hydrates the ids with GetListingsByIdsAsync, which applies it again, the re-filtering TA-0101 finds in five own-story lists, and GetListHiddenMatureAsync's gate lets the owner through though comments in it and in the page say it answers the owner []; seen on 2026-12-16 by C1R2-71's correctness reviewer and its finisher, when ReaderGamma's public list showed `3 stories`, two cards and `1 mature story isn't shown` over the circuit, and their private list `2 stories`, one card and the same line on WASM
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
 - added: 2026-12-16
+
+### TA-0121 · bug · A refused stale recommendation submit or unblock leaves the section showing the state it refused
+- do: when a recommendation submit or unblock is refused because another tab or session already acted, the story page's recommendation section reloads its list and keeps the refusal's message, so it shows the recommendation that now exists or the card's current state and stops offering the refused action, on the circuit and on WASM, as `ReloadAfterRefusalAsync` does on the list pages
+- why: HandleSubmitAsync and HandleUnblockAsync set the message and do not reload on a refusal, against error-handling.md's list-page clause; seen on 2026-12-17 by TA-0090's correctness reviewer and its finisher, when a stale tab's Unblock on /story/1 showed `Only a removed recommendation can be unblocked.` beside a card still reading `Removed by the story author` with its Unblock button, and a stale tab's submit on /story/7 kept its composer open beside `You have already submitted a recommendation for this story.`
+- code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+- added: 2026-12-17
