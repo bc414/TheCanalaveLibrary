@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0127
+next id: TA-0130
 
 ## Entries
 
@@ -603,4 +603,22 @@ next id: TA-0127
 - do: a chapter read mark and a whole story's read marks, a recommendation's recorded success, a follow's alerts switch racing an unfollow, an alternate chapter version's add, a credit revoke and a lineage delete each answer as they would alone, or with the refusal they would get after the other, when the same user's concurrent request wins, never a 500, by the conventions skill's rule that a write resolves its race in its statement
 - why: each checks or loads and then inserts, removes or updates, so the loser hits a key or saves zero rows; three concurrent read marks of one chapter answered two 500s on pk_user_chapter_interactions, and the rest were confirmed by reading; seen in TA-0039's reviews and confirmed by its finisher on 2026-12-17
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs
+- added: 2026-12-17
+
+### TA-0127 · bug · A random-sorted paged listing repeats and skips stories across its pages
+- do: a Random sort on an offset-paged story listing (a bookshelf tab, a profile's story tabs) keeps one shuffled order across the pages of one browse, so paging through it shows every story once
+- why: each page is a fresh `ORDER BY random()`, drawn apart from the pages before it, so no tie-break can hold its order; seen in TA-0084's correctness review and by its finisher on 2026-12-17, when four /api/stories/query pages of 3 under the Random sort gave 8 ids with as few as 4 unique while the date-published sort gave all unique
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- added: 2026-12-17
+
+### TA-0128 · bug · A conversation thread shows messages tied on their send time in an arbitrary order
+- do: the conversation thread orders a page's messages oldest first with the message id breaking a tie on the send time, so tied messages show in the order they were stored and keep that order between loads
+- why: GetConversationThreadAsync's display step orders by DateSent alone, so tied messages come back in whatever order Postgres returns; seen in TA-0084's correctness review, where 25 messages inserted with one date_sent rendered as `Tied msg 18`, `Tied msg 17` and on, and confirmed by its finisher's reading on 2026-12-17
+- code: TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs
+- added: 2026-12-17
+
+### TA-0129 · bug · A reader's default page size past the paging ceiling is stored and breaks their pager
+- do: saving reader settings refuses a DefaultPaginationSize below 1 or above the paging ceiling with a 400 naming the range, held by the database too, so the client's pager and the server's page always use one size
+- why: UpdateReaderSettingsAsync stores the value as sent while the form offers only 10, 20 and 50, so a direct API write of 500 makes the search, profile and bookshelf pages ask for and count pages of 500 while Paging serves and skips by 100, leaving every row past the first 100 unreachable; seen in TA-0084's fidelity review and confirmed by its finisher's reading on 2026-12-17
+- code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Data/Paging.cs, TheCanalaveLibrary.SharedUI/Pagination/PaginationControls.razor
 - added: 2026-12-17
