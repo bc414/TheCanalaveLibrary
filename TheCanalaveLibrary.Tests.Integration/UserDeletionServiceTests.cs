@@ -664,25 +664,4 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
         await using NpgsqlCommand command = new(sql, connection, transaction);
         await command.ExecuteNonQueryAsync();
     }
-
-    /// <summary>True while some backend waits on a lock (pg_locks is live, not MVCC).</summary>
-    private async Task<bool> AnyLockWaitAsync()
-    {
-        await using NpgsqlConnection probe = new(ConnectionString);
-        await probe.OpenAsync();
-        await using NpgsqlCommand command = new("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted)", probe);
-        return (bool)(await command.ExecuteScalarAsync())!;
-    }
-
-    /// <summary>Polls <paramref name="condition"/> every 50 ms for up to 10 s; false on timeout.</summary>
-    private static async Task<bool> WaitUntilAsync(Func<Task<bool>> condition)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline)
-        {
-            if (await condition()) return true;
-            await Task.Delay(50);
-        }
-        return false;
-    }
 }

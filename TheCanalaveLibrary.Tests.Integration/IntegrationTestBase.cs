@@ -399,6 +399,27 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         return await db.Database.SqlQuery<int>(sql).SingleAsync();
     }
 
+    /// <summary>True while some backend waits on a lock (pg_locks is live, not MVCC).</summary>
+    protected async Task<bool> AnyLockWaitAsync()
+    {
+        await using NpgsqlConnection probe = new(ConnectionString);
+        await probe.OpenAsync();
+        await using NpgsqlCommand command = new("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted)", probe);
+        return (bool)(await command.ExecuteScalarAsync())!;
+    }
+
+    /// <summary>Polls <paramref name="condition"/> every 50 ms for up to 10 s; false on timeout.</summary>
+    protected static async Task<bool> WaitUntilAsync(Func<Task<bool>> condition)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (await condition()) return true;
+            await Task.Delay(50);
+        }
+        return false;
+    }
+
     /// <summary>
     /// Swaps the <see cref="FakeActiveUserContext"/> singleton that the current factory's
     /// <see cref="IActiveUserContext"/> resolves to. Call before the service call under test.
