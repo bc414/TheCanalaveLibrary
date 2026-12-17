@@ -27,7 +27,7 @@
 
 <PageTitle>@(StoryId.HasValue ? "Edit Story" : "New Story")</PageTitle>
 
-@if (_isLoading)
+@if (_isLoading || _reloading)
 {
     <p class="text-(--color-text-muted)"><em>Loading…</em></p>
 }
@@ -46,14 +46,13 @@ else
             @(StoryId.HasValue ? "Edit Story" : "New Story")
         </h1>
 
-        @if (_takenDown && StoryId.HasValue)
+        @if (_takenDown)
         {
             @* ── A taken-down story (owner ruling; WU-AuthorStoryDelete review fixes, 2026-10-13). The
                author's edit read still returns it, so its Delete story section is reachable; nothing
                else is offered: its status is frozen under the takedown, its export 404s, and no form or
                draft backup renders (a backup left from before the takedown is inert — ids are never
-               reused). StoryId.HasValue too: the router reuses this instance for /story/new, which must
-               never inherit the flag. ─────────────── *@
+               reused). ─────────────── *@
             <div class="mb-6">
                 <InlineAlert Variant="InlineAlertVariant.Warning"
                              Message="A moderator has taken this story down, so it's hidden from readers and can't be edited. You can still delete it." />
@@ -247,8 +246,26 @@ else
     /// </summary>
     [PersistentState] public HashSet<short>? VerifiedPlatformIds { get; set; }
 
+    // The route this instance last saw: null = /story/new, an id = its edit route. The router reuses the
+    // instance for a move to another of these routes without re-running OnInitializedAsync, so such a
+    // move reloads the document, which starts every field of this editor fresh. Until it unloads, the
+    // page shows Loading…: no form is left to save under the new route, and the editor's region goes
+    // whole, never diffed around Quill's DOM.
+    private int? _loadedStoryId;
+    private bool _reloading;
+
+    protected override void OnParametersSet()
+    {
+        if (StoryId == _loadedStoryId) return;
+        _loadedStoryId = StoryId;
+        _reloading = true;
+        NavigationManager.Refresh(forceReload: true);
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        _loadedStoryId = StoryId;
+
         // Seeded platform lookup for the "Also posted on" section (WU38d) — needed in both modes.
         ExternalPlatforms ??= await StoryReadService.GetExternalPlatformsAsync();
 

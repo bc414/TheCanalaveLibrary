@@ -234,13 +234,6 @@ next id: TA-0133
 - code: TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-01
 
-### TA-0045 · ruling · The story, blog-post, announcement and group editors reload when the route changes in place
-- do: any in-place move between the routes of the story, blog-post, site-announcement or group editor (edit to create, create to edit, or one edit route to another) shows the form for the new route, with nothing carried over from the route before, so a save from the create form never makes a copy of the item edited before and a save from an edit form never overwrites that item with another form's fields
-- why: the four editors load only on first render and the router reuses the instance, so `/story/11/edit` then `/story/new` shows story 11 in the New form, and saving it creates a duplicate (was tracker D18)
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.Tests.RazorComponents/StoryEditorPageTests.cs
-- source: .claude/rules/layers/components.md
-- added: 2026-12-01
-
 ### TA-0046 · bug · Chapter, blog-post and account deletes survive a racing insert and a lost commit acknowledgement
 - do: a chapter, blog-post or account delete that races a new comment, poll or wall post on what it deletes never answers a 500, and one whose commit landed but whose acknowledgement was lost answers success and runs its post-commit work, as the story delete already does
 - why: only the story delete locks its children's parents first and checks a replay for success, so the others answer a 500 when a child lands mid-delete, and a replayed delete answers not found and skips its post-commit work (was tracker D19)
@@ -446,12 +439,6 @@ next id: TA-0133
 - do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
 - why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception
 - code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
-- added: 2026-12-06
-
-### TA-0088 · bug · Moving from one tag's adoption page to another keeps the first tag's offer
-- do: navigating in place from one `/tag-adoptions/{TagId}` to another, as `Blazor.navigateTo` or a link between them does, loads and shows the new tag's offer (or its no-offer message) and clears the last result and any error, in both render modes
-- why: TagAdoptionDetailPage loads only in OnInitializedAsync, so a reused instance keeps the first tag's Page and its Adopt buttons then act on the new TagId; found in C1R1-36's correctness review and seen by its finisher on 2026-12-06, when AuthorAlpha's WASM in-place move from /tag-adoptions/47 to /tag-adoptions/99999 kept showing tag 47's offer with no fetch for 99999
-- code: TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor
 - added: 2026-12-06
 
 ### TA-0089 · bug · Give me more on /discover crashes the page when a draw repeats a story already shown

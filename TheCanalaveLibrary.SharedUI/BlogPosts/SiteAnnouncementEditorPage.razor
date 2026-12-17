@@ -20,7 +20,7 @@
 
 <AuthorizeView Roles="Moderator,Admin">
     <Authorized>
-        @if (_isLoading)
+        @if (_isLoading || _reloading)
         {
             <p class="text-(--color-text-muted)"><em>Loading…</em></p>
         }
@@ -72,8 +72,23 @@
     private bool _isLoading = true;
     private bool _notFound;
 
+    // The route this instance last saw: null = /news/new, an id = its edit route. A move to another of
+    // these routes reloads the document, showing Loading… until it unloads, as StoryEditorPage's twin does.
+    private int? _loadedBlogPostId;
+    private bool _reloading;
+
+    protected override void OnParametersSet()
+    {
+        if (BlogPostId == _loadedBlogPostId) return;
+        _loadedBlogPostId = BlogPostId;
+        _reloading = true;
+        NavigationManager.Refresh(forceReload: true);
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        _loadedBlogPostId = BlogPostId;
+
         if (BlogPostId.HasValue)
         {
             // ??= restore-or-fetch: skip the refetch when [PersistentState] restored the

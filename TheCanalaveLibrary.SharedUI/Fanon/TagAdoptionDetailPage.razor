@@ -122,9 +122,25 @@
     private bool _errorIsSessionExpired;
     private AdoptResultDto? _lastResult;
 
-    protected override async Task OnInitializedAsync()
+    // The tag this instance last loaded; null before the first load. The router reuses this instance
+    // for a move from one tag's page to another's without re-running OnInitializedAsync, so every load
+    // runs here, and a move clears what the last tag's page showed.
+    private int? _loadedTagId;
+
+    protected override async Task OnParametersSetAsync()
     {
-        Page ??= await FanonService.GetMyAdoptionPageAsync(TagId);
+        if (TagId == _loadedTagId) return;
+        if (_loadedTagId is not null) Page = null; // the restore-or-fetch below is for the prerender's own tag only
+        _loadedTagId = TagId;
+        _loading = true;
+        _error = null;
+        _errorIsSessionExpired = false;
+        _lastResult = null;
+
+        int tagId = TagId;
+        TagAdoptionPageDto? page = Page ?? await FanonService.GetMyAdoptionPageAsync(tagId);
+        if (_loadedTagId != tagId) return; // a later move's load owns the page now
+        Page = page;
         _loading = false;
     }
 

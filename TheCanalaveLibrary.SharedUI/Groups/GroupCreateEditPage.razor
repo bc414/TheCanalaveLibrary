@@ -124,13 +124,33 @@
     private List<string> _errors = [];
     private bool _errorsIsSessionExpired;
 
-    protected override async Task OnInitializedAsync()
+    // The route this instance last loaded: null = /group/new, an id = its edit route, seeded with a
+    // sentinel no route equals. The router reuses this instance for a move between these routes
+    // without re-running OnInitializedAsync, so every load runs here, starting from a blank form.
+    private int? _loadedGroupId = int.MinValue;
+
+    protected override async Task OnParametersSetAsync()
     {
-        if (GroupId.HasValue)
+        if (GroupId == _loadedGroupId) return;
+        bool firstLoad = _loadedGroupId == int.MinValue;
+        _loadedGroupId = GroupId;
+        _isLoading = true;
+        _forbidden = false;
+        _errors.Clear();
+        _errorsIsSessionExpired = false;
+        _name = string.Empty;
+        _description = null;
+        _audienceType = GroupAudienceType.Standard;
+        if (!firstLoad) EditSource = null; // the restore-or-fetch below is for the prerender's own route only
+
+        if (GroupId is int groupId)
         {
-            // Load existing group for edit — ??= skips the fetch when [PersistentState] has
-            // already restored it from the prerender payload.
-            EditSource ??= await GroupService.GetByIdAsync(GroupId.Value);
+            // Load existing group for edit — the ?? skips the fetch when [PersistentState] has
+            // already restored it from the prerender payload. After each await, a later move's load
+            // owns the page, so this one stops.
+            GroupDetailDto? source = EditSource ?? await GroupService.GetByIdAsync(groupId);
+            if (_loadedGroupId != groupId) return;
+            EditSource = source;
 
             if (EditSource is null)
             {
@@ -140,7 +160,8 @@
 
             // UX-level admin pre-check (real gate is in ServerGroupWriteService). Per-viewer
             // state — always fetched fresh, never persisted.
-            GroupRole? role = await GroupService.GetCurrentUserRoleAsync(GroupId.Value);
+            GroupRole? role = await GroupService.GetCurrentUserRoleAsync(groupId);
+            if (_loadedGroupId != groupId) return;
             if (role != GroupRole.Admin)
             {
                 _forbidden = true;

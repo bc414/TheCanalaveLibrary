@@ -18,7 +18,7 @@
 
 <AuthorizeView>
     <Authorized>
-        @if (_isLoading)
+        @if (_isLoading || _reloading)
         {
             <p class="text-(--color-text-muted)"><em>Loading…</em></p>
         }
@@ -135,8 +135,23 @@
     private bool _pollErrorsIsSessionExpired;
     private int? ResolvedUserId { get; set; }
 
+    // The route this instance last saw: null = /blog/new, an id = its edit route. A move to another of
+    // these routes reloads the document, showing Loading… until it unloads, as StoryEditorPage's twin does.
+    private int? _loadedBlogPostId;
+    private bool _reloading;
+
+    protected override void OnParametersSet()
+    {
+        if (BlogPostId == _loadedBlogPostId) return;
+        _loadedBlogPostId = BlogPostId;
+        _reloading = true;
+        NavigationManager.Refresh(forceReload: true);
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        _loadedBlogPostId = BlogPostId;
+
         // Resolve the current user's numeric id so we can load their stories for the picker.
         int? currentUserId = AuthState is null ? null : (await AuthState).User.GetUserId();
         ResolvedUserId = currentUserId;

@@ -595,18 +595,29 @@ public class StoryEditorPageTests : BunitContext
         nav.History.First().Options.ForceLoad.Should().BeTrue();
     }
 
-    [Fact]
-    public void TheCreateRoute_OnAReusedInstance_NeverShowsTheTakedownState()
+    [Theory]
+    [InlineData(null, "/story/new")]
+    [InlineData(8, "/story/8/edit")]
+    public void AMoveToAnotherOfItsRoutes_ReloadsTheDocument_AndLeavesNoFormToSave(
+        int? newStoryId, string newRoute)
     {
-        // The router reuses this instance between /story/{id}/edit and /story/new without re-running
-        // OnInitializedAsync, so the taken-down flag survives the navigation; the create
-        // route must still show the form, never the takedown notice.
+        // The router reuses this instance for a move between /story/new and /story/{id}/edit without
+        // re-running OnInitializedAsync: the New form showed the story edited before, and its save made a
+        // copy. The move now reloads the document, and until it unloads the page shows Loading…, with
+        // no form, takedown notice or Delete button of the story before.
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress, isTakenDown: true);
+        BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
+        cut.Render(p => p.Add(c => c.StoryId, StoryId));
+        nav.History.Should().BeEmpty("neither the first load nor a parameter set for the same route reloads");
+        cut.Markup.Should().Contain("A moderator has taken this story down");
 
-        cut.Render(p => p.Add(c => c.StoryId, (int?)null));
+        nav.NavigateTo(newRoute);
+        cut.Render(p => p.Add(c => c.StoryId, newStoryId));
 
-        cut.Markup.Should().NotContain("A moderator has taken this story down");
-        cut.FindAll("form").Should().NotBeEmpty();
+        nav.History.First().Options.ForceLoad.Should().BeTrue("the move reloads the document");
+        nav.Uri.Should().EndWith(newRoute);
+        cut.Markup.Should().Contain("Loading…").And.NotContain("A moderator has taken this story down");
+        cut.FindAll("form").Should().BeEmpty();
         cut.FindAll("button[aria-label='Delete this story']").Should().BeEmpty();
     }
 
