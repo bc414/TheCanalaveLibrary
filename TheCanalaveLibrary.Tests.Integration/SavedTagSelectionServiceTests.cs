@@ -112,7 +112,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
-    public async Task UpdateAsync_NonOwner_ThrowsUnauthorizedAccess()
+    public async Task UpdateAsync_NonOwner_AnswersAsMissing()
     {
         int tagId = await SeedTagAsync();
         SetActiveUser(_ownerId);
@@ -120,7 +120,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => UpdateAsync(id, new SavedTagSelectionInput("Hacked", null, false, [tagId], []));
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<KeyNotFoundException>(); // a private selection's existence stays unobservable
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -147,7 +147,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
-    public async Task DeleteAsync_NonOwner_ThrowsUnauthorizedAccess()
+    public async Task DeleteAsync_NonOwner_AnswersAsMissing()
     {
         int tagId = await SeedTagAsync();
         SetActiveUser(_ownerId);
@@ -155,7 +155,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => DeleteAsync(id);
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<KeyNotFoundException>();
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -421,7 +421,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
-    public async Task CopyPublicSelectionAsync_PrivateSourceNotOwned_ThrowsValidationException()
+    public async Task CopyPublicSelectionAsync_PrivateSourceNotOwned_AnswersAsMissing()
     {
         int tagId = await SeedTagAsync();
         SetActiveUser(_ownerId);
@@ -429,7 +429,10 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => CopyAsync(sourceId);
-        await act.Should().ThrowAsync<SavedTagSelectionValidationException>();
+        Func<Task> missing = () => CopyAsync(int.MaxValue);
+        (await act.Should().ThrowAsync<SavedTagSelectionValidationException>()).Which.Message.Should().Be(
+            (await missing.Should().ThrowAsync<SavedTagSelectionValidationException>()).Which.Message,
+            "the copy message no longer tells a private selection from a missing one");
     }
 
     [Fact]

@@ -43,11 +43,10 @@ public class ServerSavedTagSelectionWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        SavedTagSelection? selection = await writeDb.SavedTagSelections
+        SavedTagSelection selection = await writeDb.SavedTagSelections
             .Include(s => s.Entries)
-            .FirstOrDefaultAsync(s => s.SavedTagSelectionId == id);
-        if (selection is null) throw new KeyNotFoundException($"Saved tag selection {id} not found.");
-        RequireOwner(selection, userId);
+            .FirstOrDefaultAsync(s => s.SavedTagSelectionId == id && s.UserId == userId)
+            ?? throw NotFound(id);
 
         bool nicknameExists = await NicknameExistsAsync(userId, input.Nickname, excludeId: id);
         List<string> errors = input.CanSave(nicknameExists);
@@ -68,10 +67,9 @@ public class ServerSavedTagSelectionWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        SavedTagSelection? selection = await writeDb.SavedTagSelections
-            .FirstOrDefaultAsync(s => s.SavedTagSelectionId == id);
-        if (selection is null) throw new KeyNotFoundException($"Saved tag selection {id} not found.");
-        RequireOwner(selection, userId);
+        SavedTagSelection selection = await writeDb.SavedTagSelections
+            .FirstOrDefaultAsync(s => s.SavedTagSelectionId == id && s.UserId == userId)
+            ?? throw NotFound(id);
 
         // Entries cascade (SavedTagSelectionConfiguration).
         writeDb.SavedTagSelections.Remove(selection);
@@ -82,14 +80,11 @@ public class ServerSavedTagSelectionWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        SavedTagSelection? source = await writeDb.SavedTagSelections
-            .Include(s => s.Entries)
-            .FirstOrDefaultAsync(s => s.SavedTagSelectionId == sourceId);
+        // The by-id detail read's gate, so a missing, private or hidden-profile source refuses alike.
+        SavedTagSelectionDetailDto? source = await GetSelectionDetailAsync(sourceId);
         if (source is null)
             throw new SavedTagSelectionValidationException(
                 ["The saved selection you're copying no longer exists."]);
-        if (!source.IsPublic && source.UserId != userId)
-            throw new SavedTagSelectionValidationException(["That saved selection is not public."]);
 
         HashSet<string> existingNicknames = (await writeDb.SavedTagSelections
                 .Where(s => s.UserId == userId)
@@ -108,11 +103,11 @@ public class ServerSavedTagSelectionWriteService(
             Description = source.Description,
             IsPublic = false, // sharing is not transitive — see ISavedTagSelectionWriteService docs.
             DateCreated = DateTime.UtcNow,
-            Entries = [.. source.Entries.Select(e => new SavedTagSelectionEntry
-            {
-                TagId = e.TagId,
-                IsExcluded = e.IsExcluded
-            })]
+            Entries =
+            [
+                .. source.IncludedTags.Select(t => new SavedTagSelectionEntry { TagId = t.TagId, IsExcluded = false }),
+                .. source.ExcludedTags.Select(t => new SavedTagSelectionEntry { TagId = t.TagId, IsExcluded = true })
+            ]
         };
 
         writeDb.SavedTagSelections.Add(copy);
@@ -124,11 +119,8 @@ public class ServerSavedTagSelectionWriteService(
     // ── Private helpers ───────────────────────────────────────────────────────────
 
 
-    private static void RequireOwner(SavedTagSelection selection, int userId)
-    {
-        if (selection.UserId != userId)
-            throw new UnauthorizedAccessException("You must be the owner of this saved tag selection.");
-    }
+    // Another user's selection answers as a missing one, so a private one's existence is unobservable.
+    private static KeyNotFoundException NotFound(int id) => new($"Saved tag selection {id} not found.");
 
     private async Task<bool> NicknameExistsAsync(int userId, string nickname, int? excludeId)
     {

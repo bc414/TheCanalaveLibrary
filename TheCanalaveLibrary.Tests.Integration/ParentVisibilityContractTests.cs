@@ -1978,4 +1978,128 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         SetActiveUser(_authorId);
         (await ReadStoryChildrenAsync(storyId)).Should().Be((0, 0), "takedown outranks authorship");
     }
+
+    // ══ Profile-tab collections by id: custom lists and saved tag selections ═════════
+    // A list or a selection reached by id shows only what its owner's profile tab would: every
+    // by-id path refuses a public one on a hidden profile exactly as a missing one, the clone and
+    // copy messages included, and the owner keeps their own.
+
+    private async Task<int> SeedListAsync(bool isPublic, params int[] storyIds)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
+        CustomList list = new() { UserId = _authorId, ListName = "PV list", IsPublic = isPublic, DateCreated = DateTime.UtcNow };
+        db.CustomLists.Add(list);
+        await db.SaveChangesAsync();
+        db.CustomListEntries.AddRange(storyIds.Select(id =>
+            new CustomListEntry { ListId = list.CustomListId, StoryId = id, DateAdded = DateTime.UtcNow }));
+        await db.SaveChangesAsync();
+        return list.CustomListId;
+    }
+
+    private async Task<int> SeedSelectionAsync(bool isPublic)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
+        Tag tag = new() { TagName = $"PV-Tag-{Guid.NewGuid():N}"[..20], TagTypeId = TagTypeEnum.Genre };
+        SavedTagSelection selection = new()
+        {
+            UserId = _authorId,
+            Nickname = "PV selection",
+            IsPublic = isPublic,
+            DateCreated = DateTime.UtcNow,
+            Entries = [new SavedTagSelectionEntry { Tag = tag, IsExcluded = false }],
+        };
+        db.SavedTagSelections.Add(selection);
+        await db.SaveChangesAsync();
+        return selection.SavedTagSelectionId;
+    }
+
+    private async Task<string> CloneRefusalAsync(int listId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return (await Resolve<ICustomListWriteService>(scope).Invoking(s => s.CloneListAsync(listId))
+            .Should().ThrowAsync<CustomListValidationException>()).Which.Message;
+    }
+
+    private async Task<string> CopyRefusalAsync(int selectionId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return (await Resolve<ISavedTagSelectionWriteService>(scope).Invoking(s => s.CopyPublicSelectionAsync(selectionId))
+            .Should().ThrowAsync<SavedTagSelectionValidationException>()).Which.Message;
+    }
+
+    [Fact]
+    public async Task CustomList_PrivateOwnerProfile_EveryByIdPathAnswersAsMissing()
+    {
+        int listId = await SeedListAsync(isPublic: true, await SeedStoryAsync(_authorId), await SeedStoryAsync(_authorId, rating: Rating.M));
+        await SetProfileVisibilityAsync(_authorId, ProfileVisibility.Private);
+
+        foreach (FakeActiveUserContext viewer in new[]
+                 {
+                     FakeActiveUserContext.AuthenticatedUser(_strangerId, showMatureContent: false),
+                     FakeActiveUserContext.Anonymous(),
+                 })
+        {
+            SetActiveUser(viewer);
+            using IServiceScope scope = Factory.Services.CreateScope();
+            ICustomListReadService lists = Resolve<ICustomListReadService>(scope);
+            (await lists.GetListDetailAsync(listId)).Should().BeNull("by-id is just another path to a Private profile's tab");
+            (await lists.GetListStoryIdsAsync(listId, CustomListSortEnum.DateAddedDesc)).Should().BeEmpty();
+            (await lists.GetListHiddenMatureAsync(listId)).Should().BeEmpty(
+                "the M entry's disclosure line would otherwise name a Private profile's list contents");
+        }
+
+        SetActiveUser(_strangerId);
+        (await CloneRefusalAsync(listId)).Should().Be(await CloneRefusalAsync(int.MaxValue),
+            "a hidden profile's list is refused exactly as a missing one");
+
+        SetActiveUser(_authorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            (await Resolve<ICustomListReadService>(scope).GetListDetailAsync(listId)).Should().NotBeNull("the owner keeps their own");
+    }
+
+    [Fact]
+    public async Task SavedTagSelection_PrivateOwnerProfile_EveryByIdPathAnswersAsMissing()
+    {
+        int selectionId = await SeedSelectionAsync(isPublic: true);
+        await SetProfileVisibilityAsync(_authorId, ProfileVisibility.Private);
+
+        foreach (FakeActiveUserContext viewer in new[]
+                 {
+                     FakeActiveUserContext.AuthenticatedUser(_strangerId, showMatureContent: false),
+                     FakeActiveUserContext.Anonymous(),
+                 })
+        {
+            SetActiveUser(viewer);
+            using IServiceScope scope = Factory.Services.CreateScope();
+            ISavedTagSelectionReadService selections = Resolve<ISavedTagSelectionReadService>(scope);
+            (await selections.GetSelectionDetailAsync(selectionId)).Should().BeNull(
+                "the by-id detail is another path to a Private profile's tab, as the permalink already was");
+        }
+
+        SetActiveUser(_strangerId);
+        (await CopyRefusalAsync(selectionId)).Should().Be(await CopyRefusalAsync(int.MaxValue),
+            "a hidden profile's selection is refused exactly as a missing one");
+
+        SetActiveUser(_authorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            (await Resolve<ISavedTagSelectionReadService>(scope).GetSelectionDetailAsync(selectionId))
+                .Should().NotBeNull("the owner keeps their own");
+    }
+
+    [Fact]
+    public async Task CustomList_UsersOnlyOwner_VisibleToSignedInStranger_HiddenFromAnonymous()
+    {
+        int listId = await SeedListAsync(isPublic: true);
+        await SetProfileVisibilityAsync(_authorId, ProfileVisibility.UsersOnly);
+
+        SetActiveUser(_strangerId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            (await Resolve<ICustomListReadService>(scope).GetListDetailAsync(listId)).Should().NotBeNull();
+
+        SetActiveUser(FakeActiveUserContext.Anonymous());
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            (await Resolve<ICustomListReadService>(scope).GetListDetailAsync(listId)).Should().BeNull();
+    }
 }

@@ -17,8 +17,10 @@ public interface ISavedTagSelectionReadService
 
     /// <summary>
     /// Returns the full hydrated detail for one selection, or <c>null</c> when it doesn't exist, or
-    /// exists but is neither owned by the active user nor public. Used by both "Apply" (Load flyout)
-    /// and "Add to my filters" (profile tab copy-on-write).
+    /// exists but is another user's private selection or a public one on a profile whose
+    /// <c>ProfileVisibility</c> hides it from the active user (the by-id path shows only what the
+    /// owner's profile tab would; every refusal is the same <c>null</c>). Used by both "Apply"
+    /// (Load flyout) and "Add to my filters" (copy-on-write).
     /// </summary>
     Task<SavedTagSelectionDetailDto?> GetSelectionDetailAsync(int id);
 
@@ -33,7 +35,7 @@ public interface ISavedTagSelectionReadService
     /// <summary>
     /// Returns one selection for its <b>permalink</b> (<c>/discover/selection/{id}/{*slug}</c>,
     /// owner ruling), or <c>null</c>. Unlike <see cref="GetSelectionDetailAsync"/> this read is
-    /// anonymous-callable, so it enforces both gates itself and is deliberately stricter:
+    /// anonymous-callable, and it is deliberately stricter, enforcing both gates in the service:
     /// <list type="bullet">
     ///   <item>the selection must be <c>IsPublic</c> — a private one is never permalinked, not even
     ///         for its owner (same rule as <see cref="GetPublicSelectionsByUserAsync"/>: a link

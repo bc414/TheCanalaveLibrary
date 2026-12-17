@@ -15,8 +15,9 @@ namespace TheCanalaveLibrary.Server;
 /// <c>RequireAuthorization()</c>; the detail/story-ids/public-by-user reads back the public
 /// <c>/lists/{id}</c> page and profile Lists tab (anonymous viewers can open public lists — same
 /// posture as public profile tabs), with the service's own visibility gate returning null/empty
-/// for private lists. All writes require auth. Create/rename carry the name as a query parameter
-/// (scalar — the interface takes primitives per the DTO-strategy table; no transport DTO minted).
+/// for private lists and for lists on a profile hidden from the viewer. All writes require auth.
+/// Create/rename carry the name as a query parameter (scalar — the interface takes primitives per
+/// the DTO-strategy table; no transport DTO minted).
 /// </para>
 /// </summary>
 public static class CustomListEndpoints

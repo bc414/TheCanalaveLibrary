@@ -3,8 +3,9 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// Read side of the Custom Lists service contract (WU-CustomLists — settled design,
 /// owner ruling). Custom lists are named, shareable story
-/// collections: private lists are owner-only; public lists are viewable by anyone (including
-/// anonymous viewers — same posture as public profile tabs) and cloneable by authenticated users.
+/// collections: private lists are owner-only; public lists are viewable by anyone the owner's
+/// <c>ProfileVisibility</c> admits (including anonymous viewers of a Public profile — same posture
+/// as the profile tab) and cloneable by those of them who are signed in.
 /// Story visibility inside a list always rides the read context's content-rating/takedown filters —
 /// a viewer never sees (or counts) entries they couldn't open.
 /// </summary>
@@ -18,8 +19,9 @@ public interface ICustomListReadService
 
     /// <summary>
     /// One list's header for its page (<c>/lists/{id}</c>), or <c>null</c> when it doesn't exist,
-    /// or exists but is private and not owned by the active user (missing and not-visible are
-    /// deliberately indistinguishable).
+    /// or exists but is another user's private list or a public one on a profile whose
+    /// <c>ProfileVisibility</c> hides it from the active user (the by-id path shows only what the
+    /// owner's profile tab would; missing and not-visible are deliberately indistinguishable).
     /// </summary>
     Task<CustomListDetailDto?> GetListDetailAsync(int listId);
 

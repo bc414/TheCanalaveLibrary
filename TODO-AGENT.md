@@ -152,12 +152,6 @@ next id: TA-0126
 - code: TheCanalaveLibrary.Server/Chapters/ServerReadingProgressWriteService.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressBuffer.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressFlusher.cs, TheCanalaveLibrary.Server/Data/Configurations/ChapterConfigurations.cs, .claude/skills/canalave-conventions/layer1-data-model.md
 - added: 2026-12-01
 
-### TA-0024 · feature · A saved tag selection or custom list reached by id shows only what its owner's profile tab would
-- do: every path to a saved tag selection or a custom list by id (its page, its permalink, its stories, its copy or clone) gives the owner their own, and anyone else only a public one whose owner's profile that viewer may see; every refusal of a selection, of a missing one, a private one or a hidden profile's, reads the same, the copy message included, and a hidden profile's list is refused exactly as a missing one is (a private list's refusal is TA-0030)
-- why: the selection permalink checks the owner's profile visibility while the by-id detail, the list reads and copy or clone do not, and the selection copy answers `no longer exists` and `not public` apart, so a hidden profile's collections and a private selection's existence leak; following the profile tab and the permalink keeps one rule (was worksheet D25, worksheet D26, tracker F11 item 1, tracker F11 item 4)
-- code: TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionReadService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs
-- added: 2026-12-01
-
 ### TA-0025 · feature · A read of the viewer's own data answers an anonymous caller with its empty state
 - do: every read of the signed-in viewer's own data answers a caller with no signed-in viewer with its empty state (an empty list, nothing, or the defaults), never an exception; the settings, the new-message email preference, the discovery filter matrix and the two fanon adoption reads answer like the custom-list, saved-selection, spotlight and reveal reads already do
 - why: the same anonymous call answers three ways today, an empty state, the 401 type, or for the fanon reads the signed-in-but-forbidden 403 type; the empty state is what most of them and their callers already use, and it never takes down an anonymous render (was worksheet D27, tracker H41 item 3)
@@ -181,13 +175,6 @@ next id: TA-0126
 - do: every comment that justifies disabling antiforgery on a cookie-authenticated endpoint as `a stateless API call` names the auth cookie's `SameSite=Lax` as what stands in for the token
 - why: these calls ride the auth cookie and are not stateless, and a reader taking that reason at face value could disable antiforgery where the cookie would not protect (was worksheet D38)
 - code: TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Server/Profiles/UserSettingsEndpoints.cs
-- added: 2026-12-01
-
-### TA-0030 · ruling · A private custom list answers anyone but its owner as a missing one, its clone included
-- do: every by-id path to a custom list, its clone included, answers anyone but its owner for a private list exactly as for a list that does not exist, so a clone refusal no longer tells `not public` apart from `no longer exists`
-- why: the rule keeps a private list's existence unobservable, and the list reads already answer a private list as a missing one, but cloning answers a private list `That list is not public.` and a missing one `The list you're cloning no longer exists.` (was worksheet D26, tracker F11 item 2)
-- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs
-- source: .claude/rules/features/content-gate.md
 - added: 2026-12-01
 
 ### TA-0031 · polish · Animated sprites hold still for a visitor whose system asks for reduced motion

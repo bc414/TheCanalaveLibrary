@@ -106,14 +106,14 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
-    public async Task RenameListAsync_NonOwner_ThrowsUnauthorized()
+    public async Task RenameListAsync_NonOwner_AnswersAsMissing()
     {
         SetActiveUser(_ownerId);
         int id = await CreateAsync("Owned", false);
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => RenameAsync(id, "Stolen");
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<KeyNotFoundException>(); // a private list's existence stays unobservable
     }
 
     [Fact]
@@ -165,14 +165,14 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
-    public async Task DeleteListAsync_NonOwner_ThrowsUnauthorized()
+    public async Task DeleteListAsync_NonOwner_AnswersAsMissing()
     {
         SetActiveUser(_ownerId);
         int id = await CreateAsync("Protected", false);
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => DeleteAsync(id);
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<KeyNotFoundException>();
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -204,7 +204,7 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
-    public async Task AddStoryAsync_NonOwnersList_ThrowsUnauthorized()
+    public async Task AddStoryAsync_NonOwnersList_AnswersAsMissing()
     {
         SetActiveUser(_ownerId);
         int id = await CreateAsync("Owned", false);
@@ -212,7 +212,7 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => AddStoryAsync(id, storyId);
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<KeyNotFoundException>();
     }
 
     [Fact]
@@ -472,14 +472,17 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
-    public async Task CloneListAsync_PrivateSource_NonOwner_ThrowsValidation()
+    public async Task CloneListAsync_PrivateSource_NonOwner_AnswersAsMissing()
     {
         SetActiveUser(_ownerId);
         int sourceId = await CreateAsync("Secret", isPublic: false);
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => CloneAsync(sourceId);
-        await act.Should().ThrowAsync<CustomListValidationException>();
+        Func<Task> missing = () => CloneAsync(int.MaxValue);
+        (await act.Should().ThrowAsync<CustomListValidationException>()).Which.Message.Should().Be(
+            (await missing.Should().ThrowAsync<CustomListValidationException>()).Which.Message,
+            "a private list's existence is unobservable to anyone but its owner");
     }
 
     [Fact]

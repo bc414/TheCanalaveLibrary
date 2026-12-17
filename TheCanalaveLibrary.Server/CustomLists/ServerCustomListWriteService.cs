@@ -10,8 +10,8 @@ namespace TheCanalaveLibrary.Server;
 /// user; mutations of an existing list additionally require ownership. Adds are silent by design —
 /// no author notification (see <see cref="ICustomListWriteService"/>). The write context is
 /// unfiltered (sees ground truth), so story lookups here load regardless of the caller's rating
-/// settings; the one place viewer-visibility matters — clone entry copying — deliberately goes
-/// through the filtered READ context instead.
+/// settings; where viewer-visibility matters — a story's add, clone's source gate and entry copying —
+/// the check deliberately goes through the filtered READ context instead.
 /// </summary>
 public class ServerCustomListWriteService(
     ApplicationDbContext writeDb,
@@ -132,14 +132,10 @@ public class ServerCustomListWriteService(
         int userId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId); // a clone is a list create (owner ruling)
 
-        var source = await writeDb.CustomLists
-            .Where(l => l.CustomListId == sourceListId)
-            .Select(l => new { l.ListName, l.IsPublic, l.UserId })
-            .FirstOrDefaultAsync();
+        // The by-id detail read's gate, so a missing, private or hidden-profile source refuses alike.
+        CustomListDetailDto? source = await GetListDetailAsync(sourceListId);
         if (source is null)
             throw new CustomListValidationException(["The list you're cloning no longer exists."]);
-        if (!source.IsPublic && source.UserId != userId)
-            throw new CustomListValidationException(["That list is not public."]);
 
         int listCount = await writeDb.CustomLists.CountAsync(l => l.UserId == userId);
         if (listCount >= CustomListValidations.MaxListsPerUser)
@@ -192,17 +188,12 @@ public class ServerCustomListWriteService(
     // ── Private helpers ───────────────────────────────────────────────────────────
 
 
-    /// <summary>Loads a list by id or throws: <see cref="KeyNotFoundException"/> when it doesn't
-    /// exist, <see cref="UnauthorizedAccessException"/> when it isn't the caller's.</summary>
-    private async Task<CustomList> RequireOwnedListAsync(int listId, int userId)
-    {
-        CustomList? list = await writeDb.CustomLists
-            .FirstOrDefaultAsync(l => l.CustomListId == listId);
-        if (list is null) throw new KeyNotFoundException($"Custom list {listId} not found.");
-        if (list.UserId != userId)
-            throw new UnauthorizedAccessException("You must be the owner of this list.");
-        return list;
-    }
+    /// <summary>Loads the caller's list by id, or throws <see cref="KeyNotFoundException"/> when it
+    /// doesn't exist or isn't the caller's: another user's list answers as a missing one, so a
+    /// private list's existence is unobservable.</summary>
+    private async Task<CustomList> RequireOwnedListAsync(int listId, int userId) =>
+        await writeDb.CustomLists.FirstOrDefaultAsync(l => l.CustomListId == listId && l.UserId == userId)
+        ?? throw new KeyNotFoundException($"Custom list {listId} not found.");
 
     private async Task<bool> ListNameExistsAsync(int userId, string listName, int? excludeListId)
     {

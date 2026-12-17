@@ -42,6 +42,18 @@ public static class ProfileVisibilityGuard
     }
 
     /// <summary>
+    /// The rule for reading a profile-tab collection by id (a custom list, a saved tag selection):
+    /// its detail, permalink, stories, clone or copy. The owner always sees their own; anyone else
+    /// only a public one whose owner's profile admits them, so it never shows more than the tab
+    /// would. Callers answer a refusal exactly as a missing collection, as the owner-only writes
+    /// answer a non-owner, so neither privacy is observable.
+    /// </summary>
+    public static async Task<bool> IsProfileCollectionVisibleAsync(
+        ReadOnlyApplicationDbContext readDb, IActiveUserContext viewer, int ownerUserId, bool isPublic) =>
+        viewer.UserId == ownerUserId
+        || (isPublic && await IsProfileVisibleAsync(readDb, viewer, ownerUserId));
+
+    /// <summary>
     /// The rule, pure over an already-resolved setting. <paramref name="visibility"/> is null when
     /// the user does not exist (passes — nothing to protect).
     /// </summary>

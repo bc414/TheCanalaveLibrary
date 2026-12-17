@@ -2,8 +2,9 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Write side of the Custom Lists service contract (WU-CustomLists). Every method
-/// requires an authenticated user; mutations of an existing list additionally require ownership
-/// (<see cref="UnauthorizedAccessException"/> otherwise). Domain failures throw
+/// requires an authenticated user; mutations of an existing list additionally require ownership,
+/// another user's list throwing the same <see cref="KeyNotFoundException"/> as a missing one so a
+/// private list's existence is unobservable. Domain failures throw
 /// <see cref="CustomListValidationException"/>. Adds are silent by design — no notification is sent
 /// to a story's author when their story is filed into a personal list (deliberately unlike
 /// <c>GroupStory</c> adds; part of the feature's private-shelf appeal). Creates — a new list and a
@@ -48,8 +49,10 @@ public interface ICustomListWriteService : ICustomListReadService
     /// transitive — same rule as <c>CopyPublicSelectionAsync</c>); name disambiguated via
     /// <see cref="CopyNames.Disambiguate"/> on collision; entry
     /// <c>DateAdded</c> stamps are the clone time, not the source's. Self-cloning is allowed.
-    /// Throws <see cref="CustomListValidationException"/> when the source doesn't exist or is
-    /// neither public nor owned by the caller, or when the cloner is at the list cap. A clone is a
+    /// Throws <see cref="CustomListValidationException"/> when the source is not one
+    /// <see cref="ICustomListReadService.GetListDetailAsync"/> returns the caller (missing, another
+    /// user's private list or on a profile hidden from them, all with one message), or when the
+    /// cloner is at the list cap. A clone is a
     /// list create: it throws <see cref="WriteRateLimitExceededException"/>
     /// (<see cref="WriteActionKind.ContentCreate"/>) when the caller's bucket is empty — checked first.
     /// </summary>

@@ -481,10 +481,15 @@ bare `/discover` visit — so two people opening the same permalink can legitima
 orderings and exclusions. That is the point: the shared object is the tag combination, not the
 viewer's session. Nothing about the permalink widens what the entity persists.
 
-`GetSelectionDetailAsync` stays authenticated (owner-or-public, for Load/copy). The permalink is fed
-by a **separate anonymous-callable read** that enforces both `IsPublic` **and** the owner's
-`ProfileVisibility` server-side — Class A access control, not a UX nicety.
-Gate failure and "no such selection" are the same contractual `null`: never distinguish them in the response.
+`GetSelectionDetailAsync` stays authenticated (for Load/copy). Every by-id read of a selection or a
+custom list (its detail, its permalink, its stories, its copy or clone) goes through
+`ProfileVisibilityGuard.IsProfileCollectionVisibleAsync`: the owner's own, or a public one whose
+owner's `ProfileVisibility` admits the viewer — Class A access control, not a UX nicety. The
+permalink is a **separate anonymous-callable read** that is public-only even for the owner.
+Gate failure and "no such selection" are the same contractual `null`, and the same copy or clone
+message: never distinguish them in the response. The owner-only writes of both (rename, visibility,
+update, delete, a list's story add or remove) answer anyone but the owner with the same
+`KeyNotFoundException` (404) as a missing id, never a 403.
 
 **Device-local filter restore is not a competing persistence mechanism.** The "transient viewer
 intent" ruling above is about what a *named, server-side, shareable artifact* carries. `/discover`

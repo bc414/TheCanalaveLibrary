@@ -144,8 +144,9 @@ public class ServerCustomListReadService(
     // ── Shared gate and projection ───────────────────────────────────────────────
 
     /// <summary>
-    /// The by-id visibility gate: null when the list is missing or is another user's private list
-    /// (the two answer alike), otherwise whether the viewer owns it.
+    /// The by-id visibility gate: null when the list is missing, or is another user's private list
+    /// or a list on a profile hidden from the viewer (all answer alike), otherwise whether the
+    /// viewer owns it.
     /// </summary>
     private async Task<bool?> VisibleListIsOwnerAsync(ReadOnlyApplicationDbContext readDb, int listId)
     {
@@ -153,9 +154,10 @@ public class ServerCustomListReadService(
             .Where(l => l.CustomListId == listId)
             .Select(l => new { l.IsPublic, l.UserId })
             .FirstOrDefaultAsync();
-        if (gate is null) return null;
-        bool isOwner = gate.UserId == ActiveUser.UserId;
-        return gate.IsPublic || isOwner ? isOwner : null;
+        if (gate is null
+            || !await ProfileVisibilityGuard.IsProfileCollectionVisibleAsync(readDb, ActiveUser, gate.UserId, gate.IsPublic))
+            return null;
+        return gate.UserId == ActiveUser.UserId;
     }
 
     /// <summary>

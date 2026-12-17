@@ -62,8 +62,8 @@ public class ServerSavedTagSelectionReadService(
 
         // Two queries for the whole tab, never one pair per selection: headers in date
         // order, then every selection's entries joined to Tag in a single pass, grouped in memory.
-        // HydrateDetailAsync stays the single-selection path; its owner-or-public gate is subsumed
-        // here by the IsPublic filter below.
+        // HydrateDetailAsync stays the single-selection path; its by-id gate is subsumed here by the
+        // profile check above and the IsPublic filter below.
         var headers = await readDb.SavedTagSelections
             .Where(s => s.UserId == userId && s.IsPublic)
             .OrderByDescending(s => s.DateCreated)
@@ -106,18 +106,12 @@ public class ServerSavedTagSelectionReadService(
         SavedTagSelectionDetailDto? detail = await HydrateDetailAsync(readDb, id);
         if (detail is null) return null;
 
-        // Both permalink gates live here, not at the endpoint — the endpoint is anonymous-callable
-        // and services are the single enforcement point (layer2-services.md). HydrateDetailAsync
-        // allows owner-or-public; the permalink is public-only, so an owner's unpublished selection
-        // is not reachable by link either.
-        if (!detail.IsPublic) return null;
-
-        // Class A: the owner's ProfileVisibility governs their profile-tab data, and a permalink is
-        // just another path to it (WU-AccessGate Phase 1).
-        if (!await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, detail.OwnerUserId))
-            return null;
-
-        return detail;
+        // Both permalink gates live in the service, not at the endpoint — the endpoint is
+        // anonymous-callable and services are the single enforcement point (layer2-services.md).
+        // HydrateDetailAsync applies the by-id gate (the owner's own, or public on a profile the
+        // viewer may see); the permalink is public-only, so an owner's unpublished selection is not
+        // reachable by link either.
+        return detail.IsPublic ? detail : null;
     }
 
     // ── Shared hydration ─────────────────────────────────────────────────────────
@@ -125,8 +119,8 @@ public class ServerSavedTagSelectionReadService(
     /// <summary>
     /// Loads one selection's header + its entries joined to <c>Tag</c> for chip data, then splits into
     /// included/excluded lists. Returns <c>null</c> when the selection doesn't exist, or exists but is
-    /// neither owned by the active user nor public (visibility gate lives here so both
-    /// <see cref="GetSelectionDetailAsync"/> and the profile tab share one rule).
+    /// another user's private selection or on a profile hidden from the viewer (the by-id gate lives
+    /// here, so the detail, the permalink and the copy share one rule).
     /// </summary>
     private async Task<SavedTagSelectionDetailDto?> HydrateDetailAsync(ReadOnlyApplicationDbContext readDb, int id)
     {
@@ -135,8 +129,9 @@ public class ServerSavedTagSelectionReadService(
             .Select(s => new { s.SavedTagSelectionId, s.Nickname, s.Description, s.IsPublic, s.UserId })
             .FirstOrDefaultAsync();
 
-        if (header is null) return null;
-        if (!header.IsPublic && header.UserId != ActiveUser.UserId) return null;
+        if (header is null
+            || !await ProfileVisibilityGuard.IsProfileCollectionVisibleAsync(readDb, ActiveUser, header.UserId, header.IsPublic))
+            return null;
 
         var rows = await (
             from e in readDb.SavedTagSelectionEntries
