@@ -284,7 +284,9 @@ async function expand() {
   for (;;) {
     if (!next.priority) {
       phase('Queue')
-      const t = await call('triage', TRIAGE_PROMPT, { phase: 'Queue', schema: TRIAGE, effort: 'xhigh' })
+      // Fable at high effort (owner ruling): the triage's order steers the whole phase, and its cross-entry reasoning
+      // is the run's hardest.
+      const t = await call('triage', TRIAGE_PROMPT, { phase: 'Queue', schema: TRIAGE, model: 'fable', effort: 'high' })
       steps.push(`triage: ${t ? `${t.groups.length} root-cause groups` : 'no result'}`)
       if (!t) return end('halted', 'dead agent: the triage')
       next.priority = t.groups
