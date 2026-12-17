@@ -286,7 +286,7 @@ else
     private async Task LoadStatesAsync()
     {
         _states = Items is { Length: > 0 }
-            ? await InteractionReadService.GetStatesByStoryIdsAsync([.. Items.Select(i => i.StoryId)])
+            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. Items.Select(i => i.StoryId)], Logger)
             : new Dictionary<int, UserStoryInteractionStateDto>();
     }
 

@@ -649,20 +649,8 @@ else
         _interactionStates = new Dictionary<int, UserStoryInteractionStateDto>();
         if (StoryItems is not { Length: > 0 } || !_currentUserId.HasValue) return;
 
-        // Best-effort, like the page-size read (layer3.5-structure.md, the page-size seed): the cards'
-        // interaction marks are decoration on a public page. A WASM tab whose cookie expired after
-        // prerender still reads as signed in, and this read's 401 took the story tabs down
-        // (WU-TrackerFixes browser pass, 2026-10-13). The cards render unmarked instead.
-        try
-        {
-            _interactionStates = await InteractionReadService.GetStatesByStoryIdsAsync(
-                [.. StoryItems.Select(i => i.StoryId)]);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Interaction-state read failed for viewer {UserId} — cards render unmarked",
-                _currentUserId);
-        }
+        _interactionStates = await InteractionReadService.GetStatesOrUnmarkedAsync(
+            [.. StoryItems.Select(i => i.StoryId)], Logger);
     }
 
     private async Task LoadBlogAsync()

@@ -3,6 +3,8 @@
 @inject IStoryReadService StoryReadService
 @inject IUserStoryInteractionReadService UsiReadService
 @inject IDiscoveryDefaultsReadService DiscoveryDefaults
+@inject ILogger<RelatedStoriesSection> Logger
+@using Microsoft.Extensions.Logging
 
 @* Coordination composite — embedded "keep discovering" tail on the story detail page
    (spec §5.28/§5.30, WU-RelatedStories). Self-loading, modeled on RecommendationSection: injects
@@ -122,10 +124,10 @@ else
             return;
         }
 
-        _favoritedStates = await UsiReadService.GetStatesByStoryIdsAsync(
-            [.. (FavoritedStories ?? []).Select(s => s.StoryId)]);
-        _recommendedStates = await UsiReadService.GetStatesByStoryIdsAsync(
-            [.. (RecommendedStories ?? []).Select(s => s.StoryId)]);
+        _favoritedStates = await UsiReadService.GetStatesOrUnmarkedAsync(
+            [.. (FavoritedStories ?? []).Select(s => s.StoryId)], Logger);
+        _recommendedStates = await UsiReadService.GetStatesOrUnmarkedAsync(
+            [.. (RecommendedStories ?? []).Select(s => s.StoryId)], Logger);
     }
 
     private async Task HandleFilterChangedAsync(IReadOnlyList<UserStoryInteractionTypeEnum> excluded)

@@ -12,6 +12,8 @@
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JS
 @inject IPublicUrlProvider PublicUrlProvider
+@inject ILogger<StoryPage> Logger
+@using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 
 @* Read-only story landing page (spec §5.28, content-editing Pattern 1 — view side).
@@ -350,7 +352,8 @@ else
     private async Task ReloadInteractionStateAsync()
     {
         if (_currentUserId is null) return;
-        _usiState = await UsiReadService.GetStateAsync(StoryId);
+        // A refused re-read keeps the page's copy rather than handing the panel all-false.
+        _usiState = await UsiReadService.GetStateOrUnmarkedAsync(StoryId, Logger) ?? _usiState;
     }
 
     // The panel reports each flush the server accepted; the page's copy feeds the recommendation
@@ -368,8 +371,8 @@ else
     {
         Task<IReadOnlyList<ChapterListEntryDto>>? chaptersTask =
             Chapters is null ? ChapterReadService.GetChapterListAsync(StoryId) : null;
-        Task<UserStoryInteractionStateDto>? usiTask =
-            _currentUserId is not null ? UsiReadService.GetStateAsync(StoryId) : null;
+        Task<UserStoryInteractionStateDto?>? usiTask =
+            _currentUserId is not null ? UsiReadService.GetStateOrUnmarkedAsync(StoryId, Logger) : null;
         Task<IReadOnlyList<StorySeriesMembershipDto>> membershipsTask =
             SeriesReadService.GetMembershipsForStoryAsync(StoryId);
         Task<IReadOnlyList<StoryLineageDto>> lineageTask =

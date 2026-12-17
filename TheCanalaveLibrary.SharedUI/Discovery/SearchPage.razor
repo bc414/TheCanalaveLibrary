@@ -436,21 +436,8 @@ else if (_selectionUnavailable)
     {
         if (_currentUserId.HasValue && Items is { Length: > 0 })
         {
-            // Best-effort, like the page-size read above (layer3.5-structure.md, the page-size seed):
-            // the cards' interaction marks are decoration. A WASM tab whose cookie expired after
-            // prerender still reads as signed in, and this read's 401 took the whole page down
-            // (WU-TrackerFixes browser pass, 2026-10-13). The cards render unmarked instead.
-            try
-            {
-                _states = await InteractionReadService.GetStatesByStoryIdsAsync(
-                    [.. Items.Select(i => i.StoryId)]);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning(ex, "Interaction-state read failed for viewer {UserId} — cards render unmarked",
-                    _currentUserId);
-                _states = new Dictionary<int, UserStoryInteractionStateDto>();
-            }
+            _states = await InteractionReadService.GetStatesOrUnmarkedAsync(
+                [.. Items.Select(i => i.StoryId)], Logger);
         }
         else
         {

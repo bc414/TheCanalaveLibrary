@@ -373,4 +373,33 @@ public class StoryPageTests : BunitContext
         cut.WaitForAssertion(() =>
             cut.Find("[aria-label='Save this story to Read It Later']").HasAttribute("disabled").Should().BeFalse());
     }
+
+    [Fact]
+    public void StoryPage_InteractionMarkReadsRefused_ThePageRendersUnmarked()
+    {
+        // A WASM tab whose session expired after the page loaded still reads as signed in, and both
+        // the panel's and the related-stories section's mark reads are refused: the page stays whole.
+        Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
+        _fakeInteractions.ReadThrows = new SessionExpiredException();
+        _auth.SignInAs(7);
+
+        IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(title: "The Dragon's Oath"));
+
+        cut.Find("h1").TextContent.Trim().Should().Be("The Dragon's Oath");
+        cut.Find("button[aria-label='Favorite']").HasAttribute("aria-pressed").Should().BeFalse();
+    }
+
+    [Fact]
+    public void StoryPage_InteractionMarkReadFailsOtherwise_TheFaultIsNotRenderedUnmarked()
+    {
+        // Any failure but an expired session's refusal reaches the boundary: an unmarked panel the
+        // viewer can still write to would clear every mark they hold on the story.
+        Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
+        _fakeInteractions.ReadThrows = new InvalidOperationException("database down");
+        _auth.SignInAs(7);
+
+        Action act = () => RenderPage(MakeStory());
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("database down");
+    }
 }

@@ -1,6 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject ISpotlightReadService SpotlightReadService
 @inject IUserStoryInteractionWriteService Interactions
+@inject ILogger<CommunitySpotlightDisplay> Logger
+@using Microsoft.Extensions.Logging
 
 @* The homepage Community Spotlight section (WU-Spotlight).
    Coordination composite with sanctioned service injection (independent-concern rule, the
@@ -94,8 +96,8 @@
         // One batch read for every spotlight story (the N+1 rule) — authenticated viewers only; the
         // endpoint is auth-gated and an anonymous panel renders nothing anyway.
         if (_currentUserId is not null && Spotlights.Count > 0)
-            _states = await Interactions.GetStatesByStoryIdsAsync(
-                Spotlights.Select(s => s.Story.StoryId).Distinct().ToList());
+            _states = await Interactions.GetStatesOrUnmarkedAsync(
+                Spotlights.Select(s => s.Story.StoryId).Distinct().ToList(), Logger);
 
         if (OnLoaded.HasDelegate)
             await OnLoaded.InvokeAsync(Spotlights.Count > 0);
@@ -106,7 +108,7 @@
     private async Task RefreshStoryStateAsync(int storyId)
     {
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> fresh =
-            await Interactions.GetStatesByStoryIdsAsync([storyId]);
+            await Interactions.GetStatesOrUnmarkedAsync([storyId], Logger);
         _states = _states.WithReadItLaterSaved(storyId, fresh);
     }
 }

@@ -16,7 +16,7 @@ public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStory
     protected HttpClient Http { get; } = http;
 
     public async Task<UserStoryInteractionStateDto> GetStateAsync(int storyId) =>
-        await Http.GetFromJsonAsync<UserStoryInteractionStateDto>($"api/user-story-interactions/{storyId}")
+        await Http.GetTranslatedNullableFromJsonAsync<UserStoryInteractionStateDto>($"api/user-story-interactions/{storyId}")
         ?? UserStoryInteractionStateDto.AllFalse(storyId);
 
     public async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesByStoryIdsAsync(
@@ -25,7 +25,7 @@ public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStory
         if (storyIds.Count == 0) return new Dictionary<int, UserStoryInteractionStateDto>();
 
         string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
-        return await Http.GetFromJsonAsync<Dictionary<int, UserStoryInteractionStateDto>>(
+        return await Http.GetTranslatedNullableFromJsonAsync<Dictionary<int, UserStoryInteractionStateDto>>(
             $"api/user-story-interactions/by-ids?{query}") ?? new Dictionary<int, UserStoryInteractionStateDto>();
     }
 

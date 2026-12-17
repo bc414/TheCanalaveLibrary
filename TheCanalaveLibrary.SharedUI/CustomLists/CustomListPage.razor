@@ -5,6 +5,8 @@
 @inject IUserStoryInteractionReadService InteractionReadService
 @inject IToastService Toasts
 @inject NavigationManager Nav
+@inject ILogger<CustomListPage> Logger
+@using Microsoft.Extensions.Logging
 
 @* Page — Custom Lists, WU-CustomLists. One list's own page. Public — anonymous
    viewers can open public lists (same posture as public profile tabs); the read service returns
@@ -234,7 +236,7 @@ else
     private async Task LoadStatesAsync()
     {
         _states = Items is { Length: > 0 } && _currentUserId is not null
-            ? await InteractionReadService.GetStatesByStoryIdsAsync([.. Items.Select(i => i.StoryId)])
+            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. Items.Select(i => i.StoryId)], Logger)
             : new Dictionary<int, UserStoryInteractionStateDto>();
     }
 

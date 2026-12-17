@@ -5,6 +5,8 @@
 @inject IUserStoryInteractionReadService InteractionService
 @inject IPublicUrlProvider PublicUrlProvider
 @inject NavigationManager Nav
+@inject ILogger<SeriesPage> Logger
+@using Microsoft.Extensions.Logging
 
 @* Series detail page — public, read-only (WU41). Slug is cosmetic — only SeriesId (int)
    is the key. Single layout (no Desktop/Mobile split, unlike GroupPage) — StoryDeck is already
@@ -189,7 +191,7 @@ else
         _isOwner = _currentUserId.HasValue && Series!.AuthorId == _currentUserId;
 
         _interactionStates = Stories is { Length: > 0 } && _currentUserId is not null
-            ? await InteractionService.GetStatesByStoryIdsAsync([.. Stories.Select(s => s.StoryId)])
+            ? await InteractionService.GetStatesOrUnmarkedAsync([.. Stories.Select(s => s.StoryId)], Logger)
             : null;
     }
 }

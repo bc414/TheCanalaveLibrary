@@ -3,6 +3,8 @@
 @inject IUserStoryInteractionReadService InteractionReadService
 @inject ManualTreeStore TreeStore
 @inject DeviceStore DeviceStore
+@inject ILogger<DeepDiveTab> Logger
+@using Microsoft.Extensions.Logging
 
 @* Deep Dive — Manual Tree Search's bounded chain-of-trust paradigm (WU40).
    Momentum where Explore is deliberateness: CLICKING A NODE IS THE ONLY GESTURE — it selects the
@@ -286,7 +288,7 @@
         if (CurrentUserId is null) return;
         List<int> ids = [.. new[] { _openStory?.StoryId, _openRec?.StoryId }.OfType<int>().Distinct()];
         if (ids.Count == 0) return;
-        _states = await InteractionReadService.GetStatesByStoryIdsAsync(ids);
+        _states = await InteractionReadService.GetStatesOrUnmarkedAsync(ids, Logger);
     }
 
     private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) => _states = _states.With(saved);
@@ -294,7 +296,7 @@
     private async Task RefreshStoryStateAsync(int storyId)
     {
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> fresh =
-            await InteractionReadService.GetStatesByStoryIdsAsync([storyId]);
+            await InteractionReadService.GetStatesOrUnmarkedAsync([storyId], Logger);
         _states = _states.WithReadItLaterSaved(storyId, fresh);
     }
 

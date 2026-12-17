@@ -10,6 +10,8 @@
 @inject IDiscoveryDefaultsReadService DiscoveryDefaults
 @inject ITreeSearchReadService TreeSearchReadService
 @inject NavigationManager Nav
+@inject ILogger<TreeSearchPage> Logger
+@using Microsoft.Extensions.Logging
 
 @* TreeSearchPage — the Unified Tree Search Page (WU44, spec §5.26).
    Routes: /discover/me (self as root), /discover/user/{userId}, /discover/story/{storyId}.
@@ -358,8 +360,8 @@ else
     {
         if (_currentUserId.HasValue && Result is { Items.Count: > 0 })
         {
-            _states = await InteractionReadService.GetStatesByStoryIdsAsync(
-                [.. Result.Items.Select(i => i.Story.StoryId)]);
+            _states = await InteractionReadService.GetStatesOrUnmarkedAsync(
+                [.. Result.Items.Select(i => i.Story.StoryId)], Logger);
         }
         else
         {

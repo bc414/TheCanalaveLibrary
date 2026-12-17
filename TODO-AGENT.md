@@ -318,20 +318,6 @@ next id: TA-0122
 - source: .claude/rules/layers/error-handling.md
 - added: 2026-12-01
 
-### TA-0053 · ruling · An expired session never takes a page down through its interaction-mark read
-- do: on WASM, a viewer whose session expired after the page loaded sees every page and section that reads their interaction marks whole, its cards unmarked, when that read is refused: the group, bookshelves, custom list, series, tree search, story and related-stories pages, the discovery tabs and the community spotlight, as search and the profile's story tabs already do
-- why: these reads let an expired session's 401 reach the page's or section's error boundary, which the error-handling ruling keeps for the unexpected and never for an expected refusal (was tracker E13)
-- code: TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionReadService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/Discovery, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
-- source: .claude/rules/layers/error-handling.md
-- added: 2026-12-01
-
-### TA-0054 · ruling · An expired session's refusal of an interaction-mark read reaches the page as the session-expired refusal
-- do: on WASM, a read of the viewer's interaction marks, for one story or for many, refused for an expired session throws the session-expired refusal, as the bookshelf read and the client's other gated reads do, never a bare HTTP error
-- why: the single-story and by-ids mark reads take the cookie handler's bare 401 through `GetFromJsonAsync` untranslated, so it surfaces as an `HttpRequestException`, while the API-boundary ruling has every 401 reconstructed client-side as the session-expired refusal (was tracker E13)
-- code: TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionReadService.cs
-- source: .claude/rules/layers/api-boundary.md
-- added: 2026-12-01
-
 ### TA-0055 · polish · Dialogs, menus and the typeahead work from the keyboard and announce their state
 - do: every modal dialog holds keyboard focus inside itself while open, its rich-text editor included, returns focus to the control that opened it when it closes, closes on Escape ahead of any flyout behind it, and only then is announced as modal, while every flyout still closes as it does today; the typeahead is announced as a combobox with its list and options; every toggle and disclosure button announces its pressed or expanded state as true or false; a comment's edited date reaches keyboard and screen-reader users, not only a hover title; a keyboard-only pass reaches every control in order, the comment edit form's spoiler checkbox right after the editor; and an axe scan of the sign-in and register pages finds no violation
 - why: the shared modal deliberately has no focus trap or modal flag yet, the typeahead has no combobox roles, and buttons bound to a bool render their pressed or expanded state as an empty or missing attribute, so keyboard and screen-reader users lose their place in dialogs and hear no toggle state; the sign-in pages went unscanned while they answered 500 (was tracker F6b, tracker H16, workplan Planned: WU-A11y-Keyboard)

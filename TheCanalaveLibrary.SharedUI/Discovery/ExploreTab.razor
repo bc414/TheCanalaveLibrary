@@ -3,6 +3,8 @@
 @inject IUserStoryInteractionReadService InteractionReadService
 @inject IDiscoveryDefaultsReadService DiscoveryDefaults
 @inject DeviceStore DeviceStore
+@inject ILogger<ExploreTab> Logger
+@using Microsoft.Extensions.Logging
 
 @* Explore — Manual Tree Search's "build your own map" paradigm (WU40).
    Self-contained coordination composite (CommentSection precedent: owns its reads) — the shell
@@ -377,7 +379,7 @@
             .Concat(_vouchedItems.Select(s => s.StoryId))
             .Distinct()];
         if (storyIds.Length > 0)
-            _states = await InteractionReadService.GetStatesByStoryIdsAsync(storyIds);
+            _states = await InteractionReadService.GetStatesOrUnmarkedAsync(storyIds, Logger);
     }
 
     private async Task HandleToggleAsync((string Key, bool IsOn) change)
@@ -507,7 +509,7 @@
     private async Task RefreshStoryStateAsync(int storyId)
     {
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> fresh =
-            await InteractionReadService.GetStatesByStoryIdsAsync([storyId]);
+            await InteractionReadService.GetStatesOrUnmarkedAsync([storyId], Logger);
         _states = _states.WithReadItLaterSaved(storyId, fresh);
     }
 

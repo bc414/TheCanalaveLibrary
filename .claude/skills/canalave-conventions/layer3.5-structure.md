@@ -394,12 +394,15 @@ The rule these components follow — "the panel is injection-free" is not a blan
   best-effort, like `ReaderDisplayProvider`'s: a failure (a WASM tab whose cookie expired after
   prerender answers 401 → `SessionExpiredException`) logs at Warning and keeps 20, because a
   page-size preference must never take down the page around it. The same holds for
-  `SavedTagSelectionLoadFlyoutInner`'s sort read, which renders inside these pages' `TagFilter`, and
-  for the cards' interaction-mark read (`GetStatesByStoryIdsAsync`) on `SearchPage` and
-  `ProfilePage`'s story tabs: a failure logs at Warning and the cards render unmarked. The panel
-  copies it in `OnParametersSet` **before** the `_userHasInteracted` early return, because no panel
-  control edits it, and echoes it on Apply; it never writes a literal. A device-local restore keeps
-  the viewer's size, since the snapshot stores ids only.
+  `SavedTagSelectionLoadFlyoutInner`'s sort read, which renders inside these pages' `TagFilter`. The
+  panel copies the page size in `OnParametersSet` **before** the `_userHasInteracted` early return,
+  because no panel control edits it, and echoes it on Apply; it never writes a literal. A
+  device-local restore keeps the viewer's size, since the snapshot stores ids only.
+- **Every interaction-mark read a page or section makes goes through `UserStoryInteractionMarks`,**
+  never the read service directly. An expired session's refusal (`SessionExpiredException`) logs at
+  Warning and the stories render unmarked, or `StoryPage`'s re-read after a recommendation's save
+  keeps the page's copy; any other failure reaches the boundary, because the panel writes all six
+  bits from what it was handed and an unmarked panel would write false over the viewer's marks.
 
 Consequences worth stating: `ResultsFilterPanel`, `TagFilter` and `UserStoryInteractionFilter`
 inject **nothing** — the first two because they delegate every live query to leaves, the third

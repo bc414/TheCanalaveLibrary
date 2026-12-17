@@ -26,14 +26,21 @@ public class FakeUserStoryInteractionWriteService : IUserStoryInteractionWriteSe
     public Dictionary<int, UserStoryInteractionStateDto> States { get; } = [];
     public List<IReadOnlyList<int>> GetStatesCalls { get; } = [];
 
+    /// <summary>Set to make both mark reads throw — a WASM tab whose session expired after the page
+    /// loaded.</summary>
+    public Exception? ReadThrows { get; set; }
+
     public Task<UserStoryInteractionStateDto> GetStateAsync(int storyId) =>
-        Task.FromResult(States.TryGetValue(storyId, out UserStoryInteractionStateDto? s)
-            ? s : UserStoryInteractionStateDto.AllFalse(storyId));
+        ReadThrows is { } ex
+            ? Task.FromException<UserStoryInteractionStateDto>(ex)
+            : Task.FromResult(States.TryGetValue(storyId, out UserStoryInteractionStateDto? s)
+                ? s : UserStoryInteractionStateDto.AllFalse(storyId));
 
     public Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesByStoryIdsAsync(
         IReadOnlyList<int> storyIds)
     {
         GetStatesCalls.Add(storyIds);
+        if (ReadThrows is { } ex) return Task.FromException<IReadOnlyDictionary<int, UserStoryInteractionStateDto>>(ex);
         return Task.FromResult<IReadOnlyDictionary<int, UserStoryInteractionStateDto>>(
             storyIds.Where(States.ContainsKey).ToDictionary(id => id, id => States[id]));
     }

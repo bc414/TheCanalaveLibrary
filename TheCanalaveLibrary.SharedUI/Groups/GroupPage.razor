@@ -396,7 +396,7 @@ else
             if (Stories.Length > 0 && _currentUserId is not null)
             {
                 IReadOnlyList<int> storyIds = Stories.Select(s => s.StoryId).ToArray();
-                _interactionStates = await InteractionService.GetStatesByStoryIdsAsync(storyIds);
+                _interactionStates = await InteractionService.GetStatesOrUnmarkedAsync(storyIds, Logger);
             }
 
             // Mature count-line disclosure is per-viewer ephemeral (not persisted) — without this
@@ -476,7 +476,7 @@ else
             if (Stories.Length > 0 && _currentUserId is not null)
             {
                 IReadOnlyList<int> storyIds = Stories.Select(s => s.StoryId).ToArray();
-                _interactionStates = await InteractionService.GetStatesByStoryIdsAsync(storyIds);
+                _interactionStates = await InteractionService.GetStatesOrUnmarkedAsync(storyIds, Logger);
             }
 
             RebuildStoryLookups();
