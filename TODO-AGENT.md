@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0130
+next id: TA-0133
 
 ## Entries
 
@@ -615,4 +615,22 @@ next id: TA-0130
 - do: saving reader settings refuses a DefaultPaginationSize below 1 or above the paging ceiling with a 400 naming the range, held by the database too, so the client's pager and the server's page always use one size
 - why: UpdateReaderSettingsAsync stores the value as sent while the form offers only 10, 20 and 50, so a direct API write of 500 makes the search, profile and bookshelf pages ask for and count pages of 500 while Paging serves and skips by 100, leaving every row past the first 100 unreachable; seen in TA-0084's fidelity review and confirmed by its finisher's reading on 2026-12-17
 - code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Data/Paging.cs, TheCanalaveLibrary.SharedUI/Pagination/PaginationControls.razor
+- added: 2026-12-17
+
+### TA-0130 · bug · A bookshelf or profile tab of a few hundred stories fails on WASM because the page sends its whole id set in the URL
+- do: no page sends a whole id set the server built back to the server in a URL, so a bookshelf tab, a profile's story tabs and a group's or a series' gated cards load on WASM whatever their size
+- why: BookshelvesPage and ProfilePage pass every candidate id as restrictToStoryIds, and GroupPage and SeriesPage pass every member id to the gated-cards read, each in the query string, so past Kestrel's 8 KB request line the read answers 414 and the page falls to its error boundary; seen in TA-0022's correctness review and by its finisher on 2026-12-17, when Next page on WASM /bookshelves/completed with 1201 stories answered 414 and showed `Something went wrong displaying this page.`
+- code: TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.Client/Stories/ClientStoryReadService.cs
+- added: 2026-12-17
+
+### TA-0131 · bug · The circuit closes as it starts when a page's persisted state passes SignalR's 32 KB receive limit
+- do: a page whose prerendered persisted state is large still starts its circuit on a first visit, so /discover and /bookshelves stay interactive whatever the catalogue's size; a raised receive limit also reconsiders the circuit's id-list bound DF-0022 names
+- why: the client sends the persisted state back when the circuit starts, and Program.cs leaves HubOptions.MaximumReceiveMessageSize at its 32 KB default, so with the extended seed (server state of 41,948 characters on /bookshelves/completed and 36,720 on /discover) the circuit closes right after connecting; seen in TA-0022's correctness review, whose SignalR log read `The maximum message size of 32768B was exceeded.`, and by its finisher on 2026-12-17
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- added: 2026-12-17
+
+### TA-0132 · bug · The smoke tier's WebAssembly revisit of a chapter page fails now and then with a navigation abort
+- do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test
+- why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher
+- code: TheCanalaveLibrary.Tests.Smoke/PageLoad.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - added: 2026-12-17
