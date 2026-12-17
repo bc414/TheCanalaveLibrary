@@ -268,8 +268,7 @@ public class ServerBlogPostReadService(
         // (SQL has no HTML-stripping function; the snippet is a display concern, not a search one).
         var rows = await query
             .OrderByDescending(p => p.DateCreated)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Page(p => p.BlogPostId, page, pageSize)
             .Select(p => new
             {
                 p.BlogPostId, p.Title, p.Content, p.DateCreated, p.Rating, p.HasSpoilers, p.IsPublished, p.AuthorId,
@@ -338,8 +337,7 @@ public class ServerBlogPostReadService(
         List<(int BlogPostId, string Title, string Content, DateTime DateCreated, Rating Rating, bool HasSpoilers, int? AuthorId)> rows
             = await query
                 .OrderByDescending(p => p.DateCreated)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .Page(p => p.BlogPostId, page, pageSize)
                 .Select(p => new ValueTuple<int, string, string, DateTime, Rating, bool, int?>(
                     p.BlogPostId, p.Title, p.Content, p.DateCreated, p.Rating, p.HasSpoilers, p.AuthorId))
                 .ToListAsync();
@@ -380,8 +378,7 @@ public class ServerBlogPostReadService(
         List<(int BlogPostId, string Title, string Content, DateTime DateCreated, Rating Rating, bool IsPublished, int? AuthorId)> rows
             = await query
                 .OrderByDescending(p => p.DateCreated)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .Page(p => p.BlogPostId, page, pageSize)
                 .Select(p => new ValueTuple<int, string, string, DateTime, Rating, bool, int?>(
                     p.BlogPostId, p.Title, p.Content, p.DateCreated, p.Rating, p.IsPublished, p.AuthorId))
                 .ToListAsync();

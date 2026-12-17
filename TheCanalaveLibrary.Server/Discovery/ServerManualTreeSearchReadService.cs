@@ -93,8 +93,7 @@ public class ServerManualTreeSearchReadService(
             int total = await q.CountAsync(ct);
             List<UserCardDto> items = await q
                 .OrderBy(u => u.UserName)
-                .Skip((Math.Max(request.FavoritersPage, 1) - 1) * request.PageSize)
-                .Take(request.PageSize)
+                .Page(u => u.Id, request.FavoritersPage, request.PageSize)
                 .Select(ServerUserProfileReadService.ToUserCard)
                 .ToListAsync(ct);
             favoriters = new ManualTreeSectionDto<UserCardDto>(items, total);
@@ -162,7 +161,7 @@ public class ServerManualTreeSearchReadService(
                 .Where(i => i.UserId == request.UserId && i.IsFavorite && !i.IsHiddenFavorite)
                 .Join(visible, i => i.StoryId, s => s.StoryId, (i, s) => s);
             favorites = await PageStoriesAsync(
-                q.OrderByDescending(s => s.PublishedDate).ThenBy(s => s.StoryId),
+                q.OrderByDescending(s => s.PublishedDate),
                 request.FavoritesPage, request.PageSize, ct);
         }
 
@@ -178,7 +177,7 @@ public class ServerManualTreeSearchReadService(
             IQueryable<Story> q = visible.Where(s => s.AuthorId == request.UserId);
             authored = await PageStoriesAsync(
                 q.OrderByDescending(s => s.StoryId == pinnedStoryId)
-                 .ThenByDescending(s => s.PublishedDate).ThenBy(s => s.StoryId),
+                 .ThenByDescending(s => s.PublishedDate),
                 request.AuthoredPage, request.PageSize, ct);
         }
 
@@ -193,7 +192,7 @@ public class ServerManualTreeSearchReadService(
             IQueryable<Story> q = visible
                 .Where(s => s.AuthorId != null && voucheeIds.Contains(s.AuthorId.Value));
             vouched = await PageStoriesAsync(
-                q.OrderByDescending(s => s.PublishedDate).ThenBy(s => s.StoryId),
+                q.OrderByDescending(s => s.PublishedDate),
                 request.VouchedStoriesPage, request.PageSize, ct);
         }
 
@@ -286,9 +285,7 @@ public class ServerManualTreeSearchReadService(
 
         int total = await query.CountAsync(ct);
         var recs = await ServerRecommendationReadService.ProjectPublicCard(
-                query.OrderByDescending(r => r.DatePosted).ThenBy(r => r.RecommendationId)
-                    .Skip((Math.Max(page, 1) - 1) * pageSize)
-                    .Take(pageSize),
+                query.OrderByDescending(r => r.DatePosted).Page(r => r.RecommendationId, page, pageSize),
                 currentUserId)
             .ToListAsync(ct);
 
@@ -313,8 +310,7 @@ public class ServerManualTreeSearchReadService(
     {
         int total = await orderedQuery.CountAsync(ct);
         List<int> pageIds = await orderedQuery
-            .Skip((Math.Max(page, 1) - 1) * pageSize)
-            .Take(pageSize)
+            .Page(s => s.StoryId, page, pageSize)
             .Select(s => s.StoryId)
             .ToListAsync(ct);
 

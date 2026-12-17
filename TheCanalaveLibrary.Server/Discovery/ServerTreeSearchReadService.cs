@@ -122,7 +122,7 @@ public class ServerTreeSearchReadService(
         command.Parameters.Add(new NpgsqlParameter("maxRating", (short)activeUser.MaxRating));
         command.Parameters.Add(new NpgsqlParameter("viewerId", activeUser.UserId ?? -1));
         command.Parameters.Add(new NpgsqlParameter("sortByDegree", request.Sort == TreeSearchSortOrder.ByDegree));
-        command.Parameters.Add(new NpgsqlParameter("resultCap", request.ResultCap));
+        command.Parameters.Add(new NpgsqlParameter("resultCap", Paging.Size(request.ResultCap)));
         ServerCoOccurrenceReadService.AddExclusionParameters(command, exclusions);
 
         List<TreeSearchHitDto> hits = [];
@@ -189,7 +189,7 @@ public class ServerTreeSearchReadService(
             ? survivorIds.OrderBy(id => byId[id].Degree)
             : survivorIds.OrderBy(_ => Random.Shared.Next());
 
-        int[] capped = [.. ordered.Take(request.ResultCap)];
+        int[] capped = [.. ordered.Take(Paging.Size(request.ResultCap))];
         bool truncated = survivorIds.Count > capped.Length;
 
         StoryListingDto[] items = await storyReadService.GetListingsByIdsAsync(capped);

@@ -43,8 +43,7 @@ public class ServerFanonReadService(
             .OrderByDescending(g => g.AuthorCount)
             .ThenByDescending(g => g.StoryCount)
             .ThenBy(g => g.Name)
-            .Skip(Math.Max(0, page - 1) * pageSize)
-            .Take(pageSize)
+            .Page(g => g.BaseTagId, page, pageSize)
             .ToListAsync();
         if (rows.Count == 0) return [];
 

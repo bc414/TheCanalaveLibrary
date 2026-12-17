@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0021
+next id: DF-0022
 
 ## Entries
 
@@ -123,3 +123,9 @@ next id: DF-0021
 - why: in server mode a contained fault shows only in its fallback and the server log, so the smoke tier finds it by that attribute alone, and nothing fails when a fallback lacks it
 - code: TheCanalaveLibrary.SharedUI/Errors/CanalaveErrorBoundary.razor, TheCanalaveLibrary.Tests.Smoke/PageLoad.cs
 - taken: 2026-12-02
+
+### DF-0021 · convention · How a read pages or sizes itself by a caller's numbers
+- default: every offset-paged read pages through `Paging.Page`, naming the unique key that ends its order, and every read whose row count a caller supplies takes that count through `Paging.Size`; no read spells its own `Skip` or `Take` on a number a request sent
+- why: a caller's page and size reach Postgres as OFFSET and LIMIT, which answer a negative number with a 500, an unclamped size lets one request load a whole table, and an order with ties lets offset pages skip or repeat rows; nothing fails when a new read pages on its own
+- code: TheCanalaveLibrary.Server/Data/Paging.cs
+- taken: 2026-12-17

@@ -31,14 +31,13 @@ public class ServerGroupReadService(
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
         // GroupAudience filter is applied automatically — Mature groups filtered for mature-disabled users.
-        IQueryable<Group> query = readDb.Groups.OrderByDescending(g => g.DateCreated);
+        IOrderedQueryable<Group> query = readDb.Groups.OrderByDescending(g => g.DateCreated);
 
         int totalCount = await query.CountAsync();
         if (totalCount == 0) return ([], 0);
 
         List<GroupCardDto> items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Page(g => g.GroupId, page, pageSize)
             .Select(g => new GroupCardDto(
                 g.GroupId,
                 g.GroupName,
@@ -153,7 +152,7 @@ public class ServerGroupReadService(
         if (!await GroupVisibilityGuard.IsGroupVisibleAsync(readDb, ActiveUser, groupId))
             return ([], 0);
 
-        IQueryable<GroupMember> query = readDb.GroupMembers
+        IOrderedQueryable<GroupMember> query = readDb.GroupMembers
             .Where(m => m.GroupId == groupId)
             .OrderBy(m => m.DateJoined);
 
@@ -161,8 +160,7 @@ public class ServerGroupReadService(
         if (totalCount == 0) return ([], 0);
 
         List<GroupMemberDto> members = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Page(m => m.UserId, page, pageSize)
             .Select(m => new GroupMemberDto(
                 m.UserId,
                 m.User != null ? m.User.UserName : null,

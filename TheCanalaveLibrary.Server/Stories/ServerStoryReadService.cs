@@ -465,8 +465,7 @@ public class ServerStoryReadService(
                 .OrderByDescending(s => EF.Property<NpgsqlTsVector>(s.StoryListing!, "SearchVector")
                     .Rank(EF.Functions.PlainToTsQuery("english", filter.TextQuery!)))
                 .ThenByDescending(s => s.LastUpdatedDate)
-                .Skip(Math.Max(0, filter.Page - 1) * filter.PageSize)
-                .Take(filter.PageSize)
+                .Page(s => s.StoryId, filter.Page, filter.PageSize)
                 .Select(s => s.StoryId)
                 .ToArrayAsync(),
 
@@ -481,22 +480,19 @@ public class ServerStoryReadService(
                     .SelectMany(c => c.UserChapterInteractions)
                     .Where(u => u.UserId == viewerId)
                     .Max(u => (DateTime?)u.LastInteractionDate))
-                .Skip(Math.Max(0, filter.Page - 1) * filter.PageSize)
-                .Take(filter.PageSize)
+                .Page(s => s.StoryId, filter.Page, filter.PageSize)
                 .Select(s => s.StoryId)
                 .ToArrayAsync(),
 
             DefaultSortOrder.Random => await query
                 .OrderBy(_ => EF.Functions.Random())
-                .Skip(Math.Max(0, filter.Page - 1) * filter.PageSize)
-                .Take(filter.PageSize)
+                .Page(s => s.StoryId, filter.Page, filter.PageSize)
                 .Select(s => s.StoryId)
                 .ToArrayAsync(),
 
             _ /* DatePublished, Score-fallback */ => await query
                 .OrderByDescending(s => s.PublishedDate)
-                .Skip(Math.Max(0, filter.Page - 1) * filter.PageSize)
-                .Take(filter.PageSize)
+                .Page(s => s.StoryId, filter.Page, filter.PageSize)
                 .Select(s => s.StoryId)
                 .ToArrayAsync()
         };
@@ -530,7 +526,7 @@ public class ServerStoryReadService(
 
         int[] ids = await query
             .OrderBy(_ => EF.Functions.Random())
-            .Take(batchSize)
+            .Take(Paging.Size(batchSize))
             .Select(s => s.StoryId)
             .ToArrayAsync();
 

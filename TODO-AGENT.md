@@ -140,10 +140,10 @@ next id: TA-0127
 - source: .claude/rules/layers/security.md
 - added: 2026-12-01
 
-### TA-0022 · feature · Every size a caller supplies has a ceiling
-- do: no request can ask for unbounded work: a listing's page size, a random draw's batch size, a tree search's result cap, an id list and a saved tag selection's entries each have a ceiling no page of the site needs to pass, and a request body past the largest payload its endpoint takes is refused; a read clamps an oversized size to its ceiling, while a write over a cap is refused with a validation error naming the limit
-- why: page size, batch size, result cap and id lists are taken as sent, so one anonymous request can make the server load the whole catalogue; clamping keeps a read answering, and a refusal tells a writer what to cut (was worksheet D20, tracker D17)
-- code: TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Core/Discovery/TreeSearchRequest.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Program.cs
+### TA-0022 · feature · Every id list and request body a caller supplies has a ceiling
+- do: no request can ask for unbounded work: an id list and a saved tag selection's entries each have a ceiling no page of the site needs to pass, and a request body past the largest payload its endpoint takes is refused; a read clamps an oversized id list to its ceiling, while a write over a cap is refused with a validation error naming the limit
+- why: id lists and a selection's entries are taken as sent, so one anonymous request can make the server load the whole catalogue; clamping keeps a read answering, and a refusal tells a writer what to cut (was worksheet D20, tracker D17)
+- code: TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Program.cs
 - added: 2026-12-01
 
 ### TA-0023 · bug · A reading-progress ping outside 0 to 1 is stored as sent
@@ -226,12 +226,6 @@ next id: TA-0127
 - do: a moderator's approve or reject of an external account or story-link verification acts only on a request still pending; on one already decided it changes nothing, sends no notification and tells the moderator it was already handled
 - why: the four actions overwrite the status unconditionally, so a double click or a second moderator sends the author a second outcome notification, and a reject over a verified account silently un-verifies it (was tracker D10)
 - code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
-- added: 2026-12-01
-
-### TA-0041 · bug · A paged listing never skips or repeats a row across its pages
-- do: every offset-paged read orders by keys that end in a unique key, so rows tied on every sort key keep one order from page to page and none is skipped or shown twice
-- why: tied rows come back in an arbitrary order per query, so offset paging can skip one row and repeat another; only the notification feed's ordering was fixed (was tracker D13)
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
 - added: 2026-12-01
 
 ### TA-0043 · feature · An import commits all of its chapters or none
@@ -454,12 +448,6 @@ next id: TA-0127
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
 - added: 2026-12-05
 
-### TA-0084 · bug · A paged read asked for page 0 or below answers 500
-- do: every offset-paged read takes a page below 1 as page 1, as the story, fanon and tree-search reads already do, so no page number a caller sends gives a negative offset
-- why: the comment walls, the group listing and members, the blog-post listings, a conversation thread and the notification feed compute `(page - 1) * pageSize` unguarded, and Postgres refuses the negative OFFSET; found in C1R1-13's correctness review and seen again by its finisher on 2026-12-05 on /api/comments/{chapter,group,profile,blog-post}, /api/groups, /api/groups/1/members and /api/blog-posts/by-group/1
-- code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs
-- added: 2026-12-05
-
 ### TA-0086 · bug · A consent route given a return address the local redirect refuses answers 500
 - do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
 - why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception
@@ -532,12 +520,6 @@ next id: TA-0127
 - why: RelatedStoriesSection's `@if (BothEmpty)` wraps the filter as well as the two strips, so a choice that empties both removes the control that made it until a reload brings back the defaults; found by C1R2-18's correctness reviewer, who saw it when TestUser on /story/1 ticked `Hide stories I've privately favorited` and the filter left the page
 - code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
 - added: 2026-12-08
-
-### TA-0108 · bug · The moderator stats series asked for a negative day count answers 500
-- do: the site-stats series read takes a day count below 0 as 0 and answers an empty series, as it already does for 0, so no days value a moderator's request sends gives a negative LIMIT
-- why: ServerSiteDailyStatReadService.GetSeriesAsync passes days to Take unguarded and Postgres refuses the negative LIMIT; found by C1R2-30's correctness reviewer and seen by its finisher on 2026-12-09, when ModUser's GET /api/site-daily-stats/series?days=-5 answered 500 and logged `2201W: LIMIT must not be negative`
-- code: TheCanalaveLibrary.Server/Moderation/ServerSiteDailyStatReadService.cs
-- added: 2026-12-09
 
 ### TA-0109 · polish · INotificationReadService's doc comment says the notification bell injects it
 - do: the interface's doc comment says that components read notifications through INotificationWriteService, which inherits it, and that the WASM host registers only the write interface, as a plain rewrite under the comments rule

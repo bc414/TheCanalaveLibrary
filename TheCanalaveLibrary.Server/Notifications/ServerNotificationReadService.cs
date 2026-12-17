@@ -75,8 +75,6 @@ public class ServerNotificationReadService(
         int? userId = activeUser.UserId;
         if (userId is null) return [];
 
-        int skip = (page - 1) * pageSize;
-
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
         // ── First pass: materialize the page ──────────────────────────────────────
@@ -109,10 +107,10 @@ public class ServerNotificationReadService(
                 Collapsed = s != null && s.Collapsed != null ? s.Collapsed.Value : nt.DefaultCollapsed
             };
 
-        // Ordering — both end in the unique NotificationId, because Skip/Take over a non-unique
-        // order can skip or repeat rows across pages, and fan-out rows share timestamps (one
-        // create-core batch stamps every row within microseconds).
-        // NewestFirst (default) — most recently created first; tie-break by id desc.
+        // Ordering — Page ends both in the unique NotificationId, because fan-out rows share
+        // timestamps (one create-core batch stamps every row within microseconds).
+        // NewestFirst (default) — most recently created first; tie-break by id desc, ahead of
+        //                         Page's key.
         // OldestUnreadFirst     — unread (IsRead=false → 0 in SQL) before read (1),
         //                         then chronological ascending within each group; tie-break by id.
         //                         ix_notifications_recipient_read_date still serves the presorted
@@ -120,12 +118,12 @@ public class ServerNotificationReadService(
         var orderedQ = order switch
         {
             NotificationFeedOrder.OldestUnreadFirst =>
-                q.OrderBy(x => x.IsRead).ThenBy(x => x.DateCreated).ThenBy(x => x.NotificationId),
+                q.OrderBy(x => x.IsRead).ThenBy(x => x.DateCreated),
             _ =>
                 q.OrderByDescending(x => x.DateCreated).ThenByDescending(x => x.NotificationId)
         };
 
-        var rows = await orderedQ.Skip(skip).Take(pageSize).ToListAsync();
+        var rows = await orderedQ.Page(x => x.NotificationId, page, pageSize).ToListAsync();
         if (rows.Count == 0) return [];
 
         // ── Second pass: batch-load RelatedEntity data per kind ───────────────────

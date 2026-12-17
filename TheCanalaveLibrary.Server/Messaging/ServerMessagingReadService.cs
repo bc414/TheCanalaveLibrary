@@ -177,8 +177,7 @@ public partial class ServerMessagingReadService(
         List<long> messageIds = await readDb.PrivateMessages
             .Where(m => m.ConversationId == conversationId)
             .OrderByDescending(m => m.DateSent)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Page(m => m.MessageId, page, pageSize)
             .Select(m => m.MessageId)
             .ToListAsync();
 

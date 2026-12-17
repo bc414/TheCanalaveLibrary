@@ -44,8 +44,6 @@ public class ServerCoOccurrenceReadService(
         IReadOnlyList<UserStoryInteractionTypeEnum>? excludedInteractions,
         CancellationToken ct)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
-
         using Activity? activity = CanalaveTelemetry.Discovery.Source.StartActivity("Discovery.CoOccurrenceRead");
         activity?.SetTag("canalave.mart.name", martTable);
         long startTimestamp = Stopwatch.GetTimestamp();
@@ -75,7 +73,7 @@ public class ServerCoOccurrenceReadService(
         await using DbCommand command = connection.CreateCommand();
         command.CommandText = sql;
         command.Parameters.Add(new NpgsqlParameter("storyId", storyId));
-        command.Parameters.Add(new NpgsqlParameter("take", take));
+        command.Parameters.Add(new NpgsqlParameter("take", Paging.Size(take)));
         command.Parameters.Add(new NpgsqlParameter("maxRating", (short)activeUser.MaxRating));
         command.Parameters.Add(new NpgsqlParameter("viewerId", activeUser.UserId ?? -1));
         AddExclusionParameters(command, exclusions);

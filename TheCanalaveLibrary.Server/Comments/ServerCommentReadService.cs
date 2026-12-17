@@ -203,8 +203,7 @@ public class ServerCommentReadService(
 
         List<long> rootIds = await roots
             .OrderByDescending(datePosted)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Page(c => c.CommentId, page, pageSize)
             .Select(c => c.CommentId)
             .ToListAsync();
 

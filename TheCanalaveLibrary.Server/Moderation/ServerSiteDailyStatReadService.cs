@@ -35,7 +35,7 @@ public class ServerSiteDailyStatReadService(
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync(ct);
         List<SiteDailyStatDto> descending = await readDb.SiteDailyStats
             .OrderByDescending(s => s.StatDate)
-            .Take(days)
+            .Take(Paging.Size(days))
             .Select(ToDto)
             .ToListAsync(ct);
         descending.Reverse(); // oldest first — the order charts want
