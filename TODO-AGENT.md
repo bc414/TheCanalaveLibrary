@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0122
+next id: TA-0124
 
 ## Entries
 
@@ -647,4 +647,16 @@ next id: TA-0122
 - do: when a recommendation submit or unblock is refused because another tab or session already acted, the story page's recommendation section reloads its list and keeps the refusal's message, so it shows the recommendation that now exists or the card's current state and stops offering the refused action, on the circuit and on WASM, as `ReloadAfterRefusalAsync` does on the list pages
 - why: HandleSubmitAsync and HandleUnblockAsync set the message and do not reload on a refusal, against error-handling.md's list-page clause; seen on 2026-12-17 by TA-0090's correctness reviewer and its finisher, when a stale tab's Unblock on /story/1 showed `Only a removed recommendation can be unblocked.` beside a card still reading `Removed by the story author` with its Unblock button, and a stale tab's submit on /story/7 kept its composer open beside `You have already submitted a recommendation for this story.`
 - code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+- added: 2026-12-17
+
+### TA-0122 · bug · A server fault that reaches an error boundary on WASM is logged again in the browser and shown with a client-made id
+- do: when a `ServerFaultException` reaches `CanalaveErrorBoundary`, the boundary logs nothing and shows the server's trace id as its Error ID, the server having logged the fault at Error when it produced the envelope; every other exception is still logged at Error with the id the fallback shows
+- why: OnErrorAsync logs every exception and, with no ambient Activity on WASM, shows a Guid, so a 5xx escaping a handler that catches only user-facing exceptions (CustomListPage, MyListsPage and AddToCustomListMenuInner filter on IsUserFacing) is logged twice and its id joins no server log; found in TA-0095's reviews and seen by its finisher on 2026-12-17, when TestUser's WASM rename of list 1 under a forced update failure showed the page boundary with `Error ID: 20fe9b98dc404813` and the browser console logged `fail:` with the ServerFaultException
+- code: TheCanalaveLibrary.SharedUI/Errors/CanalaveErrorBoundary.razor
+- added: 2026-12-17
+
+### TA-0123 · bug · The Error ID a WASM server fault shows is a full traceparent, not the trace id the server logged
+- do: a 5xx envelope's `traceId` is the bare trace id ApiExceptionHandler logs, so the Error ID a WASM user sees is the same string as the server log's, as on the circuit
+- why: ApiExceptionHandler logs the bare trace id and sets it as the envelope's `traceId`, yet the client receives the W3C traceparent, likely from the default problem-details writer setting `traceId` itself (not confirmed in the framework); seen by TA-0095's correctness reviewer and its finisher on 2026-12-17, when TestUser's WASM mark read on /notifications under a forced update failure showed `Error ID: 00-b3724f6b8605225086a905cc24c07c11-128788c096850087-01` while the server log read `Unhandled exception on /api/notifications/2/mark-read (b3724f6b8605225086a905cc24c07c11)`
+- code: TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs, TheCanalaveLibrary.Server/Program.cs
 - added: 2026-12-17
