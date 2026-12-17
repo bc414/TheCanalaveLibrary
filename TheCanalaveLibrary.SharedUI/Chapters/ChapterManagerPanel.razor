@@ -1,5 +1,7 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject IChapterWriteService ChapterWriteService
+@inject ILogger<ChapterManagerPanel> Logger
+@using Microsoft.Extensions.Logging
 
 @* Author chapter manager (WU45) — drag-to-reorder + delete, mounted on the story editor page's
    edit mode (StoryChapterImport precedent: self-contained panel taking StoryId; the page is
@@ -132,9 +134,8 @@
         }
         catch (Exception ex)
         {
-            _errorMessage = ExceptionPresenter.IsUserFacing(ex)
-                ? string.Join(" ", ExceptionPresenter.GetUserMessages(ex))
-                : "Couldn't reorder the chapters. Please try again.";
+            _errorMessage = Logger.UserMessageFor(ex, "Moving chapter {From} to {To} in story {StoryId} failed unexpectedly",
+                from, targetNumber, StoryId);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -158,9 +159,7 @@
         }
         catch (Exception ex)
         {
-            _errorMessage = ExceptionPresenter.IsUserFacing(ex)
-                ? string.Join(" ", ExceptionPresenter.GetUserMessages(ex))
-                : "Couldn't delete the chapter. Please try again.";
+            _errorMessage = Logger.UserMessageFor(ex, "Deleting chapter {ChapterId} failed unexpectedly", _deleteTarget.ChapterId);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
         finally

@@ -4,6 +4,8 @@
 @using Microsoft.AspNetCore.Authorization
 @inject INotificationWriteService NotificationService
 @inject NavigationManager Nav
+@inject ILogger<NotificationsPage> Logger
+@using Microsoft.Extensions.Logging
 
 @* Notification Display page (WU33).
    /notifications shows the current user's full notification feed in two views:
@@ -69,6 +71,11 @@ else
             </button>
         </div>
     </div>
+
+    @if (_error is not null)
+    {
+        <div class="mb-4"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
+    }
 
     @* ── Content ───────────────────────────────────────────────────────────────── *@
     @if ((Notifications?.Length ?? 0) == 0 && TotalCount.GetValueOrDefault() == 0)
@@ -154,6 +161,8 @@ else
     private int _page = 1;
     private NotifView _view = NotifView.Date;
     private NotificationFeedOrder _order = NotificationFeedOrder.NewestFirst;
+    private string? _error;
+    private bool _errorIsSessionExpired;
 
     // Persisted across the prerender→interactive handoff — the initial feed page + total count
     // hydrate from the prerender payload instead of refetching ([PersistentState] requires
@@ -209,13 +218,24 @@ else
 
     private async Task ActivateAsync(NotificationDto n)
     {
+        ClearError();
         // Optimistic local flip before the async call.
         if (!n.IsRead)
         {
             // Replace the notification in the local array with IsRead = true.
             Notifications = [.. (Notifications ?? []).Select(x =>
                 x.NotificationId == n.NotificationId ? x with { IsRead = true } : x)];
-            await NotificationService.MarkAsReadAsync(n.NotificationId);
+            try
+            {
+                await NotificationService.MarkAsReadAsync(n.NotificationId);
+            }
+            catch (Exception ex)
+            {
+                // Refused: the notification stays unread, and the page stays put to say why.
+                Notifications = [.. (Notifications ?? []).Select(x => x.NotificationId == n.NotificationId ? n : x)];
+                ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
+                return;
+            }
         }
         if (n.TargetUrl is not null)
             Nav.NavigateTo(n.TargetUrl);
@@ -223,8 +243,29 @@ else
 
     private async Task MarkAllReadAsync()
     {
-        await NotificationService.MarkAllAsReadAsync();
-        // Refresh to reflect updated IsRead state.
-        await LoadAsync();
+        ClearError();
+        try
+        {
+            await NotificationService.MarkAllAsReadAsync();
+            // Refresh to reflect updated IsRead state.
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _isLoading = false;
+            ShowError(ex, "Marking all notifications read, or reloading the feed after it, failed unexpectedly");
+        }
+    }
+
+    private void ShowError(Exception ex, string unexpectedTemplate, params object?[] args)
+    {
+        _error = Logger.UserMessageFor(ex, unexpectedTemplate, args);
+        _errorIsSessionExpired = ex is SessionExpiredException;
+    }
+
+    private void ClearError()
+    {
+        _error = null;
+        _errorIsSessionExpired = false;
     }
 }

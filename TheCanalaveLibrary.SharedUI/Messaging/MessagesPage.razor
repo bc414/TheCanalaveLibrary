@@ -4,6 +4,8 @@
 @using Microsoft.AspNetCore.Authorization
 @inject IMessagingWriteService WriteService
 @inject NavigationManager Nav
+@inject ILogger<MessagesPage> Logger
+@using Microsoft.Extensions.Logging
 
 @* Page for private messaging.
    Holds all state + handles all mutations. Renders the MessagesDesktop two-pane layout
@@ -63,7 +65,7 @@ else
             <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
                 @if (_listError is not null)
                 {
-                    <InlineAlert Message="@_listError" />
+                    <ErrorAlert Message="@_listError" ShowSignIn="@_listErrorIsSessionExpired" />
                 }
                 @if (_loadingArchived)
                 {
@@ -80,7 +82,8 @@ else
                 }
                 else
                 {
-                    @foreach (var conv in VisibleConversations!)
+                    @* A refused Archived load leaves no list beside its error. *@
+                    @foreach (var conv in VisibleConversations ?? [])
                     {
                         <ConversationListItem Conversation="@conv"
                                              IsSelected="@(conv.ConversationId == ConversationId)" />
@@ -101,7 +104,8 @@ else
                            BusyArchiving="_archiving"
                            BusySending="_replying"
                            BusyLoading="_loadingOlder"
-                           ErrorMessage="@_replyError" />
+                           ErrorMessage="@_replyError"
+                           ErrorIsSessionExpired="@_replyErrorIsSessionExpired" />
         </section>
     </div>
 
@@ -114,7 +118,8 @@ else
                               OnSubmit="HandleSubmitComposeAsync"
                               OnCancel="HandleCancelCompose"
                               Busy="_composeBusy"
-                              ErrorMessage="@_composeError" />
+                              ErrorMessage="@_composeError"
+                              ErrorIsSessionExpired="@_composeErrorIsSessionExpired" />
 }
 
 @code {
@@ -166,6 +171,7 @@ else
     private MessageTab _tab = MessageTab.Inbox;
     private bool _loadingArchived;
     private string? _listError;
+    private bool _listErrorIsSessionExpired;
 
     // ── Thread state ──────────────────────────────────────────────────────────
 
@@ -190,12 +196,14 @@ else
     private MessagingParticipantDto? _composePreset;
     private bool _composeBusy;
     private string? _composeError;
+    private bool _composeErrorIsSessionExpired;
 
     // ── Busy / error ──────────────────────────────────────────────────────────
 
     private bool _isLoading = true;
     private bool _replying;
     private string? _replyError;
+    private bool _replyErrorIsSessionExpired;
     private bool _loadingOlder;
     private bool _archiving;
 
@@ -250,6 +258,7 @@ else
         _allMessages = [];
         _totalMessageCount = 0;
         _replyError = null;
+        _replyErrorIsSessionExpired = false;
 
         if (ConversationId.HasValue)
         {
@@ -304,6 +313,7 @@ else
 
         _replying = true;
         _replyError = null;
+        _replyErrorIsSessionExpired = false;
 
         try
         {
@@ -323,18 +333,21 @@ else
             if (_tab == MessageTab.Archived)
                 _archivedConversations = await LoadArchivedAsync();
         }
-        catch (MessagingValidationException ex)
+        catch (Exception ex)
         {
-            _replyError = ex.Errors.Count > 0 ? ex.Errors[0] : "Validation failed.";
-        }
-        catch (Exception)
-        {
-            _replyError = "Failed to send message. Please try again.";
+            ShowReplyError(ex, "Sending a reply");
         }
         finally
         {
             _replying = false;
         }
+    }
+
+    private void ShowReplyError(Exception ex, string operation)
+    {
+        _replyError = Logger.UserMessageFor(ex, "{Operation} in conversation {ConversationId} failed unexpectedly",
+            operation, ConversationId);
+        _replyErrorIsSessionExpired = ex is SessionExpiredException;
     }
 
     private async Task HandleLoadOlderAsync()
@@ -343,15 +356,21 @@ else
         if (_totalMessageCount <= _allMessages.Count) return;
 
         _loadingOlder = true;
+        _replyError = null;
+        _replyErrorIsSessionExpired = false;
 
         try
         {
-            _currentPage++;
             var olderThread = await WriteService.GetConversationThreadAsync(
-                ConversationId.Value, _currentPage, MessagingConstants.ThreadPageSize);
+                ConversationId.Value, _currentPage + 1, MessagingConstants.ThreadPageSize);
+            _currentPage++;
 
             // Append reversed page (oldest of this page at the end = visually at top).
             _allMessages.AddRange(olderThread.Messages.Reverse());
+        }
+        catch (Exception ex)
+        {
+            ShowReplyError(ex, "Loading older messages");
         }
         finally
         {
@@ -364,6 +383,7 @@ else
         if (_tab == tab) return;
         _tab = tab;
         _listError = null;
+        _listErrorIsSessionExpired = false;
 
         if (tab == MessageTab.Archived)
         {
@@ -372,11 +392,12 @@ else
             {
                 _archivedConversations = await LoadArchivedAsync();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // Same inline-error posture as the page's other user-clicked handlers —
                 // a failed fetch shouldn't take out the whole page via the error boundary.
-                _listError = "Failed to load archived conversations. Please try again.";
+                _listError = Logger.UserMessageFor(ex, "Loading archived conversations failed unexpectedly");
+                _listErrorIsSessionExpired = ex is SessionExpiredException;
             }
             finally
             {
@@ -406,6 +427,7 @@ else
 
         _archiving = true;
         _replyError = null;
+        _replyErrorIsSessionExpired = false;
 
         try
         {
@@ -417,9 +439,9 @@ else
             _conversations = await WriteService.GetConversationsAsync();
             Nav.NavigateTo("/messages");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _replyError = "Failed to update this conversation. Please try again.";
+            ShowReplyError(ex, "Archiving or unarchiving");
         }
         finally
         {
@@ -431,6 +453,7 @@ else
     {
         _composePreset = null;
         _composeError = null;
+        _composeErrorIsSessionExpired = false;
         _composeOpen = true;
     }
 
@@ -438,6 +461,7 @@ else
     {
         _composeOpen = false;
         _composeError = null;
+        _composeErrorIsSessionExpired = false;
         _composePreset = null;
     }
 
@@ -446,6 +470,7 @@ else
     {
         _composeBusy = true;
         _composeError = null;
+        _composeErrorIsSessionExpired = false;
 
         try
         {
@@ -475,17 +500,11 @@ else
             // Navigate to the new thread — page will reload and show the fresh conversation.
             Nav.NavigateTo($"/messages/{newId}");
         }
-        catch (MessagingPermissionException ex)
+        catch (Exception ex)
         {
-            _composeError = ex.Message;
-        }
-        catch (MessagingValidationException ex)
-        {
-            _composeError = ex.Errors.Count > 0 ? ex.Errors[0] : "Validation failed.";
-        }
-        catch (Exception)
-        {
-            _composeError = "Failed to start conversation. Please try again.";
+            _composeError = Logger.UserMessageFor(ex, "Starting a conversation with {RecipientUsername} failed unexpectedly",
+                args.RecipientUsername);
+            _composeErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {

@@ -236,9 +236,8 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving poll {PollId} on blog post {BlogPostId} failed unexpectedly",
-                    _pollEditingId, BlogPostId);
+            Logger.LogUnexpected(ex, "Saving poll {PollId} on blog post {BlogPostId} failed unexpectedly",
+                _pollEditingId, BlogPostId);
             _pollErrors = ExceptionPresenter.GetUserMessages(ex);
             _pollErrorsIsSessionExpired = ex is SessionExpiredException;
         }
@@ -317,8 +316,7 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving blog post {BlogPostId} failed unexpectedly", BlogPostId);
+            Logger.LogUnexpected(ex, "Saving blog post {BlogPostId} failed unexpectedly", BlogPostId);
             _viewModel.ShowServerError(ex);
         }
         finally

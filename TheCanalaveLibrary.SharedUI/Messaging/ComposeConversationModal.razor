@@ -75,7 +75,7 @@
                                  Busy="@Busy" />
             </div>
 
-            <InlineAlert Message="@ErrorMessage" />
+            <ErrorAlert Message="@ErrorMessage" ShowSignIn="@ErrorIsSessionExpired" />
         </div>
     </ChildContent>
 </Modal>
@@ -104,6 +104,9 @@
 
     /// <summary>Shown when submission fails (permission denied, user not found, etc.).</summary>
     [Parameter] public string? ErrorMessage { get; set; }
+
+    /// <summary>True when <see cref="ErrorMessage"/> came from an expired session: offers Sign in.</summary>
+    [Parameter] public bool ErrorIsSessionExpired { get; set; }
 
     private string Subject { get; set; } = string.Empty;
     private UserCardDto? _pickedRecipient;

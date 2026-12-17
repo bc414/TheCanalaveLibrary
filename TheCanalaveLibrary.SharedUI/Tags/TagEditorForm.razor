@@ -87,7 +87,7 @@
             <span class="text-xs text-(--color-text-muted)">(generic archetypes an author may name a specific instance of — OC bases, original settings; never specific entities)</span>
         </div>
 
-        <InlineAlert Message="@_serverError" />
+        <ErrorAlert Message="@_serverError" ShowSignIn="@ServerErrorIsSessionExpired" />
 
         <div class="flex justify-end gap-2">
             <button type="button"
@@ -116,8 +116,11 @@
 
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    /// <summary>Set externally when the write service returns a validation error.</summary>
+    /// <summary>Set externally when the write service refuses the save.</summary>
     [Parameter] public string? ServerError { get; set; }
+
+    /// <summary>True when <see cref="ServerError"/> came from an expired session: offers Sign in.</summary>
+    [Parameter] public bool ServerErrorIsSessionExpired { get; set; }
 
     private TagEditorFormModel _model = new();
     private bool _isSaving;

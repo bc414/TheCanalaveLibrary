@@ -500,8 +500,8 @@ else
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Reloading group {GroupId} after a refused admin assignment failed", GroupId);
-            _rescueRefusal = refusal + " " + ExceptionPresenter.GetUserMessage(ex);
+            _rescueRefusal = refusal + " " + Logger.UserMessageFor(ex,
+                "Reloading group {GroupId} after a refused admin assignment failed", GroupId);
             _isLoading = false;
         }
     }

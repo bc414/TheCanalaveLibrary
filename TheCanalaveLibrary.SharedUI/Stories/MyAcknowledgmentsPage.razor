@@ -2,8 +2,9 @@
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
 @inject IStoryAcknowledgmentWriteService AcknowledgmentService
-@inject IToastService Toasts
+@inject ILogger<MyAcknowledgmentsPage> Logger
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @* Owner-wide Story Acknowledgments management page (WU-StatBadgeProducers) — the single create +
    approval-inbox surface, mirroring MyStoryLineagesPage's shape (one aggregated inbox, not one
@@ -67,6 +68,8 @@
                 @* ── Outgoing credits ─────────────────────────────────────────────── *@
                 <section class="flex flex-col gap-3">
                     <h2 class="text-lg font-semibold text-(--color-text)">Credits you've given</h2>
+
+                    <ErrorAlert Message="@_outgoingError" ShowSignIn="@_outgoingErrorIsSessionExpired" />
 
                     @if (ManageData.Outgoing.Count == 0)
                     {
@@ -179,6 +182,8 @@
 
     private string? _incomingError;
     private bool _incomingErrorIsSessionExpired;
+    private string? _outgoingError;
+    private bool _outgoingErrorIsSessionExpired;
     private readonly List<string> _createErrors = [];
     private bool _createErrorsIsSessionExpired;
 
@@ -241,7 +246,8 @@
         }
         catch (Exception ex)
         {
-            _createErrors.Add(ExceptionPresenter.GetUserMessage(ex));
+            _createErrors.Add(Logger.UserMessageFor(ex, "Crediting user {UserId} on story {StoryId} failed unexpectedly",
+                _pickedUser?.UserId, _storyId));
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -262,7 +268,8 @@
         }
         catch (Exception ex)
         {
-            _incomingError = ExceptionPresenter.GetUserMessage(ex);
+            _incomingError = Logger.UserMessageFor(ex, "Accepting the credit on story {StoryId} as role {RoleId} failed unexpectedly",
+                req.StoryId, req.RoleId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -283,7 +290,8 @@
         }
         catch (Exception ex)
         {
-            _incomingError = ExceptionPresenter.GetUserMessage(ex);
+            _incomingError = Logger.UserMessageFor(ex, "Declining the credit on story {StoryId} as role {RoleId} failed unexpectedly",
+                req.StoryId, req.RoleId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -294,6 +302,8 @@
 
     private async Task HandleRevokeAsync(StoryAcknowledgmentOutgoingDto credit)
     {
+        _outgoingError = null;
+        _outgoingErrorIsSessionExpired = false;
         _busy = true;
         try
         {
@@ -302,7 +312,9 @@
         }
         catch (Exception ex)
         {
-            Toasts.Show(ExceptionPresenter.GetUserMessage(ex), ToastLevel.Danger);
+            _outgoingError = Logger.UserMessageFor(ex, "Revoking the credit of user {UserId} on story {StoryId} failed unexpectedly",
+                credit.AcknowledgedUserId, credit.StoryId);
+            _outgoingErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {

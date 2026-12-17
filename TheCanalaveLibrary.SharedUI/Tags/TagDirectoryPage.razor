@@ -2,6 +2,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject ITagReadService TagReadService
 @inject ITagWriteService TagWriteService
+@inject ILogger<TagDirectoryPage> Logger
+@using Microsoft.Extensions.Logging
 
 @* Tag Directory — /tags browse + mod-edit page (WU27.5; former TagDirectoryDesktop composite
    folded in 2026-07-18, WU-ResponsiveMerge — single responsive tree, page owns its markup).
@@ -103,6 +105,7 @@ else
         <TagEditorForm Directory="Directory"
                        EditingTag="_editingTag"
                        ServerError="@_editorError"
+                       ServerErrorIsSessionExpired="@_editorErrorIsSessionExpired"
                        OnSave="HandleEditorSaveAsync"
                        OnCancel="CloseEditor" />
     </Modal>
@@ -130,6 +133,7 @@ else
     private bool _editorOpen;
     private TagChipDto? _editingTag;   // null = create mode; carries admin fields when from directory
     private string? _editorError;
+    private bool _editorErrorIsSessionExpired;
 
     // ── Delete modal state ────────────────────────────────────────────────────
     private bool _deleteOpen;
@@ -175,6 +179,7 @@ else
     {
         _editingTag = null;
         _editorError = null;
+        _editorErrorIsSessionExpired = false;
         _editorOpen = true;
     }
 
@@ -182,6 +187,7 @@ else
     {
         _editingTag = chip;
         _editorError = null;
+        _editorErrorIsSessionExpired = false;
         _editorOpen = true;
     }
 
@@ -196,11 +202,13 @@ else
         _editorOpen = false;
         _editingTag = null;
         _editorError = null;
+        _editorErrorIsSessionExpired = false;
     }
 
     private async Task HandleEditorSaveAsync(TagEditorFormResult result)
     {
         _editorError = null;
+        _editorErrorIsSessionExpired = false;
         try
         {
             if (_editingTag is null)
@@ -232,9 +240,9 @@ else
             }
             CloseEditor();
         }
-        catch (TagValidationException ex)
+        catch (Exception ex)
         {
-            _editorError = ex.Message;
+            ShowEditorError(ex, "Saving tag {TagId} failed unexpectedly", _editingTag?.TagId);
         }
     }
 
@@ -245,13 +253,19 @@ else
         {
             await DeleteTagAsync(_deletingTag.TagId);
         }
-        catch (TagValidationException ex)
+        catch (Exception ex)
         {
-            // Surface the "in use" error as an editor error for visibility.
-            _editorError = ex.Message;
+            // Surface the refusal (the "in use" error above all) as an editor error for visibility.
+            ShowEditorError(ex, "Deleting tag {TagId} failed unexpectedly", _deletingTag.TagId);
             _editorOpen = true;
         }
         _deleteOpen = false;
         _deletingTag = null;
+    }
+
+    private void ShowEditorError(Exception ex, string unexpectedTemplate, int? tagId)
+    {
+        _editorError = Logger.UserMessageFor(ex, unexpectedTemplate, tagId);
+        _editorErrorIsSessionExpired = ex is SessionExpiredException;
     }
 }

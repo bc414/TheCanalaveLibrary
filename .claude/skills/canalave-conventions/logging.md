@@ -155,7 +155,11 @@ double-log rule):
 2. **Unexpected exception caught by a component's generic `catch (Exception)`** (form submit
    paths that must preserve the draft) — log `Error` with the entity IDs the operation was
    about. Components gain `ILogger<T>` for this (consistent with "services gain loggers when
-   they gain something worth logging").
+   they gain something worth logging"). The log goes through `CatchSiteLogging`
+   (`UserMessageFor` for one message, `LogUnexpected` where the site shows the messages itself,
+   as beside a view model's `ShowServerError` or `GetUserMessages`), never a
+   catch site's own `IsUserFacing` gate: it also skips a WASM `ServerFaultException`, which the
+   server already logged.
 3. **Exception nothing caught** — `CanalaveErrorBoundary` logs `Error` with its `ErrorId`, the
    current trace id, which the fallback UI also shows the user, so a user report can be joined
    to its trace/log. A fault that escapes even the boundaries (framework-level teardown) is

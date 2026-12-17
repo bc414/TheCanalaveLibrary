@@ -11,17 +11,10 @@ namespace TheCanalaveLibrary.Core;
 /// unexpected maps to <see cref="GenericMessage"/> suffixed with the current trace id, so what
 /// the user sees can be joined to what the server logged (logging.md §"Unhandled exceptions").
 ///
-/// Catch-site pattern (components):
-/// <code>
-/// catch (Exception ex)
-/// {
-///     if (!ExceptionPresenter.IsUserFacing(ex))
-///         Logger.LogError(ex, "Saving chapter {ChapterContentId} failed unexpectedly", id);
-///     _errors = ExceptionPresenter.GetUserMessages(ex);
-/// }
-/// </code>
-/// Typed user-facing exceptions are "translate, don't log" (expected traffic); unexpected ones
-/// log at Error — the outermost catcher owns the log, per the no-double-log rule.
+/// A component's catch site logs through SharedUI's <c>CatchSiteLogging</c>, never with its own
+/// <see cref="IsUserFacing"/> gate: typed user-facing exceptions are "translate, don't log"
+/// (expected traffic), a <see cref="ServerFaultException"/> was logged by the server, and anything
+/// else logs at Error — the outermost catcher owns the log, per the no-double-log rule.
 /// </summary>
 public static class ExceptionPresenter
 {
@@ -32,11 +25,10 @@ public static class ExceptionPresenter
     /// <summary>
     /// True when <see cref="GetUserMessages"/> returns a message that fully explains the failure
     /// to the user (typed domain exceptions + the two fixed-text BCL translations). False means
-    /// "unexpected" — the catch site must log at Error before showing the generic message.
-    /// <see cref="ServerFaultException"/> is deliberately excluded even though it carries a
-    /// server-produced trace id: it IS the generic-message path (the server already logged the
-    /// failure at Error when it produced the envelope), so a catch site must not log it again —
-    /// see error-handling.md §"The API error envelope".
+    /// "unexpected": the generic message. <see cref="ServerFaultException"/> is deliberately
+    /// excluded even though it carries a server-produced trace id: it IS the generic-message path.
+    /// The server already logged it at Error when it produced the envelope, so
+    /// <c>CatchSiteLogging.LogUnexpected</c> does not log it again.
     /// </summary>
     public static bool IsUserFacing(Exception ex) => ex
         is CanalaveValidationException

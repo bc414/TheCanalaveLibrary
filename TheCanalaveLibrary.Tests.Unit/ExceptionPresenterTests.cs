@@ -173,4 +173,16 @@ public class ExceptionPresenterTests
         record.Exception.Should().BeSameAs(ex);
         record.StructuredState.Should().Contain(new KeyValuePair<string, string?>("Id", "7"));
     }
+
+    [Fact]
+    public void UserMessageFor_ServerFault_ReturnsGenericWithTheServersId_WithoutALog()
+    {
+        // The server logged it at Error when it produced the envelope; WASM must not log it twice.
+        var logger = new FakeLogger();
+
+        logger.UserMessageFor(new ServerFaultException("server-trace-id-123"), "Vouching {Id} failed unexpectedly", 7)
+            .Should().Contain("server-trace-id-123");
+        logger.LogUnexpected(new ServerFaultException(null), "Vouching {Id} failed unexpectedly", 7);
+        logger.Collector.Count.Should().Be(0);
+    }
 }

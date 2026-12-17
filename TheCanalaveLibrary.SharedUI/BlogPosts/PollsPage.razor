@@ -183,8 +183,7 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving site poll {PollId} failed unexpectedly", _editingPollId);
+            Logger.LogUnexpected(ex, "Saving site poll {PollId} failed unexpectedly", _editingPollId);
             _editorErrors = ExceptionPresenter.GetUserMessages(ex);
             _editorErrorsIsSessionExpired = ex is SessionExpiredException;
         }

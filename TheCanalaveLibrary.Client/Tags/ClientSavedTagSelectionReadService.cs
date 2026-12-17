@@ -17,12 +17,14 @@ public class ClientSavedTagSelectionReadService(HttpClient http) : ISavedTagSele
     /// <summary>Exposed to the write subclass — primary-ctor params can't be shared directly.</summary>
     protected HttpClient Http { get; } = http;
 
+    // The owner reads are gated: an expired session's 401 is the session-expired refusal, not an
+    // HttpRequestException, so the flyout shows it with Sign in.
     public async Task<List<SavedTagSelectionSummaryDto>> GetMySelectionsAsync(SavedTagSelectionSortEnum sort) =>
-        await Http.GetFromJsonAsync<List<SavedTagSelectionSummaryDto>>(
+        await Http.GetTranslatedNullableFromJsonAsync<List<SavedTagSelectionSummaryDto>>(
             $"api/saved-tag-selections?sort={(short)sort}") ?? [];
 
     public async Task<SavedTagSelectionDetailDto?> GetSelectionDetailAsync(int id) =>
-        await Http.GetNullableFromJsonAsync<SavedTagSelectionDetailDto?>($"api/saved-tag-selections/{id}");
+        await Http.GetTranslatedNullableFromJsonAsync<SavedTagSelectionDetailDto?>($"api/saved-tag-selections/{id}");
 
     public async Task<List<SavedTagSelectionDetailDto>> GetPublicSelectionsByUserAsync(int userId) =>
         await Http.GetFromJsonAsync<List<SavedTagSelectionDetailDto>>(

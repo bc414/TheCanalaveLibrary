@@ -3,8 +3,9 @@
 @attribute [Authorize]
 @inject IStoryLineageWriteService LineageService
 @inject IStoryReadService StoryService
-@inject IToastService Toasts
+@inject ILogger<MyStoryLineagesPage> Logger
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @* Owner-wide Story Lineage management page (WU42) — the single create + approval-inbox
    surface (mirrors MySeriesPage/SeriesCreateEditPage's shape; WU42 settled decision: one aggregated
@@ -69,6 +70,8 @@
                 @* ── Outgoing links ───────────────────────────────────────────────── *@
                 <section class="flex flex-col gap-3">
                     <h2 class="text-lg font-semibold text-(--color-text)">Your story lineage</h2>
+
+                    <ErrorAlert Message="@_outgoingError" ShowSignIn="@_outgoingErrorIsSessionExpired" />
 
                     @if (ManageData.Outgoing.Count == 0)
                     {
@@ -186,6 +189,8 @@
 
     private string? _incomingError;
     private bool _incomingErrorIsSessionExpired;
+    private string? _outgoingError;
+    private bool _outgoingErrorIsSessionExpired;
     private readonly List<string> _createErrors = [];
     private bool _createErrorsIsSessionExpired;
 
@@ -253,7 +258,8 @@
         }
         catch (Exception ex)
         {
-            _createErrors.Add(ExceptionPresenter.GetUserMessage(ex));
+            _createErrors.Add(Logger.UserMessageFor(ex, "Requesting a lineage link from story {SourceStoryId} failed unexpectedly",
+                _sourceStoryId));
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -279,7 +285,8 @@
         }
         catch (Exception ex)
         {
-            _incomingError = ExceptionPresenter.GetUserMessage(ex);
+            _incomingError = Logger.UserMessageFor(ex, "Approving lineage {SourceStoryId} → {TargetStoryId} failed unexpectedly",
+                req.SourceStoryId, req.TargetStoryId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -305,7 +312,8 @@
         }
         catch (Exception ex)
         {
-            _incomingError = ExceptionPresenter.GetUserMessage(ex);
+            _incomingError = Logger.UserMessageFor(ex, "Rejecting lineage {SourceStoryId} → {TargetStoryId} failed unexpectedly",
+                req.SourceStoryId, req.TargetStoryId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -331,7 +339,7 @@
         }
         catch (Exception ex)
         {
-            string reloadError = ExceptionPresenter.GetUserMessage(ex);
+            string reloadError = Logger.UserMessageFor(ex, "Reloading the lineage page after a refusal failed unexpectedly");
             _incomingError = _incomingError is null ? reloadError : $"{_incomingError} {reloadError}";
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
         }
@@ -339,6 +347,8 @@
 
     private async Task HandleRemoveAsync(StoryLineageOutgoingDto link)
     {
+        _outgoingError = null;
+        _outgoingErrorIsSessionExpired = false;
         _busy = true;
         try
         {
@@ -347,7 +357,9 @@
         }
         catch (Exception ex)
         {
-            Toasts.Show(ExceptionPresenter.GetUserMessage(ex), ToastLevel.Danger);
+            _outgoingError = Logger.UserMessageFor(ex, "Removing lineage {SourceStoryId} → {TargetStoryId} failed unexpectedly",
+                link.SourceStoryId, link.TargetStoryId);
+            _outgoingErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {

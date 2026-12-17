@@ -150,8 +150,7 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Creating a group blog post failed unexpectedly for group {GroupId}", GroupId);
+            Logger.LogUnexpected(ex, "Creating a group blog post failed unexpectedly for group {GroupId}", GroupId);
             _viewModel.ShowServerError(ex);
         }
         finally

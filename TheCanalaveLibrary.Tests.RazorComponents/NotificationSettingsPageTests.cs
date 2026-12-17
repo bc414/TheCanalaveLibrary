@@ -93,6 +93,21 @@ public class NotificationSettingsPageTests : BunitContext
     }
 
     [Fact]
+    public void ARefusedCategoryToggle_ShowsTheSettingAsItWas_AndSaysWhyBesideIt()
+    {
+        _notifications.WriteFailure = new SessionExpiredException();
+        IRenderedComponent<NotificationSettingsPage> cut = Render<NotificationSettingsPage>();
+        IElement emailToggle() => cut.Find("section[aria-labelledby='cat-" + (int)NotificationCategoryEnum.YourProfile + "'] input[type='checkbox']");
+
+        emailToggle().Change(false);
+
+        emailToggle().HasAttribute("checked").Should().BeTrue("the write was refused, so the stored value stands");
+        IElement row = cut.Find("section[aria-labelledby='cat-" + (int)NotificationCategoryEnum.YourProfile + "']");
+        row.QuerySelector("[role='alert']").Should().NotBeNull("a refusal is shown beside the toggle, not by the page boundary");
+        row.QuerySelectorAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
+    }
+
+    [Fact]
     public void TheToggle_IsDisabledWhileAWriteIsInFlight()
     {
         _messaging.SetNewMessageEmailGate = new TaskCompletionSource();

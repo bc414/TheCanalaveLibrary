@@ -148,8 +148,7 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving site announcement {BlogPostId} failed unexpectedly", BlogPostId);
+            Logger.LogUnexpected(ex, "Saving site announcement {BlogPostId} failed unexpectedly", BlogPostId);
             _viewModel.ShowServerError(ex);
         }
         finally

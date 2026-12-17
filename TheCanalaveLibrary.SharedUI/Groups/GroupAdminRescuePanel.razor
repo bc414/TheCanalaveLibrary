@@ -155,8 +155,8 @@
             try { await LoadMembersAsync(); }
             catch (Exception reloadEx)
             {
-                Logger.LogError(reloadEx, "Reloading group {GroupId}'s members after a refused assignment failed", GroupId);
-                _error += " " + ExceptionPresenter.GetUserMessage(reloadEx);
+                _error += " " + Logger.UserMessageFor(reloadEx,
+                    "Reloading group {GroupId}'s members after a refused assignment failed", GroupId);
                 _loading = false;
             }
         }

@@ -94,6 +94,13 @@ else
                                        title="@(d.Collapsed ? "Show this category expanded by default" : "Show this category collapsed by default")"
                                        @onchange="async e => await HandleToggleAsync(d, emailEnabled: d.EmailEnabled, collapsed: (bool)(e.Value ?? d.Collapsed))" />
                             </div>
+
+                            @if (_settingErrorTypeId == d.TypeId)
+                            {
+                                <div class="col-span-3">
+                                    <ErrorAlert Message="@_settingError" ShowSignIn="@_settingErrorIsSessionExpired" />
+                                </div>
+                            }
                         </div>
                     }
                 </div>
@@ -170,6 +177,9 @@ else
     private bool _pmEmailBusy;
     private string? _pmEmailError;
     private bool _pmEmailErrorIsSessionExpired;
+    private NotificationTypeEnum? _settingErrorTypeId;
+    private string? _settingError;
+    private bool _settingErrorIsSessionExpired;
 
     protected override async Task OnInitializedAsync()
     {
@@ -215,8 +225,23 @@ else
         // for a checked input; this keeps Settings in sync for subsequent interactions).
         Settings = [.. (Settings ?? []).Select(s =>
             s.TypeId == dto.TypeId ? s with { EmailEnabled = emailEnabled, Collapsed = collapsed } : s)];
+        _settingErrorTypeId = null;
+        _settingError = null;
+        _settingErrorIsSessionExpired = false;
 
-        // Persist — service handles sparse upsert/delete (no row stored when both match defaults).
-        await NotificationService.SetSettingAsync(dto.TypeId, emailEnabled, collapsed);
+        try
+        {
+            // Persist — service handles sparse upsert/delete (no row stored when both match defaults).
+            await NotificationService.SetSettingAsync(dto.TypeId, emailEnabled, collapsed);
+        }
+        catch (Exception ex)
+        {
+            // A refused write puts this row back as it was (dto is the row as clicked) and says why
+            // beside it, never escaping to the page boundary.
+            Settings = [.. (Settings ?? []).Select(s => s.TypeId == dto.TypeId ? dto : s)];
+            _settingErrorTypeId = dto.TypeId;
+            _settingError = Logger.UserMessageFor(ex, "Saving notification setting {TypeId} failed unexpectedly", dto.TypeId);
+            _settingErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 }

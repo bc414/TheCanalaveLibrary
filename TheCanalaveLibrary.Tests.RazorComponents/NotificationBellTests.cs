@@ -69,4 +69,31 @@ public class NotificationBellTests : BunitContext
 
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("5"));
     }
+
+    [Fact]
+    public void ARefusedMarkRead_KeepsTheCountAndTheFlyout_AndSaysWhyInIt()
+    {
+        // An expired session's refusal once escaped ActivateAsync into MainLayout's chrome boundary.
+        FakeNotificationWriteService fake = new()
+        {
+            UnreadCount = 1,
+            Notifications = [new NotificationDto(7, NotificationTypeEnum.NewFollowerOnYou, NotificationCategoryEnum.YourProfile,
+                3, "AuthorAlpha", null, "/user/3", 3, IsRead: false, DateTime.UtcNow, Collapsed: false)],
+            WriteFailure = new SessionExpiredException(),
+        };
+        Services.AddSingleton<INotificationReadService>(fake);
+        Services.AddSingleton<INotificationWriteService>(fake);
+        this.AddPersistentComponentState();
+        this.AddAuthorization().SetAuthorized("SeedReader");
+        IRenderedComponent<NotificationBell> cut = Render<NotificationBell>();
+        cut.WaitForAssertion(() => cut.Find("button[aria-label='1 unread notifications']"));
+
+        cut.Find("button[aria-label='1 unread notifications']").Click();
+        cut.FindAll("button").Single(b => b.TextContent.Contains("AuthorAlpha")).Click();
+
+        cut.FindAll("button").Should().Contain(b => b.TextContent.Trim() == "Mark all read", "the flyout stays open");
+        cut.Find("[role='alert']").TextContent.Should().Contain(new SessionExpiredException().Message);
+        cut.FindAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
+        Services.GetRequiredService<NavigationManager>().Uri.Should().NotContain("/user/3");
+    }
 }

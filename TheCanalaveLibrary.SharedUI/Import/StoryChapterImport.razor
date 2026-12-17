@@ -217,11 +217,19 @@
                 {
                     _errors.Add(ex.Message); // per-file failure never aborts the batch
                 }
+                catch (IOException)
+                {
+                    _errors.Add(TooLargeMessage(file.Name));
+                }
             }
             if (drafts.Count > 0)
             {
                 _drafts = drafts;
             }
+        }
+        catch (Exception ex)
+        {
+            ShowParseFailure(ex);
         }
         finally
         {
@@ -260,12 +268,28 @@
         }
         catch (IOException)
         {
-            _errors.Add($"\"{e.File.Name}\" is larger than {ImportLimits.MaxFileBytes / (1024 * 1024)} MB.");
+            _errors.Add(TooLargeMessage(e.File.Name));
+        }
+        catch (Exception ex)
+        {
+            ShowParseFailure(ex);
         }
         finally
         {
             _isParsing = false;
         }
+    }
+
+    private static string TooLargeMessage(string fileName) =>
+        $"\"{fileName}\" is larger than {ImportLimits.MaxFileBytes / (1024 * 1024)} MB.";
+
+    // Anything but an import refusal or an oversized file (the ImportParse limiter's 429 on WASM, an
+    // expired session) still ends the read with a message, never at the page's error boundary.
+    private void ShowParseFailure(Exception ex)
+    {
+        Logger.LogUnexpected(ex, "Parsing an import for story {StoryId} failed unexpectedly", StoryId);
+        _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
+        _errorsIsSessionExpired = ex is SessionExpiredException;
     }
 
     /// <summary>
@@ -296,8 +320,7 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Re-splitting an imported document failed for story {StoryId}", StoryId);
+            Logger.LogUnexpected(ex, "Re-splitting an imported document failed for story {StoryId}", StoryId);
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
             _strategy = previous; // the drafts on screen are still the previous strategy's
@@ -327,7 +350,11 @@
         }
         catch (IOException)
         {
-            _errors.Add($"\"{e.File.Name}\" is larger than {ImportLimits.MaxFileBytes / (1024 * 1024)} MB.");
+            _errors.Add(TooLargeMessage(e.File.Name));
+        }
+        catch (Exception ex)
+        {
+            ShowParseFailure(ex);
         }
         finally
         {
@@ -370,8 +397,7 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Bulk chapter import commit failed for story {StoryId}", StoryId);
+            Logger.LogUnexpected(ex, "Bulk chapter import commit failed for story {StoryId}", StoryId);
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
         }

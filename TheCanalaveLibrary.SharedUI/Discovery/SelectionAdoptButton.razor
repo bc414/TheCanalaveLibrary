@@ -1,6 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject ISavedTagSelectionWriteService WriteService
 @inject IToastService Toasts
+@inject ILogger<SelectionAdoptButton> Logger
+@using Microsoft.Extensions.Logging
 
 @* "Add to my filters" on a selection permalink — copy-on-write adoption (WU43 semantics, surfaced
    on the permalink by an owner ruling). Creates an independently-owned copy; the source is never
@@ -13,12 +15,15 @@
 
    Outer Margin Rule: root has no m-* — parent controls spacing. *@
 
-<button type="button"
-        class="shrink-0 rounded-md bg-(--color-mission) px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50"
-        disabled="@(_busy || _adopted)"
-        @onclick="AdoptAsync">
-    @(_adopted ? "Added to your filters" : _busy ? "Adding…" : "Add to my filters")
-</button>
+<div class="flex shrink-0 flex-col items-end gap-2">
+    <button type="button"
+            class="shrink-0 rounded-md bg-(--color-mission) px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50"
+            disabled="@(_busy || _adopted)"
+            @onclick="AdoptAsync">
+        @(_adopted ? "Added to your filters" : _busy ? "Adding…" : "Add to my filters")
+    </button>
+    <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
+</div>
 
 @code {
     /// <summary>Source selection to copy. Must be a public selection the viewer can see.</summary>
@@ -26,10 +31,14 @@
 
     private bool _busy;
     private bool _adopted;
+    private string? _error;
+    private bool _errorIsSessionExpired;
 
     private async Task AdoptAsync()
     {
         _busy = true;
+        _error = null;
+        _errorIsSessionExpired = false;
         try
         {
             await WriteService.CopyPublicSelectionAsync(SelectionId);
@@ -37,9 +46,11 @@
             // A system event with no inline home — the correct toast case, not a validation error.
             Toasts.Show("Added to your saved tag selections.", ToastLevel.Success);
         }
-        catch (SavedTagSelectionValidationException ex)
+        catch (Exception ex)
         {
-            Toasts.Show(ex.Message, ToastLevel.Warning);
+            // A refusal shows beside the button, never as a toast.
+            _error = Logger.UserMessageFor(ex, "Copying saved tag selection {SelectionId} failed unexpectedly", SelectionId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {

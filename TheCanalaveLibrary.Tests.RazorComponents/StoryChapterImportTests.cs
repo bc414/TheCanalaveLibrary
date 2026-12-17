@@ -65,6 +65,22 @@ public class StoryChapterImportTests : BunitContext
         cut.Find("#chapter-import-split-strategy").HasAttribute("disabled").Should().BeFalse();
     }
 
+    [Fact]
+    public void AParseTheLimiterRefuses_EndsReading_AndShowsAMessage()
+    {
+        // On WASM the ImportParse limiter's plain-text 429 is an HttpRequestException, which used to
+        // escape the handler and leave the panel on "Reading…".
+        _import.ParseFailure = new HttpRequestException("429", null, System.Net.HttpStatusCode.TooManyRequests);
+        IRenderedComponent<StoryChapterImport> cut = Render<StoryChapterImport>(p => p.Add(c => c.StoryId, 13));
+        cut.FindAll("button").First(b => b.TextContent.Contains("Import chapters")).Click();
+
+        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("# Part One\n", "story.md"));
+
+        cut.WaitForAssertion(() =>
+            cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage));
+        cut.Markup.Should().NotContain("Reading…");
+    }
+
     private IRenderedComponent<StoryChapterImport> RenderWithParsedDocument()
     {
         IRenderedComponent<StoryChapterImport> cut = Render<StoryChapterImport>(p => p.Add(c => c.StoryId, 13));
@@ -87,8 +103,11 @@ public class StoryChapterImportTests : BunitContext
 
         public SplitStrategy? LastStrategy { get; private set; }
 
+        /// <summary>Thrown by every parse, if set.</summary>
+        public Exception? ParseFailure { get; set; }
+
         public Task<ImportParseResult> ParseDocumentAsync(Stream file, string fileName, ImportFormat format) =>
-            Task.FromResult(new ImportParseResult(
+            ParseFailure is not null ? Task.FromException<ImportParseResult>(ParseFailure) : Task.FromResult(new ImportParseResult(
                 NormalizedHtml: "<h2>Part One</h2><p>Chapter 1</p><p>Text.</p>",
                 SuggestedStrategy: SplitStrategy.TopHeading,
                 AvailableStrategies: [SplitStrategy.None, SplitStrategy.TopHeading, SplitStrategy.ChapterTextPattern],

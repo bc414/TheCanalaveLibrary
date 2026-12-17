@@ -21,8 +21,11 @@ internal sealed class FakeSavedTagSelectionReadService : ISavedTagSelectionReadS
     /// </summary>
     public Dictionary<int, SavedTagSelectionDetailDto> PermalinkById { get; set; } = [];
 
+    /// <summary>Thrown by the owner list read, if set (a refused open or sort change).</summary>
+    public Exception? MySelectionsException { get; set; }
+
     public Task<List<SavedTagSelectionSummaryDto>> GetMySelectionsAsync(SavedTagSelectionSortEnum sort) =>
-        Task.FromResult(MySelections);
+        MySelectionsException is null ? Task.FromResult(MySelections) : Task.FromException<List<SavedTagSelectionSummaryDto>>(MySelectionsException);
 
     public Task<SavedTagSelectionDetailDto?> GetSelectionDetailAsync(int id) =>
         Task.FromResult(DetailsById.GetValueOrDefault(id));

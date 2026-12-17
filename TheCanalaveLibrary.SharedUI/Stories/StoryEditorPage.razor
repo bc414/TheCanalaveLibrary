@@ -362,8 +362,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Changing the status of story {StoryId} failed unexpectedly", StoryId);
+            Logger.LogUnexpected(ex, "Changing the status of story {StoryId} failed unexpectedly", StoryId);
             _lifecycleErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
         }
@@ -465,8 +464,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving story {StoryId} failed unexpectedly", StoryId);
+            Logger.LogUnexpected(ex, "Saving story {StoryId} failed unexpectedly", StoryId);
             _viewModel.ShowServerError(ex);
         }
         finally
@@ -529,8 +527,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Cover {CoverOperation} for story {StoryId} failed unexpectedly", operation, StoryId);
+            Logger.LogUnexpected(ex, "Cover {CoverOperation} for story {StoryId} failed unexpectedly", operation, StoryId);
             _viewModel.ShowServerError(ex);
         }
         finally
@@ -575,8 +572,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Deleting story {StoryId} failed unexpectedly", StoryId);
+            Logger.LogUnexpected(ex, "Deleting story {StoryId} failed unexpectedly", StoryId);
             _deleteErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _deleteErrorIsSessionExpired = ex is SessionExpiredException;
             _deleting = false;
@@ -634,8 +630,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Requesting link verification failed unexpectedly for link {LinkId}", storyExternalLinkId);
+            Logger.LogUnexpected(ex, "Requesting link verification failed unexpectedly for link {LinkId}", storyExternalLinkId);
             _viewModel.ShowServerError(ex);
         }
     }

@@ -114,10 +114,10 @@ keep its Sign-in link honest:
 - **A dialog's own load is a catch site too** (see `.claude/rules/layers/error-handling.md`).
 - **A refusal is never a toast.** A page's own operations (join, leave, add or remove a story)
   show their refusal in an `ErrorAlert` beside the controls that caused it, and log an unexpected
-  failure at `Error` like any other catch site (`GroupPage`). Older surfaces that still toast a
-  refusal are not precedent.
+  failure at `Error` like any other catch site (`GroupPage`).
 
 **Logging note:** `ServerFaultException` is deliberately **not** user-facing
 (`ExceptionPresenter.IsUserFacing` excludes it — it's the generic-message path) but must not be
 double-logged at the client catch site: the failure was already logged at `Error` server-side
-when the envelope was produced; the client only re-presents the trace id.
+when the envelope was produced; the client only re-presents the trace id. `CatchSiteLogging`'s
+`LogUnexpected` is the one gate that skips it.

@@ -159,4 +159,19 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
 
         _writeService.LastDeletedId.Should().Be(1);
     }
+
+    [Fact]
+    public async Task ARefusedSortChange_ShowsWhyInTheFlyout_WithSignIn()
+    {
+        // An expired session's refusal once reached the page's error boundary from here.
+        _auth.SetAuthorized("user");
+        IRenderedComponent<SavedTagSelectionLoadFlyout> cut = Render<SavedTagSelectionLoadFlyout>();
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
+
+        _readService.MySelectionsException = new SessionExpiredException();
+        await cut.Find("select").ChangeAsync(new ChangeEventArgs { Value = "2" });
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(new SessionExpiredException().Message);
+        cut.FindAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
+    }
 }

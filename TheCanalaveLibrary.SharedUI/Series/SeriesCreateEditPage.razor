@@ -4,7 +4,6 @@
 @attribute [Authorize]
 @inject ISeriesWriteService SeriesService
 @inject IStoryReadService StoryService
-@inject IToastService Toasts
 @inject NavigationManager Nav
 @inject ILogger<SeriesCreateEditPage> Logger
 @using Microsoft.Extensions.Logging
@@ -36,7 +35,7 @@
                     @(SeriesId.HasValue ? "Edit Series" : "Create a New Series")
                 </h1>
 
-                <InlineAlert Messages="@_errors" />
+                <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
 
                 @* ── Name / Description form ─────────────────────────────────────── *@
                 <div class="flex flex-col gap-6 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
@@ -150,11 +149,12 @@
                     </div>
 
                     @* ── Delete series ────────────────────────────────────────────── *@
-                    <div class="flex justify-end">
+                    <div class="flex flex-col items-end gap-2">
                         <button type="button" @onclick="() => _showDeleteConfirm = true"
                                 class="text-sm text-(--color-danger) hover:underline">
                             Delete this series
                         </button>
+                        <ErrorAlert Message="@_deleteError" ShowSignIn="@_deleteErrorIsSessionExpired" />
                     </div>
                 }
             </div>
@@ -188,6 +188,7 @@
     private bool _forbidden;
     private bool _busy;
     private List<string> _errors = [];
+    private bool _errorsIsSessionExpired;
     private int? _currentUserId;
 
     // Persisted across the prerender→interactive handoff ([PersistentState]) — the loaded-for-edit
@@ -204,6 +205,8 @@
     private string? _memberError;
     private bool _memberErrorIsSessionExpired;
     private bool _showDeleteConfirm;
+    private string? _deleteError;
+    private bool _deleteErrorIsSessionExpired;
 
     private bool _initialized;
     // The route this instance last loaded: null = /series/new, an id = its edit route. ONE key for
@@ -239,9 +242,12 @@
         _isLoading = true;
         _forbidden = false;
         _errors.Clear();
+        _errorsIsSessionExpired = false;
         _addStoryId = null;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
+        _deleteError = null;
+        _deleteErrorIsSessionExpired = false;
         _showDeleteConfirm = false;
         await LoadForRouteAsync(initialLoad: false);
     }
@@ -321,6 +327,7 @@
     private async Task HandleSubmitAsync()
     {
         _errors.Clear();
+        _errorsIsSessionExpired = false;
         _busy = true;
 
         try
@@ -361,9 +368,9 @@
             // above all the create throttle's "wait N seconds" (ContentCreate, owner ruling) and
             // an expired session — and only a genuinely unexpected failure is logged and shown as
             // the generic message with its error id.
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving series {SeriesId} failed unexpectedly", SeriesId);
+            Logger.LogUnexpected(ex, "Saving series {SeriesId} failed unexpectedly", SeriesId);
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
+            _errorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {
@@ -387,8 +394,7 @@
         }
         catch (Exception ex)
         {
-            _memberError = ExceptionPresenter.GetUserMessage(ex);
-            _memberErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowMemberError(ex, "Adding a story");
         }
         finally
         {
@@ -409,8 +415,7 @@
         }
         catch (Exception ex)
         {
-            _memberError = ExceptionPresenter.GetUserMessage(ex);
-            _memberErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowMemberError(ex, "Removing a story");
         }
         finally
         {
@@ -447,13 +452,18 @@
         }
         catch (Exception ex)
         {
-            _memberError = ExceptionPresenter.GetUserMessage(ex);
-            _memberErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowMemberError(ex, "Reordering the stories");
         }
         finally
         {
             _memberBusy = false;
         }
+    }
+
+    private void ShowMemberError(Exception ex, string operation)
+    {
+        _memberError = Logger.UserMessageFor(ex, "{Operation} in series {SeriesId} failed unexpectedly", operation, SeriesId);
+        _memberErrorIsSessionExpired = ex is SessionExpiredException;
     }
 
     private async Task ReloadMembersAsync()
@@ -469,6 +479,8 @@
     private async Task HandleDeleteConfirmAsync()
     {
         if (!SeriesId.HasValue) return;
+        _deleteError = null;
+        _deleteErrorIsSessionExpired = false;
         try
         {
             await SeriesService.DeleteSeriesAsync(SeriesId.Value);
@@ -476,7 +488,8 @@
         }
         catch (Exception ex)
         {
-            Toasts.Show(ExceptionPresenter.GetUserMessage(ex), ToastLevel.Danger);
+            _deleteError = Logger.UserMessageFor(ex, "Deleting series {SeriesId} failed unexpectedly", SeriesId);
+            _deleteErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

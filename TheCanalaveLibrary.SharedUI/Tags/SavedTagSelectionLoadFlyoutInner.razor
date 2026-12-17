@@ -30,7 +30,7 @@
     <Modal IsOpen="_open" IsOpenChanged="(bool open) => { if (!open) Close(); }"
            Title="Saved tag selections" PanelClass="flex max-h-[80vh] w-full max-w-md flex-col">
         <ChildContent>
-                <InlineAlert Messages="@_errors" />
+                <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
 
                 <div class="mb-3 flex flex-col gap-2 sm:flex-row">
                     <input type="search"
@@ -164,6 +164,7 @@
     private SavedTagSelectionSortEnum _sort = SavedTagSelectionSortEnum.DateCreatedDesc;
     private List<SavedTagSelectionSummaryDto> _selections = [];
     private List<string> _errors = [];
+    private bool _errorsIsSessionExpired;
     private int? _menuOpenId;
     private int? _renamingId;
     private string _renameNickname = string.Empty;
@@ -215,15 +216,33 @@
     private async Task RefreshAsync()
     {
         _loading = true;
-        _errors = [];
+        ClearErrors();
         try
         {
             _selections = await ReadService.GetMySelectionsAsync(_sort);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex, "Loading saved tag selections");
         }
         finally
         {
             _loading = false;
         }
+    }
+
+    // Every handler's refusal shows here in the flyout, never through the page's error boundary.
+    private void ShowError(Exception ex, string operation, int? selectionId = null)
+    {
+        Logger.LogUnexpected(ex, "{Operation} (selection {SelectionId}) failed unexpectedly", operation, selectionId);
+        _errors = [.. ExceptionPresenter.GetUserMessages(ex)];
+        _errorsIsSessionExpired = ex is SessionExpiredException;
+    }
+
+    private void ClearErrors()
+    {
+        _errors = [];
+        _errorsIsSessionExpired = false;
     }
 
     private async Task OnSortChangedAsync(ChangeEventArgs e)
@@ -238,7 +257,17 @@
     private async Task ApplyAsync(int id)
     {
         _menuOpenId = null;
-        SavedTagSelectionDetailDto? detail = await ReadService.GetSelectionDetailAsync(id);
+        ClearErrors();
+        SavedTagSelectionDetailDto? detail;
+        try
+        {
+            detail = await ReadService.GetSelectionDetailAsync(id);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex, "Applying a saved tag selection", id);
+            return;
+        }
         if (detail is null) return;
         await OnApply.InvokeAsync(detail);
         Close();
@@ -289,8 +318,17 @@
     private async Task DeleteConfirmedAsync()
     {
         if (_confirmDeleteId is not int id) return;
-        await WriteService.DeleteAsync(id);
         _confirmDeleteId = null;
+        ClearErrors();
+        try
+        {
+            await WriteService.DeleteAsync(id);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex, "Deleting a saved tag selection", id);
+            return;
+        }
         await RefreshAsync();
     }
 
@@ -302,7 +340,7 @@
     /// </summary>
     private async Task UpdatePreservingTagsAsync(int id, Func<SavedTagSelectionInput, SavedTagSelectionInput> mutate)
     {
-        _errors = [];
+        ClearErrors();
         try
         {
             SavedTagSelectionDetailDto? detail = await ReadService.GetSelectionDetailAsync(id);
@@ -318,9 +356,9 @@
             await WriteService.UpdateAsync(id, mutate(current));
             await RefreshAsync();
         }
-        catch (SavedTagSelectionValidationException ex)
+        catch (Exception ex)
         {
-            _errors = [.. ex.Errors];
+            ShowError(ex, "Updating a saved tag selection", id);
         }
     }
 }

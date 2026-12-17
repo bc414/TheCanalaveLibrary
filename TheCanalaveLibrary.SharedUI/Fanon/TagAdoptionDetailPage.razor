@@ -130,35 +130,31 @@
 
     private async Task AdoptOneAsync(int storyId)
     {
-        await RunAsync(() => FanonWriteService.AdoptAsync(TagId, storyId));
+        await RunAsync("Tag adoption", async () => _lastResult = await FanonWriteService.AdoptAsync(TagId, storyId));
     }
 
     private async Task AdoptAllAsync()
     {
-        await RunAsync(() => FanonWriteService.AdoptAllAsync(TagId));
+        await RunAsync("Tag adoption", async () => _lastResult = await FanonWriteService.AdoptAllAsync(TagId));
     }
 
-    private async Task RunAsync(Func<Task<AdoptResultDto>> action)
+    private Task SetDismissedAsync(bool dismissed) =>
+        RunAsync(dismissed ? "Dismissing a tag adoption" : "Restoring a tag adoption",
+            () => FanonWriteService.SetDismissedAsync(TagId, dismissed));
+
+    private async Task RunAsync(string operation, Func<Task> action)
     {
         _error = null;
         _errorIsSessionExpired = false;
         try
         {
-            _lastResult = await action();
+            await action();
             Page = await FanonService.GetMyAdoptionPageAsync(TagId);
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Tag adoption failed for tag {TagId}", TagId);
-            _error = string.Join(" ", ExceptionPresenter.GetUserMessages(ex));
+            _error = Logger.UserMessageFor(ex, "{Operation} failed for tag {TagId}", operation, TagId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
-    }
-
-    private async Task SetDismissedAsync(bool dismissed)
-    {
-        await FanonWriteService.SetDismissedAsync(TagId, dismissed);
-        Page = await FanonService.GetMyAdoptionPageAsync(TagId);
     }
 }

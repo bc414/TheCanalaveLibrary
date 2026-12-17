@@ -1,5 +1,7 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject IChapterReadMarkWriteService ReadMarkWriteService
+@inject ILogger<ChapterList> Logger
+@using Microsoft.Extensions.Logging
 
 @* Stateful chapter list for the story landing page (WU25, rebuilt in WU45 / spec §5.28 + the
    WU45 settled design, an owner ruling). Coordination composite (was a pure leaf): injects
@@ -27,7 +29,7 @@
    (InteractiveAuto-safe by construction). *@
 
 <div>
-    <InlineAlert Message="@_errorMessage"/>
+    <ErrorAlert Message="@_errorMessage" ShowSignIn="@_errorMessageIsSessionExpired"/>
 
     @{ bool currentArcCollapsed = false; }
     @foreach (ChapterListItem item in BuildItems())
@@ -132,6 +134,7 @@
     private readonly HashSet<string> _revealedRuns = [];           // expander keys shown in place
     private readonly Dictionary<int, (bool IsRead, float Progress)> _readOverrides = []; // post-mark overlay
     private string? _errorMessage;
+    private bool _errorMessageIsSessionExpired;
 
     private IEnumerable<ChapterListEntryDto> VisibleEntries() =>
         Chapters.Where(c => c.IsPublished || ShowDrafts)
@@ -158,12 +161,14 @@
         try
         {
             _errorMessage = null;
+            _errorMessageIsSessionExpired = false;
             await ReadMarkWriteService.SetChapterReadAsync(entry.ChapterId, target);
             _readOverrides[entry.ChapterId] = (target, target ? 1f : 0f);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _errorMessage = "Couldn't update the chapter's read state. Please try again.";
+            _errorMessage = Logger.UserMessageFor(ex, "Marking chapter {ChapterId} read={IsRead} failed unexpectedly", entry.ChapterId, target);
+            _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
     }
 
@@ -172,13 +177,15 @@
         try
         {
             _errorMessage = null;
+            _errorMessageIsSessionExpired = false;
             await ReadMarkWriteService.SetAllChaptersReadAsync(StoryId, isRead);
             foreach (ChapterListEntryDto c in Chapters.Where(c => c.IsPublished))
                 _readOverrides[c.ChapterId] = (isRead, isRead ? 1f : 0f);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _errorMessage = "Couldn't update the chapters' read state. Please try again.";
+            _errorMessage = Logger.UserMessageFor(ex, "Marking every chapter of story {StoryId} read={IsRead} failed unexpectedly", StoryId, isRead);
+            _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

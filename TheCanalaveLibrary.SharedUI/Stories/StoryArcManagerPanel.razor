@@ -1,6 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject IStoryArcWriteService StoryArcWriteService
 @inject IChapterReadService ChapterReadService
+@inject ILogger<StoryArcManagerPanel> Logger
+@using Microsoft.Extensions.Logging
 
 @* Arc manager (WU45 — settled shape: editable arc rows BESIDE a live read-only
    chapter-list preview that highlights each arc's span as ranges are edited). A separate panel
@@ -8,7 +10,7 @@
    page's edit mode. The range fields are the source of truth; the preview is a sanity-check
    surface, not an alternate input. Arc order is a consequence of StartChapterNumber (SortOrder
    was eliminated) — there is deliberately no drag-reorder here. Server-side validation
-   (no-overlap, Start ≤ End, unique title) is the authority; errors surface via InlineAlert.
+   (no-overlap, Start ≤ End, unique title) is the authority; errors surface via ErrorAlert.
    Outer Margin Rule: no outer margin on the root; the parent spaces the panel. *@
 
 <section>
@@ -174,17 +176,9 @@
                     new CreateStoryArcDto(StoryId, row.Title, row.Start, row.End));
             await ReloadArcsAsync(); // server truth: assigned ids + StartChapterNumber ordering
         }
-        catch (StoryArcValidationException ex)
-        {
-            _errorMessages = [.. ex.Errors];
-            _errorMessagesIsSessionExpired = false;
-        }
         catch (Exception ex)
         {
-            _errorMessages = ExceptionPresenter.IsUserFacing(ex)
-                ? [.. ExceptionPresenter.GetUserMessages(ex)]
-                : ["Couldn't save the arc. Please try again."];
-            _errorMessagesIsSessionExpired = ex is SessionExpiredException;
+            ShowError(ex, "Saving", row.StoryArcId);
         }
     }
 
@@ -200,10 +194,14 @@
         }
         catch (Exception ex)
         {
-            _errorMessages = ExceptionPresenter.IsUserFacing(ex)
-                ? [.. ExceptionPresenter.GetUserMessages(ex)]
-                : ["Couldn't delete the arc. Please try again."];
-            _errorMessagesIsSessionExpired = ex is SessionExpiredException;
+            ShowError(ex, "Deleting", arcId);
         }
+    }
+
+    private void ShowError(Exception ex, string operation, int? arcId)
+    {
+        Logger.LogUnexpected(ex, "{Operation} arc {StoryArcId} of story {StoryId} failed unexpectedly", operation, arcId, StoryId);
+        _errorMessages = [.. ExceptionPresenter.GetUserMessages(ex)];
+        _errorMessagesIsSessionExpired = ex is SessionExpiredException;
     }
 }

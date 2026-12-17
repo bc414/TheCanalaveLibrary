@@ -91,6 +91,8 @@ else
                                IsOwner="@_isOwner"
                                RelationshipState="@_relationship"
                                OnRemoveVouch="@HandleRemoveVouchAsync"
+                               RemoveVouchError="@_removeVouchError"
+                               RemoveVouchErrorIsSessionExpired="@_removeVouchErrorIsSessionExpired"
                                OnReportUser="@(_currentUserId is null ? default : EventCallback.Factory.Create<int>(this, HandleReportUser))" />
 
                 @* Reporting a user was unreachable until WU-UserModeration: ReportedEntityType.User
@@ -252,6 +254,10 @@ else
                                         </button>
                                     }
                                 </div>
+                                @if (_copyErrorSelectionId == selection.Id)
+                                {
+                                    <ErrorAlert Message="@_copyError" ShowSignIn="@_copyErrorIsSessionExpired" />
+                                }
                                 @if (!string.IsNullOrWhiteSpace(selection.Description))
                                 {
                                     <p class="text-sm text-(--color-text-muted)">@selection.Description</p>
@@ -398,6 +404,13 @@ else
     private int? _currentUserId;
     private bool _isOwner;
 
+    // Inline refusals: the banner's vouch removal, and the Tag Selections card whose copy was refused.
+    private string? _removeVouchError;
+    private bool _removeVouchErrorIsSessionExpired;
+    private int? _copyErrorSelectionId;
+    private string? _copyError;
+    private bool _copyErrorIsSessionExpired;
+
     // Per-viewer supplementary state — deterministic per viewer, so the prerender→interactive
     // re-fetch is flicker-free; not persisted (same treatment as StoryPage's _usiState).
     private UserRelationshipStateDto? _relationship; // null = anonymous or owner
@@ -515,6 +528,9 @@ else
 
         _tab = newTab;
         _isLoading = true;
+        _removeVouchError = null;
+        _removeVouchErrorIsSessionExpired = false;
+        _copyErrorSelectionId = null;
 
         // Internal SPA navigations never prerender, so persisted values from the previous
         // user/tab must not short-circuit the reload — clear them and let the loaders fetch
@@ -721,10 +737,20 @@ else
 
     private async Task HandleRemoveVouchAsync(int vouchedUserId)
     {
-        await FollowingWriteService.RemoveVouchAsync(vouchedUserId);
-        // Reload the banner's vouch list — refresh the header (plain assignment: this is a
-        // post-write refresh, never a restore site).
-        Header = await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
+        _removeVouchError = null;
+        _removeVouchErrorIsSessionExpired = false;
+        try
+        {
+            await FollowingWriteService.RemoveVouchAsync(vouchedUserId);
+            // Reload the banner's vouch list — refresh the header (plain assignment: this is a
+            // post-write refresh, never a restore site).
+            Header = await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
+        }
+        catch (Exception ex)
+        {
+            _removeVouchError = Logger.UserMessageFor(ex, "Removing the vouch for user {VouchedUserId} failed unexpectedly", vouchedUserId);
+            _removeVouchErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     // ── Tag Selections tab — copy-on-write share (WU43) ───────────────────────────
@@ -732,19 +758,24 @@ else
     /// <summary>
     /// "Add to my filters" on a public selection card. Copy-on-write — the new row lands only in the
     /// copier's own SavedTagSelectionLoadFlyout, never on this profile page, so no local reload is
-    /// needed. Feedback is a toast (transient system event, no inline home on this page) rather than
-    /// InlineAlert/ConfirmDialog — see error-handling.md feedback-channel rules.
+    /// needed. Success is a toast (a transient system event with no inline home on this page); a
+    /// refusal shows on the card whose button caused it, never as a toast.
     /// </summary>
     private async Task HandleCopyTagSelectionAsync(int sourceId)
     {
+        _copyErrorSelectionId = null;
+        _copyError = null;
+        _copyErrorIsSessionExpired = false;
         try
         {
             await TagSelectionWriteService.CopyPublicSelectionAsync(sourceId);
             Toasts.Show("Added to your saved tag selections.", ToastLevel.Success);
         }
-        catch (Exception ex) when (ex is SavedTagSelectionValidationException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex)
         {
-            Toasts.Show(ExceptionPresenter.GetUserMessage(ex), ToastLevel.Danger);
+            _copyErrorSelectionId = sourceId;
+            _copyError = Logger.UserMessageFor(ex, "Copying saved tag selection {SelectionId} failed unexpectedly", sourceId);
+            _copyErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

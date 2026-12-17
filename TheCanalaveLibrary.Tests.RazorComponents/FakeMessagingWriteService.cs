@@ -44,10 +44,15 @@ public class FakeMessagingWriteService : IMessagingWriteService
 
     public List<ConversationScope> GetConversationsCalls { get; } = [];
 
+    /// <summary>When set, the archived-scope read throws this (a refused Archived tab).</summary>
+    public Exception? ArchivedListException { get; set; }
+
     public Task<IReadOnlyList<ConversationSummaryDto>> GetConversationsAsync(
         ConversationScope scope = ConversationScope.Active)
     {
         GetConversationsCalls.Add(scope);
+        if (scope == ConversationScope.Archived && ArchivedListException is not null)
+            return Task.FromException<IReadOnlyList<ConversationSummaryDto>>(ArchivedListException);
 
         // Mirrors ServerMessagingReadService: scopes are disjoint slices of the store.
         bool archived = scope == ConversationScope.Archived;
@@ -116,9 +121,14 @@ public class FakeMessagingWriteService : IMessagingWriteService
         return Task.CompletedTask;
     }
 
+    /// <summary>When set, <see cref="SetArchivedAsync"/> records the call and then throws this (a refused archive).</summary>
+    public Exception? SetArchivedException { get; set; }
+
     public Task SetArchivedAsync(int conversationId, bool archived)
     {
         SetArchivedCalls.Add((conversationId, archived));
+        if (SetArchivedException is not null)
+            return Task.FromException(SetArchivedException);
 
         // Mutate the store so a follow-up GetConversationsAsync reflects the change, the same
         // way the real service would.

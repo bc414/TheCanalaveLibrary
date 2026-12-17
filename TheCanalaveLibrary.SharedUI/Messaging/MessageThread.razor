@@ -88,7 +88,7 @@ else
         <div class="border-t border-(--color-border) px-4 py-3">
             @if (!string.IsNullOrEmpty(ErrorMessage))
             {
-                <div class="mb-2"><InlineAlert Message="@ErrorMessage" /></div>
+                <div class="mb-2"><ErrorAlert Message="@ErrorMessage" ShowSignIn="@ErrorIsSessionExpired" /></div>
             }
             <MessageComposer @ref="_composer"
                              OnSend="OnSendReply"
@@ -122,8 +122,11 @@ else
     /// <summary>Shows a spinner on the "Load older" button while fetching.</summary>
     [Parameter] public bool BusyLoading { get; set; }
 
-    /// <summary>Shown above the composer when a send or load fails.</summary>
+    /// <summary>Shown above the composer when a send, load or archive fails.</summary>
     [Parameter] public string? ErrorMessage { get; set; }
+
+    /// <summary>True when <see cref="ErrorMessage"/> came from an expired session: offers Sign in.</summary>
+    [Parameter] public bool ErrorIsSessionExpired { get; set; }
 
     /// <summary>
     /// Current archived state of this conversation for the viewer. Drives the header button's

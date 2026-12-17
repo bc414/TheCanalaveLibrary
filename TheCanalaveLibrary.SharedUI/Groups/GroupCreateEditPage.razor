@@ -4,7 +4,9 @@
 @attribute [Authorize]
 @inject IGroupWriteService GroupService
 @inject NavigationManager Nav
+@inject ILogger<GroupCreateEditPage> Logger
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @* Group create/edit page — Pattern 1 edit side (identity-and-authorization.md "Two content-editing patterns, by content weight").
    Audience type is selected as a preset radio (Standard/SFW Only/Mature) which maps to the
@@ -36,7 +38,7 @@
 
                 @if (_errors.Count > 0)
                 {
-                    <div class="mb-4"><InlineAlert Messages="@_errors" /></div>
+                    <div class="mb-4"><ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" /></div>
                 }
 
                 <div class="flex flex-col gap-6 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
@@ -120,6 +122,7 @@
     private bool _forbidden;
     private bool _busy;
     private List<string> _errors = [];
+    private bool _errorsIsSessionExpired;
 
     protected override async Task OnInitializedAsync()
     {
@@ -158,6 +161,7 @@
     private async Task HandleSubmitAsync()
     {
         _errors.Clear();
+        _errorsIsSessionExpired = false;
         _busy = true;
 
         try
@@ -184,17 +188,15 @@
                 Nav.NavigateTo($"/group/{newId}/{StorySlug.Slugify(_name)}");
             }
         }
-        catch (GroupValidationException ex)
-        {
-            _errors.AddRange(ex.Errors);
-        }
         catch (UnauthorizedAccessException)
         {
             _forbidden = true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _errors.Add("An unexpected error occurred. Please try again.");
+            Logger.LogUnexpected(ex, "Saving group {GroupId} failed unexpectedly", GroupId);
+            _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
+            _errorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {

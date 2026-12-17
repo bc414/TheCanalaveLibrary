@@ -134,10 +134,14 @@
                             }
                             else if (group.UnnotifiedAuthorCount > 0)
                             {
-                                <button type="button" @onclick="() => NotifyNewAsync(group)"
+                                <button type="button" @onclick="() => NotifyNewAsync(group, groupKey)"
                                         class="self-start text-xs text-(--color-action-ink) hover:underline">
                                     Notify @group.UnnotifiedAuthorCount new @(group.UnnotifiedAuthorCount == 1 ? "author" : "authors")
                                 </button>
+                                @if (_notifyGroupKey == groupKey)
+                                {
+                                    <ErrorAlert Message="@_notifyError" ShowSignIn="@_notifyErrorIsSessionExpired" />
+                                }
                             }
                         </Authorized>
                     </AuthorizeView>
@@ -188,6 +192,9 @@
     private string _newTagName = "";
     private string? _linkError;
     private bool _linkErrorIsSessionExpired;
+    private string? _notifyGroupKey;
+    private string? _notifyError;
+    private bool _notifyErrorIsSessionExpired;
 
     private string Title => _axis == TagTypeEnum.Character ? "Original characters" : "Original settings";
 
@@ -291,15 +298,16 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Linking fanon group {Name} failed", group.Name);
-            _linkError = string.Join(" ", ExceptionPresenter.GetUserMessages(ex));
+            _linkError = Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name);
             _linkErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 
-    private async Task NotifyNewAsync(FanonGroupDto group)
+    private async Task NotifyNewAsync(FanonGroupDto group, string groupKey)
     {
+        _notifyGroupKey = null;
+        _notifyError = null;
+        _notifyErrorIsSessionExpired = false;
         try
         {
             await FanonWriteService.NotifyNewAuthorsAsync(group.Name, group.BaseTag.TagId);
@@ -307,8 +315,9 @@
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Notify-new failed for fanon group {Name}", group.Name);
+            _notifyGroupKey = groupKey;
+            _notifyError = Logger.UserMessageFor(ex, "Notify-new failed for fanon group {Name}", group.Name);
+            _notifyErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

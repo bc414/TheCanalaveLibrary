@@ -3,7 +3,9 @@
 @attribute [Authorize]
 @inject IGroupWriteService GroupService
 @inject NavigationManager Nav
+@inject ILogger<GroupFolderManagementPage> Logger
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @* Group folder-management page (L3.5) — admin-only CRUD + reorder for a group's folder tree.
    The "Manage" link at GroupPage.razor has pointed here since WU32 with no page behind it (folder
@@ -13,7 +15,7 @@
    Mirrors GroupCreateEditPage's admin-gated pattern: [Authorize] page-level guard, a UX admin
    pre-check (_forbidden — the real gate is ServerGroupWriteService.RequireAdminAsync),
    [PersistentState] on the loaded GroupDetailDto to kill the prerender->interactive double-fetch,
-   InlineAlert for validation errors, try/catch mapping GroupValidationException/Unauthorized/
+   ErrorAlert for refusals, try/catch mapping GroupValidationException/Unauthorized/
    KeyNotFound.
 
    Every write reloads the whole tree via GetByIdAsync (no local tree mutation) — the server is
@@ -47,7 +49,7 @@
 
                 @if (_errors.Count > 0)
                 {
-                    <InlineAlert Messages="@_errors" />
+                    <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
                 }
 
                 @* ── Create folder ────────────────────────────────────────── *@
@@ -136,6 +138,7 @@
     private bool _forbidden;
     private bool _busy;
     private List<string> _errors = [];
+    private bool _errorsIsSessionExpired;
 
     // Create-form state — transient, never persisted.
     private string _newName = string.Empty;
@@ -217,7 +220,7 @@
 
     private void ResetTransientState()
     {
-        _errors.Clear();
+        ClearErrors();
         _newName = string.Empty;
         _newParentFolderId = null;
         _editingFolderId = null;
@@ -256,7 +259,7 @@
     {
         if (Group is null || string.IsNullOrWhiteSpace(_newName)) return;
 
-        _errors.Clear();
+        ClearErrors();
         _busy = true;
         try
         {
@@ -286,7 +289,7 @@
             _newParentFolderId = null;
             await ReloadAfterRefusalAsync();
         }
-        catch (Exception) { _errors.Add("An unexpected error occurred. Please try again."); }
+        catch (Exception ex) { ShowFailure(ex, "Creating a folder"); }
         finally { _busy = false; }
     }
 
@@ -302,8 +305,23 @@
         }
         catch (Exception ex)
         {
-            _errors.Add(ExceptionPresenter.GetUserMessage(ex));
+            ShowFailure(ex, "Reloading after a refusal");
         }
+    }
+
+    // Past the handlers' own refusals: a typed refusal's own message (Sign in when the session
+    // expired), anything else the generic message with its error id, logged.
+    private void ShowFailure(Exception ex, string operation, int? folderId = null)
+    {
+        _errors.Add(Logger.UserMessageFor(ex, "{Operation} (folder {FolderId}) in group {GroupId} failed unexpectedly",
+            operation, folderId, GroupId));
+        _errorsIsSessionExpired = ex is SessionExpiredException;
+    }
+
+    private void ClearErrors()
+    {
+        _errors.Clear();
+        _errorsIsSessionExpired = false;
     }
 
     private void BeginRename(GroupFolderDto folder)
@@ -322,7 +340,7 @@
     {
         if (string.IsNullOrWhiteSpace(_editName)) return;
 
-        _errors.Clear();
+        ClearErrors();
         _busy = true;
         try
         {
@@ -338,7 +356,7 @@
             _editingFolderId = null;
             await ReloadAfterRefusalAsync();
         }
-        catch (Exception) { _errors.Add("An unexpected error occurred. Please try again."); }
+        catch (Exception ex) { ShowFailure(ex, "Renaming a folder", folderId); }
         finally { _busy = false; }
     }
 
@@ -353,7 +371,7 @@
     {
         if (_pendingDeleteId is not int folderId) return;
 
-        _errors.Clear();
+        ClearErrors();
         _busy = true;
         try
         {
@@ -369,7 +387,7 @@
             _errors.Add("That folder no longer exists.");
             await ReloadAfterRefusalAsync();
         }
-        catch (Exception) { _errors.Add("An unexpected error occurred. Please try again."); }
+        catch (Exception ex) { ShowFailure(ex, "Deleting a folder", folderId); }
         finally
         {
             _busy = false;
@@ -393,7 +411,7 @@
 
         GroupFolderDto other = siblings[swapIndex];
 
-        _errors.Clear();
+        ClearErrors();
         _busy = true;
         try
         {
@@ -407,7 +425,7 @@
             _errors.Add("That folder no longer exists.");
             await ReloadAfterRefusalAsync();
         }
-        catch (Exception) { _errors.Add("An unexpected error occurred. Please try again."); }
+        catch (Exception ex) { ShowFailure(ex, "Moving a folder", folder.GroupFolderId); }
         finally { _busy = false; }
     }
 

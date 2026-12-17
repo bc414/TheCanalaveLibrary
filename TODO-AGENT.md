@@ -311,13 +311,6 @@ next id: TA-0122
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - added: 2026-12-01
 
-### TA-0052 · ruling · The last five refusals shown as toasts show inline
-- do: copying a tag selection from a profile's Tag Selections tab, adopting a selection from its permalink banner, deleting a series, revoking an acknowledgment and removing a lineage each show a refusal inline beside the control that caused it, never as a toast, showing a user-facing exception's own message and otherwise the generic one, with an unexpected failure logged at Error
-- why: the error-handling ruling keeps toasts for transient system events and lets only typed user-facing exceptions show their message, but these five still toast their refusal, the permalink banner showing the raw exception message and three logging nothing (was tracker E12)
-- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Discovery/SelectionAdoptButton.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
-- source: .claude/rules/layers/error-handling.md
-- added: 2026-12-01
-
 ### TA-0055 · polish · Dialogs, menus and the typeahead work from the keyboard and announce their state
 - do: every modal dialog holds keyboard focus inside itself while open, its rich-text editor included, returns focus to the control that opened it when it closes, closes on Escape ahead of any flyout behind it, and only then is announced as modal, while every flyout still closes as it does today; the typeahead is announced as a combobox with its list and options; every toggle and disclosure button announces its pressed or expanded state as true or false; a comment's edited date reaches keyboard and screen-reader users, not only a hover title; a keyboard-only pass reaches every control in order, the comment edit form's spoiler checkbox right after the editor; and an axe scan of the sign-in and register pages finds no violation
 - why: the shared modal deliberately has no focus trap or modal flag yet, the typeahead has no combobox roles, and buttons bound to a bool render their pressed or expanded state as an empty or missing attribute, so keyboard and screen-reader users lose their place in dialogs and hear no toggle state; the sign-in pages went unscanned while they answered 500 (was tracker F6b, tracker H16, workplan Planned: WU-A11y-Keyboard)
@@ -387,13 +380,6 @@ next id: TA-0122
 - do: opening another submission's reject panel clears the queue's earlier refusal message, and switching the account-action panel from one action to another (Ban to Reinstate, Warn to Suspend) starts it with an empty reason and no suspension date, on the report queue and on a user's moderation page alike
 - why: the queue's `already handled` message stays beside the next row's panel, reading as if that row was handled, and both hosts reuse one panel instance across actions, so a ban's typed rationale lands in a reinstatement's audit row unless the moderator clears it (was tracker H15 item 2, tracker H20 item 2)
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
-- added: 2026-12-01
-
-### TA-0066 · ruling · A refused write on the notification pages or the tag adoptions page shows inline
-- do: a refused write on the notification settings page (a category toggle), the notifications page (mark read, mark all read) and the tag adoptions page (undismiss), an expired session's included, shows its message inline, with the sign-in link where one applies, never the page's error boundary, and a refused category toggle shows the setting as it was
-- why: the three handlers have no catch, so on WASM an expired session's refusal replaces the whole page, while the error-handling ruling keeps boundaries for the unexpected and has a write handler show its refusal inline; the category toggle also keeps its optimistic state after a refusal (was tracker H17, tracker H36)
-- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor
-- source: .claude/rules/layers/error-handling.md
 - added: 2026-12-01
 
 ### TA-0067 · ruling · A freshly seeded development database's user stats match its content
@@ -512,12 +498,6 @@ next id: TA-0122
 - code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
 - added: 2026-12-06
 
-### TA-0087 · bug · An import parse the ImportParse limiter refuses leaves the import panel on Reading…
-- do: an import parse that fails with anything but an import refusal or an oversized file, the ImportParse limiter's 429 on WASM included, ends the panel's `Reading…` state and shows a message in the panel, in all three parse modes (one file per chapter, one document, an EPUB), as the re-split and the commit already do
-- why: the three parse handlers catch only ImportException and IOException, and the WASM client throws the edge limiter's plain-text 429 as an HttpRequestException, which escapes the handler before the panel re-renders; found in C1R1-35's correctness review and seen by its finisher on 2026-12-06, when TestUser's WASM document import on /story/8/edit got 429 from /api/content-import/document while twelve uploads held ImportParse, and the panel stayed on `Reading…` with no message
-- code: TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
-- added: 2026-12-06
-
 ### TA-0088 · bug · Moving from one tag's adoption page to another keeps the first tag's offer
 - do: navigating in place from one `/tag-adoptions/{TagId}` to another, as `Blazor.navigateTo` or a link between them does, loads and shows the new tag's offer (or its no-offer message) and clears the last result and any error, in both render modes
 - why: TagAdoptionDetailPage loads only in OnInitializedAsync, so a reused instance keeps the first tag's Page and its Adopt buttons then act on the new TagId; found in C1R1-36's correctness review and seen by its finisher on 2026-12-06, when AuthorAlpha's WASM in-place move from /tag-adoptions/47 to /tag-adoptions/99999 kept showing tag 47's offer with no fetch for 99999
@@ -554,24 +534,11 @@ next id: TA-0122
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-06
 
-### TA-0095 · bug · A client catch site logs a server fault the server already logged
-- do: a catch site logs nothing for a `ServerFaultException`, whose failure the server logged at Error when it produced the envelope, and still shows the generic message with the server's trace id; every other exception that is not user-facing is still logged at Error
-- why: `IsUserFacing` excludes ServerFaultException, and CatchSiteLogging.UserMessageFor and the SharedUI catch sites that inline its gate log whatever it excludes, so on WASM every 5xx is logged again in the browser, against error-handling.md's logging note; found in C1R1-49's review and seen by its finisher on 2026-12-06, when TestUser's WASM Like on comment 3 and Follow on user 6, under a forced database failure, each logged `fail:` with ServerFaultException in the browser console
-- code: TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.Core/Errors/ExceptionPresenter.cs, TheCanalaveLibrary.SharedUI
-- added: 2026-12-06
-
 ### TA-0096 · bug · A failed Claim on the report queue shows the moderator nothing
 - do: when claiming a report fails, the report queue shows its message beside the queue, with the sign-in link for an expired session, whether or not an action panel is open, in both render modes
 - why: ClaimAsync puts its message in the action panel's error, which ModReportsPage renders only inside an open panel, so with none open a failed claim shows nothing and with one open it shows under another report's panel; found in C1R1-49's correctness review and seen by its finisher on 2026-12-06, when AdminUser's circuit Claim on /mod/reports under a forced update failure logged `Claiming a report failed unexpectedly` and showed no alert
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
 - added: 2026-12-06
-
-### TA-0098 · ruling · A refused write in the notification bell shows inline
-- do: a refused mark-read on clicking a notification in the bell's flyout, and a refused Mark all read, an expired session's included, show their message inline in the open flyout, with the sign-in link where one applies, never the header's chrome error boundary; a refused mark-read leaves that notification unread and the unread count as they were
-- why: ActivateAsync and MarkAllReadAsync in NotificationBellInner have no catch, so on WASM an expired session's refusal escapes into MainLayout's chrome boundary, while the error-handling ruling keeps boundaries for the unexpected and has a write handler show its refusal inline; ActivateAsync also marks the notification read and lowers the count before the write and never restores them; TA-0066 covers the notification pages but not the bell; found as C1R1-58 by reading the code
-- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor
-- source: .claude/rules/layers/error-handling.md
-- added: 2026-12-07
 
 ### TA-0099 · bug · A tag moved between a type's Include and Exclude selectors still shows in the one it left
 - do: when TagFilter removes a tag from one of a type's Include and Exclude selectors because it was picked in the other, that selector stops showing the tag's chip, so every chip shown matches the filter TagFilter emits
@@ -650,20 +617,6 @@ next id: TA-0122
 - do: after a bulk chapter import on the story editor commits, its Chapters panel and its Story Arcs panel's chapter preview list the imported drafts at once, without a reload, on the circuit and on WASM
 - why: StoryChapterImport raises OnChaptersImported after its drafts are created, but StoryEditorPage never wires it and each panel loads its chapter list only at init or after its own writes; TA-0068 is the same two panels after a delete or reorder; found as C1R2-47 and seen on 2026-12-09 as AuthorAlpha on /story/2/edit, where an import's success message showed while both panels kept the old list on WASM and on the circuit, the database holding the new chapters (was C1R2-47)
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
-- added: 2026-12-09
-
-### TA-0115 · ruling · Component catch-alls log no unexpected fault, and some show fixed text over a refusal's own message
-- do: where no narrower catch takes the exception, each of these handlers shows a typed user-facing refusal's own message, with the Sign in link when the session expired, and otherwise the generic message with its error id, and logs a fault that is not user-facing at Error with the ids it acted on: MessagesPage's reply, archived-list load, archive toggle and new conversation; ChapterList's mark-read and mark-all; GroupCreateEditPage's save; GroupFolderManagementPage's create, rename, delete, move and reload after a refusal; PollView's actions; ChapterManagerPanel's reorder and delete; SeriesCreateEditPage's member add, remove and reorder; MyAcknowledgmentsPage's create, accept and decline; MyStoryLineagesPage's create, approve, reject and reload after a refusal; StoryArcManagerPanel's save and delete
-- why: these catch-alls log nothing, against logging.md's no-silent-catches rule, and MessagesPage's, ChapterList's and the two group pages' show fixed text in a plain InlineAlert, ChapterManagerPanel's and StoryArcManagerPanel's fixed text without the error id; found as C1R2-48 and seen on 2026-12-09 as TestUser on WASM /messages/1, where Archive after a sign-out in another tab answered 401 and showed `Failed to update this conversation. Please try again.` with no Sign in link; TA-0052 covers these pages' toast sites (was C1R2-48)
-- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
-- source: .claude/rules/layers/error-handling.md
-- added: 2026-12-09
-
-### TA-0116 · ruling · A refused saved-selection, tag directory, tag dismissal or vouch removal action shows inline, never through the page's boundary
-- do: each of these handlers shows a refusal inline beside its control, never through the page's error boundary: a typed user-facing refusal's own message, with the Sign in link when the session expired, and otherwise the generic message with its error id, a fault that is not user-facing logged at Error: the Save-current-selection dialog's save; the saved-selection flyout's opening and sort change, apply, delete, rename, overwrite tags and public toggle; TagDirectoryPage's editor save and delete; TagAdoptionDetailPage's dismiss and undismiss; ProfilePage's vouch removal; and on WASM the two owner reads of saved selections, the list and one selection's detail, throw the session-expired refusal on a 401, as the client's gated edit reads do
-- why: the dialog's save and the flyout's rename, overwrite and toggle catch only SavedTagSelectionValidationException, TagDirectoryPage's two only TagValidationException, and the flyout's load, apply and delete, the dismiss toggle and the vouch removal nothing, while the error-handling ruling keeps boundaries for the unexpected and has a write handler show its refusal inline; the owner reads take the 401 untranslated through GetFromJsonAsync and GetNullableFromJsonAsync, as TA-0054 found for the mark reads; found as C1R2-49 and seen on 2026-12-09 as TestUser on WASM /discover, where the flyout's sort change after a sign-out in another tab answered 401, surfaced as an HttpRequestException and replaced the page with `Something went wrong displaying this page`; TA-0052 and TA-0066 cover the profile's copy toast and the adoptions page (was C1R2-49)
-- code: TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.Client/Tags/ClientSavedTagSelectionReadService.cs, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Following/VouchList.razor
-- source: .claude/rules/layers/error-handling.md
 - added: 2026-12-09
 
 ### TA-0117 · bug · Every badge icon the catalogue names is a file the app does not serve

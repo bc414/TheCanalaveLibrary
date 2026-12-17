@@ -3,7 +3,9 @@
 @attribute [Authorize]
 @inject IFanonReadService FanonService
 @inject IFanonWriteService FanonWriteService
+@inject ILogger<TagAdoptionsPage> Logger
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @* The standing personal adoption index (WU-TagFanon 8.4) — top-level route, /story-lineages
    precedent, user-menu entry. REQUIRED as a permanent home: read notifications are deleted
@@ -53,6 +55,7 @@
         {
             <div class="flex flex-col gap-2 border-t border-(--color-border) pt-3">
                 <p class="text-xs font-medium text-(--color-text-muted)">Dismissed (not my character/setting)</p>
+                <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
                 @foreach (MyTagAdoptionSummaryDto s in Dismissed)
                 {
                     <div class="flex items-center gap-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 opacity-70">
@@ -75,6 +78,9 @@
     private List<MyTagAdoptionSummaryDto> Pending => Summaries?.Where(s => !s.IsDismissed).ToList() ?? [];
     private List<MyTagAdoptionSummaryDto> Dismissed => Summaries?.Where(s => s.IsDismissed).ToList() ?? [];
 
+    private string? _error;
+    private bool _errorIsSessionExpired;
+
     protected override async Task OnInitializedAsync()
     {
         Summaries ??= (await FanonService.GetMyAdoptionIndexAsync()).ToList();
@@ -82,7 +88,17 @@
 
     private async Task UndismissAsync(int tagId)
     {
-        await FanonWriteService.SetDismissedAsync(tagId, dismissed: false);
-        Summaries = (await FanonService.GetMyAdoptionIndexAsync()).ToList();
+        _error = null;
+        _errorIsSessionExpired = false;
+        try
+        {
+            await FanonWriteService.SetDismissedAsync(tagId, dismissed: false);
+            Summaries = (await FanonService.GetMyAdoptionIndexAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = Logger.UserMessageFor(ex, "Restoring tag {TagId}'s adoption failed unexpectedly", tagId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 }

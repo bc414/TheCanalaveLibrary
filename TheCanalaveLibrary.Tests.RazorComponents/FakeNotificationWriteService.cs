@@ -5,13 +5,15 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// In-memory <see cref="INotificationWriteService"/> (and, via inheritance, read service) for
 /// bUnit tests (WU-TagFanon added it). Seed
-/// <see cref="UnreadCount"/>/<see cref="Settings"/>; setting writes record into
-/// <see cref="SettingCalls"/>.
+/// <see cref="UnreadCount"/>/<see cref="Settings"/>/<see cref="Notifications"/>; setting writes
+/// record into <see cref="SettingCalls"/>; set <see cref="WriteFailure"/> to refuse every write.
 /// </summary>
 public sealed class FakeNotificationWriteService : INotificationWriteService
 {
     public int UnreadCount { get; set; }
     public NotificationSettingDto[] Settings { get; set; } = [];
+    public NotificationDto[] Notifications { get; set; } = [];
+    public Exception? WriteFailure { get; set; }
 
     public List<(NotificationTypeEnum Type, bool Email, bool Collapsed)> SettingCalls { get; } = [];
 
@@ -20,12 +22,14 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     public Task<int> GetTotalCountAsync() => Task.FromResult(0);
     public Task<NotificationDto[]> GetNotificationsAsync(
         int page, int pageSize, NotificationFeedOrder order = NotificationFeedOrder.NewestFirst) =>
-        Task.FromResult(Array.Empty<NotificationDto>());
+        Task.FromResult(Notifications);
     public Task<NotificationSettingDto[]> GetSettingsAsync() => Task.FromResult(Settings);
 
     // ── User-facing writes ────────────────────────────────────────────────────
-    public Task MarkAsReadAsync(long notificationId) => Task.CompletedTask;
-    public Task MarkAllAsReadAsync() => Task.CompletedTask;
+    public Task MarkAsReadAsync(long notificationId) => Write();
+    public Task MarkAllAsReadAsync() => Write();
     public Task SetSettingAsync(NotificationTypeEnum notifType, bool emailEnabled, bool collapsed)
-    { SettingCalls.Add((notifType, emailEnabled, collapsed)); return Task.CompletedTask; }
+    { SettingCalls.Add((notifType, emailEnabled, collapsed)); return Write(); }
+
+    private Task Write() => WriteFailure is null ? Task.CompletedTask : Task.FromException(WriteFailure);
 }

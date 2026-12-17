@@ -1,5 +1,7 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject IPollWriteService PollService
+@inject ILogger<PollView> Logger
+@using Microsoft.Extensions.Logging
 
 @* Self-contained poll display + vote block (owner ruling, settled 2026-07-12).
    Injects IPollWriteService for the self-contained vote write
@@ -352,7 +354,7 @@
         }
         catch (Exception ex)
         {
-            _error = ExceptionPresenter.GetUserMessage(ex);
+            _error = Logger.UserMessageFor(ex, "An action on poll {PollId} failed unexpectedly", Poll.PollId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally

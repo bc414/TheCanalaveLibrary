@@ -401,8 +401,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Saving chapter failed unexpectedly for story {StoryId}, content {ChapterContentId}", StoryId, _contentId);
+            Logger.LogUnexpected(ex, "Saving chapter failed unexpectedly for story {StoryId}, content {ChapterContentId}", StoryId, _contentId);
             _viewModel.ShowServerError(ex);
         }
         finally
@@ -493,8 +492,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Import-as-version failed for chapter {ChapterId}", _chapterId);
+            Logger.LogUnexpected(ex, "Import-as-version failed for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
         }
     }
@@ -510,8 +508,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Setting publish state failed unexpectedly for chapter {ChapterId}", _chapterId);
+            Logger.LogUnexpected(ex, "Setting publish state failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
         }
     }
@@ -530,8 +527,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Setting primary version failed unexpectedly for chapter {ChapterId}", _chapterId);
+            Logger.LogUnexpected(ex, "Setting primary version failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
         }
     }
@@ -559,8 +555,7 @@ else
         }
         catch (Exception ex)
         {
-            if (!ExceptionPresenter.IsUserFacing(ex))
-                Logger.LogError(ex, "Adding an alternate version failed unexpectedly for chapter {ChapterId}", _chapterId);
+            Logger.LogUnexpected(ex, "Adding an alternate version failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
         }
     }

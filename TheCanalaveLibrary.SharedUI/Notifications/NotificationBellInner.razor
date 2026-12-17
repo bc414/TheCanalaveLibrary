@@ -66,6 +66,11 @@
                 </button>
             </div>
 
+            @if (_error is not null)
+            {
+                <div class="px-4 pt-2"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
+            }
+
             @if (_preview.Length == 0)
             {
                 <p class="px-4 py-6 text-center text-sm text-(--color-text-muted)">
@@ -100,6 +105,8 @@
 
     private bool _open;
     private NotificationDto[] _preview = [];
+    private string? _error;
+    private bool _errorIsSessionExpired;
 
     /// <summary>Persisted across the prerender→interactive handoff (manual API — see header) so
     /// the badge hydrates without a refetch/flash. The flyout preview stays ephemeral — it isn't
@@ -166,18 +173,36 @@
         }
     }
 
-    private void Toggle() => _open = !_open;
+    private void Toggle()
+    {
+        _open = !_open;
+        ClearError();
+    }
 
     private void Close() => _open = false;
 
     private async Task ActivateAsync(NotificationDto n)
     {
+        ClearError();
         if (!n.IsRead)
         {
+            int? countBefore = UnreadCount;
             _preview = [.. _preview.Select(x =>
                 x.NotificationId == n.NotificationId ? x with { IsRead = true } : x)];
             UnreadCount = Math.Max(0, UnreadCount.GetValueOrDefault() - 1);
-            await NotificationService.MarkAsReadAsync(n.NotificationId);
+            try
+            {
+                await NotificationService.MarkAsReadAsync(n.NotificationId);
+            }
+            catch (Exception ex)
+            {
+                // Refused: the notification stays unread, the count as it was, and the flyout open
+                // to say why — never the header's chrome boundary.
+                _preview = [.. _preview.Select(x => x.NotificationId == n.NotificationId ? n : x)];
+                UnreadCount = countBefore;
+                ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
+                return;
+            }
         }
         _open = false;
         if (n.TargetUrl is not null)
@@ -186,9 +211,30 @@
 
     private async Task MarkAllReadAsync()
     {
-        await NotificationService.MarkAllAsReadAsync();
+        ClearError();
+        try
+        {
+            await NotificationService.MarkAllAsReadAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex, "Marking all notifications read failed unexpectedly");
+            return;
+        }
         _preview    = [.. _preview.Select(n => n with { IsRead = true })];
         UnreadCount = 0;
+    }
+
+    private void ShowError(Exception ex, string unexpectedTemplate, params object?[] args)
+    {
+        _error = Logger.UserMessageFor(ex, unexpectedTemplate, args);
+        _errorIsSessionExpired = ex is SessionExpiredException;
+    }
+
+    private void ClearError()
+    {
+        _error = null;
+        _errorIsSessionExpired = false;
     }
 
     public void Dispose()

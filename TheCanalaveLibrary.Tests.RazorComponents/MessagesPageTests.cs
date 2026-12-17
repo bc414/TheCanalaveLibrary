@@ -101,6 +101,20 @@ public class MessagesPageTests : BunitContext
     }
 
     [Fact]
+    public void ARefusedArchivedLoad_ShowsTheRefusalsOwnMessage_WithSignIn()
+    {
+        // The refusal once left no list, and the list's markup threw on it inside the page boundary.
+        _fakeService.SetConversations(NewConversation(1, "Ash"));
+        _fakeService.ArchivedListException = new SessionExpiredException();
+        IRenderedComponent<MessagesPage> cut = Render<MessagesPage>();
+
+        cut.FindButton("Archived").Click();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(new SessionExpiredException().Message);
+        cut.FindAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
+    }
+
+    [Fact]
     public void ArchivedConversationWithUnread_StillRendersUnreadBadge()
     {
         _fakeService.SetConversations(
@@ -170,6 +184,22 @@ public class MessagesPageTests : BunitContext
         Services.GetRequiredService<NavigationManager>().Uri
             .Should().EndWith("/messages",
                 "archiving clears the pane and returns to the conversation-picker state");
+    }
+
+    [Fact]
+    public void ARefusedArchive_ShowsTheRefusalsOwnMessage_WithSignIn()
+    {
+        // It used to show fixed text, "Failed to update this conversation", with no Sign in link.
+        _fakeService.SetConversations(NewConversation(1, "Ash"));
+        _fakeService.SetThread(NewThread(1, isArchived: false));
+        _fakeService.SetArchivedException = new SessionExpiredException();
+        IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p.Add(c => c.ConversationId, 1));
+
+        cut.FindButton("Archive").Click();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(new SessionExpiredException().Message);
+        cut.FindAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
+        Services.GetRequiredService<NavigationManager>().Uri.Should().NotEndWith("/messages", "a refusal stays on the thread");
     }
 
     // ── A full load's restored list (WU-PrivateMessageEmail browser pass, 2026-10-13) ────────────
