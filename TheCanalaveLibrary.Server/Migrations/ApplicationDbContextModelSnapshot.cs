@@ -3248,7 +3248,10 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("StoryId", "CharacterTagId", "CustomName"), false);
 
-                    b.ToTable("story_characters", (string)null);
+                    b.ToTable("story_characters", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_story_characters_priority", "priority IN (0, 1)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.StoryCharacterPairing", b =>
@@ -3278,7 +3281,12 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("StoryId")
                         .HasDatabaseName("ix_story_character_pairings_story_id");
 
-                    b.ToTable("story_character_pairings", (string)null);
+                    b.ToTable("story_character_pairings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_story_character_pairings_pairing_type", "pairing_type IN (0, 1)");
+
+                            t.HasCheckConstraint("ck_story_character_pairings_priority", "priority IN (0, 1)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.StoryCharacterPairingMember", b =>
@@ -3616,7 +3624,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("TagId")
                         .HasDatabaseName("ix_story_tags_tag_id");
 
-                    b.ToTable("story_tags", (string)null);
+                    b.ToTable("story_tags", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_story_tags_priority", "priority IN (0, 1)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.Tag", b =>

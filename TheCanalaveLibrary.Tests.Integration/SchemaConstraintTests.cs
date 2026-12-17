@@ -36,7 +36,11 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         "ck_group_folders_no_self",
         "ck_stories_published_date",
         "ck_story_arcs_bounds",
+        "ck_story_character_pairings_pairing_type",
+        "ck_story_character_pairings_priority",
+        "ck_story_characters_priority",
         "ck_story_lineages_no_self",
+        "ck_story_tags_priority",
         "ck_users_suspension",
         "ck_vouches_no_self",
     ];
@@ -151,6 +155,35 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         await ExpectViolationAsync(
             $"INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id) VALUES ('oc', {tagId}, {tagId})",
             PostgresErrorCodes.CheckViolation, "ck_fanon_links_no_self");
+    }
+
+    [Fact]
+    public async Task StoryOverlayRows_PriorityOrPairingTypeOutsideItsEnum_IsRefused()
+    {
+        int storyId = await SeedStoryAsync();
+        int settingId, characterId;
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Tag setting = new() { TagName = $"Place-{Guid.NewGuid():N}"[..20], TagTypeId = TagTypeEnum.Setting };
+            Tag character = new() { TagName = $"Species-{Guid.NewGuid():N}"[..20], TagTypeId = TagTypeEnum.Character };
+            db.Tags.AddRange(setting, character);
+            await db.SaveChangesAsync();
+            (settingId, characterId) = (setting.TagId, character.TagId);
+        }
+
+        await ExpectViolationAsync(
+            $"INSERT INTO story_tags (story_id, tag_id, priority) VALUES ({storyId}, {settingId}, 7)",
+            PostgresErrorCodes.CheckViolation, "ck_story_tags_priority");
+        await ExpectViolationAsync(
+            $"INSERT INTO story_characters (story_id, character_tag_id, priority, is_oc) VALUES ({storyId}, {characterId}, 7, false)",
+            PostgresErrorCodes.CheckViolation, "ck_story_characters_priority");
+        await ExpectViolationAsync(
+            $"INSERT INTO story_character_pairings (story_id, pairing_type, priority) VALUES ({storyId}, 0, 7)",
+            PostgresErrorCodes.CheckViolation, "ck_story_character_pairings_priority");
+        await ExpectViolationAsync(
+            $"INSERT INTO story_character_pairings (story_id, pairing_type, priority) VALUES ({storyId}, 7, 0)",
+            PostgresErrorCodes.CheckViolation, "ck_story_character_pairings_pairing_type");
     }
 
     [Fact]

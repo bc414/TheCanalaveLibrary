@@ -60,6 +60,7 @@ public sealed class StoryTagConfiguration : IEntityTypeConfiguration<StoryTag>
     public void Configure(EntityTypeBuilder<StoryTag> builder)
     {
         builder.Property(e => e.Priority).HasConversion<short>();
+        builder.ToTable(t => t.HasCheckConstraint("ck_story_tags_priority", DefinedEnum.In<TagPriority>("priority")));
 
         builder.HasKey(e => new { e.StoryId, e.TagId });
     }
@@ -70,6 +71,7 @@ public sealed class StoryCharacterConfiguration : IEntityTypeConfiguration<Story
     public void Configure(EntityTypeBuilder<StoryCharacter> builder)
     {
         builder.Property(e => e.Priority).HasConversion<short>();
+        builder.ToTable(t => t.HasCheckConstraint("ck_story_characters_priority", DefinedEnum.In<TagPriority>("priority")));
 
         // WU-TagFanon: several custom-named characters of one species per story are legal
         // (restores the original UQ_StoryCharacters_StoryTag (StoryID, BaseTagID, CharacterName)
@@ -87,6 +89,11 @@ public sealed class StoryCharacterPairingConfiguration : IEntityTypeConfiguratio
     {
         builder.Property(e => e.Priority).HasConversion<short>();
         builder.Property(e => e.PairingType).HasConversion<short>();
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_story_character_pairings_priority", DefinedEnum.In<TagPriority>("priority"));
+            t.HasCheckConstraint("ck_story_character_pairings_pairing_type", DefinedEnum.In<CharacterPairingType>("pairing_type"));
+        });
 
         builder.HasMany(p => p.Members)
             .WithOne(m => m.Pairing)
@@ -207,4 +214,12 @@ public sealed class SavedTagSelectionEntryConfiguration : IEntityTypeConfigurati
             .HasForeignKey(e => e.TagId)
             .OnDelete(DeleteBehavior.Restrict);
     }
+}
+
+/// <summary>A CHECK's SQL holding a smallint enum column to the enum's defined values, so a value
+/// added to the enum changes the model and the next migration carries it.</summary>
+file static class DefinedEnum
+{
+    public static string In<TEnum>(string column) where TEnum : struct, Enum =>
+        $"{column} IN ({string.Join(", ", Enum.GetValues<TEnum>().Select(v => Convert.ToInt16(v)))})";
 }

@@ -624,22 +624,10 @@ next id: TA-0121
 - source: .claude/rules/features/moderation.md
 - added: 2026-12-07
 
-### TA-0103 · bug · A story save stores a pairing type or tag priority outside its enum
-- do: the story create and update refuse, with a validation message, a character pairing whose pairing type, or a story tag, character or pairing whose priority, is not a defined value of its enum, as they already refuse an undefined rating or post-approval status
-- why: an out-of-range short binds silently into either enum and ServerStoryWriteService's validation checks only the pairing members, so a hand-built write stores it in the plain smallint columns; found by C1R2-06's reviewers on 2026-12-07
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs
-- added: 2026-12-07
-
 ### TA-0104 · bug · The Privacy settings offer a currently-reading toggle that governs nothing
 - do: the Privacy settings form no longer offers `Show what I'm currently reading`, and ShowCurrentlyReading leaves PrivacySettingsDto, the settings read and save, and User.PrivacySettings, since no currently-reading list exists for it to govern; the profile stats' reading count stays under ShowUserStats, and every other privacy setting keeps its behaviour
 - why: the toggle is shown, saved and reloaded but no read, page or endpoint consults it, and no currently-reading list exists, the spec naming only the setting and `.claude/rules/cross-cutting/product.md` keeping unfinished spec features unbuilt; found as C1R2-10 and seen on 2026-12-07, when TestUser's save of the unticked box stored `ShowCurrentlyReading: false` and an anonymous viewer's /user/1 read the same before and after, its `2 reading` count included
 - code: TheCanalaveLibrary.SharedUI/Profiles/PrivacySettingsForm.razor, TheCanalaveLibrary.Core/Profiles/PrivacySettingsDto.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Core/Identity/User.cs
-- added: 2026-12-07
-
-### TA-0105 · bug · A story save with an overlay name or note past its bound answers 500
-- do: the story create and update refuse, with a validation message naming the limit, a story character's or story tag's custom name longer than TagValidations.MaxCustomNameLength or nuance longer than TagValidations.MaxNuanceLength, as the editors' inputs already bound them, instead of letting the insert fail
-- why: ServerStoryWriteService validates no overlay length, so a hand-built write past a bound reaches Postgres, fails with 22001 and answers a 500 with an Error log line; found by C1R2-11's reviewers and seen on 2026-12-07, when AuthorAlpha's PUT /api/stories/1 with a 129-char story tag custom name or a 2049-char nuance answered 500 while the same body within the bounds answered 204
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs
 - added: 2026-12-07
 
 ### TA-0106 · bug · The story page's related-stories filter vanishes when a choice empties both strips

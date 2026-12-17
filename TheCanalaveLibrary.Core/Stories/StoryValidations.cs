@@ -57,6 +57,29 @@ public static class StoryValidations
             errorReasons.Add("Choose a valid status for when the story is published.");
         }
 
+        //4. Tag, character and pairing rows: their enums bind as silently, and a custom name or
+        // note past its column's length fails the insert. The editors' inputs carry the same bounds.
+        if (story.StoryTags.Any(t => !Enum.IsDefined(t.Priority))
+            || story.StoryCharacters.Any(c => !Enum.IsDefined(c.Priority))
+            || story.StoryCharacterPairings.Any(p => !Enum.IsDefined(p.Priority)))
+        {
+            errorReasons.Add("Choose a valid priority for every tag, character and pairing.");
+        }
+        if (story.StoryCharacterPairings.Any(p => !Enum.IsDefined(p.PairingType)))
+        {
+            errorReasons.Add("Choose a valid type for every pairing.");
+        }
+        if (story.StoryTags.Select(t => t.CustomName).Concat(story.StoryCharacters.Select(c => c.CustomName))
+            .Any(name => name?.Length > TagValidations.MaxCustomNameLength))
+        {
+            errorReasons.Add($"A custom name must be {TagValidations.MaxCustomNameLength} characters or fewer.");
+        }
+        if (story.StoryTags.Select(t => t.Nuance).Concat(story.StoryCharacters.Select(c => c.Nuance))
+            .Any(note => note?.Length > TagValidations.MaxNuanceLength))
+        {
+            errorReasons.Add($"A note must be {TagValidations.MaxNuanceLength} characters or fewer.");
+        }
+
         return errorReasons;
     }
 }

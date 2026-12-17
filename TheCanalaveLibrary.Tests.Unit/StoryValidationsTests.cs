@@ -124,4 +124,52 @@ public class StoryValidationsTests
 
         dto.CanSave().Should().BeEmpty();
     }
+
+    // ── Tag, character and pairing rows ─────────────────────────────────────────────
+
+    public static TheoryData<string, Action<CreateStoryDTO>, string> OutOfDomainRows => new()
+    {
+        { "tag priority", d => d.StoryTags.Add(new StoryTagDTO { TagId = 3, TagTypeEnum = TagTypeEnum.Genre, Priority = (TagPriority)7 }),
+          "Choose a valid priority for every tag, character and pairing." },
+        { "character priority", d => d.StoryCharacters.Add(new StoryCharacterDto { CharacterTagId = 10, Priority = (TagPriority)7 }),
+          "Choose a valid priority for every tag, character and pairing." },
+        { "pairing priority", d => d.StoryCharacterPairings.Add(new StoryCharacterPairingDto { Priority = (TagPriority)7 }),
+          "Choose a valid priority for every tag, character and pairing." },
+        { "pairing type", d => d.StoryCharacterPairings.Add(new StoryCharacterPairingDto { PairingType = (CharacterPairingType)7 }),
+          "Choose a valid type for every pairing." },
+        { "tag custom name", d => d.StoryTags[0].CustomName = new string('n', TagValidations.MaxCustomNameLength + 1),
+          "A custom name must be 128 characters or fewer." },
+        { "character custom name", d => d.StoryCharacters.Add(new StoryCharacterDto { CharacterTagId = 10, IsOc = true, CustomName = new string('n', TagValidations.MaxCustomNameLength + 1) }),
+          "A custom name must be 128 characters or fewer." },
+        { "tag note", d => d.StoryTags[0].Nuance = new string('n', TagValidations.MaxNuanceLength + 1),
+          "A note must be 2048 characters or fewer." },
+        { "character note", d => d.StoryCharacters.Add(new StoryCharacterDto { CharacterTagId = 10, Nuance = new string('n', TagValidations.MaxNuanceLength + 1) }),
+          "A note must be 2048 characters or fewer." },
+    };
+
+    [Theory]
+    [MemberData(nameof(OutOfDomainRows))]
+    public void CanSave_RowValueOutsideItsDomain_ReturnsError(string row, Action<CreateStoryDTO> breakRow, string expectedError)
+    {
+        CreateStoryDTO dto = MakeValidDto();
+        breakRow(dto);
+
+        dto.CanSave().Should().ContainSingle(row).Which.Should().Be(expectedError);
+    }
+
+    [Fact]
+    public void CanSave_CustomNamesAndNotesAtTheirBounds_ReturnsNoErrors()
+    {
+        CreateStoryDTO dto = MakeValidDto();
+        dto.StoryTags[0].CustomName = new string('n', TagValidations.MaxCustomNameLength);
+        dto.StoryTags[0].Nuance = new string('n', TagValidations.MaxNuanceLength);
+        dto.StoryCharacters.Add(new StoryCharacterDto
+        {
+            CharacterTagId = 10, IsOc = true,
+            CustomName = new string('n', TagValidations.MaxCustomNameLength),
+            Nuance = new string('n', TagValidations.MaxNuanceLength)
+        });
+
+        dto.CanSave().Should().BeEmpty();
+    }
 }
