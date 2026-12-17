@@ -68,6 +68,10 @@ public sealed class UserChapterInteractionConfiguration : IEntityTypeConfigurati
     public void Configure(EntityTypeBuilder<UserChapterInteraction> builder)
     {
         builder.HasKey(e => new { e.UserId, e.ChapterId });
+        // ReadingProgressBuffer.Record refuses a progress outside 0 to 1, so the flush's one-statement
+        // batch never carries a value this fails on. NaN fails it too.
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_user_chapter_interactions_read_progress", "read_progress BETWEEN 0 AND 1"));
         // Future indexes for querying (e.g., by ChapterId, IsRead)...
     }
 }

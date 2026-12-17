@@ -140,12 +140,6 @@ next id: TA-0135
 - source: .claude/rules/layers/security.md
 - added: 2026-12-01
 
-### TA-0023 · bug · A reading-progress ping outside 0 to 1 is stored as sent
-- do: a reading-progress ping is clamped to between 0 and 1 before it is buffered, and a ping that is not a finite number is dropped, so no ping can leave a chapter's progress above complete, below zero or not a number; with pings bounded, the database also refuses a stored progress outside 0 to 1
-- why: the ping endpoint and its buffer take any float and the flush keeps the greatest value, and since both .NET's `Math.Max` and Postgres's `GREATEST` let NaN win, one bad ping fixes that row's progress for good; the database bound waits on the clamp, since the flush writes a whole batch in one statement and one bad value would fail every row (was worksheet D20, tracker D14)
-- code: TheCanalaveLibrary.Server/Chapters/ServerReadingProgressWriteService.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressBuffer.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressFlusher.cs, TheCanalaveLibrary.Server/Data/Configurations/ChapterConfigurations.cs, .claude/skills/canalave-conventions/layer1-data-model.md
-- added: 2026-12-01
-
 ### TA-0025 · feature · A read of the viewer's own data answers an anonymous caller with its empty state
 - do: every read of the signed-in viewer's own data answers a caller with no signed-in viewer with its empty state (an empty list, nothing, or the defaults), never an exception; the settings, the new-message email preference, the discovery filter matrix and the two fanon adoption reads answer like the custom-list, saved-selection, spotlight and reveal reads already do
 - why: the same anonymous call answers three ways today, an empty state, the 401 type, or for the fanon reads the signed-in-but-forbidden 403 type; the empty state is what most of them and their callers already use, and it never takes down an anonymous render (was worksheet D27, tracker H41 item 3)

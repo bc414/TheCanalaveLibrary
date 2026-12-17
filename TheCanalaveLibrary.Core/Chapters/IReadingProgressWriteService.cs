@@ -15,6 +15,7 @@ public interface IReadingProgressWriteService
     /// Records a progress ping for the current viewer on <paramref name="chapterId"/>: the
     /// persisted row keeps the high-water <c>ReadProgress</c> + latest <c>LastInteractionDate</c>,
     /// and flips <c>IsRead = true</c> once <paramref name="progress"/> ≥ 0.9 (never auto-unset).
+    /// A progress outside 0 to 1, NaN included, throws <see cref="ArgumentOutOfRangeException"/> (400).
     /// Anonymous viewers no-op.
     /// </summary>
     Task RecordProgressAsync(int chapterId, float progress);

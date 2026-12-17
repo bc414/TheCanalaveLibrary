@@ -14,6 +14,9 @@ public class ServerReadingProgressWriteService(
 {
     public Task RecordProgressAsync(int chapterId, float progress)
     {
+        // Checked ahead of the anonymous no-op too, so a bad value gets the same 400 from every caller.
+        ReadingProgressBuffer.ThrowIfOutOfRange(progress);
+
         // Anonymous viewers no-op (interface contract).
         if (activeUser.UserId is int userId)
             buffer.Record(userId, chapterId, progress);

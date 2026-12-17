@@ -4115,7 +4115,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("ChapterId")
                         .HasDatabaseName("ix_user_chapter_interactions_chapter_id");
 
-                    b.ToTable("user_chapter_interactions", (string)null);
+                    b.ToTable("user_chapter_interactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_chapter_interactions_read_progress", "read_progress BETWEEN 0 AND 1");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.UserContentReveal", b =>

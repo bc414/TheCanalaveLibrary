@@ -314,8 +314,6 @@ hold.
   a CHECK.
 
 **Considered and not added** (each with its reason, so nobody re-proposes it blind):
-- `read_progress BETWEEN 0 AND 1` on `user_chapter_interactions` — the reading-progress flusher upserts a whole buffer batch in one
-  statement, so one bad value would fail every row in it.
 - `account_status = Suspended ⇒ suspended_until_utc IS NOT NULL` — whether an indefinite suspension is
   legal is the service's call, not a schema one.
 - Non-negativity on denormalized counters — rejected: a concurrent decrement race

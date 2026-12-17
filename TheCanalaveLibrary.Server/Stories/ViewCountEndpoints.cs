@@ -11,7 +11,8 @@ namespace TheCanalaveLibrary.Server;
 /// <para>
 /// No auth gate — the interface's own doc comment is explicit: "Anonymous viewers count
 /// (deliberately no auth gate)." Not wrapped in <see cref="EndpointHelpers.ExecuteAsync"/>: the
-/// buffer merge throws nothing, the same as its canonical pair <c>ReadingProgressEndpoints</c>.
+/// buffer merge throws nothing, where its canonical pair <c>ReadingProgressEndpoints</c> refuses a
+/// progress outside 0 to 1.
 /// No <c>RequireRateLimiting(...)</c> — a view ping is loss-tolerant and unbounded by
 /// design (spec: "a view is a view"), not a token-bucket-guarded content write. Ratified anonymous
 /// and unthrottled by owner ruling (security.md's unthrottled-surface enumeration).

@@ -41,6 +41,7 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         "ck_story_characters_priority",
         "ck_story_lineages_no_self",
         "ck_story_tags_priority",
+        "ck_user_chapter_interactions_read_progress",
         "ck_users_suspension",
         "ck_vouches_no_self",
     ];
@@ -184,6 +185,20 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         await ExpectViolationAsync(
             $"INSERT INTO story_character_pairings (story_id, pairing_type, priority) VALUES ({storyId}, 7, 0)",
             PostgresErrorCodes.CheckViolation, "ck_story_character_pairings_pairing_type");
+    }
+
+    [Fact]
+    public async Task UserChapterInteractions_ReadProgressOutsideZeroToOne_IsRefused()
+    {
+        int userId = await SeedUserAsync("Reader");
+        int chapterId = await SeedChapterAsync(await SeedStoryAsync());
+        string Insert(string progress) =>
+            "INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date) " +
+            $"VALUES ({userId}, {chapterId}, false, {progress}, now())";
+
+        foreach (string progress in new[] { "1.5", "-0.1", "'NaN'" })
+            await ExpectViolationAsync(Insert(progress), PostgresErrorCodes.CheckViolation, "ck_user_chapter_interactions_read_progress");
+        await ExecuteAsync(Insert("1"));
     }
 
     [Fact]

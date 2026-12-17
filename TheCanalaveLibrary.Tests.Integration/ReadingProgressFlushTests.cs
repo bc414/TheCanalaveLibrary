@@ -1,3 +1,4 @@
+using System.Net;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -115,6 +116,42 @@ public class ReadingProgressFlushTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await db.UserChapterInteractions.CountAsync()).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(1.5f)]
+    [InlineData(-0.1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public async Task PingOutsideZeroToOne_IsRefused_AndNothingIsBuffered(float progress)
+    {
+        Func<Task> ping = () => RecordAsync(_chapterId, progress);
+
+        await ping.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        (await FlushAsync()).Should().Be(0, "a refused ping never reaches the buffer");
+    }
+
+    [Fact]
+    public async Task PingsAtZeroAndOne_AreKept()
+    {
+        await RecordAsync(_chapterId, 0f);
+        await RecordAsync(_chapterId, 1f);
+        await FlushAsync();
+
+        (await LoadRowAsync(_userId, _chapterId))!.ReadProgress.Should().Be(1f);
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    public async Task Endpoint_PingOutsideZeroToOne_Answers400(string progress)
+    {
+        HttpResponseMessage response = await Factory.CreateClient().PostAsync(
+            $"/api/reading-progress?chapterId={_chapterId}&progress={progress}", content: null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await FlushAsync()).Should().Be(0);
     }
 
     [Fact]

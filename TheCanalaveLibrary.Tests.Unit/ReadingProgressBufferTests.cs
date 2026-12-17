@@ -57,6 +57,20 @@ public class ReadingProgressBufferTests
         drained[0].LastTimestampUtc.Should().BeOnOrAfter(afterFirst);
     }
 
+    [Theory]
+    [InlineData(1.5f)]
+    [InlineData(-0.1f)]
+    [InlineData(float.NaN)]
+    public void Record_ProgressOutsideZeroToOne_Throws_AndBuffersNothing(float progress)
+    {
+        var buffer = new ReadingProgressBuffer();
+
+        Action record = () => buffer.Record(1, 10, progress);
+
+        record.Should().Throw<ArgumentOutOfRangeException>();
+        buffer.Count.Should().Be(0, "the flush's batch would fail the column's CHECK on every retry");
+    }
+
     [Fact]
     public void Drain_EmptiesTheBuffer()
     {

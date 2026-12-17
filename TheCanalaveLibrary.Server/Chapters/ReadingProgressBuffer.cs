@@ -44,11 +44,24 @@ public sealed class ReadingProgressBuffer
     public int Count => _entries.Count;
 
     /// <summary>
+    /// Throws <see cref="ArgumentOutOfRangeException"/> for a progress outside 0 to 1, NaN included:
+    /// the max-merge here and the flush's GREATEST would keep a value past 1, NaN wins both, and
+    /// the column's CHECK would fail the flush's whole one-statement batch on every retry.
+    /// </summary>
+    public static void ThrowIfOutOfRange(float progress)
+    {
+        if (progress is not (>= 0f and <= 1f))
+            throw new ArgumentOutOfRangeException(nameof(progress), progress, "Reading progress must be between 0 and 1.");
+    }
+
+    /// <summary>
     /// Merges one ping. Keeps the maximum progress seen and stamps the current time — repeated
-    /// pings for the same (user, chapter) collapse into a single pending entry.
+    /// pings for the same (user, chapter) collapse into a single pending entry. A progress outside
+    /// 0 to 1 throws (<see cref="ThrowIfOutOfRange"/>) and buffers nothing.
     /// </summary>
     public void Record(int userId, int chapterId, float progress)
     {
+        ThrowIfOutOfRange(progress);
         DateTime nowUtc = DateTime.UtcNow;
         _entries.AddOrUpdate(
             (userId, chapterId),
