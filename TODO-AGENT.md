@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0135
+next id: TA-0138
 
 ## Entries
 
@@ -585,3 +585,21 @@ next id: TA-0135
 - why: on WASM a move from a found list to /lists/999 or /lists/3 sent GET /api/custom-lists/{id} twice, while ProfilePage's move to /user/999 read its header once; CustomListPage records _loadedListId only after LoadListAsync, whose Nav.NotFound() runs before it, where ProfilePage records the key before its load; seen by TA-0082's correctness review at HEAD and by its finisher on 2026-12-17 in both browsers, signed in and signed out
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-17
+
+### TA-0135 · bug · A comment, follow, vouch or poll posted while its parent is deleted answers a 500
+- do: a chapter, blog-post or profile-wall comment, a follow or vouch, or a blog-post poll whose parent (the chapter, the post, the followed or vouched user) is deleted between the write's existence check and its insert answers the not-found the same write gets after the delete, never a 500
+- why: each write checks its parent and then inserts, and nothing translates the insert's FK failure (23503) when the parent goes in between, so ApiExceptionHandler answers 500; since TA-0046 the delete's parent lock makes such a write wait out the delete and then fail there; the comment case seen by TA-0046's correctness review on the running app on 2026-12-19, the follow, vouch and poll cases found by its fidelity review by reading
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-19
+
+### TA-0136 · bug · A moderation resolve whose commit acknowledgement is lost answers already resolved and skips its post-commit work
+- do: a report resolve whose commit landed but whose acknowledgement was lost answers success and sends its notifications and a hard delete's cover delete, as the author and account deletes do
+- why: InResolveTransactionAsync runs a bare transaction under the strategy's ExecuteAsync, so a retry replays the resolve, finds the report already resolved and refuses it; found by TA-0046's builder by reading on 2026-12-19, not observed
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- added: 2026-12-19
+
+### TA-0137 · bug · A chapter delete refused because the chapter is already gone leaves the stale row listed
+- do: when a chapter delete is refused because another tab or session already deleted the chapter, the chapter manager reloads its list and keeps the refusal's message, so the gone chapter stops offering Edit and Delete, as `ReloadAfterRefusalAsync` does on the list pages
+- why: DeleteConfirmedAsync's catch shows the not-found message but never reloads, against error-handling.md's reload-after-refusal rule; seen by TA-0046's correctness review on WASM and by its finisher on the circuit on 2026-12-19, where the row `Chapter 5: Seed Title 5` kept its Delete button beside the message
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
+- added: 2026-12-19
