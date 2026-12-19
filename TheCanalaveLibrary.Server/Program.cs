@@ -167,6 +167,7 @@ builder.Services.AddIdentityCore<User>(options =>
     })
     .AddRoles<ApplicationRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddUserStore<CanalaveUserStore>()
     .AddDefaultTokenProviders()
     // Registers CanalaveSignInManager as the SignInManager<User> so CanSignInAsync enforces
     // AccountStatus (Suspended/Banned) at the one choke point every sign-in path

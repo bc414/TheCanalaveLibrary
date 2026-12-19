@@ -303,11 +303,12 @@ constraints in §"Upload Content Pipeline" Rules hold. The report-only scan keep
 That is expected, not a regression.
 
 **The scan cannot see the host runtime.** The Server, the only internet-facing consumer, never
-uses the `System.Security.Cryptography.Xml` package: .NET 10 prunes it, and the assembly comes from
-the ASP.NET Core shared framework (`Microsoft.AspNetCore.App` ships its own
-`System.Security.Cryptography.Xml.dll`). So in production **all five** 2026-07 Crypto.Xml
-advisories close only when the host runs a patched runtime (≥ 10.0.10), not through the test
-projects' pin, which covers their package copies only. A framework-dependent deploy takes whatever
+uses the `System.Security.Cryptography.Xml`, `Microsoft.Extensions.Identity.Core` or
+`Microsoft.Extensions.Validation` packages: .NET 10 prunes them, and the assemblies come from the
+ASP.NET Core shared framework (`Microsoft.AspNetCore.App` ships its own copies). So in production
+their advisories close only when the host runs a patched runtime, not through the package versions
+the scan reads: ≥ 10.0.13 for the Crypto.Xml advisories, ≥ 10.0.16 for the Identity.Core and
+Validation ones, so **≥ 10.0.16** for all of them. A framework-dependent deploy takes whatever
 runtime its host has, so the host must run a patched .NET servicing release.
 
 ## Deployment-Time Hardening
@@ -330,5 +331,5 @@ constraint or reason:
 - **CSP enforce verification against the real domain** — one browse pass with enforcement on
   in the production topology before launch.
 - **Patched .NET runtime on the host.** The deploy host or base image runs the current .NET 10
-  servicing release (≥ 10.0.10 for the 2026-07 advisories) and moves with each Patch Tuesday. The
+  servicing release (≥ 10.0.16 for the shared-framework advisories) and moves with each Patch Tuesday. The
   package scan cannot see the shared runtime (§"Dependency Vulnerability Scan Cadence").

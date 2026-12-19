@@ -34,7 +34,7 @@
         <PackageReference Include="Mammoth" Version="1.11.0" />
         <!-- Markdown import reader (WU38d). BSD-2. -->
         <PackageReference Include="Markdig" Version="1.3.2" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9">
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
@@ -60,12 +60,12 @@
         <ProjectReference Include="..\TheCanalaveLibrary.Core\TheCanalaveLibrary.Core.csproj" />
         <ProjectReference Include="..\TheCanalaveLibrary.SharedUI\TheCanalaveLibrary.SharedUI.csproj" />
         <ProjectReference Include="..\TheCanalaveLibrary.Client\TheCanalaveLibrary.Client.csproj" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.9" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
         <!-- Data Protection keyring persisted to Postgres (WU-DataProtection) — auth cookies +
              antiforgery tokens survive process replacement. See security.md "Data Protection Keyring". -->
-        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.9" />
-        <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.9" />
-        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.9" />
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
+        <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.16" />
+        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
         <!-- Ganss.Xss — the sanitizer allow-list (ServerHtmlSanitizationService). The AngleSharp
              reference above must stay inside the range this release declares (9.2.1039:
              AngleSharp >= 1.7.2). -->
@@ -74,7 +74,7 @@
              Email:Provider switch points at (Mailpit dev inbox under Aspire, a real provider in
              prod — see cross-cutting.md "Identity & Auth"). MailKit, not the obsolete
              System.Net.Mail.SmtpClient. -->
-        <PackageReference Include="MailKit" Version="4.17.0" />
+        <PackageReference Include="MailKit" Version="4.18.2" />
     </ItemGroup>
 
     <!-- User uploads (Local image storage, wwwroot/uploads/) are runtime data, not build assets.
