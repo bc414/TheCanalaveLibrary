@@ -150,6 +150,19 @@ public class SearchPageTests : BunitContext
             "clicking 'Give me more' appends the next batch to the accumulated deck");
     }
 
+    [Fact]
+    public void GiveMeMore_DrawRepeatingShownStories_AddsOnlyTheNewOnes()
+    {
+        IRenderedComponent<SearchPage> cut = RenderPage(items: [MakeStory(1), MakeStory(2)]);
+
+        _storyReadService.RandomBatch = [MakeStory(2), MakeStory(3), MakeStory(1)];
+
+        cut.FindButton("Give me more").Click();
+
+        cut.FindComponents<StoryCard>().Select(c => c.Instance.Story.StoryId).Should().Equal([1, 2, 3],
+            "a story the deck already shows is not added again, so its card key stays unique");
+    }
+
     // ── Saved-selection permalink (owner ruling) ──────────────────────────────
 
     private static TagChipDto MakeChip(int id, string name) =>

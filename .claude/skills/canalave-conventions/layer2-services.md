@@ -1202,7 +1202,8 @@ body does. This is the same "body swap behind a stable interface" principle the 
 the sorted path, then hands the ids to `GetListingsByIdsAsync`.
 
 **No `excludeStoryIds` parameter. No shown-id tracking. No TotalCount.** "Give me more" is a
-second call that appends a fresh draw to the display list — repeats are acceptable. Sorted-mode
+second call whose draw may repeat a story already shown; the page appends only the stories its
+display list does not hold, since `StoryDeck` keys its cards by `StoryId`. Sorted-mode
 pagination uses offset (`Skip`/`Take` on `GetListingsAsync`); the random path never does.
 
 Interaction exclusions flow through `filter.ExcludedInteractions` the same as any other filter.

@@ -321,12 +321,6 @@ next id: TA-0148
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0089 · bug · Give me more on /discover crashes the page when a draw repeats a story already shown
-- do: Give me more in /discover's Random mode adds only the drawn stories the deck does not already show, so a story drawn twice is shown once and the page never fails, in both render modes
-- why: SearchPage's LoadRandomBatchAsync appends each draw to Items whole, and StoryDeck keys its cards by StoryId, so a repeated story throws a duplicate-key render error; found in C1R1-38's correctness review and seen by its finisher on 2026-12-06, when a signed-out WASM Give me more on the 8-story seed answered 200 and the renderer then threw `same key value, '12'`
-- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor
-- added: 2026-12-06
-
 ### TA-0091 · bug · A profile picture or cover whose file has no type shows the generic error on WASM
 - do: a profile picture or cover upload of a file the browser gives no type is refused on WASM with the server's own message, `Images must be JPEG, PNG or WebP files.`, as on the circuit, never the generic error
 - why: the WASM client puts the browser file's type on the upload part, and `new MediaTypeHeaderValue("")` throws ArgumentException before any request; found in C1R1-41's correctness review and seen by its finisher on 2026-12-06, when TestUser's untyped file on /settings showed `Something went wrong on our end. Please try again.` on WASM and `Images must be JPEG, PNG or WebP files.` on the circuit

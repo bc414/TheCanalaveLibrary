@@ -21,7 +21,7 @@
    stacks above the deck at narrow (desktop composition is the base).
 
    Two modes keyed on _filter.Sort:
-   - Random: Items accumulates across batches; "Give me more" appends a fresh draw.
+   - Random: Items accumulates across batches; "Give me more" appends a fresh draw's unshown stories.
    - Sorted (DatePublished / Relevance): offset pagination via GetListingsAsync.
 
    [PersistentState] on DefaultExcludedInteractions and Items eliminates the prerender→interactive
@@ -421,7 +421,9 @@ else if (_selectionUnavailable)
     {
         StoryListingDto[] batch = await StoryReadService.GetRandomBatchAsync(_filter, _randomBatchSize);
 
-        StoryListingDto[] items = append ? [.. Items ?? [], .. batch] : batch;
+        // Each draw is stateless, so it can repeat a story already shown; StoryDeck keys its cards by
+        // StoryId, and a repeat would throw a duplicate-key render error.
+        StoryListingDto[] items = append ? [.. (Items ?? []).Concat(batch).DistinctBy(s => s.StoryId)] : batch;
         Items = items;
         // In random mode TotalCount is not meaningful (stateless draw); use item count as a proxy
         // so StoryDeck's PaginationControls self-hides (TotalCount == PageSize == Items.Count → TotalPages=1).
