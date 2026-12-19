@@ -321,12 +321,6 @@ next id: TA-0147
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0086 · bug · A consent route given a return address the local redirect refuses answers 500
-- do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
-- why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception
-- code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
-- added: 2026-12-06
-
 ### TA-0089 · bug · Give me more on /discover crashes the page when a draw repeats a story already shown
 - do: Give me more in /discover's Random mode adds only the drawn stories the deck does not already show, so a story drawn twice is shown once and the page never fails, in both render modes
 - why: SearchPage's LoadRandomBatchAsync appends each draw to Items whole, and StoryDeck keys its cards by StoryId, so a repeated story throws a duplicate-key render error; found in C1R1-38's correctness review and seen by its finisher on 2026-12-06, when a signed-out WASM Give me more on the 8-story seed answered 200 and the renderer then threw `same key value, '12'`

@@ -1,3 +1,5 @@
+using System.Text;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
@@ -137,11 +139,12 @@ public static class ContentGateEndpoints
     }
 
     /// <summary>
-    /// LocalRedirect already rejects absolute/protocol-relative URLs; this additionally maps
-    /// empty input to home so a missing field degrades gracefully instead of 500ing.
+    /// Maps to home every return address the redirect would refuse by throwing (a 500): one
+    /// <c>LocalRedirect</c>'s own check does not count as local, and one outside ASCII, which Kestrel
+    /// will not write into the <c>Location</c> header. The forms send an already percent-encoded
+    /// address, so only a hand-made one goes home. Public as a test seam (the repo deliberately has no
+    /// InternalsVisibleTo).
     /// </summary>
-    private static string Sanitize(string? returnUrl) =>
-        string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//")
-            ? "/"
-            : returnUrl;
+    public static string Sanitize(string? returnUrl) =>
+        RedirectHttpResult.IsLocalUrl(returnUrl) && Ascii.IsValid(returnUrl) ? returnUrl : "/";
 }
