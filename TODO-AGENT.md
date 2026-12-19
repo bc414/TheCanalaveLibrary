@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0147
+next id: TA-0148
 
 ## Entries
 
@@ -578,4 +578,10 @@ next id: TA-0147
 - do: when nodes join the tree, in Explore or Deep Dive, the node the reader clicked or added to keeps its place on the screen and the rest arranges around it
 - why: each parent is centred over its children while the pan stays where it was, so a subtree that widens pushes its ancestors right; seen in headless Chrome on 2026-12-19 in Explore, where the root moved 48 px on the second add; it moves the view TA-0144 rebuilds, so it comes after it
 - code: TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeLayout.cs, TheCanalaveLibrary.SharedUI/wwwroot/js/manual-tree-search.js
+- added: 2026-12-19
+
+### TA-0147 · bug · Signing out with a hand-made return address answers 500
+- do: POST /Account/Logout sends to the site's root every return address its redirect would refuse, one that makes `~/` plus the address non-local (a leading `/` or `\`, a control character) or one outside ASCII, so it never answers 500, and still returns the real forms' base-relative address to its page
+- why: the endpoint passes its form's returnUrl to LocalRedirect as `~/{returnUrl}` unchecked, and LocalRedirect throws on an address its local-URL check refuses while Kestrel throws on a non-ASCII Location value; found by reading in TA-0086's fidelity review on 2026-12-19, not observed; ContentGateEndpoints.Sanitize answers the same question for the consent routes
+- code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
 - added: 2026-12-19
