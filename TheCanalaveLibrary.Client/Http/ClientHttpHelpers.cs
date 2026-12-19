@@ -207,13 +207,15 @@ internal static class ClientHttpHelpers
         string.Join('&', ids.Select(id => $"{name}={id}"));
 
     /// <summary>The form every client upload posts: one <c>file</c> part, which the endpoint reads
-    /// back as <c>IFormFile</c>, carrying <paramref name="contentType"/> when one is given. Disposing
-    /// the form disposes the part and its stream.</summary>
+    /// back as <c>IFormFile</c>, carrying <paramref name="contentType"/> when one is given. An empty
+    /// type, a browser file's when it knows none, sends no header, so the server's type allow-list
+    /// refuses the upload with its own message as it does on the circuit
+    /// (<c>ImageUploadEndpointsTests</c>). Disposing the form disposes the part and its stream.</summary>
     public static MultipartFormDataContent BuildFileForm(Stream file, string fileName, string? contentType = null)
     {
         MultipartFormDataContent form = new();
         StreamContent streamContent = new(file);
-        if (contentType is not null) streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        if (!string.IsNullOrEmpty(contentType)) streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(streamContent, "file", fileName);
         return form;
     }

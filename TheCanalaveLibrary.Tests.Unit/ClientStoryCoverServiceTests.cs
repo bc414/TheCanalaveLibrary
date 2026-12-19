@@ -65,6 +65,19 @@ public class ClientStoryCoverServiceTests
     }
 
     [Fact]
+    public async Task UploadCoverArtAsync_AFileWithNoType_PostsAPartWithNoContentType()
+    {
+        var handler = new CannedHandler(HttpStatusCode.OK, JsonSerializer.Serialize(CoverPath));
+        ClientStoryWriteService svc = new(NewClient(handler));
+        using MemoryStream content = new([1, 2, 3]);
+
+        await svc.UploadCoverArtAsync(content, "", 7);
+
+        handler.LastBody.Should().Contain("name=file").And.NotContain("Content-Type:",
+            "the browser gave no type, so the server refuses it with its own message");
+    }
+
+    [Fact]
     public async Task UploadCoverArtAsync_400_ThrowsStoryValidationException_WithTheServerText()
     {
         var handler = new CannedHandler(HttpStatusCode.BadRequest, """{"detail":"This file isn't a JPEG, PNG or WebP image."}""");

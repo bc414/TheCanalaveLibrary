@@ -321,12 +321,6 @@ next id: TA-0148
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0091 · bug · A profile picture or cover whose file has no type shows the generic error on WASM
-- do: a profile picture or cover upload of a file the browser gives no type is refused on WASM with the server's own message, `Images must be JPEG, PNG or WebP files.`, as on the circuit, never the generic error
-- why: the WASM client puts the browser file's type on the upload part, and `new MediaTypeHeaderValue("")` throws ArgumentException before any request; found in C1R1-41's correctness review and seen by its finisher on 2026-12-06, when TestUser's untyped file on /settings showed `Something went wrong on our end. Please try again.` on WASM and `Images must be JPEG, PNG or WebP files.` on the circuit
-- code: TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Client/Profiles/ClientUserSettingsService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryWriteService.cs
-- added: 2026-12-06
-
 ### TA-0093 · bug · A full load of /news with more than one page of announcements shows no pager to a non-manager
 - do: a non-manager's full load of /news shows the pager whenever the published announcements fill more than one page, on the circuit and on WASM, as a client-side navigation to /news already does
 - why: NewsPage persists its announcements but not their total, and restore-or-fetch skips the load for a non-manager, so the total stays 0 and the pager never renders; found in C1R1-43's correctness review and seen by its finisher on 2026-12-06, when an anonymous full load of /news on WASM with 22 published announcements showed 20 cards and no pager, while a client-side navigation showed `Showing 1–20 of 22`

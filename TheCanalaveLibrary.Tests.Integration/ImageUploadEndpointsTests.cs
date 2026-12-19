@@ -73,11 +73,25 @@ public class ImageUploadEndpointsTests(PostgresFixture postgres) : IntegrationTe
         detail.Should().NotContain("Parameter", "BCL argument text is developer text, never UI copy");
     }
 
-    private async Task<HttpResponseMessage> PostImageAsync(string url, byte[] bytes, string contentType)
+    [Fact]
+    public async Task ProfilePicture_PartWithNoType_Returns400WithTheReadableMessage()
+    {
+        int userId = await SeedUserAsync("uploader");
+        SetActiveUser(userId);
+
+        HttpResponseMessage response = await PostImageAsync(
+            "/api/user-settings/profile-picture", "not an image at all"u8.ToArray(), contentType: null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await DetailOf(response)).Should().Be(ImageUploadRules.UnsupportedTypeMessage,
+            "the WASM client sends no type for a file the browser gives none");
+    }
+
+    private async Task<HttpResponseMessage> PostImageAsync(string url, byte[] bytes, string? contentType)
     {
         using MultipartFormDataContent form = new();
         ByteArrayContent file = new(bytes);
-        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        if (contentType is not null) file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(file, "file", "upload");
         return await Factory.CreateClient().PostAsync(url, form);
     }
