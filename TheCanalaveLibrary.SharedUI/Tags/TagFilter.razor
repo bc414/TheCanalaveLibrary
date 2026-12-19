@@ -63,12 +63,14 @@
     @foreach (TagTypeEnum type in TagTypes)
     {
         <div class="flex flex-col gap-2" @key="@($"{type}-{_selectionGeneration}")">
-            <TagSelector TagType="@type"
+            <TagSelector @key="@SelectorKey("include", type)"
+                         TagType="@type"
                          Label="@("Include " + TypeLabel(type) + " tags")"
                          SelectedTags="@(_included.GetValueOrDefault(type, []))"
                          CanAdd="@(!IncludedFull)"
                          OnSelectionChanged="@(tags => OnIncludeChangedAsync(type, tags))" />
-            <TagSelector TagType="@type"
+            <TagSelector @key="@SelectorKey("exclude", type)"
+                         TagType="@type"
                          Label="@("Exclude " + TypeLabel(type) + " tags")"
                          SelectedTags="@(_excluded.GetValueOrDefault(type, []))"
                          CanAdd="@(!ExcludedFull)"
@@ -151,6 +153,16 @@
     private bool _seeded;
     private string _seedSignature = "";
 
+    // TagSelector keeps its own chips after mount, so a selector the cross-dedup takes a tag from is
+    // remounted alone: its chips then match the filter, and the one being typed in keeps its focus.
+    private readonly Dictionary<string, int> _dedupRemounts = [];
+
+    private string SelectorKey(string side, TagTypeEnum type) =>
+        $"{side}-{_dedupRemounts.GetValueOrDefault($"{side}-{type}")}";
+
+    private void RemountSelector(string side, TagTypeEnum type) =>
+        _dedupRemounts[$"{side}-{type}"] = _dedupRemounts.GetValueOrDefault($"{side}-{type}") + 1;
+
     protected override void OnParametersSet()
     {
         if (_userHasInteracted) return;
@@ -196,7 +208,7 @@
         _included[type] = [.. tags];
         // Cross-dedup: remove from excluded any tag now in included
         HashSet<int> includedIds = [.. tags.Select(t => t.TagId)];
-        _excluded[type].RemoveAll(t => includedIds.Contains(t.TagId));
+        if (_excluded[type].RemoveAll(t => includedIds.Contains(t.TagId)) > 0) RemountSelector("exclude", type);
         await EmitAsync();
     }
 
@@ -206,7 +218,7 @@
         _excluded[type] = [.. tags];
         // Cross-dedup: remove from included any tag now in excluded
         HashSet<int> excludedIds = [.. tags.Select(t => t.TagId)];
-        _included[type].RemoveAll(t => excludedIds.Contains(t.TagId));
+        if (_included[type].RemoveAll(t => excludedIds.Contains(t.TagId)) > 0) RemountSelector("include", type);
         await EmitAsync();
     }
 

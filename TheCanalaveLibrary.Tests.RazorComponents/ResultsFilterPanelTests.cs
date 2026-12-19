@@ -343,12 +343,15 @@ public class ResultsFilterPanelTests : BunitContext
 
 /// <summary>
 /// No-op ITagReadService so TagFilter can render in bUnit without a real service.
-/// Returns empty results for all queries.
+/// Returns empty results for all queries, except a search returns the tags of its type in
+/// <see cref="SearchResults"/>.
 /// </summary>
 internal sealed class FakeTagReadService : ITagReadService
 {
+    public List<TagChipDto> SearchResults { get; init; } = [];
+
     public Task<List<TagChipDto>> SearchTagChipsAsync(TagTypeEnum type, string term) =>
-        Task.FromResult(new List<TagChipDto>());
+        Task.FromResult(SearchResults.Where(t => t.TagTypeId == type).ToList());
     public Task<List<TagChipDto>> GetTagChipsByIdsAsync(IReadOnlyList<int> tagIds) =>
         Task.FromResult(new List<TagChipDto>());
     public Task<List<TagDirectoryGroupDto>> GetTagDirectoryAsync() =>

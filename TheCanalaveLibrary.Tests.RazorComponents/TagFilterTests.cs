@@ -10,10 +10,9 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="TagFilter"/>'s WU43 additions — the Saved Tag Selections Load/Save
-/// controls and the <c>ApplySavedSelectionAsync</c> replace-and-remount path. Pre-existing
-/// include/exclude/cross-dedup behavior is unchanged and untested here (no prior <c>TagFilterTests</c>
-/// existed; that surface is covered indirectly via <c>ResultsFilterPanelTests</c>).
+/// Render tests for <see cref="TagFilter"/>: the Saved Tag Selections Load/Save controls, the
+/// <c>ApplySavedSelectionAsync</c> replace-and-remount path, late seeds, the term ceiling, and the
+/// include/exclude cross-dedup reaching the selector the tag left.
 ///
 /// <b>Key thing under test:</b> applying a saved selection must not just update internal state — it
 /// must force the underlying <c>TagSelector</c>s to visually remount with the new chips (the `@key`
@@ -135,6 +134,37 @@ public class TagFilterTests : BunitContext
             .Add(c => c.IncludedTags, [new TagChipDto { TagId = 100, TagName = "Adventure", TagTypeId = TagTypeEnum.Genre }]));
 
         cut.Markup.Should().NotContain("Adventure");
+    }
+
+    [Fact]
+    public async Task TagPickedInExclude_LeavesTheIncludeSelector()
+    {
+        // The cross-dedup took the tag out of TagFilter's lists only: the Include selector kept its
+        // chip, so it showed a tag the filter no longer included, and its next change added it back.
+        TagChipDto adventure = new() { TagId = 100, TagName = "Adventure", TagTypeId = TagTypeEnum.Genre };
+        TagChipDto mystery = new() { TagId = 101, TagName = "Mystery", TagTypeId = TagTypeEnum.Genre };
+        Services.AddScoped<ITagReadService>(_ => new FakeTagReadService { SearchResults = [adventure] });
+
+        TagFilterSelection? emitted = null;
+        IRenderedComponent<TagFilter> cut = Render<TagFilter>(p => p
+            .Add(c => c.TagTypes, [TagTypeEnum.Genre])
+            .Add(c => c.IncludedTags, [adventure, mystery])
+            .Add(c => c.OnChanged, (TagFilterSelection s) => emitted = s));
+
+        cut.Find("input[aria-label='Search for a Exclude genre tags tag']").Input("Ad");
+        cut.WaitForAssertion(() => cut.FindAll("button[type='button']:not([aria-label])").Should().ContainSingle());
+        await cut.Find("button[type='button']:not([aria-label])").MouseDownAsync(new MouseEventArgs());
+
+        emitted!.IncludedTagIds.Should().Equal(101);
+        emitted.ExcludedTagIds.Should().Equal(100);
+        IElement[] groups = [.. cut.FindAll("[role='group']")];
+        groups[0].TextContent.Should().NotContain("Adventure").And.Contain("Mystery");
+        groups[1].TextContent.Should().Contain("Adventure");
+
+        // The Include selector's next change carries only what it shows.
+        await cut.FindAll("[role='group']")[0].QuerySelector("button[aria-label='Remove tag']")!.ClickAsync(new MouseEventArgs());
+        emitted.IncludedTagIds.Should().BeEmpty();
+        emitted.ExcludedTagIds.Should().Equal(100);
     }
 
     [Fact]
