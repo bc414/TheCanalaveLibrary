@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0138
+next id: TA-0141
 
 ## Entries
 
@@ -596,4 +596,22 @@ next id: TA-0138
 - do: when a chapter delete is refused because another tab or session already deleted the chapter, the chapter manager reloads its list and keeps the refusal's message, so the gone chapter stops offering Edit and Delete, as `ReloadAfterRefusalAsync` does on the list pages
 - why: DeleteConfirmedAsync's catch shows the not-found message but never reloads, against error-handling.md's reload-after-refusal rule; seen by TA-0046's correctness review on WASM and by its finisher on the circuit on 2026-12-19, where the row `Chapter 5: Seed Title 5` kept its Delete button beside the message
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
+- added: 2026-12-19
+
+### TA-0138 · bug · A settings write naming an unknown notification type or discovery filter answers 204 having saved nothing
+- do: PUT /api/notifications/settings/{notifType} naming a type that is not a seeded notification type, and PUT /api/discovery-defaults/my-matrix/{searchModeKey}/{filterKey} naming a mode the matrix does not offer or a key that maps to no interaction, are refused with the feature's validation error naming the value, never a 204 that wrote nothing
+- why: NotificationSettingUpsert.ApplyAsync and ServerDiscoveryFilterSettingsService.SetOverrideAsync return silently on an unknown value, so a hand-made request is told it saved, while a value outside its fixed domain is refused with a 400; found by TA-0050's fidelity review and confirmed by its finisher by reading the code on 2026-12-19
+- code: TheCanalaveLibrary.Server/Notifications/NotificationSettingUpsert.cs, TheCanalaveLibrary.Server/Discovery/ServerDiscoveryFilterSettingsService.cs, TheCanalaveLibrary.Server/Notifications/NotificationEndpoints.cs, TheCanalaveLibrary.Server/Discovery/DiscoveryDefaultsEndpoints.cs
+- added: 2026-12-19
+
+### TA-0139 · bug · A request body holding JSON null where its DTO declares a list or a string answers 500
+- do: a write whose body the binder reads but which holds null for a member its DTO declares non-nullable, such as a story save's `externalLinks: null` or a link's `url: null`, answers 400, never a 500 with an Error line
+- why: System.Text.Json does not enforce nullable annotations by default, so the null reaches the service and ServerStoryWriteService.ValidateExternalLinksAsync throws a NullReferenceException on it; seen by TA-0050's correctness review and again by its finisher on 2026-12-19 on PUT /api/stories/8
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Program.cs
+- added: 2026-12-19
+
+### TA-0140 · bug · Outside Development the binder's refusal of an API request carries no ProblemDetails body
+- do: outside Development, an /api request the binder refuses, a missing or unbindable query parameter or an unreadable body, answers its status with a bodied ProblemDetails as it does in Development, and a GET is never re-executed into the HTML status-code page
+- why: the binder throws only where RouteHandlerOptions.ThrowOnBadRequest is on, the Development default, so elsewhere it answers a body-less 400 that UseStatusCodePagesWithReExecute turns into the HTML /status-code/400 page on a GET, against error-handling.md's envelope for every /api failure; found by TA-0050's fidelity review by reading the code on 2026-12-19, not observed
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs
 - added: 2026-12-19
