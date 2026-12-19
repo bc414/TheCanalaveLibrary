@@ -334,12 +334,6 @@ next id: TA-0148
 - source: .claude/rules/features/moderation.md
 - added: 2026-12-07
 
-### TA-0106 · bug · The story page's related-stories filter vanishes when a choice empties both strips
-- do: the story page's related-stories section keeps its `Filter these suggestions` control after a live filter change leaves Also Favorited and Also Recommended both empty, so the change can be undone in place, in both render modes; a story with nothing related on its first load still renders nothing
-- why: RelatedStoriesSection's `@if (BothEmpty)` wraps the filter as well as the two strips, so a choice that empties both removes the control that made it until a reload brings back the defaults; found by C1R2-18's correctness reviewer, who saw it when TestUser on /story/1 ticked `Hide stories I've privately favorited` and the filter left the page
-- code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
-- added: 2026-12-08
-
 ### TA-0109 · polish · INotificationReadService's doc comment says the notification bell injects it
 - do: the interface's doc comment says that components read notifications through INotificationWriteService, which inherits it, and that the WASM host registers only the write interface, as a plain rewrite under the comments rule
 - why: the comment says the bell injects INotificationReadService directly, but NotificationBellInner injects INotificationWriteService, and since C1R2-33 the WASM host no longer registers the read interface, so a component written to the comment works on the circuit and throws on WASM; found by C1R2-33's lean reviewer and confirmed by its finisher on 2026-12-09, outside that item's file

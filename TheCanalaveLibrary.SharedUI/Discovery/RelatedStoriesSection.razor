@@ -12,7 +12,8 @@
    Recommended), one shared UserStoryInteractionFilter above them (not ResultsFilterPanel — no tag/
    FTS axes apply to a co-occurrence read scoped to one story). Co-occurrence score is never
    displayed (server-side ranking only). A subsection with zero related stories hides entirely;
-   both empty ⇒ the whole component renders nothing.
+   both empty on load ⇒ the whole component renders nothing; after a filter change the filter
+   stays even when both are empty.
    [PersistentState] on the two hydrated listing arrays only — per-viewer interaction states and
    the filter's seeded defaults are ephemeral, reloaded fresh every time (same treatment as
    StoryPage's _usiState). Outer Margin Rule: root has no m-*. *@
@@ -80,8 +81,12 @@ else
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto>? _recommendedStates;
     private IReadOnlyList<UserStoryInteractionTypeEnum> _excludedInteractions = [];
 
+    // Set by the first live filter change: from then on the section stays, so a choice that
+    // empties both strips leaves the filter in place to undo it.
+    private bool _filterChanged;
+
     private bool BothEmpty =>
-        FavoritedStories is { Count: 0 } && RecommendedStories is { Count: 0 };
+        !_filterChanged && FavoritedStories is { Count: 0 } && RecommendedStories is { Count: 0 };
 
     protected override async Task OnInitializedAsync()
     {
@@ -133,6 +138,7 @@ else
     private async Task HandleFilterChangedAsync(IReadOnlyList<UserStoryInteractionTypeEnum> excluded)
     {
         _excludedInteractions = excluded;
+        _filterChanged = true;
         await LoadAsync();
         StateHasChanged();
     }

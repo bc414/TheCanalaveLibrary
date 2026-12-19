@@ -171,4 +171,24 @@ public class RelatedStoriesSectionTests : BunitContext
         cut.Markup.Trim().Should().BeEmpty(
             "when there is nothing to discover from this story, the component renders nothing");
     }
+
+    [Fact]
+    public async Task FilterChangeThatEmptiesBothStrips_KeepsTheFilter()
+    {
+        _coOccurrence.FavoritedResult = [new RelatedStoryScoreDto { RelatedStoryId = 10, Score = 1 }];
+        _stories.StoriesById = new Dictionary<int, StoryListingDto> { [10] = MakeStory(10, "Story") };
+
+        IRenderedComponent<RelatedStoriesSection> cut = Render<RelatedStoriesSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+
+        _coOccurrence.FavoritedResult = [];
+        await cut.FindAll("input[type='checkbox']")[0]
+            .TriggerEventAsync("onchange", new ChangeEventArgs { Value = true });
+
+        cut.Markup.Should().Contain("Filter these suggestions",
+            "the filter that emptied both strips stays so the choice can be undone in place");
+        cut.FindAll("input[type='checkbox']").Should().NotBeEmpty();
+        cut.Markup.Should().NotContain("Also Favorited").And.NotContain("Also Recommended");
+    }
 }
