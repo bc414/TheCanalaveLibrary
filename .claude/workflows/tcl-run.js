@@ -6,8 +6,8 @@ export const meta = {
     { title: 'Audit', detail: "one read-only audit per slice gives a round's fixed queue" },
     { title: 'Queue', detail: "the expansion's root-cause groups, then the next TODO-AGENT.md entry in kind order" },
     { title: 'Build', detail: 'one builder per item' },
-    { title: 'Review', detail: 'correctness, fidelity and lean, read-only, in parallel' },
-    { title: 'Finish', detail: 'confirm and fix the findings, verify, commit' },
+    { title: 'Review', detail: 'correctness, fidelity and lean, read-only, in parallel; then a second look at what the finisher changed' },
+    { title: 'Finish', detail: 'confirm and fix the findings, run the checks, commit; a revert when the second look fails' },
     { title: 'Use', detail: "a stand-in use pass once expansion's fixes are done, at its end, and after the last consolidation" },
   ],
 }
@@ -68,6 +68,7 @@ const next = {
   leftOut: A.leftOut ?? [], reported: A.reported ?? [], usePassDone: A.usePassDone ?? false, fixedPassDone: A.fixedPassDone ?? false,
   blocksInARow: A.blocksInARow ?? 0,
   outcomes: { ...A.outcomes }, attempts: { ...A.attempts }, deaths: { ...A.deaths }, earlier: { ...A.earlier },
+  pending: { ...A.pending },
 }
 const accounted = [], steps = []
 // A launch returns a checkpoint after this many items, which bounds what a stopped launch loses and keeps every launch
@@ -88,19 +89,22 @@ const PRE = report({ ok: B, problems: L, head: S })
 const AUDIT = report({ findings: { type: 'array', items: obj({ kind: oneOf('consolidation', 'behaviour'), finding: S, files: L, evidence: S }) }, leftOut: B })
 const QUEUE = report({ entries: { type: 'array', items: obj({ id: S, kind: S, title: S, blocked: B }) } })
 const TRIAGE = report({ groups: { type: 'array', items: obj({ cause: S, ids: L }) } })
-const BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'queued', 'parked', 'failed', 'stop-requested'), note: S, commit: S })
+const BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'queued', 'parked', 'failed', 'stop-requested'), note: S, commit: S,
+  tree: { type: 'string', description: 'for built: the id `git stash create` printed, the tree the reviewers read; otherwise empty' } })
 const REVIEW = report({ findings: { type: 'array', items: obj({ severity: oneOf('must-fix', 'should-fix', 'note'), file: S, finding: S, evidence: S }) } })
 const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S,
   outside: { type: 'array', items: obj({ finding: S, entry: { type: 'string', description: 'the TA- id of the TODO-AGENT.md entry that covers it' } }) } })
+const SECOND = report({ pass: B, mustFix: { type: 'array', items: obj({ file: S, finding: S, evidence: S }) }, notes: L })
+const REVERT = report({ outcome: oneOf('reverted', 'failed'), note: S, commit: S })
 const USE = report({ entries: L, commit: S })
 
 const COMMON = `
 ## The run
-- Repo ${R}, on master. You are one agent of The Canalave Library's run (.claude/workflows/tcl-run.js), which works one item at a time; only an item's builder and finisher, or the use pass, write to the repo.
+- Repo ${R}, on master. You are one agent of The Canalave Library's run (.claude/workflows/tcl-run.js), which works one item at a time; only an item's builder, finisher and reverter, or the use pass, write to the repo.
 - Before every commit, CLAUDE.md's checks pass; the plugin's list check is \`node "C:/Users/Brian/Documents/GitHub/brians-claude-code-plugin/scripts/check-lists.mjs"\`.
 - Commits, from a message file in ${STATE}/scratch/<item id>/ as CLAUDE.md says: the subject starts with the item's id; never quote Brian; end with a blank line and \`Co-Authored-By: ${MODEL} <noreply@anthropic.com>\`.
 - The app, by the run-server skill's server-only path on port 5028: stop it before any build or test, since the running app locks the build output. Wipe and reseed its database (\`scripts/reset-dev-db.ps1\`) whenever your work needs a fresh seed, without asking: Brian backed his workbench up before the run, so the skill's ask-before-wiping does not apply to the run.
-- Browsers: only the preflight, an item's builder, correctness reviewer and finisher, and the use pass drive one, and only \`run-browser-a\` and \`run-browser-b\`; every other agent drives none.
+- Browsers: only the preflight, an item's builder, correctness reviewer and second look, and the use pass drive one, and only \`run-browser-a\` and \`run-browser-b\`; every other agent drives none.
 - Wait for a long command in the foreground, never by ending your turn: your turn is your whole run, and ending it returns your result. Never let one tool call wait more than 4 minutes, since your prompt cache lapses after 5 minutes without a request and rewriting it costs far more than a check-in: start a long command, such as a full \`node scripts/check.mjs\`, in the background with its output in a log, then block on that log in foreground calls of at most 240000 ms each until it exits.
 - Never wait for Brian: what only he could settle takes a default, recorded, or is parked as your mode's skill says. Never touch another repo.
 - Report facts only, never argument for Brian.
@@ -133,13 +137,16 @@ const QUEUE_PROMPT = `Read ${R}/TODO-AGENT.md's entry headings and \`blocked:\` 
 
 const buildPrompt = (item, mode, attempt) => `You are the builder of ${item.id}, attempt ${attempt} of 2. ${COMMON}
 ## Your item
-${describe(item, mode)}
+${describe(item, mode)}${(next.earlier[item.id] ?? []).length ? `
+## What an earlier attempt or launch on this item met
+Start from the tree as it is: none of the earlier change is in it. Take these findings as guidance; a must-fix from a second look is a fault the earlier change still had after its fixes.
+${JSON.stringify(next.earlier[item.id], null, 1)}` : ''}
 ## Do
 1. If ${STATE}/stop exists, return outcome stop-requested at once, doing nothing else.${mode === 'consolidation' ? `
 2. If \`git -C ${R} log --oneline ${next.base}..HEAD --grep "${item.id}"\` shows this finding's commit, return already-done with it; a commit whose subject says \`move only:\` is not that commit, and its finding is still to be built on top of it.` : ''}
 3. Read ${skill(mode)} whole and follow it.
 4. Smoke test first: the app builds and starts (start it, load /, stop it).
-5. Build the item's change, with tests where it adds behaviour, and run every check. Leave it uncommitted: the reviewers read the tree, and the finisher commits.
+5. Build the item's change, with tests where it adds behaviour, and run every check. Leave it uncommitted, since the reviewers read the tree and the finisher commits: stage all of it with \`git -C ${R} add -A\`, then return as \`tree\` the id that \`git -C ${R} stash create\` prints, the tree the reviewers will read.
 6. Your outcome: built, the change in the tree and every check passing; not-real or already-done, nothing changed or, for an entry whose work the code already does, the entry removed in a commit saying so; queued, a consolidation finding that changes behaviour, its TODO-AGENT.md entry committed; parked, an entry blocked on a TODO-OWNER.md entry, committed; failed, no change passing every check after real effort: set your changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} builder, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return anything but built.`
 
 const reviewBrief = (item, mode) => `${COMMON}
@@ -164,9 +171,25 @@ ${JSON.stringify(findings, null, 1)}${earlier.length ? `
 ${JSON.stringify(earlier, null, 1)}` : ''}
 ## Do
 1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed; a confirmed finding outside the item becomes a TODO-AGENT.md entry, committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own. Every fault outside the item that you or a reviewer saw and you confirmed, however small, goes in \`outside\` with the id of the entry that covers it: one you wrote, or one already in the list.
-2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, which runs every tier on code no full check has passed and on the builder's passed code says so, then start the app, drive the surfaces the change touches with your own browsers, and stop it.
+2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, which runs every tier on code no full check has passed and on the builder's passed code says so. Drive no app: a second look in a fresh context reads what you changed and drives it before the item counts as done.
 3. Commit the item in one commit, listing the findings you refuted and why. A move, rename or formatting pass it mixes with edits, which CLAUDE.md's Commits puts in a commit of its own, is committed first, its subject starting with the item's id and then \`move only:\`.
 4. Your outcome: committed; or failed, no passing and verified change after real effort: set the changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} finisher, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return.`
+
+// The finisher's changes get an independent look, since agents judging their own work skew positive (owner ruling).
+const secondPrompt = (item, mode, p) => `You are the read-only SECOND LOOK at ${item.id}, in a fresh context: edit nothing and commit nothing. ${COMMON}
+## What happened
+The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}. The reviewers read its builder's change as the tree \`${p.tree}\`. Its finisher then answered their findings, below, and committed \`${p.commit}\`; the commit's message lists the findings it refuted and why.
+${JSON.stringify(p.findings, null, 1)}
+## Do
+Look only at what the finisher changed after the review: \`git -C ${R} diff ${p.tree} ${p.commit}\`.
+1. Read the diff against the findings: does each fix do what its finding asked, does any change break behaviour, a check, a ruling of Brian's (.claude/rules/) or a DEFAULTS.md line, and was any must-fix refuted wrongly?
+2. Run the tests that cover the changed code. If the diff changes what the app does, start the app, drive the surfaces it touches with your own browsers as the users they serve, in server and WebAssembly mode as the run-server skill says, and stop the app.
+3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. Anything smaller goes in notes, never as a must-fix.`
+
+const revertPrompt = (item, mode, attempt, p) => `You are the reverter of ${item.id}, attempt ${attempt} of 2. ${COMMON}
+${describe(item, mode)}. Its commit \`${p.commit}\` failed its second look:
+${JSON.stringify(p.mustFix, null, 1)}
+Undo the item's own commits so that it can be built afresh: those after \`${p.tree}^1\` whose subject starts with ${item.id}, that is ${p.commit} and any \`move only:\` commit before it, but no commit that only adds TODO-AGENT.md entries. Revert them newest first with \`git -C ${R} revert --no-commit\`, run CLAUDE.md's checks, then commit once from a message file, its subject starting with "${item.id} revert:" and naming the must-fix findings${lastTry(mode, attempt)}. Your outcome: reverted, with the revert's commit; or failed, the tree clean.`
 
 const usePrompt = stage => `You are the stand-in use pass ${stage ? `of phase ${next.phase}, once its root-cause groups and its bugs are fixed and before its rulings, features and polish` : `at the end of phase ${next.phase}`}, in a fresh context. ${COMMON}
 Use the site the way its people would, beyond any diff: start the app and, with your own browsers, as a reader signed out and as the seeded member, author and moderator (signed in through /dev/wu12/login-as/<user>), do what each comes to the site to do: find and read stories, follow, comment, write and publish, moderate, in both render modes. Note every defect you meet: what you did, what you expected, what happened. Stop the app.
@@ -196,9 +219,30 @@ async function workItem(item, mode) {
     account('blocked', note)
     return block()
   }
+  // A commit counts once its second look passes; one that fails is reverted, and the item goes to its next attempt.
+  const settle = async () => {
+    const p = next.pending[id]
+    if (!p.mustFix) {
+      phase('Review')
+      const s = await call(`second:${id}`, secondPrompt(item, mode, p), { phase: 'Review', schema: SECOND, effort: 'xhigh' })
+      steps.push(`second ${id}#${attempt}: ${s ? (s.pass ? 'pass' : `${s.mustFix.length} must-fix`) : 'no result'}`)
+      if (!s) return died('the second look', [])
+      if (s.pass) { delete next.pending[id]; delete next.earlier[id]; account('committed', p.note, p.commit); return null }
+      p.mustFix = s.mustFix.map(m => ({ ...m, severity: 'must-fix', reviewer: 'second look' }))
+    }
+    phase('Finish')
+    const r = await call(`revert:${id}`, revertPrompt(item, mode, attempt, p), { phase: 'Finish', schema: REVERT, effort: 'low' })
+    steps.push(`revert ${id}#${attempt}: ${r ? r.outcome : 'no result'}`)
+    if (!r) return died('the reverter', [])
+    if (r.outcome !== 'reverted') return end('halted', `the revert of ${id} failed: ${r.note}`)
+    delete next.pending[id]
+    return failed(`second look: ${p.mustFix.map(m => m.finding).join(' | ')}`, [...p.findings, ...p.mustFix])
+  }
+  if (next.pending[id]) return settle()
 
   phase('Build')
-  const b = await call(`build:${id}`, buildPrompt(item, mode, attempt), { phase: 'Build', schema: BUILD, effort: 'xhigh' })
+  // Medium (owner ruling, 2026-12-19): a one-launch trial against the xhigh launches before it.
+  const b = await call(`build:${id}`, buildPrompt(item, mode, attempt), { phase: 'Build', schema: BUILD, effort: 'medium' })
   steps.push(`build ${id}#${attempt}: ${b ? b.outcome : 'no result'}`)
   if (!b) return died('the builder', [])
   if (b.outcome === 'stop-requested') return end('stopped', 'a stop request')
@@ -222,9 +266,8 @@ async function workItem(item, mode) {
   const loose = (f.outside ?? []).filter(o => !/\bTA-\d{4}\b/.test(o.entry ?? ''))
   if (loose.length) steps.push(`finish ${id}: outside the item, not queued: ${loose.map(o => o.finding).join(' | ')}`)
   if (f.outcome === 'failed') return failed(f.note, findings)
-  delete next.earlier[id]
-  account('committed', f.note, f.commit)
-  return null
+  next.pending[id] = { tree: b.tree || `${f.commit}^`, commit: f.commit, note: f.note, findings }
+  return settle()
 }
 
 // Works one item, then returns a checkpoint once this launch has worked its share.
@@ -330,6 +373,6 @@ if (next.phase === 'done') return end('done', 'the run is done')
 const r = next.phase === 'expand' ? await expand() : await consolidate(pre.head)
 if (r) return r
 next.phase = { 'consolidate-1': 'expand', expand: 'consolidate-2', 'consolidate-2': 'done' }[next.phase]
-Object.assign(next, { round: 1, base: null, queue: null, priority: null, leftOut: [], reported: [], usePassDone: false, fixedPassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {} })
+Object.assign(next, { round: 1, base: null, queue: null, priority: null, leftOut: [], reported: [], usePassDone: false, fixedPassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {}, pending: {} })
 // A phase starts in a launch of its own, so the preflight's head is the base its first audits diff from.
 return end(next.phase === 'done' ? 'done' : 'checkpoint', next.phase === 'done' ? 'the run is done' : `phase ${next.phase} begins`)

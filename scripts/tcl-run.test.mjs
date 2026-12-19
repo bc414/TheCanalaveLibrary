@@ -36,9 +36,11 @@ const finding = (text) => ({ kind: 'consolidation', finding: text, files: ['A.cs
 const healthy = (label) => {
   if (label === 'preflight') return { ok: true, problems: [], head: 'h0', skipped: '' };
   if (label.startsWith('audit:')) return { findings: label.endsWith(':core') ? [finding('merge A into B')] : [], leftOut: label.endsWith(':tests'), skipped: '' };
-  if (label.startsWith('build:')) return { outcome: 'built', note: '', commit: '', skipped: '' };
+  if (label.startsWith('build:')) return { outcome: 'built', note: '', commit: '', tree: 't1', skipped: '' };
   if (label.startsWith('review:')) return { findings: [], skipped: '' };
   if (label.startsWith('finish:')) return { outcome: 'committed', note: '', commit: 'c1', skipped: '' };
+  if (label.startsWith('second:')) return { pass: true, mustFix: [], notes: [], skipped: '' };
+  if (label.startsWith('revert:')) return { outcome: 'reverted', note: '', commit: 'r1', skipped: '' };
   if (label.startsWith('use:')) return { entries: [], commit: '', skipped: '' };
   if (label === 'triage') return { groups: [], skipped: '' };
   throw new Error(`no stub for ${label}`);
@@ -167,6 +169,48 @@ test('a reviewer that returns nothing halts the run, and the relaunch starts fre
   assert.equal(relaunch.labels[1], 'build:C1R1-01', 'the relaunch starts the item fresh');
   assert.match(relaunch.prompt('finish:C1R1-01'), /earlier attempt or launch[\s\S]*the page lost its title/);
   assert.equal(relaunch.result.next.earlier['C1R1-01'], undefined);
+});
+
+test("a second look reads the finisher's changes alone; a failed one is reverted and the item rebuilt with its findings; a dead one resumes alone", async () => {
+  const queue = [{ ...finding('merge A into B'), slice: 'core', id: 'C1R1-01' }];
+  const reviewed = (label) => (label.startsWith('review:correctness')
+    ? { findings: [{ severity: 'must-fix', file: 'A.cs', finding: 'the page lost its title', evidence: 'e' }], skipped: '' }
+    : healthy(label));
+  const ofItem = (labels) => labels.filter((l) => l.endsWith('C1R1-01'));
+  const reviews = ['review:correctness:C1R1-01', 'review:fidelity:C1R1-01', 'review:lean:C1R1-01'];
+
+  const passed = await launch({ queue, base: 'h0' }, reviewed);
+  assert.deepEqual(ofItem(passed.labels), ['build:C1R1-01', ...reviews, 'finish:C1R1-01', 'second:C1R1-01']);
+  assert.match(passed.prompt('second:C1R1-01'), /diff t1 c1/);
+  assert.match(passed.prompt('second:C1R1-01'), /the page lost its title/);
+  assert.doesNotMatch(passed.prompt('finish:C1R1-01'), /drive the surfaces/, 'the finisher drives no app');
+  assert.equal(passed.result.next.outcomes['C1R1-01'], 'committed');
+
+  let looks = 0;
+  const failsOnce = (label) => (label.startsWith('second:') && ++looks === 1
+    ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'the fix left the title empty', evidence: 'e' }], notes: [], skipped: '' }
+    : reviewed(label));
+  const retried = await launch({ queue, base: 'h0' }, failsOnce);
+  assert.deepEqual(ofItem(retried.labels),
+    ['build:C1R1-01', ...reviews, 'finish:C1R1-01', 'second:C1R1-01', 'revert:C1R1-01', 'build:C1R1-01', ...reviews, 'finish:C1R1-01', 'second:C1R1-01']);
+  assert.match(retried.prompt('revert:C1R1-01'), /c1[\s\S]*the fix left the title empty/);
+  const rebuild = retried.calls.filter((c) => c.label === 'build:C1R1-01')[1].prompt;
+  assert.match(rebuild, /none of the earlier change is in it[\s\S]*the page lost its title[\s\S]*the fix left the title empty/);
+  assert.equal(retried.result.next.outcomes['C1R1-01'], 'committed');
+  assert.equal(retried.result.next.pending['C1R1-01'], undefined);
+
+  const neverPasses = await launch({ queue, base: 'h0' }, (l) => (l.startsWith('second:')
+    ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'still broken', evidence: 'e' }], notes: [], skipped: '' }
+    : reviewed(l)));
+  assert.equal(ofItem(neverPasses.labels).filter((l) => l.startsWith('revert:')).length, 2, 'every failed look is reverted');
+  assert.equal(neverPasses.result.next.outcomes['C1R1-01'], 'blocked');
+
+  const dead = await launch({ queue, base: 'h0' }, (l) => (l.startsWith('second:') ? null : reviewed(l)));
+  assert.equal(dead.result.status, 'halted');
+  assert.match(dead.result.reason, /the second look, on C1R1-01/);
+  const resumed = await launch({ ...dead.result.next }, reviewed);
+  assert.deepEqual(ofItem(resumed.labels), ['second:C1R1-01'], 'a committed item resumes at its second look, never rebuilt');
+  assert.equal(resumed.result.next.outcomes['C1R1-01'], 'committed');
 });
 
 test('an item gets two attempts and is then blocked, and three items blocked in a row halt the run', async () => {
