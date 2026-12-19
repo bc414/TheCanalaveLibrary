@@ -391,6 +391,27 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         ex.ConstraintName.Should().Be(constraintName, sql);
     }
 
+    /// <summary>
+    /// A comment by <paramref name="commenterId"/>, posted while a delete runs, as the interleaved SQL of
+    /// a test proving the delete's parent lock makes it wait (testing.md: proving a row lock makes a
+    /// concurrent write wait): the <c>base_comments</c> row as <c>b</c>, then <paramref name="childInsert"/>,
+    /// the child row selected <c>FROM b</c>. It gives up after a short <c>lock_timeout</c>, so the
+    /// interceptor's call returns and the delete goes on; without the lock it lands.
+    /// </summary>
+    protected static string CommentPostedMidDeleteSql(int commenterId, string childInsert) => $$"""
+        DO $$
+        BEGIN
+            PERFORM set_config('lock_timeout', '1s', true);
+            WITH b AS (
+                INSERT INTO base_comments (active_report_count, comment_text, is_taken_down, like_count, user_id)
+                VALUES (0, 'posted mid-delete', false, 0, {{commenterId}})
+                RETURNING comment_id)
+            INSERT INTO {{childInsert}};
+        EXCEPTION WHEN lock_not_available THEN
+            NULL; -- the delete holds the parent, so the post waited
+        END $$;
+        """;
+
     /// <summary>Runs a <c>SELECT COUNT(*)::int AS "Value"</c> query in a fresh scope and returns the count.</summary>
     protected async Task<int> CountAsync(FormattableString sql)
     {

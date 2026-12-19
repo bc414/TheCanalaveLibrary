@@ -446,20 +446,8 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         // gives up after a short lock_timeout and the delete commits. Without the lock the post lands first.
         int ch = await CreateChapterAsync("Ch 1");
         InterleavingCommandInterceptor readerPosts = new(ConnectionString, "DELETE FROM stories",
-            $$"""
-            DO $$
-            BEGIN
-                PERFORM set_config('lock_timeout', '1s', true);
-                WITH b AS (
-                    INSERT INTO base_comments (active_report_count, comment_text, is_taken_down, like_count, user_id)
-                    VALUES (0, 'posted mid-delete', false, 0, {{_readerId}})
-                    RETURNING comment_id)
-                INSERT INTO chapter_comments (comment_id, chapter_id, date_posted, is_spoiler)
-                SELECT comment_id, {{ch}}, now(), false FROM b;
-            EXCEPTION WHEN lock_not_available THEN
-                NULL; -- the delete holds the chapter, so the post waited
-            END $$;
-            """);
+            CommentPostedMidDeleteSql(_readerId,
+                $"chapter_comments (comment_id, chapter_id, date_posted, is_spoiler) SELECT comment_id, {ch}, now(), false FROM b"));
         SetActiveUser(_authorId);
 
         using (IServiceScope scope = Factory.Services.CreateScope())
