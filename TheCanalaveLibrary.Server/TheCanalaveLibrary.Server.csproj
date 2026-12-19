@@ -51,7 +51,7 @@
              five 2026-10 advisories, every vector unreachable through ImageUploadProcessor (see
              security.md "Dependency Vulnerability Scan Cadence"). Dependabot ignores the major
              bump (.github/dependabot.yml). Do not take a 3.2.x PR without a key. -->
-        <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+        <PackageReference Include="SixLabors.ImageSharp" Version="3.2.0" />
         <!-- EPUB import reader (WU38d): battle-tested against wild files (AO3/Calibre/FicHub) —
              we generate clean EPUBs ourselves (zero-dep ZipArchive in EpubWriter) but parse
              messy ones with this. Free OSS (Unlicense). -->
