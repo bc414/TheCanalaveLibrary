@@ -14,7 +14,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// - Author byline links to /user/{authorId}; null AuthorId → plain text, no anchor.
 /// - Tags render as TagChip; read-only (no remove button).
 /// - ShortDescription renders with tooltip; null → not rendered.
-/// - WordCountDisplay: &lt; 1K → "N words"; 1K–1M → "XK words"; ≥ 1M → "X.XM words".
+/// - WordCountDisplay: &lt; 1K → "N words"; then "XK words" until it would round to 1000K; from there "X.XM words".
 /// - Cover-art fallback: null CoverArtRelativeUrl → placeholder div, no img element.
 /// - Status and rating badges present with expected labels.
 /// - Composes UserStoryInteractionPanel in Listing context.
@@ -137,7 +137,9 @@ public class StoryCardTests : BunitContext
     [InlineData(1_000, "1K words")]
     [InlineData(1_500, "2K words")]    // 1500 / 1000 = 1.5, F0 rounds to 2
     [InlineData(50_000, "50K words")]
-    [InlineData(999_999, "1000K words")]
+    [InlineData(999_499, "999K words")]
+    [InlineData(999_500, "1.0M words")]   // rounds to 1000K, so it reads in millions
+    [InlineData(999_999, "1.0M words")]
     [InlineData(1_000_000, "1.0M words")]
     [InlineData(1_500_000, "1.5M words")]
     public void WordCountDisplay_FormatsCorrectly(int wordCount, string expected)

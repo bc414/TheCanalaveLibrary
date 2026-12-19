@@ -7,17 +7,15 @@ namespace TheCanalaveLibrary.SharedUI;
 /// label. Replaces the switch tables formerly triplicated across
 /// StoryCard/StoryDesktop/StoryMobile; the badge CLASS half of those tables already lives in
 /// <see cref="StatusBadges"/> (labels here, tint recipes there).
-///
-/// Behavior is preserved exactly, including the known rounding quirk at the K→M boundary:
-/// 999,999 words formats as "1000K words" (999.999 rounds to 1000 under F0), not "1.0M words".
 /// </summary>
 public static class StoryDisplayFormat
 {
     public static string WordCount(int wordCount) => wordCount switch
     {
-        < 1_000     => $"{wordCount} words",
-        < 1_000_000 => $"{wordCount / 1000.0:F0}K words",
-        _           => $"{wordCount / 1_000_000.0:F1}M words"
+        < 1_000   => $"{wordCount} words",
+        // 999,500 and up round to 1000K under F0, so they read in millions.
+        < 999_500 => $"{wordCount / 1000.0:F0}K words",
+        _         => $"{wordCount / 1_000_000.0:F1}M words"
     };
 
     public static string StatusLabel(StoryStatusEnum status) => status switch

@@ -22,9 +22,10 @@
 @code {
     [Parameter, EditorRequired] public UserStatsDto Stats { get; set; } = null!;
 
-    /// <summary>Formats a word count with a "k" suffix for ≥ 1 000.</summary>
+    /// <summary>Formats a word count with a "k" suffix for ≥ 1 000, and an "M" suffix from
+    /// 999 950, which would round to 1000.0k under F1.</summary>
     private static string FormatWords(long count) =>
-        count >= 1_000_000 ? $"{count / 1_000_000.0:F1}M"
-        : count >= 1_000   ? $"{count / 1_000.0:F1}k"
+        count >= 999_950 ? $"{count / 1_000_000.0:F1}M"
+        : count >= 1_000 ? $"{count / 1_000.0:F1}k"
         : count.ToString();
 }
