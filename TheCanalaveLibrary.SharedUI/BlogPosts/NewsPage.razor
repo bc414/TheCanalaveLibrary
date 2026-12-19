@@ -45,7 +45,7 @@
             }
         </div>
 
-        <PaginationControls CurrentPage="_page" PageSize="PageSize" TotalCount="_totalCount"
+        <PaginationControls CurrentPage="_page" PageSize="PageSize" TotalCount="TotalCount"
                              OnPageChanged="HandlePageChangedAsync" />
     }
 </div>
@@ -61,11 +61,12 @@
     // "public prerender, richer interactive load" shape PollsPage doesn't need (polls have no
     // draft concept) but BlogPostCard's Draft badge does.
     [PersistentState] public BlogPostListingDto[]? Posts { get; set; }
+    // The pager's total travels with the restored page, or a non-manager's full load has none.
+    [PersistentState] public int TotalCount { get; set; }
 
     private bool _isLoading = true;
     private bool _isManager;
     private int _page = 1;
-    private int _totalCount;
 
     protected override async Task OnInitializedAsync()
     {
@@ -92,7 +93,7 @@
         (BlogPostListingDto[] items, int totalCount) = await BlogPostService.GetSiteAnnouncementsAsync(
             _page, PageSize, includeUnpublished: _isManager);
         Posts = items;
-        _totalCount = totalCount;
+        TotalCount = totalCount;
     }
 
     private async Task HandlePageChangedAsync(int page)
