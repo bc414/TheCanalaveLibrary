@@ -145,6 +145,26 @@ public class ModSubmissionsPageStoriesTests : BunitContext
     }
 
     [Fact]
+    public async Task OpeningAnotherRowsReject_ClearsTheEarlierRefusal()
+    {
+        _moderation.Queue = [Row(1, DateTime.UtcNow), Row(2, DateTime.UtcNow)];
+        _moderation.ApproveBehavior = () =>
+        {
+            _moderation.Queue = [Row(2, DateTime.UtcNow)];
+            throw new ModerationValidationException(["This submission was already handled."]);
+        };
+
+        IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
+        await cut.FindButton("Approve").ClickAsync(new());
+        cut.Markup.Should().Contain("This submission was already handled.");
+
+        await cut.FindButton("Reject").ClickAsync(new());
+
+        cut.FindAll("textarea").Should().ContainSingle("row 2's reject panel is open");
+        cut.Markup.Should().NotContain("already handled", "beside row 2's panel it would read as if row 2 was handled");
+    }
+
+    [Fact]
     public async Task Reject_Cancel_ClosesThePanel_AndItReopensEmpty()
     {
         _moderation.Queue = [Row(1, DateTime.UtcNow)];

@@ -295,12 +295,6 @@ next id: TA-0141
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs
 - added: 2026-12-01
 
-### TA-0065 · bug · A moderation panel carries nothing over from the row or the action before
-- do: opening any reject panel on the submissions page (a story submission's, an external account's or a story link's) clears the page's earlier refusal message, and switching the account-action panel from one action to another (Ban to Reinstate, Warn to Suspend) starts it with an empty reason and no suspension date, on the report queue and on a user's moderation page alike
-- why: the page's `already handled` message, which both tabs share since TA-0038, stays beside the next row's panel, reading as if that row was handled (seen on the Imports tab on 2026-12-17), and both hosts reuse one panel instance across actions, so a ban's typed rationale lands in a reinstatement's audit row unless the moderator clears it (was tracker H15 item 2, tracker H20 item 2)
-- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
-- added: 2026-12-01
-
 ### TA-0067 · ruling · A freshly seeded development database's user stats match its content
 - do: the development seed's user stats, follower and followed counts included, equal what the nightly recompute derives from the seeded rows, every seeded user has a stats row, and a recompute run straight after a reset corrects nothing
 - why: the seed hand-sets approximate counters while its class doc promises counters matching the content, so a fresh workbench shows wrong profile stats until the first nightly pass and an unfollow can drive a seeded follower count to −1, misleading any browser check of a counter (was tracker H18, tracker H24)

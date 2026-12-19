@@ -236,6 +236,27 @@ public class ModSubmissionsPageImportsTests : BunitContext
         cut.Markup.Should().NotContain("already handled");
     }
 
+    [Theory]
+    [InlineData(false)] // a refusal on the link tier, then the account tier's reject
+    [InlineData(true)]  // a refusal on the account tier, then the link tier's reject
+    public async Task OpeningARejectPanel_ClearsAnEarlierRefusal(bool rejectLink)
+    {
+        SeedOneRow(link: false);
+        SeedOneRow(link: true);
+        _verification.AlreadyHandled = true;
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+
+        // The Approve buttons render account tier first; the refused tier reloads empty, leaving the other's row.
+        await cut.FindAll("button").Where(b => b.TextContent.Trim() == "Approve").ElementAt(rejectLink ? 0 : 1)
+            .ClickAsync(new());
+        cut.Markup.Should().Contain("This verification was already handled.");
+
+        await cut.FindButton("Reject").ClickAsync(new());
+
+        cut.FindAll("textarea").Should().ContainSingle();
+        cut.Markup.Should().NotContain("already handled", "beside the open panel it would read as if that row was handled");
+    }
+
     private void SeedOneRow(bool link)
     {
         if (link)

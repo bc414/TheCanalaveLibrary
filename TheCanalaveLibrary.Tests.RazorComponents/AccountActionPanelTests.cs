@@ -125,6 +125,34 @@ public class AccountActionPanelTests : BunitContext
     }
 
     [Fact]
+    public async Task ANewAction_StartsWithNoReason_NoDate_AndNoError_WhileTheSameActionKeepsThem()
+    {
+        // ModUsersPage keeps one panel instance while the moderator moves between its action buttons.
+        AccountActionPanel.Submission? submitted = null;
+        IRenderedComponent<AccountActionPanel> cut = Render<AccountActionPanel>(p => p
+            .Add(c => c.TargetLabel, "SomeUser")
+            .Add(c => c.Action, ModeratorActionType.SuspendUser)
+            .Add(c => c.OnConfirm, s => submitted = s));
+        cut.Find("input[type=datetime-local]").Change("2026-08-20T00:00:00");
+        cut.Find("textarea").Change("Typed for the suspension.");
+
+        cut.Render(p => p.Add(c => c.Action, ModeratorActionType.ReinstateUser));
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        submitted.Should().BeNull("the suspension's reason must not reach the reinstatement's audit row");
+        cut.Markup.Should().Contain("A reason is required.");
+
+        cut.Render(p => p.Add(c => c.Action, ModeratorActionType.SuspendUser));
+        cut.Markup.Should().NotContain("A reason is required.", "the new action starts with no error of the last one");
+        cut.Find("textarea").Change("A new reason.");
+        cut.Render(p => p.Add(c => c.ErrorMessage, null)); // a host render on the same action keeps what was typed
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        submitted.Should().BeNull("the earlier suspension's date is gone too");
+        cut.Markup.Should().Contain("Suspension end date is required."); // the reason check runs first, so the typed reason survived
+    }
+
+    [Fact]
     public async Task ALocalValidationMessage_NeverShowsTheParentsSignIn()
     {
         // The parent's ErrorIsSessionExpired describes the parent's message; while the panel shows its

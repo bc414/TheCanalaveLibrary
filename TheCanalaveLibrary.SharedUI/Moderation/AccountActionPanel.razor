@@ -87,6 +87,18 @@
     private string? _reason;
     private DateTime? _suspendUntil;
     private string? _localError;
+    private ModeratorActionType? _inputsAction;
+
+    // A host may keep this instance across actions (ModUsersPage leaves its action buttons beside it), so a
+    // new action starts empty: a ban's rationale must never land in a reinstatement's audit row.
+    protected override void OnParametersSet()
+    {
+        if (_inputsAction == Action) return;
+        _inputsAction = Action;
+        _reason = null;
+        _suspendUntil = null;
+        _localError = null;
+    }
 
     // A local validation string wins over the parent's error, and the parent's Sign-in flag shows only
     // while the parent's message is the one on screen (error-handling.md: the flag travels with it).

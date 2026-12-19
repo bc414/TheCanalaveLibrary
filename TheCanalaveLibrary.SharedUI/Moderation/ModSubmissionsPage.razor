@@ -101,7 +101,7 @@
                                 <button type="button"
                                         class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                         disabled="@(_actingStoryId is not null)"
-                                        @onclick="() => _storyReject.Open(sub.StoryId)">
+                                        @onclick="() => OpenReject(_storyReject, sub.StoryId)">
                                     Reject
                                 </button>
                             </div>
@@ -164,7 +164,7 @@
                                         <button type="button"
                                                 class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                                 disabled="@(_actingAccountId is not null)"
-                                                @onclick="() => _accountReject.Open(acc.UserExternalIdentityId)">
+                                                @onclick="() => OpenReject(_accountReject, acc.UserExternalIdentityId)">
                                             Reject
                                         </button>
                                     </div>
@@ -226,7 +226,7 @@
                                         <button type="button"
                                                 class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                                 disabled="@(_actingLinkId is not null)"
-                                                @onclick="() => _linkReject.Open(link.StoryExternalLinkId)">
+                                                @onclick="() => OpenReject(_linkReject, link.StoryExternalLinkId)">
                                             Reject
                                         </button>
                                     </div>
@@ -254,6 +254,14 @@
     private void ShowTab(SubmissionTab tab)
     {
         _tab = tab;
+        _actionError = null;
+        _actionErrorIsSessionExpired = false;
+    }
+
+    // The queue-level slot speaks for an earlier action; left beside this row's panel, an "already handled" reads as if this row was.
+    private void OpenReject(RejectReasonState reject, int rowId)
+    {
+        reject.Open(rowId);
         _actionError = null;
         _actionErrorIsSessionExpired = false;
     }
