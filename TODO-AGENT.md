@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0143
+next id: TA-0144
 
 ## Entries
 
@@ -602,4 +602,10 @@ next id: TA-0143
 - do: a bulleted list written with the toolbar or imported is stored, shown on its reading surface and reloaded into the editor as bulleted, and a bulleted list beside a numbered one stays two lists; the sanitizer still drops every attribute the toolbar cannot produce
 - why: Quill 2 writes a bulleted list as `<ol><li data-list="bullet">`, and the sanitizer's allow-list keeps only `href`, so `data-list` is stripped and every bullet is stored numbered; seen by TA-0070's correctness review and its finisher on 2026-12-19, where a Markdown import of `- one`/`- two` then `1. alpha`/`2. beta` stored `<ol><li>one</li><li>two</li><li>alpha</li><li>beta</li></ol>`
 - code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor
+- added: 2026-12-19
+
+### TA-0143 · bug · An author's draft chapter on the story page links to Page not found
+- do: on the story page, a draft row in its author's chapter list opens the chapter's editor, never the reading URL, which answers not found for an unpublished chapter; a published row still opens its reading page
+- why: ChapterList links every row to `/story/{id}/{n}`, and the reading queries require IsPublished with no clause for the author, so the Draft rows shown to the author open Not Found; showing authors their drafts on the reading page is an owner-level call per tracker H25; seen by TA-0071's fidelity review and its finisher on 2026-12-19, where AuthorAlpha's /story/2 row for chapter 3 opened /story/2/3, Not Found
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
 - added: 2026-12-19
