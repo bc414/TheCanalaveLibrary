@@ -1,4 +1,6 @@
 @namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
 
 @* Universal rich-text *editing* composite (third-party wrapper around Blazored TextEditor / Quill.js,
    spec §5.30.2). Sibling to the RichTextView leaf in this same cross-cutting cluster — no single
@@ -33,6 +35,8 @@
    confirm/cancel contract. Both are built on the shared Modal primitive (layer3.5-structure.md
    "Container Composite"). *@
 
+@* `contents` keeps this host out of layout; it only gives SetHtmlAsync a handle on Quill's container. *@
+<div class="contents" @ref="_host">
 <BlazoredTextEditor @ref="_quill" Placeholder="@Placeholder" EditorCssStyle="@FontStyle">
     <ToolbarContent>
         <span class="ql-formats">
@@ -64,6 +68,7 @@
     </ToolbarContent>
     <EditorContent>@((MarkupString)(_initialHtml ?? string.Empty))</EditorContent>
 </BlazoredTextEditor>
+</div>
 
 <button type="button" class="mt-2 self-start rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)"
         @onclick="OpenPreview">
@@ -102,6 +107,7 @@
     [CascadingParameter] public ReaderDisplaySettings? Display { get; set; }
 
     private BlazoredTextEditor? _quill;
+    private ElementReference _host;
     private bool _isPreviewMode;
     private string? _previewHtml;
 
@@ -145,9 +151,10 @@
     /// Replaces the editor's content. Quill stays mounted and ignores later changes to the Html
     /// parameter, so persistent composers (e.g. CommentSection's "Leave a comment") call this via
     /// @ref to reset after a successful post — without it the just-posted text lingers and a second
-    /// click double-posts.
+    /// click double-posts. The HTML goes through Quill's own conversion, as on the first render and
+    /// on a paste, never Blazored's LoadHTMLContent, which assigns it raw and mangles its blocks.
     /// </summary>
-    public async Task SetHtmlAsync(string html) => await _quill!.LoadHTMLContent(html);
+    public async Task SetHtmlAsync(string html) => await JS.InvokeVoidAsync("canalaveEditor.loadHtml", _host, html);
 
     private async Task OpenPreview()
     {

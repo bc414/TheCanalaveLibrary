@@ -149,8 +149,8 @@ Blazored TextEditor has no `@bind-Value`. `<ToolbarContent>` is a `RenderFragmen
 markup (Quill reads the classes, not Blazor bindings); `<EditorContent>` is a `RenderFragment` that
 seeds the **initial** DOM only — Quill parses it once at construction (`OnAfterRenderAsync(firstRender)`
 inside the package), it is not a live two-way binding. Reading the edited HTML back out is
-`Task<string> GetHTML()` via `@ref`; setting it programmatically after construction is
-`Task LoadHTMLContent(string)`. There's no change event, so `EditorView` exposes a public
+`Task<string> GetHTML()` via `@ref`; setting it after construction is `EditorView.SetHtmlAsync`,
+never Blazored's `LoadHTMLContent` (its summary says why). There's no change event, so `EditorView` exposes a public
 `GetHtmlAsync()` that the consuming form's `@ref` calls at submit time — pull-on-submit, not
 push-on-change.
 

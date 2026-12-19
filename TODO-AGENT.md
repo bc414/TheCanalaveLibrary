@@ -302,12 +302,6 @@ next id: TA-0142
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0070 · bug · HTML loaded into an open editor keeps its block structure
-- do: content loaded into an editor already on the page (an import's `into editor` mode, a draft restore) comes out as Quill converts a paste: a blockquote keeps its text inside it, and whitespace between blocks adds no empty paragraph
-- why: the load assigns the HTML raw, bypassing Quill's conversion, so a Markdown or pretty-printed import gains empty paragraphs and a blockquote holding a paragraph splits, saving a mangled chapter; the editor's first render converts and is unaffected (was tracker H25 item 1)
-- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/Import/ChapterFileImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
-- added: 2026-12-01
-
 ### TA-0071 · bug · Saving a draft chapter never lands on Page not found
 - do: saving a chapter that is not published takes its author to the story's editor, where the draft is listed, instead of the reading page, which answers not found for an unpublished chapter; saving a published chapter still opens its reading page
 - why: the chapter save always navigates to the reading URL, and the reading page 404s an unpublished chapter even for its author, so every draft save succeeds and then shows Page not found (was tracker H25 item 2)

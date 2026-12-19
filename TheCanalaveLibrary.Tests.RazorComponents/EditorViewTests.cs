@@ -40,4 +40,18 @@ public class EditorViewTests : BunitContext
         cut.Markup.Should().NotContain("pulled back from the editor",
             "re-rendering the content Quill owns is the removeChild crash; SetHtmlAsync is the way to change it");
     }
+
+    [Fact]
+    public async Task SetHtmlAsync_LoadsThroughQuillsConversion_NeverTheRawLoad()
+    {
+        IRenderedComponent<EditorView> cut = Render<EditorView>();
+        const string imported = "<blockquote>\n<p>quoted</p>\n</blockquote>\n";
+
+        await cut.InvokeAsync(() => cut.Instance.SetHtmlAsync(imported));
+
+        JSInterop.Invocations.Should().Contain(i => i.Identifier == "canalaveEditor.loadHtml"
+                                                    && Equals(i.Arguments[1], imported));
+        JSInterop.Invocations.Should().NotContain(i => i.Identifier == "QuillFunctions.loadQuillHTMLContent",
+            "Blazored's load assigns the HTML raw: a blockquote holding a paragraph splits and the newlines between blocks become empty paragraphs");
+    }
 }

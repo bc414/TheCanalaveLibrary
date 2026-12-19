@@ -271,9 +271,9 @@ public class MessagesPageTests : BunitContext
     // ── Reply composer reset (WU-UserDeletion browser pass, 2026-10-13) ───────────────
 
     // Quill keeps its content across renders, so the only way the reply box empties is an explicit
-    // load of "" through EditorView.SetHtmlAsync (Blazored's loadQuillHTMLContent).
+    // load of "" through EditorView.SetHtmlAsync (canalaveEditor.loadHtml).
     private int ComposerClears() => JSInterop.Invocations
-        .Count(i => i.Identifier == "QuillFunctions.loadQuillHTMLContent"
+        .Count(i => i.Identifier == "canalaveEditor.loadHtml"
                     && i.Arguments.Count > 1 && Equals(i.Arguments[1], string.Empty));
 
     [Fact]
