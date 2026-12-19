@@ -36,9 +36,13 @@ public class ModReportsPageTests : BunitContext
     private IRenderedComponent<ModReportsPage> RenderWithQueue(params ReportQueueItemDto[] queue) =>
         RenderWithQueue(removalFailure: null, queue);
 
-    private IRenderedComponent<ModReportsPage> RenderWithQueue(Exception? removalFailure, params ReportQueueItemDto[] queue)
+    private IRenderedComponent<ModReportsPage> RenderWithQueue(Exception? removalFailure, params ReportQueueItemDto[] queue) =>
+        RenderWithQueue(removalFailure, claimFailure: null, queue);
+
+    private IRenderedComponent<ModReportsPage> RenderWithQueue(
+        Exception? removalFailure, Exception? claimFailure, params ReportQueueItemDto[] queue)
     {
-        Services.AddSingleton<IModerationWriteService>(new QueueOnlyModerationWriteService(queue, removalFailure));
+        Services.AddSingleton<IModerationWriteService>(new QueueOnlyModerationWriteService(queue, removalFailure, claimFailure));
         return Render<ModReportsPage>();
     }
 
@@ -83,17 +87,68 @@ public class ModReportsPageTests : BunitContext
         cut.SignInLinks().Should().Be(0, "a validation message never carries the last failure's Sign in");
     }
 
+    [Fact]
+    public async Task Claim_AnExpiredSession_WithNoPanelOpen_ShowsTheMessageAndSignIn()
+    {
+        IRenderedComponent<ModReportsPage> cut = RenderWithQueue(
+            removalFailure: null, new SessionExpiredException(), Claimed(4, ReportedEntityType.Story, "A Story") with { Status = ReportStatusEnum.Open });
+
+        await cut.FindButton("Claim").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        cut.FindAll("#action-notes").Should().BeEmpty("no action panel is open");
+        cut.Markup.Should().Contain(new SessionExpiredException().Message);
+        cut.SignInLinks().Should().Be(1, "the claim failed on an expired session");
+    }
+
+    [Fact]
+    public async Task Claim_Failing_WithAnotherReportsPanelOpen_ShowsTheMessageOutsideThatPanel()
+    {
+        IRenderedComponent<ModReportsPage> cut = RenderWithQueue(
+            removalFailure: null, new SessionExpiredException(),
+            Claimed(5, ReportedEntityType.Story, "Claimed Story"),
+            Claimed(6, ReportedEntityType.Story, "Open Story") with { Status = ReportStatusEnum.Open });
+        cut.FindButton("Act").Click();
+
+        await cut.FindButton("Claim").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        cut.Find("#action-notes").ParentElement!.ParentElement!.TextContent
+            .Should().NotContain(new SessionExpiredException().Message, "the panel belongs to another report");
+        cut.Markup.Should().Contain(new SessionExpiredException().Message);
+    }
+
+    [Fact]
+    public async Task Claim_Failing_ThenALaterAction_ClearsTheMessage()
+    {
+        IRenderedComponent<ModReportsPage> cut = RenderWithQueue(
+            removalFailure: null, new SessionExpiredException(),
+            Claimed(7, ReportedEntityType.Story, "Claimed Story"),
+            Claimed(8, ReportedEntityType.Story, "Open Story") with { Status = ReportStatusEnum.Open });
+        string message = new SessionExpiredException().Message;
+
+        await cut.FindButton("Claim").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.Markup.Should().Contain(message);
+        cut.FindButton("Act").Click();
+        cut.Markup.Should().NotContain(message, "opening a panel is a later action");
+        cut.SignInLinks().Should().Be(0);
+
+        await cut.FindButton("Claim").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.Markup.Should().Contain(message);
+        cut.Find("input[type=checkbox]").Change(true);
+        cut.Markup.Should().NotContain(message, "the Show resolved reload is a later action");
+    }
+
     private static IEnumerable<string> ButtonTexts(IRenderedComponent<ModReportsPage> cut) =>
         cut.FindAll("button").Select(b => b.TextContent.Trim()).ToList();
 
-    /// <summary>Serves a fixed queue; every action throws (none is expected here).</summary>
-    private sealed class QueueOnlyModerationWriteService(ReportQueueItemDto[] queue, Exception? removalFailure = null)
+    /// <summary>Serves a fixed queue; every action throws: the given failure, or NotImplementedException.</summary>
+    private sealed class QueueOnlyModerationWriteService(
+        ReportQueueItemDto[] queue, Exception? removalFailure = null, Exception? claimFailure = null)
         : IModerationWriteService
     {
         public Task<ReportQueueItemDto[]> GetReportQueueAsync(bool includeResolved = false) => Task.FromResult(queue);
         public Task<StorySubmissionQueueItemDto[]> GetPendingSubmissionsAsync() => throw new NotImplementedException();
         public Task<UserModerationHistoryDto?> GetUserModerationHistoryAsync(int userId) => throw new NotImplementedException();
-        public Task ClaimReportAsync(long reportId) => throw new NotImplementedException();
+        public Task ClaimReportAsync(long reportId) => throw claimFailure ?? new NotImplementedException();
         public Task ResolveNoActionAsync(long reportId, string? actionNotes) => throw new NotImplementedException();
         public Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false) =>
             throw removalFailure ?? new NotImplementedException();

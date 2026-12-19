@@ -327,12 +327,6 @@ next id: TA-0148
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-06
 
-### TA-0096 · bug · A failed Claim on the report queue shows the moderator nothing
-- do: when claiming a report fails, the report queue shows its message beside the queue, with the sign-in link for an expired session, whether or not an action panel is open, in both render modes
-- why: ClaimAsync puts its message in the action panel's error, which ModReportsPage renders only inside an open panel, so with none open a failed claim shows nothing and with one open it shows under another report's panel; found in C1R1-49's correctness review and seen by its finisher on 2026-12-06, when AdminUser's circuit Claim on /mod/reports under a forced update failure logged `Claiming a report failed unexpectedly` and showed no alert
-- code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
-- added: 2026-12-06
-
 ### TA-0099 · bug · A tag moved between a type's Include and Exclude selectors still shows in the one it left
 - do: when TagFilter removes a tag from one of a type's Include and Exclude selectors because it was picked in the other, that selector stops showing the tag's chip, so every chip shown matches the filter TagFilter emits
 - why: OnIncludeChangedAsync and OnExcludeChangedAsync remove the tag only from TagFilter's own lists, and TagSelector seeds its chips once at init and remounts only on a saved-selection Apply, so the chip stays and a later change in that selector adds the tag back; found in C1R1-63's review and seen by its finisher on 2026-12-07, when on /discover Adventure picked in Exclude genre tags still showed in Include genre tags

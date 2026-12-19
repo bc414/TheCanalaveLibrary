@@ -27,6 +27,10 @@
         </label>
     </div>
 
+    @* Queue-level feedback for a failed Claim: the action panel's error slot shows only inside an
+       open panel, which may be absent or belong to another report. *@
+    <ErrorAlert Message="@_queueError" ShowSignIn="@_queueErrorIsSessionExpired" />
+
     @if (_loading || Reports is null)
     {
         <p class="text-sm text-(--color-text-muted)">Loading…</p>
@@ -206,6 +210,8 @@
     private bool _acting;
     private string? _actionError;
     private bool _actionErrorIsSessionExpired;
+    private string? _queueError;
+    private bool _queueErrorIsSessionExpired;
 
     protected override async Task OnInitializedAsync()
     {
@@ -216,13 +222,24 @@
 
     private async Task LoadAsync()
     {
+        ClearErrors(); // a reload follows a successful action or the Show resolved toggle
         _loading = true;
         Reports = await ModerationService.GetReportQueueAsync(_showResolved);
         _loading = false;
     }
 
+    // Every action starts without the last one's message, in either slot; the flags travel with them.
+    private void ClearErrors()
+    {
+        _actionError = null;
+        _actionErrorIsSessionExpired = false;
+        _queueError = null;
+        _queueErrorIsSessionExpired = false;
+    }
+
     private async Task ClaimAsync(long reportId)
     {
+        ClearErrors();
         try
         {
             await ModerationService.ClaimReportAsync(reportId);
@@ -230,8 +247,8 @@
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Claiming a report failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            _queueError = Logger.UserMessageFor(ex, "Claiming a report failed unexpectedly");
+            _queueErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 
@@ -240,8 +257,7 @@
         _activeReport = report;
         _actionNotes = null;
         _pendingAccountAction = null;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private void CloseActionPanel()
@@ -249,15 +265,13 @@
         _activeReport = null;
         _actionNotes = null;
         _pendingAccountAction = null;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private async Task ResolveNoActionAsync(long reportId)
     {
         _acting = true;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await ModerationService.ResolveNoActionAsync(reportId, _actionNotes);
@@ -274,16 +288,14 @@
 
     private async Task SoftRemoveAsync(ReportQueueItemDto report)
     {
+        ClearErrors();
         if (string.IsNullOrWhiteSpace(_actionNotes))
         {
             _actionError = "A removal reason is required.";
-            _actionErrorIsSessionExpired = false; // the flag travels with the message (error-handling.md)
             return;
         }
 
         _acting = true;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
         try
         {
             await ModerationService.ResolveWithRemovalAsync(report.ReportId, _actionNotes);
@@ -308,16 +320,14 @@
     private void OpenAccountAction(ModeratorActionType action)
     {
         _pendingAccountAction = action;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        ClearErrors();
     }
 
     /// <summary>Backs out of the account-action panel to the content-action panel, same report.</summary>
     private void CancelAccountAction()
     {
         _pendingAccountAction = null;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private async Task ConfirmAccountActionAsync(AccountActionPanel.Submission submission)
@@ -325,8 +335,7 @@
         if (_activeReport is null || _pendingAccountAction is not { } action) return;
 
         _acting = true;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await ModerationService.ApplyAccountActionAsync(
