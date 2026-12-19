@@ -115,6 +115,22 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
+    public async Task UpdateProfile_WithAnEmptiedBioEditor_ClearsTheBio()
+    {
+        int ownerId = await SeedUserAsync();
+        await SeedBioAsync(ownerId, "<p>old bio</p>");
+        SetActiveUser(ownerId);
+
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IUserSettingsService>()
+                .UpdateProfileAsync(new UpdateProfileDto(null, "<p><br></p>"));
+
+        HttpResponseMessage response = await Factory.CreateClient().GetAsync($"/api/user-profiles/{ownerId}/bio");
+        response.EnsureSuccessStatusCode();
+        (await ReadNullableAsync<string>(response)).Should().BeNull("an emptied bio editor stores no bio, so the profile shows no empty bio box");
+    }
+
+    [Fact]
     public async Task GetProfile_HiddenLastSeen_OtherUserWithIncludePrivateTrue_StaysNull()
     {
         int ownerId = await SeedUserAsync();

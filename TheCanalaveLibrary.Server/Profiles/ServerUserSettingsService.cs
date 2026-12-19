@@ -109,7 +109,8 @@ public class ServerUserSettingsService(
         // Update the cold partition (UserProfile.Text) only when the caller passed a value.
         if (dto.ProfileTextHtml is not null)
         {
-            string sanitized = sanitizer.Sanitize(dto.ProfileTextHtml);
+            // An emptied bio editor clears the bio.
+            string? sanitized = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.ProfileTextHtml));
 
             UserProfile? profile = await writeDb.UserProfiles.FindAsync(userId);
             if (profile is null)

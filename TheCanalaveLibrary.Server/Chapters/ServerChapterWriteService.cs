@@ -37,8 +37,8 @@ public class ServerChapterWriteService(
         // Sanitize all user HTML before persisting (layer2-services.md §"User HTML Is Sanitized
         // Once, On Save"). Word count is on the sanitized text (never raw editor output).
         string sanitizedText     = sanitizer.Sanitize(dto.ChapterText);
-        string? sanitizedTop     = string.IsNullOrWhiteSpace(dto.TopAuthorsNote)    ? null : sanitizer.Sanitize(dto.TopAuthorsNote);
-        string? sanitizedBottom  = string.IsNullOrWhiteSpace(dto.BottomAuthorsNote) ? null : sanitizer.Sanitize(dto.BottomAuthorsNote);
+        string? sanitizedTop     = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote));
+        string? sanitizedBottom  = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
         int wordCount            = ChapterText.CountWords(sanitizedText);
 
         // One transaction for the number read, both inserts and the primary pointer. The two saves
@@ -145,8 +145,8 @@ public class ServerChapterWriteService(
         if (errors.Count > 0) throw new ChapterValidationException(errors);
 
         string sanitizedText    = sanitizer.Sanitize(dto.ChapterText);
-        string? sanitizedTop    = string.IsNullOrWhiteSpace(dto.TopAuthorsNote)    ? null : sanitizer.Sanitize(dto.TopAuthorsNote);
-        string? sanitizedBottom = string.IsNullOrWhiteSpace(dto.BottomAuthorsNote) ? null : sanitizer.Sanitize(dto.BottomAuthorsNote);
+        string? sanitizedTop    = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote));
+        string? sanitizedBottom = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
         int wordCount           = ChapterText.CountWords(sanitizedText);
 
         Chapter? chapter = await writeDb.Chapters
@@ -211,8 +211,8 @@ public class ServerChapterWriteService(
         if (errors.Count > 0) throw new ChapterValidationException(errors);
 
         string sanitizedText    = sanitizer.Sanitize(dto.ChapterText);
-        string? sanitizedTop    = string.IsNullOrWhiteSpace(dto.TopAuthorsNote)    ? null : sanitizer.Sanitize(dto.TopAuthorsNote);
-        string? sanitizedBottom = string.IsNullOrWhiteSpace(dto.BottomAuthorsNote) ? null : sanitizer.Sanitize(dto.BottomAuthorsNote);
+        string? sanitizedTop    = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote));
+        string? sanitizedBottom = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
 
         content.ChapterText      = sanitizedText;
         content.TopAuthorsNote   = sanitizedTop;

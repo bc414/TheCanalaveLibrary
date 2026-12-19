@@ -91,9 +91,8 @@
         ClearError();
         try
         {
+            // VouchAsync stores a blank note as no note.
             string? html = _editorRef is not null ? await _editorRef.GetHtmlAsync() : null;
-            // Treat empty editor output as no note.
-            if (string.IsNullOrWhiteSpace(html) || html is "<p><br></p>") html = null;
             await FollowingService.VouchAsync(TargetUserId, html);
             _isVouched = true;
         }

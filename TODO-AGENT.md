@@ -302,12 +302,6 @@ next id: TA-0141
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0069 · bug · An optional rich-text field left empty is stored as empty
-- do: an optional rich-text field that holds no visible text (a chapter's top and bottom author's notes, a vouch's text, a profile bio) is stored as no value, whatever empty markup its editor hands back, so the reading page shows no empty note box
-- why: an untouched editor hands back `<p><br></p>`, which the chapter save stores as a note, so the reading page draws two empty note boxes; the required fields already refuse blank markup, and the vouch matches only that one exact string (was tracker H22 item 2)
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor, TheCanalaveLibrary.Core/RichText/RichTextContent.cs
-- added: 2026-12-01
-
 ### TA-0070 · bug · HTML loaded into an open editor keeps its block structure
 - do: content loaded into an editor already on the page (an import's `into editor` mode, a draft restore) comes out as Quill converts a paste: a blockquote keeps its text inside it, and whitespace between blocks adds no empty paragraph
 - why: the load assigns the HTML raw, bypassing Quill's conversion, so a Markdown or pretty-printed import gains empty paragraphs and a blockquote holding a paragraph splits, saving a mangled chapter; the editor's first render converts and is unaffected (was tracker H25 item 1)

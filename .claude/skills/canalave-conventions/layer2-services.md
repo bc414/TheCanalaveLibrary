@@ -1786,7 +1786,8 @@ ViewModel and EF model. Validation in **static extension methods** in Core.
 **A required rich-text field refuses blank markup:** every validation of a required `EditorView`
 field tests it with `RichTextContent.IsBlank` (`.claude/rules/layers/validation.md`). A new required
 rich-text field joins them; `RichTextBlankTests` (Unit) lists each one. An **optional** rich-text field
-(authors' notes, vouch text, descriptions) should store null for blank markup instead.
+(authors' notes, vouch text, the profile bio) stores null for blank markup instead: its save passes the
+sanitized HTML through `RichTextContent.NullIfBlank`.
 
 ## Story Lifecycle — transition table, trust waiver, publish anchors
 

@@ -122,6 +122,15 @@ public class FollowingWriteServiceTests(PostgresFixture postgres) : IntegrationT
     }
 
     [Fact]
+    public async Task VouchAsync_WithBlankEditorMarkup_StoresNoNote()
+    {
+        await CallVouchAsync(_targetId, "<p><br></p><p>&nbsp;</p>");
+
+        (await AnyVouchAsync(_actorId, _targetId)).Should().BeTrue();
+        (await GetVouchTextAsync(_actorId, _targetId)).Should().BeNull("a note with no visible text is no note");
+    }
+
+    [Fact]
     public async Task VouchAsync_WithRichText_SanitizesAndPersists()
     {
         const string malicious = "<p>Good endorsement <script>alert(1)</script><strong>text</strong></p>";

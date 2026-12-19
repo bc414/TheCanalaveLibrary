@@ -141,8 +141,8 @@ public class ServerFollowingWriteService(
         if (currentCount >= FollowingConstants.MaxVouchesPerUser)
             throw new VouchLimitException();
 
-        // Sanitize the rich-text vouch note before persisting (sanitize-once-on-save).
-        string? sanitizedText = vouchText is not null ? sanitizer.Sanitize(vouchText) : null;
+        // Sanitize the rich-text vouch note before persisting (sanitize-once-on-save); a blank note is no note.
+        string? sanitizedText = RichTextContent.NullIfBlank(sanitizer.Sanitize(vouchText));
 
         // The idempotency half is declarative (owner ruling): a concurrent double vouch used to pass the
         // AnyAsync above twice and 500 on pk_vouches. Now the loser's insert lands 0 rows.

@@ -221,6 +221,44 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         updated.ChapterText.Should().Contain("one two three four five");
     }
 
+    // An untouched note editor hands back <p><br></p>; stored, it drew an empty note box on the
+    // reading page. Every save path stores a note with no visible text as no note.
+    [Fact]
+    public async Task BlankAuthorsNotes_AreStoredAsNoNote_OnCreateAlternateAndEdit()
+    {
+        const string emptyEditor = "<p><br></p>";
+        int chapterId = await CallCreateAsync(new CreateChapterDto
+        {
+            StoryId = _storyId, ChapterText = "<p>body</p>", Rating = Rating.E,
+            TopAuthorsNote = emptyEditor, BottomAuthorsNote = "<p>&nbsp;</p><p><br></p>"
+        });
+        await CallAddAlternateAsync(chapterId, new CreateChapterDto
+        {
+            StoryId = _storyId, ChapterText = "<p>alt</p>", Rating = Rating.E,
+            TopAuthorsNote = emptyEditor, BottomAuthorsNote = emptyEditor
+        });
+        (await LoadChapterAsync(chapterId)).Versions.Select(v => (v.TopAuthorsNote, v.BottomAuthorsNote))
+            .Should().Equal(((string?)null, (string?)null), ((string?)null, (string?)null));
+
+        long primaryId = await PrimaryContentIdAsync(chapterId);
+        await CallUpdateAsync(new UpdateChapterContentDto
+        {
+            ChapterContentId = primaryId, ChapterText = "<p>body</p>", Rating = Rating.E,
+            TopAuthorsNote = "<p>Thanks for reading</p>", BottomAuthorsNote = "<p>See you</p>"
+        });
+        ChapterContent primary = (await LoadChapterAsync(chapterId)).Versions[0];
+        (primary.TopAuthorsNote, primary.BottomAuthorsNote).Should().Be(("<p>Thanks for reading</p>", "<p>See you</p>"));
+
+        await CallUpdateAsync(new UpdateChapterContentDto
+        {
+            ChapterContentId = primaryId, ChapterText = "<p>body</p>", Rating = Rating.E,
+            TopAuthorsNote = emptyEditor, BottomAuthorsNote = emptyEditor
+        });
+
+        primary = (await LoadChapterAsync(chapterId)).Versions[0];
+        (primary.TopAuthorsNote, primary.BottomAuthorsNote).Should().Be(((string?)null, (string?)null), "an emptied note editor clears the note");
+    }
+
     // --- Author gate (regression — these five methods + GetChapterForEditAsync
     // previously performed no ownership check at all) ---
 

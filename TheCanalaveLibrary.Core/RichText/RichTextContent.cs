@@ -6,7 +6,8 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// The one test for "this rich-text field holds nothing", shared by every validation of a required
 /// <c>EditorView</c> field (layer2-services.md §"Three-Tiered Validation" → "A required rich-text field
-/// refuses blank markup").
+/// refuses blank markup") and by every save of an optional one, which stores blank as no value
+/// (<see cref="NullIfBlank"/>).
 /// <para>An untouched or emptied Quill editor does not hand back an empty string: it hands back
 /// <c>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</c>, and a cleared one can leave several such paragraphs, or
 /// <c>&amp;nbsp;</c>. <c>string.IsNullOrWhiteSpace</c> passes all of them, so until the
@@ -29,6 +30,10 @@ public static partial class RichTextContent
         // string.IsNullOrWhiteSpace treats U+00A0 (&nbsp;) and the other Unicode spaces as white space.
         return string.IsNullOrWhiteSpace(text);
     }
+
+    /// <summary>For an optional field's save: <paramref name="html"/>, or null when it
+    /// <see cref="IsBlank"/>, so an untouched editor's markup never reaches the page as an empty box.</summary>
+    public static string? NullIfBlank(string? html) => IsBlank(html) ? null : html;
 
     [GeneratedRegex("<[^>]*>")]
     internal static partial Regex HtmlTag();
