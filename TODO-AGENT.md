@@ -302,12 +302,6 @@ next id: TA-0143
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0071 · bug · Saving a draft chapter never lands on Page not found
-- do: saving a chapter that is not published takes its author to the story's editor, where the draft is listed, instead of the reading page, which answers not found for an unpublished chapter; saving a published chapter still opens its reading page
-- why: the chapter save always navigates to the reading URL, and the reading page 404s an unpublished chapter even for its author, so every draft save succeeds and then shows Page not found (was tracker H25 item 2)
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
-- added: 2026-12-01
-
 ### TA-0072 · bug · The moderator stats chart shows an unmeasured day as a gap
 - do: the active-users chart on the moderator stats page draws a day whose count was not measured as a gap or a hollow marker, never as zero
 - why: the aggregator stores no count for a day it cannot measure and the page plots that as 0, so the chart shows a drop to zero that never happened (was tracker H27)

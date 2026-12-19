@@ -1,4 +1,5 @@
 using Bunit;
+using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +14,9 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// WU-TrackerFixes 2026-10-13; this test added by its review fixes). Before, they appended without
 /// clearing, so an earlier failure stayed on screen after a success. Publish stands for the four: each
 /// calls <c>ClearServerErrors()</c> the same way. Also the load: a refused story or chapter edit read
-/// renders the forbidden state or the refusal in place of the editor. Tier: RazorComponents (bUnit).
+/// renders the forbidden state or the refusal in place of the editor. And where a save lands: the reading
+/// page answers not found for an unpublished chapter, so a draft's save returns to the story's editor.
+/// Tier: RazorComponents (bUnit).
 /// </summary>
 public class ChapterEditorPageErrorTests : BunitContext
 {
@@ -31,6 +34,7 @@ public class ChapterEditorPageErrorTests : BunitContext
 
     private Exception? _publishException;
     private Exception? _chapterReadFailure;
+    private bool _published;
     private readonly List<(int ChapterId, bool Publish)> _publishCalls = [];
 
     public ChapterEditorPageErrorTests()
@@ -49,7 +53,8 @@ public class ChapterEditorPageErrorTests : BunitContext
                     WordCount: 3, Rating.E, AuthorId: null, "Author", VersionOrder: 1, VersionName: null, PublishDate: null,
                     PreviousChapterNumber: null, NextChapterNumber: null, StoryRating: Rating.E)))
             .On(nameof(IChapterWriteService.GetChapterTocAsync), _ => Task.FromResult<IReadOnlyList<ChapterTocEntryDto>>(
-                [new ChapterTocEntryDto(1, "Chapter one", 3, IsPublished: false, HasAlternateVersions: false)]))
+                [new ChapterTocEntryDto(1, "Chapter one", 3, IsPublished: _published, HasAlternateVersions: false)]))
+            .On(nameof(IChapterWriteService.UpdateChapterContentAsync), _ => Task.CompletedTask)
             .On(nameof(IChapterWriteService.SetPublishedAsync), args =>
             {
                 _publishCalls.Add(((int)args[0]!, (bool)args[1]!));
@@ -125,5 +130,21 @@ public class ChapterEditorPageErrorTests : BunitContext
         cut.Markup.Should().Contain("session has expired");
         cut.SignInLinks().Should().Be(1);
         cut.FindAll("form").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, "http://localhost/story/7/edit")]
+    [InlineData(true, "http://localhost/story/7/1")]
+    public async Task Save_LandsWhereTheChapterCanBeOpened(bool published, string expected)
+    {
+        _published = published;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+
+        cut.Find("a[href^='/story/7/']").GetAttribute("href").Should().Be(new Uri(expected).AbsolutePath, "the back link goes where the save does");
+        await cut.Find("form").SubmitAsync();
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(expected);
     }
 }

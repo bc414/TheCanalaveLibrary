@@ -41,9 +41,9 @@ else
             </h1>
             @if (!_isNew)
             {
-                <a href="/story/@StoryId/@ChapterNumber"
+                <a href="@ReturnUrl"
                    class="text-sm text-(--color-action-ink) hover:underline">
-                    ← Back to reading
+                    @(IsPublished == true ? "← Back to reading" : "← Back to the story")
                 </a>
             }
         </div>
@@ -422,11 +422,7 @@ else
                     VersionName       = _viewModel.VersionName
                 });
                 if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-                // Return to the reading page for this version.
-                string readUrl = _isPrimary || !VersionOrder.HasValue
-                    ? $"/story/{StoryId}/{ChapterNumber}"
-                    : $"/story/{StoryId}/{ChapterNumber}/{VersionOrder}";
-                NavigationManager.NavigateTo(readUrl);
+                NavigationManager.NavigateTo(ReturnUrl);
             }
         }
         catch (UnauthorizedAccessException)
@@ -593,6 +589,13 @@ else
             _viewModel.ShowServerError(ex);
         }
     }
+
+    // Where the editor returns its author: the reading page answers not found for an unpublished
+    // chapter, even to its author, so a draft returns to the story's editor, where it is listed.
+    private string ReturnUrl =>
+        IsPublished != true ? $"/story/{StoryId}/edit"
+        : _isPrimary || !VersionOrder.HasValue ? $"/story/{StoryId}/{ChapterNumber}"
+        : $"/story/{StoryId}/{ChapterNumber}/{VersionOrder}";
 
     private string VersionEditUrl(ChapterVersionDto version) =>
         version.IsPrimary
