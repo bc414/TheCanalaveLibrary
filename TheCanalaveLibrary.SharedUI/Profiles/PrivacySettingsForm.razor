@@ -85,14 +85,6 @@
             <label class="flex cursor-pointer items-center gap-2 text-sm text-(--color-text)">
                 <input type="checkbox"
                        class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
-                       checked="@_showCurrentlyReading"
-                       @onchange="e => _showCurrentlyReading = (bool)(e.Value ?? false)" />
-                Show what I'm currently reading
-            </label>
-
-            <label class="flex cursor-pointer items-center gap-2 text-sm text-(--color-text)">
-                <input type="checkbox"
-                       class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
                        checked="@_showMatureContent"
                        @onchange="e => _showMatureContent = (bool)(e.Value ?? false)" />
                 Show mature (M-rated) content
@@ -129,7 +121,6 @@
     private SocialInteractionPermission _allowProfileComments;
     private SocialInteractionPermission _allowPrivateMessages;
     private bool _showUserStats;
-    private bool _showCurrentlyReading;
     private bool _showMatureContent;
     private bool _allowDiscovery;
     private bool _seeded;
@@ -143,7 +134,6 @@
             _allowProfileComments = Initial.AllowProfileComments;
             _allowPrivateMessages = Initial.AllowPrivateMessages;
             _showUserStats        = Initial.ShowUserStats;
-            _showCurrentlyReading = Initial.ShowCurrentlyReading;
             _showMatureContent    = Initial.ShowMatureContent;
             _allowDiscovery       = Initial.AllowDiscoveryFromHiddenFavorites;
             _seeded = true;
@@ -157,7 +147,6 @@
             _allowProfileComments,
             _allowPrivateMessages,
             _showUserStats,
-            _showCurrentlyReading,
             _showMatureContent,
             _allowDiscovery));
 }

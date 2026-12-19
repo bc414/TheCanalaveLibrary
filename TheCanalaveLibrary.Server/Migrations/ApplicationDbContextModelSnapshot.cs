@@ -19,7 +19,7 @@ namespace TheCanalaveLibrary.Server.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -3981,8 +3981,6 @@ namespace TheCanalaveLibrary.Server.Migrations
                             b1.Property<short>("ProfileVisibility");
 
                             b1.Property<bool>("ShowActivityStatus");
-
-                            b1.Property<bool>("ShowCurrentlyReading");
 
                             b1.Property<bool>("ShowUserStats");
 

@@ -75,7 +75,6 @@ public class ServerUserSettingsService(
             row.PrivacySettings.AllowProfileComments,
             row.PrivacySettings.AllowPrivateMessages,
             row.PrivacySettings.ShowUserStats,
-            row.PrivacySettings.ShowCurrentlyReading,
             row.ShowMatureContent,
             row.AllowDiscoveryFromHiddenFavorites);
 
@@ -167,8 +166,7 @@ public class ServerUserSettingsService(
             ShowActivityStatus   = dto.ShowActivityStatus,
             AllowProfileComments = dto.AllowProfileComments,
             AllowPrivateMessages = dto.AllowPrivateMessages,
-            ShowUserStats        = dto.ShowUserStats,
-            ShowCurrentlyReading = dto.ShowCurrentlyReading
+            ShowUserStats        = dto.ShowUserStats
         };
 
         // Patch the hot scalar columns that live outside the JSON blob.

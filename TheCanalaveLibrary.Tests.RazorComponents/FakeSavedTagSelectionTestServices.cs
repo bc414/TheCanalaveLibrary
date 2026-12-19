@@ -98,7 +98,7 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
                 DefaultSearchSort, ReadingBackgroundEnum.SiteDefault, SavedTagSelectionSortEnum.DateCreatedDesc),
             Privacy: new PrivacySettingsDto(
                 ProfileVisibility.Public, true, SocialInteractionPermission.Public,
-                SocialInteractionPermission.UsersOnly, true, true, false, false),
+                SocialInteractionPermission.UsersOnly, true, false, false),
             Author: new AuthorSettingsDto(Rating.T));
     }
 

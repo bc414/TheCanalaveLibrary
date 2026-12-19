@@ -25,7 +25,6 @@ public class PrivacySettingsFormTests : BunitContext
         AllowProfileComments: SocialInteractionPermission.Public,
         AllowPrivateMessages: SocialInteractionPermission.UsersOnly,
         ShowUserStats: true,
-        ShowCurrentlyReading: true,
         ShowMatureContent: false,
         AllowDiscoveryFromHiddenFavorites: false);
 

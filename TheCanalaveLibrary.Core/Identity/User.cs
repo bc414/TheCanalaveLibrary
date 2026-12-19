@@ -51,7 +51,6 @@ public class PrivacySettings
     public SocialInteractionPermission AllowProfileComments { get; set; } = SocialInteractionPermission.Public;
     public SocialInteractionPermission AllowPrivateMessages { get; set; } = SocialInteractionPermission.UsersOnly;
     public bool ShowUserStats { get; set; } = true;
-    public bool ShowCurrentlyReading { get; set; } = true;
 }
 
 public class AuthorSettings
