@@ -327,12 +327,6 @@ next id: TA-0148
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-06
 
-### TA-0100 · bug · A user with a Private profile gets a 404 on their own tree search when the page renders on the server
-- do: a signed-in user whose profile is Private finds themselves as the root of /discover/me and /discover/user/{their id} in both render modes, a full load's prerender included, as the profile header read lets its owner through; another viewer still finds no root for a Private profile
-- why: TreeSearchPage's ResolveUserRootAsync passes `includePrivate: false` on the circuit, while the WASM route's endpoint derives it from the viewer being the owner and ProfilePage passes `_isOwner`; found as C1R1-81 and seen on 2026-12-07, when LurkerDelta's full load of /discover/me and /discover/user/7 answered 404 while GET /api/user-profiles/7 returned the header
-- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
-- added: 2026-12-07
-
 ### TA-0102 · ruling · A moderator can hard-delete illegal content from the report queue
 - do: the report queue's action panel offers, for a Story, Comment, BlogPost or Recommendation target, a separate illegal-content removal beside Hide content that resolves the report with ResolveWithRemovalAsync's hard delete after a confirmation that it cannot be undone, in both render modes; Hide content stays the default soft takedown, and a User or Message target gets no such control, a message's removal already being a delete
 - why: the hard delete is built through the service, the endpoint's hardDelete parameter and the WASM client, but ModReportsPage's removal always calls ResolveWithRemovalAsync without it, so a moderator reaches the ruling's illegal-content path only with a hand-built POST; found as C1R2-01 and seen on 2026-12-07, when AdminUser's action panel on /mod/reports for a story report offered only No action, Hide content, Warn user, Suspend user, Ban user and Cancel

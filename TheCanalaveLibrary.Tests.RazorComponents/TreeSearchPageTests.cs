@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Bunit;
+using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
@@ -24,13 +26,15 @@ public class TreeSearchPageTests : BunitContext
     private readonly FakeUserStoryInteractionWriteService _fakeUsiService = new();
     private readonly FakeRelatedStoriesStoryReadService _storyReadService = new();
     private readonly FakeTreeSearchReadService _treeSearchService = new();
+    private readonly FakeUserProfileReadService _profileReadService = new(MakeHeader());
+    private readonly BunitAuthorizationContext _auth;
 
     public TreeSearchPageTests()
     {
         // Page injections: root story listing (IStoryReadService), root user header
         // (IUserProfileReadService), §8.7 defaults, per-viewer states, and the traversal service.
         Services.AddScoped<IStoryReadService>(_ => _storyReadService);
-        Services.AddScoped<IUserProfileReadService>(_ => new FakeUserProfileReadService(MakeHeader()));
+        Services.AddScoped<IUserProfileReadService>(_ => _profileReadService);
         Services.AddScoped<IUserStoryInteractionReadService>(_ => new FakeInteractionReadService());
         Services.AddScoped<IDiscoveryDefaultsReadService>(_ => new FakeDiscoveryDefaultsReadService());
         Services.AddScoped<ITreeSearchReadService>(_ => _treeSearchService);
@@ -44,12 +48,14 @@ public class TreeSearchPageTests : BunitContext
         // The page hosts one ReportDialog (which injects this service) for the tabs' UserCard
         // report carets — WU-UserModeration.
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
+        // TagFilter's saved-selection flyouts render for a signed-in viewer, as the owner tests sign in.
+        Services.AddScoped<IUserSettingsService>(_ => new FakeUserSettingsService());
+        Services.AddScoped<ISavedTagSelectionReadService>(_ => new FakeSavedTagSelectionReadService());
+        Services.AddScoped<ISavedTagSelectionWriteService>(_ => new FakeSavedTagSelectionWriteService());
         JSInterop.Mode = JSRuntimeMode.Loose;
 
-        // Supplies the Task<AuthenticationState> cascade the page awaits (anonymous is fine).
-        // TagFilter (inside ResultsFilterPanel) mounts WU43 flyouts behind a bare <AuthorizeView> —
-        // anonymous keeps them off the DOM here (this suite isn't testing that feature).
-        this.AddAuthorization();
+        // Supplies the Task<AuthenticationState> cascade the page awaits: anonymous unless a test signs in.
+        _auth = this.AddAuthorization();
     }
 
     private static ProfileHeaderDto MakeHeader(int userId = 1) => new(
@@ -106,6 +112,21 @@ public class TreeSearchPageTests : BunitContext
 
         cut.FindComponents<UserCard>().Should().ContainSingle();
         cut.FindComponents<StoryCard>().Should().BeEmpty();
+    }
+
+    // The owner's own Private profile still resolves as the root; another viewer's read stays public-only.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void UserRoot_ReadsPrivateHeaderOnlyForTheOwner(int? routeUserId, bool expectedIncludePrivate)
+    {
+        _auth.SetAuthorized("User1").SetClaims(new Claim(ClaimTypes.NameIdentifier, "1"));
+        _treeSearchService.Result = MakeResult();
+
+        Render<TreeSearchPage>(p => p.Add(c => c.UserId, routeUserId));
+
+        _profileReadService.LastIncludePrivate.Should().Be(expectedIncludePrivate);
     }
 
     // ── Tab behavior ───────────────────────────────────────────────────────────────

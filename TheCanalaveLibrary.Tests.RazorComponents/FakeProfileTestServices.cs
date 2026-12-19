@@ -22,8 +22,12 @@ internal sealed class FakeUserProfileReadService : IUserProfileReadService
     /// <summary>For pages that only need the user search and never read a profile header.</summary>
     public FakeUserProfileReadService() => Header = null;
 
+    /// <summary>The includePrivate the last header read received (TreeSearchPageTests).</summary>
+    public bool? LastIncludePrivate { get; private set; }
+
     public async Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate)
     {
+        LastIncludePrivate = includePrivate;
         if (HeaderYields) await Task.Yield();
         return Header;
     }

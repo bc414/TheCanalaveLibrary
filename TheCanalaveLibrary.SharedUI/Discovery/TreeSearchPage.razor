@@ -304,7 +304,7 @@ else
     {
         if (RootUser is not null) return; // restored from the prerender payload — no refetch
 
-        ProfileHeaderDto? header = await UserProfileReadService.GetProfileHeaderAsync(userId, includePrivate: false);
+        ProfileHeaderDto? header = await UserProfileReadService.GetProfileHeaderAsync(userId, includePrivate: userId == _currentUserId);
         if (header is null) { _rootNotFound = true; return; }
 
         RootUser = new UserCardDto(header.UserId, header.Username, header.Tagline, header.AvatarUrl, header.Badges);
