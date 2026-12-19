@@ -101,7 +101,7 @@ const COMMON = `
 - Commits, from a message file in ${STATE}/scratch/<item id>/ as CLAUDE.md says: the subject starts with the item's id; never quote Brian; end with a blank line and \`Co-Authored-By: ${MODEL} <noreply@anthropic.com>\`.
 - The app, by the run-server skill's server-only path on port 5028: stop it before any build or test, since the running app locks the build output. Wipe and reseed its database (\`scripts/reset-dev-db.ps1\`) whenever your work needs a fresh seed, without asking: Brian backed his workbench up before the run, so the skill's ask-before-wiping does not apply to the run.
 - Browsers: only the preflight, an item's builder, correctness reviewer and finisher, and the use pass drive one, and only \`run-browser-a\` and \`run-browser-b\`; every other agent drives none.
-- Wait for a long command in the foreground, never by ending your turn: your turn is your whole run, and ending it returns your result. A full \`node scripts/check.mjs\` takes minutes: run it as a foreground Bash call with a 600000 ms timeout, or block on its log with a foreground polling loop until it exits.
+- Wait for a long command in the foreground, never by ending your turn: your turn is your whole run, and ending it returns your result. Never let one tool call wait more than 4 minutes, since your prompt cache lapses after 5 minutes without a request and rewriting it costs far more than a check-in: start a long command, such as a full \`node scripts/check.mjs\`, in the background with its output in a log, then block on that log in foreground calls of at most 240000 ms each until it exits.
 - Never wait for Brian: what only he could settle takes a default, recorded, or is parked as your mode's skill says. Never touch another repo.
 - Report facts only, never argument for Brian.
 `
@@ -296,7 +296,8 @@ async function expand() {
     const order = next.priority.flatMap(g => g.ids)
     const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i }
     phase('Queue')
-    const q = await call('queue', QUEUE_PROMPT, { phase: 'Queue', schema: QUEUE, effort: 'low' })
+    // Haiku (owner ruling): the queue only lists TODO-AGENT.md's headings, and runs before every item.
+    const q = await call('queue', QUEUE_PROMPT, { phase: 'Queue', schema: QUEUE, model: 'haiku', effort: 'low' })
     if (!q) return end('halted', 'dead agent: the queue')
     const item = q.entries.filter(e => !e.blocked && !next.outcomes[e.id])
       .sort((a, b) => rank(a.id) - rank(b.id) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.id.localeCompare(b.id))[0]

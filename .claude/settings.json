@@ -7,6 +7,8 @@
       "Bash(dotnet test*)",
       "Bash(dotnet ef*)",
       "Bash(dotnet run*)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reset-dev-db.ps1*)",
+      "Bash(powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/reset-dev-db.ps1*)",
       "Edit(.claude/**)",
       "mcp__playwright",
       "mcp__playwright-b",
@@ -75,6 +77,12 @@
       "PowerShell(*Get-Process*Stop-Process*)",
       "Bash(pkill*)",
       "Bash(killall*)"
+    ]
+  },
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Running scripts/reset-dev-db.ps1, with or without -Restart, to drop the local TheCanalaveLibraryDB dev database on localhost:5432 and let the next server start recreate and reseed it is allowed at any time: the dev database holds only seed data, and Brian authorized the reset for this repo on 2026-12-19."
     ]
   },
   "model": "claude-opus-5-5[1m]",
