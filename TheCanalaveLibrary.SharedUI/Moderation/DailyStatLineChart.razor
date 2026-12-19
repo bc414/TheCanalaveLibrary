@@ -16,13 +16,19 @@
     }
     else
     {
-        <svg viewBox="0 0 300 100" preserveAspectRatio="none" class="h-24 w-full" role="img" aria-labelledby="@_titleId">
+        @* overflow-visible: a dot on the first or last day would otherwise lose the half past the edge. *@
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none" class="h-24 w-full overflow-visible" role="img" aria-labelledby="@_titleId">
             <title id="@_titleId">@Title over time</title>
             @foreach (var series in Series)
             {
-                <polyline fill="none" stroke="@series.ColorVar" stroke-width="2"
-                          stroke-linecap="round" stroke-linejoin="round"
-                          points="@BuildPoints(series.Values)" />
+                @foreach (var (points, lone) in BuildSegments(series.Values))
+                {
+                    @* A lone measured day is a dot sized in screen pixels: the stretched viewBox would flatten it to a dash. *@
+                    <polyline fill="none" stroke="@series.ColorVar" stroke-width="@(lone ? 6 : 2)"
+                              stroke-linecap="round" stroke-linejoin="round"
+                              vector-effect="@(lone ? "non-scaling-stroke" : null)"
+                              points="@points" />
+                }
             }
         </svg>
 
@@ -58,7 +64,7 @@
                         <td>@Dates[i].ToString("yyyy-MM-dd")</td>
                         @foreach (var series in Series)
                         {
-                            <td>@series.Values[i]</td>
+                            <td>@(series.Values[i]?.ToString() ?? "Not measured")</td>
                         }
                     </tr>
                 }
@@ -72,25 +78,38 @@
     [Parameter, EditorRequired] public IReadOnlyList<DateOnly> Dates { get; set; } = null!;
 
     /// <summary>One or two series sharing this chart's single axis — never mix series of
-    /// different units/scale in one instance (use a separate chart instead).</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<(string Label, string ColorVar, IReadOnlyList<double> Values)> Series { get; set; } = null!;
+    /// different units/scale in one instance (use a separate chart instead). A null value is a day
+    /// that was not measured: the line breaks there, never dropping to zero.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(string Label, string ColorVar, IReadOnlyList<double?> Values)> Series { get; set; } = null!;
 
     private readonly string _titleId = $"chart-title-{Guid.NewGuid():N}";
 
-    private string BuildPoints(IReadOnlyList<double> values)
+    // One polyline per run of measured days, so an unmeasured day is a gap in the line.
+    private IEnumerable<(string Points, bool Lone)> BuildSegments(IReadOnlyList<double?> values)
     {
-        double min = Series.SelectMany(s => s.Values).DefaultIfEmpty(0).Min();
-        double max = Series.SelectMany(s => s.Values).DefaultIfEmpty(1).Max();
+        // Min/Max over nullable values skip the nulls, and are null only when nothing was measured.
+        double min = Series.SelectMany(s => s.Values).Min() ?? 0;
+        double max = Series.SelectMany(s => s.Values).Max() ?? 1;
         double range = max - min;
         if (range <= 0) range = 1; // flat series — avoid a divide-by-zero collapsing to one point
 
-        var points = new System.Text.StringBuilder();
-        for (int i = 0; i < values.Count; i++)
+        var run = new List<string>();
+        for (int i = 0; i <= values.Count; i++)
         {
-            double x = values.Count == 1 ? 0 : i * (300.0 / (values.Count - 1));
-            double y = 92 - (values[i] - min) / range * 84; // 8px top/bottom padding inside the 100-tall viewBox
-            points.Append(x.ToString("F1")).Append(',').Append(y.ToString("F1")).Append(' ');
+            if (i < values.Count && values[i] is double value)
+            {
+                double x = values.Count == 1 ? 0 : i * (300.0 / (values.Count - 1));
+                double y = 92 - (value - min) / range * 84; // 8px top/bottom padding inside the 100-tall viewBox
+                run.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{x:F1},{y:F1}"));
+            }
+            else if (run.Count > 0)
+            {
+                // A lone measured day doubles its point: the round cap draws the zero-length line as a dot.
+                bool lone = run.Count == 1;
+                if (lone) run.Add(run[0]);
+                yield return (string.Join(' ', run), lone);
+                run.Clear();
+            }
         }
-        return points.ToString();
     }
 }

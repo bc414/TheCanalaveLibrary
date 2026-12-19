@@ -39,23 +39,23 @@
         @* ── Growth over time — small multiples: different units/scale, never one dual-axis chart ── *@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
             <DailyStatLineChart Title="Total Users" Dates="_dates"
-                                 Series="@(new[] { ("Total users", "var(--color-mission)", (IReadOnlyList<double>)Series.Select(s => (double)s.TotalUsers).ToList()) })" />
+                                 Series="@(new[] { ("Total users", "var(--color-mission)", (IReadOnlyList<double?>)Series.Select(s => (double?)s.TotalUsers).ToList()) })" />
             <DailyStatLineChart Title="Total Stories" Dates="_dates"
-                                 Series="@(new[] { ("Total stories", "var(--color-mission)", (IReadOnlyList<double>)Series.Select(s => (double)s.TotalStories).ToList()) })" />
+                                 Series="@(new[] { ("Total stories", "var(--color-mission)", (IReadOnlyList<double?>)Series.Select(s => (double?)s.TotalStories).ToList()) })" />
             <DailyStatLineChart Title="Total Words" Dates="_dates"
-                                 Series="@(new[] { ("Total words", "var(--color-mission)", (IReadOnlyList<double>)Series.Select(s => (double)s.TotalWords).ToList()) })" />
+                                 Series="@(new[] { ("Total words", "var(--color-mission)", (IReadOnlyList<double?>)Series.Select(s => (double?)s.TotalWords).ToList()) })" />
         </div>
 
         @* ── Active users (DAU) — go-forward-only proxy, see layer8-data-marts.md ── *@
         <DailyStatLineChart Title="Daily Active Users" Dates="_dates"
-                             Series="@(new[] { ("Active users", "var(--color-mission)", (IReadOnlyList<double>)Series.Select(s => (double)(s.ActiveUsers ?? 0)).ToList()) })" />
+                             Series="@(new[] { ("Active users", "var(--color-mission)", (IReadOnlyList<double?>)Series.Select(s => (double?)s.ActiveUsers).ToList()) })" />
 
         @* ── Moderation health — 2 series sharing one axis (both are "report counts") ── *@
         <DailyStatLineChart Title="Reports Filed vs. Resolved" Dates="_dates"
-                             Series="@(new (string, string, IReadOnlyList<double>)[]
+                             Series="@(new (string, string, IReadOnlyList<double?>)[]
                              {
-                                 ("Filed", "var(--color-mission)", Series.Select(s => (double)s.ReportsFiled).ToList()),
-                                 ("Resolved", "var(--color-success)", Series.Select(s => (double)s.ReportsResolved).ToList()),
+                                 ("Filed", "var(--color-mission)", Series.Select(s => (double?)s.ReportsFiled).ToList()),
+                                 ("Resolved", "var(--color-success)", Series.Select(s => (double?)s.ReportsResolved).ToList()),
                              })" />
 
         @* ── Content/community activity — many disparate categorical counts; a table is more

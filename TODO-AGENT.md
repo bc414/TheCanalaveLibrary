@@ -302,12 +302,6 @@ next id: TA-0144
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0072 · bug · The moderator stats chart shows an unmeasured day as a gap
-- do: the active-users chart on the moderator stats page draws a day whose count was not measured as a gap or a hollow marker, never as zero
-- why: the aggregator stores no count for a day it cannot measure and the page plots that as 0, so the chart shows a drop to zero that never happened (was tracker H27)
-- code: TheCanalaveLibrary.SharedUI/Moderation/ModStatsPage.razor
-- added: 2026-12-01
-
 ### TA-0073 · polish · The story editor's cover control reports each outcome where the author is looking
 - do: a refused cover file's message shows beside the cover picker, removing a cover never reads `Uploading…`, the picker clears its file name after a refusal or a removal, and a status change clears an earlier cover refusal from the form
 - why: the refusal renders in the form's one alert above the Title field, out of view of the picker, one busy flag labels both upload and removal, nothing resets the file input, and a status transition leaves the form's error list as it was (was tracker H32)
