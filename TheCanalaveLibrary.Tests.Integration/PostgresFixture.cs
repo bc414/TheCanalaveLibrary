@@ -110,14 +110,43 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Wipes all application rows via FK-ordered deletes, restoring the DB to the migrated+lookup
-    /// baseline. Called by <see cref="IntegrationTestBase.InitializeAsync"/> before each test.
+    /// Every table of the schema, locked in one statement that never waits: Respawn's TRUNCATE locks
+    /// its tables one at a time, so another connection holding one table and then asking for another
+    /// the TRUNCATE already took deadlocked the reset (40P01).
+    /// </summary>
+    private const string LockEveryTableSql = """
+        DO $$ BEGIN
+            EXECUTE (SELECT 'LOCK TABLE ' || string_agg(format('%I.%I', schemaname, tablename), ', ')
+                            || ' IN ACCESS EXCLUSIVE MODE NOWAIT'
+                     FROM pg_tables WHERE schemaname = 'public');
+        END $$;
+        """;
+
+    /// <summary>
+    /// Wipes all application rows with Respawn's TRUNCATE, restoring the DB to the migrated+lookup
+    /// baseline. Called by <see cref="IntegrationTestBase.InitializeAsync"/> before each test. It runs
+    /// only once no other connection holds any table, retrying until then, for up to 30 s.
     /// </summary>
     public async Task ResetAsync()
     {
         await using NpgsqlConnection conn = new(ConnectionString);
         await conn.OpenAsync();
-        await _respawner.ResetAsync(conn);
+        DateTime deadline = DateTime.UtcNow.AddSeconds(30);
+        while (true)
+        {
+            await using NpgsqlTransaction tx = await conn.BeginTransactionAsync();
+            try
+            {
+                await using NpgsqlCommand cmd = new(LockEveryTableSql + _respawner.DeleteSql, conn, tx);
+                await cmd.ExecuteNonQueryAsync();
+                await tx.CommitAsync();
+                return;
+            }
+            catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.LockNotAvailable && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(50);
+            }
+        }
     }
 
     public async Task DisposeAsync()

@@ -212,8 +212,9 @@ server circuit (SignalR). Keep components thin (push pure logic down to Core so 
 Each integration test starts from an identical known baseline — the schema produced by the
 migration plus lookup-table rows seeded by EF's `OnModelCreating HasData` (status enums,
 notification types, ASP.NET role rows). **No application rows survive from one test to the
-next.** `PostgresFixture`'s `Respawner` issues FK-ordered deletes between tests; the lookup tables
-listed in `TablesToIgnore` are never wiped.
+next.** `PostgresFixture.ResetAsync` runs `Respawner`'s TRUNCATE between tests once it holds every
+table, so it waits out any other connection's read instead of deadlocking with it; the lookup
+tables listed in `TablesToIgnore` are never wiped.
 
 Because of this reset, **every test must seed the identities and rows it needs.** Use the
 helpers on `IntegrationTestBase`:
