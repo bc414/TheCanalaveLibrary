@@ -50,7 +50,7 @@
         <div class="fixed inset-0 z-(--z-dropdown)" data-flyout-catcher @onclick="CloseMenu"></div>
         <div class="absolute right-0 top-full z-(--z-dropdown) min-w-40 rounded-xl border border-(--color-border) bg-(--color-surface-raised) py-1 shadow-medium">
             <a href="@ProfileHref" class="block px-3 py-1.5 text-sm hover:bg-surface-hover" @onclick="CloseMenu">View Profile</a>
-            @if (OnReport.HasDelegate)
+            @if (!IsOwnAccount && OnReport.HasDelegate)
             {
                 <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
                         @onclick="() => InvokeAndClose(OnReport)">Report</button>
@@ -64,6 +64,9 @@
     public UserCardDto User { get; set; } = null!;
 
     [Parameter] public EventCallback OnReport { get; set; }
+
+    /// <summary>True when the card is the current viewer's own account: the caret offers no Report.</summary>
+    [Parameter] public bool IsOwnAccount { get; set; }
 
     private bool _menuOpen;
 

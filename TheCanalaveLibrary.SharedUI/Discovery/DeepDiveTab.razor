@@ -69,7 +69,7 @@
                     }
                     else if (_openUser is { } user)
                     {
-                        <UserCard User="user" OnReport="@ReportCallbackFor(user.UserId)" />
+                        <UserCard User="user" IsOwnAccount="@(user.UserId == CurrentUserId)" OnReport="@ReportCallbackFor(user.UserId)" />
                     }
                     @if (_openRec is { } rec)
                     {

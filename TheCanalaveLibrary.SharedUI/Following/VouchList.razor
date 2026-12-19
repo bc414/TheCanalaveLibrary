@@ -20,6 +20,7 @@ else
             <li class="rounded-xl bg-surface p-4 shadow-subtle">
                 <div class="flex items-start justify-between gap-2">
                     <UserCard User="vouch.User"
+                              IsOwnAccount="@(vouch.User.UserId == CurrentUserId)"
                               OnReport="@(OnReportUser.HasDelegate ? EventCallback.Factory.Create(this, () => OnReportUser.InvokeAsync(vouch.User.UserId)) : default)" />
                     <div class="flex shrink-0 items-center gap-2">
                         <span class="text-xs text-(--color-text-muted)">@vouch.DateVouched.ToString("MMM d, yyyy")</span>
@@ -55,10 +56,12 @@ else
 
     /// <summary>
     /// True only when the active viewer owns this vouch list. Drives per-row remove controls.
-    /// Set by the hosting profile dispatcher — this component has no service injection and no
-    /// knowledge of the current user.
+    /// Set by the hosting profile dispatcher — this component has no service injection.
     /// </summary>
     [Parameter] public bool IsEditable { get; set; }
+
+    /// <summary>The signed-in viewer's id, null when anonymous: the viewer's own row offers no Report.</summary>
+    [Parameter] public int? CurrentUserId { get; set; }
 
     /// <summary>
     /// Raised when the viewer clicks "Remove" on a row. The value is the vouched user's id.

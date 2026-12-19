@@ -41,7 +41,7 @@
         <div class="absolute right-4 top-12 z-(--z-dropdown) min-w-44 rounded-xl border border-(--color-border) bg-(--color-surface-raised) py-1 shadow-medium">
             <a href="@StoryHref" class="block px-3 py-1.5 text-sm hover:bg-surface-hover"
                @onclick="CloseMenu">View Story</a>
-            @if (OnReport.HasDelegate)
+            @if (!IsOwnStory && OnReport.HasDelegate)
             {
                 <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
                         @onclick="() => InvokeAndClose(OnReport)">Report</button>
@@ -128,8 +128,8 @@
     [Parameter] public UserStoryInteractionStateDto? UserStoryInteractionState { get; set; }
 
     /// <summary>
-    /// True when the current viewer is the story's author. Forwarded to the panel, which renders
-    /// an Edit Story link instead of interaction buttons.
+    /// True when the current viewer is the story's author: the caret offers no Report, and the
+    /// panel it is forwarded to renders an Edit Story link instead of interaction buttons.
     /// </summary>
     [Parameter] public bool IsOwnStory { get; set; }
 

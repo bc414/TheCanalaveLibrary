@@ -132,6 +132,20 @@ public class UserCardTests : BunitContext
         reportInvoked.Should().BeTrue("clicking Report must invoke the OnReport callback");
     }
 
+    [Fact]
+    public async Task UserCard_OnTheViewersOwnAccount_OffersNoReport()
+    {
+        IRenderedComponent<UserCard> cut = Render<UserCard>(p => p
+            .Add(c => c.User, MakeUser(username: "Me"))
+            .Add(c => c.IsOwnAccount, true)
+            .Add(c => c.OnReport, () => { }));
+
+        await cut.Find("button[aria-label='More options']")
+            .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        cut.FindAll("div.absolute button").Should().BeEmpty("a member is never offered a report of their own account");
+    }
+
     // ── badge counts (WU-CounterSymmetry: a badge is a number; a manual grant's 0 is not shown) ──
 
     [Fact]

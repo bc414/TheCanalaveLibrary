@@ -64,8 +64,9 @@ public class GroupPageTests : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
+    // Another member's story: the signed-in viewer is user 1, and a card offers no Report on the viewer's own.
     private static StoryListingDto NewStory(int id, string title) => new(
-        id, title, "A description.", null, AuthorId: 1, AuthorName: "Author",
+        id, title, "A description.", null, AuthorId: 2, AuthorName: "Author",
         WordCount: 1000, StoryStatusId: StoryStatusEnum.InProgress, Rating: Rating.T,
         LastUpdatedDate: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), Tags: []);
 

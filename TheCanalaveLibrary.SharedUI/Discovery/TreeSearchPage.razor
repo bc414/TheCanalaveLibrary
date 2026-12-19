@@ -67,7 +67,7 @@ else
             }
             else if (RootUser is not null)
             {
-                <UserCard User="RootUser" OnReport="@ReportCallbackFor(RootUser.UserId)" />
+                <UserCard User="RootUser" IsOwnAccount="@(RootUser.UserId == _currentUserId)" OnReport="@ReportCallbackFor(RootUser.UserId)" />
             }
         </div>
 

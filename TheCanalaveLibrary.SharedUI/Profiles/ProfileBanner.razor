@@ -116,6 +116,7 @@
                 <ErrorAlert Message="@RemoveVouchError" ShowSignIn="@RemoveVouchErrorIsSessionExpired" />
                 <VouchList Vouches="@Header.OutgoingVouches"
                            IsEditable="@IsOwner"
+                           CurrentUserId="@CurrentUserId"
                            OnRemoveVouch="OnRemoveVouch"
                            OnReportUser="OnReportUser"
                            EmptyMessage="No vouches given yet." />
@@ -130,6 +131,9 @@
 
     /// <summary>True when the active viewer is the profile owner — drives edit affordances.</summary>
     [Parameter] public bool IsOwner { get; set; }
+
+    /// <summary>The signed-in viewer's id, null when anonymous: the viewer's own vouch row offers no Report.</summary>
+    [Parameter] public int? CurrentUserId { get; set; }
 
     /// <summary>
     /// Relationship state of the current viewer toward this profile. Null for anonymous viewers

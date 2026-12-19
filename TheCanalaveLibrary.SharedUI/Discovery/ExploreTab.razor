@@ -126,7 +126,7 @@
                             <section class="space-y-2">
                                 <h3 class="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">Author</h3>
                                 <div class="flex items-start gap-2">
-                                    <UserCard User="author" OnReport="@ReportCallbackFor(author.UserId)" />
+                                    <UserCard User="author" IsOwnAccount="@(author.UserId == CurrentUserId)" OnReport="@ReportCallbackFor(author.UserId)" />
                                     @AddButton(false, author.UserId, ManualTreeEdge.StoryAuthor, author.Username, author.AvatarUrl)
                                 </div>
                             </section>
@@ -194,7 +194,7 @@
                                     @foreach (UserCardDto u in _favoriterItems)
                                     {
                                         <div class="flex items-start gap-2">
-                                            <UserCard User="u" OnReport="@ReportCallbackFor(u.UserId)" />
+                                            <UserCard User="u" IsOwnAccount="@(u.UserId == CurrentUserId)" OnReport="@ReportCallbackFor(u.UserId)" />
                                             @AddButton(false, u.UserId, ManualTreeEdge.StoryFavoriter, u.Username, u.AvatarUrl)
                                         </div>
                                     }

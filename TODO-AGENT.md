@@ -308,12 +308,6 @@ next id: TA-0144
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-01
 
-### TA-0074 · bug · No card offers Report on the viewer's own story or own account
-- do: a story card for the viewer's own story and a user card for the viewer's own account offer no Report wherever they are listed (bookshelves, discovery, tree search, vouch lists), as the comment, blog-post, recommendation and message controls already do
-- why: the story deck knows which stories are the viewer's but still forwards Report to them, and the user card's hosts wire Report for every card, so a member is offered a report of their own work or account (was tracker H39)
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Following/VouchList.razor, TheCanalaveLibrary.SharedUI/Discovery, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor
-- added: 2026-12-01
-
 ### TA-0075 · polish · A refused folder move shows the story's real folder, and an editor's refusal alert stands clear of its form
 - do: when filing a story into a group folder is refused, the story's folder select shows the folder the story is actually in again; and the story, chapter, blog-post and site-announcement editors leave space between a refusal alert and the form below it, so its Sign in link never touches the first label
 - why: the group page reloads only after a successful file, so a refused one leaves the select on a folder the story is not in until a reload, and the four editors render the alert directly above the form with no space between (was tracker H40)

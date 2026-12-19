@@ -108,6 +108,24 @@ public class VouchListTests : BunitContext
         received.Should().Be(77, "OnRemoveVouch must be invoked with the vouched user's id");
     }
 
+    // ── Report ────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void VouchList_TheViewersOwnRow_OffersNoReport()
+    {
+        int? reported = null;
+        IRenderedComponent<VouchList> cut = Render<VouchList>(p => p
+            .Add(c => c.Vouches, [MakeVouch(5, "Me", null), MakeVouch(6, "Other", null)])
+            .Add(c => c.CurrentUserId, 5)
+            .Add(c => c.OnReportUser, (int id) => { reported = id; }));
+
+        cut.FindAll("button[aria-label='More options']")[0].Click();
+        cut.FindAll("button[aria-label='More options']")[1].Click();
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Report").Click();
+        reported.Should().Be(6, "both menus are open and only the other member's row offers Report");
+    }
+
     // ── helper ────────────────────────────────────────────────────────────────────
 
     private static VouchDisplayDto MakeVouch(int userId, string username, string? text) =>

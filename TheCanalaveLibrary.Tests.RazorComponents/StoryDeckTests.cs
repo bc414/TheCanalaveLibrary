@@ -288,4 +288,20 @@ public class StoryDeckTests : BunitContext
         wired.FindAll("button").Single(b => b.TextContent.Trim() == "Report").Click();
         reported.Should().Be(7);
     }
+
+    [Fact]
+    public void Report_IsNeverOfferedOnTheViewersOwnStory()
+    {
+        int? reported = null;
+        IRenderedComponent<StoryDeck> cut = Render<StoryDeck>(p => p
+            .Add(c => c.Stories, [MakeStory(1, authorId: 42), MakeStory(2, authorId: 7)])
+            .Add(c => c.CurrentUserId, 42)
+            .Add(c => c.OnReport, (int id) => reported = id));
+
+        cut.FindAll("button[aria-label='Story options']")[0].Click();
+        cut.FindAll("button[aria-label='Story options']")[1].Click();
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Report").Click();
+        reported.Should().Be(2, "both menus are open and only the other author's story offers Report");
+    }
 }
