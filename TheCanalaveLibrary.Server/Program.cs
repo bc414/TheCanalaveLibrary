@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization.Metadata;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -35,6 +36,16 @@ builder.Services.AddHttpContextAccessor();
 // the HTML UseExceptionHandler("/Error") path below is unaffected.
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+// A polymorphic interface sent with no type discriminator (a story tag without its "$type") is a body
+// the binder cannot read, but System.Text.Json refuses it with a NotSupportedException the binder lets
+// through as a 500; a JsonException it answers 400 like any other unreadable body.
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolver =
+    options.SerializerOptions.TypeInfoResolver!.WithAddedModifier(typeInfo =>
+    {
+        if (typeInfo.PolymorphismOptions is not null && typeInfo.Type.IsAbstract)
+            typeInfo.CreateObject = () => throw new System.Text.Json.JsonException(
+                $"A {typeInfo.Type.Name} needs its type discriminator.");
+    }));
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<IdentityRedirectManager>();

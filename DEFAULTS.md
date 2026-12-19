@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0025
+next id: DF-0026
 
 ## Entries
 
@@ -147,3 +147,9 @@ next id: DF-0025
 - why: proxies and access logs record a URL and not a body, and such text can name a member or quote reported content; nothing fails when a new endpoint binds a bare string, which minimal APIs take from the query by default
 - code: TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Server/Stories/ExternalVerificationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientExternalVerificationWriteService.cs
 - taken: 2026-12-17
+
+### DF-0025 · convention · How a write answers a lookup id that does not exist
+- default: every lookup id a request carries in its body or query, such as a report reason, a theme, an external platform or a tag type, is checked against its lookup table before the write and refused with the feature's validation exception (400) naming the field, never answered 404 or left to the foreign key's 500
+- why: the foreign key keeps the data whole but answers a hand-made request with a 500 and an Error line, while a validation error names the wrong field; each write checks for itself, so nothing fails when a new one takes a lookup id without the check
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-19

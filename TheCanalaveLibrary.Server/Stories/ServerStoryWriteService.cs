@@ -28,7 +28,7 @@ public class ServerStoryWriteService(
 
         await ValidateStructuredTagGatesAsync(newStoryDTO, writeDb);
 
-        ValidateExternalLinks(newStoryDTO.ExternalLinks);
+        await ValidateExternalLinksAsync(newStoryDTO.ExternalLinks, writeDb);
 
         Story newStoryDB = newStoryDTO.ToStory();
         newStoryDB.AuthorId = authorId;
@@ -86,7 +86,7 @@ public class ServerStoryWriteService(
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
 
-        ValidateExternalLinks(dto.ExternalLinks);
+        await ValidateExternalLinksAsync(dto.ExternalLinks, writeDb);
 
         Story? storyToUpdate = await writeDb.Stories
             .Include(s => s.StoryListing)
@@ -405,11 +405,13 @@ public class ServerStoryWriteService(
     }
 
     /// <summary>
-    /// "Also posted on" link validation (WU38d): every row needs an absolute http/https URL.
+    /// "Also posted on" link validation: every row needs an absolute http/https URL on a
+    /// platform the site lists (a missing platform id reached the database as a raw FK 500).
     /// Rows with an empty URL are tolerated here and dropped by <see cref="DedupedLinks"/> —
     /// the form's blank add-row shouldn't block saving.
     /// </summary>
-    private static void ValidateExternalLinks(List<StoryExternalLinkEditDto> links)
+    private static async Task ValidateExternalLinksAsync(
+        List<StoryExternalLinkEditDto> links, ApplicationDbContext writeDb)
     {
         List<string> errors = [];
         foreach (StoryExternalLinkEditDto link in links)
@@ -425,6 +427,19 @@ public class ServerStoryWriteService(
                 errors.Add($"\"{url}\" isn't a valid web address (must start with http:// or https://).");
             }
         }
+
+        List<short> platformIds = links.Where(l => l.Url.Trim().Length > 0)
+            .Select(l => l.ExternalPlatformId).Distinct().ToList();
+        if (platformIds.Count > 0)
+        {
+            List<short> known = await writeDb.ExternalPlatforms
+                .Where(p => platformIds.Contains(p.ExternalPlatformId))
+                .Select(p => p.ExternalPlatformId).ToListAsync();
+            List<short> missing = platformIds.Except(known).Order().ToList();
+            if (missing.Count > 0)
+                errors.Add($"Link platform(s) {string.Join(", ", missing)} don't exist.");
+        }
+
         if (errors.Count > 0)
             throw new StoryValidationException(errors);
     }

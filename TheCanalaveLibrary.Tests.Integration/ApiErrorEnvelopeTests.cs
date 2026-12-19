@@ -186,6 +186,92 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         body.RootElement.TryGetProperty("errors", out _).Should().BeFalse("an ArgumentException 400 stays detail-only");
     }
 
+    // ── A malformed request or an unknown lookup id: 400, never 500 ─────────
+    // The binder's refusal throws on this Development host and ApiExceptionHandler answered it 500;
+    // an unknown lookup id reached the database as a raw FK 500.
+
+    [Fact]
+    public async Task APagedRead_MissingItsPageParameter_Returns400NamingIt()
+    {
+        HttpResponseMessage response = await Factory.CreateClient().GetAsync("/api/blog-posts/by-author/4?pageSize=2");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        body.RootElement.GetProperty("status").GetInt32().Should().Be(400);
+        body.RootElement.GetProperty("detail").GetString().Should().Contain("int page");
+    }
+
+    [Fact]
+    public async Task AWrite_WhoseBodyIsNotJson_Returns400()
+    {
+        SetActiveUser(await SeedUserAsync("BadBody"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsync("/api/moderation/reports",
+            new StringContent("{not json", System.Text.Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AStoryWrite_WhoseTagHasNoTypeDiscriminator_Returns400()
+    {
+        SetActiveUser(await SeedUserAsync("NoDiscriminator"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsync("/api/stories",
+            new StringContent("""{"storyTags":[{"tagId":1,"priority":0}]}""", System.Text.Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AReport_WithAnUnknownReasonId_Returns400NamingTheReason()
+    {
+        int targetId = await SeedUserAsync("Reported");
+        SetActiveUser(await SeedUserAsync("Reporter"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsJsonAsync("/api/moderation/reports",
+            new SubmitReportRequest(ReportedEntityType.User, targetId, 0, null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Choose a reason for this report.");
+    }
+
+    [Fact]
+    public async Task TheAppearanceWrite_WithAnUnknownThemeId_Returns400NamingTheTheme()
+    {
+        SetActiveUser(await SeedUserAsync("Themer"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PutAsync(
+            "/api/user-settings/appearance?themeId=999999&prefersAnimated=false", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Theme 999999 doesn't exist.");
+    }
+
+    [Fact]
+    public async Task AnAccountVerification_OnAnUnknownPlatform_Returns400NamingThePlatform()
+    {
+        SetActiveUser(await SeedUserAsync("Verifier"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsJsonAsync("/api/external-verification/accounts",
+            new AddExternalAccountRequest(999, "https://example.com/me", "me"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Platform 999 doesn't exist.");
+    }
+
+    [Fact]
+    public async Task ATagWrite_WithAnUnknownTagType_Returns400NamingTheType()
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("TagMod")));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsJsonAsync("/api/tags",
+            new CreateTagDto { TagName = "Unknown type", TagTypeId = (TagTypeEnum)99 });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Tag type 99 doesn't exist.");
+    }
+
     // ── GET /api/client-config (WU-ParityAndRemaining) ─────────
 
     [Fact]

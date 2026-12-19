@@ -76,7 +76,7 @@ public class ServerExternalVerificationWriteService(
 
         ExternalPlatform platform = await writeDb.ExternalPlatforms
             .SingleOrDefaultAsync(p => p.ExternalPlatformId == request.ExternalPlatformId)
-            ?? throw new KeyNotFoundException($"External platform {request.ExternalPlatformId} was not found.");
+            ?? throw new ExternalVerificationValidationException([$"Platform {request.ExternalPlatformId} doesn't exist."]);
         if (!platform.SupportsVerification)
             throw new ExternalVerificationValidationException([$"{platform.Name} does not support verification."]);
 

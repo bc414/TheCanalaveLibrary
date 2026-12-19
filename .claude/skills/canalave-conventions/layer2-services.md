@@ -2064,9 +2064,10 @@ entry points before any mutation. A *live* suspension is `Suspended` with `Suspe
 ### Exception translation in these files
 
 The 401-instead-of-404/400 class is fixed **at the throw sites**, not in the shared
-`EndpointHelpers` table: a client-supplied id that does not exist is `SingleOrDefaultAsync(...) ??
-throw new KeyNotFoundException(...)` (404), and a business rule is the feature's validation exception —
-`ModerationValidationException`, or `ExternalVerificationValidationException` (400).
+`EndpointHelpers` table: a client-supplied id of the row the request acts on that does not exist is
+`SingleOrDefaultAsync(...) ?? throw new KeyNotFoundException(...)` (404), and a business rule, or a
+lookup id the request carries that does not exist (a report reason, a platform), is the feature's
+validation exception — `ModerationValidationException`, or `ExternalVerificationValidationException` (400).
 `InvalidOperationException → 401` stays the auth safety net (`ActiveUserContextExtensions` says "do not
 change it"; `layer5-wasm.md` §"The Error-Translation Contract"); precedent:
 the typed `*ValidationException` route.

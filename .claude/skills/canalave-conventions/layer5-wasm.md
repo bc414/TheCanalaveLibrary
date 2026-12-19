@@ -163,6 +163,7 @@ symmetrically — endpoint maps exception→status, client impl maps status→ex
 | `KeyNotFoundException` | 404 |
 | `WriteRateLimitExceededException` | 429 |
 | `InvalidOperationException` | 401 |
+| `BadHttpRequestException` (the binder's or Kestrel's refusal of the request, answered by `ApiExceptionHandler`) | its own status (400, 413, 415) |
 | anything else (unhandled — e.g. the one domain-invariant `NotSupportedException`) | 500 |
 
 - **Business-rule rejections that are not auth failures belong in the 400 row, not in the 401 row**

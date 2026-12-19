@@ -125,6 +125,9 @@ public class ServerModerationWriteService(
         // user opens the report form and the moment they submit it.
         await RequireReportableTargetAsync(request.EntityType, request.EntityId);
 
+        if (!await writeDb.ReportReasons.AnyAsync(rr => rr.ReportReasonId == request.ReasonId))
+            throw new ModerationValidationException(["Choose a reason for this report."]);
+
         // One open report per reporter per target: without it one account adds +N
         // to the triage sort, and the owner ruling's "notify every sibling reporter" could address one user twice.
         // The partial unique index is the backstop; this check gives the common case a clean message.

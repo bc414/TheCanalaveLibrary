@@ -220,6 +220,9 @@ public class ServerUserSettingsService(
     {
         int userId = RequireCurrentUserId();
 
+        if (!await writeDb.Themes.AnyAsync(t => t.ThemeId == themeId))
+            throw new UserSettingsValidationException([$"Theme {themeId} doesn't exist."]);
+
         // Both are hot scalar columns — ExecuteUpdateAsync avoids a round-trip load.
         int rows = await writeDb.Users
             .Where(u => u.Id == userId)

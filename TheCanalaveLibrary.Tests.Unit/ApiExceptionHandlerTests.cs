@@ -2,7 +2,9 @@ using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using TheCanalaveLibrary.Server;
 
 namespace TheCanalaveLibrary.Tests.Unit;
@@ -37,6 +39,30 @@ public class ApiExceptionHandlerTests
         traceId.GetString().Should().NotBeNullOrWhiteSpace();
     }
 
+    [Theory]
+    [InlineData(StatusCodes.Status400BadRequest)]
+    [InlineData(StatusCodes.Status415UnsupportedMediaType)]
+    public async Task TryHandleAsync_TheBindersRefusal_KeepsItsOwnStatus_NotA500(int status)
+    {
+        FakeLogger<ApiExceptionHandler> log = new();
+        ApiExceptionHandler handler = NewHandler(log);
+        DefaultHttpContext httpContext = NewHttpContext("/api/blog-posts/by-author/4");
+        using MemoryStream body = new();
+        httpContext.Response.Body = body;
+
+        bool handled = await handler.TryHandleAsync(
+            httpContext, new BadHttpRequestException("Required parameter \"int page\" was not provided.", status),
+            CancellationToken.None);
+
+        handled.Should().BeTrue();
+        httpContext.Response.StatusCode.Should().Be(status);
+        body.Position = 0;
+        using JsonDocument doc = await JsonDocument.ParseAsync(body);
+        doc.RootElement.GetProperty("status").GetInt32().Should().Be(status);
+        doc.RootElement.GetProperty("detail").GetString().Should().Contain("int page");
+        log.Collector.Count.Should().Be(0, "the client's fault writes no Error line an alert would watch");
+    }
+
     [Fact]
     public async Task TryHandleAsync_NonApiPath_ReturnsFalse_AndLeavesResponseUntouched()
     {
@@ -55,7 +81,7 @@ public class ApiExceptionHandlerTests
         body.Length.Should().Be(0);
     }
 
-    private static ApiExceptionHandler NewHandler()
+    private static ApiExceptionHandler NewHandler(ILogger<ApiExceptionHandler>? logger = null)
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -63,7 +89,7 @@ public class ApiExceptionHandlerTests
         ServiceProvider provider = services.BuildServiceProvider();
         return new ApiExceptionHandler(
             provider.GetRequiredService<IProblemDetailsService>(),
-            NullLogger<ApiExceptionHandler>.Instance);
+            logger ?? NullLogger<ApiExceptionHandler>.Instance);
     }
 
     private static DefaultHttpContext NewHttpContext(string path)

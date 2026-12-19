@@ -131,6 +131,16 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
         await act.Should().ThrowAsync<StoryValidationException>();
     }
 
+    [Fact]
+    public async Task CreateStory_UnknownPlatform_ThrowsValidationNamingIt_NotAnFkFault()
+    {
+        Func<Task> act = () => CreateStoryWithLinksAsync(
+            new StoryExternalLinkEditDto { ExternalPlatformId = 999, Url = "https://example.com/s" });
+
+        (await act.Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Contain("Link platform(s) 999 don't exist.");
+    }
+
     // ── Update sync semantics ────────────────────────────────────────────────────
 
     [Fact]

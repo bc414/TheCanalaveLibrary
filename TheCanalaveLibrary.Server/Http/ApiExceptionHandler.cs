@@ -23,6 +23,22 @@ public sealed class ApiExceptionHandler(
         if (!httpContext.Request.Path.StartsWithSegments("/api"))
             return false;
 
+        // The client's fault, so the exception's own status and no Error line: the binder's refusal
+        // of a body it cannot read or a query value it cannot bind (thrown where
+        // RouteHandlerOptions.ThrowOnBadRequest is on, the Development default; elsewhere the binder
+        // answers the same status without throwing), or Kestrel's, such as a 413 for a body past its
+        // limit read outside the binder.
+        if (exception is BadHttpRequestException badRequest)
+        {
+            httpContext.Response.StatusCode = badRequest.StatusCode;
+            return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = httpContext,
+                Exception = exception,
+                ProblemDetails = new ProblemDetails { Status = badRequest.StatusCode, Detail = badRequest.Message },
+            });
+        }
+
         // Same "outermost catcher owns the log" rule as EndpointHelpers/CanalaveErrorBoundary
         // (logging.md §"Unhandled exceptions") — nothing upstream of here has logged this yet.
         string traceId = Activity.Current?.TraceId.ToString() ?? httpContext.TraceIdentifier;

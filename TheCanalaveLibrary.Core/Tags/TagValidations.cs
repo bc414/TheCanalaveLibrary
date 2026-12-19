@@ -28,6 +28,7 @@ public static class TagValidations
     /// </param>
     public static void ValidateCreate(CreateTagDto dto, bool nameExistsInType, Tag? parentTag)
     {
+        ValidateType(dto.TagTypeId);
         ValidateName(dto.TagName);
         ValidateDescription(dto.Description);
         ValidateSpriteIdentifier(dto.SpriteIdentifier);
@@ -52,6 +53,7 @@ public static class TagValidations
     /// <param name="parentTag">The resolved parent tag, or <c>null</c> when no parent is chosen.</param>
     public static void ValidateUpdate(UpdateTagDto dto, bool nameExistsInType, Tag? parentTag)
     {
+        ValidateType(dto.TagTypeId);
         ValidateName(dto.TagName);
         ValidateDescription(dto.Description);
         ValidateSpriteIdentifier(dto.SpriteIdentifier);
@@ -65,6 +67,13 @@ public static class TagValidations
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    // The enum is the tag_types lookup's id set: an undefined value is a raw FK 500 on save.
+    private static void ValidateType(TagTypeEnum type)
+    {
+        if (!Enum.IsDefined(type))
+            throw new TagValidationException($"Tag type {(short)type} doesn't exist.");
+    }
 
     private static void ValidateName(string? name)
     {
