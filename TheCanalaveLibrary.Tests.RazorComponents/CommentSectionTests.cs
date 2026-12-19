@@ -425,6 +425,25 @@ public class CommentSectionTests : BunitContext
         cut.FindAll("button[aria-label='Report comment']").Should().HaveCount(expected);
     }
 
+    [Theory]
+    [InlineData(null, 0, 0)] // anonymous: both writes require a signed-in caller
+    [InlineData(99, 2, 1)]   // signed in: Like on the root and the reply, Reply on the root only
+    public void LikeAndReply_AreOfferedToSignedInViewersOnly(int? viewerId, int likes, int replies)
+    {
+        // Wired for everyone, an anonymous Like reached ToggleLikeAsync's signed-in check and showed
+        // the generic error, and an anonymous Reply opened a composer whose post could only fail.
+        _fakeService.SetGetResult(new CommentPageDto(
+            [MakeComment(1, authorId: 5, likeCount: 3), MakeComment(2, parentId: 1, authorId: 6)], 1));
+
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
+            .Add(c => c.ChapterId, 1)
+            .Add(c => c.CurrentUserId, viewerId));
+
+        cut.FindAll("button[aria-label='Like comment']").Should().HaveCount(likes);
+        cut.FindAll("button[aria-label='Reply to comment']").Should().HaveCount(replies);
+        cut.Markup.Should().Contain("♥ 3", "every viewer sees a comment's like count");
+    }
+
     // ── Mutation-sanity — @key forces a fresh CommentItem on page change ─────────
     //
     // Root cause: CommentItem holds `private bool _isRevealed` as ephemeral private state.

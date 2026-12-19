@@ -143,16 +143,18 @@ public class CommentItemTests : BunitContext
         cut.FindAll("button[aria-label='Unlike comment']").Should().BeEmpty();
     }
 
-    [Fact]
-    public void CommentItem_WhenOnToggleLikeNotWired_ReadOnlyCountShownWhenPositive()
+    [Theory]
+    [InlineData(0)] // a signed-out viewer sees a zero count too, as on a blog post or a recommendation
+    [InlineData(5)]
+    public void CommentItem_WhenOnToggleLikeNotWired_ReadOnlyCountShown(int likeCount)
     {
         IRenderedComponent<CommentItem> cut = Render<CommentItem>(p => p
-            .Add(c => c.Comment, MakeComment(1, likeCount: 5))
+            .Add(c => c.Comment, MakeComment(1, likeCount: likeCount))
             // OnToggleLike not wired → read-only span
         );
 
-        cut.Markup.Should().Contain("5",
-            "a non-zero LikeCount must still be visible as a read-only display");
+        cut.Markup.Should().Contain($"♥ {likeCount}",
+            "the LikeCount must still be visible as a read-only display");
     }
 
     // ── Reply affordance ──────────────────────────────────────────────────────────

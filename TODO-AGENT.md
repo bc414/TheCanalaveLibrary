@@ -321,12 +321,6 @@ next id: TA-0144
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0080 · bug · A signed-out visitor is offered Like on comments, and clicking it fails
-- do: a comment's Like is offered to a signed-in viewer only, as a blog post's and a recommendation's already are; a signed-out viewer sees the count without a button
-- why: CommentSection wires the like callback for every viewer, so a signed-out click reaches ToggleLikeAsync's signed-in check and, on the circuit, shows `Something went wrong on our end` and logs an Error; found in C1R1-06's correctness review and reproduced by its finisher on /story/1/1
-- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
-- added: 2026-12-03
-
 ### TA-0081 · bug · Cloning a list or copying a saved selection with a long name can fail on a name the user already has
 - do: a clone of a custom list and a copy of a saved tag selection always get a name the user does not already have and that fits the name's length limit, however long the source's name, so neither fails on the per-user unique name
 - why: CopyNames.Disambiguate, the one helper behind both, checks the full `(copy)` or `(copy N)` candidate against the user's names and then cuts it to 256 or 100 characters, so the cut name is never checked; found as C1R1-07, and on 2026-12-03 a second clone of a public 256-character list by the same user hit 23505 on the list-name index and replaced the page with `Something went wrong displaying this page`

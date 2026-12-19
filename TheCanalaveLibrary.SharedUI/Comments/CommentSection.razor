@@ -38,8 +38,8 @@ else
                          AllowSpoilerEdit="@(_target == CommentTarget.Chapter)"
                          @bind-EditSpoiler="_editSpoiler"
                          UserHasCompletedStory="@UserHasCompletedStory"
-                         OnToggleLike="HandleLike"
-                         OnReply="HandleReplyClick"
+                         OnToggleLike="@LikeCallback"
+                         OnReply="@ReplyCallback"
                          OnEdit="HandleEditClick"
                          OnEditSave="HandleEditSaveAsync"
                          OnEditCancel="HandleEditCancel"
@@ -57,7 +57,7 @@ else
                                  ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
                                  IsEditing="@(_editingId == reply.CommentId)"
                                  UserHasCompletedStory="@UserHasCompletedStory"
-                                 OnToggleLike="HandleLike"
+                                 OnToggleLike="@LikeCallback"
                                  OnEdit="HandleEditClick"
                                  OnEditSave="HandleEditSaveAsync"
                                  OnEditCancel="HandleEditCancel"
@@ -148,7 +148,7 @@ else
     /// </summary>
     [Parameter] public bool UserHasCompletedStory { get; set; }
 
-    /// <summary>Null = anonymous viewer — hides post/like/edit/delete affordances.</summary>
+    /// <summary>Null = anonymous viewer — hides post/like/reply/edit/delete/report affordances.</summary>
     [Parameter] public int? CurrentUserId { get; set; }
 
     /// <summary>
@@ -175,6 +175,15 @@ else
     private EventCallback<long> ReportCallback => CurrentUserId is null
         ? default
         : EventCallback.Factory.Create<long>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Comment, id));
+
+    // Like and Reply, for signed-in viewers only too: both writes require a signed-in caller, and an
+    // anonymous Like reached ToggleLikeAsync's signed-in check and showed the generic error.
+    private EventCallback<long> LikeCallback => CurrentUserId is null
+        ? default
+        : EventCallback.Factory.Create<long>(this, HandleLike);
+    private EventCallback<long> ReplyCallback => CurrentUserId is null
+        ? default
+        : EventCallback.Factory.Create<long>(this, HandleReplyClick);
     private List<CommentDto> _comments = [];
     private int _totalRootCount;
     private int _currentPage = 1;
