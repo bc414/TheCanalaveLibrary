@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0141
+next id: TA-0142
 
 ## Entries
 
@@ -602,4 +602,10 @@ next id: TA-0141
 - do: outside Development, an /api request the binder refuses, a missing or unbindable query parameter or an unreadable body, answers its status with a bodied ProblemDetails as it does in Development, and a GET is never re-executed into the HTML status-code page
 - why: the binder throws only where RouteHandlerOptions.ThrowOnBadRequest is on, the Development default, so elsewhere it answers a body-less 400 that UseStatusCodePagesWithReExecute turns into the HTML /status-code/400 page on a GET, against error-handling.md's envelope for every /api failure; found by TA-0050's fidelity review by reading the code on 2026-12-19, not observed
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs
+- added: 2026-12-19
+
+### TA-0141 · bug · The chapter editor's Add alternate version button always fails
+- do: the chapter editor's `+ Add alternate version` button adds a version of the chapter and opens it in the editor, while the alternate save still refuses blank chapter text like every chapter save
+- why: AddAlternateAsync posts ChapterText `<p></p>`, which ChapterValidations' required-content check refuses, so every click answers 400 `Chapter content must not be empty.` and adds nothing; seen by TA-0069's correctness review in WASM mode and by its finisher on the circuit on 2026-12-19, on /story/1/chapter/6/edit
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.Core/Chapters/ChapterValidations.cs
 - added: 2026-12-19
