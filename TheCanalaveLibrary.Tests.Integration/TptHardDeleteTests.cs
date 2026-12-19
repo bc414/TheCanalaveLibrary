@@ -15,7 +15,9 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// content-parent → TPT-child FKs refuses a raw parent delete with 23001 (the only tests that catch a
 /// future migration silently reverting RESTRICT to CASCADE), and a catalog guard over
 /// <c>pg_constraint.confdeltype</c> for those five plus the two SET NULL FKs that must not flip
-/// (<c>parent_comment_id</c> and the poll owner, both owner rulings).
+/// (<c>parent_comment_id</c> and the poll owner, both owner rulings). And the two transaction edges of
+/// the chapter and blog-post deletes: a comment posted mid-delete waits on the locked parent, and a lost
+/// commit acknowledgement answers success with the post-commit work done.
 ///
 /// <para><b>Assertions read raw SQL.</b> "Zero surviving base rows" is counted with
 /// <c>SELECT COUNT(*) … WHERE id = ANY(@ids)</c> over ids captured before the delete. An EF query over
@@ -299,6 +301,109 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
 
         actual.Should().BeEquivalentTo(expected,
             "confdeltype: r = RESTRICT, n = SET NULL (owner rulings)");
+    }
+
+    // ── 9. The two transaction edges: a child posted mid-delete, a lost commit acknowledgement ──
+    // The story delete's shape (StoryDeletionTests) at chapter and blog-post scope.
+
+    [Fact]
+    public async Task ChapterDelete_ACommentPostedMidDelete_WaitsOnTheLockedChapter_AndTheDeleteSucceeds()
+    {
+        // Interleaved just before the chapter DELETE, after its comments are gone: without the lock the
+        // post lands and the delete fails with 23001; with it the post waits, gives up after its
+        // lock_timeout, and the delete commits (testing.md: proving a row lock makes a write wait).
+        int storyId = await SeedStoryAsync(_authorId);
+        int chapterId = await CreateChapterAsync(storyId, "Ch 1");
+        InterleavingCommandInterceptor readerPosts = new(ConnectionString, "DELETE FROM chapters",
+            CommentPostedMidDeleteSql(_otherId,
+                $"chapter_comments (comment_id, chapter_id, is_spoiler) SELECT comment_id, {chapterId}, false FROM b"),
+            interceptReaders: true);
+
+        SetActiveUser(_authorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerChapterWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerChapterWriteService>(scope, ConnectionString, readerPosts);
+            await using (writeDb)
+                await svc.DeleteChapterAsync(chapterId);
+        }
+
+        readerPosts.Fired.Should().BeTrue("the post must be attempted inside the window");
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapters WHERE chapter_id = {chapterId}")).Should().Be(0);
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_text = 'posted mid-delete'"))
+            .Should().Be(0, "no comment can land on a chapter the delete holds");
+    }
+
+    [Fact]
+    public async Task ChapterDelete_ACommitWhoseAcknowledgementIsLost_AnswersSuccess_AndRefreshesTheWordCount()
+    {
+        // The commit lands and its reply is lost: a replay would find the chapter gone and answer 404,
+        // skipping the post-commit word-count refresh. The stale count proves the refresh ran.
+        int storyId = await SeedStoryAsync(_authorId);
+        int chapterId = await CreateChapterAsync(storyId, "Ch 1");
+        await ExecuteAsync($"UPDATE stories SET word_count = 999 WHERE story_id = {storyId}");
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+
+        SetActiveUser(_authorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerChapterWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerChapterWriteService>(scope, ConnectionString, lostAck);
+            await using (writeDb)
+                await svc.DeleteChapterAsync(chapterId);
+        }
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapters WHERE chapter_id = {chapterId}")).Should().Be(0);
+        (await CountAsync($"SELECT word_count AS \"Value\" FROM stories WHERE story_id = {storyId}"))
+            .Should().Be(0, "the refresh after the commit recounts the story's published words");
+    }
+
+    [Fact]
+    public async Task BlogPostDelete_ACommentPostedMidDelete_WaitsOnTheLockedPost_AndTheDeleteSucceeds()
+    {
+        // Interleaved just before the post's base-row DELETE, after its comments and polls are gone.
+        int postId = await SeedProfileBlogPostAsync(_authorId);
+        InterleavingCommandInterceptor readerPosts = new(ConnectionString, "DELETE FROM base_blog_posts",
+            CommentPostedMidDeleteSql(_otherId,
+                $"blog_post_comments (comment_id, blog_post_id) SELECT comment_id, {postId} FROM b"));
+
+        SetActiveUser(_authorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerBlogPostWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerBlogPostWriteService>(scope, ConnectionString, readerPosts);
+            await using (writeDb)
+                await svc.DeleteBlogPostAsync(postId);
+        }
+
+        readerPosts.Fired.Should().BeTrue("the post must be attempted inside the window");
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_blog_posts WHERE blog_post_id = {postId}")).Should().Be(0);
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_text = 'posted mid-delete'"))
+            .Should().Be(0, "no comment can land on a post the delete holds");
+    }
+
+    [Fact]
+    public async Task BlogPostDelete_ACommitWhoseAcknowledgementIsLost_AnswersSuccess_AndMovesTheCounter()
+    {
+        // A replay would delete 0 rows and answer 404, never reaching the post-commit counter decrement.
+        int postId = await SeedProfileBlogPostAsync(_authorId);
+        await SeedUserStatAsync(_authorId, s => s.BlogPostsWritten = 1);
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+
+        SetActiveUser(_authorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerBlogPostWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerBlogPostWriteService>(scope, ConnectionString, lostAck);
+            await using (writeDb)
+                await svc.DeleteBlogPostAsync(postId);
+        }
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_blog_posts WHERE blog_post_id = {postId}")).Should().Be(0);
+        (await CountAsync($"SELECT blog_posts_written AS \"Value\" FROM user_stats WHERE user_id = {_authorId}"))
+            .Should().Be(0, "the committed delete moves the author's counter once");
     }
 
     // ── Assertion helpers ────────────────────────────────────────────────────────

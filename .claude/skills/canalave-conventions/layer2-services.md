@@ -228,7 +228,8 @@ skips inserting the listing/detail rows (`CreateStoryAsync`'s lesson, which the 
 
 The ruling is `.claude/rules/layers/data-model.md`, TPT FK posture. A content parent that owns TPT
 children (a chapter, a blog post, a story via its chapters, a profile wall) is deleted in this order,
-inside **one** `CreateExecutionStrategy().ExecuteAsync` + `BeginTransactionAsync`:
+inside **one** transaction under the execution strategy (the author and account deletes let the
+strategy own it, `ExecuteInTransactionAsync`, for the reason under the two transaction edges below):
 1. **`TptDelete` first** (`Server/Data/TptDelete.cs`) — the base rows of every TPT child, set-based raw
    SQL.
 2. **Then the parent**, by EF `Remove` on a loaded entity or by the helper's own base-row `DELETE`
@@ -263,12 +264,16 @@ partial delete.
   owner probe; `TptDelete.BlogPostAsync` returns the rows deleted, and the loser (0) throws
   `KeyNotFoundException` inside the delegate, so it rolls back and never reaches the counter
   decrement — the counter moves only on the actual delete.
-- **Two transaction edges are closed at story scope only:** `TptDelete.StoryCommentsAsync` locks the
-  story's chapters before deleting their comments, and `DeleteStoryAsync` passes `verifySucceeded` so a
-  lost commit acknowledgement is not replayed (the lock: `TptDelete.StoryCommentsAsync`'s doc; the
-  replay: §"Author story deletion"). The other scopes still have
-  both windows: a child row inserted between the helper and the parent delete fails the parent delete
-  with 23001, and a replayed delegate answers a completed delete as not found.
+- **Two transaction edges are closed:**
+  - *A child posted mid-delete.* Each `TptDelete` scope locks its parent `FOR UPDATE` before deleting
+    the children (the story's chapters, the chapter, the blog post), and `UserDeletionService` locks the
+    user row first, which also holds off its non-TPT RESTRICT edges. A child insert's FK check then waits
+    and fails once the parent is gone, instead of landing between the helper and the parent delete and
+    failing that with 23001.
+  - *A lost commit acknowledgement.* The story, chapter, blog-post and account deletes run under
+    `ExecuteInTransactionAsync(operation, verifySucceeded)`, which asks whether the parent is gone before
+    retrying, so a delete that committed answers success and runs its post-commit work instead of a
+    replay answering not found (§"Author story deletion").
 - A comment, poll or recommendation delete removes a loaded entity of its own and needs no helper.
 
 **Blog-post lifecycle methods are per subtype.** Each subtype has its own methods with its own gate:

@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Server;
 /// edges, personal data goes through its <c>CASCADE</c> edges, and this service does the rest, in one
 /// transaction:
 /// <list type="number">
-/// <item><b>Before the delete</b>, it resolves the User-rooted <c>RESTRICT</c> edges (see
+/// <item><b>Before the delete</b>, with the user row locked so nothing new lands on them, it resolves the User-rooted <c>RESTRICT</c> edges (see
 /// IdentityConfigurations.cs and FollowingConfigurations.cs): the comments on the user's profile go
 /// through their base rows, notifications they caused lose their source, and follows and vouches they
 /// received are deleted.</item>
@@ -49,6 +49,9 @@ public class UserDeletionService(
         // layer2-services.md "DbContext Registration") enables Npgsql's retrying execution strategy,
         // which refuses user-initiated transactions started directly via BeginTransactionAsync — the
         // whole retriable unit (including the transaction) must run through CreateExecutionStrategy().
+        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
+        // acknowledgement was lost would otherwise be replayed, find no user and answer not found, skipping
+        // the avatar delete. Asked only for a transient failure.
         var strategy = writeDb.Database.CreateExecutionStrategy();
 
         // The avatar path the committed attempt saw (owner ruling). Declared out here so the blob
@@ -56,7 +59,7 @@ public class UserDeletionService(
         // delete cannot roll back with a failed commit.
         string? avatarPath = null;
 
-        bool deleted = await strategy.ExecuteAsync(async () =>
+        bool deleted = await strategy.ExecuteInTransactionAsync(async ct =>
         {
             // Reset per attempt, so only the attempt that commits decides what is deleted.
             avatarPath = null;
@@ -66,9 +69,16 @@ public class UserDeletionService(
             // a tracked UserProfileComment (a RESTRICT dependent) remains. A retried attempt must not
             // inherit the failed one's tracked state either.
             writeDb.ChangeTracker.Clear();
-            await using var transaction = await writeDb.Database.BeginTransactionAsync();
 
-            var user = await writeDb.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            // --- 0. LOCK THE USER ROW, to the end of the transaction ---
+            // Every row that names this user through a foreign key checks it with FOR KEY SHARE, which
+            // FOR UPDATE blocks. A wall comment, follow, vouch or notification posted mid-deletion would
+            // otherwise land after steps 1–4 cleared its RESTRICT edge and fail the user delete (23001);
+            // now it waits, then fails its own FK check once the user is gone.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"""SELECT 1 FROM "AspNetUsers" WHERE id = {userId} FOR UPDATE""", ct);
+
+            var user = await writeDb.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
 
             if (user == null)
             {
@@ -193,9 +203,9 @@ public class UserDeletionService(
                 await emptied.ExecuteDeleteAsync();
             }
 
-            await transaction.CommitAsync();
             return true;
-        });
+        },
+        async ct => !await writeDb.Users.AnyAsync(u => u.Id == userId, ct));
 
         // --- 9. DELETE THE AVATAR BLOB (owner ruling) ---
         // After the commit, outside the retry. Best-effort: the account is already gone, so a failed

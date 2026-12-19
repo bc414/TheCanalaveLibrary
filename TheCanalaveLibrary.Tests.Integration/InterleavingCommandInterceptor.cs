@@ -96,11 +96,12 @@ public sealed class InterleavingCommandInterceptor(
     /// <summary>
     /// Builds <typeparamref name="TService"/> over a fresh <see cref="ApplicationDbContext"/> that carries
     /// <paramref name="interceptor"/> — configured exactly as <see cref="TestAppFactory"/> registers the
-    /// write context — with every other constructor dependency resolved from <paramref name="scope"/>.
+    /// write context — with every other constructor dependency resolved from <paramref name="scope"/>
+    /// unless <paramref name="args"/> supplies it. Any interceptor fits, a transaction interceptor too.
     /// The caller owns the returned context (dispose it with the scope).
     /// </summary>
     public static (TService Service, ApplicationDbContext WriteDb) CreateService<TService>(
-        IServiceScope scope, string connectionString, InterleavingCommandInterceptor interceptor)
+        IServiceScope scope, string connectionString, IInterceptor interceptor, params object[] args)
         where TService : notnull
     {
         DbContextOptions<ApplicationDbContext> options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -109,7 +110,7 @@ public sealed class InterleavingCommandInterceptor(
             .AddInterceptors(interceptor)
             .Options;
         ApplicationDbContext writeDb = new(options, scope.ServiceProvider.GetRequiredService<IActiveUserContext>());
-        TService service = ActivatorUtilities.CreateInstance<TService>(scope.ServiceProvider, writeDb);
+        TService service = ActivatorUtilities.CreateInstance<TService>(scope.ServiceProvider, [writeDb, ..args]);
         return (service, writeDb);
     }
 

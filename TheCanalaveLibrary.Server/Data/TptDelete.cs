@@ -46,12 +46,22 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public static class TptDelete
 {
-    /// <summary>Deletes every comment on one chapter (replies included) through <c>base_comments</c>.</summary>
-    public static Task<int> ChapterCommentsAsync(ApplicationDbContext writeDb, int chapterId) =>
-        writeDb.Database.ExecuteSqlAsync($"""
+    /// <summary>
+    /// Deletes every comment on one chapter (replies included) through <c>base_comments</c>, after
+    /// locking the chapter row <c>FOR UPDATE</c> to the end of the caller's transaction: the chapter-scope
+    /// twin of <see cref="StoryCommentsAsync"/>'s lock, so a comment posted mid-delete waits and then fails
+    /// its own FK check instead of failing the chapter delete with 23001. Call it before reading the
+    /// chapter, so the read sees the row as locked.
+    /// </summary>
+    public static async Task<int> ChapterCommentsAsync(ApplicationDbContext writeDb, int chapterId)
+    {
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM chapters WHERE chapter_id = {chapterId} FOR UPDATE");
+        return await writeDb.Database.ExecuteSqlAsync($"""
             DELETE FROM base_comments
             WHERE comment_id IN (SELECT comment_id FROM chapter_comments WHERE chapter_id = {chapterId})
             """);
+    }
 
     /// <summary>
     /// Deletes every comment on every chapter of one story through <c>base_comments</c> — the
@@ -88,7 +98,9 @@ public static class TptDelete
     /// <summary>
     /// Deletes every comment on one user's profile wall through <c>base_comments</c> — the account
     /// deletion's half of <c>user_profile_comments.profile_user_id</c>'s RESTRICT (the in-schema
-    /// precedent for the owner ruling's posture).
+    /// precedent for the owner ruling's posture). Unlike the other scopes it takes no lock of its own:
+    /// <c>UserDeletionService</c> locks the user row first, since that lock also holds off the follows,
+    /// vouches and notifications on the user's other RESTRICT edges.
     /// </summary>
     public static Task<int> ProfileWallCommentsAsync(ApplicationDbContext writeDb, int profileUserId) =>
         writeDb.Database.ExecuteSqlAsync($"""
@@ -101,9 +113,15 @@ public static class TptDelete
     /// <c>base_polls</c>; options and votes cascade), leaving the post itself. Used where the post is
     /// a loaded entity the caller removes through EF (the moderation hard delete); otherwise call
     /// <see cref="BlogPostAsync"/>. Works for every <c>BaseBlogPost</c> subtype.
+    /// <para>The <c>base_blog_posts</c> row is locked first (<c>FOR UPDATE</c>, to the end of the caller's
+    /// transaction), as <see cref="ChapterCommentsAsync"/> locks its chapter: both RESTRICT children name
+    /// that row, so a comment or poll posted mid-delete waits and then fails its own FK check instead of
+    /// failing the post delete with 23001.</para>
     /// </summary>
     public static async Task BlogPostDependentsAsync(ApplicationDbContext writeDb, int blogPostId)
     {
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM base_blog_posts WHERE blog_post_id = {blogPostId} FOR UPDATE");
         await writeDb.Database.ExecuteSqlAsync($"""
             DELETE FROM base_comments
             WHERE comment_id IN (SELECT comment_id FROM blog_post_comments WHERE blog_post_id = {blogPostId})

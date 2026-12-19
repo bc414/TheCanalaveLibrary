@@ -216,12 +216,6 @@ next id: TA-0135
 - code: TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-01
 
-### TA-0046 · bug · Chapter, blog-post and account deletes survive a racing insert and a lost commit acknowledgement
-- do: a chapter, blog-post or account delete that races a new comment, poll or wall post on what it deletes never answers a 500, and one whose commit landed but whose acknowledgement was lost answers success and runs its post-commit work, as the story delete already does
-- why: only the story delete locks its children's parents first and checks a replay for success, so the others answer a 500 when a child lands mid-delete, and a replayed delete answers not found and skips its post-commit work (was tracker D19)
-- code: TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs
-- added: 2026-12-01
-
 ### TA-0047 · ruling · A component's restored state never comes back over a newer value
 - do: every persisted property a page or child component reassigns after it first loads keeps its newer value through the component's next parameter set, as `MessagesPage`'s conversation list already does
 - why: after a full load .NET 10 supplies the restored snapshot again on the next parameter set and overwrites what the component assigned since, so an action's result vanishes until a reload; only `MessagesPage` was fixed (was tracker D20)

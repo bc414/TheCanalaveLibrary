@@ -346,13 +346,13 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
     public async Task DeleteBlogPost_LosingARaceToAnotherDelete_ThrowsKeyNotFound_AndDoesNotDecrementAgain()
     {
         // A double-click: both deletes pass the owner probe. The competing delete lands between this
-        // one's probe and its first statement (InterleavingCommandInterceptor), so this one deletes 0
-        // base rows. It must answer 404, as a sequential re-delete does, and leave the counter alone —
-        // the old stub delete threw on 0 rows; the raw-SQL delete must not report success instead.
+        // one's probe and its first statement, the post lock (InterleavingCommandInterceptor), so this one
+        // deletes 0 base rows. It must answer 404, as a sequential re-delete does, and leave the counter
+        // alone — the old stub delete threw on 0 rows; the raw-SQL delete must not report success instead.
         await SeedUserStatAsync(_authorId);
         int id = await CreatePostAsync();
         int before = await GetBlogPostsWrittenAsync(_authorId);
-        InterleavingCommandInterceptor otherClickDeletes = new(ConnectionString, "DELETE FROM base_comments",
+        InterleavingCommandInterceptor otherClickDeletes = new(ConnectionString, "SELECT 1 FROM base_blog_posts",
             $"DELETE FROM base_blog_posts WHERE blog_post_id = {id}");
 
         using (IServiceScope scope = Factory.Services.CreateScope())

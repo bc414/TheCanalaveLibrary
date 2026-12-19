@@ -25,7 +25,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <c>poll_votes</c> unique index's NULLS DISTINCT; a conversation survives one participant's deletion
 /// and is deleted (its open message reports closed) with the last, including when the other
 /// participant's deletion is still in flight (the conversation lock — review fixes); a sole admin's
-/// group survives admin-less; external logins and notification settings go.
+/// group survives admin-less; external logins and notification settings go. A wall comment posted
+/// mid-deletion waits on the locked user row, and a lost commit acknowledgement still answers deleted.
 ///
 /// <b>What stays manual</b> (per testing.md "What stays manual"): auth-cookie claim baking,
 /// <c>SecurityStampValidator</c> timing, and SignalR circuit teardown. This test exercises the pure
@@ -213,6 +214,64 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
                 $"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_id = {tracked.CommentId}")
             .SingleAsync())
             .Should().Be(0);
+    }
+
+    // ── The two transaction edges: a wall post mid-deletion, a lost commit acknowledgement ──
+
+    [Fact]
+    public async Task DeleteUserAsync_AWallCommentPostedMidDeletion_WaitsOnTheLockedUser_AndTheDeletionSucceeds()
+    {
+        // Interleaved just before the user DELETE, after the wall is cleared: without the user-row lock
+        // the post lands and the delete fails on the wall's RESTRICT FK (23001); with it the post waits,
+        // gives up after its lock_timeout, and the deletion commits.
+        int targetUserId = await SeedUserAsync();
+        int commenterUserId = await SeedUserAsync();
+        InterleavingCommandInterceptor commenterPosts = new(ConnectionString, "DELETE FROM \"AspNetUsers\"",
+            CommentPostedMidDeleteSql(commenterUserId,
+                $"user_profile_comments (comment_id, profile_user_id) SELECT comment_id, {targetUserId} FROM b"),
+            interceptReaders: true);
+
+        bool deleted;
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (UserDeletionService sut, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<UserDeletionService>(scope, ConnectionString, commenterPosts);
+            await using (writeDb)
+                deleted = await sut.DeleteUserAsync(targetUserId);
+        }
+
+        commenterPosts.Fired.Should().BeTrue("the post must be attempted inside the window");
+        deleted.Should().BeTrue();
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM \"AspNetUsers\" WHERE id = {targetUserId}")).Should().Be(0);
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_text = 'posted mid-delete'"))
+            .Should().Be(0, "no comment can land on a wall whose user the deletion holds");
+    }
+
+    [Fact]
+    public async Task DeleteUserAsync_ACommitWhoseAcknowledgementIsLost_AnswersDeleted_AndDeletesTheAvatar()
+    {
+        // The commit lands and its reply is lost: a replay would find no user and answer false (the page
+        // shows the invalid-user error), skipping the post-commit avatar delete.
+        int userId = await SeedUserAsync();
+        const string avatar = "avatars/lost-ack.png";
+        await ExecuteAsync($"UPDATE \"AspNetUsers\" SET profile_picture_relative_url = '{avatar}' WHERE id = {userId}");
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+
+        bool deleted;
+        ThrowingDeleteImageStorageService storage;
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            storage = new(scope.ServiceProvider.GetRequiredService<IImageStorageService>());
+            (UserDeletionService sut, ApplicationDbContext writeDb) = InterleavingCommandInterceptor
+                .CreateService<UserDeletionService>(scope, ConnectionString, lostAck, (IImageStorageService)storage);
+            await using (writeDb)
+                deleted = await sut.DeleteUserAsync(userId);
+        }
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        deleted.Should().BeTrue("the deletion committed");
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM \"AspNetUsers\" WHERE id = {userId}")).Should().Be(0);
+        storage.DeleteAttempts.Should().Equal([avatar], "the avatar delete runs once, after the commit");
     }
 
     // ── Polls survive their owner anonymized (owner ruling) ──────────────────────

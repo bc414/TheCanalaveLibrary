@@ -396,23 +396,26 @@ public class ServerChapterWriteService(
         int storyId = gate.StoryId; // stable: a chapter never changes story
 
         var strategy = writeDb.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
+        // acknowledgement was lost would otherwise be replayed into a 404 that skips the word-count
+        // refresh. Asked only for a transient failure, so a lost race still throws (the story delete's shape).
+        await strategy.ExecuteInTransactionAsync(async ct =>
         {
             // Clear first (layer2-services.md §"Hard deletes of content parents"): a retried attempt must
             // not inherit the failed one's tracked state.
             writeDb.ChangeTracker.Clear();
-            await using var tx = await writeDb.Database.BeginTransactionAsync();
-
-            // Gone since the gate → a concurrent delete won; answer as a sequential re-delete would.
-            Chapter chapter = await writeDb.Chapters.FirstOrDefaultAsync(c => c.ChapterId == chapterId)
-                ?? throw new KeyNotFoundException($"Chapter {chapterId} not found.");
-            int deletedNumber = chapter.ChapterNumber; // read here: a reorder may land after the gate
 
             // The chapter's comments go first, through their base rows (owner ruling): no cascade
             // from chapters can reach base_comments, and chapter_comments.chapter_id is RESTRICT, so
             // the chapter delete below would fail while any comment remains. One set-based statement;
             // replies are ChapterComments of the same chapter, so the set is closed (TptDelete's doc).
+            // It locks the chapter first, so it runs before the chapter is read.
             await TptDelete.ChapterCommentsAsync(writeDb, chapterId);
+
+            // Gone since the gate → a concurrent delete won; answer as a sequential re-delete would.
+            Chapter chapter = await writeDb.Chapters.FirstOrDefaultAsync(c => c.ChapterId == chapterId, ct)
+                ?? throw new KeyNotFoundException($"Chapter {chapterId} not found.");
+            int deletedNumber = chapter.ChapterNumber; // read here: a reorder may land after the gate
 
             // Release the Restrict FK before the row delete (mirror of the two-step create),
             // then let the delete cascade to contents / read state.
@@ -447,9 +450,8 @@ public class ServerChapterWriteService(
                     writeDb.StoryArcs.Remove(arc);
             }
             await writeDb.SaveChangesAsync();
-
-            await tx.CommitAsync();
-        });
+        },
+        async ct => !await writeDb.Chapters.AnyAsync(c => c.ChapterId == chapterId, ct));
 
         await RefreshStoryWordCountAsync(storyId);
     }
