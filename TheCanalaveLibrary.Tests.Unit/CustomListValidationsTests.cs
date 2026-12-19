@@ -112,4 +112,27 @@ public class CustomListValidationsTests
         CloneName(longName, existing)
             .Length.Should().BeLessThanOrEqualTo(CustomListValidations.MaxListNameLength);
     }
+
+    [Fact]
+    public void DisambiguateCloneName_LongNameWhoseCutCopyIsTaken_EscalatesWithinMaxLength()
+    {
+        string longName = new('x', CustomListValidations.MaxListNameLength);
+        HashSet<string> existing = new(StringComparer.OrdinalIgnoreCase) { longName };
+        string first = CloneName(longName, existing);
+        existing.Add(first);
+
+        string second = CloneName(longName, existing);
+
+        second.Should().EndWith(" (copy 2)").And.HaveLength(CustomListValidations.MaxListNameLength);
+        existing.Should().NotContain(second);
+    }
+
+    [Fact]
+    public void DisambiguateCloneName_CutFallingInsideASurrogatePair_KeepsThePairWhole()
+    {
+        // The cut for " (copy)" lands between the emoji's two halves.
+        string source = new string('E', 248) + "\U0001F600" + new string('E', 6);
+
+        CloneName(source, []).Should().Be(new string('E', 248) + " (copy)");
+    }
 }

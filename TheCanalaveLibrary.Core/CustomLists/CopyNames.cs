@@ -5,15 +5,24 @@ public static class CopyNames
 {
     /// <summary>
     /// Produces a name for a copy: the first of "{source} (copy)", "(copy 2)", "(copy 3)", … not in
-    /// <paramref name="existing"/>, cut to <paramref name="maxLength"/>. Pure — the caller supplies
+    /// <paramref name="existing"/>, the source cut so each candidate fits <paramref name="maxLength"/>
+    /// before it is checked, never between a surrogate pair, so the name returned is the one
+    /// checked. Pure — the caller supplies
     /// the user's full current-name set, built with <see cref="StringComparer.OrdinalIgnoreCase"/>
     /// to match the case-insensitive duplicate-name rule.
     /// </summary>
     public static string Disambiguate(string source, HashSet<string> existing, int maxLength)
     {
-        string candidate = $"{source} (copy)";
-        for (int suffix = 2; existing.Contains(candidate); suffix++)
-            candidate = $"{source} (copy {suffix})";
-        return candidate.Length > maxLength ? candidate[..maxLength] : candidate;
+        for (int n = 1; ; n++)
+        {
+            string suffix = n == 1 ? " (copy)" : $" (copy {n})";
+            int cut = Math.Min(source.Length, maxLength - suffix.Length);
+            // A lone high surrogate cannot be encoded to UTF-8, so the save would throw.
+            if (cut > 0 && char.IsHighSurrogate(source[cut - 1]))
+                cut--;
+            string candidate = source[..cut] + suffix;
+            if (!existing.Contains(candidate))
+                return candidate;
+        }
     }
 }

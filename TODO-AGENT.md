@@ -321,12 +321,6 @@ next id: TA-0147
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0081 · bug · Cloning a list or copying a saved selection with a long name can fail on a name the user already has
-- do: a clone of a custom list and a copy of a saved tag selection always get a name the user does not already have and that fits the name's length limit, however long the source's name, so neither fails on the per-user unique name
-- why: CopyNames.Disambiguate, the one helper behind both, checks the full `(copy)` or `(copy N)` candidate against the user's names and then cuts it to 256 or 100 characters, so the cut name is never checked; found as C1R1-07, and on 2026-12-03 a second clone of a public 256-character list by the same user hit 23505 on the list-name index and replaced the page with `Something went wrong displaying this page`
-- code: TheCanalaveLibrary.Core/CustomLists/CopyNames.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs
-- added: 2026-12-03
-
 ### TA-0086 · bug · A consent route given a return address the local redirect refuses answers 500
 - do: the three consent routes send to `/` every return address the framework's local-URL check refuses, a backslash after the leading slash and a control character included, so none of them answers 500 for any return address
 - why: ContentGateEndpoints.Sanitize maps to `/` only an empty address, one not starting with `/` and one starting with `//`, and LocalRedirect throws on the rest it refuses; found as C1R1-33 and seen on 2026-12-06, when TestUser's GET /content-gate/refresh-claims answered 500 for returnUrl=/%5Cevil.com and /a%09b, logging the unhandled `The supplied URL is not local` exception

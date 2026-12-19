@@ -172,4 +172,17 @@ public class SavedTagSelectionValidationsTests
         string result = CopyNickname(longName, []);
         result.Length.Should().Be(SavedTagSelectionValidations.MaxNicknameLength);
     }
+
+    [Fact]
+    public void Disambiguate_LongNameWhoseCutCopyIsTaken_EscalatesWithinMaxLength()
+    {
+        string longName = new('A', SavedTagSelectionValidations.MaxNicknameLength);
+        HashSet<string> existing = new(StringComparer.OrdinalIgnoreCase) { longName };
+        existing.Add(CopyNickname(longName, existing));
+
+        string second = CopyNickname(longName, existing);
+
+        second.Should().EndWith(" (copy 2)").And.HaveLength(SavedTagSelectionValidations.MaxNicknameLength);
+        existing.Should().NotContain(second);
+    }
 }
