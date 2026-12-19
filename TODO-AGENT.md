@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0144
+next id: TA-0147
 
 ## Entries
 
@@ -572,4 +572,22 @@ next id: TA-0144
 - do: on the story page, a draft row in its author's chapter list opens the chapter's editor, never the reading URL, which answers not found for an unpublished chapter; a published row still opens its reading page
 - why: ChapterList links every row to `/story/{id}/{n}`, and the reading queries require IsPublished with no clause for the author, so the Draft rows shown to the author open Not Found; showing authors their drafts on the reading page is an owner-level call per tracker H25; seen by TA-0071's fidelity review and its finisher on 2026-12-19, where AuthorAlpha's /story/2 row for chapter 3 opened /story/2/3, Not Found
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
+- added: 2026-12-19
+
+### TA-0144 · bug · The tree canvas ignores its zoom buttons, the wheel and a pinch, and cuts repeated drags short
+- do: pan and zoom on the tree canvas run on d3-zoom, and the drag of Deep Dive's floating panel on d3-drag, in place of the hand-written handlers, loaded as plain scripts with no build step; in Explore and Deep Dive alike the wheel and a two-finger pinch zoom at the pointer, zoom buttons work by mouse, touch and keyboard, a button fits the whole tree to the view, and every drag follows the pointer to its end without selecting the page's text; a click on a node still does what it does now, and adding a node never resets the view
+- why: the canvas captures the pointer on a zoom button's press, so the click lands on the canvas; a long drag selects the page's text, so the next one starts a native drag-and-drop that cancels it; a second finger only restarts the pan, the wheel has no handler, and Explore shows no zoom buttons; seen in headless Chrome on 2026-12-19 on /discover/user/6, where d3-zoom injected into the same page passed the buttons, wheel, pinch, fit and five long drags, the panel's own drag not tried
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/manual-tree-search.js, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.Server/Components/App.razor
+- added: 2026-12-19
+
+### TA-0145 · bug · A node's caption on the tree canvas runs into the row below
+- do: no caption on the tree canvas overlaps a node or a caption of another row, at the tallest caption the canvas draws: two lines of title and a connector label that wraps
+- why: the rows are 84 px apart, while a 56 px chip with a two-line title and a connector label is about 101 px tall; seen in headless Chrome on 2026-12-19, where 15 captions of a 60-node saved tree covered a node below by up to 17 px
+- code: TheCanalaveLibrary.SharedUI/Discovery/ManualTreeLayout.cs, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor
+- added: 2026-12-19
+
+### TA-0146 · bug · Adding to the tree moves the node the reader is working from
+- do: when nodes join the tree, in Explore or Deep Dive, the node the reader clicked or added to keeps its place on the screen and the rest arranges around it
+- why: each parent is centred over its children while the pan stays where it was, so a subtree that widens pushes its ancestors right; seen in headless Chrome on 2026-12-19 in Explore, where the root moved 48 px on the second add; it moves the view TA-0144 rebuilds, so it comes after it
+- code: TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeLayout.cs, TheCanalaveLibrary.SharedUI/wwwroot/js/manual-tree-search.js
 - added: 2026-12-19
