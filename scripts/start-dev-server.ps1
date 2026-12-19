@@ -44,11 +44,13 @@ $errPath = $LogPath + ".err"
 if (Test-Path $errPath) { Remove-Item $errPath -Force }
 Write-Host "Starting dev server (background) on $urls; log: $LogPath"
 
-$proc = Start-Process -FilePath "dotnet" `
-    -ArgumentList @("run", "--no-launch-profile", "--urls", $urls) `
+# cmd does the redirection, so Start-Process runs without -Redirect* and the server inherits none of the
+# caller's handles: with -Redirect* it held a piped caller's stdout open, and `... | tail` then waited until
+# the caller's own timeout (incident 2026-12-19: 29 of 31 piped starts in the run hung 5 to 10 minutes on a
+# server that was up in 20 seconds).
+$proc = Start-Process -FilePath "cmd.exe" `
+    -ArgumentList "/c dotnet run --no-launch-profile --urls $urls 1>""$LogPath"" 2>""$errPath""" `
     -WorkingDirectory $serverProj `
-    -RedirectStandardOutput $LogPath `
-    -RedirectStandardError  $errPath `
     -PassThru -WindowStyle Hidden
 
 $deadline = (Get-Date).AddSeconds(120)
