@@ -176,7 +176,7 @@ Who reads it:
 
 A built default gets a line if either of these holds, its tag naming the first that does:
 1. `unseen`: it could lose, corrupt or expose Brian's data, or let another program act through the
-   product, without his use showing it, and no ruling of his already covers it.
+   product, without his use showing it, and no ruling or pick of his already covers it.
 2. `convention`: later code elsewhere must follow it and could break it without knowing, since no
    test, generated check, trigger or single shared function holds it. A convention broken twice is
    mechanized (see "Working rules"), and its line goes.
@@ -190,7 +190,7 @@ Spec deviations get a line too (see "Defaults instead of waiting"). Not here:
   rule on;
 - implementation choices (names, structure, internal library use) and styling the conventions
   already govern: the commit's `Defaults:` section only;
-- anything a recorded ruling of Brian's covers: that is his, in `.claude/rules/`, and a line never
+- anything a recorded ruling or pick of Brian's covers: its home is `.claude/rules/`, and a line never
   restates it;
 - work not yet built: Claude's pending cell, until it is built;
 - anything needing Brian or an outside party: `TODO-OWNER.md`.
@@ -368,16 +368,21 @@ What the product does now, from strongest evidence to weakest:
 
 What the product should do:
 
-- **Brian's statements:** words he typed; choices he made or ratified, including records of them
-  that Claude worded (a rule file's ruling, a commit's `Brian:` section, a convention line citing
-  his ruling); and the repo's spec and design docs, which are his earlier intent.
+- **Brian's statements:** words he typed, wherever they are recorded (a rule file's ruling, a
+  commit's `Brian:` section, a convention line citing his ruling); and the repo's spec and design
+  docs, which are his earlier intent.
+- **Defaults of Claude's that he picked:** what a `(chosen)` mark covers, in a line or an entry, and
+  any other record of a pick or an approval. They are followed as written and never cited as his
+  reason; how one changes is in "Brian's words".
 - **Claude's statements:** `DEFAULTS` lines, commit `Defaults:` sections, convention lines that
   cite no ruling of Brian's, and the tests.
 - **When two statements conflict,** look first at whose they are, and only then at their dates:
-  - one Brian's and one Claude's: Brian's wins, even when Claude's is newer;
+  - words he typed win over a default he picked, and that over Claude's other statements, even when
+    the one that loses is newer;
   - both Brian's: the newer wins. A ruling dated 2026-07-13 beats the spec on the same point,
     and what he says in a session today beats both;
-  - both Claude's: the newer wins. A later `DEFAULTS` line on a question replaces the earlier one.
+  - both picked, or both Claude's: the newer wins. A later `DEFAULTS` line on a question replaces the
+    earlier one.
 
   Dates come from the statement itself (a rule line's date, a `taken:` date, the spec's date), or
   else from the commit that wrote it. Two of Brian's statements with the same date that still
@@ -385,16 +390,24 @@ What the product should do:
 - **Silence is not a statement.** A default Brian did not object to is still unratified.
 - **A decision that changes no file binds nothing.** A ruling becomes a `.claude/rules/` line, or
   code and tests, with its reason in the commit; a rejection becomes a rule line.
-- Code that contradicts a ruling of Brian's is a bug, unless he overturns the ruling.
+- Code that contradicts a ruling of Brian's is a bug, unless he overturns the ruling; so is code that
+  contradicts a default he picked, while it stands.
 - When Brian overturns a ruling or a default, record it where agents look, in the same commit:
   edit the rule file's line or remove the `DEFAULTS` line. Otherwise the next run undoes his change.
 
 ## Brian's words
 
 This section governs what may be quoted as his words; "What the product should do" above governs
-what carries his authority. Attribution follows the words; authority follows the selection: a
-ruling is his when he selected it, quotable only when he typed it (typed 2026-10-20: "It is a rule
-line that is still claude's, unless I actually wrote what I like about it and why I want it.").
+what carries his authority. Both follow the words: what he typed is his, and what he picked is still
+Claude's default, his once he types why he wants it (typed 2026-10-20: "It is a rule line that is
+still claude's, unless I actually wrote what I like about it and why I want it.").
+
+**Changing what he picked:** a session first finds why it was chosen (typed 2026-12-20: "Later session
+cannot change chosen right away the way default can be changed right away, it has to find the reason
+it was chosen first"), in the line, its commit or the transcript that holds the reason. A reason found
+in words he typed makes the line his. Otherwise it stays while the reason holds, and where the reason
+no longer does, the session changes it, its commit giving the reason and why it fell; a matter on the
+repo's stop-and-ask list goes to him first, and an unattended build follows a pick as written.
 
 - **His words are only what he typed:** his messages, including ones sent mid-turn, and free text
   he typed into an answer or a rejection (chosen 2026-10-20).
@@ -421,10 +434,10 @@ Every rule line and every unit entry ends in one form, and there are only these:
 | Form | Where | Meaning |
 |---|---|---|
 | `(typed YYYY-MM-DD: "his words")` | a rule line | words he typed on that date, quoted verbatim |
-| `(chosen YYYY-MM-DD)` | a rule line | an option he picked or a wording he approved on that date, recorded in Claude's words |
+| `(chosen YYYY-MM-DD)` | a rule line | a default of Claude's, in Claude's words: an option he picked or a wording he approved on that date |
 | `(incident YYYY-MM-DD: what happened)` | a rule line | a failure the line prevents |
 | `(typed YYYY-MM-DD: "his words")` | a unit entry | words he typed on that date, quoted verbatim, so the commit guard checks the entry itself and nothing of Claude's can be marked as his |
-| `(chosen)` | a unit entry | his pick, in Claude's words |
+| `(chosen)` | a unit entry | a default of Claude's that he picked, in Claude's words |
 | `(default)` | a unit entry | Claude's recommendation, which he let stand |
 
 A rule line is one bullet, however many lines it wraps to, and the form is its last thing. A rule
@@ -553,7 +566,7 @@ the defaults they take (Brian chose this, 2026-10-19, reworded 2026-10-20).
   its judge: it never removes or loosens an assertion (moving or merging tests is fine), never
   deletes a working feature, and writes no `DEFAULTS` lines; one that wants to has changed
   behavior. It may change a convention Claude wrote, updating the convention in the same commit,
-  never one Brian ruled.
+  never one Brian ruled or picked.
 - **Capture, never consolidation of decisions.** A ruling is written as a line when Brian rules,
   in the one file where it belongs. A long deliberation is never consolidated into a specification
   afterwards: that blends his words with Claude's and paraphrases both (incident 2026-10-20: a
