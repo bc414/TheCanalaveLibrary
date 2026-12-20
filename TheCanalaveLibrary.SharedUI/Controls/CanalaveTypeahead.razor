@@ -26,10 +26,9 @@
            class="w-full rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) placeholder:text-(--color-text-muted)"
            placeholder="@Placeholder"
            aria-label="@AriaLabel"
-           value="@_term"
+           @bind="_term" @bind:event="oninput" @bind:after="HandleInputAsync"
            autocomplete="off"
            data-typeahead-input
-           @oninput="HandleInputAsync"
            @onkeydown="HandleKeyDown" />
 
     @if (_open)
@@ -98,10 +97,8 @@
         "block w-full px-3 py-2 text-left text-sm text-(--color-text) transition-colors " +
         (index == _highlight ? "bg-(--color-surface-hover)" : "hover:bg-(--color-surface-hover)");
 
-    private async Task HandleInputAsync(ChangeEventArgs e)
+    private async Task HandleInputAsync()
     {
-        _term = e.Value?.ToString() ?? string.Empty;
-
         _debounce?.Cancel();
         _debounce?.Dispose();
         _debounce = new CancellationTokenSource();

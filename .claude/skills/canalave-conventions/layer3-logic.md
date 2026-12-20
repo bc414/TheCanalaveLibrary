@@ -421,6 +421,14 @@ Why mixing them fails: `.claude/rules/layers/components.md`. The two coherent pa
 
 Why, and what to write instead: `.claude/rules/layers/components.md`. Reference: `PollEditorForm`.
 
+### A field that writes on every input event uses `@bind:event="oninput"`
+
+Never `value="@_field"` with an `@oninput` that writes `_field`, on a text field or a range
+slider: on the circuit each render sends the server's older value back into the field while the
+user is still typing or dragging, and fast input loses characters or steps. `@bind` marks the
+attribute as one the event updates, so the renderer takes the browser's value instead. Side effects
+go in `@bind:after` (`ResultsFilterPanel`, `CanalaveTypeahead`, `TreeSearchControls`).
+
 ### String parameters take attribute text literally
 
 The trap, the rule and the sweep for it: `.claude/rules/layers/components.md`.

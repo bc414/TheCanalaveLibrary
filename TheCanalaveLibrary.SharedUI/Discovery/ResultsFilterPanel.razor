@@ -32,8 +32,7 @@
                    type="search"
                    class="rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
                    placeholder="Search story titles and descriptions…"
-                   value="@_textQuery"
-                   @oninput="OnTextInput" />
+                   @bind="_textQuery" @bind:event="oninput" @bind:after="OnTextInput" />
         </div>
     }
 
@@ -225,11 +224,7 @@
 
     // ── Handlers ──────────────────────────────────────────────────────────────────────────────────
 
-    private void OnTextInput(ChangeEventArgs e)
-    {
-        _userHasInteracted = true;
-        _textQuery = e.Value?.ToString() ?? "";
-    }
+    private void OnTextInput() => _userHasInteracted = true;
 
     private void OnTagFilterChanged(TagFilterSelection selection)
     {

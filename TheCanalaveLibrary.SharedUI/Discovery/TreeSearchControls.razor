@@ -14,8 +14,8 @@
 
     <div class="flex flex-col gap-1">
         <label for="tsc-degrees" class="text-sm font-bold">Degrees of connection: @_maxDegrees</label>
-        <input id="tsc-degrees" type="range" min="1" max="@MaxDegreesCeiling" value="@_maxDegrees"
-               @oninput="OnDegreesInput" class="w-full" />
+        <input id="tsc-degrees" type="range" min="1" max="@MaxDegreesCeiling"
+               @bind="_maxDegrees" @bind:event="oninput" @bind:after="OnDegreesInput" class="w-full" />
     </div>
 
     <div class="flex flex-col gap-2">
@@ -105,11 +105,7 @@
         _sort = InitialSort;
     }
 
-    private void OnDegreesInput(ChangeEventArgs e)
-    {
-        _userHasInteracted = true;
-        if (int.TryParse(e.Value?.ToString(), out int v)) _maxDegrees = v;
-    }
+    private void OnDegreesInput() => _userHasInteracted = true;
 
     private void ToggleEdge(TreeSearchEdgeType edge, bool isChecked)
     {

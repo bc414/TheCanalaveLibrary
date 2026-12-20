@@ -340,12 +340,6 @@ next id: TA-0149
 - code: TheCanalaveLibrary.Core/Notifications/INotificationReadService.cs
 - added: 2026-12-09
 
-### TA-0111 · bug · Fast typing on the circuit drops characters from text fields that echo their value back through @oninput
-- do: every text field that sets `value` from a field and writes that field back in `@oninput` keeps every keystroke on the circuit, as the `@bind` fields with `@bind:event="oninput"` already do
-- why: on the circuit each render sends the server's older value back into a field the user is still typing in; fast typing into /discover's search box kept `C typing test` of `Circuit mystery typing test`, and the Save dialog's Nickname saved `Cery` of `Circuit mystery`, while the compose Subject field (`@bind:event="oninput"`) kept every character; found by C1R2-42's correctness reviewer and confirmed by its finisher on 2026-12-09
-- code: TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
-- added: 2026-12-09
-
 ### TA-0112 · bug · A signed-in member without the role who moves in-app to a role-gated page gets the page instead of its not-authorized view
 - do: a client-side move to a page whose `[Authorize(Roles = ...)]` the viewer's roles do not meet renders the router's not-authorized view, as a full load does, and the page's own reads never run for that viewer
 - why: as AuthorAlpha on WASM, an in-app move to /news/4/edit ran SiteAnnouncementEditorPage despite its moderator-only attribute and the Client router's AuthorizeRouteView, and its read's 403 reached the error boundary; seen by C1R2-34's finisher on 2026-12-09, not queued by it (was C1R2-34)
