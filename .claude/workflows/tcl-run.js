@@ -241,7 +241,9 @@ async function workItem(item, mode) {
   if (next.pending[id]) return settle()
 
   phase('Build')
-  // Medium (owner ruling, 2026-12-19): a one-launch trial against the xhigh launches before it.
+  // Medium (owner's pick, 2026-12-20): its one-launch trial found no more problems per item than the xhigh launches
+  // before it, at well under half the builder's tokens; back to xhigh or high once must-fix findings or failed second
+  // looks rise above those launches.
   const b = await call(`build:${id}`, buildPrompt(item, mode, attempt), { phase: 'Build', schema: BUILD, effort: 'medium' })
   steps.push(`build ${id}#${attempt}: ${b ? b.outcome : 'no result'}`)
   if (!b) return died('the builder', [])
