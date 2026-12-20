@@ -340,12 +340,6 @@ next id: TA-0149
 - code: TheCanalaveLibrary.Core/Notifications/INotificationReadService.cs
 - added: 2026-12-09
 
-### TA-0112 · bug · A signed-in member without the role who moves in-app to a role-gated page gets the page instead of its not-authorized view
-- do: a client-side move to a page whose `[Authorize(Roles = ...)]` the viewer's roles do not meet renders the router's not-authorized view, as a full load does, and the page's own reads never run for that viewer
-- why: as AuthorAlpha on WASM, an in-app move to /news/4/edit ran SiteAnnouncementEditorPage despite its moderator-only attribute and the Client router's AuthorizeRouteView, and its read's 403 reached the error boundary; seen by C1R2-34's finisher on 2026-12-09, not queued by it (was C1R2-34)
-- code: TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor
-- added: 2026-12-09
-
 ### TA-0117 · bug · Every badge icon the catalogue names is a file the app does not serve
 - do: the app serves an icon at every badge's catalogue icon URL, so the profile header, every user card and the badge settings form show each displayed badge's icon
 - why: the catalogue names icons/badges/beta.png, patron.png, recommender.png, architect.png and artist.png, the repo holds none of them, and every one answers 404; data-hide-on-error then hides the image, so the profile header shows no badges at all and a card shows only a bare count; seen on 2026-12-16 by C1R2-63's correctness reviewer and its finisher on /user/4, /story/5 and /discover/story/1

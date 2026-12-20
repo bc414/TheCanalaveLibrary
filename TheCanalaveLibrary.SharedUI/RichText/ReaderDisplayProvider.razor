@@ -32,7 +32,7 @@
 
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
 
-    // Cascaded by CascadingAuthenticationState in Routes.razor — the SharedUI convention
+    // Cascaded by AddCascadingAuthenticationState on both sides — the SharedUI convention
     // (never IActiveUserContext here; see UserMenu).
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
 

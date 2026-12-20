@@ -1,4 +1,5 @@
 @namespace TheCanalaveLibrary.SharedUI
+@implements IDisposable
 @inject NavigationManager Nav
 
 @* Cross-cutting layout element — replaces the plain LoginDisplay on desktop with a profile
@@ -137,14 +138,18 @@
     private bool _open;
     private string _profileHref = "user";
 
-    // Computed at render time, not cached in OnInitializedAsync: this is persistent
+    // Computed at render time + LocationChanged re-render, as LoginDisplay: this is persistent
     // layout chrome that initializes once per circuit, so a cached URL would be whatever page the
-    // circuit started on. The logout form only renders after the open-toggle click, which forces a
-    // fresh render — so render-time evaluation always reflects the page being logged out from.
+    // circuit started on, and the signed-out Log in link, always rendered, would keep it too.
     private string CurrentUrl => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 
     protected override async Task OnInitializedAsync()
     {
+        Nav.LocationChanged += OnLocationChanged;
         if (AuthState is not null)
         {
             AuthenticationState state = await AuthState;

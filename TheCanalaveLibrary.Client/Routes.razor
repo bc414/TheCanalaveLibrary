@@ -16,7 +16,12 @@
         AdditionalAssemblies="new[] { typeof(WasmClientAssemblyIdentifier).Assembly }"
         NotFoundPage="typeof(NotFound)">
     <Found Context="routeData">
-        <CascadingAuthenticationState>
+        @* No markup <CascadingAuthenticationState> here: the auth cascade is the DI one
+           (AddCascadingAuthenticationState). A markup one re-notified AuthorizeRouteView's core on every
+           navigation, so it rendered its last route's verdict with the new route's page, and a viewer
+           without the role ran a role-gated page's reads on WASM before the denial replaced it. It also
+           re-rendered every AuthorizeView on every move, so a component that reads the URL as it renders
+           follows a move itself, as LoginDisplay does. *@
             <ThemeContextProvider>
                 <ReaderDisplayProvider>
                     <UserActivityTracker />
@@ -31,7 +36,6 @@
                     </AuthorizeRouteView>
                 </ReaderDisplayProvider>
             </ThemeContextProvider>
-        </CascadingAuthenticationState>
         <FocusOnNavigate RouteData="routeData" Selector="h1"/>
     </Found>
 </Router>

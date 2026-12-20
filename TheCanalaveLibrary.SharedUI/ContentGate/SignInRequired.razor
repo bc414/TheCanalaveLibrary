@@ -1,4 +1,5 @@
 @namespace TheCanalaveLibrary.SharedUI
+@implements IDisposable
 @inject NavigationManager Nav
 
 @* The sign-in-required / not-authorized experience (WU-AccessGate Phase 1). Rendered from two
@@ -69,4 +70,12 @@
     private string EffectivePath => OriginalPath ?? "/" + Nav.ToBaseRelativePath(Nav.Uri);
 
     private SignInRequiredCopy.Entry Copy => SignInRequiredCopy.For(EffectivePath);
+
+    // The router keeps this instance across an in-app move between two denied pages, so the copy and
+    // the ReturnUrl follow the move only by this re-render.
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 }

@@ -6,12 +6,15 @@ namespace TheCanalaveLibrary.Tests.Smoke;
 /// <summary>The render mode, spelled as Blazor's <c>RendererInfo.Name</c> that <c>MainLayout</c> writes on <c>main</c>.</summary>
 public enum Mode { Server, WebAssembly, Static }
 
-/// <summary>One full load of one page, checked for errors only, never for what the page shows.</summary>
+/// <summary>
+/// One full load of one page, and with <c>moveTo</c> an in-app move from it to another, checked for errors
+/// only, never for what the page shows.
+/// </summary>
 public static class PageLoad
 {
     private const string Interactive = "main[data-renderer]:not([data-renderer='Static'])";
 
-    public static async Task AssertLoadsAsync(IBrowserContext context, string url, Mode mode, int expectedStatus)
+    public static async Task AssertLoadsAsync(IBrowserContext context, string url, Mode mode, int expectedStatus, string? moveTo = null)
     {
         IPage page = await context.NewPageAsync();
         try
@@ -38,6 +41,11 @@ public static class PageLoad
             }
 
             await watch.SettleAsync();
+            if (moveTo is not null)
+            {
+                await page.EvaluateAsync("url => Blazor.navigateTo(url)", moveTo);
+                await watch.SettleAsync();
+            }
             // A redirect may land on an interactive page; the page asked for must not be one.
             if (mode == Mode.Static && new Uri(page.Url).AbsolutePath == new Uri(url).AbsolutePath
                                     && await page.Locator(Interactive).CountAsync() > 0)
@@ -45,7 +53,7 @@ public static class PageLoad
             if (await page.Locator("[data-error-boundary]").CountAsync() > 0) watch.Add("an error boundary is showing its fallback");
             if (await page.Locator("#blazor-error-ui").IsVisibleAsync()) watch.Add("the #blazor-error-ui bar is showing");
 
-            Assert.True(watch.Errors.IsEmpty, $"{url} ({mode}):\n{string.Join("\n", watch.Errors)}");
+            Assert.True(watch.Errors.IsEmpty, $"{url}{(moveTo is null ? "" : $" then {moveTo}")} ({mode}):\n{string.Join("\n", watch.Errors)}");
         }
         finally
         {
