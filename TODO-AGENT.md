@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0148
+next id: TA-0149
 
 ## Entries
 
@@ -531,3 +531,9 @@ next id: TA-0148
 - why: the endpoint passes its form's returnUrl to LocalRedirect as `~/{returnUrl}` unchecked, and LocalRedirect throws on an address its local-URL check refuses while Kestrel throws on a non-ASCII Location value; found by reading in TA-0086's fidelity review on 2026-12-19, not observed; ContentGateEndpoints.Sanitize answers the same question for the consent routes
 - code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
 - added: 2026-12-19
+
+### TA-0148 · polish · The account-tier verification request's doc comment names the wrong exception
+- do: IExternalVerificationWriteService's doc for SubmitAccountForVerificationAsync names ExternalVerificationValidationException for a bad URL, a missing handle and a platform that does not exist or does not support verification, as the server throws
+- why: it says the method throws InvalidOperationException, which answers 401, while the server throws ExternalVerificationValidationException (400); seen by TA-0110's finisher on 2026-12-20 beside the request doc that item corrected
+- code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
+- added: 2026-12-20
