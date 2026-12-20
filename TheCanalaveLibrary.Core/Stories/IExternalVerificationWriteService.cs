@@ -17,10 +17,11 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
 
     /// <summary>
     /// Author-only: requests per-link review for one of the caller's own
-    /// <see cref="StoryExternalLink"/> rows. Requires the caller already hold a <c>Verified</c>
-    /// account-tier identity for that link's platform — throws
-    /// <see cref="InvalidOperationException"/> ("Verify your &lt;platform&gt; account first.")
-    /// otherwise.
+    /// <see cref="StoryExternalLink"/> rows, resetting it to <c>Unverified</c> and clearing any prior
+    /// <c>RejectionReason</c> so it rejoins the moderator queue; a link already <c>Verified</c> is left
+    /// as it is. Requires the caller already hold a <c>Verified</c> account-tier identity for that
+    /// link's platform — throws <see cref="ExternalVerificationValidationException"/> ("Verify your
+    /// &lt;platform&gt; account first.") otherwise.
     /// </summary>
     Task RequestLinkVerificationAsync(int storyExternalLinkId);
 

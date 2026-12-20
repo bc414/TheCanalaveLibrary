@@ -340,12 +340,6 @@ next id: TA-0148
 - code: TheCanalaveLibrary.Core/Notifications/INotificationReadService.cs
 - added: 2026-12-09
 
-### TA-0110 · bug · Re-requesting a rejected link's verification puts it back in the moderator queue
-- do: an author's verification request on a story link resets it to Unverified, clearing its earlier review, as the account tier's re-submit does, so the link appears in the moderator's pending link queue again
-- why: RequestLinkVerificationAsync sets only the request date and clears the rejection reason, so a Rejected link stays Rejected, never reaches the queue (which lists only Unverified links) and loses the moderator's reason; found by C1R2-41's correctness reviewer on the running app and confirmed in the code by its finisher on 2026-12-09, outside that item's file
-- code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs
-- added: 2026-12-09
-
 ### TA-0111 · bug · Fast typing on the circuit drops characters from text fields that echo their value back through @oninput
 - do: every text field that sets `value` from a field and writes that field back in `@oninput` keeps every keystroke on the circuit, as the `@bind` fields with `@bind:event="oninput"` already do
 - why: on the circuit each render sends the server's older value back into a field the user is still typing in; fast typing into /discover's search box kept `C typing test` of `Circuit mystery typing test`, and the Save dialog's Nickname saved `Cery` of `Circuit mystery`, while the compose Subject field (`@bind:event="oninput"`) kept every character; found by C1R2-42's correctness reviewer and confirmed by its finisher on 2026-12-09

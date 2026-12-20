@@ -331,6 +331,62 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
+    public async Task RequestLinkVerificationAsync_AfterRejection_ResetsToUnverified_AndReturnsToTheQueue()
+    {
+        int storyId = await SeedStoryAsync(_authorId);
+        int linkId = await SeedExternalLinkAsync(storyId, requestedAt: DateTime.UtcNow);
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await using (AsyncServiceScope modScope = Factory.Services.CreateAsyncScope())
+            await modScope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
+                .RejectLinkVerificationAsync(linkId, "Listed author doesn't match.");
+
+        SetActiveUser(_authorId);
+        await using (AsyncServiceScope authorScope = Factory.Services.CreateAsyncScope())
+            await authorScope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
+                .RequestLinkVerificationAsync(linkId);
+
+        using (IServiceScope verifyScope = Factory.Services.CreateScope())
+        {
+            StoryExternalLink link = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .StoryExternalLinks.Single(l => l.StoryExternalLinkId == linkId);
+            link.VerificationStatus.Should().Be(VerificationStatusEnum.Unverified);
+            link.RejectionReason.Should().BeNull();
+        }
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await using AsyncServiceScope queueScope = Factory.Services.CreateAsyncScope();
+        IReadOnlyList<PendingLinkVerificationDto> queue = await queueScope.ServiceProvider
+            .GetRequiredService<IExternalVerificationReadService>().GetPendingLinkVerificationsAsync();
+        queue.Should().ContainSingle(p => p.StoryExternalLinkId == linkId, "a re-request puts the rejected link back in the queue");
+    }
+
+    [Fact]
+    public async Task RequestLinkVerificationAsync_OnAVerifiedLink_LeavesItVerified()
+    {
+        // An editor left open while a moderator approved the link still offers Request verification.
+        int storyId = await SeedStoryAsync(_authorId);
+        int linkId = await SeedExternalLinkAsync(storyId, requestedAt: DateTime.UtcNow);
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await using (AsyncServiceScope modScope = Factory.Services.CreateAsyncScope())
+            await modScope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
+                .ApproveLinkVerificationAsync(linkId);
+
+        SetActiveUser(_authorId);
+        await using (AsyncServiceScope authorScope = Factory.Services.CreateAsyncScope())
+            await authorScope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
+                .RequestLinkVerificationAsync(linkId);
+
+        using IServiceScope verifyScope = Factory.Services.CreateScope();
+        verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .StoryExternalLinks.Single(l => l.StoryExternalLinkId == linkId)
+            .VerificationStatus.Should().Be(VerificationStatusEnum.Verified, "a stale click must not undo a moderator's approval");
+    }
+
+    [Fact]
     public async Task AModeratorReviewingTheirOwnAccountAndLink_GetsNoOutcomeNotification()
     {
         // The guardrail's general rule (owner ruling, layer2-services.md §"Notification Generation"): 76–79 are

@@ -119,6 +119,11 @@ public class ServerExternalVerificationWriteService(
         if (link.Story.AuthorId != userId)
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
+        // A verified link has nothing to request: an editor left open while a moderator approved it
+        // still offers the button, and the reset below would undo the approval.
+        if (link.VerificationStatus == VerificationStatusEnum.Verified)
+            return;
+
         bool accountVerified = await writeDb.UserExternalIdentities.AnyAsync(i =>
             i.UserId == userId && i.ExternalPlatformId == link.ExternalPlatformId &&
             i.VerificationStatus == VerificationStatusEnum.Verified);
@@ -134,6 +139,9 @@ public class ServerExternalVerificationWriteService(
 
         rateLimit.EnsureAllowed(WriteActionKind.VerificationRequest, userId);
 
+        // Back to pending, clearing the prior review, as the account tier's re-submit does: the link
+        // queue lists only Unverified links, so a Rejected link left Rejected would never reach it.
+        link.VerificationStatus = VerificationStatusEnum.Unverified;
         link.DateVerificationRequested = DateTime.UtcNow;
         link.RejectionReason = null;
         await writeDb.SaveChangesAsync();
