@@ -356,6 +356,7 @@ next id: TA-0153
 - do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test
 - why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher
 - code: TheCanalaveLibrary.Tests.Smoke/PageLoad.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
+- blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
 ### TA-0133 · bug · Discover, the group blog-post editor and a fanon axis page show the new route after an in-place move
