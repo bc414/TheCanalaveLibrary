@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0154
+next id: TA-0155
 
 ## Entries
 
@@ -453,4 +453,10 @@ next id: TA-0154
 - do: a story approval, a spotlight slot redemption and a group-folder delete whose commit landed but whose acknowledgement was lost answer success and run their post-commit work (the approval's StoryApproved notification), as the resolve paths and the story, chapter, blog-post and account deletes do
 - why: each runs a bare transaction under the strategy's ExecuteAsync, so a retry replays it into its own guard: ApproveStoryAsync throws `This submission was already handled.` and skips the notification, RedeemSlotAsync answers `That spotlight slot has already been used or revoked.`, the folder delete answers not found; found by TA-0136's reviewers and confirmed by its finisher's reading on 2026-12-21, not observed
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
+- added: 2026-12-21
+
+### TA-0154 · bug · A chapter move refused because another tab already renumbered the chapters leaves the stale rows listed
+- do: when a chapter move is refused because the chapter list changed under the manager (the dragged number no longer exists, or the drop target is past the new count), the chapter manager keeps the refusal's message, reloads its list and tells the page, so the other panels reload too, as a refused delete of a chapter already gone does
+- why: DropOnAsync's catch shows the message but never reloads, against error-handling.md's reload-after-refusal rule; MoveChapterAsync answers KeyNotFoundException for a gone number and ChapterValidationException for a target past the count; found by TA-0137's reviewers and confirmed by its finisher's reading on 2026-12-21, not observed
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs
 - added: 2026-12-21
