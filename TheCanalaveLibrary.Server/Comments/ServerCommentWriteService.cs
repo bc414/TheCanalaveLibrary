@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -147,6 +148,28 @@ public class ServerCommentWriteService(
             .FirstOrDefaultAsync();
     }
 
+    private const string ParentCommentForeignKey = "fk_base_comments_base_comments_parent_comment_id";
+
+    /// <summary>
+    /// Saves a new comment. A context or parent comment deleted after the post's checks fails the insert's
+    /// FK (23503), answered as the not-found those checks give after the delete.
+    /// </summary>
+    private async Task SaveNewCommentAsync(string contextForeignKey, string contextNotFound, string parentNotFound)
+    {
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, contextForeignKey))
+        {
+            throw new KeyNotFoundException(contextNotFound);
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, ParentCommentForeignKey))
+        {
+            throw new KeyNotFoundException(parentNotFound);
+        }
+    }
+
     public async Task<long> PostChapterCommentAsync(PostChapterCommentDto dto)
     {
         if (ActiveUser.UserId is not int userId)
@@ -193,7 +216,8 @@ public class ServerCommentWriteService(
         };
 
         writeDb.ChapterComments.Add(comment);
-        await writeDb.SaveChangesAsync();
+        await SaveNewCommentAsync("fk_chapter_comments_chapters_chapter_id", $"Chapter {dto.ChapterId} not found.",
+            $"Parent comment {dto.ParentCommentId} not found on chapter {dto.ChapterId}.");
 
         // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == userId)
@@ -275,7 +299,8 @@ public class ServerCommentWriteService(
         };
 
         writeDb.BlogPostComments.Add(comment);
-        await writeDb.SaveChangesAsync();
+        await SaveNewCommentAsync("fk_blog_post_comments_blog_posts_blog_post_id", $"Blog post {dto.BlogPostId} not found.",
+            $"Parent comment {dto.ParentCommentId} not found on blog post {dto.BlogPostId}.");
 
         // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == userId)
@@ -356,7 +381,8 @@ public class ServerCommentWriteService(
         };
 
         writeDb.GroupComments.Add(comment);
-        await writeDb.SaveChangesAsync();
+        await SaveNewCommentAsync("fk_group_comments_groups_group_id", $"Group {dto.GroupId} not found.",
+            $"Parent comment {dto.ParentCommentId} not found on group {dto.GroupId}.");
 
         // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == userId)
@@ -434,7 +460,8 @@ public class ServerCommentWriteService(
         };
 
         writeDb.UserProfileComments.Add(comment);
-        await writeDb.SaveChangesAsync();
+        await SaveNewCommentAsync("fk_user_profile_comments_users_profile_user_id", $"Profile user {dto.ProfileUserId} not found.",
+            $"Parent comment {dto.ParentCommentId} not found on profile {dto.ProfileUserId}.");
 
         // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == userId)

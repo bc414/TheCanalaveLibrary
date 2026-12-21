@@ -59,6 +59,8 @@ public class ServerPollWriteService(
 
     private const string OptionForeignKey = "fk_poll_votes_poll_options_poll_id_poll_option_id";
 
+    private const string BlogPostForeignKey = "fk_blog_post_polls_base_blog_posts_blog_post_id";
+
     public async Task<int> CreateSitePollAsync(PollEditDto dto)
     {
         int userId = ActiveUser.RequireModerator();
@@ -101,7 +103,15 @@ public class ServerPollWriteService(
         ApplyCreate(poll, dto, userId, now);
 
         writeDb.Polls.Add(poll);
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, BlogPostForeignKey))
+        {
+            // The post was deleted after the check: the same answer as a missing post.
+            throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
+        }
         return poll.PollId;
     }
 

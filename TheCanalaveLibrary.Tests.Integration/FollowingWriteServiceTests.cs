@@ -72,6 +72,14 @@ public class FollowingWriteServiceTests(PostgresFixture postgres) : IntegrationT
         await act.Should().ThrowAsync<FollowingValidationException>("self-follow must be rejected");
     }
 
+    [Fact]
+    public async Task FollowAndVouch_OnAUserThatNeverExisted_ThrowKeyNotFound()
+    {
+        // The visibility check passes a missing user; the insert's FK is what refuses it.
+        await FluentActions.Awaiting(() => CallFollowAsync(int.MaxValue)).Should().ThrowAsync<KeyNotFoundException>();
+        await FluentActions.Awaiting(() => CallVouchAsync(int.MaxValue, null)).Should().ThrowAsync<KeyNotFoundException>();
+    }
+
     // ── UnfollowAsync ────────────────────────────────────────────────────────────
 
     [Fact]

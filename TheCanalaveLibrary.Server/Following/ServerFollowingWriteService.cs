@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -58,11 +59,21 @@ public class ServerFollowingWriteService(
         // lands 0 rows here instead of a 500 on pk_followed_users. Values from a C#-built entity, so its
         // initializers stay the single source of defaults.
         FollowedUser follow = new() { UserId = actorId, FollowedUserId = targetUserId, DateFollowed = DateTime.UtcNow };
-        int inserted = await writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO followed_users (user_id, followed_user_id, receive_alerts, date_followed)
-            VALUES ({follow.UserId}, {follow.FollowedUserId}, {follow.ReceiveAlerts}, {follow.DateFollowed})
-            ON CONFLICT (user_id, followed_user_id) DO NOTHING
-            """);
+        int inserted;
+        try
+        {
+            inserted = await writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO followed_users (user_id, followed_user_id, receive_alerts, date_followed)
+                VALUES ({follow.UserId}, {follow.FollowedUserId}, {follow.ReceiveAlerts}, {follow.DateFollowed})
+                ON CONFLICT (user_id, followed_user_id) DO NOTHING
+                """);
+        }
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_followed_users_asp_net_users_followed_user_id"))
+        {
+            // A missing target passes the visibility check, so this FK is what refuses it, deleted mid-write
+            // or never there: the not-found a hidden profile gets.
+            throw new KeyNotFoundException($"User {targetUserId} not found.");
+        }
         if (inserted == 0) return; // already following: no counter, no second notification
 
         // Increment UserStats counters for both sides (layer2-services.md §"UserStats Updates").
@@ -156,11 +167,20 @@ public class ServerFollowingWriteService(
             VouchText = sanitizedText,
             DateVouched = DateTime.UtcNow
         };
-        int inserted = await writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO vouches (vouching_user_id, vouched_user_id, vouch_text, date_vouched)
-            VALUES ({vouch.VouchingUserId}, {vouch.VouchedUserId}, {vouch.VouchText}, {vouch.DateVouched})
-            ON CONFLICT (vouching_user_id, vouched_user_id) DO NOTHING
-            """);
+        int inserted;
+        try
+        {
+            inserted = await writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO vouches (vouching_user_id, vouched_user_id, vouch_text, date_vouched)
+                VALUES ({vouch.VouchingUserId}, {vouch.VouchedUserId}, {vouch.VouchText}, {vouch.DateVouched})
+                ON CONFLICT (vouching_user_id, vouched_user_id) DO NOTHING
+                """);
+        }
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_vouches_asp_net_users_vouched_user_id"))
+        {
+            // As in FollowAsync: a missing target passes the visibility check and is refused here.
+            throw new KeyNotFoundException($"User {targetUserId} not found.");
+        }
 
         // Only the vouch that landed notifies — the target gets one NewVouchOnYou, not two.
         if (inserted == 0) return;
