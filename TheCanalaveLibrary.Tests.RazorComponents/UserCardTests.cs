@@ -60,6 +60,16 @@ public class UserCardTests : BunitContext
     }
 
     [Fact]
+    public void UserCard_UploadedAvatar_FallsBackToDefaultAvatar_WhenItsFileIsMissing()
+    {
+        IRenderedComponent<UserCard> cut = Render<UserCard>(p =>
+            p.Add(c => c.User, MakeUser(username: "Trainer", avatarUrl: "/uploads/avatars/gone.webp")));
+
+        cut.Find("img").GetAttribute("data-fallback-src").Should().Be(ImageDefaults.AvatarUrl,
+            "img-fallback.js swaps a failed avatar to the default one only through this marker");
+    }
+
+    [Fact]
     public void UserCard_WhenAvatarUrlIsNull_FallsBackToDefaultAvatar()
     {
         IRenderedComponent<UserCard> cut = Render<UserCard>(p =>

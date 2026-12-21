@@ -36,7 +36,8 @@
                 {
                     <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
                         <img src="@(_pickedRecipient.AvatarUrl ?? ImageDefaults.AvatarUrl)"
-                             alt="" class="h-6 w-6 rounded-full object-cover" />
+                             alt="" class="h-6 w-6 rounded-full object-cover"
+                             data-fallback-src="@ImageDefaults.AvatarUrl" />
                         <span class="flex-1 text-sm font-medium text-(--color-text)">@_pickedRecipient.Username</span>
                         <button type="button" @onclick="() => _pickedRecipient = null" disabled="@Busy"
                                 class="text-xs text-(--color-action-ink) hover:underline">

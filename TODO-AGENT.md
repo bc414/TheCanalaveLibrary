@@ -346,12 +346,6 @@ next id: TA-0149
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-16
 
-### TA-0119 · bug · Five avatar images show a broken-image glyph when their file is missing
-- do: the avatar images in UserCard, UserPicker's results, ModUsersPage's user header, ComposeConversationModal's picked recipient and ModSpotlightPage's grant recipient each fall back to the default avatar when their URL fails to load, as the other avatar images do through data-fallback-src
-- why: the style ruling on out-of-band asset images has every avatar image handle a miss in markup, and these five carry src, alt and class only, so an uploaded avatar whose file is gone renders the browser's broken-image glyph; seen on 2026-12-16 by C1R2-68's fidelity reviewer in the diff and by its finisher on the running app, where each rendered with no data-fallback-src
-- code: TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Users/UserPicker.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor
-- added: 2026-12-16
-
 ### TA-0121 · bug · A refused stale recommendation submit or unblock leaves the section showing the state it refused
 - do: when a recommendation submit or unblock is refused because another tab or session already acted, the story page's recommendation section reloads its list and keeps the refusal's message, so it shows the recommendation that now exists or the card's current state and stops offering the refused action, on the circuit and on WASM, as `ReloadAfterRefusalAsync` does on the list pages
 - why: HandleSubmitAsync and HandleUnblockAsync set the message and do not reload on a refusal, against error-handling.md's list-page clause; seen on 2026-12-17 by TA-0090's correctness reviewer and its finisher, when a stale tab's Unblock on /story/1 showed `Only a removed recommendation can be unblocked.` beside a card still reading `Removed by the story author` with its Unblock button, and a stale tab's submit on /story/7 kept its composer open beside `You have already submitted a recommendation for this story.`

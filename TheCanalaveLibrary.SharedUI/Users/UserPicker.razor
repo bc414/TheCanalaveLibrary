@@ -19,7 +19,8 @@
                    NotFoundText="No users found">
     <ResultTemplate Context="user">
         <span class="flex items-center gap-2">
-            <img src="@(user.AvatarUrl ?? ImageDefaults.AvatarUrl)" alt="" class="size-6 rounded-full shrink-0" loading="lazy" />
+            <img src="@(user.AvatarUrl ?? ImageDefaults.AvatarUrl)" alt="" class="size-6 rounded-full shrink-0" loading="lazy"
+                 data-fallback-src="@ImageDefaults.AvatarUrl" />
             <span>@user.Username</span>
         </span>
     </ResultTemplate>

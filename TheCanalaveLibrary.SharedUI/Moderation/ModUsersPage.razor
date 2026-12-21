@@ -109,7 +109,8 @@
 
         <div class="flex flex-wrap items-center gap-3 rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
             <img src="@(_history.AvatarUrl ?? ImageDefaults.AvatarUrl)" alt=""
-                 class="size-12 shrink-0 rounded-full" loading="lazy" />
+                 class="size-12 shrink-0 rounded-full" loading="lazy"
+                 data-fallback-src="@ImageDefaults.AvatarUrl" />
             <div class="flex flex-col gap-1">
                 <h1 class="font-display text-xl font-semibold text-(--color-text)">@_history.Username</h1>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
