@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0150
+next id: TA-0151
 
 ## Entries
 
@@ -506,4 +506,10 @@ next id: TA-0150
 - do: the current-cover image in the story editor's cover control handles a miss the way StoryCard's and StoryPage's covers do, so a cover whose file is gone never renders the browser's broken-image glyph, on the circuit and on WASM
 - why: the style ruling on out-of-band asset images has every cover-art image handle a miss in markup, and StoryPropertiesForm's `Current cover` img carries src, alt and class only; seen by TA-0119's finisher on 2026-12-20 reading the markup, not observed on the running app
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
+- added: 2026-12-20
+
+### TA-0150 · bug · A WASM read that hits a server fault is logged again in the browser and shown with a client-made id
+- do: a client read that gets ApiExceptionHandler's 5xx envelope throws ServerFaultException with the envelope's traceId, as the writes and the translated reads do, so an error boundary or catch site it reaches logs nothing and shows the server's id
+- why: GetFromJsonAsync, GetPagedFromJsonAsync and GetNullableFromJsonAsync fail through EnsureSuccessStatusCode, so the fault arrives as an HttpRequestException that CanalaveErrorBoundary logs at Error with a Guid; seen by TA-0122's correctness reviewer on 2026-12-20, when a signed-out WASM move to Groups with the groups table renamed showed `Error ID: d9ab88b3792a4e1c` and a browser `fail:` from GroupsPage.LoadAsync while the server logged `Unhandled exception on /api/groups`
+- code: TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs
 - added: 2026-12-20
