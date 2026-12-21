@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Reflection;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -42,13 +44,38 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 // A polymorphic interface sent with no type discriminator (a story tag without its "$type") is a body
 // the binder cannot read, but System.Text.Json refuses it with a NotSupportedException the binder lets
 // through as a 500; a JsonException it answers 400 like any other unreadable body.
-builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolver =
-    options.SerializerOptions.TypeInfoResolver!.WithAddedModifier(typeInfo =>
-    {
-        if (typeInfo.PolymorphismOptions is not null && typeInfo.Type.IsAbstract)
-            typeInfo.CreateObject = () => throw new System.Text.Json.JsonException(
-                $"A {typeInfo.Type.Name} needs its type discriminator.");
-    }));
+// A body's null where its DTO declares non-nullable, for a member (a story save's "externalLinks": null)
+// or an element of a list a DTO holds ("externalLinks": [null]), is refused the same way, rather than
+// reaching a service that dereferences it; responses stay unchecked.
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.RespectNullableAnnotations = true;
+    options.SerializerOptions.TypeInfoResolver =
+        options.SerializerOptions.TypeInfoResolver!.WithAddedModifier(typeInfo =>
+        {
+            if (typeInfo.PolymorphismOptions is not null && typeInfo.Type.IsAbstract)
+                typeInfo.CreateObject = () => throw new System.Text.Json.JsonException(
+                    $"A {typeInfo.Type.Name} needs its type discriminator.");
+            foreach (JsonPropertyInfo property in typeInfo.Properties)
+                if (!property.PropertyType.IsValueType)
+                    property.IsGetNullable = true;
+            // RespectNullableAnnotations checks members only, never a list's elements.
+            NullabilityInfoContext nullability = new();
+            JsonPropertyInfo[] lists = typeInfo.Properties.Where(property =>
+                property.AttributeProvider is PropertyInfo member && member.PropertyType != typeof(string)
+                && typeof(IEnumerable).IsAssignableFrom(member.PropertyType)
+                && nullability.Create(member) is { } list
+                && (list.ElementType ?? (list.GenericTypeArguments is [var element] ? element : null))
+                    is { ReadState: NullabilityState.NotNull, Type.IsValueType: false }).ToArray();
+            if (lists.Length > 0)
+                typeInfo.OnDeserialized = value =>
+                {
+                    foreach (JsonPropertyInfo list in lists)
+                        if (list.Get!(value) is IEnumerable items && items.Cast<object?>().Contains(null))
+                            throw new System.Text.Json.JsonException($"{list.Name} holds a null.");
+                };
+        });
+});
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<IdentityRedirectManager>();

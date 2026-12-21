@@ -233,6 +233,24 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    // System.Text.Json let the null through to the service, which dereferenced it: a 500.
+    [Theory]
+    [InlineData("""null""")]
+    [InlineData("""[{"externalPlatformId":1,"url":null}]""")]
+    [InlineData("""[null]""")]
+    public async Task AStoryWrite_HoldingANullItsDtoDeclaresNonNullable_Returns400(string externalLinks)
+    {
+        SetActiveUser(await SeedUserAsync("NullMember"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsync("/api/stories",
+            new StringContent($$"""{"title":"T","externalLinks":{{externalLinks}}}""", System.Text.Encoding.UTF8, "application/json"));
+
+        // The binder's refusal, which is detail-only, not the service's validation errors list.
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        body.RootElement.TryGetProperty("errors", out _).Should().BeFalse("the binder refuses the body before any service runs");
+    }
+
     [Fact]
     public async Task AReport_WithAnUnknownReasonId_Returns400NamingTheReason()
     {

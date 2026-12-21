@@ -359,12 +359,6 @@ next id: TA-0156
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0139 · bug · A request body holding JSON null where its DTO declares a list or a string answers 500
-- do: a write whose body the binder reads but which holds null for a member its DTO declares non-nullable, such as a story save's `externalLinks: null` or a link's `url: null`, answers 400, never a 500 with an Error line
-- why: System.Text.Json does not enforce nullable annotations by default, so the null reaches the service and ServerStoryWriteService.ValidateExternalLinksAsync throws a NullReferenceException on it; seen by TA-0050's correctness review and again by its finisher on 2026-12-19 on PUT /api/stories/8
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Program.cs
-- added: 2026-12-19
-
 ### TA-0140 · bug · Outside Development the binder's refusal of an API request carries no ProblemDetails body
 - do: outside Development, an /api request the binder refuses, a missing or unbindable query parameter or an unreadable body, answers its status with a bodied ProblemDetails as it does in Development, and a GET is never re-executed into the HTML status-code page
 - why: the binder throws only where RouteHandlerOptions.ThrowOnBadRequest is on, the Development default, so elsewhere it answers a body-less 400 that UseStatusCodePagesWithReExecute turns into the HTML /status-code/400 page on a GET, against error-handling.md's envelope for every /api failure; found by TA-0050's fidelity review by reading the code on 2026-12-19, not observed
