@@ -359,12 +359,6 @@ next id: TA-0155
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0138 · bug · A settings write naming an unknown notification type or discovery filter answers 204 having saved nothing
-- do: PUT /api/notifications/settings/{notifType} naming a type that is not a seeded notification type, and PUT /api/discovery-defaults/my-matrix/{searchModeKey}/{filterKey} naming a mode the matrix does not offer or a key that maps to no interaction, are refused with the feature's validation error naming the value, never a 204 that wrote nothing
-- why: NotificationSettingUpsert.ApplyAsync and ServerDiscoveryFilterSettingsService.SetOverrideAsync return silently on an unknown value, so a hand-made request is told it saved, while a value outside its fixed domain is refused with a 400; found by TA-0050's fidelity review and confirmed by its finisher by reading the code on 2026-12-19
-- code: TheCanalaveLibrary.Server/Notifications/NotificationSettingUpsert.cs, TheCanalaveLibrary.Server/Discovery/ServerDiscoveryFilterSettingsService.cs, TheCanalaveLibrary.Server/Notifications/NotificationEndpoints.cs, TheCanalaveLibrary.Server/Discovery/DiscoveryDefaultsEndpoints.cs
-- added: 2026-12-19
-
 ### TA-0139 · bug · A request body holding JSON null where its DTO declares a list or a string answers 500
 - do: a write whose body the binder reads but which holds null for a member its DTO declares non-nullable, such as a story save's `externalLinks: null` or a link's `url: null`, answers 400, never a 500 with an Error line
 - why: System.Text.Json does not enforce nullable annotations by default, so the null reaches the service and ServerStoryWriteService.ValidateExternalLinksAsync throws a NullReferenceException on it; seen by TA-0050's correctness review and again by its finisher on 2026-12-19 on PUT /api/stories/8

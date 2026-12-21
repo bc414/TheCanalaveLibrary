@@ -36,5 +36,7 @@ public interface IDiscoveryFilterSettingsService
     /// exactly.</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
+    /// <exception cref="UserSettingsValidationException">The mode is not one the matrix offers, or the
+    /// key maps to no interaction.</exception>
     Task SetOverrideAsync(string searchModeKey, string filterKey, bool isEnabled);
 }

@@ -41,8 +41,9 @@ public static class NotificationSettingUpsert
 {
     /// <summary>
     /// Applies both effective settings for one (user, type): each field equal to its type default
-    /// is stored as NULL, and the row is deleted when both are. No-ops when
-    /// <paramref name="notifType"/> is not a seeded type.
+    /// is stored as NULL, and the row is deleted when both are. Throws
+    /// <see cref="UserSettingsValidationException"/> (400) when <paramref name="notifType"/> is not a
+    /// seeded type, so a hand-made request is never told it saved.
     /// </summary>
     public static async Task ApplyAsync(
         ApplicationDbContext writeDb,
@@ -55,7 +56,8 @@ public static class NotificationSettingUpsert
     {
         NotificationType? type = await readDb.NotificationTypes
             .FirstOrDefaultAsync(t => t.NotificationTypeId == notifType, cancellationToken);
-        if (type is null) return; // unknown type enum — no-op (should not happen in practice)
+        if (type is null)
+            throw new UserSettingsValidationException([$"Notification type {(short)notifType} doesn't exist."]);
 
         bool? storedEmail = StoredValue(emailEnabled, type.DefaultEmailEnabled);
         bool? storedCollapsed = StoredValue(collapsed, type.DefaultCollapsed);

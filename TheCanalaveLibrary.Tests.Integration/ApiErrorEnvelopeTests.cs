@@ -258,6 +258,21 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         (await response.Content.ReadAsStringAsync()).Should().Contain("Theme 999999 doesn't exist.");
     }
 
+    // A settings write naming a value outside its domain answered 204 having saved nothing.
+    [Theory]
+    [InlineData("/api/notifications/settings/999?emailEnabled=true&collapsed=false", "Notification type 999 doesn't exist.")]
+    [InlineData("/api/discovery-defaults/my-matrix/Nope/Ignored?isEnabled=false", "Search mode Nope has no discovery filter settings.")]
+    [InlineData("/api/discovery-defaults/my-matrix/SearchPage/Nope?isEnabled=true", "Discovery filter Nope has no setting.")]
+    public async Task ASettingsWrite_NamingAnUnknownValue_Returns400NamingIt(string url, string error)
+    {
+        SetActiveUser(await SeedUserAsync("UnknownSetting"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PutAsync(url, null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(error);
+    }
+
     [Fact]
     public async Task AnAccountVerification_OnAnUnknownPlatform_Returns400NamingThePlatform()
     {

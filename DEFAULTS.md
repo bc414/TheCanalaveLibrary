@@ -149,10 +149,10 @@ next id: DF-0027
 - taken: 2026-12-17
 
 ### DF-0025 · convention · How a write answers a lookup id that does not exist
-- default: every lookup id a request carries in its body or query, such as a report reason, a theme, an external platform or a tag type, is checked against its lookup table before the write and refused with the feature's validation exception (400) naming the field, never answered 404 or left to the foreign key's 500
+- default: every lookup id a request carries in its body, query or route, such as a report reason, a theme, an external platform, a tag type, a notification type or a discovery filter, is checked against its lookup table before the write and refused with the feature's validation exception (400) naming the field, never answered 404, a 204 that saved nothing or the foreign key's 500
 - why: the foreign key keeps the data whole but answers a hand-made request with a 500 and an Error line, while a validation error names the wrong field; each write checks for itself, so nothing fails when a new one takes a lookup id without the check
-- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, .claude/skills/canalave-conventions/layer2-services.md
-- taken: 2026-12-19
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.Server/Notifications/NotificationSettingUpsert.cs, TheCanalaveLibrary.Server/Discovery/ServerDiscoveryFilterSettingsService.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-21
 
 ### DF-0026 · convention · Which shuffle the pages of one Random-sorted browse draw from
 - default: a Random-sorted paged story listing orders by the `RandomSeed` its `StoryFilterDto` drew when the browse began; a page turn derives its filter from the current one with `with`, and only a new browse (an Apply, a tab or mode change) builds a fresh `StoryFilterDto`, whose initializer draws a new seed; the server holds no browse state

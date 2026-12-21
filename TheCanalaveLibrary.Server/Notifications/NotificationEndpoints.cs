@@ -23,9 +23,8 @@ namespace TheCanalaveLibrary.Server;
 /// </para>
 /// <para>
 /// Writes wrap in the shared <see cref="EndpointHelpers.ExecuteAsync"/> for exception→status
-/// translation (layer5-wasm.md §"The Error-Translation Contract"), even though none of the three
-/// mapped write methods throws a typed exception in practice today — defense-in-depth, mirrors
-/// ChapterReadMarkEndpoints/StoryLineageEndpoints.
+/// translation (layer5-wasm.md §"The Error-Translation Contract"); it is what turns the settings
+/// write's <see cref="UserSettingsValidationException"/> for an unknown type into a 400.
 /// </para>
 /// </summary>
 public static class NotificationEndpoints

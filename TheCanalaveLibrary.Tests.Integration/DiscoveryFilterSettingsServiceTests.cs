@@ -179,15 +179,16 @@ public class DiscoveryFilterSettingsServiceTests(PostgresFixture postgres) : Int
     }
 
     [Fact]
-    public async Task SetOverrideAsync_UnmappableKey_NoOpsRatherThanPersisting()
+    public async Task SetOverrideAsync_UnmappableKey_IsRefusedAndPersistsNothing()
     {
         int userId = await SeedUserAsync();
         SetActiveUser(userId);
 
         // HasStarted has no UserStoryInteractionTypeEnum counterpart and isn't panel-exposable —
-        // the settings form never sends it, but a direct/malformed call must not crash or persist.
-        await InvokeAsync(svc => svc.SetOverrideAsync(
+        // the settings form never sends it, so a direct call is refused rather than told it saved.
+        Func<Task> act = () => InvokeAsync(svc => svc.SetOverrideAsync(
             SiteSearchModes.SearchPage, UserStoryInteractionFilters.HasStarted, isEnabled: true));
+        await act.Should().ThrowAsync<UserSettingsValidationException>();
 
         UserStoryInteractionFilterSetting? row = await FindOverrideRowAsync(
             userId, SiteSearchModes.SearchPage, UserStoryInteractionFilters.HasStarted);

@@ -87,12 +87,12 @@ public class ServerDiscoveryFilterSettingsService(
     {
         int userId = activeUser.RequireUserId();
 
-        // Defensive no-op on an unmappable key or an unconsumed mode — mirrors
-        // ServerNotificationWriteService.SetSettingAsync's "unknown type → no-op" guard. The
-        // settings form only ever echoes values GetMyMatrixAsync handed it, so this should not
-        // happen in practice; a direct/malformed call is silently ignored rather than throwing.
-        if (!ConsumedModes.Contains(searchModeKey) || !ServerDiscoveryDefaultsReadService.KeyToEnum.ContainsKey(filterKey))
-            return;
+        // The settings form only echoes values GetMyMatrixAsync handed it, so only a hand-made
+        // request reaches these; it is refused (400) rather than answered as if it had saved.
+        if (!ConsumedModes.Contains(searchModeKey))
+            throw new UserSettingsValidationException([$"Search mode {searchModeKey} has no discovery filter settings."]);
+        if (!ServerDiscoveryDefaultsReadService.KeyToEnum.ContainsKey(filterKey))
+            throw new UserSettingsValidationException([$"Discovery filter {filterKey} has no setting."]);
 
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         DefaultUserStoryInteractionFilterSetting? systemRow = await readDb

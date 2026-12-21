@@ -30,5 +30,6 @@ public interface INotificationWriteService : INotificationReadService
     /// later default change reaches that field; the override row is deleted when both are NULL and
     /// upserted otherwise.</para>
     /// </summary>
+    /// <exception cref="UserSettingsValidationException">The type is not a seeded notification type.</exception>
     Task SetSettingAsync(NotificationTypeEnum notifType, bool emailEnabled, bool collapsed);
 }

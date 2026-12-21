@@ -7,8 +7,8 @@ namespace TheCanalaveLibrary.Client;
 /// ServerNotificationWriteService : ServerNotificationReadService. Auth rides the same-origin
 /// Identity cookie — WASM's fetch-backed HttpClient sends it automatically for same-origin requests.
 /// Each method calls NotificationEndpoints.cs and delegates the standard status-code mapping to
-/// <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/> (none produces a 400, so the validation
-/// factory is defensive-only).
+/// <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>; the settings write's 400 (an unknown
+/// type) rebuilds as <see cref="UserSettingsValidationException"/>, its server type.
 /// </summary>
 public sealed class ClientNotificationWriteService(HttpClient http)
     : ClientNotificationReadService(http), INotificationWriteService
@@ -37,5 +37,5 @@ public sealed class ClientNotificationWriteService(HttpClient http)
     }
 
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
-        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new InvalidOperationException(string.Join(" ", errs)));
+        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new UserSettingsValidationException([.. errs]));
 }
