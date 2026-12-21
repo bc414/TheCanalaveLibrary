@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0151
+next id: TA-0152
 
 ## Entries
 
@@ -483,3 +483,9 @@ next id: TA-0151
 - why: GetFromJsonAsync, GetPagedFromJsonAsync and GetNullableFromJsonAsync fail through EnsureSuccessStatusCode, so the fault arrives as an HttpRequestException that CanalaveErrorBoundary logs at Error with a Guid; seen by TA-0122's correctness reviewer on 2026-12-20, when a signed-out WASM move to Groups with the groups table renamed showed `Error ID: d9ab88b3792a4e1c` and a browser `fail:` from GroupsPage.LoadAsync while the server logged `Unhandled exception on /api/groups`
 - code: TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs
 - added: 2026-12-20
+
+### TA-0151 · bug · The inbox preview can show a different message from the one a thread shows last when send times tie
+- do: the conversation list's preview picks the message the thread shows last, the highest id among those tied on the latest send time, keeping the preview's measured subquery shape and checking its plan by the same measurement
+- why: GetConversationsAsync's LastMessageHtmlPrefix orders by DateSent alone while the thread breaks a tie by MessageId since TA-0128, so a tie on the latest send time can preview one message and end the thread on another; seen by TA-0128's fidelity review and confirmed by its finisher's reading on 2026-12-21
+- code: TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs
+- added: 2026-12-21
