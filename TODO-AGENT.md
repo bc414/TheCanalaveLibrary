@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0157
+next id: TA-0159
 
 ## Entries
 
@@ -453,4 +453,16 @@ next id: TA-0157
 - do: a write whose body the binder reads but which leaves out a member its DTO declares as a non-nullable reference, such as a saved tag selection posted as `{}` with no `nickname`, answers 400, never a 500 with an Error line
 - why: System.Text.Json fills an absent constructor parameter with its default, so SavedTagSelectionInput's Nickname reaches ServerSavedTagSelectionWriteService.NicknameExistsAsync as null and throws there; RespectNullableAnnotations covers a JSON null, not an absent member; seen by TA-0139's correctness review on POST /api/saved-tag-selections and confirmed by its finisher's reading on 2026-12-21
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionInput.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs
+- added: 2026-12-21
+
+### TA-0157 · bug · An /api request that routing refuses carries no ProblemDetails body
+- do: an /api request that matches no endpoint (an unknown path, or a route value failing its constraint) or that routing refuses for its Content-Type answers its status, 404 or 415, with a bodied ProblemDetails, in every environment, never an empty body or the HTML status-code page
+- why: the Accepts matcher answers 415 with no body, and an unmatched /api GET is re-executed into the HTML /status-code/404 page, against the conventions' bodied ProblemDetails for every /api failure; seen by TA-0140's correctness review on the running app (POST /api/stories/query as text/plain, GET /api/nope-does-not-exist, GET /api/blog-posts/abc) and confirmed by its finisher's reading on 2026-12-21
+- code: TheCanalaveLibrary.Server/Program.cs
+- added: 2026-12-21
+
+### TA-0158 · bug · In Development a page's unhandled exception is answered with a JSON 500
+- do: in Development, an exception on a non-/api request that ApiExceptionHandler declines, before the response has started, reaches the developer exception page, never the ProblemDetails service's JSON 500
+- why: UseExceptionHandler() with no path falls back to the registered ProblemDetails service and rethrows only once the response has started or on a 404, so a browser's page request is answered with JSON, against ApiExceptionHandler's rule that an HTML request never gets JSON; found by TA-0140's finisher reading aspnetcore release/10.0's ExceptionHandlerMiddlewareImpl on 2026-12-21, not observed
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs
 - added: 2026-12-21
