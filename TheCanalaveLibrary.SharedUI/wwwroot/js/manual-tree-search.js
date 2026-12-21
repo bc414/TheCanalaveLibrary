@@ -39,6 +39,12 @@ window.canalaveManualTree = (function () {
             if (zoom) d3.select(wrapEl).call(zoom.scaleBy, factor);
         },
 
+        // Pan across by canvas units, whatever the zoom (re-arranging the tree keeps one node in place).
+        panBy: function (wrapEl, dx) {
+            const zoom = zooms.get(wrapEl);
+            if (zoom) d3.select(wrapEl).call(zoom.translateBy, dx, 0);
+        },
+
         // Scale and centre the whole tree (the canvas's svg spans it) in the view, never past 1:1.
         fit: function (wrapEl, canvasEl) {
             const zoom = zooms.get(wrapEl);

@@ -97,6 +97,32 @@ public class ManualTreeCanvasTests : BunitContext
     }
 
     [Fact]
+    public void AddingToTheSelectedNode_PansTheViewSoThatNodeKeepsItsPlace()
+    {
+        var (root, displays) = MakeTree();
+        IRenderedComponent<ManualTreeCanvas> cut = RenderCanvas(root, displays, selectedId: root.NodeId);
+
+        // A second child widens the root's subtree by one slot, so the root's centre moves half a slot right.
+        root.AddChild(true, 3, ManualTreeEdge.StoryAuthor, ghost: true);
+        cut.Render(p => p.Add(c => c.Root, root));
+
+        JSInterop.Invocations.Where(i => i.Identifier == "canalaveManualTree.panBy")
+            .Select(i => (double)i.Arguments[1]!)
+            .Should().Equal(-ManualTreeLayout.SlotWidth / 2.0);
+    }
+
+    [Fact]
+    public void SelectingAnotherNode_WithNothingAdded_DoesNotPan()
+    {
+        var (root, displays) = MakeTree();
+        IRenderedComponent<ManualTreeCanvas> cut = RenderCanvas(root, displays, selectedId: root.NodeId);
+
+        cut.Render(p => p.Add(c => c.SelectedNodeId, root.Children[0].NodeId));
+
+        JSInterop.Invocations.Should().NotContain(i => i.Identifier == "canalaveManualTree.panBy");
+    }
+
+    [Fact]
     public void EveryCanvas_OffersZoomAndFit_WhichReachTheGestureModule()
     {
         var (root, displays) = MakeTree();

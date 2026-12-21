@@ -71,6 +71,9 @@ public sealed class ManualTreeStore(IJSRuntime js)
     public async Task ZoomByAsync(ElementReference wrap, double factor) =>
         await js.InvokeVoidAsync("canalaveManualTree.zoomBy", wrap, factor);
 
+    public async Task PanByAsync(ElementReference wrap, double dx) =>
+        await js.InvokeVoidAsync("canalaveManualTree.panBy", wrap, dx);
+
     public async Task FitAsync(ElementReference wrap, ElementReference canvas) =>
         await js.InvokeVoidAsync("canalaveManualTree.fit", wrap, canvas);
 

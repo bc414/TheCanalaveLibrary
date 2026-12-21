@@ -92,14 +92,23 @@
     private List<ManualTreeNode> _nodes = [];
     private double _width;
     private double _height;
+    private double _panX; // canvas units the view still owes the selected node, since the last render
 
     protected override void OnParametersSet()
     {
+        // The selected node is the one the reader works from: whatever joins the tree, it keeps
+        // its place on screen, so the view pans by however far the re-arrange moved it. Only
+        // across: a node's row is its depth, which adding never changes.
+        ManualTreeNode? anchor = _nodes.FirstOrDefault(n => n.NodeId == SelectedNodeId);
+        double before = anchor is null ? 0 : ManualTreeLayout.Center(anchor).X;
+
         // Re-arrange on every render — structural changes are the only reason the owner
         // re-renders this component, and the layout is cheap deterministic math.
         var (leafCount, maxDepth) = ManualTreeLayout.Arrange(Root);
         (_width, _height) = ManualTreeLayout.CanvasSize(leafCount, maxDepth);
         _nodes = [.. Root.EnumerateAll()];
+
+        if (anchor is not null) _panX += before - ManualTreeLayout.Center(anchor).X;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -107,6 +116,12 @@
         if (firstRender)
         {
             await TreeStore.AttachZoomAsync(_wrapRef, _canvasRef, InitialPanX, InitialPanY);
+        }
+        if (_panX != 0)
+        {
+            double dx = _panX;
+            _panX = 0;
+            await TreeStore.PanByAsync(_wrapRef, dx);
         }
     }
 
