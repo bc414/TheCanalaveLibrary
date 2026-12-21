@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0026
+next id: DF-0027
 
 ## Entries
 
@@ -153,3 +153,9 @@ next id: DF-0026
 - why: the foreign key keeps the data whole but answers a hand-made request with a 500 and an Error line, while a validation error names the wrong field; each write checks for itself, so nothing fails when a new one takes a lookup id without the check
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, .claude/skills/canalave-conventions/layer2-services.md
 - taken: 2026-12-19
+
+### DF-0026 · convention · Which shuffle the pages of one Random-sorted browse draw from
+- default: a Random-sorted paged story listing orders by the `RandomSeed` its `StoryFilterDto` drew when the browse began; a page turn derives its filter from the current one with `with`, and only a new browse (an Apply, a tab or mode change) builds a fresh `StoryFilterDto`, whose initializer draws a new seed; the server holds no browse state
+- why: a page turn that builds a fresh filter, from URL or snapshot state or any round-trip that drops the seed, reshuffles and repeats and skips stories with no error, and no test covers a page's page turn
+- code: TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- taken: 2026-12-21

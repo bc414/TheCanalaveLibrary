@@ -67,6 +67,13 @@ public sealed record StoryFilterDto
     /// </summary>
     public DefaultSortOrder Sort { get; init; } = DefaultSortOrder.DatePublished;
 
+    /// <summary>
+    /// The shuffle a <see cref="DefaultSortOrder.Random"/> sort pages through. Drawn fresh for each
+    /// new filter and carried by <c>with</c> to its page turns, so one browse keeps one order across
+    /// its pages and shows every story once.
+    /// </summary>
+    public int RandomSeed { get; init; } = Random.Shared.Next();
+
     /// <summary>1-based page number.</summary>
     public int Page { get; init; } = 1;
 

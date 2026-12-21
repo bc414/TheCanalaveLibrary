@@ -352,12 +352,6 @@ next id: TA-0151
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
 - added: 2026-12-17
 
-### TA-0127 · bug · A random-sorted paged listing repeats and skips stories across its pages
-- do: a Random sort on an offset-paged story listing (a bookshelf tab, a profile's story tabs) keeps one shuffled order across the pages of one browse, so paging through it shows every story once
-- why: each page is a fresh `ORDER BY random()`, drawn apart from the pages before it, so no tie-break can hold its order; seen in TA-0084's correctness review and by its finisher on 2026-12-17, when four /api/stories/query pages of 3 under the Random sort gave 8 ids with as few as 4 unique while the date-published sort gave all unique
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
-- added: 2026-12-17
-
 ### TA-0128 · bug · A conversation thread shows messages tied on their send time in an arbitrary order
 - do: the conversation thread orders a page's messages oldest first with the message id breaking a tie on the send time, so tied messages show in the order they were stored and keep that order between loads
 - why: GetConversationThreadAsync's display step orders by DateSent alone, so tied messages come back in whatever order Postgres returns; seen in TA-0084's correctness review, where 25 messages inserted with one date_sent rendered as `Tied msg 18`, `Tied msg 17` and on, and confirmed by its finisher's reading on 2026-12-17

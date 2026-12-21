@@ -484,10 +484,14 @@ public class ServerStoryReadService(
                 .Select(s => s.StoryId)
                 .ToArrayAsync(),
 
+            // A seeded shuffle, not random(): every page of one browse draws the same order. The key is
+            // a 32-bit integer hash (multiply, xorshift, multiply) of the id mixed with the seed: one
+            // multiply alone gives every seed a rotation of one cycle. Products stay under 2^63.
             DefaultSortOrder.Random => await query
-                .OrderBy(_ => EF.Functions.Random())
-                .Page(s => s.StoryId, filter.Page, filter.PageSize)
-                .Select(s => s.StoryId)
+                .Select(s => new { s.StoryId, Mix = ((long)(s.StoryId ^ filter.RandomSeed) & 0xFFFFFFFFL) * 0x21F0AAADL % 0x100000000L })
+                .OrderBy(x => (x.Mix ^ (x.Mix / 0x8000L)) * 0x735A2D97L % 0x100000000L)
+                .Page(x => x.StoryId, filter.Page, filter.PageSize)
+                .Select(x => x.StoryId)
                 .ToArrayAsync(),
 
             _ /* DatePublished, Score-fallback */ => await query

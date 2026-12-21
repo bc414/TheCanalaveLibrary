@@ -211,6 +211,47 @@ public class BookshelfStoryIdsTests(PostgresFixture postgres) : IntegrationTestB
         total.Should().Be(0, "the count must reflect the narrowed (empty) set too");
     }
 
+    /// <summary>
+    /// A Random sort pages through one seeded shuffle: the pages of one browse show every story once.
+    /// </summary>
+    [Fact]
+    public async Task GetListingsAsync_RandomSort_PagesOfOneFilterShowEveryStoryOnce()
+    {
+        int[] seeded = new int[12];
+        for (int i = 0; i < seeded.Length; i++) seeded[i] = await SeedStoryAsync();
+        StoryFilterDto filter = new() { Sort = DefaultSortOrder.Random, PageSize = 3 };
+
+        List<int> paged = [];
+        for (int page = 1; page <= 4; page++)
+        {
+            (StoryListingDto[] items, _) = await CallGetListingsAsync(filter with { Page = page }, restrictTo: seeded);
+            paged.AddRange(items.Select(i => i.StoryId));
+        }
+
+        paged.Should().BeEquivalentTo(seeded, "four pages of three over twelve stories show each once");
+    }
+
+    /// <summary>
+    /// Each seed draws its own order. The seeds differ only above the ids' bits, where a key of one
+    /// multiply gives at most twelve orders (rotations of one cycle) over twelve stories.
+    /// </summary>
+    [Fact]
+    public async Task GetListingsAsync_RandomSort_EachSeedDrawsItsOwnOrder()
+    {
+        int[] seeded = new int[12];
+        for (int i = 0; i < seeded.Length; i++) seeded[i] = await SeedStoryAsync();
+
+        HashSet<string> orders = [];
+        for (int k = 1; k <= 50; k++)
+        {
+            StoryFilterDto filter = new() { Sort = DefaultSortOrder.Random, PageSize = 12, RandomSeed = k << 24 };
+            (StoryListingDto[] items, _) = await CallGetListingsAsync(filter, restrictTo: seeded);
+            orders.Add(string.Join(',', items.Select(i => i.StoryId)));
+        }
+
+        orders.Should().HaveCount(50, "fifty seeds draw fifty different shuffles of twelve stories");
+    }
+
     // ════════════════════════════════════════════════════════════════════════════
     // GetRecommendedStoryIdsAsync + GetHiddenGemStoryIdsAsync
     // ════════════════════════════════════════════════════════════════════════════
