@@ -359,12 +359,6 @@ next id: TA-0153
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0134 · bug · An in-place move to a list that is not found reads the list twice
-- do: an in-place move from one list's page to a list id that is missing or private to the viewer reads its detail once, in both render modes
-- why: on WASM a move from a found list to /lists/999 or /lists/3 sent GET /api/custom-lists/{id} twice, while ProfilePage's move to /user/999 read its header once; CustomListPage records _loadedListId only after LoadListAsync, whose Nav.NotFound() runs before it, where ProfilePage records the key before its load; seen by TA-0082's correctness review at HEAD and by its finisher on 2026-12-17 in both browsers, signed in and signed out
-- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
-- added: 2026-12-17
-
 ### TA-0135 · bug · A comment, follow, vouch or poll posted while its parent is deleted answers a 500
 - do: a chapter, blog-post or profile-wall comment, a follow or vouch, or a blog-post poll whose parent (the chapter, the post, the followed or vouched user) is deleted between the write's existence check and its insert answers the not-found the same write gets after the delete, never a 500
 - why: each write checks its parent and then inserts, and nothing translates the insert's FK failure (23503) when the parent goes in between, so ApiExceptionHandler answers 500; since TA-0046 the delete's parent lock makes such a write wait out the delete and then fail there; the comment case seen by TA-0046's correctness review on the running app on 2026-12-19, the follow, vouch and poll cases found by its fidelity review by reading
