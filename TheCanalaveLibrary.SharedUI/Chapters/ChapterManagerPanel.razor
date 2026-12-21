@@ -72,7 +72,10 @@
 @code {
     [Parameter, EditorRequired] public int StoryId { get; set; }
 
-    /// <summary>Raised after a move or a delete the server accepted, both of which renumber chapters.</summary>
+    /// <summary>
+    /// Raised once the chapters were renumbered: after a move or a delete the server accepted, or a delete
+    /// refused because another tab or session had already deleted the chapter.
+    /// </summary>
     [Parameter] public EventCallback OnChaptersChanged { get; set; }
 
     /// <summary>
@@ -118,8 +121,10 @@
         }
         catch (Exception ex)
         {
-            _errorMessage = Logger.UserMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
-            _errorMessageIsSessionExpired = ex is SessionExpiredException;
+            // Added after any refusal already shown, never instead of it.
+            string failure = Logger.UserMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
+            _errorMessage = _errorMessage is null ? failure : $"{_errorMessage} {failure}";
+            _errorMessageIsSessionExpired |= ex is SessionExpiredException;
         }
         _isLoading = false;
         StateHasChanged(); // the page's call renders nothing of this panel by itself
@@ -170,6 +175,14 @@
             _errorMessage = null;
             _errorMessageIsSessionExpired = false;
             await ChapterWriteService.DeleteChapterAsync(_deleteTarget.ChapterId);
+            await OnChaptersChanged.InvokeAsync();
+            await ReloadAsync();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            // Another tab or session already deleted the chapter, renumbering the rest: keep the refusal
+            // and reload here and in the page's other panels, so the stale row stops offering Edit and Delete.
+            _errorMessage = ExceptionPresenter.GetUserMessage(ex);
             await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
         }

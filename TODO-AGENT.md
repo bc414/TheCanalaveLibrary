@@ -359,12 +359,6 @@ next id: TA-0154
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0137 · bug · A chapter delete refused because the chapter is already gone leaves the stale row listed
-- do: when a chapter delete is refused because another tab or session already deleted the chapter, the chapter manager reloads its list and keeps the refusal's message, so the gone chapter stops offering Edit and Delete, as `ReloadAfterRefusalAsync` does on the list pages
-- why: DeleteConfirmedAsync's catch shows the not-found message but never reloads, against error-handling.md's reload-after-refusal rule; seen by TA-0046's correctness review on WASM and by its finisher on the circuit on 2026-12-19, where the row `Chapter 5: Seed Title 5` kept its Delete button beside the message
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
-- added: 2026-12-19
-
 ### TA-0138 · bug · A settings write naming an unknown notification type or discovery filter answers 204 having saved nothing
 - do: PUT /api/notifications/settings/{notifType} naming a type that is not a seeded notification type, and PUT /api/discovery-defaults/my-matrix/{searchModeKey}/{filterKey} naming a mode the matrix does not offer or a key that maps to no interaction, are refused with the feature's validation error naming the value, never a 204 that wrote nothing
 - why: NotificationSettingUpsert.ApplyAsync and ServerDiscoveryFilterSettingsService.SetOverrideAsync return silently on an unknown value, so a hand-made request is told it saved, while a value outside its fixed domain is refused with a 400; found by TA-0050's fidelity review and confirmed by its finisher by reading the code on 2026-12-19

@@ -64,8 +64,10 @@ public class StoryEditorPageTests : BunitContext
         // _afterChapterWrite the stored state, as its transaction would.
         IChapterWriteService chapters = ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy chapterScript);
         chapterScript
-            .On(nameof(IChapterReadService.GetChapterListAsync), _ => Task.FromResult(_chapters))
-            .On(nameof(IChapterWriteService.DeleteChapterAsync), _ => ApplyChapterWrite())
+            .On(nameof(IChapterReadService.GetChapterListAsync),
+                _ => _chapterListFailure is null ? Task.FromResult(_chapters) : Task.FromException<IReadOnlyList<ChapterListEntryDto>>(_chapterListFailure))
+            .On(nameof(IChapterWriteService.DeleteChapterAsync),
+                _ => _chapterDeleteFailure is null ? ApplyChapterWrite() : Task.FromException(_chapterDeleteFailure))
             .On(nameof(IChapterWriteService.MoveChapterAsync), _ => ApplyChapterWrite());
         Services.AddSingleton(chapters);
         Services.AddSingleton<IChapterReadService>(chapters);
@@ -78,6 +80,8 @@ public class StoryEditorPageTests : BunitContext
     private IReadOnlyList<ChapterListEntryDto> _chapters = [];
     private IReadOnlyList<StoryArcDto> _arcs = [];
     private (IReadOnlyList<ChapterListEntryDto> Chapters, IReadOnlyList<StoryArcDto> Arcs) _afterChapterWrite;
+    private Exception? _chapterDeleteFailure;
+    private Exception? _chapterListFailure;
 
     private Task ApplyChapterWrite()
     {
@@ -680,6 +684,46 @@ public class StoryEditorPageTests : BunitContext
         cut.WaitForAssertion(() => PreviewRows(cut).Should().Equal("1. Two", "2. Three"));
         ArcRange(cut).Should().Equal("1", "2");
         ManagerTitles(cut).Should().Equal("Two", "Three");
+    }
+
+    [Fact]
+    public async Task DeletingAChapterAnotherTabDeleted_KeepsTheRefusal_AndEveryPanelReloads()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 3)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        // Another tab deleted chapter One after this page loaded.
+        (_chapters, _arcs) = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(5, "Book", 1, 2)]);
+        _chapterDeleteFailure = new KeyNotFoundException("Chapter 11 not found.");
+
+        await ManagerRows(cut)[0].QuerySelectorAll("button").Single(b => b.TextContent == "Delete").ClickAsync(new());
+        await cut.Find("[role=dialog]").QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Delete")
+            .ClickAsync(new());
+
+        cut.WaitForAssertion(() => ManagerTitles(cut).Should().Equal("Two", "Three"));
+        cut.FindComponent<ChapterManagerPanel>().Markup.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        PreviewRows(cut).Should().Equal("1. Two", "2. Three");
+        ArcRange(cut).Should().Equal("1", "2");
+    }
+
+    [Fact]
+    public async Task DeletingAChapterAnotherTabDeleted_ThenTheReloadFails_KeepsTheRefusalAndAppendsTheReloadError()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two")];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        _chapterDeleteFailure = new KeyNotFoundException("Chapter 11 not found.");
+        _chapterListFailure = new ChapterValidationException(["Reload refused."]);
+
+        await ManagerRows(cut)[0].QuerySelectorAll("button").Single(b => b.TextContent == "Delete").ClickAsync(new());
+        await cut.Find("[role=dialog]").QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Delete")
+            .ClickAsync(new());
+
+        cut.WaitForAssertion(() =>
+        {
+            string panel = cut.FindComponent<ChapterManagerPanel>().Markup;
+            panel.Should().Contain(ExceptionPresenter.NotFoundMessage, "a failed reload never replaces the refusal");
+            panel.Should().Contain("Reload refused.");
+        });
     }
 
     [Fact]
