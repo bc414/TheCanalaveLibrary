@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0153
+next id: TA-0154
 
 ## Entries
 
@@ -453,4 +453,10 @@ next id: TA-0153
 - do: saving reader, privacy or author settings refuses with a 400 naming the field an enum value its type does not define (DefaultSearchSort, ReadingBackground, SavedTagSelectionSort, ProfileVisibility, AllowProfileComments, AllowPrivateMessages, DefaultStoryRating) and a FontSize, LineHeight or TextWidth outside the range the reader settings form offers, each held by the database too
 - why: UpdateReaderSettingsAsync, UpdatePrivacySettingsAsync and UpdateAuthorSettingsAsync copy the dto into the JSON column as sent, and the enums bind from any integer since no string enum converter is registered, so a hand-made request stores values no page offers; seen by TA-0129's fidelity review and confirmed by its finisher's reading on 2026-12-21
 - code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Data/Configurations/IdentityConfigurations.cs, TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor
+- added: 2026-12-21
+
+### TA-0153 · bug · A story approval, a spotlight redemption or a group-folder delete whose commit acknowledgement is lost answers a refusal for a write that happened
+- do: a story approval, a spotlight slot redemption and a group-folder delete whose commit landed but whose acknowledgement was lost answer success and run their post-commit work (the approval's StoryApproved notification), as the resolve paths and the story, chapter, blog-post and account deletes do
+- why: each runs a bare transaction under the strategy's ExecuteAsync, so a retry replays it into its own guard: ApproveStoryAsync throws `This submission was already handled.` and skips the notification, RedeemSlotAsync answers `That spotlight slot has already been used or revoked.`, the folder delete answers not found; found by TA-0136's reviewers and confirmed by its finisher's reading on 2026-12-21, not observed
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
 - added: 2026-12-21
