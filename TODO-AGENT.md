@@ -346,12 +346,6 @@ next id: TA-0150
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-16
 
-### TA-0121 · bug · A refused stale recommendation submit or unblock leaves the section showing the state it refused
-- do: when a recommendation submit or unblock is refused because another tab or session already acted, the story page's recommendation section reloads its list and keeps the refusal's message, so it shows the recommendation that now exists or the card's current state and stops offering the refused action, on the circuit and on WASM, as `ReloadAfterRefusalAsync` does on the list pages
-- why: HandleSubmitAsync and HandleUnblockAsync set the message and do not reload on a refusal, against error-handling.md's list-page clause; seen on 2026-12-17 by TA-0090's correctness reviewer and its finisher, when a stale tab's Unblock on /story/1 showed `Only a removed recommendation can be unblocked.` beside a card still reading `Removed by the story author` with its Unblock button, and a stale tab's submit on /story/7 kept its composer open beside `You have already submitted a recommendation for this story.`
-- code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
-- added: 2026-12-17
-
 ### TA-0122 · bug · A server fault that reaches an error boundary on WASM is logged again in the browser and shown with a client-made id
 - do: when a `ServerFaultException` reaches `CanalaveErrorBoundary`, the boundary logs nothing and shows the server's trace id as its Error ID, the server having logged the fault at Error when it produced the envelope; every other exception is still logged at Error with the id the fallback shows
 - why: OnErrorAsync logs every exception and, with no ambient Activity on WASM, shows a Guid, so a 5xx escaping a handler that catches only user-facing exceptions (CustomListPage, MyListsPage and AddToCustomListMenuInner filter on IsUserFacing) is logged twice and its id joins no server log; found in TA-0095's reviews and seen by its finisher on 2026-12-17, when TestUser's WASM rename of list 1 under a forced update failure showed the page boundary with `Error ID: 20fe9b98dc404813` and the browser console logged `fail:` with the ServerFaultException

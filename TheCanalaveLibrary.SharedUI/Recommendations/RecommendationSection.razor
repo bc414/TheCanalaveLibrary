@@ -250,6 +250,12 @@ else
             _composing = false;
             await LoadAsync();
         }
+        catch (Exception ex) when (IsMovedUnderTheSection(ex))
+        {
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
+            if (_alreadyRecommended) _composing = false;
+        }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Submitting a recommendation for story {StoryId} failed unexpectedly", StoryId);
@@ -300,6 +306,7 @@ else
             if (idx >= 0) Recs[idx] = original;
             _error = Logger.UserMessageFor(ex, "Toggling like on recommendation {RecommendationId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (IsMovedUnderTheSection(ex)) await ReloadAfterRefusalAsync();
             StateHasChanged();
         }
     }
@@ -326,6 +333,12 @@ else
             await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html));
             _editingId = null;
             await LoadAsync();
+        }
+        catch (Exception ex) when (IsRemovedUnderTheSection(ex))
+        {
+            _editingId = null;
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
@@ -357,6 +370,11 @@ else
             await Recommendations.DeleteAsync(_pendingDeleteId);
             await LoadAsync();
         }
+        catch (Exception ex) when (IsRemovedUnderTheSection(ex))
+        {
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
+        }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Deleting recommendation {RecommendationId} failed unexpectedly", _pendingDeleteId);
@@ -383,6 +401,11 @@ else
             Recs[idx] = Recs[idx] with { IsHiddenGem = target };
             StateHasChanged();
         }
+        catch (Exception ex) when (IsMovedUnderTheSection(ex))
+        {
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
+        }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Toggling Hidden Gem on recommendation {RecommendationId} failed unexpectedly", id);
@@ -404,6 +427,11 @@ else
         {
             await Recommendations.SetHighlightedByAuthorAsync(id, target);
             await LoadAsync(); // re-sort: highlighted-first ordering may change
+        }
+        catch (Exception ex) when (IsMovedUnderTheSection(ex))
+        {
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
@@ -442,6 +470,13 @@ else
             _revisionNote = string.Empty;
             await LoadAsync();
         }
+        catch (Exception ex) when (IsRemovedUnderTheSection(ex))
+        {
+            _revisionRequestId = null;
+            _revisionNote = string.Empty;
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
+        }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Requesting a revision on recommendation {RecommendationId} failed unexpectedly", recId);
@@ -471,6 +506,11 @@ else
             await Recommendations.RemoveAsync(_pendingRemoveId);
             await LoadAsync();
         }
+        catch (Exception ex) when (IsMovedUnderTheSection(ex))
+        {
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
+        }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Removing recommendation {RecommendationId} failed unexpectedly", _pendingRemoveId);
@@ -491,11 +531,47 @@ else
             await Recommendations.UnblockAsync(id);
             await LoadAsync();
         }
+        catch (Exception ex) when (IsMovedUnderTheSection(ex))
+        {
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
+        }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Unblocking recommendation {RecommendationId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
             StateHasChanged();
+        }
+    }
+
+    // The card changed under this section: another tab or user already submitted this viewer's
+    // recommendation, unblocked or removed the card, took it out of live, or deleted it, so the listed
+    // state is stale. The other refusals these actions give (a body the server refuses, a limit
+    // reached) cost only a reload.
+    private static bool IsMovedUnderTheSection(Exception ex) =>
+        ex is RecommendationValidationException or KeyNotFoundException;
+
+    // Edit, Delete and Request revision refuse a card the story author has since removed as a
+    // permission refusal, and a deleted one as not found. Their validation refusals are not stale.
+    private static bool IsRemovedUnderTheSection(Exception ex) =>
+        ex is UnauthorizedAccessException or KeyNotFoundException;
+
+    // Keep the refusal's message and reload, so the section stops offering the refused action
+    // (the list pages' shape). A failed reload is reported after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        string? refusal = _error; // LoadAsync clears the message
+        try
+        {
+            await LoadAsync();
+            _error = refusal;
+        }
+        catch (Exception ex)
+        {
+            string reloadError = Logger.UserMessageFor(ex, "Reloading recommendations for story {StoryId} after a refusal failed unexpectedly", StoryId);
+            _error = $"{refusal} {reloadError}";
+            _errorIsSessionExpired = ex is SessionExpiredException;
+            _loading = false;
         }
     }
 

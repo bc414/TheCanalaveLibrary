@@ -246,6 +246,126 @@ public class RecommendationSectionTests : BunitContext
     }
 
     [Fact]
+    public async Task RecommendationSection_StaleUnblockRefused_ReloadsAndKeepsTheRefusal()
+    {
+        IRenderedComponent<RecommendationSection> cut =
+            RenderAsStoryAuthor(MakeRec(13, status: RecommendationStatusEnum.Rejected));
+        // Another tab already unblocked it.
+        _fakeService.SetGetForStoryResult([MakeRec(13)]);
+        _fakeService.UnblockThrows = new RecommendationValidationException(["Only a removed recommendation can be unblocked."]);
+
+        await cut.Find("[aria-label='Unblock this recommendation and restore it']").ClickAsync(new());
+
+        _fakeService.GetForStoryCalls.Should().HaveCount(2, "a refusal reloads the list");
+        cut.FindAll("[aria-label='Unblock this recommendation and restore it']").Should().BeEmpty(
+            "the reloaded card is live, so it no longer offers Unblock");
+        cut.Find("[role=alert]").TextContent.Should().Contain("Only a removed recommendation can be unblocked.");
+    }
+
+    [Fact]
+    public async Task RecommendationSection_StaleSubmitRefused_ReloadsClosesComposerAndKeepsTheRefusal()
+    {
+        _fakeService.SetGetForStoryResult([]);
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 77));
+        await cut.Find("[aria-label='Write a recommendation for this story']").ClickAsync(new());
+        // Another tab already submitted this viewer's recommendation.
+        _fakeService.SetGetForStoryResult([MakeRec(5, isOwn: true)]);
+        _fakeService.SubmitThrows = new RecommendationValidationException(["You have already submitted a recommendation for this story."]);
+
+        RecommendationEditor editor = cut.FindComponent<RecommendationEditor>().Instance;
+        await cut.InvokeAsync(() => editor.OnSave.InvokeAsync("<p>Great</p>"));
+
+        _fakeService.GetForStoryCalls.Should().HaveCount(2, "a refusal reloads the list");
+        cut.Markup.Should().Contain("Body 5", "the recommendation that now exists shows");
+        cut.FindComponents<RecommendationEditor>().Should().BeEmpty("the composer closes");
+        cut.Find("[role=alert]").TextContent.Should().Contain("You have already submitted a recommendation for this story.");
+
+        // Deleting that recommendation offers the composer again, closed.
+        _fakeService.SetGetForStoryResult([]);
+        await cut.Find("[aria-label='Delete recommendation']").ClickAsync(new());
+        await cut.FindComponents<ConfirmDialog>()[0].FindAll("button")[1].ClickAsync(new());
+        cut.Markup.Should().Contain("Recommend this story");
+        cut.FindComponents<RecommendationEditor>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RecommendationSection_StaleEditRefused_ReloadsClosesTheEditorAndKeepsTheRefusal()
+    {
+        _fakeService.SetGetForStoryResult([MakeRec(5, isOwn: true)]);
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+        await cut.Find("[aria-label='Edit recommendation']").ClickAsync(new());
+        // The story author already removed it in another session.
+        _fakeService.SetGetForStoryResult([MakeRec(5, isOwn: true, status: RecommendationStatusEnum.Rejected)]);
+        _fakeService.EditThrows = new UnauthorizedAccessException("This recommendation was removed by the story author and can no longer be edited.");
+
+        RecommendationEditor editor = cut.FindComponent<RecommendationEditor>().Instance;
+        await cut.InvokeAsync(() => editor.OnSave.InvokeAsync("<p>Changed</p>"));
+
+        _fakeService.GetForStoryCalls.Should().HaveCount(2, "a refusal reloads the list");
+        cut.FindComponents<RecommendationEditor>().Should().BeEmpty("the editor of a removed card closes");
+        cut.FindAll("[aria-label='Edit recommendation']").Should().BeEmpty("a removed card offers no Edit");
+        cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
+    }
+
+    [Fact]
+    public async Task RecommendationSection_StaleRevisionRequestRefused_ReloadsClosesThePanelAndKeepsTheRefusal()
+    {
+        IRenderedComponent<RecommendationSection> cut = RenderAsStoryAuthor(MakeRec(11));
+        await cut.Find("[aria-label='Request a revision of this recommendation']").ClickAsync(new());
+        cut.Find("textarea").Input("Please fix the spoiler.");
+        // Another tab already removed it.
+        _fakeService.SetGetForStoryResult([MakeRec(11, status: RecommendationStatusEnum.Rejected)]);
+        _fakeService.RequestRevisionThrows = new UnauthorizedAccessException("This recommendation is removed. Unblock it before requesting a revision.");
+
+        await cut.FindAll("button").First(b => b.TextContent.Contains("Send revision request")).ClickAsync(new());
+
+        _fakeService.GetForStoryCalls.Should().HaveCount(2, "a refusal reloads the list");
+        cut.FindAll("textarea").Should().BeEmpty("the revision panel of a removed card closes");
+        cut.FindAll("[aria-label='Request a revision of this recommendation']").Should().BeEmpty();
+        cut.FindAll("[aria-label='Unblock this recommendation and restore it']").Should().ContainSingle(
+            "the reloaded card shows its removed state");
+        cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
+    }
+
+    [Fact]
+    public async Task RecommendationSection_StaleHiddenGemRefused_ReloadsAndKeepsTheRefusal()
+    {
+        _fakeService.SetGetForStoryResult([MakeRec(7, isOwn: true)]);
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+        // The story author already asked for a revision, so the card is no longer live.
+        _fakeService.SetGetForStoryResult([MakeRec(7, isOwn: true, status: RecommendationStatusEnum.NeedsRevision, note: "Fix it")]);
+        _fakeService.SetHiddenGemThrows = new RecommendationValidationException(["Only a live recommendation can be designated a Hidden Gem."]);
+
+        await cut.Find("[aria-label='Designate as Hidden Gem']").ClickAsync(new());
+
+        _fakeService.GetForStoryCalls.Should().HaveCount(2, "a refusal reloads the list");
+        cut.FindAll("[aria-label='Designate as Hidden Gem']").Should().BeEmpty("a card out of live offers no Hidden Gem");
+        cut.Find("[role=alert]").TextContent.Should().Contain("Only a live recommendation can be designated a Hidden Gem.");
+    }
+
+    [Fact]
+    public async Task RecommendationSection_RefusalWhoseReloadFails_ShowsBothMessagesAndStopsLoading()
+    {
+        IRenderedComponent<RecommendationSection> cut =
+            RenderAsStoryAuthor(MakeRec(13, status: RecommendationStatusEnum.Rejected));
+        _fakeService.UnblockThrows = new RecommendationValidationException(["Only a removed recommendation can be unblocked."]);
+        _fakeService.GetForStoryThrows = new HttpRequestException("network down");
+
+        await cut.Find("[aria-label='Unblock this recommendation and restore it']").ClickAsync(new());
+
+        string alert = cut.Find("[role=alert]").TextContent;
+        alert.Should().Contain("Only a removed recommendation can be unblocked.", "the refusal is never replaced");
+        alert.Should().Contain(ExceptionPresenter.GenericMessage, "the failed reload is reported after it");
+        cut.Markup.Should().NotContain("Loading recommendations", "a failed reload does not leave the section loading");
+    }
+
+    [Fact]
     public void RecommendationSection_PublicViewer_SeesNoAuthorLifecycleActions()
     {
         _fakeService.SetGetForStoryResult([MakeRec(14)]);

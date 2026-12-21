@@ -16,11 +16,14 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public void SetGetForStoryResult(List<RecommendationDto> result) => _getForStoryResult = result;
 
     public List<int> GetForStoryCalls { get; } = [];
+    public Exception? GetForStoryThrows { get; set; }
 
     public Task<List<RecommendationDto>> GetForStoryAsync(int storyId)
     {
         GetForStoryCalls.Add(storyId);
-        return Task.FromResult(_getForStoryResult);
+        return GetForStoryThrows is null
+            ? Task.FromResult(_getForStoryResult)
+            : Task.FromException<List<RecommendationDto>>(GetForStoryThrows);
     }
 
     public Task<RecommendationDto?> GetByIdAsync(int recommendationId)
@@ -63,12 +66,19 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
 
     public void SetLikeResult(LikeResultDto result) => _likeResult = result;
 
-    public Task<int> SubmitAsync(RecommendationSubmitDto dto) => Task.FromResult(1);
+    public Exception? SubmitThrows { get; set; }
+    public Exception? EditThrows { get; set; }
+    public Exception? SetHiddenGemThrows { get; set; }
+    public Exception? RequestRevisionThrows { get; set; }
+    public Exception? UnblockThrows { get; set; }
+
+    public Task<int> SubmitAsync(RecommendationSubmitDto dto) =>
+        SubmitThrows is null ? Task.FromResult(1) : Task.FromException<int>(SubmitThrows);
 
     public Task EditAsync(UpdateRecommendationDto dto)
     {
         EditCalls.Add(dto);
-        return Task.CompletedTask;
+        return EditThrows is null ? Task.CompletedTask : Task.FromException(EditThrows);
     }
 
     public Task DeleteAsync(int recommendationId)
@@ -86,7 +96,7 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public Task SetHiddenGemAsync(int recommendationId, bool isHiddenGem)
     {
         SetHiddenGemCalls.Add((recommendationId, isHiddenGem));
-        return Task.CompletedTask;
+        return SetHiddenGemThrows is null ? Task.CompletedTask : Task.FromException(SetHiddenGemThrows);
     }
 
     public Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted) => Task.CompletedTask;
@@ -106,7 +116,7 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public Task RequestRevisionAsync(int recommendationId, string note)
     {
         RequestRevisionCalls.Add((recommendationId, note));
-        return Task.CompletedTask;
+        return RequestRevisionThrows is null ? Task.CompletedTask : Task.FromException(RequestRevisionThrows);
     }
 
     public Task RemoveAsync(int recommendationId)
@@ -118,6 +128,6 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public Task UnblockAsync(int recommendationId)
     {
         UnblockCalls.Add(recommendationId);
-        return Task.CompletedTask;
+        return UnblockThrows is null ? Task.CompletedTask : Task.FromException(UnblockThrows);
     }
 }
