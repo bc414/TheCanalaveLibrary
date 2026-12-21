@@ -564,15 +564,18 @@ else
 
     private async Task AddAlternateAsync()
     {
-        if (_chapterId is null) return;
+        if (_chapterId is null || EditSource is null) return;
         _viewModel.ClearServerErrors();
         try
         {
             long altContentId = await ChapterService.AddAlternateVersionAsync(_chapterId.Value, new CreateChapterDto
             {
                 StoryId     = StoryId,
-                ChapterText = "<p></p>",
-                Rating      = null  // inherit by default
+                // Starts as a copy of the edited version's saved text, since every chapter save refuses
+                // blank text, and of its rating, so the copied text is gated as it was; a rating left
+                // below a story rating raised since fails the floor, so the copy inherits the story's.
+                ChapterText = EditSource.ChapterText,
+                Rating      = EditSource.RawRating < EditSource.StoryRating ? null : EditSource.RawRating
             });
             // Find the new version's SortOrder to build its edit URL.
             IReadOnlyList<ChapterVersionDto> updated =
