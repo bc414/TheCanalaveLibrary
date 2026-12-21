@@ -108,6 +108,20 @@ public sealed class ManualTreeLayoutTests
         cx.Should().BeGreaterThan(left).And.BeLessThan(left + ManualTreeLayout.CaptionWidth);
         cy.Should().Be(top + ManualTreeLayout.NodeSize / 2.0);
     }
+
+    [Fact]
+    public void TallestCaption_EndsAboveTheRowBelow()
+    {
+        ManualTreeNode root = Story(1);
+        ManualTreeNode child = root.AddChild(false, 10, ManualTreeEdge.StoryAuthor, false);
+        ManualTreeLayout.Arrange(root);
+
+        // gap-1 + two 11px leading-tight title lines + two 9px leading-tight label lines
+        const double tallestCaption = 4 + 2 * 11 * 1.25 + 2 * 9 * 1.25;
+        double captionBottom = ManualTreeLayout.ItemOrigin(root).Top + ManualTreeLayout.NodeSize + tallestCaption;
+
+        captionBottom.Should().BeLessThan(ManualTreeLayout.ItemOrigin(child).Top);
+    }
 }
 
 /// <summary>

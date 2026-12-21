@@ -13,8 +13,13 @@ public static class ManualTreeLayout
 {
     public const int NodeSize = 56;      // square chip side (circular for users)
     public const int HGap = 40;          // horizontal gap between slot columns
-    public const int VGap = 84;          // vertical distance between depth rows
     public const int CaptionWidth = 96;  // caption block width, centered under the chip
+    // Tallest caption ManualTreeCanvas draws, as the browser measures it: a 4px gap, two 11px
+    // tight title lines (27.5, measured 28) and two 9px tight connector-label lines (22.5,
+    // measured 23), both line-clamped to two.
+    public const int CaptionHeight = 55;
+    public const int RowGap = 16;        // clear space between the tallest caption and the row below
+    public const int VGap = NodeSize + CaptionHeight + RowGap; // vertical distance between depth rows
     public const int Pad = 26;           // canvas padding around the diagram
 
     public static int SlotWidth => NodeSize + HGap;

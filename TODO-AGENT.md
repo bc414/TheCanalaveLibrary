@@ -359,12 +359,6 @@ next id: TA-0159
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0145 · bug · A node's caption on the tree canvas runs into the row below
-- do: no caption on the tree canvas overlaps a node or a caption of another row, at the tallest caption the canvas draws: two lines of title and a connector label that wraps
-- why: the rows are 84 px apart, while a 56 px chip with a two-line title and a connector label is about 101 px tall; seen in headless Chrome on 2026-12-19, where 15 captions of a 60-node saved tree covered a node below by up to 17 px
-- code: TheCanalaveLibrary.SharedUI/Discovery/ManualTreeLayout.cs, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor
-- added: 2026-12-19
-
 ### TA-0146 · bug · Adding to the tree moves the node the reader is working from
 - do: when nodes join the tree, in Explore or Deep Dive, the node the reader clicked or added to keeps its place on the screen and the rest arranges around it
 - why: each parent is centred over its children while the pan stays where it was, so a subtree that widens pushes its ancestors right; seen in headless Chrome on 2026-12-19 in Explore, where the root moved 48 px on the second add; it moves the view TA-0144 rebuilds, so it comes after it
