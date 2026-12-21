@@ -197,7 +197,7 @@ public class ServerModerationWriteService(
 
         // No sibling closing (owner ruling): the target is unchanged and every other report on it is
         // still genuinely actionable — one moderator's "no" is a ruling on one complaint.
-        int? reporterUserId = await InResolveTransactionAsync(async () =>
+        int? reporterUserId = await InResolveTransactionAsync(reportId, ReportStatusEnum.ResolvedNoAction, actionNotes, modId, async () =>
         {
             Report report = await LockResolvableReportAsync(reportId);
 
@@ -222,7 +222,7 @@ public class ServerModerationWriteService(
     {
         int modId = ActiveUser.RequireModerator();
 
-        RemovalOutcome outcome = await InResolveTransactionAsync(async () =>
+        RemovalOutcome outcome = await InResolveTransactionAsync(reportId, ReportStatusEnum.ResolvedActionTaken, removalReason, modId, async () =>
         {
             // (1) Lock and guard the primary report.
             Report report = await LockResolvableReportAsync(reportId);
@@ -354,7 +354,7 @@ public class ServerModerationWriteService(
 
         // No sibling closing (owner ruling): the account changes, the reported artifact does not, and
         // every other report still asks a live question.
-        (int targetUserId, int? reporterUserId, bool standingBan) = await InResolveTransactionAsync(async () =>
+        (int targetUserId, int? reporterUserId, bool standingBan) = await InResolveTransactionAsync(reportId, ReportStatusEnum.ResolvedActionTaken, reason, modId, async () =>
         {
             Report report = await LockResolvableReportAsync(reportId);
 
@@ -749,22 +749,28 @@ public class ServerModerationWriteService(
     private readonly record struct HardDeleteOutcome(int? AuthorId, string? CoverPath);
 
     /// <summary>
-    /// Runs one resolve path in a single transaction under the execution strategy (the Spotlight
-    /// template — a bare <c>BeginTransactionAsync</c> throws under <c>EnableRetryOnFailure</c>). The
-    /// tracker is cleared first because a transient-failure retry re-runs the whole delegate. Callers
-    /// notify only after this returns, never inside the delegate, so a retry cannot double-notify.
+    /// Runs one resolve path in a single transaction the execution strategy owns
+    /// (<c>ExecuteInTransactionAsync</c>; a transaction begun outside the strategy throws under
+    /// <c>EnableRetryOnFailure</c>). The tracker is cleared first because a transient-failure retry
+    /// re-runs the whole delegate. Callers notify only after this returns, never inside the delegate, so
+    /// a retry cannot double-notify. Owning the transaction lets the strategy ask whether a commit whose
+    /// acknowledgement was lost landed, instead of replaying it into an already-resolved refusal: the
+    /// report must carry this call's status, moderator and text, so a resolve by another path (a sibling
+    /// closing, another tab) is not taken for this one. The committed attempt's result is returned, so
+    /// its notifications and cover delete still run.
     /// </summary>
-    private async Task<T> InResolveTransactionAsync<T>(Func<Task<T>> body)
+    private async Task<T> InResolveTransactionAsync<T>(long reportId, ReportStatusEnum resolvedAs,
+        string? actionTaken, int modId, Func<Task<T>> body)
     {
         var strategy = writeDb.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
-        {
-            writeDb.ChangeTracker.Clear();
-            await using var tx = await writeDb.Database.BeginTransactionAsync();
-            T result = await body();
-            await tx.CommitAsync();
-            return result;
-        });
+        return await strategy.ExecuteInTransactionAsync(
+            async _ =>
+            {
+                writeDb.ChangeTracker.Clear();
+                return await body();
+            },
+            async ct => await writeDb.Reports.AnyAsync(r => r.ReportId == reportId
+                && r.ReportStatusId == resolvedAs && r.ModeratorUserId == modId && r.ActionTaken == actionTaken, ct));
     }
 
     /// <summary>

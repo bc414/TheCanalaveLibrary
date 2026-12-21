@@ -228,8 +228,8 @@ skips inserting the listing/detail rows (`CreateStoryAsync`'s lesson, which the 
 
 The ruling is `.claude/rules/layers/data-model.md`, TPT FK posture. A content parent that owns TPT
 children (a chapter, a blog post, a story via its chapters, a profile wall) is deleted in this order,
-inside **one** transaction under the execution strategy (the author and account deletes let the
-strategy own it, `ExecuteInTransactionAsync`, for the reason under the two transaction edges below):
+inside **one** transaction the execution strategy owns (`ExecuteInTransactionAsync`, for the reason
+under the two transaction edges below):
 1. **`TptDelete` first** (`Server/Data/TptDelete.cs`) — the base rows of every TPT child, set-based raw
    SQL.
 2. **Then the parent**, by EF `Remove` on a loaded entity or by the helper's own base-row `DELETE`
@@ -273,7 +273,8 @@ partial delete.
   - *A lost commit acknowledgement.* The story, chapter, blog-post and account deletes run under
     `ExecuteInTransactionAsync(operation, verifySucceeded)`, which asks whether the parent is gone before
     retrying, so a delete that committed answers success and runs its post-commit work instead of a
-    replay answering not found (§"Author story deletion").
+    replay answering not found (§"Author story deletion"). The moderation hard delete rides its resolve's
+    transaction, whose check reads the report instead (§"Resolve paths — lock, guard, then transition").
 - A comment, poll or recommendation delete removes a loaded entity of its own and needs no helper.
 
 **Blog-post lifecycle methods are per subtype.** Each subtype has its own methods with its own gate:
@@ -1961,8 +1962,13 @@ the Group arm's founder snapshot (`groups.creator_id`, often NULL), never the me
 ### Resolve paths — lock, guard, then transition
 
 `ResolveNoActionAsync`, `ResolveWithRemovalAsync` and `ApplyAccountActionAsync` each run inside one
-execution-strategy transaction (the Spotlight template: `CreateExecutionStrategy().ExecuteAsync`,
-`ChangeTracker.Clear()` first, `BeginTransactionAsync` inside) and open with
+transaction the execution strategy owns (`InResolveTransactionAsync`:
+`CreateExecutionStrategy().ExecuteInTransactionAsync(operation, verifySucceeded)`, `ChangeTracker.Clear()`
+first). Its `verifySucceeded` asks whether the report carries this call's status, moderator and
+`ActionTaken`, so a resolve whose commit landed but whose acknowledgement was lost answers success and
+runs its post-commit work instead of a replay refusing it as already resolved; matching the text too
+keeps a resolve of the same report by another path (a sibling closing, another tab) from passing for
+this one. Each path opens with
 `LockResolvableReportAsync`: `SELECT * FROM reports WHERE report_id = … FOR UPDATE` via `FromSql`
 (materialized with `ToListAsync`, never composed further — EF would wrap the locking query as a
 subquery). The row lock serializes a second moderator: they block, then read the committed status and

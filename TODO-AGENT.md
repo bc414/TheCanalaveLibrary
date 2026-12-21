@@ -359,12 +359,6 @@ next id: TA-0153
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0136 · bug · A moderation resolve whose commit acknowledgement is lost answers already resolved and skips its post-commit work
-- do: a report resolve whose commit landed but whose acknowledgement was lost answers success and sends its notifications and a hard delete's cover delete, as the author and account deletes do
-- why: InResolveTransactionAsync runs a bare transaction under the strategy's ExecuteAsync, so a retry replays the resolve, finds the report already resolved and refuses it; found by TA-0046's builder by reading on 2026-12-19, not observed
-- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
-- added: 2026-12-19
-
 ### TA-0137 · bug · A chapter delete refused because the chapter is already gone leaves the stale row listed
 - do: when a chapter delete is refused because another tab or session already deleted the chapter, the chapter manager reloads its list and keeps the refusal's message, so the gone chapter stops offering Edit and Delete, as `ReloadAfterRefusalAsync` does on the list pages
 - why: DeleteConfirmedAsync's catch shows the not-found message but never reloads, against error-handling.md's reload-after-refusal rule; seen by TA-0046's correctness review on WASM and by its finisher on the circuit on 2026-12-19, where the row `Chapter 5: Seed Title 5` kept its Delete button beside the message

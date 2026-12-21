@@ -143,6 +143,65 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
+    public async Task HardDelete_ACommitWhoseAcknowledgementIsLost_AnswersSuccess_AndStillNotifies()
+    {
+        // The commit lands and its reply is lost: a replay would find the report resolved and refuse it,
+        // skipping the post-commit work. verifySucceeded sees it resolved and the call succeeds.
+        int authorId = await SeedUserAsync("Author");
+        int storyId = await SeedStoryAsync(authorId);
+        string cover = $"/uploads/stories/{storyId}/cover.png";
+        using (IServiceScope seed = Factory.Services.CreateScope())
+            await Db(seed).StoryListings.Where(l => l.StoryId == storyId)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.CoverArtRelativeUrl, cover));
+        int reporterId = await SeedUserAsync("R1");
+        long reportId = await SubmitAsAsync(reporterId, ReportedEntityType.Story, storyId);
+        using IServiceScope storageScope = Factory.Services.CreateScope();
+        ThrowingDeleteImageStorageService storage = new(storageScope.ServiceProvider.GetRequiredService<IImageStorageService>());
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await ResolveLosingTheFirstCommitAcknowledgementAsync(
+            svc => svc.ResolveWithRemovalAsync(reportId, "Illegal content.", hardDelete: true), storage);
+
+        storage.DeleteAttempts.Should().Equal([cover], "the committed attempt's cover delete still runs");
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(scope);
+        (await db.Stories.AnyAsync(s => s.StoryId == storyId)).Should().BeFalse();
+        (await db.Notifications.AnyAsync(n => n.RecipientUserId == reporterId
+            && n.NotificationTypeId == NotificationTypeEnum.ReportResolved && n.RelatedEntityId == reportId))
+            .Should().BeTrue("the committed attempt's notifications still run");
+        (await db.Notifications.AnyAsync(n => n.RecipientUserId == authorId
+            && n.NotificationTypeId == NotificationTypeEnum.ContentRemoved)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task NoActionAndAccountAction_ACommitWhoseAcknowledgementIsLost_AnswerSuccess_AndStillNotify()
+    {
+        // The other two resolve paths pass their own status and text to the same check.
+        int authorId = await SeedUserAsync("Author");
+        int storyId = await SeedStoryAsync(authorId);
+        (int r1, int r2) = (await SeedUserAsync("R1"), await SeedUserAsync("R2"));
+        long noAction = await SubmitAsAsync(r1, ReportedEntityType.Story, storyId);
+        long warn = await SubmitAsAsync(r2, ReportedEntityType.Story, storyId);
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await ResolveLosingTheFirstCommitAcknowledgementAsync(svc => svc.ResolveNoActionAsync(noAction, null));
+        await ResolveLosingTheFirstCommitAcknowledgementAsync(
+            svc => svc.ApplyAccountActionAsync(warn, ModeratorActionType.WarnUser, "Warned."));
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(scope);
+        (await db.Notifications.AnyAsync(n => n.RecipientUserId == r1
+            && n.NotificationTypeId == NotificationTypeEnum.ReportResolvedNoAction && n.RelatedEntityId == noAction))
+            .Should().BeTrue();
+        (await db.Notifications.AnyAsync(n => n.RecipientUserId == r2
+            && n.NotificationTypeId == NotificationTypeEnum.ReportResolved && n.RelatedEntityId == warn))
+            .Should().BeTrue();
+        (await db.Notifications.AnyAsync(n => n.RecipientUserId == authorId
+            && n.NotificationTypeId == NotificationTypeEnum.AccountWarning)).Should().BeTrue();
+        (await StoryCounterAsync(storyId)).Should().Be(0, "each resolve decremented once, never replayed");
+    }
+
+    [Fact]
     public async Task ResolveNoAction_LeavesTheSiblingsOpen_AndTheCounterAtNMinusOne()
     {
         int storyId = await SeedStoryAsync(await SeedUserAsync("Author"));
@@ -903,6 +962,22 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
 
     private static ApplicationDbContext Db(IServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+    /// <summary>Runs <paramref name="resolve"/> on the production service over a write context whose first
+    /// commit lands but loses its acknowledgement; <paramref name="args"/> replace its DI services.</summary>
+    private async Task ResolveLosingTheFirstCommitAcknowledgementAsync(
+        Func<ServerModerationWriteService, Task> resolve, params object[] args)
+    {
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+        using (IServiceScope modScope = Factory.Services.CreateScope())
+        {
+            (ServerModerationWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerModerationWriteService>(modScope, ConnectionString, lostAck, args);
+            await using (writeDb)
+                await resolve(svc);
+        }
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+    }
 
     private IModerationWriteService Mod()
     {
