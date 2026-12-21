@@ -37,10 +37,16 @@ builder.Services.AddHttpContextAccessor();
 
 // ProblemDetails envelope for the JSON API surface (WU-ErrorHandling2, 2026-07-30):
 // error-handling.md §"The API error envelope". ApiExceptionHandler is the backstop for
-// exceptions no endpoint's own EndpointHelpers.ExecuteAsync caught; scoped to /api/* only, so
-// the HTML UseExceptionHandler("/Error") path below is unaffected.
+// exceptions no endpoint's own EndpointHelpers.ExecuteAsync caught; outside /api/* it answers only
+// a bad request, with its bare status, so every other exception still reaches the HTML
+// UseExceptionHandler("/Error") path below.
 builder.Services.AddProblemDetails(ApiExceptionHandler.ConfigureProblemDetails);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+// The binder's refusal (a missing or unbindable parameter, an unreadable body) throws in every
+// environment, not only Development's default, so ApiExceptionHandler gives an /api refusal its
+// envelope rather than the binder's body-less 400, which the status-code page re-executes into HTML
+// on a GET.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 // A polymorphic interface sent with no type discriminator (a story tag without its "$type") is a body
 // the binder cannot read, but System.Text.Json refuses it with a NotSupportedException the binder lets
 // through as a 500; a JsonException it answers 400 like any other unreadable body.
@@ -643,11 +649,11 @@ catch (Exception ex)
 
 if (app.Environment.IsDevelopment())
 {
-    // No HTML fallback path in dev (matches prior behavior for non-/api requests — this app had
-    // no exception-handling middleware at all in dev before WU-ErrorHandling2). The parameterless
-    // overload only runs the DI-registered IExceptionHandler set: ApiExceptionHandler answers
-    // /api/* failures with the JSON envelope (needed for local dev/testing against the API
-    // surface); anything else falls through and rethrows exactly as before.
+    // No HTML fallback path in dev. The parameterless overload runs the DI-registered
+    // IExceptionHandler set: ApiExceptionHandler answers /api/* failures with the JSON envelope
+    // (needed for local dev/testing against the API surface) and a bad request anywhere with its
+    // bare status. Any other exception gets the registered ProblemDetails service's 500, not a
+    // rethrow: ExceptionHandlerMiddleware rethrows only once the response has started or on a 404.
     app.UseExceptionHandler();
     app.UseWebAssemblyDebugging();
     app.UseMigrationsEndPoint();
@@ -657,8 +663,9 @@ else
 {
     // Same DI-registered IExceptionHandler set runs first here too (ExceptionHandlerMiddleware
     // always consults it regardless of which overload configured the instance) — ApiExceptionHandler
-    // answers /api/* failures with the JSON envelope; everything else falls back to the HTML
-    // "/Error" page (Error.razor) as before. error-handling.md §"The API error envelope".
+    // answers /api/* failures with the JSON envelope and a bad request anywhere with its bare
+    // status; every other exception falls back to the HTML "/Error" page (Error.razor).
+    // error-handling.md §"The API error envelope".
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }

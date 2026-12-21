@@ -359,12 +359,6 @@ next id: TA-0157
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0140 · bug · Outside Development the binder's refusal of an API request carries no ProblemDetails body
-- do: outside Development, an /api request the binder refuses, a missing or unbindable query parameter or an unreadable body, answers its status with a bodied ProblemDetails as it does in Development, and a GET is never re-executed into the HTML status-code page
-- why: the binder throws only where RouteHandlerOptions.ThrowOnBadRequest is on, the Development default, so elsewhere it answers a body-less 400 that UseStatusCodePagesWithReExecute turns into the HTML /status-code/400 page on a GET, against error-handling.md's envelope for every /api failure; found by TA-0050's fidelity review by reading the code on 2026-12-19, not observed
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs
-- added: 2026-12-19
-
 ### TA-0141 · bug · The chapter editor's Add alternate version button always fails
 - do: the chapter editor's `+ Add alternate version` button adds a version of the chapter and opens it in the editor, while the alternate save still refuses blank chapter text like every chapter save
 - why: AddAlternateAsync posts ChapterText `<p></p>`, which ChapterValidations' required-content check refuses, so every click answers 400 `Chapter content must not be empty.` and adds nothing; seen by TA-0069's correctness review in WASM mode and by its finisher on the circuit on 2026-12-19, on /story/1/chapter/6/edit

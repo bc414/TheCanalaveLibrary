@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheCanalaveLibrary.Client;
@@ -198,6 +199,21 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         body.RootElement.GetProperty("status").GetInt32().Should().Be(400);
+        body.RootElement.GetProperty("detail").GetString().Should().Contain("int page");
+    }
+
+    // The binder throws by default only in Development, so this host runs as Production.
+    [Fact]
+    public async Task OutsideDevelopment_APagedRead_MissingItsPageParameter_Returns400Envelope_NotHtml()
+    {
+        using var production = Factory.WithWebHostBuilder(builder =>
+            builder.UseEnvironment(Microsoft.Extensions.Hosting.Environments.Production));
+
+        HttpResponseMessage response = await production.CreateClient().GetAsync("/api/blog-posts/by-author/4?pageSize=2");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         body.RootElement.GetProperty("detail").GetString().Should().Contain("int page");
     }
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -13,8 +14,9 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// <summary>
 /// Unit tests for <see cref="ApiExceptionHandler"/> (WU-ErrorHandling2, 2026-07-30) — constructed
 /// directly over a minimal <see cref="IProblemDetailsService"/>, no host. The behavior worth
-/// pinning: the handler answers only <c>/api/*</c> requests (everything else falls through to the
-/// existing HTML <c>UseExceptionHandler("/Error")</c> path), and the JSON body it writes carries a
+/// pinning: outside <c>/api/*</c> the handler answers only a bad request, with its bare status
+/// (everything else falls through to the HTML <c>UseExceptionHandler("/Error")</c> path), and the
+/// JSON body it writes carries a
 /// <c>traceId</c> extension the client reconstructs into <c>ServerFaultException</c>. Tier: Unit.
 /// </summary>
 public class ApiExceptionHandlerTests
@@ -100,6 +102,42 @@ public class ApiExceptionHandlerTests
         handled.Should().BeFalse();
         httpContext.Response.StatusCode.Should().Be(StatusCodes.Status200OK); // untouched default
         body.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TryHandleAsync_TheBindersRefusal_OnANonApiPath_AnswersItsBareStatus_NotThe500Page()
+    {
+        DefaultHttpContext httpContext = NewHttpContext("/Account/Logout");
+        using MemoryStream body = new();
+        httpContext.Response.Body = body;
+
+        bool handled = await NewHandler().TryHandleAsync(
+            httpContext, new BadHttpRequestException("Required parameter \"string returnUrl\" was not provided."),
+            CancellationToken.None);
+
+        handled.Should().BeTrue();
+        httpContext.Response.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+        body.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TryHandleAsync_ReExecutedToTheErrorPage_JudgesTheRequestsOwnPath()
+    {
+        // Outside Development UseExceptionHandler("/Error") rewrites Request.Path before the handlers run.
+        DefaultHttpContext httpContext = NewHttpContext("/Error");
+        httpContext.Features.Set<IExceptionHandlerPathFeature>(new ExceptionHandlerFeature
+        {
+            Error = new InvalidOperationException("boom"), Path = "/api/stories/query",
+        });
+        using MemoryStream body = new();
+        httpContext.Response.Body = body;
+
+        bool handled = await NewHandler().TryHandleAsync(
+            httpContext, new InvalidOperationException("boom"), CancellationToken.None);
+
+        handled.Should().BeTrue();
+        httpContext.Response.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+        body.Length.Should().BePositive();
     }
 
     private static ApiExceptionHandler NewHandler(ILogger<ApiExceptionHandler>? logger = null)
