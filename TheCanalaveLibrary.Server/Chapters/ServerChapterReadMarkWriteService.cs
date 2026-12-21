@@ -66,31 +66,10 @@ public class ServerChapterReadMarkWriteService(
             .FirstOrDefaultAsync();
         if (chapter is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
 
-        UserChapterInteraction? row = await writeDb.UserChapterInteractions
-            .FirstOrDefaultAsync(i => i.UserId == userId && i.ChapterId == chapterId);
-
-        if (row is null)
-        {
-            writeDb.UserChapterInteractions.Add(new UserChapterInteraction
-            {
-                UserId              = userId,
-                ChapterId           = chapterId,
-                IsRead              = true,
-                ReadProgress        = 1f,
-                LastInteractionDate = DateTime.UtcNow
-            });
-        }
-        else
-        {
-            row.IsRead              = true;
-            row.ReadProgress        = 1f;
-            row.LastInteractionDate = DateTime.UtcNow;
-        }
-
         // Drop any in-flight buffered ping BEFORE saving — its high-water merge on the next flush
         // would otherwise resurrect the overridden progress (the whole reason for this seam).
         progressBuffer.Discard(userId, chapterId);
-        await writeDb.SaveChangesAsync();
+        await MarkReadAsync(userId, [chapterId]);
 
         // "Read it elsewhere" implies reading began; idempotent, never clears other flags.
         await usiWrite.MarkStartedAsync(chapter.StoryId);
@@ -133,32 +112,8 @@ public class ServerChapterReadMarkWriteService(
         List<int> chapterIds = await GetPublishedChapterIdsAsync(storyId);
         if (chapterIds.Count == 0) return;
 
-        List<UserChapterInteraction> existing = await LoadRowsAsync(userId, chapterIds);
-
-        DateTime nowUtc = DateTime.UtcNow;
-        foreach (UserChapterInteraction row in existing)
-        {
-            row.IsRead              = true;
-            row.ReadProgress        = 1f;
-            row.LastInteractionDate = nowUtc;
-        }
-
-        // Create rows for never-touched chapters.
-        HashSet<int> existingIds = existing.Select(r => r.ChapterId).ToHashSet();
-        foreach (int chapterId in chapterIds.Where(id => !existingIds.Contains(id)))
-        {
-            writeDb.UserChapterInteractions.Add(new UserChapterInteraction
-            {
-                UserId              = userId,
-                ChapterId           = chapterId,
-                IsRead              = true,
-                ReadProgress        = 1f,
-                LastInteractionDate = nowUtc
-            });
-        }
-
         progressBuffer.Discard(userId, chapterIds);
-        await writeDb.SaveChangesAsync();
+        await MarkReadAsync(userId, chapterIds);
 
         await usiWrite.MarkStartedAsync(storyId);
 
@@ -220,6 +175,20 @@ public class ServerChapterReadMarkWriteService(
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Marks the caller's rows read, creating the absent ones, in one upsert: a concurrent mark of
+    /// the same chapter lands on the winner's row instead of a 500 on its key. The ids go in sorted, so
+    /// two concurrent marks of one story lock its rows in one order and never deadlock.
+    /// </summary>
+    private Task MarkReadAsync(int userId, List<int> chapterIds) =>
+        writeDb.Database.ExecuteSqlAsync($"""
+            INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date)
+            SELECT {userId}, x.chapter_id, TRUE, 1, {DateTime.UtcNow}
+            FROM unnest({chapterIds.Order().ToArray()}) AS x(chapter_id)
+            ON CONFLICT (user_id, chapter_id) DO UPDATE SET
+                is_read = TRUE, read_progress = 1, last_interaction_date = EXCLUDED.last_interaction_date
+            """);
 
     /// <summary>Published chapters only — drafts are invisible to readers and stay untouched.</summary>
     private Task<List<int>> GetPublishedChapterIdsAsync(int storyId) =>

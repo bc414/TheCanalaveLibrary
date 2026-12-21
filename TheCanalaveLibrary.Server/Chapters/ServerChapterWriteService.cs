@@ -149,37 +149,52 @@ public class ServerChapterWriteService(
         string? sanitizedBottom = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
         int wordCount           = ChapterText.CountWords(sanitizedText);
 
-        Chapter? chapter = await writeDb.Chapters
-            .FirstOrDefaultAsync(c => c.ChapterId == chapterId);
-        if (chapter is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
-
-        // Next SortOrder = max existing + 1 (unique (ChapterId, SortOrder) index).
-        int nextSortOrder = await writeDb.ChapterContents
-            .Where(cc => cc.ChapterId == chapterId)
-            .Select(cc => (int?)cc.SortOrder)
-            .MaxAsync() ?? -1;
-        nextSortOrder++;
-
-        ChapterContent altVersion = new()
+        IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
+        long altVersionId = await strategy.ExecuteAsync(async () =>
         {
-            ChapterId        = chapterId,
-            AuthorId         = userId,
-            SortOrder        = nextSortOrder,
-            ChapterText      = sanitizedText,
-            TopAuthorsNote   = sanitizedTop,
-            BottomAuthorsNote = sanitizedBottom,
-            WordCount        = wordCount,
-            Rating           = dto.Rating,
-            VersionName      = dto.VersionName,
-            // Per-version provenance (owner ruling): an alternate of an already-published chapter is publicly
-            // readable at once (ServerChapterReadService serves every version of a published
-            // chapter), so it is stamped now; one on an unpublished chapter waits for its first
-            // publish. Never touches Chapter.FirstPublishedDate — adding a version is an update.
-            PublishDate      = chapter.IsPublished ? DateTime.UtcNow : null
-        };
+            // A retried attempt must not inherit the failed one's tracked graph (CreateChapterAsync's reason).
+            writeDb.ChangeTracker.Clear();
+            await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
 
-        writeDb.ChapterContents.Add(altVersion);
-        await writeDb.SaveChangesAsync();
+            // The MAX + 1 read below races a concurrent add of the same chapter at Read Committed, so the
+            // chapter row is locked first: the next add waits here, then reads the number after this one.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM chapters WHERE chapter_id = {chapterId} FOR NO KEY UPDATE");
+
+            Chapter? chapter = await writeDb.Chapters
+                .FirstOrDefaultAsync(c => c.ChapterId == chapterId);
+            if (chapter is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
+
+            // Next SortOrder = max existing + 1 (unique (ChapterId, SortOrder) index).
+            int nextSortOrder = await writeDb.ChapterContents
+                .Where(cc => cc.ChapterId == chapterId)
+                .Select(cc => (int?)cc.SortOrder)
+                .MaxAsync() ?? -1;
+            nextSortOrder++;
+
+            ChapterContent altVersion = new()
+            {
+                ChapterId        = chapterId,
+                AuthorId         = userId,
+                SortOrder        = nextSortOrder,
+                ChapterText      = sanitizedText,
+                TopAuthorsNote   = sanitizedTop,
+                BottomAuthorsNote = sanitizedBottom,
+                WordCount        = wordCount,
+                Rating           = dto.Rating,
+                VersionName      = dto.VersionName,
+                // Per-version provenance (owner ruling): an alternate of an already-published chapter is publicly
+                // readable at once (ServerChapterReadService serves every version of a published
+                // chapter), so it is stamped now; one on an unpublished chapter waits for its first
+                // publish. Never touches Chapter.FirstPublishedDate — adding a version is an update.
+                PublishDate      = chapter.IsPublished ? DateTime.UtcNow : null
+            };
+
+            writeDb.ChapterContents.Add(altVersion);
+            await writeDb.SaveChangesAsync();
+            await tx.CommitAsync();
+            return altVersion.ChapterContentId;
+        });
 
         // VersionCount was the codebase's last tracked `++` — a read-modify-write that loses one of two
         // concurrent increments. Atomic and post-commit like every sibling counter (owner ruling;
@@ -189,7 +204,7 @@ public class ServerChapterWriteService(
             .Where(c => c.ChapterId == chapterId)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.VersionCount, c => c.VersionCount + 1));
 
-        return altVersion.ChapterContentId;
+        return altVersionId;
     }
 
     public async Task UpdateChapterContentAsync(UpdateChapterContentDto dto)

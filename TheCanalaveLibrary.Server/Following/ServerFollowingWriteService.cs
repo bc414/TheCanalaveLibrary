@@ -102,20 +102,23 @@ public class ServerFollowingWriteService(
     {
         int actorId = ActiveUser.RequireUserId();
 
-        FollowedUser? row = await writeDb.FollowedUsers
-            .FirstOrDefaultAsync(f => f.UserId == actorId && f.FollowedUserId == targetUserId);
+        IQueryable<FollowedUser> row = writeDb.FollowedUsers
+            .Where(f => f.UserId == actorId && f.FollowedUserId == targetUserId);
+        FollowingValidationException notFollowing =
+            new(["Cannot set alert preference — you are not following this user."]);
 
-        if (row is null)
-            throw new FollowingValidationException(["Cannot set alert preference — you are not following this user."]);
+        bool? current = await row.Select(f => (bool?)f.ReceiveAlerts).FirstOrDefaultAsync();
+        if (current is null) throw notFollowing;
 
         // Kind (g), raise only (owner ruling): switching alerts back on re-enrolls the actor in
         // the target's notification fan-out — the same entanglement FollowAsync's guard refuses for
         // a profile the actor can no longer see. Switching them off is a clear and stays unguarded.
-        if (receiveAlerts && !row.ReceiveAlerts)
+        if (receiveAlerts && current == false)
             await RequireProfileVisibleAsync(targetUserId);
 
-        row.ReceiveAlerts = receiveAlerts;
-        await writeDb.SaveChangesAsync();
+        // Set-based, so an unfollow that lands first leaves 0 rows and the refusal it would get after it.
+        int updated = await row.ExecuteUpdateAsync(s => s.SetProperty(f => f.ReceiveAlerts, receiveAlerts));
+        if (updated == 0) throw notFollowing;
     }
 
     public async Task VouchAsync(int targetUserId, string? vouchText)

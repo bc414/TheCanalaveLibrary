@@ -217,21 +217,25 @@ public class ServerStoryLineageWriteService(
     {
         int userId = RequireAuthenticatedUser();
 
-        StoryLineage? link = await writeDb.StoryLineages.FindAsync(sourceStoryId, targetStoryId, typeId);
-        if (link is null) return; // idempotent — no-op if not present
+        bool exists = await writeDb.StoryLineages.AnyAsync(l => l.SourceStoryId == sourceStoryId
+                                                                && l.TargetStoryId == targetStoryId
+                                                                && l.RelationshipTypeId == typeId);
+        if (!exists) return; // idempotent — no-op if not present
 
-        Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == link.SourceStoryId);
+        Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId);
         if (source is null || source.AuthorId != userId)
             throw new UnauthorizedAccessException("You must own the source story to remove a lineage link.");
 
-        // Transition-delta — same reasoning as RejectLineageAsync: capture status before removing.
-        // (typeId is already the method's own parameter — the FindAsync lookup key above.)
-        bool wasApproved = link.StatusId == StoryLineageStatus.Approved;
+        // Transition-delta — same reasoning as RejectLineageAsync: the status is the one the delete
+        // removed, returned by the delete itself, so a concurrent delete's loser removes nothing and
+        // moves no counter.
+        List<bool> wasApproved = await writeDb.Database.SqlQuery<bool>($"""
+            DELETE FROM story_lineages
+            WHERE source_story_id = {sourceStoryId} AND target_story_id = {targetStoryId} AND relationship_type_id = {typeId}
+            RETURNING status_id = {(short)StoryLineageStatus.Approved} AS "Value"
+            """).ToListAsync();
 
-        writeDb.StoryLineages.Remove(link);
-        await writeDb.SaveChangesAsync();
-
-        if (wasApproved)
+        if (wasApproved is [true])
         {
             Story? target = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == targetStoryId);
             await AdjustInspirationCounterAsync(typeId, target?.AuthorId, source.AuthorId, delta: -1);

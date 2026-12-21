@@ -172,18 +172,18 @@ public class ServerStoryAcknowledgmentWriteService(
         if (!ownsStory)
             throw new UnauthorizedAccessException("You must own the story to revoke a credit on it.");
 
-        StoryAcknowledgment? credit = await writeDb.StoryAcknowledgments.FindAsync(storyId, acknowledgedUserId, roleId);
-        if (credit is null) return; // idempotent for the owner — no-op if not present
-
-        bool wasAccepted = credit.StatusId == StoryAcknowledgmentStatus.Accepted;
-
         // Revoke removes the credit assertion entirely — the author retracting a claim, not a
         // decision the recipient made, so there is no reuse-the-row history to preserve (unlike
-        // Decline, which stays a row for a future re-credit).
-        writeDb.StoryAcknowledgments.Remove(credit);
-        await writeDb.SaveChangesAsync();
+        // Decline, which stays a row for a future re-credit). One statement returns the status it
+        // deleted, so a concurrent revoke's loser deletes nothing and moves no counter, and an
+        // absent credit is the owner's idempotent no-op.
+        List<bool> wasAccepted = await writeDb.Database.SqlQuery<bool>($"""
+            DELETE FROM story_acknowledgments
+            WHERE story_id = {storyId} AND acknowledged_user_id = {acknowledgedUserId} AND acknowledgment_role_id = {roleId}
+            RETURNING status_id = {(short)StoryAcknowledgmentStatus.Accepted} AS "Value"
+            """).ToListAsync();
 
-        if (!wasAccepted || roleId != BetaReaderRoleId) return;
+        if (wasAccepted is not [true] || roleId != BetaReaderRoleId) return;
 
         // Transition-delta: the credit WAS counted (Accepted), so removing it must undo that —
         // mirrors the UserStoryInteraction-derived counters' rule (layer2-services.md).

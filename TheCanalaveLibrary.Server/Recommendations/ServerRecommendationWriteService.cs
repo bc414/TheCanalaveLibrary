@@ -490,9 +490,9 @@ public class ServerRecommendationWriteService(
 
         // Idempotent — composite PK prevents duplicates. A lingering attribution for this rec (a Yes
         // retried after its first save) is still consumed, so the prompt can never come back.
-        bool alreadyRecorded = await writeDb.RecommendationSuccesses
+        Task<bool> AlreadyRecordedAsync() => writeDb.RecommendationSuccesses
             .AnyAsync(s => s.UserId == userId && s.RecommendationId == recommendationId);
-        if (alreadyRecorded)
+        if (await AlreadyRecordedAsync())
         {
             await writeDb.UserStoryRecommendationSources
                 .Where(s => s.UserId == userId && s.SourceRecommendationId == recommendationId)
@@ -504,26 +504,31 @@ public class ServerRecommendationWriteService(
         // attribution for exactly this recommendation on its story — the row a card Read It Later or a
         // 90%-read direct link created — and a rec that is still displayable. Without it the success was
         // a faucet: any signed-in reader could credit any visible rec. Refused as not-found (kind (g)).
-        UserStoryRecommendationSource? attribution = await writeDb.UserStoryRecommendationSources
-            .FirstOrDefaultAsync(s => s.UserId == userId
-                                      && s.StoryId == rec.StoryId
-                                      && s.SourceRecommendationId == recommendationId);
-        if (attribution is null || rec.StatusId != ApprovedStatusId || rec.IsTakenDown)
+        if (rec.StatusId != ApprovedStatusId || rec.IsTakenDown)
             throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
-        // Record + consume in one save (owner ruling — the answered prompt never reappears).
-        writeDb.RecommendationSuccesses.Add(new RecommendationSuccess
+        // Record + consume in one statement (owner ruling — the answered prompt never reappears). The
+        // record exists only if this call consumed the attribution, so a concurrent Yes waits on the
+        // row, finds it gone and records nothing; it then answers as it would after the winner.
+        int recorded = await writeDb.Database.ExecuteSqlAsync($"""
+            WITH consumed AS (
+                DELETE FROM user_story_recommendation_sources
+                WHERE user_id = {userId} AND story_id = {rec.StoryId} AND source_recommendation_id = {recommendationId}
+                RETURNING 1)
+            INSERT INTO recommendation_successes (user_id, recommendation_id)
+            SELECT {userId}, {recommendationId} WHERE EXISTS (SELECT 1 FROM consumed)
+            ON CONFLICT (user_id, recommendation_id) DO NOTHING
+            """);
+        if (recorded == 0)
         {
-            UserId           = userId,
-            RecommendationId = recommendationId
-        });
-        writeDb.UserStoryRecommendationSources.Remove(attribution);
-        await writeDb.SaveChangesAsync();
+            if (!await AlreadyRecordedAsync())
+                throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
+            return;
+        }
 
         // Atomic delta after the insert commits (layer2-services.md counter rule — a tracked ++
         // is a read-modify-write that loses updates when concurrent readers trigger the same
-        // recommendation). Ordering matters: if the insert had thrown (composite-PK race),
-        // this increment never runs.
+        // recommendation). Gated on the insert's rows-affected, so a lost race never counts.
         await writeDb.Recommendations
             .Where(r => r.RecommendationId == recommendationId)
             .ExecuteUpdateAsync(s => s.SetProperty(

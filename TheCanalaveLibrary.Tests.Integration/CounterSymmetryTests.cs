@@ -338,7 +338,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     // ── Atomic counters: VersionCount (owner ruling) and the like toggles' landed value ──
 
     [Fact]
-    public async Task AddAlternateVersion_AConcurrentIncrementLandingBeforeTheSave_IsNotLost()
+    public async Task AddAlternateVersion_AConcurrentIncrementLandingBeforeTheIncrement_IsNotLost()
     {
         SetActiveUser(_authorId);
         int chapterId;
@@ -347,8 +347,9 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
                 new CreateChapterDto { StoryId = _storyId, ChapterText = "<p>Primary.</p>" });
 
         // Another version's +1 lands after this call loaded the chapter (VersionCount 1) and before its
-        // save. The old tracked `++` wrote back 2 — the competitor's increment was lost.
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO chapter_contents",
+        // increment. The old tracked `++` wrote back 2 — the competitor's increment was lost. It lands
+        // after the version's commit, since until then the add holds the chapter row.
+        InterleavingCommandInterceptor interceptor = new(ConnectionString, "UPDATE chapters",
             interleavedSql: $"UPDATE chapters SET version_count = version_count + 1 WHERE chapter_id = {chapterId};",
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -604,6 +605,132 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     }
 
     [Fact]
+    public async Task MarkChapterRead_ACompetingMarkLandingBeforeTheInsert_LandsOnItsRow()
+    {
+        int chapterId = await SeedPublishedChapterAsync();
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerChapterReadMarkWriteService>("INSERT INTO user_chapter_interactions",
+            $"INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date) VALUES ({_readerId}, {chapterId}, false, 0.5, now());",
+            svc => svc.SetChapterReadAsync(chapterId, true));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        UserChapterInteraction row = await Db(verify).UserChapterInteractions.SingleAsync(i => i.UserId == _readerId);
+        row.IsRead.Should().BeTrue();
+        row.ReadProgress.Should().Be(1f);
+    }
+
+    [Fact]
+    public async Task MarkAllChaptersRead_ACompetingMarkLandingBeforeTheInsert_LandsOnItsRow()
+    {
+        int chapterId = await SeedPublishedChapterAsync();
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerChapterReadMarkWriteService>("INSERT INTO user_chapter_interactions",
+            $"INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date) VALUES ({_readerId}, {chapterId}, false, 0.5, now());",
+            svc => svc.SetAllChaptersReadAsync(_storyId, true));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).UserChapterInteractions.SingleAsync(i => i.UserId == _readerId)).IsRead.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RecordSuccess_ACompetingYesLandingBeforeTheRecord_AnswersAsAlreadyRecorded_AndCountsNothing()
+    {
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, HasStarted = true });
+        await ExecuteAsync($"INSERT INTO user_story_recommendation_sources (user_id, story_id, source_recommendation_id) VALUES ({_readerId}, {_storyId}, {recId});");
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerRecommendationWriteService>("recommendation_successes (user_id",
+            $"""
+            DELETE FROM user_story_recommendation_sources WHERE user_id = {_readerId};
+            INSERT INTO recommendation_successes (user_id, recommendation_id) VALUES ({_readerId}, {recId});
+            """,
+            svc => svc.RecordSuccessAsync(recId));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        (await db.RecommendationSuccesses.CountAsync(s => s.UserId == _readerId)).Should().Be(1);
+        (await db.UserStoryRecommendationSources.AnyAsync(s => s.UserId == _readerId)).Should().BeFalse();
+        (await db.Recommendations.Where(r => r.RecommendationId == recId).Select(r => r.SuccessfulRecCount).SingleAsync())
+            .Should().Be(0, "the competing raw record counted nothing, and the loser recorded nothing to count");
+    }
+
+    [Fact]
+    public async Task SetReceiveAlerts_AnUnfollowLandingBeforeTheWrite_IsRefusedAsNotFollowing()
+    {
+        await SeedFollowAsync(_readerId, _authorId);
+        SetActiveUser(_readerId);
+        await FluentActions.Awaiting(() => LoseRaceAsync<ServerFollowingWriteService>("UPDATE followed_users",
+                $"DELETE FROM followed_users WHERE user_id = {_readerId} AND followed_user_id = {_authorId};",
+                svc => svc.SetReceiveAlertsAsync(_authorId, false)))
+            .Should().ThrowAsync<FollowingValidationException>().WithMessage("*not following*");
+    }
+
+    [Fact]
+    public async Task RevokeCredit_ACompetingRevokeLandingBeforeTheDelete_IsANoOp_AndUncountsNothing()
+    {
+        using (IServiceScope seed = Factory.Services.CreateScope())
+        {
+            Db(seed).StoryAcknowledgments.Add(new StoryAcknowledgment
+            {
+                StoryId = _storyId, AcknowledgedUserId = _readerId, AcknowledgmentRoleId = 1,
+                StatusId = StoryAcknowledgmentStatus.Accepted, DateAcknowledged = DateTime.UtcNow,
+            });
+            await Db(seed).SaveChangesAsync();
+        }
+        await ExecuteAsync($"UPDATE user_stats SET acknowledged_as_beta_reader_count = 1 WHERE user_id = {_readerId};");
+        SetActiveUser(_authorId);
+        await LoseRaceAsync<ServerStoryAcknowledgmentWriteService>("DELETE FROM story_acknowledgments",
+            $"DELETE FROM story_acknowledgments WHERE story_id = {_storyId};",
+            svc => svc.RevokeAsync(_storyId, _readerId, 1));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).UserStats.Where(us => us.UserId == _readerId).Select(us => us.AcknowledgedAsBetaReaderCount).SingleAsync())
+            .Should().Be(1, "the competing raw delete uncounted nothing, so neither does the loser");
+    }
+
+    [Fact]
+    public async Task DeleteLineage_ACompetingDeleteLandingBeforeTheDelete_IsANoOp_AndUncountsNothing()
+    {
+        (int sourceStoryId, int targetStoryId) = await RequestInspiredByAsync();
+        SetActiveUser(_authorId);
+        await ApproveAsync(sourceStoryId, targetStoryId);
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerStoryLineageWriteService>("DELETE FROM story_lineages",
+            $"DELETE FROM story_lineages WHERE source_story_id = {sourceStoryId};",
+            svc => svc.DeleteLineageAsync(sourceStoryId, targetStoryId, 1));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).UserStats.Where(us => us.UserId == _authorId).Select(us => us.AcknowledgedAsInspirationCount).SingleAsync())
+            .Should().Be(1, "the approve counted once, and the competing raw delete uncounted nothing, so neither does the loser");
+    }
+
+    [Fact]
+    public async Task AddAlternateVersion_DuringAConcurrentAddOnTheChapter_WaitsForIt_AndTakesTheSortOrderAfterIt()
+    {
+        int chapterId = await SeedPublishedChapterAsync();
+        await using NpgsqlConnection competing = new(ConnectionString);
+        await competing.OpenAsync();
+        await using NpgsqlTransaction tx = await competing.BeginTransactionAsync();
+        await using (NpgsqlCommand open = new($"""
+            SELECT 1 FROM chapters WHERE chapter_id = {chapterId} FOR NO KEY UPDATE;
+            INSERT INTO chapter_contents (chapter_id, author_id, sort_order, chapter_text, word_count) VALUES ({chapterId}, {_authorId}, 1, '<p>Competing.</p>', 1);
+            """, competing, tx))
+            await open.ExecuteNonQueryAsync();
+
+        SetActiveUser(_authorId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        Task<long> add = scope.ServiceProvider.GetRequiredService<IChapterWriteService>()
+            .AddAlternateVersionAsync(chapterId, new CreateChapterDto { StoryId = _storyId, ChapterText = "<p>Mine.</p>" });
+        (await WaitUntilAsync(AnyLockWaitAsync)).Should().BeTrue("the add reached the chapter row the other add holds");
+        await tx.CommitAsync();
+        long contentId = await add;
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await Db(verify).ChapterContents.SingleAsync(c => c.ChapterContentId == contentId)).SortOrder
+            .Should().Be(2, "the add waited for the other, then read the sort order after it");
+    }
+
+    [Fact]
     public async Task CreateChapter_DuringAConcurrentCreateOnTheStory_WaitsForIt_AndTakesTheNumberAfterIt()
     {
         // A concurrent create holds the story's row lock, its chapter 1 not yet committed. Without the
@@ -846,8 +973,23 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     }
 
     /// <summary>A comment by the author on a published chapter of <c>_storyId</c>, so the reader can
-    /// see (and like) it. Chapter inline with the two-step <c>PrimaryContentId</c>.</summary>
+    /// see (and like) it.</summary>
     private async Task<long> SeedCommentOnAPublishedChapterAsync()
+    {
+        int chapterId = await SeedPublishedChapterAsync();
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(scope);
+        ChapterComment comment = new()
+        {
+            ChapterId = chapterId, UserId = _authorId, CommentText = "<p>Hi.</p>", DatePosted = DateTime.UtcNow,
+        };
+        db.ChapterComments.Add(comment);
+        await db.SaveChangesAsync();
+        return comment.CommentId;
+    }
+
+    /// <summary>A published chapter 1 of <c>_storyId</c>, inline with the two-step <c>PrimaryContentId</c>.</summary>
+    private async Task<int> SeedPublishedChapterAsync()
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = Db(scope);
@@ -866,13 +1008,8 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         db.ChapterContents.Add(content);
         await db.SaveChangesAsync();
         chapter.PrimaryContentId = content.ChapterContentId;
-        ChapterComment comment = new()
-        {
-            ChapterId = chapter.ChapterId, UserId = _authorId, CommentText = "<p>Hi.</p>", DatePosted = DateTime.UtcNow,
-        };
-        db.ChapterComments.Add(comment);
         await db.SaveChangesAsync();
-        return comment.CommentId;
+        return chapter.ChapterId;
     }
 
     /// <summary>The reader's story cites the author's story as "Inspired By" (type 1) — Pending, since

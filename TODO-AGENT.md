@@ -352,12 +352,6 @@ next id: TA-0151
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
 - added: 2026-12-17
 
-### TA-0126 · bug · Six more writes answer a 500 when they lose a race to the same user's write
-- do: a chapter read mark and a whole story's read marks, a recommendation's recorded success, a follow's alerts switch racing an unfollow, an alternate chapter version's add, a credit revoke and a lineage delete each answer as they would alone, or with the refusal they would get after the other, when the same user's concurrent request wins, never a 500, by the conventions skill's rule that a write resolves its race in its statement
-- why: each checks or loads and then inserts, removes or updates, so the loser hits a key or saves zero rows; three concurrent read marks of one chapter answered two 500s on pk_user_chapter_interactions, and the rest were confirmed by reading; seen in TA-0039's reviews and confirmed by its finisher on 2026-12-17
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs
-- added: 2026-12-17
-
 ### TA-0127 · bug · A random-sorted paged listing repeats and skips stories across its pages
 - do: a Random sort on an offset-paged story listing (a bookshelf tab, a profile's story tabs) keeps one shuffled order across the pages of one browse, so paging through it shows every story once
 - why: each page is a fresh `ORDER BY random()`, drawn apart from the pages before it, so no tie-break can hold its order; seen in TA-0084's correctness review and by its finisher on 2026-12-17, when four /api/stories/query pages of 3 under the Random sort gave 8 ids with as few as 4 unique while the date-published sort gave all unique
