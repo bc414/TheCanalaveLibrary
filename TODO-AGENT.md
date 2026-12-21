@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0156
+next id: TA-0157
 
 ## Entries
 
@@ -453,4 +453,10 @@ next id: TA-0156
 - do: when a discovery filter-override write on /settings is refused (any error, such as an expired session or a 400), the toggled row goes back to the value it had before the click and the refusal's message shows, as a refused notification-setting toggle does
 - why: SettingsPage.HandleToggleDiscoveryFilterAsync updates DiscoveryMatrix optimistically and never restores it on error, while NotificationSettingsPage.HandleToggleAsync puts the row back; seen by TA-0138's correctness review on WASM with a rewritten request and confirmed by its finisher's reading on 2026-12-21
 - code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
+- added: 2026-12-21
+
+### TA-0156 · bug · A request body that leaves out a member its DTO declares non-nullable answers 500
+- do: a write whose body the binder reads but which leaves out a member its DTO declares as a non-nullable reference, such as a saved tag selection posted as `{}` with no `nickname`, answers 400, never a 500 with an Error line
+- why: System.Text.Json fills an absent constructor parameter with its default, so SavedTagSelectionInput's Nickname reaches ServerSavedTagSelectionWriteService.NicknameExistsAsync as null and throws there; RespectNullableAnnotations covers a JSON null, not an absent member; seen by TA-0139's correctness review on POST /api/saved-tag-selections and confirmed by its finisher's reading on 2026-12-21
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionInput.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs
 - added: 2026-12-21
