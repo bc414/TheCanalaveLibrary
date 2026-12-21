@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0149
+next id: TA-0150
 
 ## Entries
 
@@ -512,4 +512,10 @@ next id: TA-0149
 - do: IExternalVerificationWriteService's doc for SubmitAccountForVerificationAsync names ExternalVerificationValidationException for a bad URL, a missing handle and a platform that does not exist or does not support verification, as the server throws
 - why: it says the method throws InvalidOperationException, which answers 401, while the server throws ExternalVerificationValidationException (400); seen by TA-0110's finisher on 2026-12-20 beside the request doc that item corrected
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
+- added: 2026-12-20
+
+### TA-0149 · bug · The story editor's current cover shows a broken-image glyph when its file is missing
+- do: the current-cover image in the story editor's cover control handles a miss the way StoryCard's and StoryPage's covers do, so a cover whose file is gone never renders the browser's broken-image glyph, on the circuit and on WASM
+- why: the style ruling on out-of-band asset images has every cover-art image handle a miss in markup, and StoryPropertiesForm's `Current cover` img carries src, alt and class only; seen by TA-0119's finisher on 2026-12-20 reading the markup, not observed on the running app
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
 - added: 2026-12-20
