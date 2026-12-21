@@ -162,7 +162,8 @@ double-log rule):
    server already logged.
 3. **Exception nothing caught** — `CanalaveErrorBoundary` logs `Error` with its `ErrorId`, the
    current trace id, which the fallback UI also shows the user, so a user report can be joined
-   to its trace/log. A fault that escapes even the boundaries (framework-level teardown) is
+   to its trace/log; a WASM `ServerFaultException` it does not log, showing the server's trace
+   id instead, since the server already logged it. A fault that escapes even the boundaries (framework-level teardown) is
    logged by `Microsoft.AspNetCore.Components.Server.Circuits` at `Error` — already subscribed;
    do not re-log. `CircuitOptions.DetailedErrors` stays Development-only (prod clients get
    generic circuit errors; the server log has the detail).

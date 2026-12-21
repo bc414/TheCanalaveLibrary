@@ -346,12 +346,6 @@ next id: TA-0150
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-16
 
-### TA-0122 · bug · A server fault that reaches an error boundary on WASM is logged again in the browser and shown with a client-made id
-- do: when a `ServerFaultException` reaches `CanalaveErrorBoundary`, the boundary logs nothing and shows the server's trace id as its Error ID, the server having logged the fault at Error when it produced the envelope; every other exception is still logged at Error with the id the fallback shows
-- why: OnErrorAsync logs every exception and, with no ambient Activity on WASM, shows a Guid, so a 5xx escaping a handler that catches only user-facing exceptions (CustomListPage, MyListsPage and AddToCustomListMenuInner filter on IsUserFacing) is logged twice and its id joins no server log; found in TA-0095's reviews and seen by its finisher on 2026-12-17, when TestUser's WASM rename of list 1 under a forced update failure showed the page boundary with `Error ID: 20fe9b98dc404813` and the browser console logged `fail:` with the ServerFaultException
-- code: TheCanalaveLibrary.SharedUI/Errors/CanalaveErrorBoundary.razor
-- added: 2026-12-17
-
 ### TA-0123 · bug · The Error ID a WASM server fault shows is a full traceparent, not the trace id the server logged
 - do: a 5xx envelope's `traceId` is the bare trace id ApiExceptionHandler logs, so the Error ID a WASM user sees is the same string as the server log's, as on the circuit
 - why: ApiExceptionHandler logs the bare trace id and sets it as the envelope's `traceId`, yet the client receives the W3C traceparent, likely from the default problem-details writer setting `traceId` itself (not confirmed in the framework); seen by TA-0095's correctness reviewer and its finisher on 2026-12-17, when TestUser's WASM mark read on /notifications under a forced update failure showed `Error ID: 00-b3724f6b8605225086a905cc24c07c11-128788c096850087-01` while the server log read `Unhandled exception on /api/notifications/2/mark-read (b3724f6b8605225086a905cc24c07c11)`

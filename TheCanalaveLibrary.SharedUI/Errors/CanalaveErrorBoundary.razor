@@ -8,7 +8,8 @@
 
 @* Layered fault-containment boundary (error-handling.md §"Layered error boundaries"). Subclasses
    the framework ErrorBoundary to (1) log every caught exception at Error with the island label
-   and an ErrorId the fallback also shows the user (logging.md §"Unhandled exceptions"), and
+   and an ErrorId the fallback also shows the user (logging.md §"Unhandled exceptions"), except a
+   ServerFaultException, which the server already logged and whose trace id it shows, and
    (2) auto-Recover() on navigation so a faulted island never traps the user across pages.
    Placement map (page / chrome / card / comments) lives in error-handling.md §"Layered error boundaries" — wrap independent
    islands, not every component. Catches render/lifecycle/event exceptions in its subtree only;
@@ -73,6 +74,14 @@ else
 
     protected override Task OnErrorAsync(Exception exception)
     {
+        // The server logged this fault at Error when it produced the envelope: show its trace id
+        // so the user's id joins that record, and log nothing here.
+        if (exception is ServerFaultException serverFault)
+        {
+            _errorId = serverFault.TraceId;
+            return Task.CompletedTask;
+        }
+
         // Trace id joins the on-screen ErrorId to this log record and its trace; CircuitId/UserId
         // arrive via the TelemetryCircuitHandler scope. Fallback id covers no-ambient-activity
         // hosts (unit tests, WASM) so the user is never shown a blank id.

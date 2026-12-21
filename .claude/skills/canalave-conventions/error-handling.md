@@ -120,4 +120,4 @@ keep its Sign-in link honest:
 (`ExceptionPresenter.IsUserFacing` excludes it — it's the generic-message path) but must not be
 double-logged at the client catch site: the failure was already logged at `Error` server-side
 when the envelope was produced; the client only re-presents the trace id. `CatchSiteLogging`'s
-`LogUnexpected` is the one gate that skips it.
+`LogUnexpected` and `CanalaveErrorBoundary` are the two gates that skip it.

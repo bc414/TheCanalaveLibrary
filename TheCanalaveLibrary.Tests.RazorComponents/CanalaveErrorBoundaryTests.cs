@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
@@ -10,7 +11,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// Containment tests for <see cref="CanalaveErrorBoundary"/> (error-handling.md §"Layered error
 /// boundaries"): a child fault renders the fallback instead of propagating (the circuit-survival
-/// guarantee at component scope), the fault is logged at Error with the island label, Try again
+/// guarantee at component scope), the fault is logged at Error with the island label unless the
+/// server already logged it, Try again
 /// re-renders the child, and navigation auto-recovers a faulted island.
 /// </summary>
 public class CanalaveErrorBoundaryTests : BunitContext
@@ -59,6 +61,36 @@ public class CanalaveErrorBoundaryTests : BunitContext
 
         _logs.Entries.Should().ContainSingle(e =>
             e.Level == LogLevel.Error && e.Message.Contains("test-island"));
+    }
+
+    // A child whose lifecycle throws a server fault carrying the given trace id.
+    private sealed class ServerFaultChild : ComponentBase
+    {
+        [Parameter] public string? TraceId { get; set; }
+
+        protected override void OnParametersSet() => throw new ServerFaultException(TraceId);
+    }
+
+    [Fact]
+    public void ServerFault_IsNotLoggedAgain_AndShowsTheServerTraceId()
+    {
+        IRenderedComponent<CanalaveErrorBoundary> cut = Render<CanalaveErrorBoundary>(p => p
+            .Add(b => b.Label, "test-island")
+            .AddChildContent<ServerFaultChild>(c => c.Add(t => t.TraceId, "abc123servertrace")));
+
+        cut.Markup.Should().Contain("Error ID: abc123servertrace");
+        _logs.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ServerFault_WithoutTraceId_IsNotLoggedAgain_AndShowsNoId()
+    {
+        IRenderedComponent<CanalaveErrorBoundary> cut = Render<CanalaveErrorBoundary>(p => p
+            .Add(b => b.Label, "test-island")
+            .AddChildContent<ServerFaultChild>(c => c.Add(t => t.TraceId, null)));
+
+        cut.Markup.Should().Contain("Something went wrong").And.NotContain("Error ID");
+        _logs.Entries.Should().BeEmpty();
     }
 
     [Fact]
