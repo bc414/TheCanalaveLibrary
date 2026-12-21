@@ -11,6 +11,7 @@
 @inject DeviceStore DeviceStore
 @inject IUserSettingsService SettingsService
 @inject ILogger<SearchPage> Logger
+@inject NavigationManager Nav
 @using Microsoft.Extensions.Logging
 
 @* SearchPage — /discover (WU28, spec §5.3 / §5.28; former SearchDesktop composite folded in
@@ -49,6 +50,12 @@
    need without it. *@
 <PageTitle>Discover</PageTitle>
 <h1 class="sr-only">Discover</h1>
+
+@if (_reloading)
+{
+    <p class="p-4 text-(--color-text-muted)"><em>Loading…</em></p>
+    return;
+}
 
 @* ── Permalink chrome (only on /discover/selection/…) ──────────────────────────────────── *@
 @if (_selection is not null)
@@ -217,8 +224,26 @@ else if (_selectionUnavailable)
     private static readonly IReadOnlyList<DefaultSortOrder> AvailableSorts =
         [DefaultSortOrder.Random, DefaultSortOrder.DatePublished, DefaultSortOrder.Relevance];
 
+    // The selection this instance last saw: null = /discover. The router reuses this instance for a move
+    // between /discover and a permalink, or between two permalinks, without re-running
+    // OnInitializedAsync, so such a move reloads the document: a full load is what runs the device-local
+    // restore and starts every field of the page over. The slug is decorative, so a move that changes
+    // only the slug is no move.
+    private int? _loadedSelectionId;
+    private bool _reloading;
+
+    protected override void OnParametersSet()
+    {
+        if (SelectionId == _loadedSelectionId) return;
+        _loadedSelectionId = SelectionId;
+        _reloading = true;
+        Nav.Refresh(forceReload: true);
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        _loadedSelectionId = SelectionId;
+
         // Resolve current user id (nullable — anonymous viewers are fully supported).
         if (AuthState is not null)
             _currentUserId = (await AuthState).User.GetUserId();

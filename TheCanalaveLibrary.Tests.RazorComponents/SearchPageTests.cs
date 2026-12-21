@@ -242,6 +242,30 @@ public class SearchPageTests : BunitContext
         cut.Markup.Should().NotContain("isn't available");
     }
 
+    // ── In-place moves between its routes: the router reuses the instance ─────────
+
+    [Theory]
+    [InlineData(null, "/discover")]
+    [InlineData(43, "/discover/selection/43/another")]
+    public void AMoveToAnotherSelectionOrToBareDiscover_ReloadsTheDocument_AndShowsNothingOfTheRouteBefore(
+        int? newSelectionId, string newRoute)
+    {
+        _selectionReadService.PermalinkById[42] = MakeSelection();
+        IRenderedComponent<SearchPage> cut = RenderPermalink();
+        BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
+        cut.Render(p => p.Add(c => c.SelectionId, 42).Add(c => c.Slug, "a-renamed-slug"));
+        nav.History.Should().BeEmpty("neither the first load nor a move that changes only the decorative slug reloads");
+
+        nav.NavigateTo(newRoute);
+        cut.Render(p => p.Add(c => c.SelectionId, newSelectionId).Add(c => c.Slug, null));
+
+        nav.History.First().Options.ForceLoad.Should().BeTrue("the move reloads the document");
+        nav.Uri.Should().EndWith(newRoute);
+        cut.Markup.Should().Contain("Loading…").And.NotContain("Starlight Fluff");
+        cut.FindComponents<ResultsFilterPanel>().Should().BeEmpty();
+        cut.FindComponents<StoryCard>().Should().BeEmpty();
+    }
+
     // ── Reader-setting defaults (WU-DiscoveryOverrideUI) ─────
 
     [Fact]

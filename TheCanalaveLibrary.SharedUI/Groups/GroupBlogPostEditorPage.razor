@@ -22,7 +22,7 @@
 
 <AuthorizeView>
     <Authorized>
-        @if (_isLoading)
+        @if (_isLoading || _reloading)
         {
             <p class="p-4 text-(--color-text-muted)"><em>Loading…</em></p>
         }
@@ -85,8 +85,23 @@
     private bool _isLoading = true;
     private bool _forbidden;
 
+    // The group this instance last saw. A move to another group's route (a history jump) reloads the
+    // document, showing Loading… until it unloads, as the other Quill-hosting editors do.
+    private int _loadedGroupId;
+    private bool _reloading;
+
+    protected override void OnParametersSet()
+    {
+        if (GroupId == _loadedGroupId) return;
+        _loadedGroupId = GroupId;
+        _reloading = true;
+        Nav.Refresh(forceReload: true);
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        _loadedGroupId = GroupId;
+
         int? currentUserId = AuthState is null ? null : (await AuthState).User.GetUserId();
         if (currentUserId is null)
         {

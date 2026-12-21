@@ -198,8 +198,27 @@
 
     private string Title => _axis == TagTypeEnum.Character ? "Original characters" : "Original settings";
 
-    protected override async Task OnInitializedAsync()
+    // The axis slug this instance last loaded; null before the first load. The router reuses this
+    // instance for a move between the two axis pages without re-running OnInitializedAsync, so every
+    // load runs here, starting from the state a full load of the new axis starts from.
+    private string? _loadedAxisSlug;
+
+    protected override async Task OnParametersSetAsync()
     {
+        if (AxisSlug == _loadedAxisSlug) return;
+        if (_loadedAxisSlug is not null)
+        {
+            // the restore-or-fetch below is for the prerender's own axis only
+            Groups = null;
+            TotalCount = null;
+        }
+        _loadedAxisSlug = AxisSlug;
+        _loads++; // a move to a slug that is no axis loads nothing, and still drops what is in flight
+        _search = "";
+        _page = 1;
+        _linkingGroupKey = null;
+        _notifyGroupKey = null;
+
         _axis = AxisSlug switch
         {
             "characters" => TagTypeEnum.Character,
@@ -216,10 +235,19 @@
             await LoadAsync();
     }
 
+    // Counts every load and every move, so a load or an expand that a later one overtook is dropped: a
+    // search from before a move away and back carries the old visit's search and page.
+    private int _loads;
+
     private async Task LoadAsync()
     {
-        Groups = (await FanonService.GetGroupsAsync(_axis, _search, _page, PageSize)).ToList();
-        TotalCount = await FanonService.GetGroupCountAsync(_axis, _search);
+        int load = ++_loads;
+        TagTypeEnum axis = _axis; // a move mid-load may set _axis to -1, which the count read must not send
+        List<FanonGroupDto> groups = (await FanonService.GetGroupsAsync(axis, _search, _page, PageSize)).ToList();
+        int total = await FanonService.GetGroupCountAsync(axis, _search);
+        if (load != _loads) return;
+        Groups = groups;
+        TotalCount = total;
         _expanded.Clear();
     }
 
@@ -241,7 +269,9 @@
         string key = $"{group.BaseTag.TagId}:{group.Name}";
         if (_expanded.Remove(key)) return;
         _expanded[key] = null;
-        _expanded[key] = await FanonService.GetGroupStoriesAsync(_axis, group.BaseTag.TagId, group.Name);
+        int load = _loads;
+        FanonGroupStoriesDto stories = await FanonService.GetGroupStoriesAsync(_axis, group.BaseTag.TagId, group.Name);
+        if (load == _loads) _expanded[key] = stories; // a later load clears the expanded lists
     }
 
     // ── Moderator link-and-notify ─────────────────────────────────────────────

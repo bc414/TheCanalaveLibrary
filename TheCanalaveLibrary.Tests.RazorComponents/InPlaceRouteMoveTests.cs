@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
@@ -37,6 +38,8 @@ public class InPlaceRouteMoveTests : BunitContext
     // A load held here answers only when the test completes it, so a later move's load can overtake it.
     private readonly Dictionary<int, TaskCompletionSource<GroupDetailDto?>> _heldGroupLoads = [];
     private readonly Dictionary<int, TaskCompletionSource<TagAdoptionPageDto?>> _heldOfferLoads = [];
+    private readonly Dictionary<TagTypeEnum, TaskCompletionSource<IReadOnlyList<FanonGroupDto>>> _heldAxisLoads = []; // the axis' next load only
+    private readonly TaskCompletionSource<FanonGroupStoriesDto> _heldStories = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public InPlaceRouteMoveTests()
     {
@@ -71,10 +74,18 @@ public class InPlaceRouteMoveTests : BunitContext
         Services.AddSingleton(groups);
 
         IFanonReadService fanonReads = ScriptedProxy.Create<IFanonReadService>(out ScriptedProxy fanonReadScript);
-        fanonReadScript.On(nameof(IFanonReadService.GetMyAdoptionPageAsync), a => _heldOfferLoads.TryGetValue((int)a[0]!, out var held)
-            ? held.Task
-            : Task.FromResult<TagAdoptionPageDto?>(_offers.GetValueOrDefault((int)a[0]!)));
+        fanonReadScript
+            .On(nameof(IFanonReadService.GetMyAdoptionPageAsync), a => _heldOfferLoads.TryGetValue((int)a[0]!, out var held)
+                ? held.Task
+                : Task.FromResult<TagAdoptionPageDto?>(_offers.GetValueOrDefault((int)a[0]!)))
+            .On(nameof(IFanonReadService.GetGroupsAsync), a => _heldAxisLoads.Remove((TagTypeEnum)a[0]!, out var held)
+                ? held.Task
+                : Task.FromResult<IReadOnlyList<FanonGroupDto>>([FanonGroup((TagTypeEnum)a[0]!, (string?)a[1])]))
+            .On(nameof(IFanonReadService.GetGroupCountAsync), _ => Task.FromResult(1))
+            .On(nameof(IFanonReadService.GetGroupStoriesAsync), _ => _heldStories.Task);
         Services.AddSingleton(fanonReads);
+        Services.AddSingleton<ITagReadService>(new FakeTagReadService());
+        Services.AddSingleton<ITagWriteService>(new FakeTagWriteService());
 
         IFanonWriteService fanonWrites = ScriptedProxy.Create<IFanonWriteService>(out ScriptedProxy fanonWriteScript);
         fanonWriteScript
@@ -133,7 +144,77 @@ public class InPlaceRouteMoveTests : BunitContext
         cut.FindAll("form").Should().BeEmpty();
     }
 
-    // ── The group editor and the tag adoption page reload in place ─────────────────────
+    [Fact]
+    public void GroupBlogPostEditor_AMoveToAnotherGroupsRoute_ReloadsTheDocument_AndLeavesNoFormToSave()
+    {
+        IRenderedComponent<GroupBlogPostEditorPage> cut = Render<GroupBlogPostEditorPage>(p => p.Add(c => c.GroupId, 5));
+        cut.Render(p => p.Add(c => c.GroupId, 5));
+        Nav.History.Should().BeEmpty("neither the first load nor a parameter set for the same route reloads");
+        cut.Markup.Should().Contain("Alpha group");
+        cut.FindAll("form").Should().NotBeEmpty();
+
+        Nav.NavigateTo("/group/6/blog/new");
+        cut.Render(p => p.Add(c => c.GroupId, 6));
+
+        Nav.History.First().Options.ForceLoad.Should().BeTrue("the move reloads the document");
+        Nav.Uri.Should().EndWith("/group/6/blog/new");
+        cut.Markup.Should().Contain("Loading…").And.NotContain("Alpha group");
+        cut.FindAll("form").Should().BeEmpty();
+    }
+
+    // ── The group editor, the tag adoption page and the fanon axis page reload in place ─────
+
+    [Fact]
+    public async Task FanonAxis_AMoveToTheOtherAxis_ShowsThatAxisFromAClearSearch()
+    {
+        IRenderedComponent<FanonAxisPage> cut = Render<FanonAxisPage>(p => p.Add(c => c.AxisSlug, "characters"));
+        await cut.Find("input[type=search]").ChangeAsync(new() { Value = "zap" });
+        cut.Markup.Should().Contain("Character name zap");
+
+        cut.Render(p => p.Add(c => c.AxisSlug, "settings"));
+
+        cut.Find("h1").TextContent.Should().Contain("Original settings");
+        cut.Markup.Should().Contain("Setting name").And.NotContain("Character name");
+        cut.Find("input[type=search]").GetAttribute("value").Should().BeEmpty("the last axis' search goes with it");
+        Nav.History.Should().BeEmpty("no document reload: this page hosts no Quill");
+    }
+
+    [Fact]
+    public void FanonAxis_AnAxisLoadAMoveOvertook_NeverShowsUnderTheOtherAxis()
+    {
+        IRenderedComponent<FanonAxisPage> cut = Render<FanonAxisPage>(p => p.Add(c => c.AxisSlug, "settings"));
+        TaskCompletionSource<IReadOnlyList<FanonGroupDto>> held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldAxisLoads[TagTypeEnum.Character] = held;
+        cut.Render(p => p.Add(c => c.AxisSlug, "characters"));
+        cut.Render(p => p.Add(c => c.AxisSlug, "settings"));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Setting name"));
+
+        held.SetResult([FanonGroup(TagTypeEnum.Character, null)]);
+        cut.Render(p => p.Add(c => c.AxisSlug, "settings")); // runs after the stale load's continuation
+
+        cut.Markup.Should().Contain("Setting name").And.NotContain("Character name");
+    }
+
+    [Fact]
+    public void FanonAxis_AnExpandAndASearchFromBeforeAMoveAwayAndBack_NeverShowOnTheReturn()
+    {
+        IRenderedComponent<FanonAxisPage> cut = Render<FanonAxisPage>(p => p.Add(c => c.AxisSlug, "characters"));
+        cut.FindButton("Character name").Click(); // its stories answer only when _heldStories does
+        TaskCompletionSource<IReadOnlyList<FanonGroupDto>> heldSearch = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _heldAxisLoads[TagTypeEnum.Character] = heldSearch;
+        cut.Find("input[type=search]").Change(new ChangeEventArgs { Value = "zap" });
+        cut.Render(p => p.Add(c => c.AxisSlug, "settings"));
+        cut.Render(p => p.Add(c => c.AxisSlug, "characters"));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Character name"));
+
+        heldSearch.SetResult([FanonGroup(TagTypeEnum.Character, "zap")]);
+        cut.Render(p => p.Add(c => c.AxisSlug, "characters")); // runs after the stale search's continuation
+        _heldStories.SetResult(new([new FanonGroupStoryDto(31, "A stale story", AuthorId: 1, "author", Rating.E)], TotalCount: 1));
+        cut.Render(p => p.Add(c => c.AxisSlug, "characters")); // runs after the stale expand's continuation
+
+        cut.Markup.Should().Contain("Character name").And.NotContain("Character name zap").And.NotContain("A stale story");
+        cut.Find("input[type=search]").GetAttribute("value").Should().BeEmpty();
+    }
 
     [Fact]
     public async Task GroupEditor_EachMoveShowsTheNewRoutesForm_WithNothingCarriedOver()
@@ -218,6 +299,10 @@ public class InPlaceRouteMoveTests : BunitContext
     private static GroupDetailDto Group(int id, string name, GroupAudienceType audience) =>
         new(id, name, Description: null, audience, Rating.M, CreatorId: UserId, CreatorDisplayName: "member",
             MemberCount: 1, DateCreated: DateTime.UtcNow, FolderTree: [], Stories: [], AdminCount: 1);
+
+    private static FanonGroupDto FanonGroup(TagTypeEnum axis, string? search) =>
+        new($"{axis} name {search}".Trim(), new TagChipDto { TagId = 1, TagName = "Base", TagTypeId = axis },
+            StoryCount: 3, AuthorCount: 3, LinkedTargetTag: null, NotifiedAuthorCount: 0, UnnotifiedAuthorCount: 0);
 
     private static TagAdoptionPageDto Offer(int tagId, string tagName, int storyId, string storyTitle) =>
         new(new TagChipDto { TagId = tagId, TagName = tagName, TagTypeId = TagTypeEnum.Character },
