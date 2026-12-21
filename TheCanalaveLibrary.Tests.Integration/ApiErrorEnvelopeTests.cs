@@ -202,6 +202,16 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
     }
 
     [Fact]
+    public async Task AnEnvelopesTraceId_IsTheBareTraceId_NotTheTraceparent()
+    {
+        // Program.cs' AddProblemDetails registration is what replaces the default writer's traceparent.
+        HttpResponseMessage response = await Factory.CreateClient().GetAsync("/api/blog-posts/by-author/4?pageSize=2");
+
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        body.RootElement.GetProperty("traceId").GetString().Should().MatchRegex("^[0-9a-f]{32}$");
+    }
+
+    [Fact]
     public async Task AWrite_WhoseBodyIsNotJson_Returns400()
     {
         SetActiveUser(await SeedUserAsync("BadBody"));

@@ -41,12 +41,13 @@ public sealed class ApiExceptionHandler(
 
         // Same "outermost catcher owns the log" rule as EndpointHelpers/CanalaveErrorBoundary
         // (logging.md §"Unhandled exceptions") — nothing upstream of here has logged this yet.
-        string traceId = Activity.Current?.TraceId.ToString() ?? httpContext.TraceIdentifier;
         logger.LogError(exception, "Unhandled exception on {Path} ({TraceId})",
-            httpContext.Request.Path, traceId);
+            httpContext.Request.Path, TraceIdOf(httpContext));
 
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
 
+        // The envelope's traceId extension is ConfigureProblemDetails' (registered in Program.cs);
+        // the client reconstructs ServerFaultException(traceId) from it, ClientHttpHelpers' default arm.
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
@@ -55,10 +56,20 @@ public sealed class ApiExceptionHandler(
             {
                 Status = StatusCodes.Status500InternalServerError,
                 Title = "An unexpected error occurred.",
-                // The client reconstructs ServerFaultException(traceId) from this extension —
-                // ClientHttpHelpers' default arm, error-handling.md §"The API error envelope".
-                Extensions = { ["traceId"] = traceId },
             },
         });
     }
+
+    /// <summary>The id the 500 arm logs: the bare W3C trace id, as the circuit's Error ID shows it.</summary>
+    private static string TraceIdOf(HttpContext httpContext) =>
+        Activity.Current?.TraceId.ToString() ?? httpContext.TraceIdentifier;
+
+    /// <summary>
+    /// Every envelope's <c>traceId</c> is <see cref="TraceIdOf"/>: the default writer sets it to the
+    /// full traceparent (<c>Activity.Id</c>) over any value the caller gave, so only this customization,
+    /// which runs after it, makes the Error ID a WASM user sees the string the server log holds.
+    /// </summary>
+    public static void ConfigureProblemDetails(ProblemDetailsOptions options) =>
+        options.CustomizeProblemDetails = context =>
+            context.ProblemDetails.Extensions["traceId"] = TraceIdOf(context.HttpContext);
 }

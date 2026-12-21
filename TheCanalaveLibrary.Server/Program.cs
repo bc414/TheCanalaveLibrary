@@ -34,7 +34,7 @@ builder.Services.AddHttpContextAccessor();
 // error-handling.md §"The API error envelope". ApiExceptionHandler is the backstop for
 // exceptions no endpoint's own EndpointHelpers.ExecuteAsync caught; scoped to /api/* only, so
 // the HTML UseExceptionHandler("/Error") path below is unaffected.
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(ApiExceptionHandler.ConfigureProblemDetails);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 // A polymorphic interface sent with no type discriminator (a story tag without its "$type") is a body
 // the binder cannot read, but System.Text.Json refuses it with a NotSupportedException the binder lets

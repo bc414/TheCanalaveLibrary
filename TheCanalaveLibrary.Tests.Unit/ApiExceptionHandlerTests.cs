@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
@@ -37,6 +38,26 @@ public class ApiExceptionHandlerTests
         doc.RootElement.GetProperty("status").GetInt32().Should().Be(500);
         doc.RootElement.TryGetProperty("traceId", out JsonElement traceId).Should().BeTrue();
         traceId.GetString().Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task TryHandleAsync_TheEnvelopesTraceId_IsTheBareTraceIdTheLogLineCarries()
+    {
+        // The default writer sets traceId to the full traceparent (00-<trace>-<span>-01); the Error ID
+        // a WASM user reads must be the string the server log holds.
+        using Activity activity = new Activity("request").Start();
+        FakeLogger<ApiExceptionHandler> log = new();
+        DefaultHttpContext httpContext = NewHttpContext("/api/notifications/2/mark-read");
+        using MemoryStream body = new();
+        httpContext.Response.Body = body;
+
+        await NewHandler(log).TryHandleAsync(httpContext, new InvalidOperationException("boom"), CancellationToken.None);
+
+        body.Position = 0;
+        using JsonDocument doc = await JsonDocument.ParseAsync(body);
+        string bare = activity.TraceId.ToString();
+        doc.RootElement.GetProperty("traceId").GetString().Should().Be(bare);
+        log.LatestRecord.Message.Should().Contain($"({bare})");
     }
 
     [Theory]
@@ -85,7 +106,7 @@ public class ApiExceptionHandlerTests
     {
         ServiceCollection services = new();
         services.AddLogging();
-        services.AddProblemDetails();
+        services.AddProblemDetails(ApiExceptionHandler.ConfigureProblemDetails);
         ServiceProvider provider = services.BuildServiceProvider();
         return new ApiExceptionHandler(
             provider.GetRequiredService<IProblemDetailsService>(),

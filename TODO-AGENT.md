@@ -346,12 +346,6 @@ next id: TA-0151
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-16
 
-### TA-0123 · bug · The Error ID a WASM server fault shows is a full traceparent, not the trace id the server logged
-- do: a 5xx envelope's `traceId` is the bare trace id ApiExceptionHandler logs, so the Error ID a WASM user sees is the same string as the server log's, as on the circuit
-- why: ApiExceptionHandler logs the bare trace id and sets it as the envelope's `traceId`, yet the client receives the W3C traceparent, likely from the default problem-details writer setting `traceId` itself (not confirmed in the framework); seen by TA-0095's correctness reviewer and its finisher on 2026-12-17, when TestUser's WASM mark read on /notifications under a forced update failure showed `Error ID: 00-b3724f6b8605225086a905cc24c07c11-128788c096850087-01` while the server log read `Unhandled exception on /api/notifications/2/mark-read (b3724f6b8605225086a905cc24c07c11)`
-- code: TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs, TheCanalaveLibrary.Server/Program.cs
-- added: 2026-12-17
-
 ### TA-0124 · bug · An expired session's refusal of the blog-post or announcement editor's load shows the error boundary, not the session-expired message
 - do: when the blog-post or site-announcement editor's edit read is refused for an expired session, the editor shows the session-expired message with its Sign in link in place of its form, and any other failure of that read shows inline too, on WASM, as the story and chapter editors do
 - why: BlogPostEditorPage catches only UnauthorizedAccessException around GetForEditAsync and SiteAnnouncementEditorPage catches nothing around GetSiteAnnouncementForEditAsync, while the WASM client turns either read's 401 into SessionExpiredException; found in TA-0113's fidelity review and confirmed in the code by its finisher on 2026-12-17
