@@ -22,8 +22,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///
 /// <b>Seeding:</b> each test class call in InitializeAsync seeds a sender (_senderId) and a
 /// recipient (_recipientId); per-test variants seed additional users inline.
-/// FK parent rows: no stories are needed; Conversation + ConversationParticipant + PrivateMessage
-/// rows are created exclusively through <see cref="IMessagingWriteService"/>.
+/// FK parent rows: no stories are needed.
 ///
 /// Tier: Integration (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
 /// </summary>
@@ -486,6 +485,41 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
             .Should().BeGreaterThan(0,
                 "the per-conversation count survives archiving — a new message must not vanish "
                 + "silently just because the thread was archived");
+    }
+
+    // ── GetConversationThreadAsync — ordering ─────────────────────────────────────
+
+    [Fact]
+    public async Task GetConversationThread_MessagesTiedOnSendTime_ShowInStoredOrderAcrossPages()
+    {
+        int convId = await CallStartAsync("Tied", "<p>first</p>");
+        List<long> storedIds;
+        using (IServiceScope seedScope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            DateTime tied = DateTime.UtcNow.AddMinutes(1);
+            PrivateMessage[] tiedMessages = [.. Enumerable.Range(1, 24).Select(i => new PrivateMessage
+            {
+                ConversationId = convId, SenderUserId = _senderId,
+                MessageText = $"<p>Tied msg {i}</p>", DateSent = tied,
+            })];
+            db.PrivateMessages.AddRange(tiedMessages);
+            await db.SaveChangesAsync();
+            storedIds = await db.PrivateMessages.Where(m => m.ConversationId == convId)
+                .Select(m => m.MessageId).OrderBy(id => id).ToListAsync();
+        }
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IMessagingReadService svc = scope.ServiceProvider.GetRequiredService<IMessagingReadService>();
+        List<long> shown = [];
+        for (int page = 3; page >= 1; page--)
+        {
+            ConversationThreadDto thread = await svc.GetConversationThreadAsync(convId, page, pageSize: 10);
+            shown.AddRange(thread.Messages.Select(m => m.MessageId));
+        }
+
+        shown.Should().Equal(storedIds,
+            "tied messages show oldest first in stored order, and each page holds the next run of them");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────

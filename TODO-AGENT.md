@@ -352,12 +352,6 @@ next id: TA-0151
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
 - added: 2026-12-17
 
-### TA-0128 · bug · A conversation thread shows messages tied on their send time in an arbitrary order
-- do: the conversation thread orders a page's messages oldest first with the message id breaking a tie on the send time, so tied messages show in the order they were stored and keep that order between loads
-- why: GetConversationThreadAsync's display step orders by DateSent alone, so tied messages come back in whatever order Postgres returns; seen in TA-0084's correctness review, where 25 messages inserted with one date_sent rendered as `Tied msg 18`, `Tied msg 17` and on, and confirmed by its finisher's reading on 2026-12-17
-- code: TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs
-- added: 2026-12-17
-
 ### TA-0129 · bug · A reader's default page size past the paging ceiling is stored and breaks their pager
 - do: saving reader settings refuses a DefaultPaginationSize below 1 or above the paging ceiling with a 400 naming the range, held by the database too, so the client's pager and the server's page always use one size
 - why: UpdateReaderSettingsAsync stores the value as sent while the form offers only 10, 20 and 50, so a direct API write of 500 makes the search, profile and bookshelf pages ask for and count pages of 500 while Paging serves and skips by 100, leaving every row past the first 100 unreachable; seen in TA-0084's fidelity review and confirmed by its finisher's reading on 2026-12-17

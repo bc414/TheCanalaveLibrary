@@ -173,10 +173,12 @@ public partial class ServerMessagingReadService(
         int totalMessageCount = await readDb.PrivateMessages
             .CountAsync(m => m.ConversationId == conversationId);
 
-        // Step 1: page the message ids — page 1 = most recent (descending order).
+        // Step 1: page the message ids — page 1 = most recent (descending order). Ties on the send
+        // time break by id in the same direction, so a page boundary splits them in display order.
         List<long> messageIds = await readDb.PrivateMessages
             .Where(m => m.ConversationId == conversationId)
             .OrderByDescending(m => m.DateSent)
+            .ThenByDescending(m => m.MessageId)
             .Page(m => m.MessageId, page, pageSize)
             .Select(m => m.MessageId)
             .ToListAsync();
@@ -201,6 +203,7 @@ public partial class ServerMessagingReadService(
         List<MessageDto> messages = await readDb.PrivateMessages
             .Where(m => messageIds.Contains(m.MessageId))
             .OrderBy(m => m.DateSent)
+            .ThenBy(m => m.MessageId)
             .Select(m => new MessageDto(
                 m.MessageId,
                 m.ConversationId,
