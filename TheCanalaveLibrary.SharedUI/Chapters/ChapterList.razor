@@ -233,7 +233,7 @@
                     </button>
                 }
 
-                <a href="/story/@StoryId/@chapter.ChapterNumber"
+                <a href="@ChapterHref(chapter)"
                    class="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 text-sm transition-colors hover:bg-(--color-surface-hover)">
                     <span class="flex min-w-0 items-center gap-2">
                         <span class="w-6 shrink-0 text-right text-xs tabular-nums text-(--color-text-muted)">@chapter.ChapterNumber.</span>
@@ -282,7 +282,7 @@
                desktop and mobile. Empty for the common single-version case — no DOM overhead. *@
             @foreach (ChapterVersionDto alt in chapter.AlternateVersions)
             {
-                <a href="/story/@StoryId/@chapter.ChapterNumber/@alt.VersionOrder"
+                <a href="@ChapterHref(chapter, alt.VersionOrder)"
                    class="relative flex items-center justify-between gap-3 border-t border-(--color-border)/50 py-2 pl-10 pr-3 text-sm transition-colors hover:bg-(--color-surface-hover)">
                     <span class="flex min-w-0 items-center gap-2">
                         <span class="shrink-0 text-(--color-text-muted)">&#8627;</span>
@@ -292,6 +292,15 @@
                 </a>
             }
         </div>;
+    }
+
+    // A draft has no reading page (the reading queries require IsPublished), so its rows, which
+    // only the author sees, open the chapter's editor instead.
+    private string ChapterHref(ChapterListEntryDto chapter, int? versionOrder = null)
+    {
+        string path = $"/story/{StoryId}/{(chapter.IsPublished ? "" : "chapter/")}{chapter.ChapterNumber}"
+                      + (versionOrder is int v ? $"/{v}" : "");
+        return chapter.IsPublished ? path : path + "/edit";
     }
 
     private static string ReadToggleClasses(bool isRead) =>

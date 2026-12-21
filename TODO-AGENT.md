@@ -359,12 +359,6 @@ next id: TA-0159
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0143 · bug · An author's draft chapter on the story page links to Page not found
-- do: on the story page, a draft row in its author's chapter list opens the chapter's editor, never the reading URL, which answers not found for an unpublished chapter; a published row still opens its reading page
-- why: ChapterList links every row to `/story/{id}/{n}`, and the reading queries require IsPublished with no clause for the author, so the Draft rows shown to the author open Not Found; showing authors their drafts on the reading page is an owner-level call per tracker H25; seen by TA-0071's fidelity review and its finisher on 2026-12-19, where AuthorAlpha's /story/2 row for chapter 3 opened /story/2/3, Not Found
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
-- added: 2026-12-19
-
 ### TA-0144 · bug · The tree canvas ignores its zoom buttons, the wheel and a pinch, and cuts repeated drags short
 - do: pan and zoom on the tree canvas run on d3-zoom, and the drag of Deep Dive's floating panel on d3-drag, in place of the hand-written handlers, loaded as plain scripts with no build step; in Explore and Deep Dive alike the wheel and a two-finger pinch zoom at the pointer, zoom buttons work by mouse, touch and keyboard, a button fits the whole tree to the view, and every drag follows the pointer to its end without selecting the page's text; a click on a node still does what it does now, and adding a node never resets the view
 - why: the canvas captures the pointer on a zoom button's press, so the click lands on the canvas; a long drag selects the page's text, so the next one starts a native drag-and-drop that cancels it; a second finger only restarts the pan, the wheel has no handler, and Explore shows no zoom buttons; seen in headless Chrome on 2026-12-19 on /discover/user/6, where d3-zoom injected into the same page passed the buttons, wheel, pinch, fit and five long drags, the panel's own drag not tried

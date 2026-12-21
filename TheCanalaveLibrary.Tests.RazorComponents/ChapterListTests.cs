@@ -212,6 +212,29 @@ public class ChapterListTests : BunitContext
     }
 
     [Fact]
+    public void ChapterList_DraftRows_OpenTheEditorNotTheReadingPage()
+    {
+        // A draft has no reading page (Not Found), so its row and its alternates open the editor.
+        IReadOnlyList<ChapterListEntryDto> chapters =
+        [
+            MakeChapter(chapterNumber: 1, title: "Live Chapter", isPublished: true),
+            MakeChapter(chapterNumber: 2, title: "Draft Chapter", isPublished: false,
+                alternates: [MakeAlt(versionOrder: 2)]),
+        ];
+
+        IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
+            .Add(c => c.Chapters, chapters)
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ShowDrafts, true));
+
+        cut.Find($"a[href='/story/{StoryId}/1']").TextContent.Should().Contain("Live Chapter");
+        cut.Find($"a[href='/story/{StoryId}/chapter/2/edit']").TextContent.Should().Contain("Draft Chapter");
+        cut.FindAll($"a[href='/story/{StoryId}/chapter/2/2/edit']").Should().ContainSingle();
+        cut.FindAll($"a[href^='/story/{StoryId}/2']").Should().BeEmpty(
+            "no draft row may link to the reading URL, which answers Not Found for a draft");
+    }
+
+    [Fact]
     public void ChapterList_ShowDraftsTrue_PublishedChapterHasNoDraftMarker()
     {
         // A published chapter must NOT carry the Draft marker even when ShowDrafts=true.
