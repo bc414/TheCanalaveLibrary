@@ -58,17 +58,17 @@
         }
     </div>
 
-    @if (ShowZoomControls)
-    {
-        <div class="absolute bottom-3 right-3 flex gap-1.5">
-            <button type="button" aria-label="Zoom out"
-                    class="size-8 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-(--color-text-muted) shadow-medium hover:text-(--color-text)"
-                    @onclick="() => TreeStore.ZoomAsync(_canvasRef, -0.15)">–</button>
-            <button type="button" aria-label="Zoom in"
-                    class="size-8 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-(--color-text-muted) shadow-medium hover:text-(--color-text)"
-                    @onclick="() => TreeStore.ZoomAsync(_canvasRef, 0.15)">+</button>
-        </div>
-    }
+    <div class="absolute bottom-3 right-3 flex gap-1.5">
+        <button type="button" aria-label="Zoom out" title="Zoom out"
+                class="size-8 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-(--color-text-muted) shadow-medium hover:text-(--color-text)"
+                @onclick="() => TreeStore.ZoomByAsync(_wrapRef, 1 / ZoomStep)">–</button>
+        <button type="button" aria-label="Zoom in" title="Zoom in"
+                class="size-8 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-(--color-text-muted) shadow-medium hover:text-(--color-text)"
+                @onclick="() => TreeStore.ZoomByAsync(_wrapRef, ZoomStep)">+</button>
+        <button type="button" aria-label="Fit the whole tree" title="Fit the whole tree"
+                class="size-8 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-(--color-text-muted) shadow-medium hover:text-(--color-text)"
+                @onclick="() => TreeStore.FitAsync(_wrapRef, _canvasRef)">⤢</button>
+    </div>
 </div>
 
 @code {
@@ -81,9 +81,10 @@
 
     [Parameter] public string? SelectedNodeId { get; set; }
     [Parameter] public EventCallback<ManualTreeNode> OnNodeClicked { get; set; }
-    [Parameter] public bool ShowZoomControls { get; set; }
     [Parameter] public double InitialPanX { get; set; } = 24;
     [Parameter] public double InitialPanY { get; set; } = 16;
+
+    private const double ZoomStep = 1.25;
 
     private ElementReference _wrapRef;
     private ElementReference _canvasRef;
@@ -104,7 +105,7 @@
     {
         if (firstRender)
         {
-            await TreeStore.AttachPanAsync(_wrapRef, _canvasRef, InitialPanX, InitialPanY);
+            await TreeStore.AttachZoomAsync(_wrapRef, _canvasRef, InitialPanX, InitialPanY);
         }
     }
 

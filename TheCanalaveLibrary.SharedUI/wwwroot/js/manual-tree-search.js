@@ -1,57 +1,55 @@
-// Manual Tree Search client gestures (WU40 — layer3.5-structure.md
-// §"The shared tree canvas"). Per-frame gestures (drag-to-pan, zoom, floating-panel drag) run
-// entirely here and NEVER touch the SignalR circuit; Blazor owns structure (nodes, lines,
-// layout), this module owns only CSS transforms/positions.
+// Manual Tree Search client gestures. Pan/zoom of the tree canvas run on d3-zoom and the floating
+// panel's drag on d3-drag (both loaded as plain scripts in App.razor); per-frame gestures run
+// entirely here and NEVER touch the SignalR circuit. Blazor owns structure (nodes, lines, layout),
+// this module owns only CSS transforms/positions.
 //
-// Pan state lives per-canvas in a WeakMap. Blazor re-renders replace the canvas's CHILDREN but
-// keep the element itself, so the JS-owned style.transform survives diffing — Blazor must never
-// set `style` on the pan target or panel elements (it would race this module).
+// d3-zoom keeps the view's transform on the wrap element itself. Blazor re-renders replace the
+// canvas's CHILDREN but keep both elements, so adding a node never resets the view — Blazor must
+// never set `style` on the pan target or panel elements (it would race this module).
 window.canalaveManualTree = (function () {
-    const panState = new WeakMap();   // canvasEl -> {x, y, scale}
-    const attached = new WeakSet();   // guards double-attach across re-renders
+    const zooms = new WeakMap();      // wrapEl -> d3 zoom behavior
+    const attached = new WeakSet();   // guards double-attach of a panel handle across re-renders
 
-    function apply(canvasEl) {
-        const s = panState.get(canvasEl);
-        if (s) canvasEl.style.transform = `translate(${s.x}px, ${s.y}px) scale(${s.scale})`;
+    // Gestures that start on a button (a node chip, a zoom button) stay that button's click;
+    // the wheel zooms wherever the pointer is, and a second finger starts a pinch wherever it lands.
+    function notOnButton(e) {
+        return (!e.ctrlKey || e.type === "wheel") && !e.button
+            && (e.type === "wheel" || (e.touches && e.touches.length > 1) || !e.target.closest("button"));
     }
 
     return {
-        // Drag-to-pan: pointer-drag anywhere on wrapEl except a node chip translates canvasEl.
-        attachPan: function (wrapEl, canvasEl, startX, startY) {
-            if (!wrapEl || !canvasEl || attached.has(wrapEl)) return;
-            attached.add(wrapEl);
-            panState.set(canvasEl, { x: startX || 0, y: startY || 0, scale: 1 });
-            apply(canvasEl);
-
-            let drag = null;
-            wrapEl.addEventListener("pointerdown", function (e) {
-                if (e.target.closest("[data-tree-node]")) return; // node clicks are Blazor's
-                const s = panState.get(canvasEl);
-                drag = { sx: e.clientX, sy: e.clientY, ox: s.x, oy: s.y };
-                wrapEl.setPointerCapture(e.pointerId);
-                wrapEl.classList.add("cursor-grabbing");
-            });
-            wrapEl.addEventListener("pointermove", function (e) {
-                if (!drag) return;
-                const s = panState.get(canvasEl);
-                s.x = drag.ox + (e.clientX - drag.sx);
-                s.y = drag.oy + (e.clientY - drag.sy);
-                apply(canvasEl);
-            });
-            const end = function (e) {
-                if (drag && wrapEl.hasPointerCapture(e.pointerId)) wrapEl.releasePointerCapture(e.pointerId);
-                drag = null;
-                wrapEl.classList.remove("cursor-grabbing");
-            };
-            wrapEl.addEventListener("pointerup", end);
-            wrapEl.addEventListener("pointercancel", end);
+        attachZoom: function (wrapEl, canvasEl, startX, startY) {
+            if (!wrapEl || !canvasEl || zooms.has(wrapEl)) return;
+            const zoom = d3.zoom()
+                .scaleExtent([0.1, 1.6])
+                .filter(notOnButton)
+                .on("start", function () { wrapEl.classList.add("cursor-grabbing"); })
+                .on("end", function () { wrapEl.classList.remove("cursor-grabbing"); })
+                .on("zoom", function (e) {
+                    const t = e.transform;
+                    canvasEl.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`;
+                });
+            zooms.set(wrapEl, zoom);
+            d3.select(wrapEl).call(zoom).call(zoom.transform, d3.zoomIdentity.translate(startX || 0, startY || 0));
         },
 
-        zoom: function (canvasEl, delta) {
-            const s = panState.get(canvasEl);
-            if (!s) return;
-            s.scale = Math.min(1.6, Math.max(0.5, s.scale + delta));
-            apply(canvasEl);
+        // Zoom by a factor about the view's centre (the zoom buttons).
+        zoomBy: function (wrapEl, factor) {
+            const zoom = zooms.get(wrapEl);
+            if (zoom) d3.select(wrapEl).call(zoom.scaleBy, factor);
+        },
+
+        // Scale and centre the whole tree (the canvas's svg spans it) in the view, never past 1:1.
+        fit: function (wrapEl, canvasEl) {
+            const zoom = zooms.get(wrapEl);
+            const svg = canvasEl && canvasEl.querySelector("svg");
+            if (!zoom || !svg) return;
+            const pad = 16;
+            const w = svg.width.baseVal.value, h = svg.height.baseVal.value;
+            const vw = wrapEl.clientWidth, vh = wrapEl.clientHeight;
+            const k = Math.max(zoom.scaleExtent()[0], Math.min(1, (vw - 2 * pad) / w, (vh - 2 * pad) / h));
+            d3.select(wrapEl).call(zoom.transform,
+                d3.zoomIdentity.translate((vw - w * k) / 2, (vh - h * k) / 2).scale(k));
         },
 
         // Floating panel (Deep Dive): drag by its handle; resize is native CSS `resize`.
@@ -59,27 +57,16 @@ window.canalaveManualTree = (function () {
         attachPanelDrag: function (panelEl, handleEl) {
             if (!panelEl || !handleEl || attached.has(handleEl)) return;
             attached.add(handleEl);
-
-            let drag = null;
-            handleEl.addEventListener("pointerdown", function (e) {
-                if (e.target.closest("button, a, input, select")) return;
-                drag = { sx: e.clientX, sy: e.clientY, ox: panelEl.offsetLeft, oy: panelEl.offsetTop };
-                handleEl.setPointerCapture(e.pointerId);
-                e.preventDefault(); // don't start text selection while dragging
-            });
-            handleEl.addEventListener("pointermove", function (e) {
-                if (!drag) return;
-                // Once the user drags, left/top own the position — clear the initial right-anchor.
-                panelEl.style.right = "auto";
-                panelEl.style.left = (drag.ox + e.clientX - drag.sx) + "px";
-                panelEl.style.top = Math.max(0, drag.oy + e.clientY - drag.sy) + "px";
-            });
-            const end = function (e) {
-                if (drag && handleEl.hasPointerCapture(e.pointerId)) handleEl.releasePointerCapture(e.pointerId);
-                drag = null;
-            };
-            handleEl.addEventListener("pointerup", end);
-            handleEl.addEventListener("pointercancel", end);
+            d3.select(handleEl).call(d3.drag()
+                .container(function () { return panelEl.offsetParent; })
+                .filter(function (e) { return !e.ctrlKey && !e.button && !e.target.closest("button, a, input, select"); })
+                .subject(function () { return { x: panelEl.offsetLeft, y: panelEl.offsetTop }; })
+                .on("drag", function (e) {
+                    // Once the user drags, left/top own the position — clear the initial right-anchor.
+                    panelEl.style.right = "auto";
+                    panelEl.style.left = e.x + "px";
+                    panelEl.style.top = Math.max(0, e.y) + "px";
+                }));
         }
     };
 })();

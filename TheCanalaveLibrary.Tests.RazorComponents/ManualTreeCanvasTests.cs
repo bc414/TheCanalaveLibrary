@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// Render tests for the shared Manual Tree Search leaves (WU40): <see cref="ManualTreeCanvas"/>
 /// (the 2D top-down node-link diagram both tabs share) and <see cref="ManualTreeEdgeToggles"/>
 /// (the per-(edge, direction) pill row). Tier: RazorComponents (bUnit; pan/zoom gestures are
-/// JS-module territory and are NOT testable here — E2E covers them).
+/// JS-module territory, which no test tier runs).
 /// </summary>
 public class ManualTreeCanvasTests : BunitContext
 {
@@ -94,6 +94,22 @@ public class ManualTreeCanvasTests : BunitContext
 
         clicked.Should().NotBeNull();
         clicked!.EntityId.Should().Be(1);
+    }
+
+    [Fact]
+    public void EveryCanvas_OffersZoomAndFit_WhichReachTheGestureModule()
+    {
+        var (root, displays) = MakeTree();
+
+        IRenderedComponent<ManualTreeCanvas> cut = RenderCanvas(root, displays);
+
+        cut.Find("button[aria-label='Zoom in']").Click();
+        cut.Find("button[aria-label='Zoom out']").Click();
+        cut.Find("button[aria-label='Fit the whole tree']").Click();
+
+        JSInterop.Invocations.Where(i => i.Identifier == "canalaveManualTree.zoomBy")
+            .Select(i => (double)i.Arguments[1]!).Should().Equal(1.25, 0.8);
+        JSInterop.VerifyInvoke("canalaveManualTree.fit");
     }
 }
 

@@ -60,7 +60,27 @@
 <!-- Device-local localStorage store (DeviceStore, SharedUI/DeviceStorage/) -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/device-store.js"></script>
 
-<!-- Manual Tree Search gestures (ExploreTab/DeepDiveTab, SharedUI/Discovery/ — WU40).
+<!-- d3-zoom and d3-drag with the d3 modules they need, in dependency order, for the tree canvas.
+     SRI required on every CDN asset (security.md); recompute the hash on any version bump. -->
+<script src="https://cdn.jsdelivr.net/npm/d3-dispatch@3.0.1/dist/d3-dispatch.min.js"
+        integrity="sha384-oGUk7ZMuIJXyjegrWZrjUkxuWZHJoUPTeaUNKzjcEhND8HzfagI4EnXVspF2mP60" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-selection@3.0.0/dist/d3-selection.min.js"
+        integrity="sha384-fpYWL7ZUVumFD+3Y+L5o9OvTX/TBgQKoQ/UP8BzGkkMTvfU9gS8NIxSoKmFgeVLs" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-color@3.1.0/dist/d3-color.min.js"
+        integrity="sha384-qeVKt5ofZEKt0cTx+PBxfcG00yP7tP+dESNy1bdg/QgA7dx9IEHR84+rXyR2U/Ss" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-interpolate@3.0.1/dist/d3-interpolate.min.js"
+        integrity="sha384-2PtmDWTi6j7xzzZdS7tLjZbKPqs6g738z+tlEHvzaPZ8tCXfypcL9nM0lO4+x3Xe" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-ease@3.0.1/dist/d3-ease.min.js"
+        integrity="sha384-nV1dItG2cnmVo0ARHWr7XTKtTdKUmmbFG/S39sols78GivHGU38wdTSoX1iHd0y6" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-timer@3.0.1/dist/d3-timer.min.js"
+        integrity="sha384-brChTSJXF1bpEGi+e8fNotmiEQtehLbv5EWt3njlDFlYjl/SwmXs4xofe0gvWd7E" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-transition@3.0.1/dist/d3-transition.min.js"
+        integrity="sha384-0c9jWBqxuPPTuHvcYIdVLHOyNLsF+m5ppPOLueV/2KwXrX0zS1QpJSFYakCCM+dj" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-drag@3.0.0/dist/d3-drag.min.js"
+        integrity="sha384-sAq90GY25dIKenXjQl9K8xE3pd/N8B+QsrJECTNtohj84V34wnomgaxzTKqUrQK8" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-zoom@3.0.0/dist/d3-zoom.min.js"
+        integrity="sha384-tR/iQ/4wI7mv99DI7giopwPD/nED+xAff2iNFp77OVE5+v/xxqaTa7YplKBoxAWP" crossorigin="anonymous"></script>
+<!-- Manual Tree Search gestures (ExploreTab/DeepDiveTab, SharedUI/Discovery/).
      Pan/zoom/panel-drag run client-side only; the SignalR circuit never sees per-frame events. -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/manual-tree-search.js"></script>
 

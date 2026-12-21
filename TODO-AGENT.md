@@ -359,12 +359,6 @@ next id: TA-0159
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0144 · bug · The tree canvas ignores its zoom buttons, the wheel and a pinch, and cuts repeated drags short
-- do: pan and zoom on the tree canvas run on d3-zoom, and the drag of Deep Dive's floating panel on d3-drag, in place of the hand-written handlers, loaded as plain scripts with no build step; in Explore and Deep Dive alike the wheel and a two-finger pinch zoom at the pointer, zoom buttons work by mouse, touch and keyboard, a button fits the whole tree to the view, and every drag follows the pointer to its end without selecting the page's text; a click on a node still does what it does now, and adding a node never resets the view
-- why: the canvas captures the pointer on a zoom button's press, so the click lands on the canvas; a long drag selects the page's text, so the next one starts a native drag-and-drop that cancels it; a second finger only restarts the pan, the wheel has no handler, and Explore shows no zoom buttons; seen in headless Chrome on 2026-12-19 on /discover/user/6, where d3-zoom injected into the same page passed the buttons, wheel, pinch, fit and five long drags, the panel's own drag not tried
-- code: TheCanalaveLibrary.SharedUI/wwwroot/js/manual-tree-search.js, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.Server/Components/App.razor
-- added: 2026-12-19
-
 ### TA-0145 · bug · A node's caption on the tree canvas runs into the row below
 - do: no caption on the tree canvas overlaps a node or a caption of another row, at the tallest caption the canvas draws: two lines of title and a connector label that wraps
 - why: the rows are 84 px apart, while a 56 px chip with a two-line title and a connector label is about 101 px tall; seen in headless Chrome on 2026-12-19, where 15 captions of a 60-node saved tree covered a node below by up to 17 px

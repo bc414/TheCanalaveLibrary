@@ -65,11 +65,14 @@ public sealed class ManualTreeStore(IJSRuntime js)
         return (restored, pruned);
     }
 
-    public async Task AttachPanAsync(ElementReference wrap, ElementReference canvas, double startX, double startY) =>
-        await js.InvokeVoidAsync("canalaveManualTree.attachPan", wrap, canvas, startX, startY);
+    public async Task AttachZoomAsync(ElementReference wrap, ElementReference canvas, double startX, double startY) =>
+        await js.InvokeVoidAsync("canalaveManualTree.attachZoom", wrap, canvas, startX, startY);
 
-    public async Task ZoomAsync(ElementReference canvas, double delta) =>
-        await js.InvokeVoidAsync("canalaveManualTree.zoom", canvas, delta);
+    public async Task ZoomByAsync(ElementReference wrap, double factor) =>
+        await js.InvokeVoidAsync("canalaveManualTree.zoomBy", wrap, factor);
+
+    public async Task FitAsync(ElementReference wrap, ElementReference canvas) =>
+        await js.InvokeVoidAsync("canalaveManualTree.fit", wrap, canvas);
 
     public async Task AttachPanelDragAsync(ElementReference panel, ElementReference handle) =>
         await js.InvokeVoidAsync("canalaveManualTree.attachPanelDrag", panel, handle);
