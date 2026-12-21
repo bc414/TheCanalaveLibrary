@@ -23,8 +23,8 @@
             <div class="flex items-center gap-1">
                 @foreach (var badge in User.Badges.Take(3))
                 {
-                    @* Badge icons are provisioned out-of-band (same policy as sprites); hide on
-                       miss rather than render a broken-image glyph. Count displayed instead of a
+                    @* A badge's icon URL comes from its catalogue row, which may name a file the
+                       app lacks; hide on miss rather than render a broken-image glyph. Count displayed instead of a
                        tier (no-tiers model, WU-StatBadgeProducers). A manual grant carries EarnedCount 0 by design
                        and shows no count — the same > 0 guard as BadgeSettingsForm; a zero-count
                        counter-backed badge never reaches here (filtered server-side, owner ruling). *@

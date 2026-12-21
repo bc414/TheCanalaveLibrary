@@ -340,12 +340,6 @@ next id: TA-0149
 - code: TheCanalaveLibrary.Core/Notifications/INotificationReadService.cs
 - added: 2026-12-09
 
-### TA-0117 · bug · Every badge icon the catalogue names is a file the app does not serve
-- do: the app serves an icon at every badge's catalogue icon URL, so the profile header, every user card and the badge settings form show each displayed badge's icon
-- why: the catalogue names icons/badges/beta.png, patron.png, recommender.png, architect.png and artist.png, the repo holds none of them, and every one answers 404; data-hide-on-error then hides the image, so the profile header shows no badges at all and a card shows only a bare count; seen on 2026-12-16 by C1R2-63's correctness reviewer and its finisher on /user/4, /story/5 and /discover/story/1
-- code: TheCanalaveLibrary.Server/Data/Configurations/BadgeConfigurations.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor
-- added: 2026-12-16
-
 ### TA-0118 · polish · The site serves no favicon
 - do: every page names a site icon the app serves, so a browser's request for it no longer answers 404
 - why: App.razor's head links no icon and the app serves no /favicon.ico, so each first page load logs a 404 to the browser console and the tab shows the browser's blank icon; seen on 2026-12-16 by C1R2-63's finisher on every page it loaded

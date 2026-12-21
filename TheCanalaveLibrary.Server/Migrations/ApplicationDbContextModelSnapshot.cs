@@ -363,7 +363,7 @@ namespace TheCanalaveLibrary.Server.Migrations
                             BadgeKey = "BetaReader",
                             Description = "Acknowledged as a beta reader on others' stories.",
                             DisplayName = "Beta Reader",
-                            IconBaseUrl = "icons/badges/beta.png",
+                            IconBaseUrl = "icons/badges/beta.svg",
                             SortOrder = 1
                         },
                         new
@@ -371,7 +371,7 @@ namespace TheCanalaveLibrary.Server.Migrations
                             BadgeKey = "Patron",
                             Description = "Supported the site through Community Spotlight.",
                             DisplayName = "Patron",
-                            IconBaseUrl = "icons/badges/patron.png",
+                            IconBaseUrl = "icons/badges/patron.svg",
                             SortOrder = 2
                         },
                         new
@@ -379,7 +379,7 @@ namespace TheCanalaveLibrary.Server.Migrations
                             BadgeKey = "Recommender",
                             Description = "A reader followed your recommendation and found the story genuinely helpful.",
                             DisplayName = "Recommender",
-                            IconBaseUrl = "icons/badges/recommender.png",
+                            IconBaseUrl = "icons/badges/recommender.svg",
                             SortOrder = 3
                         },
                         new
@@ -387,7 +387,7 @@ namespace TheCanalaveLibrary.Server.Migrations
                             BadgeKey = "Architect",
                             Description = "Helped develop a site feature.",
                             DisplayName = "Architect",
-                            IconBaseUrl = "icons/badges/architect.png",
+                            IconBaseUrl = "icons/badges/architect.svg",
                             SortOrder = 4
                         },
                         new
@@ -395,7 +395,7 @@ namespace TheCanalaveLibrary.Server.Migrations
                             BadgeKey = "Artist",
                             Description = "Created cover art for others' stories.",
                             DisplayName = "Artist",
-                            IconBaseUrl = "icons/badges/artist.png",
+                            IconBaseUrl = "icons/badges/artist.svg",
                             SortOrder = 5
                         });
                 });

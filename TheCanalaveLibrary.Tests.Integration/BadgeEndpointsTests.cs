@@ -90,4 +90,26 @@ public class BadgeEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         targetBadge!.DisplayOrder.Should().Be(1,
             "a client-supplied userId must never let the caller reorder/hide another user's badges");
     }
+
+    [Fact]
+    public async Task EveryCatalogueBadgeIcon_IsServed()
+    {
+        // The catalogue once named icons no file backed; every one answered 404 and
+        // data-hide-on-error hid them all, so no badge showed anywhere.
+        List<string> iconUrls;
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            iconUrls = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Badges.Select(b => b.IconBaseUrl).ToListAsync();
+        }
+
+        iconUrls.Should().NotBeEmpty();
+        HttpClient client = Factory.CreateClient();
+        foreach (string url in iconUrls)
+        {
+            HttpResponseMessage response = await client.GetAsync(url);
+            response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK, url);
+            response.Content.Headers.ContentType?.MediaType.Should().StartWith("image/", url);
+        }
+    }
 }

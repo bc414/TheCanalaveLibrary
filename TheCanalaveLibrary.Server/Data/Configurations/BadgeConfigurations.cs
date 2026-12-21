@@ -18,11 +18,11 @@ public sealed class BadgeConfiguration : IEntityTypeConfiguration<Badge>
         // Descriptions describe the
         // qualifying EVENT, not a count threshold.
         builder.HasData(
-            new { BadgeKey = SiteBadges.BetaReader, DisplayName = "Beta Reader", Description = "Acknowledged as a beta reader on others' stories.", IconBaseUrl = "icons/badges/beta.png", SortOrder = 1 },
-            new { BadgeKey = SiteBadges.Patron, DisplayName = "Patron", Description = "Supported the site through Community Spotlight.", IconBaseUrl = "icons/badges/patron.png", SortOrder = 2 },
-            new { BadgeKey = SiteBadges.Recommender, DisplayName = "Recommender", Description = "A reader followed your recommendation and found the story genuinely helpful.", IconBaseUrl = "icons/badges/recommender.png", SortOrder = 3 },
-            new { BadgeKey = SiteBadges.Architect, DisplayName = "Architect", Description = "Helped develop a site feature.", IconBaseUrl = "icons/badges/architect.png", SortOrder = 4 },
-            new { BadgeKey = SiteBadges.Artist, DisplayName = "Artist", Description = "Created cover art for others' stories.", IconBaseUrl = "icons/badges/artist.png", SortOrder = 5 }
+            new { BadgeKey = SiteBadges.BetaReader, DisplayName = "Beta Reader", Description = "Acknowledged as a beta reader on others' stories.", IconBaseUrl = "icons/badges/beta.svg", SortOrder = 1 },
+            new { BadgeKey = SiteBadges.Patron, DisplayName = "Patron", Description = "Supported the site through Community Spotlight.", IconBaseUrl = "icons/badges/patron.svg", SortOrder = 2 },
+            new { BadgeKey = SiteBadges.Recommender, DisplayName = "Recommender", Description = "A reader followed your recommendation and found the story genuinely helpful.", IconBaseUrl = "icons/badges/recommender.svg", SortOrder = 3 },
+            new { BadgeKey = SiteBadges.Architect, DisplayName = "Architect", Description = "Helped develop a site feature.", IconBaseUrl = "icons/badges/architect.svg", SortOrder = 4 },
+            new { BadgeKey = SiteBadges.Artist, DisplayName = "Artist", Description = "Created cover art for others' stories.", IconBaseUrl = "icons/badges/artist.svg", SortOrder = 5 }
         );
 
         builder.HasIndex(e => e.DisplayName).IsUnique();
