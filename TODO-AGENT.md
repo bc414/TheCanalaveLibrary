@@ -352,12 +352,6 @@ next id: TA-0152
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
 - added: 2026-12-17
 
-### TA-0129 · bug · A reader's default page size past the paging ceiling is stored and breaks their pager
-- do: saving reader settings refuses a DefaultPaginationSize below 1 or above the paging ceiling with a 400 naming the range, held by the database too, so the client's pager and the server's page always use one size
-- why: UpdateReaderSettingsAsync stores the value as sent while the form offers only 10, 20 and 50, so a direct API write of 500 makes the search, profile and bookshelf pages ask for and count pages of 500 while Paging serves and skips by 100, leaving every row past the first 100 unreachable; seen in TA-0084's fidelity review and confirmed by its finisher's reading on 2026-12-17
-- code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Data/Paging.cs, TheCanalaveLibrary.SharedUI/Pagination/PaginationControls.razor
-- added: 2026-12-17
-
 ### TA-0130 · bug · A bookshelf or profile tab of a few hundred stories fails on WASM because the page sends its whole id set in the URL
 - do: no page sends a whole id set the server built back to the server in a URL, so a bookshelf tab, a profile's story tabs and a group's or a series' gated cards load on WASM whatever their size
 - why: BookshelvesPage and ProfilePage pass every candidate id as restrictToStoryIds, and GroupPage and SeriesPage pass every member id to the gated-cards read, each in the query string, so past Kestrel's 8 KB request line the read answers 414 and the page falls to its error boundary; seen in TA-0022's correctness review and by its finisher on 2026-12-17, when Next page on WASM /bookshelves/completed with 1201 stories answered 414 and showed `Something went wrong displaying this page.`

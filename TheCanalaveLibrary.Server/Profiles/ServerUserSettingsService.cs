@@ -132,6 +132,11 @@ public class ServerUserSettingsService(
     {
         int userId = RequireCurrentUserId();
 
+        // Past Paging's ceiling the pager would count pages the server never serves; ck_users_default_pagination_size holds it too.
+        if (dto.DefaultPaginationSize is < 1 or > Paging.MaxSize)
+            throw new UserSettingsValidationException(
+                [$"The default page size must be between 1 and {Paging.MaxSize}."]);
+
         User user = await writeDb.Users.FindAsync(userId)
             ?? throw new InvalidOperationException($"User {userId} not found.");
 

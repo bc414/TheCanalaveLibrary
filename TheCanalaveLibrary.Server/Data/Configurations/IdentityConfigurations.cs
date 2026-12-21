@@ -36,6 +36,11 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             "ck_users_suspension",
             $"account_status = {(short)AccountStatusEnum.Suspended} OR suspended_until_utc IS NULL"));
 
+        // The reader's page size stays inside Paging's ceiling, or their pager counts pages no read serves.
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_users_default_pagination_size",
+            $"(reader_settings->>'DefaultPaginationSize')::int BETWEEN 1 AND {Paging.MaxSize}"));
+
         // 1-to-1 Cascade (Personal data that MUST be deleted with the user)
         builder.HasOne(u => u.UserStat)
             .WithOne(s => s.User)

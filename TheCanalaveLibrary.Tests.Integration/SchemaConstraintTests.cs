@@ -42,6 +42,7 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         "ck_story_lineages_no_self",
         "ck_story_tags_priority",
         "ck_user_chapter_interactions_read_progress",
+        "ck_users_default_pagination_size",
         "ck_users_suspension",
         "ck_vouches_no_self",
     ];
@@ -230,6 +231,18 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         await ExpectViolationAsync(
             $"UPDATE \"AspNetUsers\" SET account_status = {(short)AccountStatusEnum.Warned}, suspended_until_utc = now() + interval '1 day' WHERE id = {userId}",
             PostgresErrorCodes.CheckViolation, "ck_users_suspension");
+    }
+
+    [Fact]
+    public async Task Users_DefaultPaginationSizeOutsideOneToTheCeiling_IsRefused()
+    {
+        int userId = await SeedUserAsync("Pager");
+        string Update(int size) =>
+            $"UPDATE \"AspNetUsers\" SET reader_settings = jsonb_set(reader_settings, '{{DefaultPaginationSize}}', '{size}') WHERE id = {userId}";
+
+        foreach (int size in new[] { 0, Paging.MaxSize + 1 })
+            await ExpectViolationAsync(Update(size), PostgresErrorCodes.CheckViolation, "ck_users_default_pagination_size");
+        await ExecuteAsync(Update(Paging.MaxSize));
     }
 
     [Fact]

@@ -131,6 +131,26 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
+    public async Task UpdateReaderSettings_PageSizeOutsideOneToTheCeiling_IsRefusedWith400()
+    {
+        int userId = await SeedUserAsync();
+        SetActiveUser(userId);
+        HttpClient client = Factory.CreateClient();
+        ReaderSettingsDto Settings(int size) =>
+            new("Georgia", 16, 1.5f, 800, false, true, size, DefaultSortOrder.DatePublished);
+
+        foreach (int size in new[] { 0, Paging.MaxSize + 1, 500 })
+            (await client.PutAsJsonAsync("/api/user-settings/reader", Settings(size))).StatusCode
+                .Should().Be(System.Net.HttpStatusCode.BadRequest, "a page size the server never serves would break the reader's pager");
+
+        (await client.PutAsJsonAsync("/api/user-settings/reader", Settings(Paging.MaxSize))).EnsureSuccessStatusCode();
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.AsNoTracking()
+                .SingleAsync(u => u.Id == userId))
+            .ReaderSettings.DefaultPaginationSize.Should().Be(Paging.MaxSize);
+    }
+
+    [Fact]
     public async Task GetProfile_HiddenLastSeen_OtherUserWithIncludePrivateTrue_StaysNull()
     {
         int ownerId = await SeedUserAsync();

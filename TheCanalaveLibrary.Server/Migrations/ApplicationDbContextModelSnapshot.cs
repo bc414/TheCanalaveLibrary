@@ -4047,6 +4047,8 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     b.ToTable("AspNetUsers", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_default_pagination_size", "(reader_settings->>'DefaultPaginationSize')::int BETWEEN 1 AND 100");
+
                             t.HasCheckConstraint("ck_users_suspension", "account_status = 2 OR suspended_until_utc IS NULL");
                         });
                 });
