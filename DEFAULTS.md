@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0027
+next id: DF-0028
 
 ## Entries
 
@@ -158,4 +158,10 @@ next id: DF-0027
 - default: a Random-sorted paged story listing orders by the `RandomSeed` its `StoryFilterDto` drew when the browse began; a page turn derives its filter from the current one with `with`, and only a new browse (an Apply, a tab or mode change) builds a fresh `StoryFilterDto`, whose initializer draws a new seed; the server holds no browse state
 - why: a page turn that builds a fresh filter, from URL or snapshot state or any round-trip that drops the seed, reshuffles and repeats and skips stories with no error, and no test covers a page's page turn
 - code: TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- taken: 2026-12-21
+
+### DF-0027 · convention · How an endpoint redirects to a return address a request sent
+- default: every `LocalRedirect` to an address a request carries, in a form field or the query, takes it through `ContentGateEndpoints.Sanitize`, which sends home any address the redirect would refuse; no endpoint hands such an address to `LocalRedirect` as it came
+- why: `LocalRedirect` throws on an address its local check refuses and Kestrel on a `Location` outside ASCII, so a hand-made address answers 500; nothing fails when a new endpoint redirects to a raw return address, as the consent routes and sign-out each did
+- code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
 - taken: 2026-12-21

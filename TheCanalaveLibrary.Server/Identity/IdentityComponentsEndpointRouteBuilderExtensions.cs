@@ -48,7 +48,7 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
             [FromForm] string returnUrl) =>
         {
             await signInManager.SignOutAsync();
-            return TypedResults.LocalRedirect($"~/{returnUrl}");
+            return TypedResults.LocalRedirect(ContentGateEndpoints.Sanitize($"~/{returnUrl}"));
         });
 
         accountGroup.MapPost("/PasskeyCreationOptions", async (

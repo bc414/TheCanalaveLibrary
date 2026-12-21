@@ -6,7 +6,7 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// The consent routes' return address: every address the redirect refuses by throwing goes home instead,
+/// A redirect's return address: every address the redirect refuses by throwing goes home instead,
 /// since the throw answered 500 (a backslash after the leading slash, a control character and a non-ASCII
 /// letter were each seen live). Each case runs the real redirect over the sanitized address.
 /// Tier: Unit.
@@ -27,6 +27,13 @@ public class ContentGateReturnUrlTests
     [InlineData("/", "/")]
     [InlineData("~/settings", "~/settings")]
     [InlineData("/stories/12?x=1#c", "/stories/12?x=1#c")]
+    // Sign-out's shape: "~/" plus the form's base-relative address.
+    [InlineData("~/", "~/")]
+    [InlineData("~/stories/12?x=1", "~/stories/12?x=1")]
+    [InlineData("~//evil.com", "/")]
+    [InlineData("~/\\evil.com", "/")]
+    [InlineData("~/a\tb", "/")]
+    [InlineData("~/caf\u00e9", "/")]
     public async Task Sanitize_SendsHomeEveryAddressTheRedirectRefuses(string? returnUrl, string expected)
     {
         string sanitized = ContentGateEndpoints.Sanitize(returnUrl);

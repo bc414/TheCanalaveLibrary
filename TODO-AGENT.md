@@ -359,12 +359,6 @@ next id: TA-0159
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
-### TA-0147 · bug · Signing out with a hand-made return address answers 500
-- do: POST /Account/Logout sends to the site's root every return address its redirect would refuse, one that makes `~/` plus the address non-local (a leading `/` or `\`, a control character) or one outside ASCII, so it never answers 500, and still returns the real forms' base-relative address to its page
-- why: the endpoint passes its form's returnUrl to LocalRedirect as `~/{returnUrl}` unchecked, and LocalRedirect throws on an address its local-URL check refuses while Kestrel throws on a non-ASCII Location value; found by reading in TA-0086's fidelity review on 2026-12-19, not observed; ContentGateEndpoints.Sanitize answers the same question for the consent routes
-- code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
-- added: 2026-12-19
-
 ### TA-0148 · polish · The account-tier verification request's doc comment names the wrong exception
 - do: IExternalVerificationWriteService's doc for SubmitAccountForVerificationAsync names ExternalVerificationValidationException for a bad URL, a missing handle and a platform that does not exist or does not support verification, as the server throws
 - why: it says the method throws InvalidOperationException, which answers 401, while the server throws ExternalVerificationValidationException (400); seen by TA-0110's finisher on 2026-12-20 beside the request doc that item corrected
