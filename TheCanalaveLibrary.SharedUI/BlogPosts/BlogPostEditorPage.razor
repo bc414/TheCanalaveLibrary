@@ -26,6 +26,10 @@
         {
             <p class="text-(--color-danger)">You don't have permission to edit this post.</p>
         }
+        else if (_loadError is not null)
+        {
+            <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />
+        }
         else
         {
             <div class="mx-auto max-w-2xl px-4 py-8">
@@ -124,6 +128,8 @@
 
     private bool _isLoading = true;
     private bool _forbidden;
+    private string? _loadError;
+    private bool _loadErrorIsSessionExpired;
 
     // ── Polls ─────────────────────────────────────────────────────
     private PollDto[] _polls = [];
@@ -170,7 +176,9 @@
             // ??= restore-or-fetch: skip the refetch when [PersistentState] restored the
             // prerender pass's load. The owner pre-check and view-model seeding run either way.
             // The service throws UnauthorizedAccessException for a non-author (the real gate,
-            // both render modes — endpoint-authz sweep 2026-07-18); render the forbidden state.
+            // both render modes — endpoint-authz sweep 2026-07-18); render the forbidden state. Any
+            // other failure (an expired WASM session's 401 among them) shows in place of the editor,
+            // never the page boundary, as StoryEditorPage's load does.
             try
             {
                 EditSource ??= await BlogPostService.GetForEditAsync(BlogPostId.Value);
@@ -178,6 +186,13 @@
             catch (UnauthorizedAccessException)
             {
                 _forbidden = true;
+                _isLoading = false;
+                return;
+            }
+            catch (Exception ex)
+            {
+                _loadError = Logger.UserMessageFor(ex, "Loading blog post {BlogPostId} for editing failed unexpectedly", BlogPostId);
+                _loadErrorIsSessionExpired = ex is SessionExpiredException;
                 _isLoading = false;
                 return;
             }

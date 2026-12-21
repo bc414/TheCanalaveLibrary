@@ -28,6 +28,10 @@
         {
             <p class="text-(--color-danger)">Announcement not found.</p>
         }
+        else if (_loadError is not null)
+        {
+            <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />
+        }
         else
         {
             <div class="mx-auto max-w-2xl px-4 py-8">
@@ -71,6 +75,8 @@
 
     private bool _isLoading = true;
     private bool _notFound;
+    private string? _loadError;
+    private bool _loadErrorIsSessionExpired;
 
     // The route this instance last saw: null = /news/new, an id = its edit route. A move to another of
     // these routes reloads the document, showing Loading… until it unloads, as StoryEditorPage's twin does.
@@ -94,8 +100,19 @@
             // ??= restore-or-fetch: skip the refetch when [PersistentState] restored the
             // prerender pass's load. No ownership pre-check (unlike BlogPostEditorPage's
             // author comparison) — the real gate is IsModerator || IsAdmin, already enforced by
-            // this page's role attribute and, authoritatively, by the write service.
-            EditSource ??= await BlogPostService.GetSiteAnnouncementForEditAsync(BlogPostId.Value);
+            // this page's role attribute and, authoritatively, by the write service. Any failure (an
+            // expired WASM session's 401 among them) shows in place of the editor, never the page boundary.
+            try
+            {
+                EditSource ??= await BlogPostService.GetSiteAnnouncementForEditAsync(BlogPostId.Value);
+            }
+            catch (Exception ex)
+            {
+                _loadError = Logger.UserMessageFor(ex, "Loading site announcement {BlogPostId} for editing failed unexpectedly", BlogPostId);
+                _loadErrorIsSessionExpired = ex is SessionExpiredException;
+                _isLoading = false;
+                return;
+            }
 
             if (EditSource is null)
             {

@@ -346,12 +346,6 @@ next id: TA-0151
 - code: TheCanalaveLibrary.Server/Components/App.razor
 - added: 2026-12-16
 
-### TA-0124 · bug · An expired session's refusal of the blog-post or announcement editor's load shows the error boundary, not the session-expired message
-- do: when the blog-post or site-announcement editor's edit read is refused for an expired session, the editor shows the session-expired message with its Sign in link in place of its form, and any other failure of that read shows inline too, on WASM, as the story and chapter editors do
-- why: BlogPostEditorPage catches only UnauthorizedAccessException around GetForEditAsync and SiteAnnouncementEditorPage catches nothing around GetSiteAnnouncementForEditAsync, while the WASM client turns either read's 401 into SessionExpiredException; found in TA-0113's fidelity review and confirmed in the code by its finisher on 2026-12-17
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor
-- added: 2026-12-17
-
 ### TA-0125 · polish · Component parameters given a bare field or property name carry the @ prefix
 - do: every component parameter whose value is a field or property name is written `@`-prefixed, whatever the parameter's type, as the components rule on string parameters asks
 - why: the bare form is an expression only on a non-string parameter, and many SharedUI attributes still use it, StoryEditorPage's `ShowSignIn="_lifecycleErrorIsSessionExpired"` and `ShowSignIn="_deleteErrorIsSessionExpired"` among them (the rule's sweep, `[A-Z]\w*="_\w+"` over the .razor files less its `@bind-` hits, lists them); seen in TA-0113's correctness review and confirmed by its finisher on 2026-12-17
