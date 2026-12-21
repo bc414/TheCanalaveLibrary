@@ -67,7 +67,7 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
             IncludedShips = [new ShipFilterDto { MemberTagIds = [1, 2, 3, 4] }], // MaxMembers = 3
         };
 
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/stories/query", filter);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/stories/query", new StoryQueryRequest(filter, null));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         // EndpointHelpers.ExecuteAsync's 400 arm reads ex.Message, not ex.Errors —

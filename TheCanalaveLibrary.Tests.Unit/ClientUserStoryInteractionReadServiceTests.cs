@@ -43,7 +43,9 @@ public class ClientUserStoryInteractionReadServiceTests
 
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await svc.GetStatesByStoryIdsAsync([5, 6]);
 
-        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/api/user-story-interactions/by-ids?storyIds=5&storyIds=6");
+        handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
+        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/user-story-interactions/by-ids");
+        (await handler.LastRequest.Content!.ReadAsStringAsync()).Should().Be("[5,6]");
         states.Should().ContainKey(5).WhoseValue.IsFavorite.Should().BeTrue();
     }
 }

@@ -64,8 +64,8 @@ public class PagingBoundsTests(PostgresFixture postgres) : IntegrationTestBase(p
         StoryFilterDto filter = new() { Page = page, PageSize = pageSize };
         (string Url, object Body)[] posts =
         [
-            ("/api/stories/query", filter),
-            ("/api/stories/query", filter with { Sort = DefaultSortOrder.Random }),
+            ("/api/stories/query", new StoryQueryRequest(filter, null)),
+            ("/api/stories/query", new StoryQueryRequest(filter with { Sort = DefaultSortOrder.Random }, null)),
             ($"/api/stories/random-batch?batchSize={pageSize}", new StoryFilterDto()),
             ("/api/co-occurrence/also-favorited", new CoOccurrenceRequest(storyId, pageSize, [])),
             ("/api/manual-tree-search/neighbors/story", new StoryNeighborsRequest

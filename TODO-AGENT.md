@@ -352,12 +352,6 @@ next id: TA-0153
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
 - added: 2026-12-17
 
-### TA-0130 · bug · A bookshelf or profile tab of a few hundred stories fails on WASM because the page sends its whole id set in the URL
-- do: no page sends a whole id set the server built back to the server in a URL, so a bookshelf tab, a profile's story tabs and a group's or a series' gated cards load on WASM whatever their size
-- why: BookshelvesPage and ProfilePage pass every candidate id as restrictToStoryIds, and GroupPage and SeriesPage pass every member id to the gated-cards read, each in the query string, so past Kestrel's 8 KB request line the read answers 414 and the page falls to its error boundary; seen in TA-0022's correctness review and by its finisher on 2026-12-17, when Next page on WASM /bookshelves/completed with 1201 stories answered 414 and showed `Something went wrong displaying this page.`
-- code: TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.Client/Stories/ClientStoryReadService.cs
-- added: 2026-12-17
-
 ### TA-0131 · bug · The circuit closes as it starts when a page's persisted state passes SignalR's 32 KB receive limit
 - do: a page whose prerendered persisted state is large still starts its circuit on a first visit, so /discover and /bookshelves stay interactive whatever the catalogue's size; a raised receive limit also reconsiders the circuit's id-list bound DF-0022 names
 - why: the client sends the persisted state back when the circuit starts, and Program.cs leaves HubOptions.MaximumReceiveMessageSize at its 32 KB default, so with the extended seed (server state of 41,948 characters on /bookshelves/completed and 36,720 on /discover) the circuit closes right after connecting; seen in TA-0022's correctness review, whose SignalR log read `The maximum message size of 32768B was exceeded.`, and by its finisher on 2026-12-17

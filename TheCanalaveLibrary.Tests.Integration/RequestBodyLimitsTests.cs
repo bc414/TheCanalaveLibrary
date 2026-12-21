@@ -24,7 +24,7 @@ public class RequestBodyLimitsTests(PostgresFixture postgres) : IntegrationTestB
         Factory.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value.Limits.MaxRequestBodySize
             .Should().Be(RequestBodyLimits.Default);
 
-    // Every id list a read takes rides the query string, so this is the list's ceiling over HTTP.
+    // The ceiling of an id list a read takes in its query string; a whole id set the server built rides a body.
     [Fact]
     public void Kestrel_BoundsAnIdListInTheUrl_AtItsDefaultRequestLine() =>
         Factory.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value.Limits.MaxRequestLineSize

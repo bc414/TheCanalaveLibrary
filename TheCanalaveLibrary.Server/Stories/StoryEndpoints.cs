@@ -62,35 +62,30 @@ public static class StoryEndpoints
                     Results.Json(await stories.GetStoryForEditAsync(storyId))))
             .RequireAuthorization();
 
-        // Repeated-key query binding (?storyIds=1&storyIds=2), same shape as ITagReadService's
-        // GetTagChipsByIdsAsync — order-preserving, matching the service's reorder-to-input contract.
+        // The id lists of /by-ids, /query and /gated-cards ride the JSON body, read-only POSTs: pages
+        // pass whole id sets the server built (a group's or a series' stories, a bookshelf tab), which
+        // in the query string pass Kestrel's 8 KB request line at a few hundred ids and answer 414.
+        // Order-preserving, matching the service's reorder-to-input contract.
         // personalScope: the hydration of the viewer's own list or own stories, trusted as /query's
         // flag is (see below).
-        group.MapGet("/by-ids", async (IStoryReadService stories, int[] storyIds, bool personalScope = false) =>
+        group.MapPost("/by-ids", async (
+                IStoryReadService stories, [FromBody] int[] storyIds, [FromQuery] bool personalScope = false) =>
             Results.Ok(await stories.GetListingsByIdsAsync(storyIds, personalScope)));
 
         // POST-for-complex-read (layer5-wasm.md §"Reads with non-scalar parameters"): StoryFilterDto
-        // isn't GET-bindable. restrictToStoryIds still binds from the query string (repeated-key
-        // array) alongside the JSON-bound filter. [FromQuery] is required: an unattributed array
-        // beside the body parameter fails at startup.
+        // isn't GET-bindable.
         // Wrapped in ExecuteAsync, as /random-batch below is: ValidateShipShape throws
         // StoryValidationException for malformed ship criteria, a 400 rather than a 500.
         group.MapPost("/query", (
-                IStoryReadService stories, StoryFilterDto filter, [FromQuery] int[]? restrictToStoryIds,
-                [FromQuery] bool personalScope = false) =>
-            EndpointHelpers.ExecuteAsync(async () =>
-            {
-                // personalScope: Personal-plane hydration for the WASM bookshelf/owner-list pass —
-                // see IStoryReadService doc (only effective with a restrict set; a forged flag is a
-                // deliberate API call per the Intentionality Doctrine, not a browse leak).
-                //
-                // An absent key binds as empty, so empty means unrestricted.
-                IReadOnlyCollection<int>? restrictTo = restrictToStoryIds is { Length: > 0 } ? restrictToStoryIds : null;
-                return EndpointHelpers.Paged(await stories.GetListingsAsync(filter, restrictTo, personalScope));
-            }));
+                IStoryReadService stories, StoryQueryRequest request, [FromQuery] bool personalScope = false) =>
+            // personalScope: Personal-plane hydration for the WASM bookshelf/owner-list pass —
+            // see IStoryReadService doc (only effective with a restrict set; a forged flag is a
+            // deliberate API call per the Intentionality Doctrine, not a browse leak).
+            EndpointHelpers.ExecuteAsync(async () => EndpointHelpers.Paged(
+                await stories.GetListingsAsync(request.Filter, request.RestrictToStoryIds, personalScope))));
 
         // Mature count-line disclosure reads (WU-AccessGate) — interstitial-grade metadata only.
-        group.MapGet("/gated-cards", async (IStoryReadService stories, [FromQuery] int[] storyIds) =>
+        group.MapPost("/gated-cards", async (IStoryReadService stories, [FromBody] int[] storyIds) =>
             Results.Ok(await stories.GetGatedCardsAsync(storyIds)));
 
         group.MapGet("/gated-by-author/{authorId:int}", async (IStoryReadService stories, int authorId) =>

@@ -45,10 +45,9 @@ public static class UserStoryInteractionEndpoints
         group.MapGet("/{storyId:int}", async (IUserStoryInteractionReadService interactions, int storyId) =>
             Results.Ok(await interactions.GetStateAsync(storyId)));
 
-        // Repeated-key query binding (?storyIds=1&storyIds=2), same shape as ITagReadService's
-        // GetTagChipsByIdsAsync — endpoint parameter is the GET-bindable int[]; the service
-        // signature's IReadOnlyList<int> accepts the array implicitly.
-        group.MapGet("/by-ids", async (IUserStoryInteractionReadService interactions, int[] storyIds) =>
+        // A read-only POST whose ids ride the JSON body, as /api/stories/by-ids does: a group's or a
+        // series' page passes its whole story list. The service's IReadOnlyList<int> takes the array.
+        group.MapPost("/by-ids", async (IUserStoryInteractionReadService interactions, int[] storyIds) =>
             Results.Ok(await interactions.GetStatesByStoryIdsAsync(storyIds)));
 
         // Wrapped in ExecuteAsync solely for the ArgumentOutOfRangeException → 400

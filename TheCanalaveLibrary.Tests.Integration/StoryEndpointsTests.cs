@@ -333,10 +333,8 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
     // ── POST /api/stories/query — the WASM listing read, through the real client ──────────────
-    // An absent restrictToStoryIds binds as an empty array, which the service reads as "narrow to
-    // nothing": every unrestricted WASM listing came back empty, so /discover's Date-published sort
-    // showed no stories on WASM (WU-TrackerFixes browser pass, 2026-10-13). The endpoint now reads an
-    // absent key as unrestricted, and the client answers an empty restrict set itself.
+    // No restrict set is unrestricted and an empty one narrows to nothing: when the set rode the query
+    // string, an absent key bound as empty and every unrestricted WASM listing came back empty.
 
     [Fact]
     public async Task Query_WithNoRestrictSet_IsUnrestricted()
@@ -379,7 +377,46 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         total.Should().Be(1);
     }
 
-    // ── GET /api/stories/by-ids — personalScope rides the wire (the owner's list hydration) ──
+    // A whole id set the server built (a bookshelf tab, a group's stories) rides the body: in the query
+    // string a few hundred ids passed Kestrel's 8 KB request line and the WASM page answered 414. The
+    // test host enforces no request line, so a handler refuses any request whose URL passes it.
+    [Fact]
+    public async Task IdSetReads_KeepAWholeIdSetOutOfTheUrl()
+    {
+        int readerId = await SeedUserAsync("reader");
+        int kept = await SeedStoryAsync(await SeedUserAsync("author"));
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserStoryInteractions.Add(new UserStoryInteraction { UserId = readerId, StoryId = kept, IsFavorite = true });
+            await db.SaveChangesAsync();
+        }
+        int[] ids = [.. Enumerable.Range(1_000_000, 3_000), kept];
+        SetActiveUser(FakeActiveUserContext.Anonymous());
+        HttpClient http = Factory.CreateDefaultClient(new RequestLineLimit());
+        ClientStoryReadService client = new(http);
+
+        (StoryListingDto[] items, _) = await client.GetListingsAsync(
+            new StoryFilterDto { Sort = DefaultSortOrder.DatePublished }, restrictToStoryIds: ids);
+        items.Select(i => i.StoryId).Should().Equal(kept);
+        (await client.GetListingsByIdsAsync(ids)).Select(i => i.StoryId).Should().Equal(kept);
+        (await client.GetGatedCardsAsync(ids)).Should().BeEmpty();
+
+        // The interaction marks a signed-in group or series page reads for its whole story list.
+        SetActiveUser(readerId);
+        (await new ClientUserStoryInteractionReadService(http).GetStatesByStoryIdsAsync(ids))
+            .Should().ContainSingle().Which.Value.IsFavorite.Should().BeTrue();
+    }
+
+    private sealed class RequestLineLimit : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            request.RequestUri!.PathAndQuery.Length > 8 * 1024
+                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.RequestUriTooLong))
+                : base.SendAsync(request, ct);
+    }
+
+    // ── POST /api/stories/by-ids — personalScope rides the wire (the owner's list hydration) ──
 
     [Fact]
     public async Task ByIds_PersonalScope_HydratesAnMStoryForAMatureOffViewer_InInputOrder()

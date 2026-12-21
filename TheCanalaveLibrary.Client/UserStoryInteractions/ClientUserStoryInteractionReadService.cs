@@ -24,9 +24,10 @@ public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStory
     {
         if (storyIds.Count == 0) return new Dictionary<int, UserStoryInteractionStateDto>();
 
-        string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
-        return await Http.GetTranslatedNullableFromJsonAsync<Dictionary<int, UserStoryInteractionStateDto>>(
-            $"api/user-story-interactions/by-ids?{query}") ?? new Dictionary<int, UserStoryInteractionStateDto>();
+        using HttpResponseMessage response = await Http.PostAsJsonAsync("api/user-story-interactions/by-ids", storyIds);
+        await ClientHttpHelpers.ThrowIfReadFailedAsync(response);
+        return await ClientHttpHelpers.ReadNullableFromJsonAsync<Dictionary<int, UserStoryInteractionStateDto>>(
+            response.Content) ?? new Dictionary<int, UserStoryInteractionStateDto>();
     }
 
     public async Task<IReadOnlyList<int>> GetBookshelfStoryIdsAsync(BookshelfTab tab)

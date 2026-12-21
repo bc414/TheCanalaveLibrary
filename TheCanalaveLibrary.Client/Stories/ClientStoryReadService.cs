@@ -28,29 +28,22 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
     {
         if (storyIds.Count == 0) return [];
 
-        string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
-        if (personalScope) query += "&personalScope=true";
-        return await Http.GetFromJsonAsync<StoryListingDto[]>($"api/stories/by-ids?{query}") ?? [];
+        HttpResponseMessage response =
+            await Http.PostAsJsonAsync($"api/stories/by-ids?personalScope={(personalScope ? "true" : "false")}", storyIds);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<StoryListingDto[]>() ?? [];
     }
 
     public async Task<(StoryListingDto[] Items, int TotalCount)> GetListingsAsync(
         StoryFilterDto filter, IReadOnlyCollection<int>? restrictToStoryIds = null, bool personalScope = false)
     {
-        // An empty restrict set narrows to nothing (the server service's contract), and the wire cannot
-        // say it: the repeated-key form has no spelling for an empty set, and the endpoint reads an absent
-        // key as "unrestricted". So it is answered here (WU-TrackerFixes browser pass, 2026-10-13).
+        // An empty restrict set narrows to nothing (the server service's contract): answered here,
+        // without a round trip.
         if (restrictToStoryIds is { Count: 0 }) return ([], 0);
 
-        string url = "api/stories/query";
-        List<string> queryParts = [];
-        if (restrictToStoryIds is { Count: > 0 })
-            queryParts.Add(ClientHttpHelpers.IdsQuery("restrictToStoryIds", restrictToStoryIds));
-        if (personalScope)
-            queryParts.Add("personalScope=true");
-        if (queryParts.Count > 0)
-            url += "?" + string.Join('&', queryParts);
-
-        HttpResponseMessage response = await Http.PostAsJsonAsync(url, filter);
+        string url = personalScope ? "api/stories/query?personalScope=true" : "api/stories/query";
+        HttpResponseMessage response =
+            await Http.PostAsJsonAsync(url, new StoryQueryRequest(filter, restrictToStoryIds));
         // ApplyFiltersAsync's ValidateShipShape can throw StoryValidationException for malformed
         // ship criteria, which StoryEndpoints' ExecuteAsync wrap answers 400 rather than 500; the
         // write-shaped translator is reused here (not ThrowIfReadFailedAsync) because the filter
@@ -65,8 +58,9 @@ public class ClientStoryReadService(HttpClient http) : IStoryReadService
     {
         if (storyIds.Count == 0) return []; // mirrors the server impl's short-circuit
 
-        string query = ClientHttpHelpers.IdsQuery("storyIds", storyIds);
-        return await Http.GetFromJsonAsync<List<GatedMetadataDto>>($"api/stories/gated-cards?{query}") ?? [];
+        HttpResponseMessage response = await Http.PostAsJsonAsync("api/stories/gated-cards", storyIds);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<List<GatedMetadataDto>>() ?? [];
     }
 
     public async Task<IReadOnlyList<GatedMetadataDto>> GetGatedStoriesByAuthorAsync(int authorId) =>
