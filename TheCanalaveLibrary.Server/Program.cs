@@ -22,6 +22,9 @@ builder.Services.AddRazorComponents()
     // DetailedErrors is Development-only by contract (logging.md §"Unhandled exceptions"):
     // prod clients get generic circuit errors; the server log carries the detail.
     .AddInteractiveServerComponents(options => options.DetailedErrors = builder.Environment.IsDevelopment())
+    // The client sends a page's prerendered persisted state back as the circuit starts, and a page of
+    // listings passes SignalR's 32 KB default; the circuit takes what one HTTP body may carry.
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = RequestBodyLimits.Default)
     .AddInteractiveWebAssemblyComponents()
     // SerializeAllClaims: the default set is name + role claims only. WASM components also need
     // the custom claims baked in by ApplicationUserClaimsPrincipalFactory (Theme,

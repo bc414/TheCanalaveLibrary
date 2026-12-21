@@ -352,12 +352,6 @@ next id: TA-0153
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
 - added: 2026-12-17
 
-### TA-0131 · bug · The circuit closes as it starts when a page's persisted state passes SignalR's 32 KB receive limit
-- do: a page whose prerendered persisted state is large still starts its circuit on a first visit, so /discover and /bookshelves stay interactive whatever the catalogue's size; a raised receive limit also reconsiders the circuit's id-list bound DF-0022 names
-- why: the client sends the persisted state back when the circuit starts, and Program.cs leaves HubOptions.MaximumReceiveMessageSize at its 32 KB default, so with the extended seed (server state of 41,948 characters on /bookshelves/completed and 36,720 on /discover) the circuit closes right after connecting; seen in TA-0022's correctness review, whose SignalR log read `The maximum message size of 32768B was exceeded.`, and by its finisher on 2026-12-17
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
-- added: 2026-12-17
-
 ### TA-0132 · bug · The smoke tier's WebAssembly revisit of a chapter page fails now and then with a navigation abort
 - do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test
 - why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher
