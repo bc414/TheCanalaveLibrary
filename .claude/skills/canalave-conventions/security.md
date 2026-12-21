@@ -295,7 +295,9 @@ pins carry extra rules:
 **The allow-list is the defence in depth.** Through 1.8.4, AngleSharp still writes `<`/`>` raw
 inside serialized attribute values; the advisory text names this as an ingredient, but the 1.5.0
 fix did not change it. So the allow-list remains the defence in depth (`layer2-services.md` §"User
-HTML Is Sanitized Once, On Save"): it admits no attribute except a scheme-checked `href`.
+HTML Is Sanitized Once, On Save"): it admits no attribute except a scheme-checked `href`, and
+`data-list`, which is read only to tell Quill's bullets from its numbered items and is removed
+before the HTML is written out, so no stored or served HTML carries it.
 
 **Accepted risk — ImageSharp 3.1.12.** On 3.1.12 every
 vector is unreachable through `ImageUploadProcessor`, the only ImageSharp consumer, while the three

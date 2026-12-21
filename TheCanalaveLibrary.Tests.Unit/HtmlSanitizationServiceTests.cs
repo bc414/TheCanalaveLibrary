@@ -225,4 +225,28 @@ public class HtmlSanitizationServiceTests
         reparsed.QuerySelectorAll("img").Should().BeEmpty(
             "AngleSharp >= 1.8.2 escapes an SVG <style>'s text when it serializes it");
     }
+
+    // ── lists: Quill 2 writes bullets as <ol><li data-list="bullet"> ──────────────
+
+    [Theory]
+    [InlineData("<ol><li data-list=\"bullet\">a</li><li data-list=\"bullet\">b</li></ol>",
+        "<ul><li>a</li><li>b</li></ul>")]
+    [InlineData("<ol><li data-list=\"ordered\">a</li><li data-list=\"ordered\">b</li></ol>",
+        "<ol><li>a</li><li>b</li></ol>")]
+    [InlineData("<ol><li data-list=\"bullet\">a</li><li data-list=\"ordered\">b</li><li data-list=\"bullet\">c</li></ol>",
+        "<ul><li>a</li></ul><ol><li>b</li></ol><ul><li>c</li></ul>")]
+    [InlineData("<ul><li>a</li></ul><ol><li>b</li></ol>", "<ul><li>a</li></ul><ol><li>b</li></ol>")]
+    [InlineData("<ol><li data-list=\"checked\">a</li></ol>", "<ol><li>a</li></ol>")]
+    [InlineData("<ol>\n<li data-list=\"bullet\">a</li>\n<li data-list=\"ordered\">b</li>\n</ol>",
+        "<ul>\n<li>a</li>\n</ul><ol><li>b</li>\n</ol>")]
+    public void Sanitize_List_KeepsEachRunsKindAndDropsDataList(string input, string expected)
+    {
+        _sut.Sanitize(input).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Sanitize_DataListOutsideAList_IsStripped()
+    {
+        _sut.Sanitize("<p data-list=\"bullet\">x</p>").Should().Be("<p>x</p>");
+    }
 }
