@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0239
+next id: TA-0242
 
 ## Entries
 
@@ -645,4 +645,22 @@ next id: TA-0239
 - do: when an action on a list's page is refused because the list was deleted, or made private by its owner, after the page loaded, the page stops offering the actions that need the list and keeps the refusal's message; a copy refused because the viewer already has the most lists allowed stays on offer
 - why: every handler of the page only shows the message, so Clone, and for the owner Rename, Make public and Delete, stay and are refused on every click, and a copy's two refusals share one exception type, so the page cannot tell them apart; seen for Clone by TA-0190's correctness reviewer in the browser on 2026-12-22, the owner's actions by its finisher's reading
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs
+- added: 2026-12-22
+
+### TA-0239 · bug · Saving a chapter that another tab unpublished ends on Page not found
+- do: a chapter's save, and the editor's back link after an action in it, lead to the story's editor when the chapter is a draft by then, wherever it was unpublished, and to the chapter's reading page when it is published
+- why: the chapter editor reads whether the chapter is published once, when it opens, and only its own Publish and Unpublish change that afterwards, while the reading page answers not found for a draft, even to its author; the save itself is stored; seen by TA-0173's correctness reviewer in the browser on 2026-12-22
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-22
+
+### TA-0240 · bug · Edit this chapter opens another version when the first one made is no longer the default
+- do: `Edit this chapter` on the reading page opens the version being read, whichever version is the default; and the comments that call order 0 the default version say that it is the first one made
+- why: the link takes order 0 for the default version and leaves the version's number out of the address, which then names the version that is the default now, so the author edits and saves that one instead; seen by TA-0173's correctness reviewer in the browser on 2026-12-22, with a second version made the default
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterNavigation.razor, TheCanalaveLibrary.Core/Chapters/ChapterReadingDto.cs
+- added: 2026-12-22
+
+### TA-0241 · bug · Skip to content and the links to a tag type leave the page for Home
+- do: `Skip to content` moves the keyboard's focus to the main content of the page it is on, and each link over the sections of /tags moves to its section; neither changes the page
+- why: their addresses are a bare `#…`, which the document's `<base href="/">` turns into Home's, so a keyboard user who follows the first from an editor leaves it and what was typed; seen for `Skip to content` by TA-0173's correctness reviewer in the browser on 2026-12-22, from a chapter and from its editor; the links of /tags by its finisher's reading, not driven
+- code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
 - added: 2026-12-22
