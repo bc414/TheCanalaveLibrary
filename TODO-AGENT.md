@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0185
+next id: TA-0186
 
 ## Entries
 
@@ -477,4 +477,10 @@ next id: TA-0185
 - do: /Account/Manage saves with the phone number left empty and then stores no number, a number stored before removed; a number that is not one is still refused by name
 - why: the field's `[Phone]` check refuses the empty text the form posts, so the page shows `The Phone number field is not a valid phone number.`; seen by TA-0159's correctness reviewer in the browser on 2026-12-22, and the attribute's refusal of empty text confirmed by its finisher
 - code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Index.razor
+- added: 2026-12-22
+
+### TA-0185 · bug · An accepted action whose page reload fails says nothing, or reads as refused
+- do: when an action was accepted and the page's reload after it fails, the page says in view that the action went through and that what it shows is out of date, with the Sign in link for an expired session, keeps what it had on screen and never stays on `Loading…`, as ModReportsPage.ReloadAfterActionAsync does
+- why: rejecting a story, an account or a link on /mod/submissions, an account action or an auto-approve change on /mod/users and saving a poll on /polls or in the blog post editor close their panel first, so the reload's message goes to a slot that is no longer drawn, and /polls also stays on `Loading…`; the approvals on /mod/submissions, a revoke on /mod/spotlight, the lineage and credit pages and My Lists show the reload's message as if the action had been refused; found by TA-0164's finisher's reading on 2026-12-22, not driven; the same fault was seen on /mod/reports and is fixed there
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor
 - added: 2026-12-22
