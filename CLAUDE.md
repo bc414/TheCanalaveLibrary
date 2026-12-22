@@ -53,7 +53,7 @@ Every check passes before a commit:
   Integration and Smoke tiers need Docker running, the Smoke tier Google Chrome installed), the gates `check-design-tokens.ps1`, `check-a11y.ps1`
   and `check-render-modes.ps1`, the tests of the commit guard, of the check itself and of the run's workflow, and
   `check-doc-hygiene.ps1`; on code a full check already passed, it says so and runs only the
-  doc-hygiene gate (what counts as the code: `DEFAULTS.md`), and `--full` runs everything;
+  doc-hygiene gate and the scripts' tests (what counts as the code: `DEFAULTS.md`), and `--full` runs everything;
 - the plugin's list check, whose command is in the session's plugin context.
 
 The app is started and stopped, for the smoke test and for verification, by the `run-server` skill.

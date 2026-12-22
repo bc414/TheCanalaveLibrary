@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { codeHash, notCode, passedAt } from './check.mjs';
 
-test('Markdown and the workplan bookkeeping are not code; every other kind is', () => {
-  for (const p of ['CLAUDE.md', 'workplan/WU-0002.md', '.claude/rules/cross-cutting/product.md', 'workplan/order', 'workplan/next-id'])
+test('Markdown, the workplan bookkeeping and the agents\' own files are not code; every other kind is', () => {
+  for (const p of ['CLAUDE.md', 'workplan/WU-0002.md', '.claude/rules/cross-cutting/product.md', 'workplan/order', 'workplan/next-id', '.claude/workflows/tcl-run.js', '.claude/settings.json', 'scripts/tcl-run.test.mjs'])
     assert.ok(notCode.test(p), p);
-  for (const p of ['scripts/check.mjs', 'TheCanalaveLibrary.Server/Program.cs', 'X/Page.razor', '.claude/settings.json', 'scripts/check-a11y.ps1', 'workplan/notes.txt'])
+  for (const p of ['scripts/check.mjs', 'TheCanalaveLibrary.Server/Program.cs', 'X/Page.razor', 'scripts/check.test.mjs', 'scripts/check-a11y.ps1', 'workplan/notes.txt'])
     assert.ok(!notCode.test(p), p);
 });
 

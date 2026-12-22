@@ -1,17 +1,18 @@
 // Every check a commit needs but the plugin's list check, in one command, from the repo root:
 //   node scripts/check.mjs           the full check, unless the code already passed one
 //   node scripts/check.mjs --full    the full check whatever passed before
-// A full check is the build, the test tiers, the three code gates and the scripts' tests. On code a
-// full check already passed, only the doc-hygiene gate runs. The record of the last pass is
-// .claude/run/check-passed.json, gitignored.
+// A full check is the build, the test tiers and the three code gates. The doc-hygiene gate and the scripts'
+// tests take seconds and run every time; on code a full check already passed, nothing else does. The record of
+// the last pass is .claude/run/check-passed.json, gitignored.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** What no build, test or code gate reads: a path matching this is not code. */
-export const notCode = /\.md$|^workplan\/(next-id|order)$/;
+/** What no build, test tier or code gate reads: a path matching this is not code. The scripts' tests, which run every
+ *  time, are what checks the hooks and the run's workflow. */
+export const notCode = /\.md$|^workplan\/(next-id|order)$|^\.claude\/|^scripts\/tcl-run\.test\.mjs$/;
 
 /** A hash of `sdk` and of every other file git tracks or would track, as it is on disk; a deleted one hashes apart. */
 export function codeHash(root, sdk) {
@@ -62,14 +63,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const passed = !process.argv.includes('--full') && passedAt(root, before);
 
   run('doc-hygiene gate', 'powershell', gate('check-doc-hygiene'), root);
+  run('hooks, check and run-workflow tests', 'node', ['--test', '.claude/hooks/commit-guard.test.mjs', 'scripts/check.test.mjs', 'scripts/tcl-run.test.mjs'], root);
   if (passed) {
-    console.log(`\ncheck passed: this code passed a full check at ${passed}; only the doc-hygiene gate ran (--full runs all)`);
+    console.log(`\ncheck passed: this code passed a full check at ${passed}; only the doc-hygiene gate and the scripts' tests ran (--full runs all)`);
     process.exit(0);
   }
   run('build', 'dotnet', ['build', 'TheCanalaveLibrary.sln', '-v', 'q'], root);
   run('tests (the Integration and Smoke tiers need Docker running, the Smoke tier Google Chrome)', 'dotnet', ['test', 'TheCanalaveLibrary.sln', '--no-build'], root);
   for (const name of ['check-design-tokens', 'check-a11y', 'check-render-modes']) run(`${name} gate`, 'powershell', gate(name), root);
-  run('hooks, check and run-workflow tests', 'node', ['--test', '.claude/hooks/commit-guard.test.mjs', 'scripts/check.test.mjs', 'scripts/tcl-run.test.mjs'], root);
 
   // Only code unchanged from the start of the run to its end is the code that passed.
   if (codeHash(root, sdk) === before) recordPass(root, before, new Date().toISOString());

@@ -11,10 +11,10 @@ next id: DF-0028
 ## Entries
 
 ### DF-0001 · convention · What counts as the code a full check already passed on
-- default: every file git tracks or would track, as it is on disk, and the .NET SDK's version, except Markdown files and `workplan/next-id` and `workplan/order`, which no build, test or code gate reads; a file of any other kind counts as code
-- why: listing what does not count makes a new kind of file count as code until someone lists it, so a wrong list costs an extra full run, never a skipped check; a test or gate that starts reading a Markdown file must take that kind off the list
+- default: every file git tracks or would track, as it is on disk, and the .NET SDK's version, except Markdown files, `workplan/next-id` and `workplan/order`, everything under `.claude/` and the run workflow's test, which no build, test tier or code gate reads; a file of any other kind counts as code, and the scripts' own tests run every time
+- why: listing what does not count makes a new kind of file count as code until someone lists it, so a wrong list costs an extra full run, never a skipped check; a test or gate that starts reading one of these must take it off the list
 - code: scripts/check.mjs
-- taken: 2026-11-28
+- taken: 2026-12-22
 
 ### DF-0002 · convention · Who applies the rating ceiling when child data is shown outside its parent page
 - default: any new UI surface that composes Class-B child data (comments, arcs, TOCs, group children) outside its gated parent page applies the viewer's effective rating ceiling itself, and review checks this whenever a widget, preview or dashboard renders child content
