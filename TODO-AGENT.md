@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0201
+next id: TA-0204
 
 ## Entries
 
@@ -537,4 +537,22 @@ next id: TA-0201
 - do: a like on a blog post whose answer comes after the reader has gone on to another post, from a notification for instance, changes nothing on the other post's page, whether it was accepted or refused
 - why: the page is reused from one post to the next, and HandleLikeAsync writes the answer, or its rollback and message, to whichever post is showing; found by TA-0166's finisher's reading on 2026-12-22, not driven
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor
+- added: 2026-12-22
+
+### TA-0201 · bug · A click on one of a story's buttons rewrites its other five marks from the page's copy, undoing one made elsewhere
+- do: saving one of a story's interaction buttons changes that mark alone on the server; a mark made since the page read them, in another tab, by a recommendation card's Read It Later or by finishing the story, stays as it is with its date and the recommendation it came from
+- why: the panel sends all six marks and the server writes all six, so whatever the page's copy does not know of is cleared: the copy is old once another tab has written, when a card's save crosses the panel's, when the re-read after a card's save is answered after a later save, and when a list shows another page's marks (TA-0202); found by TA-0197's finisher's reading on 2026-12-22, not driven, after its correctness reviewer saw an old copy clear a saved Read It Later and its attribution in the browser
+- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.Core/UserStoryInteractions/UserStoryInteractionStateUpdate.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/UserStoryInteractionEndpoints.cs, TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionWriteService.cs
+- added: 2026-12-22
+
+### TA-0202 · bug · A page moved on before its load was answered shows, and can save, what belongs to the one it left
+- do: where a page or tab is reused for another story, chapter, series, group, post, conversation, member, page of a list or tree node, the answer to a load it has since moved on from is dropped, so what it shows and what a click saves are the current one's, as the fanon pages and the group editor already do
+- why: these loads store each result after its wait without asking whether the page still wants it; TA-0197's correctness reviewer saw story 6's buttons take story 3's marks in the browser on 2026-12-22, after two quick moves; the rest is its finisher's reading, not driven: the chapter editor can save one chapter's text over another's, the series editor one series' name and description over another's, and a list's story buttons can come up unmarked, so that a click clears the marks the reader had
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- added: 2026-12-22
+
+### TA-0203 · bug · A story button's refusal message stays after the next save has saved both clicks
+- do: when a story's interaction panel saves the marks an earlier refusal was about, that refusal's message goes
+- why: the message is cleared only by a click, and a refusal answered after the next click comes too late for that, though the next save sends the refused mark again; seen by TA-0197's correctness reviewer in the browser on 2026-12-22, both marks saved and `Something went wrong on our end. Please try again.` still showing
+- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor
 - added: 2026-12-22
