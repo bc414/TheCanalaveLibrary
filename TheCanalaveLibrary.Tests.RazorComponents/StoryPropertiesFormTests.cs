@@ -441,6 +441,22 @@ public class StoryPropertiesFormTests : BunitContext
         cut.FindAll("button[aria-label='Request verification']").Should().BeEmpty();
     }
 
+    [Fact]
+    public void TypingAnAddressTheFrameworksParseThrowsOn_KeepsTheFormAndTheText()
+    {
+        StoryPropertiesViewModel vm = MakeValidViewModel();
+        vm.ExternalLinks = [new StoryExternalLinkEditDto { ExternalPlatformId = 1 }];
+        IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(p =>
+        {
+            p.Add(f => f.ViewModel, vm);
+            p.Add(f => f.ExternalPlatforms, (IReadOnlyList<ExternalPlatformDto>)[Ao3Platform]);
+        });
+
+        cut.Find("input[placeholder='https://…']").Change("\\\\\u202E");
+
+        vm.ExternalLinks.Single().Url.Should().Be("\\\\\u202E", "the save is what refuses it, with a message");
+    }
+
     // ── ErrorAlert adoption (the WU-ErrorHandling2 follow-up, WU-TrackerFixes) ────────────
 
     [Fact]

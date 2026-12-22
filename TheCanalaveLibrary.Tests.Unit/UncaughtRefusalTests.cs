@@ -173,7 +173,7 @@ public class UncaughtRefusalTests
         return body.Length;
     }
 
-    private static string WithoutComments(string source) => Regex.Replace(source, "(?<!:)//.*", "");
+    internal static string WithoutComments(string source) => Regex.Replace(source, "(?<!:)//.*", "");
 
     internal static IEnumerable<(string Name, string Text)> Sources(string project, string pattern) =>
         Directory.EnumerateFiles(Path.Combine(BareTransactionTests.RepoRoot(), project), pattern, SearchOption.AllDirectories)

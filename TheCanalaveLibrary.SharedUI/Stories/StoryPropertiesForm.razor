@@ -661,7 +661,7 @@
         StoryExternalLinkEditDto link = ViewModel.ExternalLinks[index];
         link.Url = url?.Trim() ?? string.Empty;
 
-        if (Uri.TryCreate(link.Url, UriKind.Absolute, out Uri? uri))
+        if (SafeUri.TryCreate(link.Url, out Uri? uri))
         {
             ExternalPlatformDto? detected = ExternalPlatforms.FirstOrDefault(p =>
                 p.DomainPattern is not null &&

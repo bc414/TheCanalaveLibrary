@@ -132,6 +132,21 @@ public class ExportWritersTests
             .Should().Contain(r => r.Uri.ToString() == "https://example.com/fic");
     }
 
+    [Fact]
+    public void Docx_ALinkToOnlyATextDirectionMark_KeepsItsText_AndDropsTheLink()
+    {
+        StoryExportModel story = Fixture() with
+        {
+            LongDescriptionHtml = "<p>See <a href=\"//\u202E\">the old site</a> for more.</p>",
+            Chapters = [],
+        };
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(DocxWriter.Write(story)), isEditable: false);
+
+        word.MainDocumentPart!.Document!.Body!.InnerText.Should().Contain("See the old site for more.");
+        word.MainDocumentPart!.HyperlinkRelationships.Should().BeEmpty();
+    }
+
     // ── HTML ─────────────────────────────────────────────────────────────────────
 
     [Fact]

@@ -413,7 +413,7 @@ public class ServerStoryWriteService(
             {
                 errors.Add($"A link's web address must be {StoryValidations.MaxExternalLinkUrlLength} characters or fewer.");
             }
-            else if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
+            else if (!SafeUri.TryCreate(url, out Uri? uri) ||
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             {
                 errors.Add($"\"{url}\" isn't a valid web address (must start with http:// or https://).");

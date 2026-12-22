@@ -25,18 +25,7 @@ public sealed class IdentityRedirectManager(NavigationManager navigationManager)
     public void RedirectTo(string? uri)
     {
         Uri home = new(navigationManager.BaseUri);
-        Uri? target = null;
-        try
-        {
-            Uri.TryCreate(home, uri, out target);
-        }
-        catch (IndexOutOfRangeException)
-        {
-            // sanctioned-silent: the framework throws, where it should answer false, for a \\ or file: address
-            // whose host is only a text-direction mark (U+202E). It leads nowhere, so it goes home as well.
-        }
-
-        if (target is null || !home.IsBaseOf(target))
+        if (!SafeUri.TryCreate(uri, out Uri? target, relativeTo: home) || !home.IsBaseOf(target))
         {
             target = home;
         }

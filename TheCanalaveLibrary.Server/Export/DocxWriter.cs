@@ -1,6 +1,7 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using TheCanalaveLibrary.Core;
 // Wordprocessing also defines Document/Text etc. — alias the AngleSharp DOM types explicitly.
 using IElement = AngleSharp.Dom.IElement;
 using INode = AngleSharp.Dom.INode;
@@ -203,7 +204,7 @@ public static class DocxWriter
                 {
                     string href = el.GetAttribute("href") ?? string.Empty;
                     Run linkRun = MakeRun(el.TextContent, style, hyperlinkStyled: true);
-                    if (Uri.TryCreate(href, UriKind.Absolute, out Uri? uri))
+                    if (SafeUri.TryCreate(href, out Uri? uri))
                     {
                         HyperlinkRelationship rel = context.Main.AddHyperlinkRelationship(uri, isExternal: true);
                         paragraph.Append(new Hyperlink(linkRun) { Id = rel.Id });

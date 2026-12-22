@@ -67,7 +67,7 @@ public class ServerExternalVerificationWriteService(
 
         rateLimit.EnsureAllowed(WriteActionKind.VerificationRequest, userId);
 
-        if (!Uri.TryCreate(request.ProfileUrl, UriKind.Absolute, out Uri? uri) ||
+        if (!SafeUri.TryCreate(request.ProfileUrl, out Uri? uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             throw new ExternalVerificationValidationException(["Profile URL must be an absolute http or https URL."]);
         if (request.ProfileUrl.Length > ExternalVerificationConstants.MaxProfileUrlLength)

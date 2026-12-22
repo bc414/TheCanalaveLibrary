@@ -122,13 +122,16 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
         edit.ExternalLinks.Should().HaveCount(1, "duplicates and blank rows never reach the table");
     }
 
-    [Fact]
-    public async Task CreateStory_InvalidUrl_ThrowsValidation()
+    [Theory]
+    [InlineData("not a url")]
+    [InlineData("\\\\\u202E")] // The framework's own parse throws for this one.
+    public async Task CreateStory_InvalidUrl_ThrowsValidation(string url)
     {
         Func<Task> act = () => CreateStoryWithLinksAsync(
-            new StoryExternalLinkEditDto { ExternalPlatformId = 7, Url = "not a url" });
+            new StoryExternalLinkEditDto { ExternalPlatformId = 7, Url = url });
 
-        await act.Should().ThrowAsync<StoryValidationException>();
+        (await act.Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal($"\"{url}\" isn't a valid web address (must start with http:// or https://).");
     }
 
     [Fact]

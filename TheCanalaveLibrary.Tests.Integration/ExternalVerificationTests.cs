@@ -46,13 +46,13 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         return link.StoryExternalLinkId;
     }
 
-    private async Task SubmitAccountAsync(int userId, short platformId, string handle)
+    private async Task SubmitAccountAsync(int userId, short platformId, string handle, string? profileUrl = null)
     {
         SetActiveUser(userId);
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
         await svc.SubmitAccountForVerificationAsync(new AddExternalAccountRequest(
-            platformId, $"https://example-platform-{platformId}.test/users/{handle}", handle));
+            platformId, profileUrl ?? $"https://example-platform-{platformId}.test/users/{handle}", handle));
     }
 
     private async Task<int> GetIdentityIdAsync(int userId, short platformId)
@@ -118,6 +118,17 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
             new AddExternalAccountRequest(7, "https://example.test/u/x", "x"));
 
         await act.Should().ThrowAsync<ExternalVerificationValidationException>();
+    }
+
+    [Theory]
+    [InlineData("not a url")]
+    [InlineData("\\\\\u202E")] // The framework's own parse throws for this one.
+    public async Task SubmitAccountForVerificationAsync_InvalidProfileUrl_Throws(string url)
+    {
+        Func<Task> act = () => SubmitAccountAsync(_authorId, 1, "x", url);
+
+        (await act.Should().ThrowAsync<ExternalVerificationValidationException>())
+            .Which.Errors.Should().Equal("Profile URL must be an absolute http or https URL.");
     }
 
     [Fact]
