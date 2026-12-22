@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0161
+next id: TA-0162
 
 ## Entries
 
@@ -405,4 +405,10 @@ next id: TA-0161
 - do: saving the profile refuses with a 400 naming the tagline one longer than its column holds, and changes nothing, the form's limit and the check being one constant
 - why: UpdateProfileAsync stores the trimmed tagline unchecked, so a hand-made PUT /api/user-settings/profile past the column's 256 characters fails in SaveChanges with a DbUpdateException nothing translates; only the form's maxlength stops it; found by TA-0152's finisher's reading on 2026-12-21, not observed
 - code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor
+- added: 2026-12-21
+
+### TA-0161 · bug · A chapter create, an added version, a chapter move or a poll edit whose commit acknowledgement is lost is applied twice or answers 500
+- do: a chapter create, an alternate-version add, a chapter move and a poll edit whose commit landed but whose acknowledgement was lost answer success with the write applied once, as the story approval and the deletes do; and a chapter move or poll edit retried after an attempt that rolled back starts from the database's rows, not from what the failed attempt left tracked
+- why: each runs a bare transaction under the strategy's ExecuteAsync, so a retry replays a commit that landed: the create adds a second chapter and the version add a second version, the move moves whichever chapter now holds the number, and a poll edit that added or removed an option fails in SaveChanges; the move and the poll edit also never clear the tracker between attempts; the create and the move seen by TA-0153's correctness review in throwaway tests on 2026-12-21, the rest found by reading and confirmed by its finisher's reading, not observed
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - added: 2026-12-21
