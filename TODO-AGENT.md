@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0230
+next id: TA-0231
 
 ## Entries
 
@@ -609,4 +609,10 @@ next id: TA-0230
 - do: a run of characters with no place to break, such as a long web address, breaks inside its own column wherever a member's text is shown whole, plain or rich, so no page grows wider than the window for it
 - why: only the spotlight's recommendation and the recommendation prompt set `break-words`, and no style sets it for the rest; seen by TA-0178's correctness reviewer on 2026-12-22, a group's page 19139 pixels wide in a 996-pixel window for a 2048-character description; a series' description and rich text by reading
 - code: TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor
+- added: 2026-12-22
+
+### TA-0230 · bug · Nothing on the site links to a member's account pages
+- do: a signed-in member reaches the account pages at /Account/Manage (profile, email, password, two-factor, passkeys, personal data and deleting the account) by a link in the user menu or on /settings
+- why: outside those pages nothing links to them, so a member who does not know the address cannot change a password or delete the account; seen by TA-0184's correctness reviewer in the browser on 2026-12-22, the missing link confirmed by its finisher's search
+- code: TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-22
