@@ -10,13 +10,14 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// What <see cref="SettingsPage"/> does with a write the server refuses: a discovery-default toggle
-/// kept its new state, and a mature-content change reloaded the page over the refusal's message. The
-/// sub-forms have tests of their own. Tier: RazorComponents (bUnit, no host or DB).
+/// kept its new state, a mature-content change reloaded the page over the refusal's message, and a revealed
+/// item's removal replaced the page. The sub-forms have tests of their own. Tier: RazorComponents (bUnit, no host or DB).
 /// </summary>
 public class SettingsPageTests : BunitContext
 {
     private readonly FakeUserSettingsService _settings = new();
     private readonly ScriptedProxy _discovery;
+    private readonly ScriptedProxy _reveals;
 
     public SettingsPageTests()
     {
@@ -28,8 +29,8 @@ public class SettingsPageTests : BunitContext
         themeScript.On(nameof(IThemeReadService.GetThemesAsync), _ => Task.FromResult<IReadOnlyList<ThemeDto>>([]));
         IBadgeWriteService badges = ScriptedProxy.Create<IBadgeWriteService>(out ScriptedProxy badgeScript);
         badgeScript.On(nameof(IBadgeReadService.GetMyBadgesForCurationAsync), _ => Task.FromResult<IReadOnlyList<EarnedBadgeDto>>([]));
-        IContentRevealService reveals = ScriptedProxy.Create<IContentRevealService>(out ScriptedProxy revealScript);
-        revealScript.On(nameof(IContentRevealService.GetMyRevealsAsync), _ => Task.FromResult<IReadOnlyList<RevealDisplayDto>>([]));
+        IContentRevealService reveals = ScriptedProxy.Create<IContentRevealService>(out _reveals);
+        _reveals.On(nameof(IContentRevealService.GetMyRevealsAsync), _ => Task.FromResult<IReadOnlyList<RevealDisplayDto>>([]));
         IExternalVerificationWriteService verification = ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy verificationScript);
         verificationScript.On(nameof(IExternalVerificationWriteService.EnsureMyVerificationCodeAsync), _ => Task.FromResult("code"));
         IDiscoveryFilterSettingsService discovery = ScriptedProxy.Create<IDiscoveryFilterSettingsService>(out _discovery);
@@ -134,6 +135,32 @@ public class SettingsPageTests : BunitContext
         cut.WaitForAssertion(() => cut.FindAll("[role='alert']").Should().ContainSingle()
             .Which.TextContent.Should().Contain("Privacy refused."));
         cut.FindComponent<DiscoverySettingsForm>().FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ARefusedRevealRemoval_KeepsTheItem_AndSaysWhy_AndAnAcceptedOneDropsIt()
+    {
+        _reveals.On(nameof(IContentRevealService.GetMyRevealsAsync), _ => Task.FromResult<IReadOnlyList<RevealDisplayDto>>(
+        [
+            new(RevealedEntityType.Story, 5, "First Reveal", DateTime.UtcNow),
+            new(RevealedEntityType.Group, 5, "Second Reveal", DateTime.UtcNow),
+        ]));
+        _reveals.On(nameof(IContentRevealService.RemoveAsync), _ => Task.FromException(new SessionExpiredException()));
+        IRenderedComponent<SettingsPage> cut = Render<SettingsPage>();
+
+        cut.FindButton("Remove").Click();
+
+        Titles().Should().Equal("First Reveal", "Second Reveal");
+        cut.Find("[role='alert']").TextContent.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+
+        _reveals.On(nameof(IContentRevealService.RemoveAsync), _ => Task.CompletedTask);
+        cut.FindButton("Remove").Click();
+
+        Titles().Should().Equal("Second Reveal");
+        cut.SignInLinks().Should().Be(0, "an accepted removal clears the refusal");
+
+        IEnumerable<string> Titles() => cut.FindComponent<RevealManagementList>().FindAll("li a").Select(a => a.TextContent);
     }
 
     [Theory]

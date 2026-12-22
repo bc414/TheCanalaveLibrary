@@ -43,8 +43,8 @@ internal static class ClientHttpHelpers
     /// <see cref="WriteRateLimitExceededException"/>, rebuilt from the body's
     /// <c>writeActionKind</c>/<c>retryAfterSeconds</c> extensions for every write behind the service
     /// throttle (security.md §"Write Throttling"), and <c>EnsureSuccessStatusCode</c> for any other
-    /// 429 (an edge limiter's plain-text body) and for anything else. An unhandled 5xx never gets
-    /// here: <see cref="ServerFaultHandler"/> has thrown its <see cref="ServerFaultException"/>.
+    /// 429 (an edge limiter's plain-text body) and for anything else. In the app neither a 401 nor an
+    /// unhandled 5xx gets here: <see cref="ServerFaultHandler"/> has thrown.
     /// Services whose endpoint mapping deviates from this shape (e.g. Messaging's 403 →
     /// MessagingPermissionException, Groups' content-rating 403 disambiguation) keep their own
     /// private translation for that one arm and delegate everything else here.
@@ -157,9 +157,10 @@ internal static class ClientHttpHelpers
         return await ReadNullableFromJsonAsync<T>(response.Content);
     }
 
-    /// <summary><see cref="GetNullableFromJsonAsync{T}"/> for the gated reads, failing
-    /// through <see cref="ThrowIfReadFailedAsync"/>: 401 → <see cref="SessionExpiredException"/>,
-    /// 403 → <see cref="UnauthorizedAccessException"/> (the server's author or moderator gate).</summary>
+    /// <summary><see cref="GetNullableFromJsonAsync{T}"/> for a read whose 403 or 404 the user is told as
+    /// such, failing through <see cref="ThrowIfReadFailedAsync"/>: 403 →
+    /// <see cref="UnauthorizedAccessException"/> (the server's author or moderator gate). A read gated on
+    /// the sign-in alone needs only the plain form: a 401 is <see cref="ServerFaultHandler"/>'s.</summary>
     public static async Task<T?> GetTranslatedNullableFromJsonAsync<T>(this HttpClient http, string url)
     {
         using HttpResponseMessage response = await http.GetAsync(url);

@@ -61,7 +61,8 @@ Minimal-API endpoints in a feature-cluster extension class —
   through `ThrowIfReadFailedAsync`) or
   `ClientHttpHelpers.ReadNullableFromJsonAsync<T>` (write responses), which map empty → null; their
   doc comments hold why. Server side keeps `Results.Ok`/`Results.Json` (they behave identically);
-  non-nullable returns keep plain `GetFromJsonAsync`.
+  non-nullable returns keep plain `GetFromJsonAsync`, gated ones too: an expired session's 401 is
+  `ServerFaultHandler`'s.
 - **Write endpoints:** return the service's return value as-is. A `string?` return crosses as a
   raw JSON string/`null` body — do NOT mint a wrapper DTO (Layer 5 never changes contracts).
 - **Buffered-signal ping endpoints ("fast and dumb"):** the endpoint calls the same
@@ -109,7 +110,7 @@ with `PostAsJsonAsync`; the pattern is `StoryEndpoints`' `/query` and
   `InvalidOperationException` (§"The Error-Translation Contract").
 - **The endpoint is a plain pass-through that never answers a typed 400**:
   `EnsureSuccessStatusCode` — a failure there is a client bug, not a user-facing validation case
-  (a server fault has already thrown in `ServerFaultHandler`).
+  (a server fault or an expired session has already thrown in `ServerFaultHandler`).
 
 Sub-route naming: `/query` when the interface has exactly one such read; a short descriptive
 segment (`/neighbors/story`, `/neighbors/user`) when it has more than one — mirror the
@@ -214,8 +215,8 @@ XValidationException([.. errs])`; Poll and Spotlight have both ctors, so the lis
 families join it (`errs => new TagValidationException(string.Join(" ", errs))`, likewise
 `ImportException` and the BCL types). The signature changed rather than gaining an overload, so
 the compiler found every call site: an implicitly typed `msg => new X([msg])` would have bound
-silently to a kept `Func<string, …>`. **The 500 row is `ServerFaultHandler`'s, for every request**
-(`error-handling.md` §"The API error envelope"). **Every 4xx arm that matches the table's
+silently to a kept `Func<string, …>`. **The 401 and 500 rows are `ServerFaultHandler`'s, for every
+request** (`error-handling.md` §"The API error envelope"). **Every other 4xx arm that matches the table's
 standard mapping delegates to `ClientHttpHelpers.ThrowIfWriteFailedAsync`/`ThrowIfReadFailedAsync`
 rather than re-switching** — a private override is reserved for a *documented deviation* from the
 table (Messaging's 403 → `MessagingPermissionException`, Groups' content-rating 403

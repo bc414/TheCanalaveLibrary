@@ -8,11 +8,9 @@ namespace TheCanalaveLibrary.Client;
 /// (Server/Notifications/NotificationEndpoints.cs). Same DTOs, same method contracts — only the
 /// transport differs (the Layer-5 body-swap). Every method requires the same-origin Identity
 /// cookie (sent automatically by WASM's fetch-backed HttpClient); the server's blanket
-/// <c>RequireAuthorization()</c> on the whole route group means an unauthenticated call surfaces
-/// as an <see cref="HttpRequestException"/> (401) via <c>EnsureSuccessStatusCode</c> rather than
-/// the server impl's anonymous-safe zero/empty return — components only ever call this service from
-/// behind an <c>&lt;AuthorizeView&gt;</c> gate (see NotificationBell.razor), so that path is unreached
-/// in practice.
+/// <c>RequireAuthorization()</c> on the whole route group answers a call whose session has expired
+/// with a 401, which surfaces as a <see cref="SessionExpiredException"/>, not as the server impl's
+/// anonymous-safe zero/empty return.
 /// </summary>
 public class ClientNotificationReadService(HttpClient http) : INotificationReadService
 {

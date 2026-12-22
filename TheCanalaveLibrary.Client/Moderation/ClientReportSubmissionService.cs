@@ -17,10 +17,9 @@ namespace TheCanalaveLibrary.Client;
 /// </summary>
 public sealed class ClientReportSubmissionService(HttpClient http) : IReportSubmissionService
 {
-    // Translated like every gated read (layer5-wasm.md, the Error-Translation Contract): a WASM tab whose
-    // cookie expired gets SessionExpiredException, which ReportDialog shows with Sign in. The bare
-    // GetFromJsonAsync threw HttpRequestException into the page's error boundary on the first Report
-    // click of such a tab (WU-TrackerFixes browser pass, 2026-10-13).
+    // A WASM tab whose cookie expired gets SessionExpiredException, which ReportDialog shows with Sign in:
+    // an HttpRequestException reached the page's error boundary on the first Report click of such a tab
+    // (WU-TrackerFixes browser pass, 2026-10-13).
     public async Task<ReportReasonDto[]> GetReportReasonsAsync()
     {
         using HttpResponseMessage response = await http.GetAsync("api/moderation/report-reasons");

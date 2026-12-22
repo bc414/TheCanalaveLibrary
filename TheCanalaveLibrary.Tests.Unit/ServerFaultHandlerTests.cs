@@ -8,8 +8,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// <see cref="ServerFaultHandler"/> under real client services, as the WASM host wires it: every way
-/// a service sends a request surfaces the server's fault with the server's id, and only that fault.
-/// Tier: Unit.
+/// a service sends a request surfaces the server's fault with the server's id, and only that fault, and
+/// an expired session as one. Tier: Unit.
 /// </summary>
 public class ServerFaultHandlerTests
 {
@@ -26,6 +26,7 @@ public class ServerFaultHandlerTests
         { "GetNullableFromJsonAsync", http => new ClientGroupReadService(http).GetByIdAsync(3) },
         { "a POST read", http => new ClientManualTreeSearchReadService(http).GetStoryNeighborsAsync(new StoryNeighborsRequest { StoryId = 1 }) },
         { "a translated write", http => new ClientCustomListWriteService(http).DeleteListAsync(3) },
+        { "the reveal removal", http => new ClientContentRevealService(http).RemoveAsync(RevealedEntityType.Story, 1) },
     };
 
     [Theory]
@@ -37,6 +38,15 @@ public class ServerFaultHandlerTests
 
         (await act.Should().ThrowAsync<ServerFaultException>(call))
             .Which.TraceId.Should().Be("0af7651916cd43dd8448eb211c80319c");
+    }
+
+    [Theory]
+    [MemberData(nameof(Calls))]
+    public async Task A401_ThrowsSessionExpiredException(string call, Func<HttpClient, Task> send)
+    {
+        Func<Task> act = () => send(Answering(HttpStatusCode.Unauthorized, """{"status":401}"""));
+
+        await act.Should().ThrowAsync<SessionExpiredException>(call);
     }
 
     [Theory]

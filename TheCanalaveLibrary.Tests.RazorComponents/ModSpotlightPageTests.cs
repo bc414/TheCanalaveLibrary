@@ -83,17 +83,35 @@ public class ModSpotlightPageTests : BunitContext
             .Should().Be(1, "only unredeemed (Available) grants can be revoked");
     }
 
+    [Theory]
+    [InlineData("Revoke")]
+    [InlineData("Save settings")]
+    public void AnExpiredSession_KeepsThePage_AndOffersSignIn(string button)
+    {
+        _allocator.Recent =
+            [new SpotlightSlotAdminDto(1, 42, "HolderA", SpotlightSlotSource.ModAward, SpotlightSlotStatus.Available, new DateTime(2026, 7, 1))];
+        _allocator.Refusal = _settings.Refusal = new SessionExpiredException();
+        IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
+
+        cut.FindButton(button).Click();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.Markup.Should().Contain("HolderA").And.Contain("Homepage positions");
+    }
+
     // ── Fakes ─────────────────────────────────────────────────────────────────────
 
     private sealed class FakeAllocator : ISpotlightSlotAllocator
     {
         public int Remaining { get; set; } = 12;
         public IReadOnlyList<SpotlightSlotAdminDto> Recent { get; set; } = [];
+        public Exception? Refusal { get; set; }
 
         public Task<int> GrantSlotAsync(int toUserId, SpotlightSlotSource source, Rating maxStoryRating = Rating.E) =>
             Task.FromResult(1);
 
-        public Task RevokeSlotAsync(int slotId) => Task.CompletedTask;
+        public Task RevokeSlotAsync(int slotId) => Refusal is null ? Task.CompletedTask : Task.FromException(Refusal);
         public Task<int> GetRemainingMonthlyGrantCapacityAsync() => Task.FromResult(Remaining);
         public Task<IReadOnlyList<SpotlightSlotAdminDto>> GetRecentGrantsAsync() => Task.FromResult(Recent);
     }
@@ -101,12 +119,14 @@ public class ModSpotlightPageTests : BunitContext
     private sealed class FakeSettings : ISiteSettingsWriteService
     {
         public Dictionary<string, int> Values { get; } = [];
+        public Exception? Refusal { get; set; }
 
         public Task<int> GetIntAsync(string settingKey, int fallback) =>
             Task.FromResult(Values.TryGetValue(settingKey, out int v) ? v : fallback);
 
         public Task SetIntAsync(string settingKey, int value)
         {
+            if (Refusal is not null) return Task.FromException(Refusal);
             Values[settingKey] = value;
             return Task.CompletedTask;
         }

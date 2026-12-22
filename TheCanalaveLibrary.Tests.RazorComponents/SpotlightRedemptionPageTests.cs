@@ -120,6 +120,28 @@ public class SpotlightRedemptionPageTests : BunitContext
         _fake.LastRedeem.BlockStartUtc.Should().Be(BlockStart);
     }
 
+    [Theory]
+    [InlineData(false)] // the booking is refused
+    [InlineData(true)] // the booking is accepted and the reload after it is refused
+    public async Task Redeem_AnExpiredSession_KeepsThePage_AndOffersSignIn(bool bookingAccepted)
+    {
+        _fake.Slots = [MakeSlot()];
+        _fake.Candidates = [MakeCandidate()];
+        _fake.Blocks = [MakeBlock(BlockStart, booked: 0)];
+        IRenderedComponent<SpotlightRedemptionPage> cut = Render<SpotlightRedemptionPage>();
+        await cut.FindAll("button").First(b => b.TextContent.Contains("Candidate Story")).ClickAsync(new());
+        await cut.Find("input[name='spotlight-block']").ChangeAsync(new());
+        if (bookingAccepted) _fake.ReloadFailure = new SessionExpiredException();
+        else _fake.RedeemFailure = new SessionExpiredException();
+
+        cut.FindButton("Book the spotlight").Click();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.FindAll("input[name='spotlight-block'][checked]").Should().HaveCount(
+            bookingAccepted ? 0 : 1, "a refused booking keeps the picks and an accepted one clears them");
+    }
+
     // ── Fakes ─────────────────────────────────────────────────────────────────────
 
     private sealed class FakeSpotlightWriteService : ISpotlightWriteService
@@ -128,10 +150,13 @@ public class SpotlightRedemptionPageTests : BunitContext
         public IReadOnlyList<SpotlightPickCandidateDto> Candidates { get; set; } = [];
         public IReadOnlyList<SpotlightBlockDto> Blocks { get; set; } = [];
         public RedeemSpotlightSlotDto? LastRedeem { get; private set; }
+        public Exception? RedeemFailure { get; set; }
+        public Exception? ReloadFailure { get; set; }
 
         public Task<IReadOnlyList<SpotlightDisplayDto>> GetActiveSpotlightsAsync() =>
             Task.FromResult<IReadOnlyList<SpotlightDisplayDto>>([]);
-        public Task<IReadOnlyList<SpotlightSlotDto>> GetMyAvailableSlotsAsync() => Task.FromResult(Slots);
+        public Task<IReadOnlyList<SpotlightSlotDto>> GetMyAvailableSlotsAsync() =>
+            ReloadFailure is null ? Task.FromResult(Slots) : Task.FromException<IReadOnlyList<SpotlightSlotDto>>(ReloadFailure);
         public Task<IReadOnlyList<SpotlightBookingDto>> GetMyBookingsAsync() =>
             Task.FromResult<IReadOnlyList<SpotlightBookingDto>>([]);
         public Task<IReadOnlyList<SpotlightPickCandidateDto>> GetMyPickCandidatesAsync() => Task.FromResult(Candidates);
@@ -139,6 +164,7 @@ public class SpotlightRedemptionPageTests : BunitContext
 
         public Task RedeemSlotAsync(RedeemSpotlightSlotDto dto)
         {
+            if (RedeemFailure is not null) return Task.FromException(RedeemFailure);
             LastRedeem = dto;
             Slots = []; // consumed — the reload after success shows no remaining slot
             return Task.CompletedTask;

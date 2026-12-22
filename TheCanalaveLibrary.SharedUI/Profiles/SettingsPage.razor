@@ -210,19 +210,16 @@ else
         _isLoading = false;
     }
 
-    private async Task HandleRemoveRevealAsync(RevealDisplayDto item)
-    {
-        _revealBusy = true;
-        try
-        {
-            await RevealService.RemoveAsync(item.EntityType, item.EntityId);
-            _reveals = await RevealService.GetMyRevealsAsync();
-        }
-        finally
-        {
-            _revealBusy = false;
-        }
-    }
+    private async Task HandleRemoveRevealAsync(RevealDisplayDto item) =>
+        await RunWithFeedbackAsync(
+            async () =>
+            {
+                await RevealService.RemoveAsync(item.EntityType, item.EntityId);
+                // Not re-read: a failed re-read would show an accepted removal as refused.
+                _reveals = [.. _reveals.Where(r => r != item)];
+            },
+            v => _revealBusy = v,
+            "Removed. It will ask again next time.");
 
     /// <summary>
     /// The caller's own published, pinnable stories (WU40 Pinned Story dropdown): all their

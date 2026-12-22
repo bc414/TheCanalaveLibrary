@@ -36,7 +36,7 @@ public class BareTransactionTests
     private static bool BeginsATransaction(string source) =>
         Regex.IsMatch(Regex.Replace(source, "//.*", ""), "BeginTransaction|CreateExecutionStrategy");
 
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TheCanalaveLibrary.sln"))) dir = dir.Parent;

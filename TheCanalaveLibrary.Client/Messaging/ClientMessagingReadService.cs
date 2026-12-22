@@ -12,7 +12,8 @@ namespace TheCanalaveLibrary.Client;
 /// membership-guard 404) and translated here via the shared read translator (WU-ErrorHandling2,
 /// 2026-07-30). <see cref="GetUnreadConversationCountAsync"/>/
 /// <see cref="FindUserByUsernameAsync"/> stay untranslated — neither throws server-side (anon
-/// short-circuits to 0 / null-safe lookup).
+/// short-circuits to 0 / null-safe lookup), and an expired session's 401 is
+/// <see cref="ServerFaultHandler"/>'s for every request.
 /// </summary>
 public class ClientMessagingReadService(HttpClient http) : IMessagingReadService
 {

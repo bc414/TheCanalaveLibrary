@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Thrown client-side (<c>ClientHttpHelpers</c>) when an API call comes back 401 — the cookie
+/// Thrown client-side (<c>ServerFaultHandler</c>, for every request) when an API call comes back 401 — the cookie
 /// handler's 401 (expired/absent session) and a service's "...requires an authenticated
 /// user" <see cref="InvalidOperationException"/>→401 arm (<c>EndpointHelpers.ExecuteAsync</c>)
 /// both reconstruct as this. Deliberately distinct from <see cref="UnauthorizedAccessException"/>

@@ -371,12 +371,6 @@ next id: TA-0185
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs
 - added: 2026-12-21
 
-### TA-0164 · bug · A refused removal of a revealed item on /settings replaces the whole page with an error
-- do: when removing a revealed item on /settings is refused (any error, such as an expired session), the page stays, the item stays listed and the refusal's message shows, with the Sign in link for an expired session, as the page's other writes do
-- why: SettingsPage.HandleRemoveRevealAsync catches nothing, so the refusal reaches the page's error boundary, against error-handling.md's rule that a write handler shows an expected refusal inline; seen by TA-0155's builder on WASM with an expired session on 2026-12-21
-- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
-- added: 2026-12-21
-
 ### TA-0165 · polish · A save on /settings shows its result at the top of the page, out of sight of the section saved
 - do: on /settings a save's success or refusal message shows beside the section it belongs to, in view from the button that was clicked; a refused discovery toggle's message stays beside its row
 - why: the page has one banner under its heading, against InlineAlert's rule that feedback sits next to what it is about, so from the privacy section down a refused save looks like nothing happened; seen by TA-0155's builder on 2026-12-21, the banner 3,080 pixels above the clicked control

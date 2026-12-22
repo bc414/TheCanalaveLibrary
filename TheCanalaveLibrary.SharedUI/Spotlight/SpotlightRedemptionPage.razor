@@ -4,7 +4,9 @@
 @inject ISpotlightWriteService Spotlights
 @inject IRecommendationReadService Recommendations
 @inject IToastService Toasts
+@inject ILogger<SpotlightRedemptionPage> Logger
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @* Awardee redemption page (WU-Spotlight). Redeems a granted
    slot into a booked homepage placement: pick someone else's story (primary path: your own
@@ -178,17 +180,15 @@
                         </div>
                     </div>
 
-                    @if (_error is not null)
-                    {
-                        <InlineAlert Message="@_error" />
-                    }
-
                     <button type="button" disabled="@(_busy || _pickedBlockStart is null)"
                             class="w-fit rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
                             @onclick="RedeemAsync">
                         Book the spotlight
                     </button>
                 }
+
+                @* Outside the steps: an accepted booking clears the pick, and the reload after it can fail. *@
+                <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
             }
         </section>
     }
@@ -198,6 +198,7 @@
     private bool _loading = true;
     private bool _busy;
     private string? _error;
+    private bool _errorIsSessionExpired;
 
     // Persisted across the prerender→interactive handoff. The four lists always load together
     // (one Task.WhenAll), so OnInitializedAsync restores all-or-nothing rather than per-property
@@ -295,9 +296,10 @@
             _pickedBlockStart = null;
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is SpotlightValidationException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            _error = ex.Message;
+            _error = Logger.UserMessageFor(ex, "Booking a spotlight, or reloading the page after it, failed unexpectedly");
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {

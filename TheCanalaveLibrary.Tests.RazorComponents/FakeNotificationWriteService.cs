@@ -6,7 +6,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// In-memory <see cref="INotificationWriteService"/> (and, via inheritance, read service) for
 /// bUnit tests (WU-TagFanon added it). Seed
 /// <see cref="UnreadCount"/>/<see cref="Settings"/>/<see cref="Notifications"/>; setting writes
-/// record into <see cref="SettingCalls"/>; set <see cref="WriteFailure"/> to refuse every write.
+/// record into <see cref="SettingCalls"/>; set <see cref="WriteFailure"/> to refuse every write, or
+/// <see cref="FeedFailure"/> every read of the feed.
 /// </summary>
 public sealed class FakeNotificationWriteService : INotificationWriteService
 {
@@ -14,6 +15,7 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     public NotificationSettingDto[] Settings { get; set; } = [];
     public NotificationDto[] Notifications { get; set; } = [];
     public Exception? WriteFailure { get; set; }
+    public Exception? FeedFailure { get; set; }
 
     public List<(NotificationTypeEnum Type, bool Email, bool Collapsed)> SettingCalls { get; } = [];
 
@@ -22,7 +24,7 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     public Task<int> GetTotalCountAsync() => Task.FromResult(0);
     public Task<NotificationDto[]> GetNotificationsAsync(
         int page, int pageSize, NotificationFeedOrder order = NotificationFeedOrder.NewestFirst) =>
-        Task.FromResult(Notifications);
+        FeedFailure is null ? Task.FromResult(Notifications) : Task.FromException<NotificationDto[]>(FeedFailure);
     public Task<NotificationSettingDto[]> GetSettingsAsync() => Task.FromResult(Settings);
 
     // ── User-facing writes ────────────────────────────────────────────────────

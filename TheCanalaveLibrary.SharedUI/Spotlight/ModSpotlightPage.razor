@@ -4,7 +4,9 @@
 @inject ISpotlightSlotAllocator Allocator
 @inject ISiteSettingsWriteService Settings
 @inject IToastService Toasts
+@inject ILogger<ModSpotlightPage> Logger
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @* Mod surface for Community Spotlight (WU-Spotlight): grant slot entitlements
    (the mods-now half of the ISpotlightSlotAllocator seam — the donation pipeline is the
@@ -75,10 +77,7 @@
                 </button>
             </div>
 
-            @if (_grantError is not null)
-            {
-                <InlineAlert Message="@_grantError" />
-            }
+            <ErrorAlert Message="@_grantError" ShowSignIn="@_grantErrorIsSessionExpired" />
         </section>
 
         @* ── Recent grants ─────────────────────────────────────────────────────── *@
@@ -137,10 +136,7 @@
                 </label>
             </div>
 
-            @if (_settingsError is not null)
-            {
-                <InlineAlert Message="@_settingsError" />
-            }
+            <ErrorAlert Message="@_settingsError" ShowSignIn="@_settingsErrorIsSessionExpired" />
 
             <button type="button" disabled="@_busy"
                     class="w-fit rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
@@ -155,7 +151,9 @@
     private bool _loading = true;
     private bool _busy;
     private string? _grantError;
+    private bool _grantErrorIsSessionExpired;
     private string? _settingsError;
+    private bool _settingsErrorIsSessionExpired;
 
     private UserCardDto? _grantRecipient;
     private bool _grantMature; // grant into the Mature slot pool (WU-AccessGate)
@@ -231,9 +229,10 @@
             _grantMature = false;
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is SpotlightValidationException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            _grantError = ex.Message;
+            _grantError = Logger.UserMessageFor(ex, "Granting a spotlight slot, or reloading the page after it, failed unexpectedly");
+            _grantErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {
@@ -251,9 +250,10 @@
             await Allocator.RevokeSlotAsync(slotId);
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is SpotlightValidationException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            _grantError = ex.Message;
+            _grantError = Logger.UserMessageFor(ex, "Revoking a spotlight slot, or reloading the page after it, failed unexpectedly");
+            _grantErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {
@@ -275,9 +275,10 @@
             await Settings.SetIntAsync(SiteSettingKeys.SpotlightMonthlyGrantCap, _monthlyGrantCap);
             Toasts.Show("Spotlight settings saved.", ToastLevel.Success);
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            _settingsError = ex.Message;
+            _settingsError = Logger.UserMessageFor(ex, "Saving the spotlight settings failed unexpectedly");
+            _settingsErrorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {

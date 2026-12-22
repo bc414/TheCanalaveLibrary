@@ -81,9 +81,9 @@ Contract" for the full table and the binary/asset exemption list (image/export d
 no JSON contract to protect).
 
 **Client side.** `ClientHttpHelpers` translates the 4xx answers: `ThrowIfWriteFailedAsync`
-covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. The 5xx
-envelope is translated once for every request, plain reads included, by `ServerFaultHandler` in the
-client's `HttpClient`. A
+covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. A 401 and
+the 5xx envelope are translated once for every request, plain reads included, by `ServerFaultHandler`
+in the client's `HttpClient`. A
 validation 400 also carries an **`errors`** extension — the exception's whole error list — and the
 client rebuilds the feature's exception from it, so a form shows the same bullets on WASM as on the
 circuit (`layer5-wasm.md` §"The Error-Translation Contract" has the tolerant read and the factory

@@ -16,6 +16,6 @@ public sealed class ClientContentRevealService(HttpClient http) : IContentReveal
     {
         HttpResponseMessage response =
             await http.DeleteAsync($"api/content-gate/reveals/{(short)entityType}/{entityId}");
-        response.EnsureSuccessStatusCode();
+        await ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new UserSettingsValidationException([.. errs]));
     }
 }

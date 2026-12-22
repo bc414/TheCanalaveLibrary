@@ -137,19 +137,63 @@ public class ModReportsPageTests : BunitContext
         cut.Markup.Should().NotContain(message, "the Show resolved reload is a later action");
     }
 
+    [Fact]
+    public void ShowResolved_Refused_KeepsTheQueue_AndTheCheckboxThatDescribesIt()
+    {
+        QueueOnlyModerationWriteService service = new([Claimed(9, ReportedEntityType.Story, "A Story")]);
+        Services.AddSingleton<IModerationWriteService>(service);
+        IRenderedComponent<ModReportsPage> cut = Render<ModReportsPage>();
+        service.QueueFailure = new SessionExpiredException();
+
+        cut.Find("input[type=checkbox]").Change(true);
+
+        cut.Markup.Should().Contain("A Story").And.Contain(new SessionExpiredException().Message);
+        cut.SignInLinks().Should().Be(1);
+        cut.Find("input[type=checkbox]").HasAttribute("checked").Should().BeFalse("the queue shown has no resolved reports");
+
+        service.QueueFailure = null;
+        cut.Find("input[type=checkbox]").Change(true);
+
+        cut.Find("input[type=checkbox]").HasAttribute("checked").Should().BeTrue();
+        cut.SignInLinks().Should().Be(0);
+    }
+
+    [Fact]
+    public void AnAcceptedAction_WhoseReloadFails_SaysBoth_OverTheQueue()
+    {
+        QueueOnlyModerationWriteService service = new([Claimed(10, ReportedEntityType.Story, "A Story")]) { AcceptsNoAction = true };
+        Services.AddSingleton<IModerationWriteService>(service);
+        IRenderedComponent<ModReportsPage> cut = Render<ModReportsPage>();
+        cut.FindButton("Act").Click();
+        service.QueueFailure = new SessionExpiredException();
+
+        cut.FindButton("No action").Click();
+
+        cut.FindAll("#action-notes").Should().BeEmpty("the accepted action closed its panel");
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your action went through").And.Contain(new SessionExpiredException().Message);
+        cut.SignInLinks().Should().Be(1);
+        cut.Markup.Should().Contain("A Story").And.NotContain("Loading");
+    }
+
     private static IEnumerable<string> ButtonTexts(IRenderedComponent<ModReportsPage> cut) =>
         cut.FindAll("button").Select(b => b.TextContent.Trim()).ToList();
 
-    /// <summary>Serves a fixed queue; every action throws: the given failure, or NotImplementedException.</summary>
+    /// <summary>Serves a fixed queue; every action throws, the given failure or NotImplementedException, unless
+    /// <see cref="AcceptsNoAction"/> is set.</summary>
     private sealed class QueueOnlyModerationWriteService(
         ReportQueueItemDto[] queue, Exception? removalFailure = null, Exception? claimFailure = null)
         : IModerationWriteService
     {
-        public Task<ReportQueueItemDto[]> GetReportQueueAsync(bool includeResolved = false) => Task.FromResult(queue);
+        public Exception? QueueFailure { get; set; }
+        public bool AcceptsNoAction { get; init; }
+
+        public Task<ReportQueueItemDto[]> GetReportQueueAsync(bool includeResolved = false) =>
+            QueueFailure is null ? Task.FromResult(queue) : Task.FromException<ReportQueueItemDto[]>(QueueFailure);
         public Task<StorySubmissionQueueItemDto[]> GetPendingSubmissionsAsync() => throw new NotImplementedException();
         public Task<UserModerationHistoryDto?> GetUserModerationHistoryAsync(int userId) => throw new NotImplementedException();
         public Task ClaimReportAsync(long reportId) => throw claimFailure ?? new NotImplementedException();
-        public Task ResolveNoActionAsync(long reportId, string? actionNotes) => throw new NotImplementedException();
+        public Task ResolveNoActionAsync(long reportId, string? actionNotes) =>
+            AcceptsNoAction ? Task.CompletedTask : throw new NotImplementedException();
         public Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false) =>
             throw removalFailure ?? new NotImplementedException();
         public Task ApplyAccountActionAsync(long reportId, ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null) => throw new NotImplementedException();

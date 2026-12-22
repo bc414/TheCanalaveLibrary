@@ -22,13 +22,13 @@
         <h1 class="inline-block rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">Report Queue</h1>
         <label class="flex cursor-pointer items-center gap-2 text-sm text-(--color-text-muted)">
             <input type="checkbox" class="rounded border-(--color-border)"
-                   @bind="_showResolved" @bind:after="LoadAsync" />
+                   @bind="_showResolved" @bind:after="HandleShowResolvedChangedAsync" />
             Show resolved
         </label>
     </div>
 
-    @* Queue-level feedback for a failed Claim: the action panel's error slot shows only inside an
-       open panel, which may be absent or belong to another report. *@
+    @* Queue-level feedback for a failed Claim or reload: the action panel's error slot shows only
+       inside an open panel, which may be absent or belong to another report. *@
     <ErrorAlert Message="@_queueError" ShowSignIn="@_queueErrorIsSessionExpired" />
 
     @if (_loading || Reports is null)
@@ -200,6 +200,7 @@
 
     private bool _loading = true;
     private bool _showResolved;
+    private bool _queueHasResolved; // what the shown queue was loaded with
 
     private ReportQueueItemDto? _activeReport;
     private string? _actionNotes;
@@ -224,8 +225,46 @@
     {
         ClearErrors(); // a reload follows a successful action or the Show resolved toggle
         _loading = true;
-        Reports = await ModerationService.GetReportQueueAsync(_showResolved);
-        _loading = false;
+        try
+        {
+            bool withResolved = _showResolved;
+            Reports = await ModerationService.GetReportQueueAsync(withResolved);
+            _queueHasResolved = withResolved;
+        }
+        finally
+        {
+            _loading = false; // a refused reload leaves the queue it had on screen
+        }
+    }
+
+    private async Task HandleShowResolvedChangedAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _showResolved = _queueHasResolved;
+            _queueError = Logger.UserMessageFor(ex, "Reloading the report queue failed unexpectedly");
+            _queueErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    /// <summary>The reload after an accepted action. Its failure is the queue's, not the action's, whose
+    /// panel has closed: the queue still on screen lists the report as it was before.</summary>
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _queueError = "Your action went through, but the queue below is out of date. "
+                + Logger.UserMessageFor(ex, "Reloading the report queue after an action failed unexpectedly");
+            _queueErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     // Every action starts without the last one's message, in either slot; the flags travel with them.
@@ -243,7 +282,7 @@
         try
         {
             await ModerationService.ClaimReportAsync(reportId);
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -276,7 +315,7 @@
         {
             await ModerationService.ResolveNoActionAsync(reportId, _actionNotes);
             CloseActionPanel();
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -300,7 +339,7 @@
         {
             await ModerationService.ResolveWithRemovalAsync(report.ReportId, _actionNotes);
             CloseActionPanel();
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -342,7 +381,7 @@
                 _activeReport.ReportId, action, submission.Reason, submission.SuspendedUntilUtc);
             CancelAccountAction();
             CloseActionPanel();
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {

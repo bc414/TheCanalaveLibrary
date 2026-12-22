@@ -61,6 +61,27 @@ public class AddToCustomListMenuTests : BunitContext
     }
 
     [Fact]
+    public async Task Expand_RefusedLoad_SaysWhyInTheMenu_AndTheNextOpenTriesAgain()
+    {
+        _auth.SetAuthorized("user");
+        _service.Memberships = [new CustomListMembershipDto(7, "Shelf", false)];
+        _service.MembershipsFailure = new SessionExpiredException();
+        IRenderedComponent<AddToCustomListMenu> cut = RenderMenu();
+
+        await ExpandAsync(cut);
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.Markup.Should().NotContain("Loading");
+
+        _service.MembershipsFailure = null;
+        await ExpandAsync(cut); // closes
+        await ExpandAsync(cut);
+
+        cut.Markup.Should().Contain("Shelf").And.NotContain("session has expired");
+    }
+
+    [Fact]
     public async Task ToggleRow_StoryNotInList_CallsAddWithListAndStoryIds()
     {
         _auth.SetAuthorized("user");

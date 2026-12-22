@@ -175,45 +175,57 @@ else
         // Restore-or-fetch: skip the initial query when [PersistentState] restored the
         // prerendered page 1 (default view/sort — the only state a fresh document load has).
         if (Notifications is null || TotalCount is null)
-            await LoadAsync();
+            await LoadAsync(_view, _order, _page);
         else
             _isLoading = false;
     }
 
-    private async Task LoadAsync()
+    // The view, order and page change only once their feed has loaded, so a refused load leaves the
+    // controls on the feed still shown.
+    private async Task LoadAsync(NotifView view, NotificationFeedOrder order, int page)
     {
         _isLoading = true;
-        // Start both queries concurrently; await each to get typed results.
-        var notifTask = NotificationService.GetNotificationsAsync(_page, PageSize, _order);
-        var countTask = NotificationService.GetTotalCountAsync();
-        Notifications = await notifTask;
-        TotalCount    = await countTask;
-        _isLoading = false;
+        try
+        {
+            Task<NotificationDto[]> notifications = NotificationService.GetNotificationsAsync(page, PageSize, order);
+            Task<int> count = NotificationService.GetTotalCountAsync();
+            await Task.WhenAll(notifications, count);
+            Notifications = notifications.Result;
+            TotalCount = count.Result;
+            (_view, _order, _page) = (view, order, page);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     private async Task SetView(NotifView view)
     {
         if (_view == view) return;
-        _view = view;
-        _page = 1;
         // Category view always uses NewestFirst for the underlying data load.
-        if (view == NotifView.Category)
-            _order = NotificationFeedOrder.NewestFirst;
-        await LoadAsync();
+        await ShowAsync(view, view == NotifView.Category ? NotificationFeedOrder.NewestFirst : _order, page: 1);
     }
 
     private async Task SetOrder(NotificationFeedOrder order)
     {
         if (_order == order) return;
-        _order = order;
-        _page = 1;
-        await LoadAsync();
+        await ShowAsync(_view, order, page: 1);
     }
 
-    private async Task HandlePageChangedAsync(int page)
+    private Task HandlePageChangedAsync(int page) => ShowAsync(_view, _order, page);
+
+    private async Task ShowAsync(NotifView view, NotificationFeedOrder order, int page)
     {
-        _page = page;
-        await LoadAsync();
+        ClearError();
+        try
+        {
+            await LoadAsync(view, order, page);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex, "Loading the notification feed failed unexpectedly");
+        }
     }
 
     private async Task ActivateAsync(NotificationDto n)
@@ -248,11 +260,10 @@ else
         {
             await NotificationService.MarkAllAsReadAsync();
             // Refresh to reflect updated IsRead state.
-            await LoadAsync();
+            await LoadAsync(_view, _order, _page);
         }
         catch (Exception ex)
         {
-            _isLoading = false;
             ShowError(ex, "Marking all notifications read, or reloading the feed after it, failed unexpectedly");
         }
     }

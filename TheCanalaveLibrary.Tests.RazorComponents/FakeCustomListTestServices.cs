@@ -14,6 +14,9 @@ internal sealed class FakeCustomListWriteService : ICustomListWriteService
     public CustomListDetailDto? Detail { get; set; }
     public List<CustomListMembershipDto> Memberships { get; set; } = [];
 
+    /// <summary>Refuse every GetMyListMembershipsAsync call, if set.</summary>
+    public Exception? MembershipsFailure { get; set; }
+
     // ── Recorded calls ────────────────────────────────────────────────────────
     public (string ListName, bool IsPublic)? LastCreateCall { get; private set; }
     public (int ListId, int StoryId)? LastAddCall { get; private set; }
@@ -46,7 +49,9 @@ internal sealed class FakeCustomListWriteService : ICustomListWriteService
         Task.FromResult(new List<CustomListSummaryDto>());
 
     public Task<List<CustomListMembershipDto>> GetMyListMembershipsAsync(int storyId) =>
-        Task.FromResult(Memberships);
+        MembershipsFailure is null
+            ? Task.FromResult(Memberships)
+            : Task.FromException<List<CustomListMembershipDto>>(MembershipsFailure);
 
     // ── Writes ────────────────────────────────────────────────────────────────
 

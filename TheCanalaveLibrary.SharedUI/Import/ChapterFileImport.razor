@@ -1,5 +1,7 @@
 @namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.Extensions.Logging
 @inject IContentImportService ImportService
+@inject ILogger<ChapterFileImport> Logger
 
 @* Single-file chapter import (WU38d — modes 1/2). Parses ONE file into ONE sanitized
    draft and raises OnImported — the consuming page decides what to do with it (load into the
@@ -17,7 +19,7 @@
         max @(ImportLimits.MaxFileBytes / (1024 * 1024)) MB
     </p>
 
-    <InlineAlert Messages="@_errors" />
+    <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
 
     @if (_warnings.Count > 0)
     {
@@ -36,11 +38,13 @@
 
     private bool _isParsing;
     private readonly List<string> _errors = [];
+    private bool _errorsIsSessionExpired;
     private List<ImportWarning> _warnings = [];
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
         _errors.Clear();
+        _errorsIsSessionExpired = false;
         _warnings = [];
 
         ImportFormat? format = ImportFormats.TryFromFileName(e.File.Name);
@@ -65,6 +69,12 @@
         catch (IOException)
         {
             _errors.Add($"\"{e.File.Name}\" is larger than {ImportLimits.MaxFileBytes / (1024 * 1024)} MB.");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogUnexpected(ex, "Parsing a chapter file failed");
+            _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
+            _errorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {
