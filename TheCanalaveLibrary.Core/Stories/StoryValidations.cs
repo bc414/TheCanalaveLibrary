@@ -8,22 +8,35 @@ public static class StoryValidations
     /// gates read each list whole, and no story needs more.</summary>
     public const int MaxRowsPerList = 100;
 
+    // The columns' lengths: the entities, the story form and the save's checks read them here.
+    public const int MaxTitleLength = 255;
+    public const int MaxShortDescriptionLength = 500;
+    public const int MaxExternalLinkUrlLength = 2048;
+
     public static List<string> CanSave(this IEditableStoryProperties story)
     {
         
         List<string> errorReasons = new List<string>();
 
-        //1. Checking for empty fields
+        //1. Checking for empty fields, and for text past its column's length
         if (string.IsNullOrWhiteSpace(story.Title))
         {
             errorReasons.Add("Title is required");
+        }
+        else if (story.Title.Length > MaxTitleLength)
+        {
+            errorReasons.Add($"Title must be {MaxTitleLength} characters or fewer.");
         }
 
         if (string.IsNullOrWhiteSpace(story.ShortDescription))
         {
             errorReasons.Add("Short description is required");
         }
-        
+        else if (story.ShortDescription.Length > MaxShortDescriptionLength)
+        {
+            errorReasons.Add($"Short description must be {MaxShortDescriptionLength} characters or fewer.");
+        }
+
         if (RichTextContent.IsBlank(story.LongDescription))
         {
             errorReasons.Add("Long description is required");

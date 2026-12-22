@@ -18,14 +18,14 @@ public partial class Report
 
     public short ReportReasonId { get; set; }
 
-    [MaxLength(2048)]
+    [MaxLength(ModerationConstants.MaxReportNotesLength)]
     public string? Notes { get; set; }
 
     public ReportStatusEnum ReportStatusId { get; set; }
 
     public int? ModeratorUserId { get; set; }
 
-    [MaxLength(1024)]
+    [MaxLength(ModerationConstants.MaxReasonLength)]
     public string? ActionTaken { get; set; }
 
     public DateTime DateReported { get; set; }

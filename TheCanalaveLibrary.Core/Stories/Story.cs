@@ -46,7 +46,7 @@ public partial class Story : IModeratableContent
     // Soft-delete (IsTakenDown named filter) — WU34; renamed from IsHidden/DateModeratedRemoved/ModerationRemovalReason in pre-integration cleanup
     public bool IsTakenDown { get; set; }
     public DateTime? TakedownDate { get; set; }
-    [MaxLength(1024)]
+    [MaxLength(ModerationConstants.MaxReasonLength)]
     public string? TakedownReason { get; set; }
     /// <summary>
     /// Provides a read-only, type-safe view of the story's tags.

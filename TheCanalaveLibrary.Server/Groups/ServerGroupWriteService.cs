@@ -47,9 +47,7 @@ public class ServerGroupWriteService(
         if (errors.Count > 0) throw new GroupValidationException(errors);
 
         (Rating audienceRating, Rating maxContentRating) = GroupAudienceTypeMapper.ToRatings(dto.AudienceType);
-        string? sanitizedDesc = dto.Description is not null
-            ? sanitizer.Sanitize(dto.Description)
-            : null;
+        string? sanitizedDesc = SanitizeDescription(dto.Description);
 
         // A taken name is a refusal, not the unique index's raw 500. `==` is
         // Postgres `=`, byte-wise — exactly ix_groups_group_name's comparison (layer2-services.md
@@ -107,6 +105,7 @@ public class ServerGroupWriteService(
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new GroupValidationException(errors);
+        string? sanitizedDesc = SanitizeDescription(dto.Description);
 
         Group? group = await writeDb.Groups.FirstOrDefaultAsync(g => g.GroupId == dto.GroupId);
         if (group is null) throw new KeyNotFoundException($"Group {dto.GroupId} not found.");
@@ -120,7 +119,7 @@ public class ServerGroupWriteService(
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
 
         group.GroupName       = name;
-        group.Description     = dto.Description is not null ? sanitizer.Sanitize(dto.Description) : null;
+        group.Description     = sanitizedDesc;
         group.AudienceRating  = audienceRating;
         group.MaxContentRating = maxContentRating;
 
@@ -133,6 +132,20 @@ public class ServerGroupWriteService(
             // A concurrent create or rename took the name after the pre-check. Same refusal.
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
         }
+    }
+
+    /// <summary>
+    /// The description as stored. <c>CanSave</c> measured it as typed; the sanitizer then writes an
+    /// ampersand, an angle bracket or a no-break space as an entity, so text within the limit can
+    /// outgrow the column.
+    /// </summary>
+    private string? SanitizeDescription(string? description)
+    {
+        string? sanitized = description is not null ? sanitizer.Sanitize(description) : null;
+        if (sanitized?.Length > GroupConstants.MaxDescriptionLength)
+            throw new GroupValidationException(
+                [$"Description must be {GroupConstants.MaxDescriptionLength} characters or fewer, and some signs, such as &, < and >, count as several."]);
+        return sanitized;
     }
 
     // ── Membership ────────────────────────────────────────────────────────────────

@@ -19,9 +19,9 @@ public interface IReportSubmissionService
 
     /// <summary>
     /// Files a report against a content item or user.
-    /// <para>Order: the target-type allow-set (<see cref="ModerationValidationException"/>) → the
-    /// throttle → the target must exist and be visible to the reporter unless only a takedown hides it
-    /// (<see cref="KeyNotFoundException"/>) → one open report per reporter per target
+    /// <para>Order: the target-type allow-set and the notes' length
+    /// (<see cref="ModerationValidationException"/>) → the throttle → the target must exist and be
+    /// visible to the reporter unless only a takedown hides it (<see cref="KeyNotFoundException"/>) → one open report per reporter per target
     /// (<see cref="ModerationValidationException"/>, also enforced by a partial unique index) →
     /// <c>ReportedUserId</c> resolved and stored (a snapshot of the answerable account; NULL for
     /// anonymous or deleted-author content, which stays reportable) → the row is saved → the target's

@@ -52,7 +52,7 @@
 
         <div class="flex flex-col gap-1">
             <label for="@($"group-rescue-notes-{_uid}")" class="text-sm font-medium text-(--color-text)">Notes (required)</label>
-            <textarea id="@($"group-rescue-notes-{_uid}")" rows="2" maxlength="@NotesMaxLength"
+            <textarea id="@($"group-rescue-notes-{_uid}")" rows="2" maxlength="@ModerationConstants.MaxReasonLength"
                       class="w-full rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2 text-sm text-(--color-text)"
                       placeholder="Who asked, and why this member"
                       @bind="_notes" @bind:event="oninput"></textarea>
@@ -94,9 +94,6 @@
     /// <summary>The first page only: a rescue picks among the longest-standing members, and the note
     /// below the select says when there are more.</summary>
     internal const int MemberPageSize = 100;
-
-    /// <summary><c>Report.ActionTaken</c>'s cap, which the service also enforces.</summary>
-    private const int NotesMaxLength = 1024;
 
     // for=/id= pairs agree across the InteractiveAuto handoff (emitted in the same render — WU-A11y).
     private readonly string _uid = Guid.NewGuid().ToString("N")[..8];

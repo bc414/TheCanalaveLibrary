@@ -1,12 +1,13 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// Tier-2 validation for the reader, privacy and author settings DTOs: the write service throws
+/// Tier-2 validation for the profile, reader, privacy and author settings DTOs: the write service throws
 /// <see cref="UserSettingsValidationException"/> when a <c>CanSave</c> list is not empty. The bounds are
-/// also those of <c>ReaderSettingsForm</c>'s inputs and of the <c>ck_users_*</c> checks.
+/// also those of the forms' inputs, of the tagline's column and of the <c>ck_users_*</c> checks.
 /// </summary>
 public static class UserSettingsValidations
 {
+    public const int MaxTaglineLength = 256;
     public const int MaxFontNameLength = 100;
     public const int MinFontSize = 12;
     public const int MaxFontSize = 32;
@@ -14,6 +15,11 @@ public static class UserSettingsValidations
     public const float MaxLineHeight = 3f;
     public const int MinTextWidth = 400;
     public const int MaxTextWidth = 1400;
+
+    public static List<string> CanSave(this UpdateProfileDto dto) =>
+        dto.Tagline?.Trim().Length > MaxTaglineLength
+            ? [$"The tagline must be {MaxTaglineLength} characters or fewer."]
+            : [];
 
     /// <summary>The page size is not checked here: its ceiling is the server's own paging limit.</summary>
     public static List<string> CanSave(this ReaderSettingsDto dto)

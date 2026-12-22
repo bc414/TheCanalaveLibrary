@@ -17,10 +17,10 @@ public class StoryListing
     // --- "Warm" Properties (for Projections) ---
 
     [Required]
-    [MaxLength(255)]
+    [MaxLength(StoryValidations.MaxTitleLength)]
     public string StoryTitle { get; set; } = null!;
 
-    [MaxLength(500)]
+    [MaxLength(StoryValidations.MaxShortDescriptionLength)]
     public string? ShortDescription { get; set; }
 
     [MaxLength(512)] public string? CoverArtRelativeUrl { get; set; }

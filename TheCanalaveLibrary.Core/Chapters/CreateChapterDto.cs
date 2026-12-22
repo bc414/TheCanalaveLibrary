@@ -28,6 +28,6 @@ public class CreateChapterDto
     /// <summary>Nullable — null means inherit the story's rating (spec §5.2).</summary>
     public Rating? Rating { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(ChapterValidations.MaxVersionNameLength)]
     public string? VersionName { get; set; }
 }

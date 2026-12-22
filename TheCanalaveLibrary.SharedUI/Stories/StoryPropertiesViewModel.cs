@@ -12,11 +12,11 @@ namespace TheCanalaveLibrary.SharedUI;
 public class StoryPropertiesViewModel : EditorFormViewModel
 {
     [Required(ErrorMessage = "Title is required")]
-    [MaxLength(255, ErrorMessage = "Title cannot exceed 255 characters.")]
+    [MaxLength(StoryValidations.MaxTitleLength, ErrorMessage = "Title cannot exceed {1} characters.")]
     public string Title { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "A short description is required.")]
-    [MaxLength(500, ErrorMessage = "Short description cannot exceed 500 characters.")]
+    [MaxLength(StoryValidations.MaxShortDescriptionLength, ErrorMessage = "Short description cannot exceed {1} characters.")]
     public string? ShortDescription { get; set; }
 
     public Rating Rating { get; set; }

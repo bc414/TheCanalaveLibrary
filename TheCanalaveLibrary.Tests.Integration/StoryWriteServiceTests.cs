@@ -81,6 +81,21 @@ public class StoryWriteServiceTests(PostgresFixture postgres) : IntegrationTestB
         secondSlug.Should().StartWith(firstSlug!);
     }
 
+    [Fact]
+    public async Task CreateStoryAsync_TheLongestTitleTwice_CutsTheSlugsToTheirColumn_AndKeepsThemApart()
+    {
+        // As long as the slug column: a suffix on the whole of it would not fit.
+        string title = new('a', StoryValidations.MaxTitleLength);
+        int[] ids = [await CreateStoryAsync(title), await CreateStoryAsync(title), await CreateStoryAsync(title)];
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        List<string?> slugs = await db.StoryDetails.Where(d => ids.Contains(d.StoryId))
+            .OrderBy(d => d.StoryId).Select(d => d.Slug).ToListAsync();
+
+        slugs.Should().Equal(slugs[0], $"{slugs[0]}-2", $"{slugs[0]}-3");
+    }
+
     // A title whose slug would equal a /story/{id}/{segment} route — the editor's "edit" literal or
     // a chapter number — gets the disambiguation suffix instead, or the story's canonical URL would
     // open its editor or a chapter (WU-StoryLifecycle browser pass, 2026-09-30).

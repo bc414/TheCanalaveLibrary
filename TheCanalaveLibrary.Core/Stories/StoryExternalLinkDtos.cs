@@ -32,14 +32,14 @@ public class StoryExternalLinkEditDto
 
     public short ExternalPlatformId { get; set; }
 
-    [MaxLength(2048)]
+    [MaxLength(StoryValidations.MaxExternalLinkUrlLength)]
     public string Url { get; set; } = string.Empty;
 
     public VerificationStatusEnum VerificationStatus { get; set; }
 
     public bool VerificationRequested { get; set; }
 
-    [MaxLength(512)]
+    [MaxLength(ExternalVerificationConstants.MaxRejectionReasonLength)]
     public string? RejectionReason { get; set; }
 }
 

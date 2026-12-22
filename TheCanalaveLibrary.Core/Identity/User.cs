@@ -64,7 +64,7 @@ public class User : IdentityUser<int>
 {
     [StringLength(512)]
     public string? ProfilePictureRelativeUrl { get; set; }
-    [StringLength(256)]
+    [StringLength(UserSettingsValidations.MaxTaglineLength)]
     public string? Tagline { get; set; }
     
     // "ProfileText" is removed (moved to UserProfile partition)

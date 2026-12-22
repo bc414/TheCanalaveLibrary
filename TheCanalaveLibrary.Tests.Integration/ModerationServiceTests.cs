@@ -1133,6 +1133,21 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         (await db.Reports.AnyAsync(r => r.ReportedEntityId == targetId)).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task SetCanAutoApproveAsync_AReasonPaddedPastTheNotesColumn_IsStoredTrimmed()
+    {
+        int targetId = await SeedUserAsync("Padded");
+        short reasonId = await GetFirstReasonIdAsync();
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+
+        await GetMod().SetCanAutoApproveAsync(
+            targetId, false, reasonId, "Spam.".PadRight(ModerationConstants.MaxReportNotesLength + 1));
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Reports.SingleAsync(r => r.ReportedEntityId == targetId)).Notes.Should().Be("Spam.");
+    }
+
     // ── Takedown freezes status: approve/reject refuse it, the queue hides it ─────
 
     [Fact]

@@ -28,12 +28,12 @@ public partial class UserExternalIdentity
     public short ExternalPlatformId { get; set; }
 
     [Required]
-    [MaxLength(2048)]
+    [MaxLength(ExternalVerificationConstants.MaxProfileUrlLength)]
     public string ProfileUrl { get; set; } = null!;
 
     /// <summary>The author's actual handle on that platform — shown to readers on a reviewed link.</summary>
     [Required]
-    [MaxLength(128)]
+    [MaxLength(ExternalVerificationConstants.MaxHandleLength)]
     public string Handle { get; set; } = null!;
 
     public VerificationStatusEnum VerificationStatus { get; set; }
@@ -45,7 +45,7 @@ public partial class UserExternalIdentity
     public int? ReviewedByModeratorUserId { get; set; }
 
     /// <summary>Author-facing only — shown in Settings so they can fix and re-request.</summary>
-    [MaxLength(512)]
+    [MaxLength(ExternalVerificationConstants.MaxRejectionReasonLength)]
     public string? RejectionReason { get; set; }
 
     public virtual User User { get; set; } = null!;

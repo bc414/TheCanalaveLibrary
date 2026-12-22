@@ -6,6 +6,8 @@ namespace TheCanalaveLibrary.Core;
 /// </summary>
 public static class ChapterValidations
 {
+    public const int MaxVersionNameLength = 100;
+
     /// <summary>
     /// Returns a list of validation error messages, or an empty list when the DTO is valid.
     /// The caller (write service) throws <see cref="ChapterValidationException"/> if the list
@@ -23,22 +25,22 @@ public static class ChapterValidations
     /// </param>
     /// <remarks>
     /// Content is validated *before* sanitization, through <see cref="RichTextContent.IsBlank"/>: an
-    /// emptied editor's <c>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</c> is blank too. Title length is checked
-    /// against the 255-character DB constraint.
+    /// emptied editor's <c>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</c> is blank too. The title and the version name
+    /// are checked against their columns' lengths.
     /// </remarks>
     public static List<string> CanSave(this CreateChapterDto dto,
         Rating? storyRating = null,
         bool isPrimary = false) =>
-        ChapterErrors(dto.ChapterText, dto.Title, dto.Rating, storyRating, isPrimary);
+        ChapterErrors(dto.ChapterText, dto.Title, dto.VersionName, dto.Rating, storyRating, isPrimary);
 
     /// <inheritdoc cref="CanSave(CreateChapterDto, Rating?, bool)"/>
     public static List<string> CanSave(this UpdateChapterContentDto dto,
         Rating? storyRating = null,
         bool isPrimary = false) =>
-        ChapterErrors(dto.ChapterText, dto.Title, dto.Rating, storyRating, isPrimary);
+        ChapterErrors(dto.ChapterText, dto.Title, dto.VersionName, dto.Rating, storyRating, isPrimary);
 
-    private static List<string> ChapterErrors(string chapterText, string? title, Rating? rating,
-        Rating? storyRating, bool isPrimary)
+    private static List<string> ChapterErrors(string chapterText, string? title, string? versionName,
+        Rating? rating, Rating? storyRating, bool isPrimary)
     {
         var errors = new List<string>();
 
@@ -47,6 +49,9 @@ public static class ChapterValidations
 
         if (title is { Length: > 255 })
             errors.Add("Chapter title must be 255 characters or fewer.");
+
+        if (versionName?.Length > MaxVersionNameLength)
+            errors.Add($"Version name must be {MaxVersionNameLength} characters or fewer.");
 
         if (storyRating.HasValue && rating.HasValue)
         {

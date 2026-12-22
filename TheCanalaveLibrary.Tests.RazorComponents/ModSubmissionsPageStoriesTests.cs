@@ -183,6 +183,18 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         cut.Markup.Should().NotContain("A rejection reason is required.", "nor the earlier error");
     }
 
+    [Fact]
+    public async Task TheRejectReason_IsBoundedByItsColumn()
+    {
+        // A refusal closes the panel, so a reason the server would refuse for its length must not be typeable.
+        _moderation.Queue = [Row(1, DateTime.UtcNow)];
+        IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
+
+        await cut.FindButton("Reject").ClickAsync(new());
+
+        cut.Find("textarea").GetAttribute("maxlength").Should().Be($"{ModerationConstants.MaxReasonLength}");
+    }
+
     // ── Fakes ─────────────────────────────────────────────────────────────────────
 
     private sealed class ScriptedModerationWriteService : IModerationWriteService

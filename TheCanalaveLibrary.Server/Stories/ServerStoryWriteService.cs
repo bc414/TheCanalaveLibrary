@@ -394,8 +394,8 @@ public class ServerStoryWriteService(
     }
 
     /// <summary>
-    /// "Also posted on" link validation: every row needs an absolute http/https URL on a
-    /// platform the site lists (a missing platform id reached the database as a raw FK 500).
+    /// "Also posted on" link validation: every row needs an absolute http/https URL within its column's
+    /// length, on a platform the site lists (a missing platform id reached the database as a raw FK 500).
     /// Rows with an empty URL are tolerated here and dropped by <see cref="DedupedLinks"/> —
     /// the form's blank add-row shouldn't block saving.
     /// </summary>
@@ -410,7 +410,11 @@ public class ServerStoryWriteService(
             {
                 continue;
             }
-            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
+            if (url.Length > StoryValidations.MaxExternalLinkUrlLength)
+            {
+                errors.Add($"A link's web address must be {StoryValidations.MaxExternalLinkUrlLength} characters or fewer.");
+            }
+            else if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             {
                 errors.Add($"\"{url}\" isn't a valid web address (must start with http:// or https://).");
@@ -568,6 +572,9 @@ public class ServerStoryWriteService(
         if (errors.Count > 0) throw new StoryValidationException(errors);
     }
 
+    /// <summary>The slug column's 255 characters, less the room of the longest suffix ("-" and ten digits).</summary>
+    private const int MaxBaseSlugLength = 244;
+
     // Tier-3 (cross-row, server set-based) uniqueness check per spec §3.7 — the unique-filtered index
     // on StoryDetail.Slug is the backstop, not the primary mechanism. Settled WU12. The pure text
     // transform lives in Core (StorySlug.Slugify, unit-tested there); only the DB scan stays here.
@@ -575,6 +582,7 @@ public class ServerStoryWriteService(
     {
         string baseSlug = StorySlug.Slugify(title);
         if (baseSlug.Length == 0) baseSlug = "story";
+        if (baseSlug.Length > MaxBaseSlugLength) baseSlug = baseSlug[..MaxBaseSlugLength].TrimEnd('-');
 
         HashSet<string> existingSlugs = (await writeDb.StoryDetails
                 .Where(d => d.Slug != null && (d.Slug == baseSlug || d.Slug.StartsWith(baseSlug + "-")))

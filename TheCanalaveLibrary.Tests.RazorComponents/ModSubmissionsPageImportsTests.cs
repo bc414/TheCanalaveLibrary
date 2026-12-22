@@ -257,6 +257,20 @@ public class ModSubmissionsPageImportsTests : BunitContext
         cut.Markup.Should().NotContain("already handled", "beside the open panel it would read as if that row was handled");
     }
 
+    [Theory]
+    [InlineData(false)] // the account tier
+    [InlineData(true)]  // the per-link tier
+    public async Task TheRejectReason_IsBoundedByItsColumn(bool link)
+    {
+        // A refusal closes the panel, so a reason the server would refuse for its length must not be typeable.
+        SeedOneRow(link);
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+
+        await cut.FindButton("Reject").ClickAsync(new());
+
+        cut.Find("textarea").GetAttribute("maxlength").Should().Be($"{ExternalVerificationConstants.MaxRejectionReasonLength}");
+    }
+
     private void SeedOneRow(bool link)
     {
         if (link)

@@ -34,6 +34,9 @@ public class ServerFanonWriteService(
         string normalized = Normalize(dto.Name);
         if (normalized.Length == 0)
             throw new TagValidationException("A fanon link needs a non-empty group name.");
+        if (normalized.Length > TagValidations.MaxCustomNameLength)
+            throw new TagValidationException(
+                $"A fanon link's group name must be {TagValidations.MaxCustomNameLength} characters or fewer.");
 
         Tag baseTag = await writeDb.Tags.FindAsync(dto.BaseTagId)
             ?? throw new KeyNotFoundException($"Base tag {dto.BaseTagId} not found.");

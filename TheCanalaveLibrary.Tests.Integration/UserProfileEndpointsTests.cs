@@ -163,6 +163,8 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
             new PrivacySettingsDto((ProfileVisibility)99, true, SocialInteractionPermission.Public,
                 SocialInteractionPermission.UsersOnly, true, false, false), "profile visibility");
         await ExpectRefusalAsync("author", new AuthorSettingsDto((Rating)99), "story rating");
+        await ExpectRefusalAsync("profile",
+            new UpdateProfileDto(new string('a', UserSettingsValidations.MaxTaglineLength + 1), "<p>bio</p>"), "tagline");
 
         async Task ExpectRefusalAsync<TDto>(string route, TDto dto, string field)
         {

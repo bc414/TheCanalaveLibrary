@@ -23,9 +23,10 @@ public interface IModerationWriteService : IModerationReadService
     /// Resolves a report with no action taken. Decrements the target's
     /// <c>ActiveReportCount</c> and notifies the reporter. Closes no other report (owner ruling:
     /// one moderator's "no" is a ruling on one complaint).
-    /// <para>Every resolve path locks the report row and refuses one that is no longer Open or
-    /// UnderReview: <see cref="ModerationValidationException"/> ("already resolved"); an unknown report
-    /// id is <see cref="KeyNotFoundException"/>.</para>
+    /// <para>Every resolve path refuses over-long notes or an over-long reason
+    /// (<see cref="ModerationValidationException"/>), then locks the report row and refuses one that is no
+    /// longer Open or UnderReview: <see cref="ModerationValidationException"/> ("already resolved"); an
+    /// unknown report id is <see cref="KeyNotFoundException"/>.</para>
     /// </summary>
     Task ResolveNoActionAsync(long reportId, string? actionNotes);
 
@@ -37,7 +38,7 @@ public interface IModerationWriteService : IModerationReadService
     /// target's <c>ActiveReportCount</c> by −(1 + reports closed), and notifies the reporter, every
     /// distinct sibling reporter, and the content author. A <c>User</c>-targeted report cannot be
     /// resolved by removal (<see cref="ModerationValidationException"/> — use an account action). Same
-    /// lock and status guard as <see cref="ResolveNoActionAsync"/>.</para>
+    /// length, lock and status guards as <see cref="ResolveNoActionAsync"/>.</para>
     /// </summary>
     Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false);
 
@@ -52,7 +53,7 @@ public interface IModerationWriteService : IModerationReadService
     /// deleted). Supersedes the WU34 rule that required the report target to be a User — see
     /// <c>layer2-services.md</c> §"Account actions — target resolution and the report-as-audit-record
     /// rule".</para>
-    /// <para>Same lock and status guard as <see cref="ResolveNoActionAsync"/>; enforces the
+    /// <para>Same length, lock and status guards as <see cref="ResolveNoActionAsync"/>; enforces the
     /// account-status transition table (a suspension needs a future end date; nothing but
     /// <see cref="ReinstateUserAsync"/> leaves Banned; no Warn over a live suspension —
     /// <see cref="ModerationValidationException"/>); refuses <see cref="ModeratorActionType.ReinstateUser"/>.
@@ -72,7 +73,7 @@ public interface IModerationWriteService : IModerationReadService
     /// moderation-action table). <c>ReporterUserId == ModeratorUserId</c> is what marks the row as
     /// moderator-initiated; <paramref name="reasonId"/> is a real seeded <c>ReportReason</c>, chosen
     /// by the moderator. Because the row opens and resolves together, <c>ActiveReportCount</c> is
-    /// deliberately untouched (no +1/-1 pair). Same transition table as
+    /// deliberately untouched (no +1/-1 pair). Same transition table and reason length as
     /// <see cref="ApplyAccountActionAsync"/>, and a second Ban is refused here (there is no report for a
     /// standing ban to answer); sends no report receipt (an owner ruling's guardrail).</para>
     /// </summary>
@@ -135,8 +136,9 @@ public interface IModerationWriteService : IModerationReadService
     /// reason, and fires <c>StoryRejected</c> best-effort. <c>Rejected</c> is reachable only from
     /// <c>PendingApproval</c>. Unguarded on the author, so the queue can always be cleared.
     /// <para>Throws <see cref="KeyNotFoundException"/> for an unknown story and
-    /// <see cref="ModerationValidationException"/> when it is no longer <c>PendingApproval</c> or is
-    /// taken down (rejecting would overwrite the takedown's own reason and date).</para>
+    /// <see cref="ModerationValidationException"/> when the reason is over-long, or the story is no longer
+    /// <c>PendingApproval</c> or is taken down (rejecting would overwrite the takedown's own reason and
+    /// date).</para>
     /// </summary>
     Task RejectStoryAsync(int storyId, string reason);
 

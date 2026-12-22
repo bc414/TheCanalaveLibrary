@@ -10,8 +10,8 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
     /// Submits (or re-submits after rejection) an external account for account-tier review.
     /// Upserts the (caller, platform) <see cref="UserExternalIdentity"/> to <c>Unverified</c>,
     /// clearing any prior <c>DateReviewed</c>/<c>RejectionReason</c>. Throws
-    /// <see cref="InvalidOperationException"/> if the URL isn't absolute http/https or the
-    /// platform doesn't support verification.
+    /// <see cref="ExternalVerificationValidationException"/> if the URL isn't absolute http/https, the
+    /// handle is blank, either is over-long, or the platform doesn't exist or support verification.
     /// </summary>
     Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request);
 
@@ -28,7 +28,7 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
     /// <summary>Moderator-only: confirms the code was found on the profile URL, flips the account-tier identity to <c>Verified</c>.</summary>
     Task ApproveAccountVerificationAsync(int userExternalIdentityId);
 
-    /// <summary>Moderator-only: the code was not found (or didn't match) — flips to <c>Rejected</c> with a reason the author can act on.</summary>
+    /// <summary>Moderator-only: the code was not found (or didn't match) — flips to <c>Rejected</c> with a reason the author can act on; an over-long one is an <see cref="ExternalVerificationValidationException"/>, here and in <see cref="RejectLinkVerificationAsync"/>.</summary>
     Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason);
 
     /// <summary>Moderator-only: confirms the linked story's listed author matches the confirmed account handle — flips the link's <see cref="VerificationStatusEnum"/> to <c>Verified</c>.</summary>

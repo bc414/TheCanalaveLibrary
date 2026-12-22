@@ -92,9 +92,6 @@ public class ServerModerationWriteService(
     /// an administrative row carries when no moderator-chosen category applies (Reinstate).</summary>
     private const short OtherReportReasonId = 1;
 
-    /// <summary><c>Report.ActionTaken</c>'s column cap.</summary>
-    private const int ActionTakenMaxLength = 1024;
-
     private const string DuplicateReport =
         "You've already reported this — a moderator will review your open report.";
 
@@ -110,6 +107,7 @@ public class ServerModerationWriteService(
     {
         if (!AllowedReportTargets.Contains(request.EntityType))
             throw new ModerationValidationException([$"Entity type '{request.EntityType}' cannot be reported."]);
+        EnsureFits(request.Notes, ModerationConstants.MaxReportNotesLength, "Notes");
 
         int? reporterId = ActiveUser.UserId;
         // Reports may be anonymous (nullable reporter) — throttle only the authenticated axis;
@@ -194,6 +192,7 @@ public class ServerModerationWriteService(
     public async Task ResolveNoActionAsync(long reportId, string? actionNotes)
     {
         int modId = ActiveUser.RequireModerator();
+        EnsureFits(actionNotes, ModerationConstants.MaxReasonLength, "Notes");
 
         // No sibling closing (owner ruling): the target is unchanged and every other report on it is
         // still genuinely actionable — one moderator's "no" is a ruling on one complaint.
@@ -221,6 +220,7 @@ public class ServerModerationWriteService(
     public async Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false)
     {
         int modId = ActiveUser.RequireModerator();
+        EnsureFits(removalReason, ModerationConstants.MaxReasonLength, "The reason");
 
         RemovalOutcome outcome = await WriteTransaction.RunAsync(writeDb, async () =>
         {
@@ -276,7 +276,7 @@ public class ServerModerationWriteService(
                 .ToListAsync();
 
             List<long> siblingIds = [..siblings.Select(s => s.ReportId)];
-            string siblingNote = Truncate($"Closed with report #{reportId}: {removalReason}", ActionTakenMaxLength);
+            string siblingNote = Truncate($"Closed with report #{reportId}: {removalReason}", ModerationConstants.MaxReasonLength);
             int closed = siblingIds.Count == 0 ? 0 : await writeDb.Reports
                 .Where(r => siblingIds.Contains(r.ReportId)
                             && (r.ReportStatusId == ReportStatusEnum.Open
@@ -351,6 +351,7 @@ public class ServerModerationWriteService(
     {
         int modId = ActiveUser.RequireModerator();
         AccountStatusEnum newStatus = ToAccountStatus(action);
+        EnsureFits(reason, ModerationConstants.MaxReasonLength, "The reason");
 
         // No sibling closing (owner ruling): the account changes, the reported artifact does not, and
         // every other report still asks a live question.
@@ -414,6 +415,7 @@ public class ServerModerationWriteService(
     {
         int modId = ActiveUser.RequireModerator();
         AccountStatusEnum newStatus = ToAccountStatus(action);
+        EnsureFits(reason, ModerationConstants.MaxReasonLength, "The reason");
 
         if (targetUserId == modId)
             throw new ModerationValidationException(["You can't apply an account action to yourself."]);
@@ -459,7 +461,7 @@ public class ServerModerationWriteService(
             throw new ModerationValidationException(["A reason is required."]);
         string trimmed = reason.Trim();
         // Report.ActionTaken's existing column cap — refused as a 400 rather than a 500. Picks no new number.
-        if (trimmed.Length > ActionTakenMaxLength)
+        if (trimmed.Length > ModerationConstants.MaxReasonLength)
             throw new ModerationValidationException(["That reason is too long."]);
 
         if (targetUser.AccountStatus == AccountStatusEnum.Active)
@@ -498,7 +500,7 @@ public class ServerModerationWriteService(
             throw new ModerationValidationException(["Notes are required: say why this member is being made an admin."]);
         string trimmed = notes.Trim();
         // Report.ActionTaken's existing column cap — a 400 rather than a 500. Picks no new number.
-        if (trimmed.Length > ActionTakenMaxLength)
+        if (trimmed.Length > ModerationConstants.MaxReasonLength)
             throw new ModerationValidationException(["Those notes are too long."]);
 
         // Without this guard the method would override a functioning group's leadership — a far larger
@@ -632,6 +634,7 @@ public class ServerModerationWriteService(
     public async Task RejectStoryAsync(int storyId, string reason)
     {
         int modId = ActiveUser.RequireModerator(); // see ApproveStoryAsync
+        EnsureFits(reason, ModerationConstants.MaxReasonLength, "The reason");
 
         var story = await writeDb.Stories
             .Where(s => s.StoryId == storyId)
@@ -687,10 +690,11 @@ public class ServerModerationWriteService(
         // Unchanged value → no-op, no audit row (nothing happened to record).
         if (targetUser.CanAutoApprove == canAutoApprove) return;
 
-        // Report.ActionTaken's existing column cap (1024) — refused as a 400 rather than letting
-        // the insert fail as a 500. Picks no new number.
-        string actionTaken = $"Auto-approve {(canAutoApprove ? "restored" : "revoked")}: {reason.Trim()}";
-        if (actionTaken.Length > ActionTakenMaxLength)
+        // Report.ActionTaken's existing column cap — refused as a 400 rather than letting
+        // the insert fail as a 500. Picks no new number. The trimmed reason, being shorter, fits Notes too.
+        string trimmed = reason.Trim();
+        string actionTaken = $"Auto-approve {(canAutoApprove ? "restored" : "revoked")}: {trimmed}";
+        if (actionTaken.Length > ModerationConstants.MaxReasonLength)
             throw new ModerationValidationException(["That reason is too long."]);
 
         targetUser.CanAutoApprove = canAutoApprove;
@@ -698,13 +702,20 @@ public class ServerModerationWriteService(
         // The Report row IS the audit record (layer2-services.md §"Account actions") — same
         // moderator-initiated shape as ApplyAccountActionToUserAsync; opened and resolved together,
         // so ActiveReportCount is untouched. No notification (owner silent).
-        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, reason, actionTaken,
+        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, trimmed, actionTaken,
             modId, DateTime.UtcNow);
 
         await writeDb.SaveChangesAsync();
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────
+
+    /// <summary>Refuses text past its column's length, which the write would answer with a 500.</summary>
+    private static void EnsureFits(string? text, int maxLength, string field)
+    {
+        if (text?.Length > maxLength)
+            throw new ModerationValidationException([$"{field} must be {maxLength} characters or fewer."]);
+    }
 
     /// <summary>Adds the moderator-filed audit row, opened and resolved together;
     /// ReporterUserId == ModeratorUserId is what marks it moderator-initiated.</summary>
@@ -937,8 +948,10 @@ public class ServerModerationWriteService(
         await ResolveAnswerableUserIdAsync(type, id)
         ?? throw new ModerationValidationException([NoAccountToActOn]);
 
+    // Never between a surrogate pair: a lone one cannot be encoded to UTF-8, so the save would throw.
     private static string Truncate(string text, int maxLength) =>
-        text.Length <= maxLength ? text : text[..maxLength];
+        text.Length <= maxLength ? text
+        : text[..(char.IsHighSurrogate(text[maxLength - 1]) ? maxLength - 1 : maxLength)];
 
     /// <summary>
     /// Loads the <see cref="IModeratableContent"/> entity for the given type and id from the

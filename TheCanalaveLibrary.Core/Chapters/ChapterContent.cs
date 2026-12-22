@@ -10,7 +10,7 @@ public partial class ChapterContent
 
     public int? AuthorId { get; set; }
 
-    [MaxLength(100)]
+    [MaxLength(ChapterValidations.MaxVersionNameLength)]
     public string? VersionName { get; set; }
 
     public string? TopAuthorsNote { get; set; }

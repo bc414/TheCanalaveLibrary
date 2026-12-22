@@ -203,7 +203,10 @@
 
     private sealed class InputModel
     {
-        [Required] [EmailAddress] public string Email { get; set; } = "";
+        [Required]
+        [EmailAddress]
+        [StoredEmailLength]
+        public string Email { get; set; } = "";
     }
 
 }

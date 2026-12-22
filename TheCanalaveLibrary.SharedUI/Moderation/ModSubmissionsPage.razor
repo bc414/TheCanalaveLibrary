@@ -109,6 +109,7 @@
 
                         <RejectReasonPanel State="@_storyReject" RowId="@sub.StoryId"
                                            InputId="@($"reject-reason-{sub.StoryId}")"
+                                           MaxLength="ModerationConstants.MaxReasonLength"
                                            Busy="@(_actingStoryId is not null)"
                                            OnConfirm="() => ConfirmRejectAsync(sub.StoryId)" />
                     </div>
@@ -172,6 +173,7 @@
 
                                 <RejectReasonPanel State="@_accountReject" RowId="@acc.UserExternalIdentityId"
                                                    InputId="@($"reject-account-reason-{acc.UserExternalIdentityId}")"
+                                                   MaxLength="ExternalVerificationConstants.MaxRejectionReasonLength"
                                                    Busy="@(_actingAccountId is not null)"
                                                    OnConfirm="() => ConfirmRejectAccountAsync(acc.UserExternalIdentityId)" />
                             </div>
@@ -234,6 +236,7 @@
 
                                 <RejectReasonPanel State="@_linkReject" RowId="@link.StoryExternalLinkId"
                                                    InputId="@($"reject-link-reason-{link.StoryExternalLinkId}")"
+                                                   MaxLength="ExternalVerificationConstants.MaxRejectionReasonLength"
                                                    Busy="@(_actingLinkId is not null)"
                                                    OnConfirm="() => ConfirmRejectLinkAsync(link.StoryExternalLinkId)" />
                             </div>

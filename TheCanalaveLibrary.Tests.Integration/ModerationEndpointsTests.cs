@@ -95,6 +95,19 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
             "reach the write service (endpoint-authz sweep 2026-07-18)");
     }
 
+    [Fact]
+    public async Task SetSiteSetting_AKeyOutsideTheCatalog_Returns400_AndStoresNothing()
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("mod")));
+
+        // One past the key column's 128 characters, which the insert answered with a 500.
+        HttpResponseMessage response = await Factory.CreateClient()
+            .PostAsJsonAsync($"/api/site-settings/{new string('k', 129)}", 1);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM site_settings")).Should().Be(0);
+    }
+
     // ── WU-ModerationIntegrity (statuses fixed at the throw sites) ────────
 
     [Fact]

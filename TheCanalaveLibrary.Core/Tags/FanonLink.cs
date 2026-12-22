@@ -18,7 +18,7 @@ public partial class FanonLink
     /// <summary>Lower-cased, trimmed custom name — the group key (same rule as the dashboard
     /// grouping and the editor nudge match).</summary>
     [Required]
-    [MaxLength(128)]
+    [MaxLength(TagValidations.MaxCustomNameLength)]
     public string NormalizedName { get; set; } = null!;
 
     /// <summary>The group's base/archetype tag (a Character species, a Setting, …).</summary>

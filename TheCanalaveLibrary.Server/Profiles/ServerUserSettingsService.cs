@@ -97,6 +97,9 @@ public class ServerUserSettingsService(
     {
         int userId = RequireCurrentUserId();
 
+        List<string> errors = dto.CanSave();
+        if (errors.Count > 0) throw new UserSettingsValidationException(errors);
+
         User user = await writeDb.Users.FindAsync(userId)
             ?? throw new InvalidOperationException($"User {userId} not found.");
 

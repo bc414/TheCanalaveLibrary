@@ -62,4 +62,12 @@ public class UserSettingsValidationsTests
         new AuthorSettingsDto((Rating)99).CanSave().Should().ContainSingle().Which.Should().Contain("story rating");
         new AuthorSettingsDto(Rating.M).CanSave().Should().BeEmpty();
     }
+
+    [Fact]
+    public void Profile_ATaglinePastItsLength_IsRefusedByName_AndMeasuredTrimmed()
+    {
+        new UpdateProfileDto(new string('a', 257), null).CanSave().Should().ContainSingle().Which.Should().Contain("tagline");
+        new UpdateProfileDto($"  {new string('a', 256)}  ", null).CanSave().Should().BeEmpty();
+        new UpdateProfileDto(null, null).CanSave().Should().BeEmpty();
+    }
 }

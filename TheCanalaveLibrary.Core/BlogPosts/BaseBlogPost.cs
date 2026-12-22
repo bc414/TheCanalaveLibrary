@@ -33,7 +33,7 @@ public abstract class BaseBlogPost : IModeratableContent
     // Soft-delete (IsTakenDown named filter) — WU34; renamed from IsHidden/DateModeratedRemoved/ModerationRemovalReason in pre-integration cleanup
     public bool IsTakenDown { get; set; }
     public DateTime? TakedownDate { get; set; }
-    [MaxLength(1024)]
+    [MaxLength(ModerationConstants.MaxReasonLength)]
     public string? TakedownReason { get; set; }
 
     public virtual User? Author { get; set; }

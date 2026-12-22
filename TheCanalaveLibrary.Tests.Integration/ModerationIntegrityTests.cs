@@ -114,6 +114,27 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
+    public async Task Removal_WithTheLongestReason_CutsTheSiblingsNote_NeverThroughACharacter()
+    {
+        int storyId = await SeedStoryAsync(await SeedUserAsync("Author"));
+        long primary = await SubmitAsAsync(await SeedUserAsync("R1"), ReportedEntityType.Story, storyId);
+        long sibling = await SubmitAsAsync(await SeedUserAsync("R2"), ReportedEntityType.Story, storyId);
+
+        // Two UTF-16 units each, placed so that the note's cut falls between the two of one.
+        string prefix = $"Closed with report #{primary}: ";
+        string lead = prefix.Length % 2 == 0 ? "a" : "";
+        string reason = lead + string.Concat(Enumerable.Repeat("\U0001F600", (ModerationConstants.MaxReasonLength - lead.Length) / 2));
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+
+        await Mod().ResolveWithRemovalAsync(primary, reason);
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        string note = (await Db(scope).Reports.SingleAsync(r => r.ReportId == sibling)).ActionTaken!;
+        note.Should().HaveLength(ModerationConstants.MaxReasonLength - 1);
+        (prefix + reason).Should().StartWith(note);
+    }
+
+    [Fact]
     public async Task HardDelete_ClosesTheSiblings_AndTheReportRowsOutliveTheTarget_EveryReporterHearsIt()
     {
         // The owner's test list asks for "the same shape with hardDelete: true" — three reporters, all

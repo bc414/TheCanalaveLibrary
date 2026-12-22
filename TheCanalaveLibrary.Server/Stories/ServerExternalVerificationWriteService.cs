@@ -70,9 +70,15 @@ public class ServerExternalVerificationWriteService(
         if (!Uri.TryCreate(request.ProfileUrl, UriKind.Absolute, out Uri? uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             throw new ExternalVerificationValidationException(["Profile URL must be an absolute http or https URL."]);
+        if (request.ProfileUrl.Length > ExternalVerificationConstants.MaxProfileUrlLength)
+            throw new ExternalVerificationValidationException(
+                [$"Profile URL must be {ExternalVerificationConstants.MaxProfileUrlLength} characters or fewer."]);
 
         if (string.IsNullOrWhiteSpace(request.Handle))
             throw new ExternalVerificationValidationException(["Handle is required."]);
+        if (request.Handle.Trim().Length > ExternalVerificationConstants.MaxHandleLength)
+            throw new ExternalVerificationValidationException(
+                [$"Handle must be {ExternalVerificationConstants.MaxHandleLength} characters or fewer."]);
 
         ExternalPlatform platform = await writeDb.ExternalPlatforms
             .SingleOrDefaultAsync(p => p.ExternalPlatformId == request.ExternalPlatformId)
@@ -163,6 +169,7 @@ public class ServerExternalVerificationWriteService(
     public async Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason)
     {
         int modId = ActiveUser.RequireModerator();
+        EnsureReasonFits(reason);
         int userId = await DecideAccountAsync(userExternalIdentityId, modId, VerificationStatusEnum.Rejected, reason);
 
         try { if (userId != modId) await notifications.NotifyExternalAccountRejectedAsync(userId); }
@@ -219,6 +226,7 @@ public class ServerExternalVerificationWriteService(
     public async Task RejectLinkVerificationAsync(int storyExternalLinkId, string reason)
     {
         int modId = ActiveUser.RequireModerator(); // see ApproveLinkVerificationAsync
+        EnsureReasonFits(reason);
         (int storyId, int? authorId) = await DecideLinkAsync(storyExternalLinkId, VerificationStatusEnum.Rejected, reason);
 
         try
@@ -254,5 +262,13 @@ public class ServerExternalVerificationWriteService(
             throw new ExternalVerificationValidationException(["This link verification was already handled."]);
 
         return (link.StoryId, link.AuthorId);
+    }
+
+    /// <summary>Refuses a rejection reason past its column's length, the same in both tiers.</summary>
+    private static void EnsureReasonFits(string reason)
+    {
+        if (reason.Length > ExternalVerificationConstants.MaxRejectionReasonLength)
+            throw new ExternalVerificationValidationException(
+                [$"The reason must be {ExternalVerificationConstants.MaxRejectionReasonLength} characters or fewer."]);
     }
 }

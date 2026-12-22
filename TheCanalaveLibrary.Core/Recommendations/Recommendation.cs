@@ -21,7 +21,7 @@ public class Recommendation : IModeratableContent
     // Soft-delete (IsTakenDown named filter) — WU34; renamed from IsHidden/DateModeratedRemoved/ModerationRemovalReason in pre-integration cleanup
     public bool IsTakenDown { get; set; }
     public DateTime? TakedownDate { get; set; }
-    [MaxLength(1024)]
+    [MaxLength(ModerationConstants.MaxReasonLength)]
     public string? TakedownReason { get; set; }
 
     // WU-RecLifecycle: the story author's Request-Revision note (plain text, Blazor-escaped at

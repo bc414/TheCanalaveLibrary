@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0029
+next id: DF-0030
 
 ## Entries
 
@@ -170,4 +170,10 @@ next id: DF-0029
 - default: every transaction that reads a story's chapter numbers and then writes some locks the story's row (`FOR NO KEY UPDATE`) before that read, as the chapter create, move and delete do through `LockChapterNumbersAsync`
 - why: a write that read its numbers before another's renumbering committed puts the old order back, which the unique index does not refuse, and nothing fails when a new writer forgets the lock
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs
+- taken: 2026-12-22
+
+### DF-0029 · convention · How a write answers text longer than its column
+- default: text a caller sends that would be stored past its column's length is refused by name, with the feature's validation exception (400) or in the account page's own form, never cut and never left to the database; where storing can lengthen the text (the sanitizer's entities, Identity's normalized email) the stored form is measured too; only text the server derives (a slug, a copy's name, a sibling report's note) is cut to fit
+- why: the database answers an overrun with a 500 and an Error line, and a silent cut loses what someone wrote; `TextColumnLengthTests` catches a new column but not a new write to a column it already lists
+- code: TheCanalaveLibrary.Tests.Integration/TextColumnLengthTests.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Identity/StoredEmailLengthAttribute.cs
 - taken: 2026-12-22

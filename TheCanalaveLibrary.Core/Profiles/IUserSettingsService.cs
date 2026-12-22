@@ -28,6 +28,7 @@ public interface IUserSettingsService
     /// A <c>null</c> field in <paramref name="dto"/> means "leave unchanged."
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
+    /// <exception cref="UserSettingsValidationException">The tagline is past its length.</exception>
     Task UpdateProfileAsync(UpdateProfileDto dto);
 
     /// <summary>

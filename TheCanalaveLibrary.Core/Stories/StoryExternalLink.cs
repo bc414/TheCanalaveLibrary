@@ -20,7 +20,7 @@ public partial class StoryExternalLink
     public short ExternalPlatformId { get; set; }
 
     [Required]
-    [MaxLength(2048)]
+    [MaxLength(StoryValidations.MaxExternalLinkUrlLength)]
     public string Url { get; set; } = null!;
 
     public VerificationStatusEnum VerificationStatus { get; set; }
@@ -37,7 +37,7 @@ public partial class StoryExternalLink
     public DateTime? DateVerificationRequested { get; set; }
 
     /// <summary>Author-facing only — shown in the editor so they can fix and re-request. Never projected to the reader page.</summary>
-    [MaxLength(512)]
+    [MaxLength(ExternalVerificationConstants.MaxRejectionReasonLength)]
     public string? RejectionReason { get; set; }
 
     public virtual Story Story { get; set; } = null!;

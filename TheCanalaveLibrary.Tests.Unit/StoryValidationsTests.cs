@@ -43,6 +43,22 @@ public class StoryValidationsTests
     }
 
     [Fact]
+    public void CanSave_TitleAndShortDescriptionPastTheirLengths_AreRefusedByName_AndAcceptedAtThem()
+    {
+        CreateStoryDTO dto = MakeValidDto();
+        dto.Title = new string('t', 256);
+        dto.ShortDescription = new string('s', 501);
+
+        dto.CanSave().Should().Equal(
+            "Title must be 255 characters or fewer.", "Short description must be 500 characters or fewer.");
+
+        dto.Title = new string('t', 255);
+        dto.ShortDescription = new string('s', 500);
+
+        dto.CanSave().Should().BeEmpty();
+    }
+
+    [Fact]
     public void CanSave_MissingLongDescription_ReturnsError()
     {
         CreateStoryDTO dto = MakeValidDto();

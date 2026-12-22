@@ -9,7 +9,7 @@
         <label class="mb-1 block text-sm font-medium text-text" for="@InputId">
             Rejection reason
         </label>
-        <textarea id="@InputId" rows="2"
+        <textarea id="@InputId" rows="2" maxlength="@MaxLength"
                   class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
                   @bind="State.Reason"></textarea>
         @if (State.Error is not null)
@@ -38,6 +38,9 @@
     [Parameter, EditorRequired] public int RowId { get; set; }
 
     [Parameter, EditorRequired] public string InputId { get; set; } = "";
+
+    /// <summary>The reason column's length: a refusal closes the panel, which would lose a longer reason.</summary>
+    [Parameter, EditorRequired] public int MaxLength { get; set; }
 
     /// <summary>True while the queue's call is in flight — disables Confirm.</summary>
     [Parameter] public bool Busy { get; set; }

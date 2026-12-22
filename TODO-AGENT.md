@@ -371,12 +371,6 @@ next id: TA-0177
 - code: TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWith2fa.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWithRecoveryCode.razor
 - added: 2026-12-21
 
-### TA-0160 · bug · Saving a profile tagline past its length answers 500
-- do: saving the profile refuses with a 400 naming the tagline one longer than its column holds, and changes nothing, the form's limit and the check being one constant
-- why: UpdateProfileAsync stores the trimmed tagline unchecked, so a hand-made PUT /api/user-settings/profile past the column's 256 characters fails in SaveChanges with a DbUpdateException nothing translates; only the form's maxlength stops it; found by TA-0152's finisher's reading on 2026-12-21, not observed
-- code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor
-- added: 2026-12-21
-
 ### TA-0163 · bug · Saving or deleting a story arc another tab already removed leaves its row listed
 - do: when saving or deleting an arc is refused because the arc is gone, the arcs panel keeps the refusal's message and reloads its arcs and its chapter preview, so the gone arc's row stops offering Save and Delete; a refusal of what the row holds, or for an expired session, keeps the author's unsaved rows
 - why: SaveRowAsync and DeleteRowAsync only show the KeyNotFoundException's message, against error-handling.md's reload-after-refusal rule; another tab's arc delete removes the arc, and so does a chapter move or delete that empties it, which renumbers the chapters too; found by TA-0154's fidelity review and confirmed by its finisher's reading on 2026-12-21, not observed

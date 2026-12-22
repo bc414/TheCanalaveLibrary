@@ -33,7 +33,7 @@ public partial class BaseComment : IModeratableContent
     // Soft-delete (IsTakenDown named filter) — WU34; renamed from IsHidden/DateModeratedRemoved/ModerationRemovalReason in pre-integration cleanup
     public bool IsTakenDown { get; set; }
     public DateTime? TakedownDate { get; set; }
-    [MaxLength(1024)]
+    [MaxLength(ModerationConstants.MaxReasonLength)]
     public string? TakedownReason { get; set; }
 
     public virtual ICollection<CommentLike> Likes { get; set; } = new List<CommentLike>();
