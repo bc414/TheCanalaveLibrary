@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0160
+next id: TA-0161
 
 ## Entries
 
@@ -405,4 +405,10 @@ next id: TA-0160
 - do: the sign-in pages (login, register, external login, the two second-factor pages) send home every query ReturnUrl their redirect would refuse, such as an absolute address on another host, so a finished sign-in never answers 500, and still return a real ReturnUrl to its page
 - why: IdentityRedirectManager.RedirectTo hands an address that is not a well-formed relative URI to NavigationManager.ToBaseRelativePath, which throws ArgumentException for one outside the site's base; a different mechanism from LocalRedirect's, so TA-0147's fix does not reach it; found by reading in TA-0147's fidelity review on 2026-12-21 and confirmed by its finisher's reading, not observed
 - code: TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWith2fa.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWithRecoveryCode.razor
+- added: 2026-12-21
+
+### TA-0160 · bug · Saving a profile tagline past its length answers 500
+- do: saving the profile refuses with a 400 naming the tagline one longer than its column holds, and changes nothing, the form's limit and the check being one constant
+- why: UpdateProfileAsync stores the trimmed tagline unchecked, so a hand-made PUT /api/user-settings/profile past the column's 256 characters fails in SaveChanges with a DbUpdateException nothing translates; only the form's maxlength stops it; found by TA-0152's finisher's reading on 2026-12-21, not observed
+- code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor
 - added: 2026-12-21
