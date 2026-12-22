@@ -113,7 +113,7 @@ public class ChapterCreateAtomicityTests(PostgresFixture postgres) : Integration
     }
 
     /// <summary>Leaves a transaction open on <paramref name="connection"/> and returns its id.</summary>
-    private static async Task<string> OpenTransactionAsync(NpgsqlConnection connection)
+    internal static async Task<string> OpenTransactionAsync(NpgsqlConnection connection)
     {
         await connection.OpenAsync();
         await connection.BeginTransactionAsync();
@@ -134,7 +134,7 @@ public class ChapterCreateAtomicityTests(PostgresFixture postgres) : Integration
     }
 
     /// <summary>Fails the first commit with a transient error before it is sent, so its transaction rolls back.</summary>
-    private sealed class CommitNeverSent : DbTransactionInterceptor
+    internal sealed class CommitNeverSent : DbTransactionInterceptor
     {
         public bool Fired { get; private set; }
 
@@ -150,7 +150,7 @@ public class ChapterCreateAtomicityTests(PostgresFixture postgres) : Integration
     /// <summary>Loses the first commit's acknowledgement, and points the first
     /// <paramref name="checksWhileRunning"/> checks of how it ended at <paramref name="openTransactionId"/>, a
     /// transaction still open, so Postgres itself gives the answer it gives for a commit still running.</summary>
-    private sealed class CommitStillRunning(string openTransactionId, int checksWhileRunning)
+    internal sealed class CommitStillRunning(string openTransactionId, int checksWhileRunning)
         : DbCommandInterceptor, IDbTransactionInterceptor
     {
         private bool _lost;

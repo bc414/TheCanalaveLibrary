@@ -215,7 +215,8 @@ Use `ReadOnlyApplicationDbContext` (`NoTracking`) and project straight to DTOs w
 Use `ApplicationDbContext` with tracked entities. Load → mutate → save.
 
 A write that needs several statements to commit together runs through `WriteTransaction.RunAsync`
-(`Server/Data/WriteTransaction.cs`, whose doc comment says why).
+(`Server/Data/WriteTransaction.cs`, whose doc comment says why). A lone `SaveChangesAsync` needs no
+wrapping: the write context runs it the same way.
 
 Durable user intent — including Favorite/Follow/Ignore toggles — always takes this direct path
 (the old "Redis write-behind for interactions" plan was a SQL-Server-era artifact: its

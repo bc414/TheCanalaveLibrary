@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>
-/// Runs a write of several statements in one transaction the execution strategy owns, never applied twice
-/// however often a transient failure makes the strategy retry it.
+/// Runs a write in one transaction the execution strategy owns, never applied twice however often a
+/// transient failure makes the strategy retry it. A write of several statements calls <see cref="RunAsync{T}"/>;
+/// a save outside one already runs this way, in <see cref="ApplicationDbContext.SaveChangesAsync(bool, CancellationToken)"/>.
 /// <para>
 /// A commit can land and still fail for the caller, when the connection drops before its acknowledgement
 /// arrives. Replaying it would add the row again, or be refused by the change it made. So before a retry the
@@ -25,20 +26,12 @@ internal static class WriteTransaction
     /// <see cref="WriteGate"/> runs one call at a time on this context, and a request makes one. Post-commit
     /// work (counters, notifications, blob deletes) follows the call, never inside the delegate.
     /// </summary>
-    internal static async Task<T> RunAsync<T>(ApplicationDbContext writeDb, Func<Task<T>> write)
-    {
-        string transactionId = "";
-        return await writeDb.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
-            async ct =>
-            {
-                writeDb.ChangeTracker.Clear();
-                T result = await write();
-                transactionId = await writeDb.Database
-                    .SqlQuery<string>($"""SELECT pg_current_xact_id()::text AS "Value" """).SingleAsync(ct);
-                return result;
-            },
-            ct => LandedAsync(writeDb, transactionId, ct));
-    }
+    internal static Task<T> RunAsync<T>(ApplicationDbContext writeDb, Func<Task<T>> write) =>
+        CommitOnceAsync(writeDb, _ =>
+        {
+            writeDb.ChangeTracker.Clear();
+            return write();
+        }, CancellationToken.None);
 
     /// <inheritdoc cref="RunAsync{T}"/>
     internal static Task RunAsync(ApplicationDbContext writeDb, Func<Task> write) =>
@@ -47,6 +40,26 @@ internal static class WriteTransaction
             await write();
             return true;
         });
+
+    /// <summary>
+    /// <see cref="RunAsync{T}"/> without emptying the change tracker, for the context's own save: what it
+    /// tracks is the write. Everything else calls <see cref="RunAsync{T}"/>.
+    /// </summary>
+    internal static async Task<T> CommitOnceAsync<T>(
+        ApplicationDbContext writeDb, Func<CancellationToken, Task<T>> write, CancellationToken cancellationToken)
+    {
+        string transactionId = "";
+        return await writeDb.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
+            async ct =>
+            {
+                T result = await write(ct);
+                transactionId = await writeDb.Database
+                    .SqlQuery<string>($"""SELECT pg_current_xact_id()::text AS "Value" """).SingleAsync(ct);
+                return result;
+            },
+            ct => LandedAsync(writeDb, transactionId, ct),
+            cancellationToken);
+    }
 
     /// <summary>
     /// Whether the transaction committed. Postgres finishes a commit whose connection dropped, so while it

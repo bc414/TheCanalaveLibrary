@@ -64,6 +64,29 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
             (CoreEventId.SaveChangesFailed, LogLevel.Debug)));
     }
 
+    /// <summary>
+    /// A save outside a <see cref="WriteTransaction"/> commits as one: EF's own replays a save whose commit
+    /// landed but whose acknowledgement was lost, adding its rows again or failing on what it changed.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is not null || !ChangeTracker.HasChanges())
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        // Accepted only once committed: a retry after a rollback still has every change to write.
+        int written = await WriteTransaction.CommitOnceAsync(
+            this, ct => base.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct), cancellationToken);
+        if (acceptAllChangesOnSuccess) ChangeTracker.AcceptAllChanges();
+        return written;
+    }
+
+    /// <summary>
+    /// The same for a synchronous save, which is how the Data Protection store writes a key: one stored twice
+    /// makes the whole key ring unreadable. On the thread pool, so blocking cannot deadlock a circuit.
+    /// </summary>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        Task.Run(() => SaveChangesAsync(acceptAllChangesOnSuccess)).GetAwaiter().GetResult();
+
     #region DbSets
 
 
