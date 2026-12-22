@@ -201,6 +201,8 @@ else
     private bool _showDeleteConfirm;
     private int _pendingDeleteId;
     private bool _busy;
+    // Recommendations whose like is being written; a further click on one is ignored, so a refusal has one state to go back to.
+    private readonly HashSet<int> _likesInFlight = [];
     private string? _error;
     private bool _errorIsSessionExpired;
     private ReportDialog _reportDialog = default!;
@@ -279,8 +281,9 @@ else
     {
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
-        if (idx < 0) return;
+        if (idx < 0 || !_likesInFlight.Add(id)) return;
 
+        List<RecommendationDto> loaded = Recs;
         RecommendationDto original = Recs[idx];
         bool newLiked = !original.IsLikedByCurrentUser;
         Recs[idx] = original with
@@ -302,12 +305,18 @@ else
         }
         catch (Exception ex)
         {
-            idx = Recs.FindIndex(r => r.RecommendationId == id);
-            if (idx >= 0) Recs[idx] = original;
+            // Rollback, unless a reload during the write has already brought the server's like. The like alone:
+            // a Hidden Gem toggle changes the card without a reload.
+            if (ReferenceEquals(Recs, loaded))
+                Recs[idx] = Recs[idx] with { LikeCount = original.LikeCount, IsLikedByCurrentUser = original.IsLikedByCurrentUser };
             _error = Logger.UserMessageFor(ex, "Toggling like on recommendation {RecommendationId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
             if (IsMovedUnderTheSection(ex)) await ReloadAfterRefusalAsync();
             StateHasChanged();
+        }
+        finally
+        {
+            _likesInFlight.Remove(id);
         }
     }
 

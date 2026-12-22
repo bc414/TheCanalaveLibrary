@@ -96,4 +96,43 @@ public class NotificationBellTests : BunitContext
         cut.FindAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
         Services.GetRequiredService<NavigationManager>().Uri.Should().NotContain("/user/3");
     }
+
+    /// <summary>A refusal put the count back to what it was at the click, which another row's unconfirmed
+    /// click had already lowered.</summary>
+    [Theory]
+    [InlineData(false, false, 1)]
+    [InlineData(false, true, 2)]
+    [InlineData(true, false, 2)]
+    [InlineData(true, true, 3)]
+    public void TwoQuickMarkReads_TheBadgeEndsAtWhatTheServerAccepted(bool firstRefused, bool secondRefused, int unread)
+    {
+        static NotificationDto row(long id, string who) => new(id, NotificationTypeEnum.NewFollowerOnYou,
+            NotificationCategoryEnum.YourProfile, 3, who, null, null, 3, IsRead: false, DateTime.UtcNow, Collapsed: false);
+        FakeNotificationWriteService fake = new()
+        {
+            UnreadCount = 3,
+            Notifications = [row(7, "AuthorAlpha"), row(8, "AuthorBeta"), row(9, "AuthorGamma")],
+        };
+        TaskCompletionSource firstWrite = new(), secondWrite = new();
+        fake.Writes.Enqueue(firstWrite.Task);
+        fake.Writes.Enqueue(secondWrite.Task);
+        Services.AddSingleton<INotificationReadService>(fake);
+        Services.AddSingleton<INotificationWriteService>(fake);
+        this.AddPersistentComponentState();
+        this.AddAuthorization().SetAuthorized("SeedReader");
+        IRenderedComponent<NotificationBell> cut = Render<NotificationBell>();
+        cut.WaitForElement("button[aria-label='3 unread notifications']").Click();
+        void click(string who) => cut.FindAll("button").Single(b => b.TextContent.Contains(who)).Click();
+        static void end(TaskCompletionSource write, bool refused)
+        {
+            if (refused) write.SetException(new SessionExpiredException()); else write.SetResult();
+        }
+
+        click("AuthorAlpha");
+        click("AuthorBeta");
+        end(firstWrite, firstRefused);
+        end(secondWrite, secondRefused);
+
+        cut.WaitForElement($"button[aria-label='{unread} unread notifications']");
+    }
 }

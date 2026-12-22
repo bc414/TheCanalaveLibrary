@@ -150,6 +150,37 @@ public class RecommendationSectionTests : BunitContext
             .Which.Should().Be(3, "ToggleLikeAsync must be called with the recommendation id");
     }
 
+    /// <summary>A second click took the first one's unconfirmed like as the state its refusal went back to,
+    /// and the card it put back dropped what was saved meanwhile: a Hidden Gem, which changes the card in place,
+    /// or an Author's Pick, whose reload also brings others' likes.</summary>
+    [Theory]
+    [InlineData(null, null, "0")]
+    [InlineData("Designate as Hidden Gem", "Remove Hidden Gem", "0")]
+    [InlineData("Add to Author's Picks", "Remove from Author's Picks", "5")]
+    public async Task RecommendationSection_ARefusedLike_GoesBackToTheServersLike_WhateverHappenedMeanwhile(
+        string? savedMeanwhile, string? shownAfter, string likes)
+    {
+        _fakeService.SetGetForStoryResult([MakeRec(3, isOwn: true)]);
+        TaskCompletionSource<LikeResultDto> write = new();
+        _fakeService.LikeWrite = write.Task;
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.StoryAuthorId, 77)
+            .Add(c => c.CurrentUserId, 77));
+
+        Task first = cut.Find("[aria-label='Like recommendation']").ClickAsync(new());
+        cut.Find("[aria-label='Unlike recommendation']").TextContent.Trim().Should().Be("1");
+        Task second = cut.Find("[aria-label='Unlike recommendation']").ClickAsync(new());
+        _fakeService.SetGetForStoryResult([MakeRec(3, isOwn: true, isHighlighted: true) with { LikeCount = 5 }]);
+        if (savedMeanwhile is not null) await cut.Find($"[aria-label=\"{savedMeanwhile}\"]").ClickAsync(new());
+        write.SetException(new SessionExpiredException());
+        await Task.WhenAll(first, second);
+
+        _fakeService.ToggleLikeCalls.Should().ContainSingle("a click is ignored while the recommendation's like is being saved");
+        cut.Find("[aria-label='Like recommendation']").TextContent.Trim().Should().Be(likes);
+        if (shownAfter is not null) cut.FindAll($"[aria-label=\"{shownAfter}\"]").Should().ContainSingle();
+    }
+
     // ── Delete flow ───────────────────────────────────────────────────────────────
 
     [Fact]

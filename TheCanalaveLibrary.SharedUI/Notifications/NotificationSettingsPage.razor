@@ -14,7 +14,7 @@
      • Collapsed — whether to initially collapse this type's category section in the
        grouped notification view on /notifications.
    No in-app mute toggle (always-on). No Save button — each
-   toggle saves immediately via SetSettingAsync (sparse upsert/delete model).
+   toggle saves itself via SetSettingAsync, one at a time (sparse upsert/delete model).
 
    Standing rider (owner ruling): every outbound non-transactional email appears on this
    page, each section sourced from its owning domain's own service — no shared registry. Today:
@@ -42,7 +42,7 @@ else
     <div class="flex flex-col gap-6">
         @foreach (var cat in NotificationCategoryVisuals.AllCategories)
         {
-            var rows = (Settings ?? []).Where(s => s.CategoryId == cat).ToList();
+            var rows = (Settings ?? []).Where(s => s.CategoryId == cat).Select(WithUnsaved).ToList();
             if (rows.Count == 0) continue;
 
             var visuals = NotificationCategoryVisuals.For(cat);
@@ -81,18 +81,18 @@ else
                             <div class="flex w-16 justify-center">
                                 <input type="checkbox"
                                        class="size-4 cursor-pointer accent-(--color-action-ink)"
-                                       checked="@d.EmailEnabled"
                                        title="@(d.EmailEnabled ? "Disable email for this notification type" : "Enable email for this notification type")"
-                                       @onchange="async e => await HandleToggleAsync(d, emailEnabled: (bool)(e.Value ?? d.EmailEnabled), collapsed: d.Collapsed)" />
+                                       @bind:get="d.EmailEnabled"
+                                       @bind:set="on => HandleToggleAsync(d.TypeId, s => s with { EmailEnabled = on })" />
                             </div>
 
                             @* Collapsed toggle *@
                             <div class="flex w-20 justify-center">
                                 <input type="checkbox"
                                        class="size-4 cursor-pointer accent-(--color-action-ink)"
-                                       checked="@d.Collapsed"
                                        title="@(d.Collapsed ? "Show this category expanded by default" : "Show this category collapsed by default")"
-                                       @onchange="async e => await HandleToggleAsync(d, emailEnabled: d.EmailEnabled, collapsed: (bool)(e.Value ?? d.Collapsed))" />
+                                       @bind:get="d.Collapsed"
+                                       @bind:set="on => HandleToggleAsync(d.TypeId, s => s with { Collapsed = on })" />
                             </div>
 
                             @if (_settingErrorTypeId == d.TypeId)
@@ -167,7 +167,11 @@ else
 
     // Persisted across the prerender→interactive handoff ([PersistentState] requires a public
     // property) — the settings rows hydrate from the prerender payload instead of refetching.
+    // Holds what the server last accepted; the boxes show it with _unsaved on top.
     [PersistentState] public NotificationSettingDto[]? Settings { get; set; }
+
+    // The changes whose write has not ended, oldest first.
+    private readonly Queue<(NotificationTypeEnum TypeId, Func<NotificationSettingDto, NotificationSettingDto> Change)> _unsaved = new();
 
     // The new-message email preference (owner ruling) — Messaging's own value, persisted across
     // the prerender→interactive handoff like Settings. Nullable so "not loaded" is distinguishable from
@@ -219,29 +223,40 @@ else
         }
     }
 
-    private async Task HandleToggleAsync(NotificationSettingDto dto, bool emailEnabled, bool collapsed)
+    /// <summary>
+    /// Queues one box's change and saves the queue one write at a time: a write carries both of its row's
+    /// values, so it is built only once the outcome of the write before it is known. A refused change
+    /// leaves the queue unsaved, which puts its box back; the latest refusal says why beside its row.
+    /// </summary>
+    private async Task HandleToggleAsync(NotificationTypeEnum typeId, Func<NotificationSettingDto, NotificationSettingDto> change)
     {
-        // Optimistic local update first (the toggle is already visually toggled by the browser
-        // for a checked input; this keeps Settings in sync for subsequent interactions).
-        Settings = [.. (Settings ?? []).Select(s =>
-            s.TypeId == dto.TypeId ? s with { EmailEnabled = emailEnabled, Collapsed = collapsed } : s)];
         _settingErrorTypeId = null;
         _settingError = null;
         _settingErrorIsSessionExpired = false;
 
-        try
+        _unsaved.Enqueue((typeId, change));
+        if (_unsaved.Count > 1) return; // the loop below, already running for an earlier click, saves it
+
+        while (_unsaved.TryPeek(out var next))
         {
-            // Persist — service handles sparse upsert/delete (no row stored when both match defaults).
-            await NotificationService.SetSettingAsync(dto.TypeId, emailEnabled, collapsed);
-        }
-        catch (Exception ex)
-        {
-            // A refused write puts this row back as it was (dto is the row as clicked) and says why
-            // beside it, never escaping to the page boundary.
-            Settings = [.. (Settings ?? []).Select(s => s.TypeId == dto.TypeId ? dto : s)];
-            _settingErrorTypeId = dto.TypeId;
-            _settingError = Logger.UserMessageFor(ex, "Saving notification setting {TypeId} failed unexpectedly", dto.TypeId);
-            _settingErrorIsSessionExpired = ex is SessionExpiredException;
+            NotificationSettingDto row = next.Change(Settings!.First(s => s.TypeId == next.TypeId));
+            try
+            {
+                // Persist — service handles sparse upsert/delete (no row stored when both match defaults).
+                await NotificationService.SetSettingAsync(row.TypeId, row.EmailEnabled, row.Collapsed);
+                Settings = [.. Settings!.Select(s => s.TypeId == row.TypeId ? row : s)];
+            }
+            catch (Exception ex)
+            {
+                _settingErrorTypeId = row.TypeId;
+                _settingError = Logger.UserMessageFor(ex, "Saving notification setting {TypeId} failed unexpectedly", row.TypeId);
+                _settingErrorIsSessionExpired = ex is SessionExpiredException;
+            }
+            _unsaved.Dequeue();
+            StateHasChanged();
         }
     }
+
+    private NotificationSettingDto WithUnsaved(NotificationSettingDto saved) =>
+        _unsaved.Where(u => u.TypeId == saved.TypeId).Aggregate(saved, (row, u) => u.Change(row));
 }

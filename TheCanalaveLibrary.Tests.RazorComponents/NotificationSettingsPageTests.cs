@@ -107,6 +107,54 @@ public class NotificationSettingsPageTests : BunitContext
         row.QuerySelectorAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
     }
 
+    /// <summary>A refusal put the row back as it was drawn at the click, which already showed the other
+    /// box's change while that was still being saved.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void TwoQuickChangesToOneRow_EachBoxEndsAtWhatTheServerAccepted(bool emailRefused, bool collapsedRefused)
+    {
+        _notifications.Settings =
+        [
+            .. _notifications.Settings,
+            new NotificationSettingDto(NotificationTypeEnum.NewVouchOnYou, NotificationCategoryEnum.YourProfile,
+                "New Vouch", "Someone vouched for you.", EmailEnabled: true, Collapsed: false),
+        ];
+        TaskCompletionSource emailWrite = new(), collapsedWrite = new();
+        _notifications.Writes.Enqueue(emailWrite.Task);
+        _notifications.Writes.Enqueue(collapsedWrite.Task);
+        IRenderedComponent<NotificationSettingsPage> cut = Render<NotificationSettingsPage>();
+        IReadOnlyList<IElement> boxes() =>
+            cut.FindAll("section[aria-labelledby='cat-" + (int)NotificationCategoryEnum.YourProfile + "'] input[type='checkbox']");
+        // Email and Collapsed of the changed row, then of the other row, which stays as it was.
+        void shouldShow(bool email, bool collapsed) => cut.WaitForAssertion(() =>
+            boxes().Select(b => b.HasAttribute("checked")).Should().Equal(email, collapsed, true, false));
+        static void end(TaskCompletionSource write, bool refused)
+        {
+            if (refused) write.SetException(new SessionExpiredException()); else write.SetResult();
+        }
+
+        boxes()[0].Change(false);
+        boxes()[1].Change(true);
+        shouldShow(email: false, collapsed: true);
+        _notifications.SettingCalls.Should().ContainSingle("a write carries both values, so the second waits to know the first's outcome");
+
+        end(emailWrite, emailRefused);
+        shouldShow(email: emailRefused, collapsed: true);
+        end(collapsedWrite, collapsedRefused);
+        shouldShow(email: emailRefused, collapsed: !collapsedRefused);
+
+        _notifications.SettingCalls.Should().Equal(
+            [
+                (NotificationTypeEnum.NewFollowerOnYou, false, false),
+                (NotificationTypeEnum.NewFollowerOnYou, emailRefused, true),
+            ],
+            "a refused change is not saved by the next one");
+        cut.FindAll("[role='alert']").Should().HaveCount(emailRefused || collapsedRefused ? 1 : 0);
+    }
+
     [Fact]
     public void TheToggle_IsDisabledWhileAWriteIsInFlight()
     {

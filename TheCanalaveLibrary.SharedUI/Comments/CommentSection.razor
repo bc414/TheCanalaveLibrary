@@ -207,6 +207,8 @@ else
     private bool _showDeleteConfirm;
     private long _pendingDeleteId;
     private bool _busy;
+    // Comments whose like is being written; a further click on one is ignored, so a refusal has one state to go back to.
+    private readonly HashSet<long> _likesInFlight = [];
     private string? _error;
     private bool _errorIsSessionExpired;
     private CommentEditor? _composer; // persistent "Leave a comment" composer — cleared after post
@@ -286,8 +288,9 @@ else
     private async Task HandleLike(long id)
     {
         int idx = _comments.FindIndex(c => c.CommentId == id);
-        if (idx < 0) return;
+        if (idx < 0 || !_likesInFlight.Add(id)) return;
 
+        List<CommentDto> loaded = _comments;
         CommentDto original = _comments[idx];
         bool newLiked = !original.IsLikedByCurrentUser;
         _comments[idx] = original with
@@ -309,13 +312,16 @@ else
         }
         catch (Exception ex)
         {
-            // Rollback
-            idx = _comments.FindIndex(c => c.CommentId == id);
-            if (idx >= 0) _comments[idx] = original;
+            // Rollback, unless a reload during the write has already brought the server's like.
+            if (ReferenceEquals(_comments, loaded)) _comments[idx] = original;
             _error = Logger.UserMessageFor(ex, "Toggling like on comment {CommentId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
             StateHasChanged();
+        }
+        finally
+        {
+            _likesInFlight.Remove(id);
         }
     }
 

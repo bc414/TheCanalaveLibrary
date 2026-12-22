@@ -152,6 +152,37 @@ public class CommentSectionTests : BunitContext
             "the like count must be reconciled to the value returned by ToggleLikeAsync");
     }
 
+    /// <summary>A second click took the first one's unconfirmed like as the state its refusal went back to,
+    /// and the row it put back dropped what a reload had brought meanwhile, an edit or others' likes.</summary>
+    [Theory]
+    [InlineData(false, "♥ 3")]
+    [InlineData(true, "♥ 5")]
+    public async Task CommentSection_ARefusedLike_GoesBackToTheServersLike_WhateverHappenedMeanwhile(bool reloaded, string likes)
+    {
+        _fakeService.SetGetResult(new CommentPageDto([MakeComment(10, authorId: 42, likeCount: 3)], 1));
+        TaskCompletionSource<LikeResultDto> write = new();
+        _fakeService.LikeWrite = write.Task;
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
+            .Add(c => c.ChapterId, 1)
+            .Add(c => c.CurrentUserId, 42));
+
+        Task first = cut.Find("button[aria-label='Like comment']").ClickAsync(new());
+        cut.Find("button[aria-label='Unlike comment']").TextContent.Should().Contain("♥ 4");
+        Task second = cut.Find("button[aria-label='Unlike comment']").ClickAsync(new());
+        if (reloaded)
+        {
+            _fakeService.SetGetResult(new CommentPageDto([MakeComment(10, authorId: 42, likeCount: 5, text: "<p>Edited.</p>")], 1));
+            await cut.Find("button[aria-label='Edit comment']").ClickAsync(new());
+            await cut.Find("button[aria-label='Save']").ClickAsync(new());
+        }
+        write.SetException(new SessionExpiredException());
+        await Task.WhenAll(first, second);
+
+        _fakeService.ToggleLikeCalls.Should().ContainSingle("a click is ignored while the comment's like is being saved");
+        cut.Find("button[aria-label='Like comment']").TextContent.Should().Contain(likes);
+        cut.Markup.Contains("Edited.").Should().Be(reloaded);
+    }
+
     // ── Post new comment ──────────────────────────────────────────────────────────
 
     [Fact]

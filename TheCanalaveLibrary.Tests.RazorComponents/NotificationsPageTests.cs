@@ -7,11 +7,11 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// <see cref="NotificationsPage"/>'s view, order and page controls when the feed they ask for is refused: the
-/// refusal once replaced the whole page. Tier: RazorComponents (bUnit).
+/// <see cref="NotificationsPage"/>'s controls when what they ask for is refused. Tier: RazorComponents (bUnit).
 /// </summary>
 public class NotificationsPageTests : BunitContext
 {
+    /// <summary>The refusal once replaced the whole page.</summary>
     [Theory]
     [InlineData("By category")]
     [InlineData("Oldest unread first")]
@@ -40,5 +40,27 @@ public class NotificationsPageTests : BunitContext
 
         cut.FindButton(control).ClassName.Should().Be(selected);
         cut.SignInLinks().Should().Be(0, "an accepted load clears the refusal");
+    }
+
+    /// <summary>The refusal once put back the row as it was at the click, unread, over the feed Mark all read
+    /// had reloaded.</summary>
+    [Fact]
+    public void ARefusedMarkRead_LeavesWhatMarkAllReadSaved()
+    {
+        NotificationDto unread = new(7, NotificationTypeEnum.NewFollowerOnYou, NotificationCategoryEnum.YourProfile,
+            3, "AuthorAlpha", null, "/user/3", 3, IsRead: false, DateTime.UtcNow, Collapsed: false);
+        FakeNotificationWriteService fake = new() { Notifications = [unread] };
+        TaskCompletionSource write = new();
+        fake.Writes.Enqueue(write.Task);
+        Services.AddSingleton<INotificationWriteService>(fake);
+        IRenderedComponent<NotificationsPage> cut = Render<NotificationsPage>();
+
+        cut.FindComponent<NotificationItem>().Find("button").Click();
+        fake.Notifications = [unread with { IsRead = true }];
+        cut.FindButton("Mark all read").Click();
+        write.SetException(new SessionExpiredException());
+
+        cut.WaitForElement("[role='alert']");
+        cut.FindComponent<NotificationItem>().Instance.Notification.IsRead.Should().BeTrue();
     }
 }

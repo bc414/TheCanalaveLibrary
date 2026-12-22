@@ -231,23 +231,22 @@ else
     private async Task ActivateAsync(NotificationDto n)
     {
         ClearError();
-        // Optimistic local flip before the async call.
         if (!n.IsRead)
         {
-            // Replace the notification in the local array with IsRead = true.
-            Notifications = [.. (Notifications ?? []).Select(x =>
-                x.NotificationId == n.NotificationId ? x with { IsRead = true } : x)];
             try
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
             }
             catch (Exception ex)
             {
-                // Refused: the notification stays unread, and the page stays put to say why.
-                Notifications = [.. (Notifications ?? []).Select(x => x.NotificationId == n.NotificationId ? n : x)];
+                // Refused: the page stays put to say why.
                 ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
                 return;
             }
+
+            // Shown only once accepted, so a refusal puts nothing back over what a reload brought meanwhile.
+            Notifications = [.. (Notifications ?? []).Select(x =>
+                x.NotificationId == n.NotificationId ? x with { IsRead = true } : x)];
         }
         if (n.TargetUrl is not null)
             Nav.NavigateTo(n.TargetUrl);

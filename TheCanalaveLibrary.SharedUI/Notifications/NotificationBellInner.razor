@@ -162,8 +162,9 @@
             // fresh here (no ??= — a navigation-triggered refresh must reflect the current count,
             // not restore a stale persisted one).
             var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
-            UnreadCount = await NotificationService.GetUnreadCountAsync();
+            int count   = await NotificationService.GetUnreadCountAsync();
             _preview    = await previewTask;
+            UnreadCount = count; // with its preview: ActivateAsync takes one off the count by what the preview shows
         }
         catch (Exception ex)
         {
@@ -186,22 +187,24 @@
         ClearError();
         if (!n.IsRead)
         {
-            int? countBefore = UnreadCount;
-            _preview = [.. _preview.Select(x =>
-                x.NotificationId == n.NotificationId ? x with { IsRead = true } : x)];
-            UnreadCount = Math.Max(0, UnreadCount.GetValueOrDefault() - 1);
             try
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
             }
             catch (Exception ex)
             {
-                // Refused: the notification stays unread, the count as it was, and the flyout open
-                // to say why — never the header's chrome boundary.
-                _preview = [.. _preview.Select(x => x.NotificationId == n.NotificationId ? n : x)];
-                UnreadCount = countBefore;
+                // Refused: the flyout stays open to say why — never the header's chrome boundary.
                 ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
                 return;
+            }
+
+            // Shown only once accepted, so a refusal has nothing to put back. A refresh, Mark all read or a
+            // second click may have shown it, and counted it, already.
+            int i = Array.FindIndex(_preview, x => x.NotificationId == n.NotificationId && !x.IsRead);
+            if (i >= 0)
+            {
+                _preview[i] = _preview[i] with { IsRead = true };
+                UnreadCount = Math.Max(0, UnreadCount.GetValueOrDefault() - 1);
             }
         }
         _open = false;

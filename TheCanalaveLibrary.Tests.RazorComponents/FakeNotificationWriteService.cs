@@ -7,7 +7,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// bUnit tests (WU-TagFanon added it). Seed
 /// <see cref="UnreadCount"/>/<see cref="Settings"/>/<see cref="Notifications"/>; setting writes
 /// record into <see cref="SettingCalls"/>; set <see cref="WriteFailure"/> to refuse every write, or
-/// <see cref="FeedFailure"/> every read of the feed.
+/// <see cref="FeedFailure"/> every read of the feed; enqueue into <see cref="Writes"/> to hold a write or
+/// answer it alone.
 /// </summary>
 public sealed class FakeNotificationWriteService : INotificationWriteService
 {
@@ -18,6 +19,8 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     public Exception? FeedFailure { get; set; }
 
     public List<(NotificationTypeEnum Type, bool Email, bool Collapsed)> SettingCalls { get; } = [];
+    /// <summary>What the next writes answer, in turn; once empty, <see cref="WriteFailure"/> decides.</summary>
+    public Queue<Task> Writes { get; } = new();
 
     // ── Read side ─────────────────────────────────────────────────────────────
     public Task<int> GetUnreadCountAsync() => Task.FromResult(UnreadCount);
@@ -33,5 +36,7 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     public Task SetSettingAsync(NotificationTypeEnum notifType, bool emailEnabled, bool collapsed)
     { SettingCalls.Add((notifType, emailEnabled, collapsed)); return Write(); }
 
-    private Task Write() => WriteFailure is null ? Task.CompletedTask : Task.FromException(WriteFailure);
+    private Task Write() =>
+        Writes.TryDequeue(out Task? write) ? write
+        : WriteFailure is null ? Task.CompletedTask : Task.FromException(WriteFailure);
 }

@@ -365,12 +365,6 @@ next id: TA-0197
 - code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-21
 
-### TA-0166 · bug · Two quick changes to one notification setting can leave a refused one showing
-- do: on /notifications/settings, once every write to a row has ended, its Email and Collapsed boxes show what the server last accepted, whichever of the writes were refused and in whatever order they ended, as a discovery toggle on /settings does
-- why: NotificationSettingsPage.HandleToggleAsync restores the row as it was drawn at the click, which already holds an earlier write's unconfirmed value, and nothing disables the boxes meanwhile: Email then Collapsed clicked with an expired session, the first refused before the second, leaves Email showing its refused state; found by TA-0155's finisher's reading on 2026-12-21, not observed
-- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor
-- added: 2026-12-21
-
 ### TA-0167 · polish · The accepted risk on ImageSharp 3.1.12 counts five advisories, and the scan lists a sixth
 - do: security.md, the Server csproj's comment and TO-0006's meanwhile line state the accepted risk for every advisory the scan lists on ImageSharp 3.1.12, GHSA-v76p-62qx-wwq2 included, with no count that goes stale
 - why: GitHub reviewed GHSA-v76p-62qx-wwq2 on 2026-10-26, after the 2026-10-12 assessment; its fault is in decoding a tiled fax TIFF and ImageUploadProcessor configures no TIFF decoder, so by reading the risk stands and only the record is short; seen in the build's NU1903 warnings by TA-0158's finisher on 2026-12-22
