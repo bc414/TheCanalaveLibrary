@@ -34,6 +34,7 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         "ck_fanon_links_no_self",
         "ck_followed_users_no_self",
         "ck_group_folders_no_self",
+        "ck_site_settings_value",
         "ck_stories_published_date",
         "ck_story_arcs_bounds",
         "ck_story_character_pairings_pairing_type",
@@ -232,6 +233,16 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
             "INSERT INTO base_polls (owner_id, poll_name, date_opened, date_closed, allow_multiple, results_visibility, anonymity_mode) " +
             $"VALUES ({ownerId}, 'Backwards', now(), now() - interval '1 day', false, 0, 0)",
             PostgresErrorCodes.CheckViolation, "ck_base_polls_dates");
+    }
+
+    [Fact]
+    public async Task SiteSettings_AValueOutsideItsKeysRange_IsRefused()
+    {
+        foreach (SiteSettingDefinition setting in SiteSettingKeys.All)
+        foreach (int value in new[] { setting.Min - 1, setting.Max + 1 })
+            await ExpectViolationAsync(
+                $"INSERT INTO site_settings (setting_key, value) VALUES ('{setting.Key}', '{value}')",
+                PostgresErrorCodes.CheckViolation, "ck_site_settings_value");
     }
 
     [Fact]

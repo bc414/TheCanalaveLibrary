@@ -30,7 +30,7 @@
         Community Spotlight
     </h1>
 
-    @if (_loading || RemainingCapacity is null || RecentGrants is null)
+    @if (_loading || RemainingCapacity is null || RecentGrants is null || _settingValues.Count == 0)
     {
         <p class="text-sm text-(--color-text-muted)">Loading…</p>
     }
@@ -114,26 +114,13 @@
             <h2 class="text-lg font-semibold text-(--color-text)">Settings</h2>
 
             <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-                <label class="flex items-center justify-between gap-2">
-                    <span class="text-(--color-text)">Block duration (days)</span>
-                    <input type="number" min="1" @bind="_blockDurationDays" disabled="@_busy" class="w-20 rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-(--color-text)" />
-                </label>
-                <label class="flex items-center justify-between gap-2">
-                    <span class="text-(--color-text)">Homepage positions</span>
-                    <input type="number" min="1" @bind="_positionCount" disabled="@_busy" class="w-20 rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-(--color-text)" />
-                </label>
-                <label class="flex items-center justify-between gap-2">
-                    <span class="text-(--color-text)">Story cooldown (days)</span>
-                    <input type="number" min="0" @bind="_cooldownDays" disabled="@_busy" class="w-20 rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-(--color-text)" />
-                </label>
-                <label class="flex items-center justify-between gap-2">
-                    <span class="text-(--color-text)">Booking horizon (days)</span>
-                    <input type="number" min="1" @bind="_horizonDays" disabled="@_busy" class="w-20 rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-(--color-text)" />
-                </label>
-                <label class="flex items-center justify-between gap-2">
-                    <span class="text-(--color-text)">Monthly grant cap</span>
-                    <input type="number" min="0" @bind="_monthlyGrantCap" disabled="@_busy" class="w-20 rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-(--color-text)" />
-                </label>
+                @foreach (SiteSettingDefinition setting in SiteSettingKeys.Spotlight)
+                {
+                    <label class="flex items-center justify-between gap-2">
+                        <span class="text-(--color-text)">@setting.Name</span>
+                        <input type="number" min="@setting.Min" max="@setting.Max" @bind="_settingValues[setting.Key]" disabled="@_busy" class="w-20 rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-(--color-text)" />
+                    </label>
+                }
             </div>
 
             <ErrorAlert Message="@_settingsError" ShowSignIn="@_settingsErrorIsSessionExpired" />
@@ -166,12 +153,8 @@
     [PersistentState]
     public List<SpotlightSlotAdminDto>? RecentGrants { get; set; }
 
-    // Settings knobs are @bind form state — ephemeral by convention, refetched on hydration.
-    private int _blockDurationDays;
-    private int _positionCount;
-    private int _cooldownDays;
-    private int _horizonDays;
-    private int _monthlyGrantCap;
+    // Settings knobs are @bind form state — ephemeral by convention, refetched on hydration. Empty until all are read.
+    private Dictionary<string, int> _settingValues = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -207,11 +190,11 @@
 
     private async Task LoadSettingsAsync()
     {
-        _blockDurationDays = await Settings.GetIntAsync(SiteSettingKeys.SpotlightBlockDurationDays, SiteSettingKeys.SpotlightBlockDurationDaysDefault);
-        _positionCount = await Settings.GetIntAsync(SiteSettingKeys.SpotlightPositionCount, SiteSettingKeys.SpotlightPositionCountDefault);
-        _cooldownDays = await Settings.GetIntAsync(SiteSettingKeys.SpotlightCooldownDays, SiteSettingKeys.SpotlightCooldownDaysDefault);
-        _horizonDays = await Settings.GetIntAsync(SiteSettingKeys.SpotlightBookingHorizonDays, SiteSettingKeys.SpotlightBookingHorizonDaysDefault);
-        _monthlyGrantCap = await Settings.GetIntAsync(SiteSettingKeys.SpotlightMonthlyGrantCap, SiteSettingKeys.SpotlightMonthlyGrantCapDefault);
+        // A read that times out ends the load without an error, so no value it did not read is offered for saving.
+        Dictionary<string, int> values = [];
+        foreach (SiteSettingDefinition setting in SiteSettingKeys.Spotlight)
+            values[setting.Key] = await Settings.GetIntAsync(setting.Key, setting.Default);
+        _settingValues = values;
     }
 
     private async Task GrantAsync()
@@ -285,11 +268,12 @@
         _settingsError = null;
         try
         {
-            await Settings.SetIntAsync(SiteSettingKeys.SpotlightBlockDurationDays, _blockDurationDays);
-            await Settings.SetIntAsync(SiteSettingKeys.SpotlightPositionCount, _positionCount);
-            await Settings.SetIntAsync(SiteSettingKeys.SpotlightCooldownDays, _cooldownDays);
-            await Settings.SetIntAsync(SiteSettingKeys.SpotlightBookingHorizonDays, _horizonDays);
-            await Settings.SetIntAsync(SiteSettingKeys.SpotlightMonthlyGrantCap, _monthlyGrantCap);
+            // All checked before the first is saved: each is its own save, and one refused midway would keep those before it.
+            List<string> errors = SiteSettingKeys.Spotlight.Select(s => s.RangeError(_settingValues[s.Key])).OfType<string>().ToList();
+            if (errors.Count > 0) throw new SiteSettingValidationException(errors);
+
+            foreach (SiteSettingDefinition setting in SiteSettingKeys.Spotlight)
+                await Settings.SetIntAsync(setting.Key, _settingValues[setting.Key]);
             Toasts.Show("Spotlight settings saved.", ToastLevel.Success);
         }
         catch (Exception ex)

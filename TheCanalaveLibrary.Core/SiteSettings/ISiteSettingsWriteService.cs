@@ -9,6 +9,7 @@ public interface ISiteSettingsWriteService : ISiteSettingsReadService
 {
     /// <summary>Upserts <paramref name="settingKey"/> to <paramref name="value"/>.
     /// Throws <see cref="UnauthorizedAccessException"/> for non-moderators and
-    /// <see cref="SiteSettingValidationException"/> for a key <see cref="SiteSettingKeys"/> does not name.</summary>
+    /// <see cref="SiteSettingValidationException"/> for a key <see cref="SiteSettingKeys"/> does not name
+    /// or a value outside its key's range.</summary>
     Task SetIntAsync(string settingKey, int value);
 }

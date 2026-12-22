@@ -419,12 +419,6 @@ next id: TA-0204
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCard.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCard.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor
 - added: 2026-12-22
 
-### TA-0179 · bug · A spotlight setting saved as 0 breaks the spotlight booking page
-- do: saving a site setting refuses a value outside its key's range with a 400 naming the setting and stores nothing, the settings page's inputs and the check reading the same bounds
-- why: SetIntAsync stores any number, and the page's `min` does not stop one typed in; seen by TA-0160's builder on 2026-12-22: with a block duration of 0, which `POST /api/site-settings/Spotlight.BlockDurationDays` accepted, `GET /api/spotlight/blocks` answered 500 and /spotlight showed only its error message
-- code: TheCanalaveLibrary.Server/SiteSettings/ServerSiteSettingsWriteService.cs, TheCanalaveLibrary.Core/SiteSettings/SiteSettingKeys.cs, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.Core/Spotlight/SpotlightBlocks.cs
-- added: 2026-12-22
-
 ### TA-0180 · bug · An emailed account link that was cut short or altered answers the error page
 - do: the email confirmation, email change and password reset pages answer a link whose code does not decode, or whose user id is not a number, with the message a wrong or expired link gets, never an unhandled exception; the email change page's unknown-user message names no id, where it now shows the text `{userId}` as written
 - why: the three pages pass the link's code straight to `WebEncoders.Base64UrlDecode`, which throws a FormatException on a code cut at some lengths or holding another sign, and the first two pass its id to `FindByIdAsync`, whose conversion throws on text; a mail program that wraps or trims a long link is enough; found by TA-0160's finisher's reading on 2026-12-22, both throws confirmed on the framework's own calls, the pages not driven

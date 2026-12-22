@@ -419,6 +419,18 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BlockAvailability_WithEverySettingAtOneEndOfItsRange_StillAnswers(bool highest)
+    {
+        // A block duration of 0 was accepted once, and this read threw on it.
+        foreach (SiteSettingDefinition setting in SiteSettingKeys.Spotlight)
+            await SetSettingAsync(setting.Key, (highest ? setting.Max : setting.Min).ToString());
+
+        (await CallReadAsync(r => r.GetBlockAvailabilityAsync())).Should().NotBeEmpty();
+    }
+
     // ── Site settings round trip ──────────────────────────────────────────────────
 
     [Fact]

@@ -2947,7 +2947,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasKey("SettingKey")
                         .HasName("pk_site_settings");
 
-                    b.ToTable("site_settings", (string)null);
+                    b.ToTable("site_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_site_settings_value", "CASE setting_key WHEN 'Spotlight.BlockDurationDays' THEN value::int BETWEEN 1 AND 365 WHEN 'Spotlight.PositionCount' THEN value::int BETWEEN 1 AND 50 WHEN 'Spotlight.CooldownDays' THEN value::int BETWEEN 0 AND 3650 WHEN 'Spotlight.BookingHorizonDays' THEN value::int BETWEEN 1 AND 365 WHEN 'Spotlight.MonthlyGrantCap' THEN value::int BETWEEN 0 AND 1000 WHEN 'Fanon.MinAuthorReach' THEN value::int BETWEEN 1 AND 1000 END");
+                        });
 
                     b.HasData(
                         new

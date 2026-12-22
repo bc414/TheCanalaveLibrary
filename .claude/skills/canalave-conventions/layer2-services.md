@@ -2358,9 +2358,12 @@ config: connection strings, provider switches — things only an operator change
 
 - **Entity:** the string-key lookup pattern (`layer1-data-model.md` enum/lookup framework). Values
   are stored as strings; typing lives in the service accessors.
-- **Keys + defaults live in Core** (`SiteSettingKeys` in `Core/SiteSettings/`): each key constant is
-  paired with its default value; the EF seed and the read-fallback both reference the same constant
-  — one source of truth, and a missing/unparseable row degrades to the default instead of throwing.
+- **Keys, defaults and ranges live in Core** (`SiteSettingKeys` in `Core/SiteSettings/`): each key
+  constant is paired with its default value and has an entry in `SiteSettingKeys.All` with the range
+  its value is held to. The EF seed, the read-fallback, the write's refusal, the mod page's inputs and
+  the `ck_site_settings_value` check all take them from there — one source of truth, and a
+  missing/unparseable row degrades to the default instead of throwing. A new setting or a changed
+  default or range therefore needs a migration.
 - **CQRS split as usual** (write inherits read). The write side calls `RequireModerator()` (the
   `ServerModerationWriteService` pattern) — mod-gating is enforced at the service, the `[Authorize]`
   on the mod page is affordance. Add typed accessors when a non-int knob appears, don't pre-build

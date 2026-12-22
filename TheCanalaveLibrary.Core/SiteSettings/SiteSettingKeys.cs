@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Core;
 /// The catalog of <see cref="SiteSetting"/> keys: each key constant is paired with its default so
 /// the EF seed (<c>SiteSettingsConfigurations</c>) and the read-service fallback reference the
 /// same value — one source of truth; a missing or unparseable row degrades to the default
-/// instead of throwing. Add a key here + a seed row when a feature mints a new knob.
+/// instead of throwing. Add a key here + its <see cref="All"/> entry when a feature mints a new knob.
 /// </summary>
 public static class SiteSettingKeys
 {
@@ -41,14 +41,22 @@ public static class SiteSettingKeys
     public const string FanonMinAuthorReach = "Fanon.MinAuthorReach";
     public const int FanonMinAuthorReachDefault = 2;
 
-    /// <summary>All seeded (key, default) pairs — drives the EF <c>HasData</c> seed.</summary>
-    public static readonly IReadOnlyList<(string Key, string DefaultValue)> Seed =
+    /// <summary>The settings <c>/mod/spotlight</c> edits, in the order it shows them. The day ceilings keep
+    /// the booking dates in range; the position ceiling bounds what the homepage loads.</summary>
+    public static readonly IReadOnlyList<SiteSettingDefinition> Spotlight =
     [
-        (SpotlightBlockDurationDays, SpotlightBlockDurationDaysDefault.ToString()),
-        (SpotlightPositionCount, SpotlightPositionCountDefault.ToString()),
-        (SpotlightCooldownDays, SpotlightCooldownDaysDefault.ToString()),
-        (SpotlightBookingHorizonDays, SpotlightBookingHorizonDaysDefault.ToString()),
-        (SpotlightMonthlyGrantCap, SpotlightMonthlyGrantCapDefault.ToString()),
-        (FanonMinAuthorReach, FanonMinAuthorReachDefault.ToString()),
+        new(SpotlightBlockDurationDays, "Block duration (days)", SpotlightBlockDurationDaysDefault, 1, 365),
+        new(SpotlightPositionCount, "Homepage positions", SpotlightPositionCountDefault, 1, 50),
+        new(SpotlightCooldownDays, "Story cooldown (days)", SpotlightCooldownDaysDefault, 0, 3650),
+        new(SpotlightBookingHorizonDays, "Booking horizon (days)", SpotlightBookingHorizonDaysDefault, 1, 365),
+        new(SpotlightMonthlyGrantCap, "Monthly grant cap", SpotlightMonthlyGrantCapDefault, 0, 1000),
+    ];
+
+    /// <summary>Every setting: the EF <c>HasData</c> seed, the values the write service accepts and the
+    /// column's CHECK.</summary>
+    public static readonly IReadOnlyList<SiteSettingDefinition> All =
+    [
+        .. Spotlight,
+        new(FanonMinAuthorReach, "Minimum author reach", FanonMinAuthorReachDefault, 1, 1000),
     ];
 }

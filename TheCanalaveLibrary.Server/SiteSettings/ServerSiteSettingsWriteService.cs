@@ -19,8 +19,10 @@ public class ServerSiteSettingsWriteService(
         activeUser.RequireModerator();
 
         // A key outside the catalog would store a row nothing reads, or overrun the key's column.
-        if (!SiteSettingKeys.Seed.Any(s => s.Key == settingKey))
-            throw new SiteSettingValidationException(["That site setting doesn't exist."]);
+        SiteSettingDefinition definition = SiteSettingKeys.All.FirstOrDefault(s => s.Key == settingKey)
+            ?? throw new SiteSettingValidationException(["That site setting doesn't exist."]);
+        if (definition.RangeError(value) is string error)
+            throw new SiteSettingValidationException([error]);
 
         SiteSetting? existing = await writeDb.SiteSettings
             .FirstOrDefaultAsync(s => s.SettingKey == settingKey);

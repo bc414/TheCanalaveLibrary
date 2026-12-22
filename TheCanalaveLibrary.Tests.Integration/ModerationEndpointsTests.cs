@@ -108,6 +108,38 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM site_settings")).Should().Be(0);
     }
 
+    [Fact]
+    public async Task SetSiteSetting_OutsideItsRange_Returns400NamingTheSetting_AndStoresNothing()
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("mod")));
+        HttpClient client = Factory.CreateClient();
+
+        foreach (SiteSettingDefinition setting in SiteSettingKeys.All)
+        foreach (int value in new[] { setting.Min - 1, setting.Max + 1 })
+        {
+            HttpResponseMessage response = await client.PostAsJsonAsync($"/api/site-settings/{setting.Key}", value);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "{0} is outside {1}", value, setting);
+            (await response.Content.ReadAsStringAsync()).Should().Contain(setting.Name);
+        }
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM site_settings")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SetSiteSetting_AtEitherEndOfItsRange_IsStored()
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("mod")));
+        HttpClient client = Factory.CreateClient();
+
+        foreach (SiteSettingDefinition setting in SiteSettingKeys.All)
+        foreach (int value in new[] { setting.Min, setting.Max })
+        {
+            (await client.PostAsJsonAsync($"/api/site-settings/{setting.Key}", value)).EnsureSuccessStatusCode();
+            (await client.GetFromJsonAsync<int>($"/api/site-settings/{setting.Key}?fallback=-1")).Should().Be(value);
+        }
+    }
+
     // ── WU-ModerationIntegrity (statuses fixed at the throw sites) ────────
 
     [Fact]

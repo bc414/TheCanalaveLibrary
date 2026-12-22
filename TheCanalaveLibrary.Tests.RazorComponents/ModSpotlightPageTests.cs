@@ -101,6 +101,31 @@ public class ModSpotlightPageTests : BunitContext
     }
 
     [Fact]
+    public void SavingValuesOutsideTheirRanges_NamesEachSetting_AndSavesNoneOfThem()
+    {
+        IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
+        cut.FindAll("input[type=number]").Select(i => (i.GetAttribute("min"), i.GetAttribute("max"))).Should().Equal(
+            SiteSettingKeys.Spotlight.Select(s => ((string?)s.Min.ToString(), (string?)s.Max.ToString())));
+
+        // Block duration comes first on the page and stays valid, so saving it before the refusal would show.
+        cut.FindAll("input[type=number]")[0].Change("14");
+        cut.FindAll("input[type=number]")[1].Change("0");
+        cut.FindAll("input[type=number]")[3].Change("366");
+        cut.FindButton("Save settings").Click();
+
+        cut.Find("[role='alert']").TextContent.Should()
+            .Contain("Homepage positions must be between").And.Contain("Booking horizon (days) must be between");
+        _settings.Values.Should().BeEmpty();
+
+        cut.FindAll("input[type=number]")[1].Change("2");
+        cut.FindAll("input[type=number]")[3].Change("30");
+        cut.FindButton("Save settings").Click();
+
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+        SiteSettingKeys.Spotlight.Select(s => _settings.Values[s.Key]).Should().Equal(14, 2, 90, 30, 12);
+    }
+
+    [Fact]
     public async Task AGrantRefusedAtTheCap_ShowsTheGrantsLeftAsTheyAreNow()
     {
         IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
@@ -114,6 +139,18 @@ public class ModSpotlightPageTests : BunitContext
         cut.Find("[role='alert']").TextContent.Should().Contain("The monthly grant cap has been reached.");
         cut.FindAll("p").First(p => p.TextContent.Contains("left this month")).TextContent.Trim().Should().StartWith("0");
         cut.Markup.Should().Contain("Holder", "the picked recipient stays picked");
+    }
+
+    [Fact]
+    public void ASettingsReadThatTimesOut_OffersNoValuesToSave()
+    {
+        // The framework renders a page whose load was cancelled as if it had finished.
+        _settings.TimesOutOn = SiteSettingKeys.SpotlightCooldownDays;
+
+        IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
+
+        cut.FindAll("input[type=number]").Should().BeEmpty();
+        cut.Markup.Should().NotContain("Save settings");
     }
 
     // ── Fakes ─────────────────────────────────────────────────────────────────────
@@ -137,8 +174,12 @@ public class ModSpotlightPageTests : BunitContext
         public Dictionary<string, int> Values { get; } = [];
         public Exception? Refusal { get; set; }
 
+        public string? TimesOutOn { get; set; }
+
         public Task<int> GetIntAsync(string settingKey, int fallback) =>
-            Task.FromResult(Values.TryGetValue(settingKey, out int v) ? v : fallback);
+            settingKey == TimesOutOn
+                ? Task.FromException<int>(new TaskCanceledException())
+                : Task.FromResult(Values.TryGetValue(settingKey, out int v) ? v : fallback);
 
         public Task SetIntAsync(string settingKey, int value)
         {
