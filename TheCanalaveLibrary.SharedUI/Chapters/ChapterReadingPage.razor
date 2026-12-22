@@ -219,10 +219,14 @@ else
     private int? _queryRecId;
     // The helpful prompt's recommendation, fetched at that same moment; null = no prompt.
     private RecommendationDto? _prompt;
-    private bool _progressReached90;
-    // Guards the final-chapter completion trigger so MarkCompletedAsync fires once
-    // per page visit, mirroring _progressReached90's guard shape for MarkStartedAsync.
-    private bool _completedMarked;
+    // What a visit to a chapter has marked, so that each mark is sent once per visit. Every visit has its own: a
+    // scroll still being recorded when the reader moves on goes by the chapter it was made in, and its marks are sent.
+    private sealed class VisitMarks
+    {
+        public bool Started, Completed;
+    }
+
+    private VisitMarks _marks = new();
     private bool _isLoading = true;
 
     // Interstitial metadata when the parent story exists but the viewer hasn't consented
@@ -259,8 +263,8 @@ else
         if (AuthStateTask is not null)
             _currentUserId = (await AuthStateTask).User.GetUserId();
 
-        await LoadChapterAsync(initialLoad: true);
-        _initialized = true;
+        _initialized = true; // before the load, so that a move during it starts its own
+        await LoadChapterAsync(initialLoad: true).UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -269,41 +273,44 @@ else
         // router-intercepted, same instance, OnInitializedAsync does NOT re-run).
         if (!_initialized) return;
         if (StoryId == _loadedStoryId && ChapterNumber == _loadedChapterNumber && VersionOrder == _loadedVersionOrder) return;
+        _loads++; // the chapter is left here, before the dispose below is awaited
 
         // Dispose the existing JS scroll-progress registration before loading the new chapter
         // so readingProgress.register binds to the new chapter body, not the old one.
         await DisposeJsRegistrationAsync();
-        await LoadChapterAsync(initialLoad: false);
+        await LoadChapterAsync(initialLoad: false).UnlessOvertaken(() => _loads, Logger);
     }
 
+    // Counts this page's loads, so that an answer asked for before the page moved on is dropped.
+    private int _loads;
+
     // Loads chapter content, TOC, versions, prompt gate, and attribution.
-    // initialLoad: true from OnInitializedAsync — restore-or-fetch (??=) so [PersistentState]
+    // initialLoad: true from OnInitializedAsync — restore-or-fetch so [PersistentState]
     // values from the prerender pass short-circuit the re-fetch. false from OnParametersSetAsync —
     // internal SPA navigations never prerender, so the previous chapter's persisted values must
-    // NOT short-circuit: plain assignment (layer3-logic.md §"Route-Parameter Dispatchers").
+    // NOT short-circuit: plain fetch (layer3-logic.md §"Route-Parameter Dispatchers").
     private async Task LoadChapterAsync(bool initialLoad)
     {
+        int load = ++_loads;
         _isLoading = true;
         _arcs = [];
         _storyListing = null;
         _isAuthor = false;
         _queryRecId = null;
         _prompt = null;
-        _progressReached90 = false;
-        _completedMarked = false;
+        _marks = new();
         _gate = null;
 
         _loadedStoryId       = StoryId;
         _loadedChapterNumber = ChapterNumber;
         _loadedVersionOrder  = VersionOrder;
 
-        if (initialLoad)
+        ChapterReadingDto? chapter = (initialLoad ? Chapter : null)
+            ?? await ChapterReadService.GetChapterForReadingAsync(StoryId, ChapterNumber, VersionOrder);
+        if (load != _loads) return;
+        Chapter = chapter;
+        if (!initialLoad)
         {
-            Chapter ??= await ChapterReadService.GetChapterForReadingAsync(StoryId, ChapterNumber, VersionOrder);
-        }
-        else
-        {
-            Chapter  = await ChapterReadService.GetChapterForReadingAsync(StoryId, ChapterNumber, VersionOrder);
             Toc      = null;   // force the plain re-fetch below for the new chapter
             Versions = null;
         }
@@ -317,7 +324,9 @@ else
             // consent path). Reveal target is always the story — one consent covers the subtree.
             // Anything else null here → real 404. Supplementary loads are deliberately skipped —
             // no body data is fetched for an un-consented viewer.
-            _gate = await ChapterReadService.GetChapterGateAsync(StoryId, ChapterNumber, VersionOrder);
+            GatedMetadataDto? gate = await ChapterReadService.GetChapterGateAsync(StoryId, ChapterNumber, VersionOrder);
+            if (load != _loads) return;
+            _gate = gate;
             _isLoading = false;
             if (_gate is null)
                 NavigationManager.NotFound();
@@ -341,6 +350,7 @@ else
         if (tocTask is not null) pending.Add(tocTask);
         if (versionsTask is not null) pending.Add(versionsTask);
         await Task.WhenAll(pending);
+        if (load != _loads) return;
 
         if (tocTask is not null)      Toc      = tocTask.Result.ToArray();
         if (versionsTask is not null) Versions = versionsTask.Result.ToArray();
@@ -362,10 +372,11 @@ else
     }
 
     // _jsRegistered is the sole gate (no firstRender check) so that re-registration works after
-    // an in-place chapter change where firstRender is always false.
+    // an in-place chapter change where firstRender is always false. A render during the load has no
+    // chapter body to register.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_jsRegistered || Chapter is null) return;
+        if (_jsRegistered || _isLoading || Chapter is null) return;
         _jsRegistered = true;
         _dotnetRef = DotNetObjectReference.Create(this);
         try
@@ -381,11 +392,18 @@ else
     [JSInvokable]
     public async Task OnScrollProgress(float progress)
     {
-        if (Chapter is null) return;
-        await ReadingProgress.RecordProgressAsync(Chapter.ChapterId, progress);
-        if (ChapterNumber == 1 && progress >= 0.9f && !_progressReached90)
+        if (_isLoading || Chapter is null) return;
+        // The reader may move on during any of these writes. All of them are sent, each for the story scrolled here;
+        // only the prompt and the address wait on the page still showing this chapter.
+        int load = _loads;
+        ChapterReadingDto chapter = Chapter;
+        VisitMarks marks = _marks;
+        int? recId = _queryRecId;
+        int storyId = _loadedStoryId; // the chapter's own; StoryId may already be the next page's
+        await ReadingProgress.RecordProgressAsync(chapter.ChapterId, progress);
+        if (chapter.ChapterNumber == 1 && progress >= 0.9f && !marks.Started)
         {
-            _progressReached90 = true;
+            marks.Started = true;
             // MarkStarted first: it is where a ?rec= direct link becomes an attribution (owner ruling), so the
             // prompt read below can already see it. Signed-in readers only: the service treats an
             // anonymous call as a no-op, but its endpoint is RequireAuthorization (a durable write), so
@@ -393,10 +411,10 @@ else
             // [JSInvokable] (WU-ParityAndRemaining). The flag is still set, so
             // nothing else about the page changes.
             if (_currentUserId.HasValue)
-                await UserStoryInteractionWriteService.MarkStartedAsync(StoryId, _queryRecId);
-            if (_queryRecId is not null)
+                await UserStoryInteractionWriteService.MarkStartedAsync(storyId, recId);
+            if (load == _loads && _queryRecId is not null)
                 await ConsumeRecCarrierAsync();
-            if (_currentUserId.HasValue)
+            if (load == _loads && _currentUserId.HasValue)
                 await LoadHelpfulPromptAsync();
             await InvokeAsync(StateHasChanged);
         }
@@ -405,12 +423,12 @@ else
         // a durable direct write, never through the reading-progress buffer (layer2-services.md
         // §"IsCompleted auto-producer"). Fires once per page visit on reaching the final published
         // chapter of an author-Completed story; gated to Completed stories only (never ongoing ones).
-        if (Chapter.NextChapterNumber is null && Chapter.StoryIsComplete && progress >= 0.9f && !_completedMarked)
+        if (chapter.NextChapterNumber is null && chapter.StoryIsComplete && progress >= 0.9f && !marks.Completed)
         {
-            _completedMarked = true;
+            marks.Completed = true;
             // Signed-in readers only — the same caller gate as MarkStarted above.
             if (_currentUserId.HasValue)
-                await UserStoryInteractionWriteService.MarkCompletedAsync(StoryId);
+                await UserStoryInteractionWriteService.MarkCompletedAsync(storyId);
             await InvokeAsync(StateHasChanged);
         }
     }
@@ -431,13 +449,16 @@ else
     // attribution survives, so it is offered again next time). Observed, not silent.
     private async Task LoadHelpfulPromptAsync()
     {
+        int load = _loads;
+        int storyId = StoryId;
         try
         {
-            _prompt = await RecommendationReadService.GetHelpfulPromptAsync(StoryId);
+            RecommendationDto? prompt = await RecommendationReadService.GetHelpfulPromptAsync(storyId);
+            if (load == _loads) _prompt = prompt;
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Helpful-prompt read failed for story {StoryId}", StoryId);
+            Logger.LogWarning(ex, "Helpful-prompt read failed for story {StoryId}", storyId);
         }
     }
 

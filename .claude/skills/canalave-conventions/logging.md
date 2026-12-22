@@ -151,7 +151,8 @@ double-log rule):
 
 1. **Typed user-facing exception caught by a component** (`*ValidationException`,
    `WriteRateLimitExceededException`, …) — *translate, don't log*. This is expected traffic;
-   nothing is degraded.
+   nothing is degraded. One that no one is shown, because what it was about has left the screen, is
+   a swallow, so `CatchSiteLogging.LogUnshown` logs it at `Warning`.
 2. **Unexpected exception caught by a component's generic `catch (Exception)`** (form submit
    paths that must preserve the draft) — log `Error` with the entity IDs the operation was
    about. Components gain `ILogger<T>` for this (consistent with "services gain loggers when

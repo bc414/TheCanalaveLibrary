@@ -329,36 +329,32 @@
         // ??= — skip the fetch when [PersistentState] restored the prerendered list.
         UserReports ??= await FetchUserReportsAsync();
 
-        if (UserId.HasValue) await LoadHistoryAsync();
-
-        _loading = false;
-        _initialized = true;
+        _initialized = true; // before the history's load, so that a move during it starts its own
+        await ShowUserAsync().UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
     {
         // Fires on every navigation to this route (same page, different UserId). Skip until
-        // OnInitializedAsync has run, and skip when nothing changed.
+        // OnInitializedAsync has loaded the list, and skip when nothing changed.
         if (!_initialized) return;
         if (UserId == _loadedUserId) return;
+        await ShowUserAsync().UnlessOvertaken(() => _loads, Logger);
+    }
 
+    // Counts the history loads, so that an answer a later one overtook is dropped. An action's own answer asks
+    // instead whether the page still shows the user it was taken on.
+    private int _loads;
+
+    private async Task ShowUserAsync()
+    {
+        _loadedUserId = UserId;
         _loading = true;
+        _acting = false;
         CancelAccountAction();
         CancelAutoApproveChange();
         _history = null;
-
-        if (UserId.HasValue)
-        {
-            // Plain assignment, not ??= — an SPA navigation never prerenders, so there is no
-            // persisted payload to restore (BookshelvesPage documents the same trap).
-            await LoadHistoryAsync();
-        }
-        else
-        {
-            _loadedUserId = null;
-        }
-
-        _loading = false;
+        await LoadHistoryAsync();
     }
 
     /// <summary>Only user-targeted reports (all statuses, to see history).</summary>
@@ -370,16 +366,17 @@
 
     private async Task LoadHistoryAsync()
     {
-        if (!UserId.HasValue) return;
+        int load = ++_loads;
+        UserModerationHistoryDto? history =
+            UserId is int userId ? await ModerationService.GetUserModerationHistoryAsync(userId) : null;
+        IReadOnlyList<ReportReasonDto> reasons =
+            history is not null && _reasons.Count == 0 ? await ReportSubmission.GetReportReasonsAsync() : _reasons;
+        if (load != _loads) return;
 
-        _history = await ModerationService.GetUserModerationHistoryAsync(UserId.Value);
-        _loadedUserId = UserId;
-
-        if (_history is not null && _reasons.Count == 0)
-        {
-            _reasons = await ReportSubmission.GetReportReasonsAsync();
-            if (_reasons.Count > 0) _reasonId = _reasons[0].ReasonId;
-        }
+        _history = history;
+        if (_reasons.Count == 0 && reasons.Count > 0) _reasonId = reasons[0].ReasonId;
+        _reasons = reasons;
+        _loading = false;
     }
 
     private void HandleUserPicked(UserCardDto user) => Nav.NavigateTo($"/mod/users/{user.UserId}");
@@ -404,6 +401,7 @@
     {
         if (_history is null || _pendingAction is not { } action) return;
 
+        int userId = _history.UserId;
         _acting = true;
         _actionError = null;
         _actionErrorIsSessionExpired = false;
@@ -412,19 +410,26 @@
         {
             // Reinstate has its own method (no reason category — the audit row carries "Other").
             if (action == ModeratorActionType.ReinstateUser)
-                await ModerationWriteService.ReinstateUserAsync(_history.UserId, submission.Reason);
+                await ModerationWriteService.ReinstateUserAsync(userId, submission.Reason);
             else
                 await ModerationWriteService.ApplyAccountActionToUserAsync(
-                    _history.UserId,
+                    userId,
                     _reasonId,
                     action,
                     submission.Reason,
                     submission.SuspendedUntilUtc);
 
-            CancelAccountAction();
             // Post-action refetch — plain assignments (persistence only reads at hydration).
-            await LoadHistoryAsync();
+            if (userId == UserId)
+            {
+                CancelAccountAction();
+                await LoadHistoryAsync();
+            }
             UserReports = await FetchUserReportsAsync();
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Applying an account action failed after the user's page was left");
         }
         catch (Exception ex)
         {
@@ -432,16 +437,21 @@
             _actionErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is ModerationValidationException or KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
-        finally { _acting = false; }
+        finally { if (userId == UserId) _acting = false; }
     }
 
     // Another moderator may have changed the account's status since the page loaded: reload it beside the open
     // panel, which keeps the typed reason. A failed reload is added after the refusal, never instead of it.
     private async Task ReloadAfterRefusalAsync()
     {
+        int? userId = UserId;
         try
         {
             await LoadHistoryAsync();
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Reloading an account failed after its page was left");
         }
         catch (Exception ex)
         {
@@ -479,23 +489,29 @@
             return;
         }
 
+        int userId = _history.UserId;
         _acting = true;
         _autoApproveError = null;
         try
         {
             await ModerationWriteService.SetCanAutoApproveAsync(
-                _history.UserId, !_history.CanAutoApprove, _reasonId, _autoApproveReason.Trim());
+                userId, !_history.CanAutoApprove, _reasonId, _autoApproveReason.Trim());
+            if (userId != UserId) return;
 
             CancelAutoApproveChange();
             // Post-action refetch — the trust line and the history (the audit Report row) both moved.
             await LoadHistoryAsync();
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Changing auto-approve failed after the user's page was left");
         }
         catch (Exception ex)
         {
             _autoApproveError = Logger.UserMessageFor(ex, "Changing auto-approve failed unexpectedly");
             _autoApproveErrorIsSessionExpired = ex is SessionExpiredException;
         }
-        finally { _acting = false; }
+        finally { if (userId == UserId) _acting = false; }
     }
 
     private static string AccountStatusBadgeClass(AccountStatusEnum status) => status switch

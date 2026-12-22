@@ -221,19 +221,28 @@
         _loading = false;
     }
 
-    private async Task LoadAsync()
+    // Counts the loads: the Show resolved box stays open to a click during one, so an answer a later load overtook
+    // is dropped.
+    private int _loads;
+
+    private Task LoadAsync() => ReadQueueAsync().UnlessOvertaken(() => _loads, Logger);
+
+    private async Task ReadQueueAsync()
     {
+        int load = ++_loads;
         ClearErrors(); // a reload follows a successful action or the Show resolved toggle
         _loading = true;
         try
         {
             bool withResolved = _showResolved;
-            Reports = await ModerationService.GetReportQueueAsync(withResolved);
+            ReportQueueItemDto[] reports = await ModerationService.GetReportQueueAsync(withResolved);
+            if (load != _loads) return;
+            Reports = reports;
             _queueHasResolved = withResolved;
         }
         finally
         {
-            _loading = false; // a refused reload leaves the queue it had on screen
+            if (load == _loads) _loading = false; // a refused reload leaves the queue it had on screen
         }
     }
 
@@ -279,18 +288,23 @@
         }
         catch (Exception ex)
         {
-            _actionError = $"{message} {Logger.UserMessageFor(ex, "Reloading the report queue after a refusal failed unexpectedly")}";
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowRefusal(reportId, $"{message} {Logger.UserMessageFor(ex, "Reloading the report queue after a refusal failed unexpectedly")}",
+                ex is SessionExpiredException);
             return;
         }
 
-        if (Reports?.Any(r => r.ReportId == reportId && r.Status is ReportStatusEnum.Open or ReportStatusEnum.UnderReview) == true)
-        {
-            _actionError = message;
-            return;
-        }
-        CloseActionPanel();
-        _queueError = message;
+        if (Reports?.Any(r => r.ReportId == reportId && r.Status is ReportStatusEnum.Open or ReportStatusEnum.UnderReview) != true)
+            CloseActionPanelOf(reportId);
+        ShowRefusal(reportId, message, isSessionExpired: false);
+    }
+
+    // In its report's panel, or over the queue once that panel is gone: closed, or open for another report.
+    private void ShowRefusal(long reportId, string message, bool isSessionExpired)
+    {
+        if (_activeReport?.ReportId == reportId)
+            (_actionError, _actionErrorIsSessionExpired) = (message, isSessionExpired);
+        else
+            (_queueError, _queueErrorIsSessionExpired) = (message, isSessionExpired);
     }
 
     // Every action starts without the last one's message, in either slot; the flags travel with them.
@@ -333,6 +347,13 @@
         ClearErrors();
     }
 
+    // What an answered action closes: Cancel and another report's Act stay open to a click while it is sent, and
+    // the panel then open keeps what was typed in it.
+    private void CloseActionPanelOf(long reportId)
+    {
+        if (_activeReport?.ReportId == reportId) CloseActionPanel();
+    }
+
     private async Task ResolveNoActionAsync(long reportId)
     {
         _acting = true;
@@ -340,7 +361,7 @@
         try
         {
             await ModerationService.ResolveNoActionAsync(reportId, _actionNotes);
-            CloseActionPanel();
+            CloseActionPanelOf(reportId);
             await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
@@ -349,8 +370,8 @@
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Resolving a report (no action) failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowRefusal(reportId, Logger.UserMessageFor(ex, "Resolving a report (no action) failed unexpectedly"),
+                ex is SessionExpiredException);
         }
         finally { _acting = false; }
     }
@@ -368,7 +389,7 @@
         try
         {
             await ModerationService.ResolveWithRemovalAsync(report.ReportId, _actionNotes);
-            CloseActionPanel();
+            CloseActionPanelOf(report.ReportId);
             await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
@@ -377,8 +398,8 @@
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowRefusal(report.ReportId, Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly"),
+                ex is SessionExpiredException);
         }
         finally { _acting = false; }
     }
@@ -413,8 +434,7 @@
         {
             await ModerationService.ApplyAccountActionAsync(
                 reportId, action, submission.Reason, submission.SuspendedUntilUtc);
-            CancelAccountAction();
-            CloseActionPanel();
+            CloseActionPanelOf(reportId);
             await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
@@ -423,8 +443,8 @@
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowRefusal(reportId, Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly"),
+                ex is SessionExpiredException);
         }
         finally { _acting = false; }
     }

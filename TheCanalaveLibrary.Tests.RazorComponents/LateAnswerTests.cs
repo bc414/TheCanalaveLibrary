@@ -1,0 +1,512 @@
+using System.Text.Json;
+using AngleSharp.Dom;
+using Bunit;
+using FluentAssertions;
+using Microsoft.AspNetCore.Components;
+using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
+using Route = System.Collections.Generic.Dictionary<string, object?>;
+
+namespace TheCanalaveLibrary.Tests.RazorComponents;
+
+/// <summary>
+/// The answers <see cref="OvertakenLoadTests"/> does not see. A write made on one entity's page and answered once
+/// the page shows another, whether accepted or refused, changes nothing there and sends the reader nowhere. A load
+/// that a click starts within one component (a page of a list, a sort, a filter, a tree node) and that a later click
+/// overtakes leaves what the later one alone would have. Each case holds one answer back at the
+/// <see cref="AnswerDesk"/> and gives it out last. Tier: RazorComponents (bUnit).
+/// </summary>
+public class LateAnswerTests
+{
+    private const int LeftBehind = 6, Shown = 7;
+
+    // ── A write answered after the move ─────────────────────────────────────────────
+
+    public sealed record Write(Type Page, string Method, Func<int, Route> Route, Action<IRenderedComponent<DynamicComponent>> Click)
+    {
+        public override string ToString() => $"{Page.Name} {Method}";
+    }
+
+    public static TheoryData<Write> Writes() =>
+    [
+        new(typeof(BlogPostPage), nameof(IBlogPostWriteService.ToggleLikeAsync), Id("BlogPostId"), Press("♡")),
+        new(typeof(GroupPage), nameof(IGroupWriteService.LeaveAsync), Id("GroupId"), Press("Leave")),
+        new(typeof(GroupPage), nameof(IGroupWriteService.AddStoryAsync), Id("GroupId"), cut =>
+        {
+            Press("+ Add Story")(cut);
+            Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new StoryTitleSearchDto(1, "A story", "author")))(cut);
+        }),
+        new(typeof(GroupPage), nameof(IGroupWriteService.RemoveStoryAsync), Id("GroupId"), cut =>
+        {
+            Press("Remove from group")(cut);
+            Press("Remove")(cut);
+        }),
+        new(typeof(GroupFolderManagementPage), nameof(IGroupWriteService.SwapFoldersAsync), Id("GroupId"), Press("↓")),
+        new(typeof(GroupFolderManagementPage), nameof(IGroupWriteService.RenameFolderAsync), Id("GroupId"), cut =>
+        {
+            Press("Rename")(cut);
+            Press("Save")(cut);
+        }),
+        new(typeof(GroupFolderManagementPage), nameof(IGroupWriteService.CreateFolderAsync), Id("GroupId"), cut =>
+        {
+            cut.Find("#new-folder-name").Input("A folder");
+            Press("Create Folder")(cut);
+        }),
+        new(typeof(GroupFolderManagementPage), nameof(IGroupWriteService.DeleteFolderAsync), Id("GroupId"), cut =>
+        {
+            Press("Delete")(cut);
+            Press("Delete folder")(cut);
+        }),
+        new(typeof(GroupCreateEditPage), nameof(IGroupWriteService.UpdateGroupAsync), Id("GroupId"), Press("Save Changes")),
+        new(typeof(SeriesCreateEditPage), nameof(ISeriesWriteService.UpdateSeriesAsync), Id("SeriesId"), Press("Save Changes")),
+        new(typeof(SeriesCreateEditPage), nameof(ISeriesWriteService.RemoveStoryAsync), Id("SeriesId"), Press("Remove")),
+        new(typeof(SeriesCreateEditPage), nameof(ISeriesWriteService.SwapStoriesAsync), Id("SeriesId"), Press("↓")),
+        new(typeof(SeriesCreateEditPage), nameof(ISeriesWriteService.AddStoryAsync), Id("SeriesId"), cut =>
+        {
+            IElement stories = cut.Find("#series-add-story");
+            stories.Change(stories.QuerySelectorAll("option")[1].GetAttribute("value"));
+            Press("Add")(cut);
+        }),
+        new(typeof(SeriesCreateEditPage), nameof(ISeriesWriteService.DeleteSeriesAsync), Id("SeriesId"), cut =>
+        {
+            Press("Delete this series")(cut);
+            Press("Delete")(cut);
+        }),
+        new(typeof(CustomListPage), nameof(ICustomListWriteService.SetListVisibilityAsync), Id("ListId"), Press("Make public")),
+        new(typeof(CustomListPage), nameof(ICustomListWriteService.RemoveStoryAsync), Id("ListId"), Press("✕ Remove")),
+        new(typeof(CustomListPage), nameof(ICustomListWriteService.RenameListAsync), Id("ListId"), cut =>
+        {
+            Press("Rename")(cut);
+            Press("Save")(cut);
+        }),
+        new(typeof(CustomListPage), nameof(ICustomListWriteService.DeleteListAsync), Id("ListId"),
+            Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())),
+        new(typeof(MessagesPage), nameof(IMessagingWriteService.SendMessageAsync), Id("ConversationId"),
+            Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),
+        new(typeof(MessagesPage), nameof(IMessagingWriteService.SetArchivedAsync), Id("ConversationId"),
+            Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
+        new(typeof(MessagesPage), nameof(IMessagingReadService.GetConversationThreadAsync), Id("ConversationId"),
+            Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync())),
+        new(typeof(ModUsersPage), nameof(IModerationWriteService.ApplyAccountActionToUserAsync), Id("UserId"), cut =>
+        {
+            Press("Warn")(cut);
+            Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)))(cut);
+        }),
+        new(typeof(ModUsersPage), nameof(IModerationWriteService.SetCanAutoApproveAsync), Id("UserId"), cut =>
+        {
+            Press("Restore auto-approve")(cut);
+            cut.Find("#auto-approve-reason").Change("A reason");
+            Press("Confirm")(cut);
+        }),
+        new(typeof(ProfilePage), nameof(ISavedTagSelectionWriteService.CopyPublicSelectionAsync),
+            id => new() { ["UserId"] = id, ["Tab"] = "tag-selections" }, Press("Add to my filters")),
+        new(typeof(ProfilePage), nameof(IFollowingWriteService.RemoveVouchAsync), id => new() { ["UserId"] = id, ["Tab"] = "lists" },
+            Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(9))),
+        new(typeof(TagAdoptionDetailPage), nameof(IFanonWriteService.AdoptAsync), Id("TagId"), Press("Adopt")),
+    ];
+
+    [Theory]
+    [MemberData(nameof(Writes), DisableDiscoveryEnumeration = true)]
+    public async Task AWriteAnsweredAfterTheMove_ChangesNothingThere(Write write)
+    {
+        await using AnswerDesk undisturbed = new();
+        IRenderedComponent<DynamicComponent> direct = undisturbed.Open(write.Page, write.Route(Shown));
+        await undisturbed.SettleAsync();
+
+        foreach (Exception? refusal in new Exception?[] { null, new KeyNotFoundException(), new InvalidOperationException("A fault.") })
+        {
+            await using AnswerDesk desk = new();
+            IRenderedComponent<DynamicComponent> cut = desk.Open(write.Page, write.Route(LeftBehind));
+            await desk.SettleAsync();
+            desk.HoldNext(write.Method, refusal);
+            write.Click(cut);
+            await desk.SettleAsync();
+            desk.Held.Should().Be(write.Method, "the click asks for it");
+
+            AnswerDesk.Move(cut, write.Route(Shown));
+            await desk.SettleAsync();
+            await desk.ReleaseAsync();
+
+            string because = refusal is null ? "it was accepted on the page that was left" : $"it was refused on the page that was left ({refusal.GetType().Name})";
+            AnswerDesk.Shows(cut).Should().Be(AnswerDesk.Shows(direct), because);
+            desk.Navigation.History.Should().BeEmpty(because);
+            if (refusal is not null)
+                desk.Log.Entries.Should().Contain(e => ReferenceEquals(e.Exception, refusal), "no one is shown it, so the log is its only trace");
+        }
+    }
+
+    [Theory]
+    [InlineData(nameof(IReadingProgressWriteService.RecordProgressAsync))]
+    [InlineData(nameof(IUserStoryInteractionWriteService.MarkStartedAsync))]
+    public async Task AChapterReadToItsEnd_IsMarkedOnItsOwnStory_WhenTheReaderMovesOnMeanwhile(string held)
+    {
+        await using AnswerDesk desk = new();
+        Route chapterOf(int story) => new() { ["StoryId"] = story, ["ChapterNumber"] = 1, ["VersionOrder"] = null };
+        desk.Navigation.NavigateTo("/story/6/1?rec=5");
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterReadingPage), chapterOf(LeftBehind));
+        await desk.SettleAsync();
+        ChapterReadingPage page = cut.FindComponent<ChapterReadingPage>().Instance;
+        page.Chapter = page.Chapter! with { NextChapterNumber = null, StoryIsComplete = true }; // both marks are due at its end
+        desk.HoldNext(held);
+        Raise<ChapterReadingPage>(p => p.OnScrollProgress(1f))(cut);
+        await desk.SettleAsync();
+
+        desk.Navigation.NavigateTo("/story/7/1");
+        AnswerDesk.Move(cut, chapterOf(Shown));
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        desk.Calls.Where(c => c.StartsWith("Mark")).Should().Equal(["MarkStartedAsync(6, 5)", "MarkCompletedAsync(6)"]);
+        desk.Calls.Should().NotContain(c => c.StartsWith("GetHelpfulPromptAsync"), "the page no longer shows that story");
+    }
+
+    // ── A load overtaken by a later one within the component ────────────────────────
+
+    public sealed record Overlap(string Name, Type Component, Route Parameters, string Method,
+        Action<IRenderedComponent<DynamicComponent>> First, Action<IRenderedComponent<DynamicComponent>> Second,
+        Action<IRenderedComponent<DynamicComponent>>? Before = null)
+    {
+        public override string ToString() => $"{Component.Name} {Name}";
+    }
+
+    public static TheoryData<Overlap> Overlaps()
+    {
+        StoryFilterDto sorted(int pinned) => new() { Sort = DefaultSortOrder.DatePublished, IncludedTagIds = [pinned], RandomSeed = 1 };
+        Action<IRenderedComponent<DynamicComponent>> page(int n) => Raise<StoryDeck>(d => d.OnPageChanged.InvokeAsync(n));
+        Action<IRenderedComponent<DynamicComponent>> filter(StoryFilterDto f) => Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(f));
+        Action<IRenderedComponent<DynamicComponent>> exclude(params UserStoryInteractionTypeEnum[] kinds) =>
+            Raise<UserStoryInteractionFilter>(f => f.OnChanged.InvokeAsync(kinds));
+        Route bookshelf = new() { ["Tab"] = "favorites" };
+        Route favorites = new() { ["UserId"] = Shown, ["Tab"] = "favorites" };
+        Route list = new() { ["ListId"] = Shown };
+        Route tree = new() { ["UserId"] = null, ["StoryId"] = Shown };
+        Route tab = new() { ["RootUser"] = new UserCardDto(Shown, "Root", null, null, []), ["CurrentUserId"] = AnswerDesk.Viewer };
+        void pick(IRenderedComponent<DynamicComponent> cut, int nth) =>
+            cut.FindAll("button").Where(b => b.TextContent.Contains("by AuthorName")).ElementAt(nth).Click();
+
+        return
+        [
+            new("pages", typeof(BookshelvesPage), bookshelf, "GetListingsAsync", page(2), page(3)),
+            new("a page's marks", typeof(BookshelvesPage), bookshelf, "GetStatesByStoryIdsAsync", page(2), page(3)),
+            new("a page and a filter", typeof(BookshelvesPage), bookshelf, "GetListingsAsync", page(2), filter(sorted(1))),
+            new("pages", typeof(ProfilePage), favorites, "GetListingsAsync", page(2), page(3)),
+            new("a page's marks", typeof(ProfilePage), favorites, "GetStatesByStoryIdsAsync", page(2), page(3)),
+            new("sorts", typeof(CustomListPage), list, "GetListStoryIdsAsync",
+                cut => cut.Find("#list-sort").Change("TitleAsc"), cut => cut.Find("#list-sort").Change("TitleDesc")),
+            new("filters", typeof(TreeSearchPage), tree, "SearchAsync", filter(sorted(1)), filter(sorted(2) with { Sort = DefaultSortOrder.Relevance })),
+            new("filters", typeof(SearchPage), [], "GetListingsAsync", filter(sorted(1)), filter(sorted(2) with { Page = 1, Sort = DefaultSortOrder.Relevance })),
+            new("a batch and a filter", typeof(SearchPage), [], "GetRandomBatchAsync", Press("Give me more"), filter(sorted(1))),
+            new("a filter's tags", typeof(SearchPage), [], "GetTagChipsByIdsAsync", filter(sorted(1)), filter(sorted(2))),
+            new("nodes", typeof(ExploreTab), tab, "GetUserNeighborsAsync", Node(0), Node(1)),
+            new("nodes", typeof(DeepDiveTab), tab, "GetUserNeighborsAsync", Node(0), Node(1)),
+            new("filters", typeof(RelatedStoriesSection), new() { ["StoryId"] = Shown, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetAlsoFavoritedAsync",
+                exclude(UserStoryInteractionTypeEnum.Favorite), exclude(UserStoryInteractionTypeEnum.Ignore)),
+            new("pages", typeof(CommentSection), new() { ["GroupId"] = Shown, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetGroupCommentsAsync",
+                Raise<PaginationControls>(p => p.OnPageChanged.InvokeAsync(2)), Raise<PaginationControls>(p => p.OnPageChanged.InvokeAsync(3))),
+            new("the resolved box", typeof(ModReportsPage), [], "GetReportQueueAsync",
+                cut => cut.Find("input[type=checkbox]").Change(true), cut => cut.Find("input[type=checkbox]").Change(false)),
+            new("sorts", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync",
+                cut => { Press("Load saved")(cut); cut.Find("select").Change("2"); },
+                cut => { if (cut.FindAll("select").Count == 0) Press("Load saved")(cut); cut.Find("select").Change("3"); }),
+            new("applies", typeof(TagFilter), [], "GetSelectionDetailAsync", PressNth("Apply", 0), PressNth("Apply", 1), Before: Press("Load saved")),
+            new("picks", typeof(SpotlightRedemptionPage), [], "GetForStoryAsync",
+                cut => { pick(cut, 0); Press("Change")(cut); }, cut => pick(cut, 1)),
+            new("a group's stories and the other axis", typeof(FanonAxisPage), new() { ["AxisSlug"] = "characters" }, "GetGroupStoriesAsync",
+                cut => cut.Find("button.font-medium").Click(), cut => AnswerDesk.Move(cut, new Route { ["AxisSlug"] = "settings" })),
+            new("the rows after an adoption", typeof(TagAdoptionDetailPage), new() { ["TagId"] = Shown }, "GetMyAdoptionPageAsync",
+                PressNth("Adopt", 0), PressNth("Adopt", 1)),
+            new("the banner after a vouch's removal", typeof(ProfilePage), new() { ["UserId"] = Shown, ["Tab"] = "lists" }, "GetProfileHeaderAsync",
+                Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(8)), Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(9))),
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(Overlaps), DisableDiscoveryEnumeration = true)]
+    public async Task AnEarlierLoadAnsweredLast_LeavesWhatTheLaterOneShows(Overlap overlap)
+    {
+        async Task<string> showsAsync(bool overlapped, Exception? fault = null)
+        {
+            await using AnswerDesk desk = new();
+            IRenderedComponent<DynamicComponent> cut = desk.Open(overlap.Component, overlap.Parameters);
+            await desk.SettleAsync();
+            overlap.Before?.Invoke(cut);
+            await desk.SettleAsync();
+            if (overlapped)
+            {
+                desk.HoldNext(overlap.Method, fault);
+                overlap.First(cut);
+                await desk.SettleAsync();
+                desk.Held.Should().Be(overlap.Method, "the first click asks for it");
+            }
+            overlap.Second(cut);
+            await desk.SettleAsync();
+            if (overlapped) await desk.ReleaseAsync();
+            return AnswerDesk.Shows(cut);
+        }
+
+        string expected = await showsAsync(overlapped: false);
+        (await showsAsync(overlapped: true)).Should().Be(expected);
+        (await showsAsync(overlapped: true, new InvalidOperationException("A fault."))).Should().Be(expected, "its fault goes with it");
+    }
+
+    // ── An editor opened while another's save is being answered ─────────────────────
+
+    [Fact]
+    public async Task ASavedSelectionsRename_SavesWhatWasTypedForIt_AndLeavesTheNextRowsBoxOpen()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SavedTagSelectionLoadFlyout), new Route());
+        Press("Load saved")(cut);
+        await desk.SettleAsync();
+        void type(int row, string name)
+        {
+            cut.FindAll("button[aria-label='More actions']")[row].Click();
+            Press("Rename / edit note")(cut);
+            cut.Find("input[type=text]").Input(name);
+        }
+        type(0, "first");
+        desk.HoldNext(nameof(ISavedTagSelectionReadService.GetSelectionDetailAsync));
+        Press("Save")(cut);
+        type(1, "second");
+
+        await desk.ReleaseAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("UpdateAsync")).Which.Should().Contain("Nickname = first,");
+        cut.Find("input[type=text]").GetAttribute("value").Should().Be("second");
+    }
+
+    [Theory]
+    [InlineData(nameof(ICommentWriteService.PostGroupCommentAsync))]
+    [InlineData(nameof(ICommentWriteService.EditCommentAsync))]
+    public async Task ACommentsEditor_StaysOpen_WhenAnotherCommentsIsSaved(string save)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection),
+            new Route { ["GroupId"] = Shown, ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        Raise<PaginationControls>(p => p.OnPageChanged.InvokeAsync(2))(cut); // a page the save would leave
+        await desk.SettleAsync();
+        CommentEditor open(int nth)
+        {
+            CommentItem item = cut.FindComponents<CommentItem>()[nth].Instance;
+            cut.InvokeAsync(() => (save == nameof(ICommentWriteService.EditCommentAsync) ? item.OnEdit : item.OnReply).InvokeAsync(item.Comment.CommentId));
+            return editor();
+        }
+        CommentEditor editor() => cut.FindComponents<CommentEditor>().Single(e => e.Instance.OnCancel.HasDelegate).Instance;
+        CommentEditor first = open(0);
+        desk.HoldNext(save);
+        _ = cut.InvokeAsync(() => first.OnSave.InvokeAsync("<p>Typed</p>"));
+        CommentEditor second = open(1);
+
+        await desk.ReleaseAsync();
+
+        second.Should().NotBeSameAs(first);
+        editor().Should().BeSameAs(second, "what is typed in it is the editor's own");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReportsPanel_KeepsWhatWasTyped_WhenAnotherReportsActionIsAnswered(bool refused)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModReportsPage), new Route());
+        await desk.SettleAsync();
+        PressNth("Act", 0)(cut);
+        desk.HoldNext(nameof(IModerationWriteService.ResolveNoActionAsync), refused ? new SessionExpiredException() : null);
+        Press("No action")(cut);
+        PressNth("Act", 1)(cut);
+        cut.Find("#action-notes").Change("typed for the second");
+
+        await desk.ReleaseAsync();
+
+        IElement notes = cut.Find("#action-notes");
+        notes.GetAttribute("value").Should().Be("typed for the second");
+        notes.ParentElement!.ParentElement!.TextContent.Should().NotContain(new SessionExpiredException().Message, "it is not this report's");
+        cut.Markup.Contains(new SessionExpiredException().Message).Should().Be(refused, "a refusal shows over the queue");
+    }
+
+    // ── A choice made while the viewer's defaults are being read ────────────────────
+
+    [Theory]
+    [InlineData(typeof(SearchPage), 1, nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync))]
+    [InlineData(typeof(SearchPage), 3, nameof(IUserSettingsService.GetMySettingsAsync))] // the panel's own read of them is the second
+    [InlineData(typeof(TreeSearchPage), 1, nameof(IStoryReadService.GetListingsByIdsAsync))]
+    [InlineData(typeof(TreeSearchPage), 3, nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync))]
+    public async Task AFilterAppliedWhileTheDefaultsAreRead_Stands(Type page, int call, string held)
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldCall(call);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, page == typeof(SearchPage) ? [] : new Route { ["UserId"] = null, ["StoryId"] = Shown });
+        await desk.SettleAsync();
+        (desk.Held, desk.HeldBy).Should().Be((held, page));
+        StoryFilterDto applied = new()
+        {
+            TextQuery = "applied", Sort = DefaultSortOrder.Relevance, PageSize = 7,
+            ExcludedInteractions = [UserStoryInteractionTypeEnum.Complete],
+        };
+        Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(applied))(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponent<ResultsFilterPanel>().Instance.InitialFilter.Should().BeEquivalentTo(applied);
+    }
+
+    [Fact]
+    public async Task ARelatedStoriesFilterChosenWhileTheDefaultsAreRead_Stands()
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RelatedStoriesSection),
+            new Route { ["StoryId"] = Shown, ["CurrentUserId"] = AnswerDesk.Viewer });
+        Raise<UserStoryInteractionFilter>(f => f.OnChanged.InvokeAsync([UserStoryInteractionTypeEnum.Complete]))(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponent<UserStoryInteractionFilter>().Instance.ExcludedKinds.Should().Equal(UserStoryInteractionTypeEnum.Complete);
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("GetAlsoFavoritedAsync"), "the choice has loaded its own stories");
+    }
+
+    // ── Components that outlive what they were opened for ───────────────────────────
+
+    [Fact]
+    public async Task AReportSentBeforeTheDialogWasOpenedForSomethingElse_SaysNothingThere()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ReportDialog), new Route());
+        Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, LeftBehind))(cut);
+        await desk.SettleAsync();
+        cut.Find("#report-reason").Change(cut.FindAll("#report-reason option")[1].GetAttribute("value"));
+        desk.HoldNext(nameof(IReportSubmissionService.SubmitReportAsync));
+        Press("Submit Report")(cut);
+        Press("Cancel")(cut);
+
+        Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, Shown))(cut);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        cut.Markup.Should().Contain("Submit Report").And.NotContain("Your report has been submitted");
+    }
+
+    [Fact]
+    public async Task AStorysViews_NeverShowOnTheNextStoryInItsSlot()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryViewStats), new Route { ["StoryId"] = LeftBehind });
+        desk.HoldNext(nameof(IStoryReadService.GetStoryTotalViewsAsync));
+        Press("View stats")(cut);
+        AnswerDesk.Move(cut, new Route { ["StoryId"] = Shown });
+
+        await desk.ReleaseAsync();
+
+        cut.Find("button").TextContent.Trim().Should().Be("View stats");
+    }
+
+    [Theory]
+    [InlineData(TreeSearchTab.Explore)]
+    [InlineData(TreeSearchTab.DeepDive)]
+    public async Task AManualTreeTab_GrowsTheNewRootsTree_AfterAMoveToAnotherRoot(TreeSearchTab tab)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = null, ["StoryId"] = LeftBehind });
+        await desk.SettleAsync();
+        Raise<TreeSearchTabStrip>(s => s.OnTabChanged.InvokeAsync(tab))(cut);
+        await desk.SettleAsync();
+        int rootOf() => cut.FindComponent<ManualTreeCanvas>().Instance.Root.EntityId;
+        int left = rootOf();
+
+        AnswerDesk.Move(cut, new Route { ["UserId"] = null, ["StoryId"] = Shown });
+        await desk.SettleAsync();
+
+        rootOf().Should().NotBe(left).And.Be(cut.FindComponent<StoryCard>().Instance.Story.StoryId,
+            "the tree is saved on the device under the root the page shows");
+    }
+
+    [Fact]
+    public async Task ATreeSearchFilter_GoesFromThePanelToo_AfterAMoveToAnotherRoot()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = null, ["StoryId"] = LeftBehind });
+        await desk.SettleAsync();
+        cut.Find("#rfp-text-query").Input("typed for the first root");
+        cut.Find("#rfp-apply").Click();
+        await desk.SettleAsync();
+
+        AnswerDesk.Move(cut, new Route { ["UserId"] = null, ["StoryId"] = Shown });
+        await desk.SettleAsync();
+
+        cut.Find("#rfp-text-query").GetAttribute("value").Should().BeNullOrEmpty("the new root's search runs without it");
+    }
+
+    // ── Discover's filter kept on the device, which its first visit reads ───────────
+
+    private static readonly DiscoveryFilterSnapshot Kept =
+        new("kept", [], [], TagIncludeMode.And, [UserStoryInteractionTypeEnum.Ignore], [], [], DefaultSortOrder.Random);
+
+    private static string KeptText => JsonSerializer.Serialize(Kept, JsonSerializerOptions.Web);
+
+    [Fact]
+    public async Task Discover_ADeviceFilterReadAfterTheViewerAppliedOne_LeavesTheAppliedOne()
+    {
+        await using AnswerDesk desk = new();
+        var device = desk.JSInterop.Setup<string?>("canalaveDeviceStore.load", SearchPage.FilterKey(AnswerDesk.Viewer));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SearchPage), new Route());
+        await desk.SettleAsync();
+        Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(new StoryFilterDto { TextQuery = "applied" }))(cut);
+        await desk.SettleAsync();
+
+        device.SetResult(KeptText);
+        // The script's answer reaches the page through a few turns of its dispatcher, not through the desk.
+        for (int turn = 0; turn < 10; turn++) await cut.InvokeAsync(() => { });
+        await desk.SettleAsync();
+
+        cut.FindComponent<ResultsFilterPanel>().Instance.InitialFilter!.TextQuery.Should().Be("applied");
+    }
+
+    [Fact]
+    public async Task Discover_TheViewersDefaultsAnsweredLast_LeaveTheDeviceFilterItsOwn()
+    {
+        await using AnswerDesk desk = new();
+        desk.JSInterop.Setup<string?>("canalaveDeviceStore.load", SearchPage.FilterKey(AnswerDesk.Viewer)).SetResult(KeptText);
+        desk.HoldNext(nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SearchPage), new Route());
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        StoryFilterDto shown = cut.FindComponent<ResultsFilterPanel>().Instance.InitialFilter!;
+        shown.TextQuery.Should().Be("kept");
+        shown.ExcludedInteractions.Should().Equal(Kept.ExcludedInteractions);
+    }
+
+    private static Func<int, Route> Id(string parameter) => id => new() { [parameter] = id };
+
+    private static Action<IRenderedComponent<DynamicComponent>> Press(string text) => cut =>
+        cut.FindAll("button").First(b => b.TextContent.Trim() == text || (text.Length == 1 && b.TextContent.Trim().StartsWith(text))).Click();
+
+    private static Action<IRenderedComponent<DynamicComponent>> PressNth(string text, int nth) => cut =>
+        cut.FindAll("button").Where(b => b.TextContent.Trim() == text).ElementAt(nth).Click();
+
+    /// <summary>Raises a child's callback as the child would, without waiting for its answer.</summary>
+    private static Action<IRenderedComponent<DynamicComponent>> Raise<T>(Func<T, Task> callback) where T : IComponent => cut =>
+    {
+        T child = cut.FindComponent<T>().Instance;
+        Task raised = cut.InvokeAsync(() => callback(child));
+        if (raised.IsFaulted) raised.GetAwaiter().GetResult();
+    };
+
+    /// <summary>Clicks one of two users put on a manual tree's root.</summary>
+    private static Action<IRenderedComponent<DynamicComponent>> Node(int nth) => cut =>
+    {
+        ManualTreeCanvas canvas = cut.FindComponent<ManualTreeCanvas>().Instance;
+        if (canvas.Root.Children.Count == 0)
+            foreach (int user in new[] { 71, 72 })
+            {
+                canvas.Root.AddChild(isStory: false, user, ManualTreeEdge.StoryFavoriter, ghost: false);
+                ((IDictionary<(bool, int), ManualTreeNodeDisplay>)canvas.Displays)[(false, user)] = new($"User {user}", null);
+            }
+        Raise<ManualTreeCanvas>(c => c.OnNodeClicked.InvokeAsync(c.Root.Children[nth]))(cut);
+    };
+}

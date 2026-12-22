@@ -204,6 +204,12 @@ wraps `EditorView` MUST carry a unique `aria-label` attribute; tests find it wit
 (See `CommentEditor.razor` for the pattern: `aria-label="@SaveLabel"` on the save button,
 `aria-label="Cancel"` on the cancel button.)
 
+**A late answer is tested through `AnswerDesk`**, which stands in for every service at once: it answers
+each call with data made up from the result type and the ids asked for, gives the answers out one at a
+time on the renderer's dispatcher, and can hold one back to give it out last. `OvertakenLoadTests` finds
+every page with a route parameter itself; a page that reads a text value from its route, such as a tab,
+adds its values to `TextValues`. A write, or a load a click starts, adds a line to `LateAnswerTests`.
+
 **Does not belong here:** full auth flows, real service calls, or anything requiring a real
 server circuit (SignalR). Keep components thin (push pure logic down to Core so Unit covers it).
 

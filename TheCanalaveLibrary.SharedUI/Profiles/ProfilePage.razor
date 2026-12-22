@@ -440,8 +440,10 @@ else
     private int _blogPage = 1;
 
     private bool _initialized;
-    private int _loadedUserId = int.MinValue;      // sentinel; no real UserId equals this
-    private ProfileTab _loadedTab = (ProfileTab)(-1); // sentinel; outside valid enum range
+    // The route whose load last began (sentinel: no real UserId equals this; a null tab is a bad slug), and the
+    // user whose banner has arrived. A tab move during the banner's load leaves the two apart.
+    private (int UserId, ProfileTab? Tab) _loadedRoute = (int.MinValue, null);
+    private int _loadedUserId = int.MinValue;
 
     // ── Presentation helpers (from the former ProfileDesktop composite) ───────────
     private ReportDialog _reportDialog = default!;
@@ -500,96 +502,80 @@ else
     {
         // One-time: resolve the current viewer's identity (auth doesn't change mid-session).
         _currentUserId = (await AuthState).User.GetUserId();
-        _isOwner = _currentUserId.HasValue && _currentUserId.Value == UserId;
 
         ReaderSettingsDto? reader = await SettingsService.GetViewerReaderSettingsAsync(_currentUserId, Logger);
         if (reader is { DefaultPaginationSize: > 0 }) _storyPageSize = reader.DefaultPaginationSize;
-        _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
 
-        // Parse tab; bad slug → 404.
-        ProfileTab? parsed = ProfileTabSlug.Parse(Tab);
-        if (parsed is null) { Nav.NotFound(); _initialized = true; return; }
-        _tab = parsed.Value;
-
-        await LoadHeaderAsync(restore: true);
-        if (Header is not null)
-            await LoadTabPayloadAsync();
-
-        _loadedUserId = UserId;
-        _loadedTab = _tab;
-        _isLoading = false;
-        _initialized = true;
+        _initialized = true; // before the load, so that a move during it starts its own
+        await LoadRouteAsync(restore: true).UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
     {
         // Fires on every same-component navigation (tab strip / UserId change).
-        if (!_initialized) return;
+        if (_initialized) await LoadRouteAsync(restore: false).UnlessOvertaken(() => _loads, Logger);
+    }
 
-        ProfileTab? parsed = ProfileTabSlug.Parse(Tab);
-        if (parsed is null) { Nav.NotFound(); return; }
-        ProfileTab newTab = parsed.Value;
+    // Counts the loads of a profile, a tab, a page or a filter, so that an answer a later one overtook is dropped.
+    private int _loads;
 
-        bool userChanged = UserId != _loadedUserId;
-        bool tabChanged  = newTab != _loadedTab;
-        if (!userChanged && !tabChanged) return;
+    private async Task LoadRouteAsync(bool restore)
+    {
+        ProfileTab? tab = ProfileTabSlug.Parse(Tab);
+        if ((UserId, tab) == _loadedRoute) return;
+        _loadedRoute = (UserId, tab);
+        int load = ++_loads;
+        if (tab is null) { Nav.NotFound(); return; } // bad slug → 404
 
-        _tab = newTab;
+        _tab = tab.Value;
         _isLoading = true;
+        _isOwner = _currentUserId.HasValue && _currentUserId.Value == UserId;
         _removeVouchError = null;
         _removeVouchErrorIsSessionExpired = false;
         _copyErrorSelectionId = null;
+        _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
+        _blogPage = 1;
 
         // Internal SPA navigations never prerender, so the tab payload persisted from the previous
         // user/tab must not short-circuit the reload — clear it and let the loaders fetch
         // plain (layer3-logic.md §"Route-Parameter Dispatchers"). Header is handled below.
-        ClearTabPayload();
+        if (!restore) ClearTabPayload();
 
-        if (userChanged)
+        // Banner + relationship are tied to UserId: a move between two tabs of one user keeps them, and
+        // reloads the payload only. Header stays until the plain fetch replaces it: a PageTitle render queued
+        // earlier in this batch still reads Header.Username after this method yields.
+        if (UserId != _loadedUserId)
         {
-            // Banner + relationship are tied to UserId — reload both. Header stays until the plain
-            // fetch replaces it: a PageTitle render queued earlier in this batch still reads
-            // Header.Username after this method yields.
-            _isOwner = _currentUserId.HasValue && _currentUserId.Value == UserId;
-            _loadedUserId = UserId;
-            _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
-            _blogPage = 1;
-            await LoadHeaderAsync(restore: false);
-            if (Header is not null)
-                await LoadTabPayloadAsync();
+            await LoadHeaderAsync(restore, load);
+            if (load != _loads) return;
         }
-        else
-        {
-            // Same user, different tab — keep banner, reload payload only.
-            _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
-            _blogPage = 1;
-            await LoadTabPayloadAsync();
-        }
-
-        _loadedTab = _tab;
-        _isLoading = false;
+        if (Header is not null)
+            await LoadTabPayloadAsync(load);
+        if (load == _loads) _isLoading = false;
     }
 
-    // Loads the tab-independent banner and relationship state. Restore-or-fetch on Header (??=)
-    // for the initial load, which may restore it from the prerender payload; the userChanged
-    // reload fetches plain. The relationship overlay is per-viewer ephemeral and always fetches.
-    private async Task LoadHeaderAsync(bool restore)
+    // Loads the tab-independent banner and relationship state. Restore-or-fetch on Header
+    // for the initial load, which may restore it from the prerender payload; a move to another user
+    // fetches plain. The relationship overlay is per-viewer ephemeral and always fetches.
+    private async Task LoadHeaderAsync(bool restore, int load)
     {
-        if (restore) Header ??= await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
-        else Header = await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
-        _relationship = null;
-        if (Header is not null && _currentUserId.HasValue && !_isOwner)
-            _relationship = await FollowingReadService.GetRelationshipStateAsync(UserId);
-
+        ProfileHeaderDto? header = (restore ? Header : null)
+            ?? await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
+        if (load != _loads) return;
+        UserRelationshipStateDto? relationship = header is not null && _currentUserId.HasValue && !_isOwner
+            ? await FollowingReadService.GetRelationshipStateAsync(UserId)
+            : null;
         // Honest empty states (WU-AccessGate Phase 1): the header read conflates missing,
         // Private, and UsersOnly-as-anonymous into null — a second, null-path-only read
         // distinguishes them so a missing user is a real 404 while a hidden profile says why.
-        if (Header is null)
-        {
-            _accessState = await ProfileReadService.GetProfileAccessStateAsync(UserId);
-            if (_accessState is ProfileAccessState.NotFound or ProfileAccessState.Visible)
-                Nav.NotFound(); // Visible-but-null-header is unreachable; treat as not-found.
-        }
+        ProfileAccessState accessState = header is null
+            ? await ProfileReadService.GetProfileAccessStateAsync(UserId)
+            : ProfileAccessState.Visible;
+        if (load != _loads) return;
+
+        (Header, _relationship, _accessState, _loadedUserId) = (header, relationship, accessState, UserId);
+        if (Header is null && _accessState is ProfileAccessState.NotFound or ProfileAccessState.Visible)
+            Nav.NotFound(); // Visible-but-null-header is unreachable; treat as not-found.
     }
 
     // Clears every persisted tab payload — called before any non-initial reload so the loaders'
@@ -607,36 +593,31 @@ else
 
     // ── Tab payload loading ───────────────────────────────────────────────────────
 
-    private Task LoadTabPayloadAsync() => _tab switch
+    private Task LoadTabPayloadAsync(int load) => _tab switch
     {
-        ProfileTab.Profile       => LoadBioAsync(),
-        ProfileTab.Blog          => LoadBlogAsync(),
-        ProfileTab.Series        => LoadSeriesAsync(),
-        ProfileTab.TagSelections => LoadTagSelectionsAsync(),
-        ProfileTab.Lists         => LoadPublicListsAsync(),
-        _                        => LoadStoryTabAsync(),
+        ProfileTab.Profile       => LoadBioAsync(load),
+        ProfileTab.Blog          => LoadBlogAsync(load),
+        ProfileTab.Series        => LoadSeriesAsync(load),
+        ProfileTab.TagSelections => LoadTagSelectionsAsync(load),
+        ProfileTab.Lists         => LoadPublicListsAsync(load),
+        _                        => LoadStoryTabAsync(load),
     };
 
-    private async Task LoadBioAsync()
+    private async Task LoadBioAsync(int load)
     {
-        // ??= restore-or-fetch. A legitimately-null bio refetches (null is ambiguous) — harmless.
-        BioHtml ??= await ProfileReadService.GetProfileTextAsync(UserId);
+        // Restore-or-fetch. A legitimately-null bio refetches (null is ambiguous) — harmless.
+        string? bio = BioHtml ?? await ProfileReadService.GetProfileTextAsync(UserId);
+        if (load == _loads) BioHtml = bio;
     }
 
-    private async Task LoadStoryTabAsync()
+    private async Task LoadStoryTabAsync(int load)
     {
         // Candidate IDs always fetch (not persisted) so filter/page changes keep working.
-        _candidateIds = await GetCandidateIdsForTabAsync(_tab);
-        if (StoryItems is null)
-        {
-            await ReloadStoryListingsAsync();
-        }
-        else
-        {
-            // Restored listings — the per-viewer states + disclosure still need fetching.
-            await LoadInteractionStatesAsync();
-            await LoadGatedDisclosureAsync(IsPersonalScope);
-        }
+        IReadOnlyList<int> candidateIds = await GetCandidateIdsForTabAsync(_tab);
+        if (load != _loads) return;
+        _candidateIds = candidateIds;
+        // Restored listings are kept — the per-viewer states + disclosure still need fetching.
+        await ReloadStoryListingsAsync(load, restored: StoryItems);
     }
 
     // Owner viewing their own Favorites or Authored tab hydrates Personal-plane (their own
@@ -645,22 +626,29 @@ else
     private bool IsPersonalScope => _isOwner && _tab is ProfileTab.Favorites or ProfileTab.Authored;
 
     // Plain fetch — also the filter/page-change path, which must never be short-circuited by
-    // persisted state.
-    private async Task ReloadStoryListingsAsync()
+    // persisted state: only the first load passes the listings it restored.
+    private async Task ReloadStoryListingsAsync(int load, StoryListingDto[]? restored = null)
     {
         bool personalScope = IsPersonalScope;
-        (StoryItems, StoryTotalCount) = await StoryReadService.GetListingsAsync(_storyFilter, _candidateIds, personalScope);
-        await LoadInteractionStatesAsync();
-        await LoadGatedDisclosureAsync(personalScope);
+        (StoryListingDto[] items, int totalCount) = restored is not null
+            ? (restored, StoryTotalCount)
+            : await StoryReadService.GetListingsAsync(_storyFilter, _candidateIds, personalScope);
+        if (load != _loads) return;
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = items.Length > 0 && _currentUserId.HasValue
+            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. items.Select(i => i.StoryId)], Logger)
+            : new Dictionary<int, UserStoryInteractionStateDto>();
+        if (load != _loads) return;
+        IReadOnlyList<GatedMetadataDto> gatedItems = await GetGatedDisclosureAsync(personalScope);
+        if (load != _loads) return;
+        (StoryItems, StoryTotalCount, _interactionStates, _gatedItems) = (items, totalCount, states, gatedItems);
     }
 
     // Mature count-line disclosure (WU-AccessGate, person-scoped listing surfaces): the M items
     // this tab's ceiling hid, as minimal gated cards. Authored uses the dedicated author read
     // (visible-id reads never leak rating-hidden ids cross-user); Favorites/Recommendations pass
     // their raw candidate sets.
-    private async Task LoadGatedDisclosureAsync(bool personalScope)
-    {
-        _gatedItems = personalScope
+    private async Task<IReadOnlyList<GatedMetadataDto>> GetGatedDisclosureAsync(bool personalScope) =>
+        personalScope
             ? []
             : _tab switch
             {
@@ -669,41 +657,37 @@ else
                     await StoryReadService.GetGatedCardsAsync([.. _candidateIds]),
                 _ => [],
             };
-    }
 
-    private async Task LoadInteractionStatesAsync()
-    {
-        _interactionStates = new Dictionary<int, UserStoryInteractionStateDto>();
-        if (StoryItems is not { Length: > 0 } || !_currentUserId.HasValue) return;
-
-        _interactionStates = await InteractionReadService.GetStatesOrUnmarkedAsync(
-            [.. StoryItems.Select(i => i.StoryId)], Logger);
-    }
-
-    private async Task LoadBlogAsync()
+    private async Task LoadBlogAsync(int load)
     {
         // Restore-or-fetch: BlogPosts is cleared by every non-initial path (ClearTabPayload /
         // HandleBlogPageChanged), so non-null here means the initial load restored it.
         if (BlogPosts is null)
         {
-            (BlogPosts, BlogTotalCount) = await BlogPostReadService.GetByAuthorAsync(
+            (BlogPostListingDto[] posts, int totalCount) = await BlogPostReadService.GetByAuthorAsync(
                 UserId, _blogPage, BlogPageSize, includeUnpublished: _isOwner);
+            if (load == _loads) (BlogPosts, BlogTotalCount) = (posts, totalCount);
         }
     }
 
-    private async Task LoadSeriesAsync()
+    private async Task LoadSeriesAsync(int load)
     {
-        SeriesItems ??= await SeriesReadService.GetSeriesByAuthorAsync(UserId);
+        IReadOnlyList<SeriesListingDto> series = SeriesItems ?? await SeriesReadService.GetSeriesByAuthorAsync(UserId);
+        if (load == _loads) SeriesItems = series;
     }
 
-    private async Task LoadTagSelectionsAsync()
+    private async Task LoadTagSelectionsAsync(int load)
     {
-        TagSelectionItems ??= await TagSelectionReadService.GetPublicSelectionsByUserAsync(UserId);
+        IReadOnlyList<SavedTagSelectionDetailDto> selections =
+            TagSelectionItems ?? await TagSelectionReadService.GetPublicSelectionsByUserAsync(UserId);
+        if (load == _loads) TagSelectionItems = selections;
     }
 
-    private async Task LoadPublicListsAsync()
+    private async Task LoadPublicListsAsync(int load)
     {
-        PublicListItems ??= await CustomListReadService.GetPublicListsByUserAsync(UserId);
+        IReadOnlyList<CustomListSummaryDto> lists =
+            PublicListItems ?? await CustomListReadService.GetPublicListsByUserAsync(UserId);
+        if (load == _loads) PublicListItems = lists;
     }
 
     private Task<IReadOnlyList<int>> GetCandidateIdsForTabAsync(ProfileTab tab) => tab switch
@@ -719,13 +703,13 @@ else
     private async Task HandleStoryFilterChanged(StoryFilterDto filter)
     {
         _storyFilter = filter with { Page = 1 };
-        await ReloadStoryListingsAsync();
+        await ReloadStoryListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
     private async Task HandleStoryPageChanged(int page)
     {
         _storyFilter = _storyFilter with { Page = page };
-        await ReloadStoryListingsAsync();
+        await ReloadStoryListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
     // ── Blog tab event handlers ───────────────────────────────────────────────────
@@ -734,7 +718,7 @@ else
     {
         _blogPage = page;
         BlogPosts = null; // force a plain fetch — persisted state never applies to page turns
-        await LoadBlogAsync();
+        await LoadBlogAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
     /// <summary>
@@ -748,20 +732,36 @@ else
 
     private async Task HandleRemoveVouchAsync(int vouchedUserId)
     {
+        int userId = UserId;
         _removeVouchError = null;
         _removeVouchErrorIsSessionExpired = false;
         try
         {
             await FollowingWriteService.RemoveVouchAsync(vouchedUserId);
-            // Reload the banner's vouch list — refresh the header (plain assignment: this is a
-            // post-write refresh, never a restore site).
-            Header = await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
+            await ReloadVouchesAsync(userId).UnlessOvertaken(() => _vouchReloads, Logger);
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Removing the vouch for user {VouchedUserId} failed after the profile was left", vouchedUserId);
         }
         catch (Exception ex)
         {
             _removeVouchError = Logger.UserMessageFor(ex, "Removing the vouch for user {VouchedUserId} failed unexpectedly", vouchedUserId);
             _removeVouchErrorIsSessionExpired = ex is SessionExpiredException;
         }
+    }
+
+    // Counts the reloads after a removal: every vouch's Remove stays open to a click during one, so only the last
+    // one's list is shown.
+    private int _vouchReloads;
+
+    // The vouch list comes with the banner's header (plain assignment: this is a post-write refresh, never a
+    // restore site). Only the owner is offered the removal.
+    private async Task ReloadVouchesAsync(int userId)
+    {
+        int reload = ++_vouchReloads;
+        ProfileHeaderDto? header = await ProfileReadService.GetProfileHeaderAsync(userId, includePrivate: true);
+        if (reload == _vouchReloads && userId == _loadedUserId) Header = header;
     }
 
     // ── Tag Selections tab — copy-on-write share (WU43) ───────────────────────────
@@ -775,6 +775,7 @@ else
     /// </summary>
     private async Task HandleCopyTagSelectionAsync(int sourceId)
     {
+        int userId = UserId;
         _copyErrorSelectionId = null;
         _copyError = null;
         _copyErrorIsSessionExpired = false;
@@ -782,6 +783,10 @@ else
         {
             await TagSelectionWriteService.CopyPublicSelectionAsync(sourceId);
             Toasts.Show("Added to your saved tag selections.", ToastLevel.Success);
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Copying saved tag selection {SelectionId} failed after the profile was left", sourceId);
         }
         catch (Exception ex)
         {
@@ -796,13 +801,20 @@ else
     // after the refusal, never instead of it.
     private async Task ReloadTagSelectionsAfterRefusalAsync()
     {
+        int userId = UserId;
         try
         {
-            TagSelectionItems = await TagSelectionReadService.GetPublicSelectionsByUserAsync(UserId);
+            IReadOnlyList<SavedTagSelectionDetailDto> selections =
+                await TagSelectionReadService.GetPublicSelectionsByUserAsync(userId);
+            if (userId == UserId) TagSelectionItems = selections;
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Reloading the tag selections of user {UserId} failed after the profile was left", userId);
         }
         catch (Exception ex)
         {
-            _copyError += " " + Logger.UserMessageFor(ex, "Reloading the tag selections of user {UserId} after a refusal failed unexpectedly", UserId);
+            _copyError += " " + Logger.UserMessageFor(ex, "Reloading the tag selections of user {UserId} after a refusal failed unexpectedly", userId);
             _copyErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }

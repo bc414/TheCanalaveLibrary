@@ -155,60 +155,56 @@
 
     // Route-dispatcher guard (layer3-logic.md §"Route-Parameter Dispatchers Reload in
     // OnParametersSetAsync") — this page's route param is itself the dispatch key.
-    private bool _initialized;
-    private int _loadedGroupId = int.MinValue;
+    private int _loadedGroupId = int.MinValue; // sentinel; no real GroupId equals this
+
+    // Counts the groups this instance has loaded, so that a load or a write asked for on a group's page it has
+    // since left is answered to nothing here.
+    private int _loads;
 
     private IEnumerable<Rating> AllowedRatings =>
         Enum.GetValues<Rating>().Where(r => Group is null || r <= Group.MaxContentRating);
 
-    protected override async Task OnInitializedAsync()
-    {
-        // ??= is safe only here: OnInitializedAsync runs once per instance, so this either
-        // restores the [PersistentState] value or performs the first fetch — never both.
-        Group ??= await GroupService.GetByIdAsync(GroupId);
-
-        if (Group is null)
-        {
-            Nav.NotFound();
-            return;
-        }
-
-        await ApplyAdminGateAsync();
-        _newMaxRating = Group.MaxContentRating;
-        RefreshParentOptions();
-        _loadedGroupId = GroupId;
-        _isLoading = false;
-        _initialized = true;
-    }
-
+    // The router reuses this instance for a move to another group's folders without re-running
+    // OnInitializedAsync, so every load runs here. Only the first may take the [PersistentState] value:
+    // after it, what is held is the group that was left.
     protected override async Task OnParametersSetAsync()
     {
-        // Fires when the same page instance is reused for a different GroupId (SPA nav between
-        // two groups' folder pages) — reloads are plain assignments, never ??=, so a previous
-        // group's persisted tree can't short-circuit the new group's fetch.
-        if (!_initialized) return;
         if (GroupId == _loadedGroupId) return;
+        bool restore = _loadedGroupId == int.MinValue;
+        await LoadGroupAsync(restore).UnlessOvertaken(() => _loads, Logger);
+    }
 
+    private async Task LoadGroupAsync(bool restore)
+    {
+        _loadedGroupId = GroupId;
+        int load = ++_loads;
+        _isLoading = true;
+        _busy = false;
         ResetTransientState();
-        await ReloadAsync();
-        if (Group is null)
+
+        GroupDetailDto? group = (restore ? Group : null) ?? await GroupService.GetByIdAsync(GroupId);
+        GroupRole? role = group is null ? null : await GroupService.GetCurrentUserRoleAsync(GroupId);
+        if (load != _loads) return;
+        ShowGroup(group);
+        if (group is null)
         {
             Nav.NotFound();
             return;
         }
-        await ApplyAdminGateAsync();
-    }
-
-    private async Task ApplyAdminGateAsync()
-    {
-        GroupRole? role = await GroupService.GetCurrentUserRoleAsync(GroupId);
         _forbidden = role != GroupRole.Admin;
+        _isLoading = false;
     }
 
     private async Task ReloadAsync()
     {
-        _loadedGroupId = GroupId;
-        Group = await GroupService.GetByIdAsync(GroupId);
+        int load = _loads;
+        GroupDetailDto? group = await GroupService.GetByIdAsync(GroupId);
+        if (load == _loads) ShowGroup(group);
+    }
+
+    private void ShowGroup(GroupDetailDto? group)
+    {
+        Group = group;
         if (Group is not null)
         {
             _newMaxRating = Group.MaxContentRating;
@@ -257,6 +253,7 @@
     {
         if (Group is null || string.IsNullOrWhiteSpace(_newName)) return;
 
+        int load = _loads;
         ClearErrors();
         _busy = true;
         try
@@ -268,11 +265,13 @@
                 Name           = _newName,
                 MaxRating      = _newMaxRating
             });
+            if (load != _loads) return;
 
             _newName = string.Empty;
             _newParentFolderId = null;
             await ReloadAsync();
         }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Creating a folder"); }
         catch (GroupValidationException ex) { _errors.AddRange(ex.Errors); }
         catch (UnauthorizedAccessException) { _forbidden = true; }
         catch (KeyNotFoundException)
@@ -283,8 +282,12 @@
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex) { ShowFailure(ex, "Creating a folder"); }
-        finally { _busy = false; }
+        finally { if (load == _loads) _busy = false; }
     }
+
+    // A write whose page has moved on to another group has nowhere left to show its refusal.
+    private void LogLeftBehind(Exception ex, string operation) =>
+        Logger.LogUnshown(ex, "{Operation} failed after its group's page was left", operation);
 
     // The folder (or the chosen parent) is gone under the page: keep the refusal and reload, so the
     // stale row stops offering actions on a folder that no longer exists. A failed reload is added
@@ -292,10 +295,12 @@
     // ModSubmissionsPage/MyStoryLineagesPage shape).
     private async Task ReloadAfterRefusalAsync()
     {
+        int load = _loads;
         try
         {
             await ReloadAsync();
         }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Reloading after a refusal"); }
         catch (Exception ex)
         {
             ShowFailure(ex, "Reloading after a refusal");
@@ -333,14 +338,17 @@
     {
         if (string.IsNullOrWhiteSpace(_editName)) return;
 
+        int load = _loads;
         ClearErrors();
         _busy = true;
         try
         {
             await GroupService.RenameFolderAsync(folderId, _editName);
+            if (load != _loads) return;
             _editingFolderId = null;
             await ReloadAsync();
         }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Renaming a folder"); }
         catch (GroupValidationException ex) { _errors.AddRange(ex.Errors); }
         catch (UnauthorizedAccessException) { _forbidden = true; }
         catch (KeyNotFoundException)
@@ -350,7 +358,7 @@
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex) { ShowFailure(ex, "Renaming a folder", folderId); }
-        finally { _busy = false; }
+        finally { if (load == _loads) _busy = false; }
     }
 
     private void BeginDelete(GroupFolderDto folder)
@@ -364,13 +372,15 @@
     {
         if (_pendingDeleteId is not int folderId) return;
 
+        int load = _loads;
         ClearErrors();
         _busy = true;
         try
         {
             await GroupService.DeleteFolderAsync(folderId);
-            await ReloadAsync();
+            if (load == _loads) await ReloadAsync();
         }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Deleting a folder"); }
         // A sub-folder would duplicate a top-level name: the service deleted nothing and names each
         // clash (layer2-services.md §"Group Folder Integrity").
         catch (GroupValidationException ex) { _errors.AddRange(ex.Errors); }
@@ -383,9 +393,12 @@
         catch (Exception ex) { ShowFailure(ex, "Deleting a folder", folderId); }
         finally
         {
-            _busy = false;
-            _pendingDeleteId = null;
-            _pendingDeleteName = string.Empty;
+            if (load == _loads)
+            {
+                _busy = false;
+                _pendingDeleteId = null;
+                _pendingDeleteName = string.Empty;
+            }
         }
     }
 
@@ -405,13 +418,15 @@
 
         int upper = Math.Min(index, swapIndex);
 
+        int load = _loads;
         ClearErrors();
         _busy = true;
         try
         {
             await GroupService.SwapFoldersAsync(siblings[upper].GroupFolderId, siblings[upper + 1].GroupFolderId);
-            await ReloadAsync();
+            if (load == _loads) await ReloadAsync();
         }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Moving a folder"); }
         catch (GroupValidationException ex)
         {
             _errors.AddRange(ex.Errors);
@@ -424,7 +439,7 @@
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex) { ShowFailure(ex, "Moving a folder", folder.GroupFolderId); }
-        finally { _busy = false; }
+        finally { if (load == _loads) _busy = false; }
     }
 
     // ── Tree rendering ───────────────────────────────────────────────────────────

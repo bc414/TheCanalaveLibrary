@@ -41,8 +41,11 @@ else
 
     private async Task RevealAsync()
     {
+        int storyId = StoryId;
         _isLoading = true;
-        _totalViews = await StoryReadService.GetStoryTotalViewsAsync(StoryId);
+        long views = await StoryReadService.GetStoryTotalViewsAsync(storyId);
+        if (storyId != StoryId) return;
+        _totalViews = views;
         _isLoading = false;
     }
 }

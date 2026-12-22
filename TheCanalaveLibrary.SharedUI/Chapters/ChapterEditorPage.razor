@@ -20,7 +20,7 @@
 
 <PageTitle>@(_isNew ? "New Chapter" : $"Edit Chapter {ChapterNumber}")</PageTitle>
 
-@if (_isLoading)
+@if (_isLoading || _reloading)
 {
     <p class="text-(--color-text-muted)"><em>Loading…</em></p>
 }
@@ -192,34 +192,30 @@ else
     [PersistentState] public ChapterReadingDto? EditSource { get; set; }
     [PersistentState] public bool? IsPublished { get; set; }
 
-    // Route-param tracking for same-component navigation (create → edit, or version switch).
-    // Router-intercepted <a>/NavigateTo between routes served by THIS component reuses the
-    // instance: OnInitializedAsync does NOT re-run — OnParametersSetAsync must reload. Same
-    // pattern as ChapterReadingPage / the WU-ComponentSoundness dispatcher wave.
-    private bool _initialized;
-    private int _loadedStoryId;
-    private int? _loadedChapterNumber;
-    private int? _loadedVersionOrder;
+    // The route this instance last saw. The router reuses this instance for a move to another of its routes
+    // (a version switch, another chapter, a history jump), which reloads the document, showing Loading… until
+    // it unloads, as the other Quill-hosting editors do: no load or save still awaited for the chapter that
+    // was left can then reach the next one's form.
+    private (int StoryId, int? ChapterNumber, int? VersionOrder) _loadedRoute;
+    private bool _reloading;
+
+    protected override void OnParametersSet()
+    {
+        if ((StoryId, ChapterNumber, VersionOrder) == _loadedRoute) return;
+        _loadedRoute = (StoryId, ChapterNumber, VersionOrder);
+        _reloading = true;
+        NavigationManager.Refresh(forceReload: true);
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        _loadedRoute = (StoryId, ChapterNumber, VersionOrder);
         await LoadAsync(initialLoad: true);
-        _initialized = true;
-    }
-
-    protected override async Task OnParametersSetAsync()
-    {
-        if (!_initialized) return;
-        if (StoryId == _loadedStoryId && ChapterNumber == _loadedChapterNumber
-            && VersionOrder == _loadedVersionOrder) return;
-        await LoadAsync(initialLoad: false);
     }
 
     // initialLoad: true from OnInitializedAsync — restore-or-fetch (??=) so [PersistentState]
-    // values from the prerender pass short-circuit the hydration re-fetch. false from
-    // OnParametersSetAsync/post-mutation refreshes — internal SPA navigations never prerender,
-    // so the previous route's persisted values must NOT short-circuit: clear, then plain fetch
-    // (layer3-logic.md §"Route-Parameter Dispatchers").
+    // values from the prerender pass short-circuit the hydration re-fetch. false from a
+    // post-mutation refresh, which must re-fetch: clear, then plain fetch.
     private async Task LoadAsync(bool initialLoad)
     {
         _isLoading = true;
@@ -239,9 +235,6 @@ else
             EditSource = null;
             IsPublished = null;
         }
-        _loadedStoryId = StoryId;
-        _loadedChapterNumber = ChapterNumber;
-        _loadedVersionOrder = VersionOrder;
 
         _isNew = !ChapterNumber.HasValue;
 
@@ -260,6 +253,7 @@ else
                 ShowLoadRefusal(ex);
                 return;
             }
+            if (_reloading) return; // the page has moved on, and its document is on the way out
             if (story is null || story.IsTakenDown)
             {
                 NavigationManager.NotFound();
@@ -272,6 +266,7 @@ else
         {
             // Resolve the ChapterContentId from (ChapterNumber, VersionOrder).
             Versions ??= (await ChapterService.GetChapterVersionsAsync(StoryId, ChapterNumber!.Value)).ToArray();
+            if (_reloading) return;
 
             long resolvedContentId;
             if (VersionOrder.HasValue)
@@ -306,6 +301,7 @@ else
                 ShowLoadRefusal(ex);
                 return;
             }
+            if (_reloading) return;
             if (EditSource is null)
             {
                 NavigationManager.NotFound();
@@ -333,6 +329,7 @@ else
             if (IsPublished is null)
             {
                 IReadOnlyList<ChapterTocEntryDto> toc = await ChapterService.GetChapterTocAsync(StoryId);
+                if (_reloading) return;
                 IsPublished = toc.FirstOrDefault(e => e.ChapterNumber == ChapterNumber!.Value)?.IsPublished ?? false;
             }
 

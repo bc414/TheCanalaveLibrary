@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0031
+next id: DF-0033
 
 ## Entries
 
@@ -182,4 +182,16 @@ next id: DF-0031
 - default: a click that saves itself never sends the page's old copy of what is stored beside the value the user changed: it names the change alone, and the server leaves the rest as it is stored; in an ordered list the change is the two neighbours that trade places, refused when they no longer stand so; only a form saved with a button sends every field it shows
 - why: a page's copy of the values beside the clicked one is old once another tab, another component or an email's unsubscribe link has written, so sending it undoes that change, as the story buttons, the notification settings and the series and group folder moves each did, and nothing fails when a new control sends its page's copy
 - code: TheCanalaveLibrary.Core/UserStoryInteractions/UserStoryInteractionStateUpdate.cs, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.Core/Series/ISeriesWriteService.cs, TheCanalaveLibrary.Core/Groups/IGroupWriteService.cs
+- taken: 2026-12-22
+
+### DF-0031 · convention · What a component does with an answer that comes after it has moved on
+- default: an answer is used only where what it was asked about is still shown: a load that a move, a page turn, a sort, a filter or another click can overtake stores what it read, answers not found or navigates only while no later one has begun; a write's answer changes the page, closes an editor or leaves the page only while what was written to is still the one shown; an answer about something else that is still on screen, a sidebar's list or a tree node's own children, is still taken; a failure that comes later than that shows only where the page has a place for it outside what was left, and is otherwise logged and goes no further
+- why: a page's instance is reused from one entity to the next and requests do not answer in order, so an answer stored unasked puts one entity's text, marks or like on another's page, where the next save stores it; `OvertakenLoadTests` finds only a page with a route parameter and the loads its moves start, so nothing fails when a new write, or a load a click starts, skips the question
+- code: TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.Tests.RazorComponents/OvertakenLoadTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LateAnswerTests.cs, .claude/skills/canalave-conventions/layer3-logic.md
+- taken: 2026-12-22
+
+### DF-0032 · unseen · Whether a member is told that a save was refused after they moved on from what it was about
+- default: a save refused once its page shows something else, or once its dialog or panel has been closed or opened for something else, is logged, in WebAssembly to the browser's console alone, and the member is told nothing, unless the page has a place for it outside that panel, as the report queue has
+- why: the refusal's place is beside the form it was about, which is gone, and on what shows by then it would read as that page's own; the cost is that a change the member believes saved, or a report they believe filed, is not, with no word of it
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
 - taken: 2026-12-22

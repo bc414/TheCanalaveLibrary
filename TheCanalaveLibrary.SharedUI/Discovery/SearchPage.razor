@@ -202,7 +202,9 @@ else if (_selectionUnavailable)
     private IReadOnlyList<string> _excludedShipNames = [];
 
     private bool _isLoadingMore;
+    private bool _firstLoadDone;
     private bool _restoreAttempted;
+    private bool _filterApplied; // by the viewer, through the panel
 
     // Permalink state. _selectionUnavailable covers missing/unpublished/not-visible alike.
     private SavedTagSelectionDetailDto? _selection;
@@ -252,7 +254,7 @@ else if (_selectionUnavailable)
         DefaultExcludedInteractions ??=
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.SearchPage)];
 
-        _filter = _filter with { ExcludedInteractions = DefaultExcludedInteractions };
+        SeedFilter(f => f with { ExcludedInteractions = DefaultExcludedInteractions });
 
         // Reader-setting defaults (WU-DiscoveryOverrideUI): DefaultPaginationSize governs the
         // random-mode batch size and the sorted page size; DefaultSearchSort seeds the initial sort.
@@ -268,7 +270,7 @@ else if (_selectionUnavailable)
             if (reader.DefaultPaginationSize > 0)
             {
                 _randomBatchSize = reader.DefaultPaginationSize;
-                _filter = _filter with { PageSize = reader.DefaultPaginationSize };
+                SeedFilter(f => f with { PageSize = reader.DefaultPaginationSize });
             }
 
             // Only DatePublished is valid as this surface's INITIAL sort besides Random: Relevance
@@ -277,7 +279,7 @@ else if (_selectionUnavailable)
             // this surface's AvailableSorts at all. A default set to either falls back to Random
             // rather than silently misapplying an inapplicable sort.
             if (reader.DefaultSearchSort == DefaultSortOrder.DatePublished)
-                _filter = _filter with { Sort = DefaultSortOrder.DatePublished };
+                SeedFilter(f => f with { Sort = DefaultSortOrder.DatePublished });
         }
 
         // Permalink: the artifact contributes the tag axis only — sort and interaction exclusions
@@ -292,10 +294,7 @@ else if (_selectionUnavailable)
             // is still the common case (the field initializer's default, and every anonymous
             // viewer), but an authenticated viewer's DefaultSearchSort may have just set Sort to
             // DatePublished above, so this must dispatch on the resolved mode, not assume Random.
-            if (IsRandomMode)
-                await LoadRandomBatchAsync(append: false);
-            else
-                await LoadSortedPageAsync();
+            await LoadFirstPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
         }
         else
         {
@@ -303,9 +302,22 @@ else if (_selectionUnavailable)
             // Items (a sorted page's real total; the proxy in random mode). Reload only the
             // per-viewer interaction states — ephemeral supplementary state, deterministic per
             // viewer, so the re-fetch is flicker-free (same treatment as StoryPage's _usiState).
-            await LoadInteractionStatesAsync();
+            int load = _loads;
+            IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Items);
+            if (load == _loads) _states = states;
         }
+        _firstLoadDone = true;
     }
+
+    // The panel is open to an Apply while the first load's defaults are being read: a filter applied meanwhile stands.
+    private void SeedFilter(Func<StoryFilterDto, StoryFilterDto> seed)
+    {
+        if (!_filterApplied) _filter = seed(_filter);
+    }
+
+    // Counts the loads that replace what is listed, so that the answer to one a later filter, page or restore
+    // overtook is dropped, and so is a batch still being added to the list it replaced.
+    private int _loads;
 
     // ── Permalink seeding (owner ruling) ───────────────────────────────────────────────────────────
 
@@ -319,6 +331,7 @@ else if (_selectionUnavailable)
             _selectionUnavailable = true;
             return;
         }
+        if (_filterApplied) return; // the chips below would be another filter's too
 
         _filter = _filter with
         {
@@ -338,8 +351,9 @@ else if (_selectionUnavailable)
     {
         // Waits for interactivity: localStorage needs JS, which is unavailable during prerender.
         // The restored filter therefore arrives as a LATE seed — which is exactly what the panel's
-        // re-seed-until-first-interaction guard exists to absorb.
-        if (!firstRender || _restoreAttempted) return;
+        // re-seed-until-first-interaction guard exists to absorb. It also waits for the first load,
+        // whose viewer defaults would otherwise overwrite the restored filter when they answer after it.
+        if (!_firstLoadDone || _restoreAttempted) return;
         _restoreAttempted = true;
 
         // A permalink is explicit intent: never let the device's remembered filter overwrite the
@@ -363,19 +377,13 @@ else if (_selectionUnavailable)
 
         StoryFilterDto restored = snapshot.ToFilter(visible);
 
-        // Nothing to do when the restored filter would produce the batch already on screen.
-        if (!NarrowsDifferently(restored)) return;
+        // Nothing to do when the restored filter would produce the batch already on screen, or when the viewer
+        // has applied a filter of their own meanwhile.
+        if (_filterApplied || !NarrowsDifferently(restored)) return;
 
         // The snapshot stores ids only, so ToFilter's PageSize is the DTO default: keep the viewer's.
-        _filter = restored with { PageSize = _filter.PageSize };
-        await ResolveSeedDisplayAsync();
-
-        Items = [];
-        TotalCount = 0;
-        if (IsRandomMode)
-            await LoadRandomBatchAsync(append: false);
-        else
-            await LoadSortedPageAsync();
+        await ShowFilterAsync(restored with { PageSize = _filter.PageSize }, remember: false)
+            .UnlessOvertaken(() => _loads, Logger);
 
         StateHasChanged();
     }
@@ -398,39 +406,49 @@ else if (_selectionUnavailable)
 
     // ── Filter changes (panel Apply) ──────────────────────────────────────────────────────────────
 
-    private async Task HandleFilterChangedAsync(StoryFilterDto filter)
+    private Task HandleFilterChangedAsync(StoryFilterDto filter)
     {
-        _filter = filter with { Page = 1 };
+        _filterApplied = true;
+        return ShowFilterAsync(filter with { Page = 1 }, remember: true).UnlessOvertaken(() => _loads, Logger);
+    }
 
-        // Resolve seed display data for the new filter (feeds the panel on the next render).
-        await ResolveSeedDisplayAsync();
+    private async Task ShowFilterAsync(StoryFilterDto filter, bool remember)
+    {
+        int load = ++_loads;
+        _filter = filter;
 
-        // Remember it for the next visit on this device. Ids only, per-viewer key; a refused write
-        // (private mode, quota) costs nothing but the restore, so it isn't surfaced.
-        await DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter));
-
-        // Reset accumulation on any filter/mode change.
+        // Reset accumulation on any filter/mode change, before anything is awaited: the last filter's pager
+        // must not turn the new filter's pages.
         Items = [];
         TotalCount = 0;
 
-        if (_filter.Sort == DefaultSortOrder.Random)
-            await LoadRandomBatchAsync(append: false);
-        else
-            await LoadSortedPageAsync();
+        // Resolve seed display data for the new filter (feeds the panel on the next render).
+        await ResolveSeedDisplayAsync(load);
+
+        // Remember it for the next visit on this device. Ids only, per-viewer key; a refused write
+        // (private mode, quota) costs nothing but the restore, so it isn't surfaced.
+        if (remember && load == _loads)
+            await DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter));
+        if (load == _loads) await LoadFirstPageAsync(load);
     }
+
+    private Task LoadFirstPageAsync(int load) =>
+        IsRandomMode ? LoadRandomBatchAsync(append: false, load) : LoadSortedPageAsync(load);
 
     // ── Sorted pagination ─────────────────────────────────────────────────────────────────────────
 
     private async Task HandlePageChangedAsync(int page)
     {
         _filter = _filter with { Page = page };
-        await LoadSortedPageAsync();
+        await LoadSortedPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
-    private async Task LoadSortedPageAsync()
+    private async Task LoadSortedPageAsync(int load)
     {
-        (Items, TotalCount) = await StoryReadService.GetListingsAsync(_filter);
-        await LoadInteractionStatesAsync();
+        (StoryListingDto[] items, int totalCount) = await StoryReadService.GetListingsAsync(_filter);
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(items);
+        if (load != _loads) return;
+        (Items, TotalCount, _states) = (items, totalCount, states);
     }
 
     // ── Random mode ───────────────────────────────────────────────────────────────────────────────
@@ -438,63 +456,56 @@ else if (_selectionUnavailable)
     private async Task HandleLoadMoreAsync()
     {
         _isLoadingMore = true;
-        await LoadRandomBatchAsync(append: true);
+        // Adds to the list shown, so it belongs to that list's load and begins none of its own.
+        await LoadRandomBatchAsync(append: true, _loads).UnlessOvertaken(() => _loads, Logger);
         _isLoadingMore = false;
     }
 
-    private async Task LoadRandomBatchAsync(bool append)
+    private async Task LoadRandomBatchAsync(bool append, int load)
     {
         StoryListingDto[] batch = await StoryReadService.GetRandomBatchAsync(_filter, _randomBatchSize);
 
         // Each draw is stateless, so it can repeat a story already shown; StoryDeck keys its cards by
         // StoryId, and a repeat would throw a duplicate-key render error.
         StoryListingDto[] items = append ? [.. (Items ?? []).Concat(batch).DistinctBy(s => s.StoryId)] : batch;
-        Items = items;
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(items);
+        if (load != _loads) return;
         // In random mode TotalCount is not meaningful (stateless draw); use item count as a proxy
         // so StoryDeck's PaginationControls self-hides (TotalCount == PageSize == Items.Count → TotalPages=1).
-        TotalCount = items.Length;
-
-        await LoadInteractionStatesAsync();
+        (Items, TotalCount, _states) = (items, items.Length, states);
     }
 
     // ── Shared helpers ────────────────────────────────────────────────────────────────────────────
 
-    private async Task LoadInteractionStatesAsync()
-    {
-        if (_currentUserId.HasValue && Items is { Length: > 0 })
-        {
-            _states = await InteractionReadService.GetStatesOrUnmarkedAsync(
-                [.. Items.Select(i => i.StoryId)], Logger);
-        }
-        else
-        {
-            _states = new Dictionary<int, UserStoryInteractionStateDto>();
-        }
-    }
+    private async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesAsync(StoryListingDto[] items) =>
+        _currentUserId.HasValue && items.Length > 0
+            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. items.Select(i => i.StoryId)], Logger)
+            : new Dictionary<int, UserStoryInteractionStateDto>();
 
     /// <summary>
     /// Resolves every piece of display data the filter panel needs to render <c>_filter</c> —
     /// tag chips and ship labels. Seed resolution is the dispatcher's job; the panel and the axis
     /// components never fetch it themselves.
     /// </summary>
-    private async Task ResolveSeedDisplayAsync()
+    private async Task ResolveSeedDisplayAsync(int load)
     {
-        await ResolveTagChipsAsync();
-        await ResolveShipNamesAsync();
+        await ResolveTagChipsAsync(load);
+        if (load == _loads) await ResolveShipNamesAsync(load);
     }
 
-    private async Task ResolveTagChipsAsync()
+    private async Task ResolveTagChipsAsync(int load)
     {
-        _includedTagChips = _filter.IncludedTagIds.Count > 0
+        IReadOnlyList<TagChipDto> included = _filter.IncludedTagIds.Count > 0
             ? await TagReadService.GetTagChipsByIdsAsync(_filter.IncludedTagIds)
             : [];
-
-        _excludedTagChips = _filter.ExcludedTagIds.Count > 0
+        IReadOnlyList<TagChipDto> excluded = _filter.ExcludedTagIds.Count > 0
             ? await TagReadService.GetTagChipsByIdsAsync(_filter.ExcludedTagIds)
             : [];
+        if (load != _loads) return;
+        (_includedTagChips, _excludedTagChips) = (included, excluded);
     }
 
-    private async Task ResolveShipNamesAsync()
+    private async Task ResolveShipNamesAsync(int load)
     {
         // One batch read covers both axes — ships are small, but a per-ship call would be an N+1.
         int[] memberIds =
@@ -513,6 +524,7 @@ else if (_selectionUnavailable)
 
         Dictionary<int, string> namesById = (await TagReadService.GetTagChipsByIdsAsync(memberIds))
             .ToDictionary(c => c.TagId, c => c.TagName);
+        if (load != _loads) return;
 
         _includedShipNames = [.. _filter.IncludedShips.Select(s => Label(s, namesById))];
         _excludedShipNames = [.. _filter.ExcludedShips.Select(s => Label(s, namesById))];

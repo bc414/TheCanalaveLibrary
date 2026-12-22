@@ -260,15 +260,24 @@
         _error = null;
         _pickedStoryId = storyId;
         _pickedStoryTitle = title;
-        // Primary path pre-attaches the candidate's own recommendation.
-        await LoadStoryRecsAsync(storyId, preselectRecommendationId);
+        try
+        {
+            // Primary path pre-attaches the candidate's own recommendation.
+            await LoadStoryRecsAsync(storyId, preselectRecommendationId);
+        }
+        catch (Exception ex) when (_pickedStoryId != storyId)
+        {
+            Logger.LogUnshown(ex, "Loading a story's recommendations failed after the pick changed");
+        }
     }
 
     /// <summary>The story's recommendations, with <paramref name="recommendationId"/> picked; none when it isn't
     /// in the visible list (e.g. taken down since).</summary>
     private async Task LoadStoryRecsAsync(int storyId, int? recommendationId)
     {
-        _storyRecs = await Recommendations.GetForStoryAsync(storyId);
+        List<RecommendationDto> recs = await Recommendations.GetForStoryAsync(storyId);
+        if (_pickedStoryId != storyId) return; // the pick has changed since
+        _storyRecs = recs;
         _pickedRecommendationId = _storyRecs.Any(r => r.RecommendationId == recommendationId) ? recommendationId : null;
     }
 

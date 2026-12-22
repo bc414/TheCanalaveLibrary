@@ -138,35 +138,58 @@
         _errorIsSessionExpired = false;
         _lastResult = null;
 
-        int tagId = TagId;
-        TagAdoptionPageDto? page = Page ?? await FanonService.GetMyAdoptionPageAsync(tagId);
-        if (_loadedTagId != tagId) return; // a later move's load owns the page now
+        await LoadAsync(restore: true);
+    }
+
+    // Counts the loads, a tag's first and those after an action on it: each row's Adopt stays open to a click during
+    // one, so an answer a later load overtook, on this tag or on the next one, is dropped.
+    private int _loads;
+
+    private Task LoadAsync(bool restore) => ReadPageAsync(restore).UnlessOvertaken(() => _loads, Logger);
+
+    private async Task ReadPageAsync(bool restore)
+    {
+        int load = ++_loads;
+        TagAdoptionPageDto? page = (restore ? Page : null) ?? await FanonService.GetMyAdoptionPageAsync(TagId);
+        if (load != _loads) return;
         Page = page;
         _loading = false;
     }
 
     private async Task AdoptOneAsync(int storyId)
     {
-        await RunAsync("Tag adoption", async () => _lastResult = await FanonWriteService.AdoptAsync(TagId, storyId));
+        await RunAsync("Tag adoption", async () => await FanonWriteService.AdoptAsync(TagId, storyId));
     }
 
     private async Task AdoptAllAsync()
     {
-        await RunAsync("Tag adoption", async () => _lastResult = await FanonWriteService.AdoptAllAsync(TagId));
+        await RunAsync("Tag adoption", async () => await FanonWriteService.AdoptAllAsync(TagId));
     }
 
     private Task SetDismissedAsync(bool dismissed) =>
-        RunAsync(dismissed ? "Dismissing a tag adoption" : "Restoring a tag adoption",
-            () => FanonWriteService.SetDismissedAsync(TagId, dismissed));
+        RunAsync(dismissed ? "Dismissing a tag adoption" : "Restoring a tag adoption", async () =>
+        {
+            await FanonWriteService.SetDismissedAsync(TagId, dismissed);
+            return _lastResult;
+        });
 
-    private async Task RunAsync(string operation, Func<Task> action)
+    /// <summary>Runs an action on the tag shown and shows its result, or its refusal, and the offer after it: none
+    /// of them once the page has moved on to another tag.</summary>
+    private async Task RunAsync(string operation, Func<Task<AdoptResultDto?>> action)
     {
+        int tagId = TagId;
         _error = null;
         _errorIsSessionExpired = false;
         try
         {
-            await action();
-            Page = await FanonService.GetMyAdoptionPageAsync(TagId);
+            AdoptResultDto? result = await action();
+            if (tagId != TagId) return;
+            _lastResult = result;
+            await LoadAsync(restore: false);
+        }
+        catch (Exception ex) when (tagId != TagId)
+        {
+            Logger.LogUnshown(ex, "{Operation} failed for tag {TagId} after its page was left", operation, tagId);
         }
         catch (Exception ex)
         {
@@ -182,7 +205,7 @@
     {
         try
         {
-            Page = await FanonService.GetMyAdoptionPageAsync(TagId);
+            await LoadAsync(restore: false);
         }
         catch (Exception ex)
         {

@@ -200,8 +200,8 @@ else
         ReaderSettingsDto? reader = await SettingsService.GetViewerReaderSettingsAsync(_currentUserId, Logger);
         if (reader is { DefaultPaginationSize: > 0 }) _pageSize = reader.DefaultPaginationSize;
 
-        await LoadTabAsync();
-        _initialized = true;
+        _initialized = true; // before the load, so that a move during it starts its own
+        await LoadTabAsync().UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -215,13 +215,17 @@ else
         // persisted value from the previous tab must not short-circuit the new tab's fetch
         // (layer3-logic.md §"Route-Parameter Dispatchers").
         Items = null;
-        await LoadTabAsync();
+        await LoadTabAsync().UnlessOvertaken(() => _loads, Logger);
     }
+
+    // Counts the loads of a tab, a page, a sort or a filter, so that an answer a later one overtook is dropped.
+    private int _loads;
 
     // Parses the Tab slug, redirects or 404s on invalid input, then calls LoadPageAsync.
     // Called from both OnInitializedAsync (first load) and OnParametersSetAsync (tab switch).
     private async Task LoadTabAsync()
     {
+        int load = ++_loads;
         if (string.IsNullOrEmpty(Tab))
         {
             Nav.NavigateTo($"/bookshelves/{BookshelfTabSlug.For(BookshelfTab.MyStories)}", replace: true);
@@ -236,28 +240,37 @@ else
         _filter = _tab == BookshelfTab.ActivelyReading
             ? new() { Sort = DefaultSortOrder.RecentlyRead, PageSize = _pageSize }
             : new() { PageSize = _pageSize };
-        await LoadPageAsync();
+        await LoadPageAsync(load);
     }
 
     // Reloads candidate IDs + listings + states. Called on initial load and tab switch (the tab
     // switch path clears Items first, so the restore-or-fetch guard only fires on initial load,
     // where [PersistentState] may have restored the prerendered listings).
-    private async Task LoadPageAsync()
+    private async Task LoadPageAsync(int load)
     {
         _isLoading = true;
-        _candidateIds = await GetCandidateIdsAsync();
-        await LoadNeedingAttentionAsync();
+        IReadOnlyList<int> candidateIds = await GetCandidateIdsAsync();
+        if (load != _loads) return;
+        _candidateIds = candidateIds;
+        await LoadNeedingAttentionAsync(load);
+        if (load != _loads) return;
         if (Items is null)
-            await ReloadListingsAsync();
+        {
+            await ReloadListingsAsync(load);
+        }
         else
-            await LoadStatesAsync(); // restored listings — only the ephemeral per-viewer states need fetching
-        _isLoading = false;
+        {
+            // restored listings — only the ephemeral per-viewer states need fetching
+            IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Items);
+            if (load == _loads) _states = states;
+        }
+        if (load == _loads) _isLoading = false;
     }
 
     // WU-RecLifecycle: the Recommendations tab's "Needs attention" section — the viewer's own
     // hidden recs, hydrated with story titles (dropped titles fall back to a generic link).
     // Ephemeral per-viewer state, refetched on restore (same treatment as _states).
-    private async Task LoadNeedingAttentionAsync()
+    private async Task LoadNeedingAttentionAsync(int load)
     {
         if (_tab != BookshelfTab.Recommendations)
         {
@@ -265,30 +278,34 @@ else
             _needingAttentionTitles = [];
             return;
         }
-        _needingAttention = await RecommendationReadService.GetMyRecommendationsNeedingAttentionAsync();
-        _needingAttentionTitles = _needingAttention.Count == 0
+        List<RecommendationDto> recs = await RecommendationReadService.GetMyRecommendationsNeedingAttentionAsync();
+        Dictionary<int, string> titles = recs.Count == 0
             ? []
-            : (await StoryReadService.GetListingsByIdsAsync([.. _needingAttention.Select(r => r.StoryId).Distinct()]))
+            : (await StoryReadService.GetListingsByIdsAsync([.. recs.Select(r => r.StoryId).Distinct()]))
                 .ToDictionary(c => c.StoryId, c => c.Title);
+        if (load != _loads) return;
+        _needingAttention = recs;
+        _needingAttentionTitles = titles;
     }
 
     // Re-paginates within the existing candidate set. Plain fetch — called when page, sort, or
     // filter changes (paths that must never be short-circuited by persisted state).
-    private async Task ReloadListingsAsync()
+    private async Task ReloadListingsAsync(int load)
     {
         // personalScope (WU-AccessGate): bookshelves are the viewer's OWN interaction graph —
         // Personal plane, never rating-filtered. A mature-off reader's M favorites/history stay
         // visible and manageable here (no more invisible un-deletable ghost rows).
-        (Items, TotalCount) = await StoryReadService.GetListingsAsync(_filter, _candidateIds, personalScope: true);
-        await LoadStatesAsync();
+        (StoryListingDto[] items, int totalCount) =
+            await StoryReadService.GetListingsAsync(_filter, _candidateIds, personalScope: true);
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(items);
+        if (load != _loads) return;
+        (Items, TotalCount, _states) = (items, totalCount, states);
     }
 
-    private async Task LoadStatesAsync()
-    {
-        _states = Items is { Length: > 0 }
-            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. Items.Select(i => i.StoryId)], Logger)
+    private async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesAsync(StoryListingDto[] items) =>
+        items.Length > 0
+            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. items.Select(i => i.StoryId)], Logger)
             : new Dictionary<int, UserStoryInteractionStateDto>();
-    }
 
     private Task<IReadOnlyList<int>> GetCandidateIdsAsync() => _tab switch
     {
@@ -307,12 +324,12 @@ else
     private async Task HandleFilterChanged(StoryFilterDto filter)
     {
         _filter = filter with { Page = 1 };
-        await ReloadListingsAsync();
+        await ReloadListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
     private async Task HandlePageChanged(int page)
     {
         _filter = _filter with { Page = page };
-        await ReloadListingsAsync();
+        await ReloadListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 }

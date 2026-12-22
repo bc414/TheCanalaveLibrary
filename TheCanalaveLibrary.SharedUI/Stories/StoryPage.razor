@@ -247,7 +247,7 @@ else
     /// <summary>Provided by the router/layout auth cascade. Null on anonymous render.</summary>
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
-    // Persisted across the prerender→interactive handoff — the ??= guard in OnInitializedAsync
+    // Persisted across the prerender→interactive handoff — LoadStoryAsync's restore
     // ensures the DB is only hit once (server-side render), not again when WASM activates.
     [PersistentState] public StoryDetailsDTO? Story { get; set; }
     [PersistentState] public ChapterListEntryDto[]? Chapters { get; set; }
@@ -318,32 +318,56 @@ else
         if (AuthState is not null)
             _currentUserId = (await AuthState).User.GetUserId();
 
-        // ??= guard: skip the DB call when [PersistentState] has already restored these from the
-        // prerender payload (the "no flicker" invariant — layer3-logic.md §"State Persistence").
+        _initialized = true; // before the load, so that a move during it starts its own
+        await LoadStoryAsync(restore: true).UnlessOvertaken(() => _loads, Logger);
+    }
+
+    // Counts this page's loads, so that an answer asked for before the page moved on is dropped.
+    private int _loads;
+
+    /// <param name="restore">True on the first load only: skips the reads [PersistentState] already restored from
+    /// the prerender payload (the "no flicker" invariant — layer3-logic.md §"State Persistence"). A move to
+    /// another story fetches plain, since what is held then belongs to the story it left (§"Route-Parameter
+    /// Dispatchers").</param>
+    private async Task LoadStoryAsync(bool restore)
+    {
+        int load = ++_loads;
+        _isLoading = true;
+        _notFound = false;
         _loadedStoryId = StoryId;
-        Story  ??= await StoryReadService.GetStoryByIdAsync(StoryId);
+        _gate = null;
+        _chaptersReloaded = false;
+        _coverArtFailed = false;
+
+        StoryDetailsDTO? story = (restore ? Story : null) ?? await StoryReadService.GetStoryByIdAsync(StoryId);
+        if (load != _loads) return;
+        Story = story;
         if (Story is null)
         {
             // Gated-existence read (WU-AccessGate): distinguishes "M story, not consented"
             // (→ interstitial; supplementary loads are deliberately SKIPPED — the body is never
             // fetched into [PersistentState] for an un-consented viewer) from truly absent /
             // taken down (→ real 404).
-            _gate = await StoryReadService.GetStoryGateAsync(StoryId);
+            GatedMetadataDto? gate = await StoryReadService.GetStoryGateAsync(StoryId);
+            if (load != _loads) return;
+            _gate = gate;
             if (_gate is null)
             {
                 _notFound = true;
                 NavigationManager.NotFound();
             }
             _isLoading = false;
-            _initialized = true;
             return;
         }
 
-        await LoadSupplementaryAsync();
-
-        _isAuthor  = _currentUserId.HasValue && Story.AuthorId == _currentUserId;
+        if (!restore) Chapters = null;
+        await LoadSupplementaryAsync(load);
+        if (load != _loads) return;
+        _isAuthor = _currentUserId.HasValue && Story.AuthorId == _currentUserId;
         _isLoading = false;
-        _initialized = true;
+
+        // In-place story change: re-arm the view ping so the new story gets its own view.
+        if (!restore) await DisposeViewPingAsync();
     }
 
     // After a recommendation card's Read It Later: hand the panel the server's view of the six bits
@@ -363,9 +387,13 @@ else
 
     private async Task ReloadChaptersAsync()
     {
+        int load = _loads;
         _chaptersReloaded = true;
-        Chapters = (await ChapterReadService.GetChapterListAsync(StoryId)).ToArray();
-        _arcs = await StoryArcReadService.GetArcsForStoryAsync(StoryId);
+        IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
+        if (load != _loads) return;
+        Chapters = chapters.ToArray();
+        IReadOnlyList<StoryArcDto> arcs = await StoryArcReadService.GetArcsForStoryAsync(StoryId);
+        if (load == _loads) _arcs = arcs;
     }
 
     // The panel reports each flush the server accepted; the page's copy feeds the recommendation
@@ -380,10 +408,9 @@ else
     // The six supplementary loads are mutually independent, so they run under Task.WhenAll
     // (layer2-services.md §"Read-Context Concurrency" — server reads are factory-per-method, so
     // concurrent calls are safe; under WASM this collapses six serial HTTP round-trips on the
-    // heaviest page in the app). Shared by both lifecycle methods. Chapters only
-    // participates when not already restored by [PersistentState] (init) or nulled for a reload
-    // (OnParametersSetAsync); _usiState only for an authenticated viewer.
-    private async Task LoadSupplementaryAsync()
+    // heaviest page in the app). Chapters only participates when not already restored by
+    // [PersistentState]; _usiState only for an authenticated viewer.
+    private async Task LoadSupplementaryAsync(int load)
     {
         Task<IReadOnlyList<ChapterListEntryDto>>? chaptersTask =
             Chapters is null ? ChapterReadService.GetChapterListAsync(StoryId) : null;
@@ -402,6 +429,7 @@ else
         if (chaptersTask is not null) pending.Add(chaptersTask);
         if (usiTask is not null) pending.Add(usiTask);
         await Task.WhenAll(pending);
+        if (load != _loads) return;
 
         if (chaptersTask is not null) Chapters = (await chaptersTask).ToArray();
         _usiState = usiTask is not null ? await usiTask : null;
@@ -417,37 +445,7 @@ else
         // Fires when the same StoryPage instance is reused for a different StoryId.
         if (!_initialized) return;
         if (StoryId == _loadedStoryId) return;
-
-        _isLoading = true;
-        _notFound = false;
-        _loadedStoryId = StoryId;
-
-        // Plain assignment (not ??=) — the [PersistentState] fields from the previous story must
-        // not short-circuit the reload for a new StoryId (layer3-logic.md §"Route-Parameter Dispatchers").
-        _gate = null;
-        Story = await StoryReadService.GetStoryByIdAsync(StoryId);
-        if (Story is null)
-        {
-            _gate = await StoryReadService.GetStoryGateAsync(StoryId);
-            if (_gate is null)
-            {
-                _notFound = true;
-                NavigationManager.NotFound();
-            }
-            _isLoading = false;
-            return;
-        }
-
-        // Plain reload: null the persisted chapter list so LoadSupplementaryAsync refetches it for
-        // the new StoryId (the [PersistentState] value belongs to the previous story).
-        Chapters = null;
-        _chaptersReloaded = false;
-        await LoadSupplementaryAsync();
-        _isAuthor = _currentUserId.HasValue && Story.AuthorId == _currentUserId;
-        _isLoading = false;
-
-        // In-place story change: re-arm the view ping so the new story gets its own view.
-        await DisposeViewPingAsync();
+        await LoadStoryAsync(restore: false).UnlessOvertaken(() => _loads, Logger);
     }
 
     // ── View ping ────────────────────────────────────────────────────────────

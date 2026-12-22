@@ -245,7 +245,9 @@
     // search from before a move away and back carries the old visit's search and page.
     private int _loads;
 
-    private async Task LoadAsync()
+    private Task LoadAsync() => ReadGroupsAsync().UnlessOvertaken(() => _loads, Logger);
+
+    private async Task ReadGroupsAsync()
     {
         int load = ++_loads;
         TagTypeEnum axis = _axis; // a move mid-load may set _axis to -1, which the count read must not send
@@ -275,9 +277,15 @@
         string key = $"{group.BaseTag.TagId}:{group.Name}";
         if (_expanded.Remove(key)) return;
         _expanded[key] = null;
+        await ReadStoriesAsync(group, key).UnlessOvertaken(() => _loads, Logger);
+    }
+
+    private async Task ReadStoriesAsync(FanonGroupDto group, string key)
+    {
         int load = _loads;
         FanonGroupStoriesDto stories = await FanonService.GetGroupStoriesAsync(_axis, group.BaseTag.TagId, group.Name);
-        if (load == _loads) _expanded[key] = stories; // a later load clears the expanded lists
+        // A later load clears the expanded lists, and a second click has collapsed this one.
+        if (load == _loads && _expanded.ContainsKey(key)) _expanded[key] = stories;
     }
 
     // ── Moderator link-and-notify ─────────────────────────────────────────────
@@ -304,6 +312,8 @@
 
     private async Task ConfirmLinkAsync(FanonGroupDto group)
     {
+        // The panel confirmed in: when the link answers, another group's may be open, or none after a move.
+        string? panel = _linkingGroupKey;
         _linkError = null;
         _linkErrorIsSessionExpired = false;
         try
@@ -329,12 +339,17 @@
             }
 
             await FanonWriteService.LinkGroupAsync(new FanonLinkCreateDto(group.Name, group.BaseTag.TagId, targetTagId));
-            _linkingGroupKey = null;
+            if (_linkingGroupKey == panel) _linkingGroupKey = null;
             await LoadAsync();
+        }
+        catch (Exception ex) when (_linkingGroupKey != panel)
+        {
+            Logger.LogUnshown(ex, "Linking fanon group {Name} failed after its panel was left", group.Name);
         }
         catch (Exception ex) when (ex is TagValidationException or KeyNotFoundException)
         {
-            (_linkError, _linkErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+            (string message, bool isSessionExpired) = await ReloadAfterRefusalAsync(ex);
+            if (_linkingGroupKey == panel) (_linkError, _linkErrorIsSessionExpired) = (message, isSessionExpired);
         }
         catch (Exception ex)
         {

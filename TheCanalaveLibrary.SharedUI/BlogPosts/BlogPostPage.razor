@@ -260,9 +260,10 @@ else
         // refetch and just re-seed the derived like state. LoadPostAsync stays a plain fetch —
         // it also serves OnParametersSetAsync's param-change reload, which must never
         // short-circuit on a previous post's persisted state (layer3-logic.md gotcha).
+        _initialized = true; // before the load, so that a move during it starts its own
         if (Post is null || Polls is null)
         {
-            await LoadPostAsync();
+            await LoadPostAsync().UnlessOvertaken(() => _loads, Logger);
         }
         else
         {
@@ -271,7 +272,6 @@ else
             _isLiked   = Post.IsLikedByCurrentUser;
             _isLoading = false;
         }
-        _initialized = true;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -282,13 +282,19 @@ else
         _notFound = false;
         _likeError = null;
         _likeErrorIsSessionExpired = false;
-        await LoadPostAsync();
+        _likeBusy = false;
+        await LoadPostAsync().UnlessOvertaken(() => _loads, Logger);
     }
+
+    // Counts the posts this page has loaded, so that a load or a like asked for on a post it has since left is
+    // answered to nothing here.
+    private int _loads;
 
     // Loads the blog post and seeds optimistic like state.
     // Called from both OnInitializedAsync (first load) and OnParametersSetAsync (post change).
     private async Task LoadPostAsync()
     {
+        int load = ++_loads;
         _isLoading = true;
         _loadedBlogPostId = BlogPostId;
         _gate = null;
@@ -300,6 +306,7 @@ else
         Task<BlogPostDto?> postTask = BlogPostService.GetByIdAsync(BlogPostId);
         Task<PollDto[]> pollsTask = PollReadService.GetPollsForBlogPostAsync(BlogPostId);
         await Task.WhenAll(postTask, pollsTask);
+        if (load != _loads) return;
 
         Post = postTask.Result;
         Polls = pollsTask.Result;
@@ -310,7 +317,9 @@ else
             // Gated-existence read (WU-AccessGate): a mature-gated post → interstitial (reveal
             // target = the post for profile posts, the GROUP for group posts); truly absent /
             // unpublished / taken down → real 404.
-            _gate = await BlogPostService.GetBlogPostGateAsync(BlogPostId);
+            GatedMetadataDto? gate = await BlogPostService.GetBlogPostGateAsync(BlogPostId);
+            if (load != _loads) return;
+            _gate = gate;
             if (_gate is null)
                 Nav.NotFound();
         }
@@ -338,6 +347,7 @@ else
     {
         if (_likeBusy || _currentUserId is null) return;
 
+        int load = _loads;
         // Optimistic update.
         bool newLiked = !_isLiked;
         _isLiked   = newLiked;
@@ -350,8 +360,13 @@ else
         try
         {
             LikeResultDto result = await BlogPostService.ToggleLikeAsync(BlogPostId);
+            if (load != _loads) return;
             _likeCount = result.LikeCount;
             _isLiked   = result.IsLiked;
+        }
+        catch (Exception ex) when (load != _loads)
+        {
+            Logger.LogUnshown(ex, "Toggling like on a blog post failed after its page was left");
         }
         catch (Exception ex)
         {
@@ -363,7 +378,7 @@ else
         }
         finally
         {
-            _likeBusy = false;
+            if (load == _loads) _likeBusy = false;
             StateHasChanged();
         }
     }

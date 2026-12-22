@@ -213,13 +213,22 @@
         _confirmDeleteId = null;
     }
 
+    // Counts the list's loads: the sort stays open to a change during one, so an answer a later load overtook is dropped.
+    private int _loads;
+
     private async Task RefreshAsync()
     {
+        int load = ++_loads;
         _loading = true;
         ClearErrors();
         try
         {
-            _selections = await ReadService.GetMySelectionsAsync(_sort);
+            List<SavedTagSelectionSummaryDto> selections = await ReadService.GetMySelectionsAsync(_sort);
+            if (load == _loads) _selections = selections;
+        }
+        catch (Exception ex) when (load != _loads)
+        {
+            Logger.LogUnshown(ex, "Loading saved tag selections failed after a later load began");
         }
         catch (Exception ex)
         {
@@ -227,7 +236,7 @@
         }
         finally
         {
-            _loading = false;
+            if (load == _loads) _loading = false;
         }
     }
 
@@ -271,8 +280,12 @@
 
     private void ToggleMenu(int id) => _menuOpenId = _menuOpenId == id ? null : id;
 
+    // Counts the Applies: every row's stays open to a click while one is being read, and the last one clicked counts.
+    private int _applies;
+
     private async Task ApplyAsync(int id)
     {
+        int apply = ++_applies;
         _menuOpenId = null;
         ClearErrors();
         SavedTagSelectionDetailDto detail;
@@ -280,11 +293,17 @@
         {
             detail = await LoadDetailAsync(id);
         }
+        catch (Exception ex) when (apply != _applies)
+        {
+            Logger.LogUnshown(ex, "Applying saved tag selection {SelectionId} failed after another was applied", id);
+            return;
+        }
         catch (Exception ex)
         {
             await ShowRowErrorAsync(ex, "Applying a saved tag selection", id);
             return;
         }
+        if (apply != _applies) return;
         await OnApply.InvokeAsync(detail);
         Close();
     }
@@ -301,22 +320,18 @@
 
     private async Task SaveRenameAsync(int id)
     {
-        await UpdatePreservingTagsAsync(id, input => input with
-        {
-            Nickname = _renameNickname,
-            Description = _renameDescription
-        });
-        _renamingId = null;
+        // Taken at the click: by the time the selection has been read, another row's box may be open.
+        (string nickname, string description) = (_renameNickname, _renameDescription);
+        await UpdatePreservingTagsAsync(id, input => input with { Nickname = nickname, Description = description });
+        if (_renamingId == id) _renamingId = null;
     }
 
     private async Task OverwriteTagsAsync(SavedTagSelectionSummaryDto row)
     {
         _menuOpenId = null;
-        await UpdatePreservingTagsAsync(row.Id, input => input with
-        {
-            IncludedTagIds = CurrentIncludedTagIds,
-            ExcludedTagIds = CurrentExcludedTagIds
-        });
+        // Taken at the click, as the rename's values are: the flyout can be closed and the filter changed meanwhile.
+        (IReadOnlyList<int> included, IReadOnlyList<int> excluded) = (CurrentIncludedTagIds, CurrentExcludedTagIds);
+        await UpdatePreservingTagsAsync(row.Id, input => input with { IncludedTagIds = included, ExcludedTagIds = excluded });
     }
 
     private async Task TogglePublicAsync(SavedTagSelectionSummaryDto row)

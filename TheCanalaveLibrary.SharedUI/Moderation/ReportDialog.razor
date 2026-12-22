@@ -105,9 +105,14 @@
     private string? _errorMessage;
     private bool _errorIsSessionExpired;
 
+    // Counts the openings and closings: Cancel stays open to a click while a report is being sent, so its answer may
+    // come once the dialog is closed, or open for something else.
+    private int _opens;
+
     /// <summary>Opens the dialog for the given target and loads reason options.</summary>
     public async Task OpenAsync(ReportedEntityType entityType, long entityId)
     {
+        _opens++;
         _entityType = entityType;
         _entityId = entityId;
         _selectedReasonId = 0;
@@ -140,6 +145,7 @@
 
     private void Cancel()
     {
+        _opens++;
         _isOpen = false;
         StateHasChanged();
     }
@@ -148,6 +154,7 @@
     {
         if (_selectedReasonId == 0) return;
 
+        int open = _opens;
         _submitting = true;
         _errorMessage = null;
         _errorIsSessionExpired = false;
@@ -157,7 +164,11 @@
         {
             await ReportSubmission.SubmitReportAsync(new SubmitReportRequest(
                 _entityType, _entityId, _selectedReasonId, _notes));
-            _submitted = true;
+            if (open == _opens) _submitted = true;
+        }
+        catch (Exception ex) when (open != _opens)
+        {
+            Logger.LogUnshown(ex, "Submitting a report failed after its dialog was closed");
         }
         catch (Exception ex)
         {
@@ -167,7 +178,7 @@
         }
         finally
         {
-            _submitting = false;
+            if (open == _opens) _submitting = false;
             StateHasChanged();
         }
     }

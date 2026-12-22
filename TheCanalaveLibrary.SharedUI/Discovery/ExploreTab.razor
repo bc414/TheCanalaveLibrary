@@ -302,24 +302,37 @@
         await LoadPivotAsync();
     }
 
+    // Counts the times the results start over (another node, a toggle, a filter), so that connections asked for
+    // before the last one are dropped: added to the map, they would join a node they do not belong to.
+    private int _loads;
+
     private void ResetPages()
     {
+        _loads++;
+        _neighbors = null;
         _familyPage = _favoritersPage = _favoritesPage = _authoredPage = _vouchedPage = 1;
         _familyItems.Clear(); _favoriterItems.Clear(); _favoriteItems.Clear(); _authoredItems.Clear(); _vouchedItems.Clear();
     }
 
-    private async Task LoadPivotAsync(
+    private Task LoadPivotAsync(
         bool appendFamily = false, bool appendFavoriters = false, bool appendFavorites = false,
-        bool appendAuthored = false, bool appendVouched = false)
+        bool appendAuthored = false, bool appendVouched = false) =>
+        ReadPivotAsync(appendFamily, appendFavoriters, appendFavorites, appendAuthored, appendVouched)
+            .UnlessOvertaken(() => _loads, Logger);
+
+    private async Task ReadPivotAsync(
+        bool appendFamily, bool appendFavoriters, bool appendFavorites, bool appendAuthored, bool appendVouched)
     {
         if (_selected is null) return;
+        int load = _loads;
         bool append = appendFamily || appendFavoriters || appendFavorites || appendAuthored || appendVouched;
         _loading = !append;
         StateHasChanged();
 
+        ManualTreeNeighborsDto neighbors;
         if (_selected.IsStory)
         {
-            _neighbors = await ManualTree.GetStoryNeighborsAsync(new StoryNeighborsRequest
+            neighbors = await ManualTree.GetStoryNeighborsAsync(new StoryNeighborsRequest
             {
                 StoryId = _selected.EntityId,
                 IncludeAuthor = _authorFromStory,
@@ -334,7 +347,7 @@
         }
         else
         {
-            _neighbors = await ManualTree.GetUserNeighborsAsync(new UserNeighborsRequest
+            neighbors = await ManualTree.GetUserNeighborsAsync(new UserNeighborsRequest
             {
                 UserId = _selected.EntityId,
                 IncludeRecommendations = _recFromUser,
@@ -352,7 +365,10 @@
             });
         }
 
+        if (load != _loads) return;
+
         // Accumulate ("Show more" appends the next page of ONE section; anything else resets).
+        _neighbors = neighbors;
         if (!append) ResetAccumulatedOnly();
         if (_neighbors.RecommendationFamily is { } f && (!append || appendFamily)) _familyItems.AddRange(f.Items);
         if (_neighbors.Favoriters is { } fv && (!append || appendFavoriters)) _favoriterItems.AddRange(fv.Items);
@@ -361,6 +377,7 @@
         if (_neighbors.VouchedStories is { } vo && (!append || appendVouched)) _vouchedItems.AddRange(vo.Items);
 
         await LoadStatesAsync();
+        if (load != _loads) return;
         _loading = false;
         StateHasChanged();
     }
@@ -370,16 +387,22 @@
         _familyItems.Clear(); _favoriterItems.Clear(); _favoriteItems.Clear(); _authoredItems.Clear(); _vouchedItems.Clear();
     }
 
+    // Two sections' "Show more" may overlap: the later read asks for everything listed by then, so it alone counts.
+    private int _stateReads;
+
     private async Task LoadStatesAsync()
     {
         if (CurrentUserId is null) return;
+        int read = ++_stateReads;
         int[] storyIds = [.. _familyItems.Select(i => i.Story.StoryId)
             .Concat(_favoriteItems.Select(s => s.StoryId))
             .Concat(_authoredItems.Select(s => s.StoryId))
             .Concat(_vouchedItems.Select(s => s.StoryId))
             .Distinct()];
-        if (storyIds.Length > 0)
-            _states = await InteractionReadService.GetStatesOrUnmarkedAsync(storyIds, Logger);
+        if (storyIds.Length == 0) return;
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states =
+            await InteractionReadService.GetStatesOrUnmarkedAsync(storyIds, Logger);
+        if (read == _stateReads) _states = states;
     }
 
     private async Task HandleToggleAsync((string Key, bool IsOn) change)

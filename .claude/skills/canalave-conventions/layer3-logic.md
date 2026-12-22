@@ -325,35 +325,68 @@ protected override async Task OnInitializedAsync()
     _currentUserId = (await AuthState).User.GetUserId();
 
     // ── First param-dependent load ───────────────────────────────────────────
-    await LoadDataAsync();           // same method OnParametersSetAsync uses
-    _initialized = true;
+    _initialized = true;             // before the load: a move during it starts its own
+    await LoadDataAsync().UnlessOvertaken(() => _loads, Logger); // same method OnParametersSetAsync uses
 }
 
 protected override async Task OnParametersSetAsync()
 {
-    if (!_initialized) return;                    // skip the first pass (races OnInitializedAsync)
+    if (!_initialized) return;                    // the one-time work is still running
     if (RouteParam == _loadedRouteParam) return;  // skip unrelated re-renders (parent re-renders etc.)
 
     // Reset stale transient state, then reload; the load's plain assignment replaces _data.
-    await LoadDataAsync();
+    await LoadDataAsync().UnlessOvertaken(() => _loads, Logger);
 }
+
+private int _loads;
 
 private async Task LoadDataAsync()
 {
+    int load = ++_loads;
     _loadedRouteParam = RouteParam;   // record the key at the start of the load
-    // ... actual service calls ...
+    _isLoading = true;
+    DataDto? data = await Service.GetAsync(RouteParam);
+    if (load != _loads) return;       // a later load owns the page now
+    _data = data;
+    _isLoading = false;
 }
 ```
 
 **Rules:**
 - `_loadedXxx` cache field seeded with a sentinel value (`int.MinValue`, `""`, etc.) so the first real
   load is never accidentally short-circuited by an uninitialized default.
-- `_initialized` prevents `OnParametersSetAsync` from racing `OnInitializedAsync` on the first render
-  pass (both fire; the flag makes the two cooperate cleanly).
+- `_initialized` holds a move back only while the one-time work runs: `OnParametersSetAsync` runs again
+  once `OnInitializedAsync` has ended, and takes the move up then.
+- **An answer is stored only by the load that still owns the page.** A move, a page turn, a sort or a
+  filter can come while a load is waiting, and requests do not answer in order. So every load counts
+  itself, keeps what it reads in locals, and asks whether it is still the last before it stores any of it,
+  answers `NotFound()` or navigates. The list and the viewer's marks on it are stored together. A load
+  that a click starts takes its turn the same way (`BookshelvesPage.HandlePageChanged`); one that adds to
+  the list shown joins the turn it was clicked in (`SearchPage`'s `Give me more`). `OvertakenLoadTests`
+  moves every page with a route parameter on in the middle of each of its loads, so a new page is covered
+  without being listed; a load a click starts, and a write, gets its case in `LateAnswerTests`.
+- **A default never lands on a choice made while it was being read**: `SearchPage` and `TreeSearchPage` seed
+  the viewer's defaults only until a filter has been applied.
+- **A late failure is dropped too**: `UnlessOvertaken` (`CatchSiteLogging`) logs one that comes after a
+  later load has begun, which would otherwise put the error boundary over what the page shows by then. It
+  reads the count as the load begins, so a load counts itself before its first await, and hands its number
+  to the loads it calls, which count nothing of their own.
+- **A write's answer asks whether what was written to is still shown**: capture the route's id, or the open
+  editor's, and everything typed, before the first await; after it change the page, leave it, or close the
+  editor only when the id is still the one shown. A refusal that comes later goes where the page has a place
+  for one that is not the editor's own (`ModReportsPage`'s queue); with none, log it (`LogUnshown`, which logs
+  a typed refusal too, since no one is shown it) in a first `catch (Exception ex) when (…)` clause. The busy
+  flag is reset by the move and cleared by a write only for its own entity.
 - Extract the load body into a named method (`LoadDataAsync`, `LoadChapterAsync`, `LoadTabPayloadAsync`,
   etc.) so it is callable from both lifecycle points without duplication.
-- When a single page has **two independently-keyed parameters** (e.g. `UserId` and `Tab`), cache them
-  separately and only reload the portion that actually changed.
+- When a single page has **two independently-keyed parameters** (e.g. `UserId` and `Tab`), only reload the
+  portion that actually changed, and record what has arrived apart from what was asked for: a tab move
+  during `ProfilePage`'s banner load would otherwise leave the page without its banner.
+- Two kinds of page reload the document for a move instead (`Nav.Refresh(forceReload: true)`), and render
+  Loading… until it unloads: a page hosting Quill, always, since an in-place diff around Quill's DOM kills the
+  WASM renderer (`.claude/rules/layers/components.md`), and `SearchPage`, whose fields are too many to reset
+  one by one.
+- A child that takes its entity once, when it mounts, is `@key`ed on it (`TreeSearchPage`'s manual tabs).
 - A component with a **create route and an edit route** (`/series/new` + `/series/{SeriesId:int}/edit`):
   see `.claude/rules/layers/components.md`.
 
@@ -368,7 +401,7 @@ for anti-flicker (e.g. `Story ??= await Service.GetAsync(StoryId);`), the `??=` 
 `OnInitializedAsync` (where prerender state may already populate the field), but a **plain assignment**
 (`Story = await Service.GetAsync(StoryId);`) is required in `OnParametersSetAsync` for a new key —
 otherwise the non-null persisted field short-circuits the reload. Give the loader a `restore` flag
-(`CustomListPage.LoadListAsync`, `ProfilePage.LoadHeaderAsync`) rather than nulling the field first.
+(`StoryPage.LoadStoryAsync`, `ProfilePage.LoadHeaderAsync`) rather than nulling the field first.
 
 **Never null a model the markup dereferences before the reload replaces it.** When the router
 navigates in place, the page renders once earlier in the same batch (the auth cascade re-supplies

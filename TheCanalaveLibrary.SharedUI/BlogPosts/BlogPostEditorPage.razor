@@ -197,6 +197,7 @@
                 return;
             }
 
+            if (_reloading) return; // the page has moved on, and its document is on the way out
             if (EditSource is null)
             {
                 NavigationManager.NotFound();

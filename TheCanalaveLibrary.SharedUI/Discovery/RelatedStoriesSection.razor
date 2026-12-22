@@ -92,8 +92,10 @@ else
     {
         // Both subsections share one filter and one seeded default set (identical today for
         // AlsoFavorited/AlsoRecommended).
-        _excludedInteractions =
+        IReadOnlyList<UserStoryInteractionTypeEnum> defaults =
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.AlsoFavorited)];
+        if (_filterChanged) return; // the viewer chose meanwhile, and that choice loads its own stories
+        _excludedInteractions = defaults;
 
         if (FavoritedStories is null || RecommendedStories is null)
         {
@@ -103,43 +105,44 @@ else
         {
             // [PersistentState] restored the listings from the prerender payload — skip the
             // mart reads, but interaction states are per-viewer ephemeral and always reload.
-            await LoadStatesAsync();
+            await ShowAsync(FavoritedStories, RecommendedStories, ++_loads);
         }
     }
+
+    // Counts the loads: the filter stays open to a click during one, so an answer a later load overtook is dropped.
+    private int _loads;
 
     private async Task LoadAsync()
     {
+        int load = ++_loads;
         var favorited = await CoOccurrence.GetAlsoFavoritedAsync(StoryId, Take, _excludedInteractions);
         var recommended = await CoOccurrence.GetAlsoRecommendedAsync(StoryId, Take, _excludedInteractions);
 
-        FavoritedStories = [.. await StoryReadService.GetListingsByIdsAsync(
-            [.. favorited.Select(r => r.RelatedStoryId)])];
-        RecommendedStories = [.. await StoryReadService.GetListingsByIdsAsync(
-            [.. recommended.Select(r => r.RelatedStoryId)])];
-
-        await LoadStatesAsync();
+        await ShowAsync(
+            [.. await StoryReadService.GetListingsByIdsAsync([.. favorited.Select(r => r.RelatedStoryId)])],
+            [.. await StoryReadService.GetListingsByIdsAsync([.. recommended.Select(r => r.RelatedStoryId)])],
+            load);
     }
 
-    private async Task LoadStatesAsync()
+    // Shows the two lists with the viewer's marks on them.
+    private async Task ShowAsync(List<StoryListingDto> favorited, List<StoryListingDto> recommended, int load)
     {
-        if (CurrentUserId is null)
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto>? favoritedStates = null, recommendedStates = null;
+        if (CurrentUserId is not null)
         {
-            _favoritedStates = null;
-            _recommendedStates = null;
-            return;
+            favoritedStates = await UsiReadService.GetStatesOrUnmarkedAsync([.. favorited.Select(s => s.StoryId)], Logger);
+            recommendedStates = await UsiReadService.GetStatesOrUnmarkedAsync([.. recommended.Select(s => s.StoryId)], Logger);
         }
-
-        _favoritedStates = await UsiReadService.GetStatesOrUnmarkedAsync(
-            [.. (FavoritedStories ?? []).Select(s => s.StoryId)], Logger);
-        _recommendedStates = await UsiReadService.GetStatesOrUnmarkedAsync(
-            [.. (RecommendedStories ?? []).Select(s => s.StoryId)], Logger);
+        if (load != _loads) return;
+        (FavoritedStories, RecommendedStories) = (favorited, recommended);
+        (_favoritedStates, _recommendedStates) = (favoritedStates, recommendedStates);
     }
 
     private async Task HandleFilterChangedAsync(IReadOnlyList<UserStoryInteractionTypeEnum> excluded)
     {
         _excludedInteractions = excluded;
         _filterChanged = true;
-        await LoadAsync();
+        await LoadAsync().UnlessOvertaken(() => _loads, Logger);
         StateHasChanged();
     }
 }

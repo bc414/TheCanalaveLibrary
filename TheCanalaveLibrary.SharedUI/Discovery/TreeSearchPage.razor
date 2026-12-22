@@ -73,15 +73,23 @@ else
 
         <TreeSearchTabStrip ActiveTab="_activeTab" OnTabChanged="HandleTabChangedAsync" />
 
+        @* Both manual tabs grow their tree from the root they mount with and save it on the device under the
+           root they are given, so each mounts once its root has arrived, and anew for another root. *@
         @if (_activeTab == TreeSearchTab.Explore)
         {
-            <ExploreTab RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
-                        OnReportUser="@ReportUserCallback" />
+            if (RootKey is not null)
+            {
+                <ExploreTab @key="RootKey" RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
+                            OnReportUser="@ReportUserCallback" />
+            }
         }
         else if (_activeTab == TreeSearchTab.DeepDive)
         {
-            <DeepDiveTab RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
-                         OnReportUser="@ReportUserCallback" />
+            if (RootKey is not null)
+            {
+                <DeepDiveTab @key="RootKey" RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
+                             OnReportUser="@ReportUserCallback" />
+            }
         }
         else
         {
@@ -94,7 +102,8 @@ else
                     </div>
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
                         <h2 class="mb-3 text-sm font-bold text-(--color-text-muted) uppercase tracking-wide">Filters</h2>
-                        <ResultsFilterPanel OnSearch="HandleFilterApplyAsync"
+                        @* Keyed on the root: another root starts from the defaults again, and so must the panel. *@
+                        <ResultsFilterPanel @key="(UserId, StoryId)" OnSearch="HandleFilterApplyAsync"
                                             InitialFilter="_filter"
                                             AvailableSorts="@(Array.Empty<DefaultSortOrder>())"
                                             ShowTextSearch="true"
@@ -173,6 +182,7 @@ else
     private IReadOnlyList<TreeSearchEdgeType> _edgeTypes = TreeSearchControls.DefaultEdgeTypes;
     private TreeSearchSortOrder _sort = TreeSearchSortOrder.Random;
     private StoryFilterDto _filter = new();
+    private bool _filterApplied; // by the viewer, on this root: the defaults, read while the panel is open to it, then stay out
 
     // Route-identity tracking for same-component navigation (Global Flip wave finding): the
     // interactive router reuses this instance across /discover/me ↔ /discover/user/{id} ↔
@@ -185,6 +195,8 @@ else
 
     // ── Presentation helpers (from the former TreeSearchDesktop composite) ────────
     private bool IsOwnRootStory => _currentUserId is not null && RootStory?.AuthorId == _currentUserId;
+    private string? RootKey => RootStory is not null ? $"story:{RootStory.StoryId}"
+        : RootUser is not null ? $"user:{RootUser.UserId}" : null;
 
     private StoryListingDto[]? StoryItems => Result?.Items.Select(i => i.Story).ToArray();
     private int ItemCount => Result?.Items.Count ?? 0;
@@ -198,9 +210,9 @@ else
         if (AuthState is not null)
             _currentUserId = (await AuthState).User.GetUserId();
 
+        _initialized = true; // before the load, so that a move during it starts its own
         _loadedRoute = (UserId, StoryId);
-        await LoadForRouteAsync();
-        _initialized = true;
+        await LoadForRouteAsync().UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -218,29 +230,48 @@ else
         _requiresLogin = false;
         _states = new Dictionary<int, UserStoryInteractionStateDto>();
         _filter = new StoryFilterDto();
+        _filterApplied = false;
 
-        await LoadForRouteAsync();
+        await LoadForRouteAsync().UnlessOvertaken(() => _loads, Logger);
     }
+
+    // Counts the roots and the searches loaded, so that an answer a later one overtook is dropped.
+    private int _loads;
 
     private async Task LoadForRouteAsync()
     {
+        int load = ++_loads;
+        // ── Seed controls from the query string, if present: before anything is awaited, so that no Apply
+        //    comes first ─────────────────────────────────────────────────────────────────────
+        if (DegreesQuery is { } d && d >= 1) _maxDegrees = d;
+        if (!string.IsNullOrWhiteSpace(EdgesQuery))
+        {
+            var parsed = EdgesQuery.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(ParseEdgeType).Where(e => e.HasValue).Select(e => e!.Value).ToArray();
+            if (parsed.Length > 0) _edgeTypes = parsed;
+        }
+        if (!string.IsNullOrWhiteSpace(SortQuery) && Enum.TryParse<TreeSearchSortOrder>(SortQuery, true, out var sortParsed))
+            _sort = sortParsed;
+
         // ── Resolve root (skipped when [PersistentState] restored it from the prerender) ─────
         bool isSelfRoot = !UserId.HasValue && !StoryId.HasValue;
         if (isSelfRoot)
         {
             if (_currentUserId is null) { _requiresLogin = true; return; }
-            await ResolveUserRootAsync(_currentUserId.Value);
+            await ResolveUserRootAsync(_currentUserId.Value, load);
         }
         else if (UserId.HasValue)
         {
-            await ResolveUserRootAsync(UserId.Value);
+            await ResolveUserRootAsync(UserId.Value, load);
         }
         else if (StoryId.HasValue)
         {
-            if (RootStory is null)
+            StoryListingDto? rootStory = RootStory;
+            if (rootStory is null)
             {
                 StoryListingDto[] stories = await StoryReadService.GetListingsByIdsAsync([StoryId.Value]);
-                RootStory = stories.Length > 0 ? stories[0] : null;
+                if (load != _loads) return;
+                rootStory = stories.Length > 0 ? stories[0] : null;
             }
 
             // Reveal-aware root (WU-AccessGate, settled 2026-07-19): a story you can read, you
@@ -248,12 +279,13 @@ else
             // so a REVEALED M root falls through to the reveal-aware detail read; traversal
             // RESULTS stay ceiling-filtered regardless (other M stories never appear).
             // Un-revealed M roots keep the "couldn't find" behavior below.
-            if (RootStory is null)
+            if (rootStory is null)
             {
                 StoryDetailsDTO? revealed = await StoryReadService.GetStoryByIdAsync(StoryId.Value);
+                if (load != _loads) return;
                 if (revealed is not null)
                 {
-                    RootStory = new StoryListingDto(
+                    rootStory = new StoryListingDto(
                         revealed.StoryId,
                         revealed.StoryTitle ?? string.Empty,
                         revealed.ShortDescription,
@@ -268,8 +300,10 @@ else
                 }
             }
 
+            RootStory = rootStory;
             _rootNotFound = RootStory is null;
         }
+        if (load != _loads) return;
 
         // Missing root → real 404 (render-and-layout.md §"NavigationManager.NotFound()").
         // The inline branch remains as fallback markup.
@@ -279,32 +313,29 @@ else
         // ── Seed §8.7 AutoTreeSearch defaults (??= restore-or-fetch idiom) ───────────────────
         DefaultExcludedInteractions ??=
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.AutoTreeSearch)];
-        _filter = _filter with { ExcludedInteractions = DefaultExcludedInteractions };
-
-        // ── Seed controls from the query string, if present ─────────────────────────────────
-        if (DegreesQuery is { } d && d >= 1) _maxDegrees = d;
-        if (!string.IsNullOrWhiteSpace(EdgesQuery))
-        {
-            var parsed = EdgesQuery.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(ParseEdgeType).Where(e => e.HasValue).Select(e => e!.Value).ToArray();
-            if (parsed.Length > 0) _edgeTypes = parsed;
-        }
-        if (!string.IsNullOrWhiteSpace(SortQuery) && Enum.TryParse<TreeSearchSortOrder>(SortQuery, true, out var sortParsed))
-            _sort = sortParsed;
+        if (load != _loads) return;
+        if (!_filterApplied) _filter = _filter with { ExcludedInteractions = DefaultExcludedInteractions };
 
         // Initial automatic traversal: restore-or-run. User-triggered traversals (Apply handlers
         // below) always run — they never see persisted state mid-session.
         if (Result is null)
-            await RunSearchAsync(includePaths: _edgeTypes.All(IsChainOfTrust));
+        {
+            await RunSearchAsync(includePaths: _edgeTypes.All(IsChainOfTrust), load);
+        }
         else
-            await LoadInteractionStatesAsync(); // per-viewer, ephemeral — reloaded fresh on restore
+        {
+            // per-viewer, ephemeral — reloaded fresh on restore
+            IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Result);
+            if (load == _loads) _states = states;
+        }
     }
 
-    private async Task ResolveUserRootAsync(int userId)
+    private async Task ResolveUserRootAsync(int userId, int load)
     {
         if (RootUser is not null) return; // restored from the prerender payload — no refetch
 
         ProfileHeaderDto? header = await UserProfileReadService.GetProfileHeaderAsync(userId, includePrivate: userId == _currentUserId);
+        if (load != _loads) return;
         if (header is null) { _rootNotFound = true; return; }
 
         RootUser = new UserCardDto(header.UserId, header.Username, header.Tagline, header.AvatarUrl, header.Badges);
@@ -328,16 +359,23 @@ else
         _edgeTypes = selection.EdgeTypes;
         _sort = selection.Sort;
         UpdateQueryString();
-        await RunSearchAsync(selection.IncludePaths);
+        await SearchAgainAsync(selection.IncludePaths);
     }
 
     private async Task HandleFilterApplyAsync(StoryFilterDto filter)
     {
         _filter = filter;
-        await RunSearchAsync(_edgeTypes.All(IsChainOfTrust));
+        _filterApplied = true;
+        await SearchAgainAsync(_edgeTypes.All(IsChainOfTrust));
     }
 
-    private async Task RunSearchAsync(bool includePaths)
+    // Applied while the root is still loading, nothing to do: its own first search follows, with the filter and the
+    // controls as they now are.
+    private Task SearchAgainAsync(bool includePaths) => RootKey is null
+        ? Task.CompletedTask
+        : RunSearchAsync(includePaths, ++_loads).UnlessOvertaken(() => _loads, Logger);
+
+    private async Task RunSearchAsync(bool includePaths, int load)
     {
         Result = null; // loading
 
@@ -351,23 +389,17 @@ else
             Sort = _sort,
         };
 
-        Result = await TreeSearchReadService.SearchAsync(request, _filter);
-
-        await LoadInteractionStatesAsync();
+        TreeSearchListingResultDto result = await TreeSearchReadService.SearchAsync(request, _filter);
+        if (load != _loads) return;
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(result);
+        if (load != _loads) return;
+        (Result, _states) = (result, states);
     }
 
-    private async Task LoadInteractionStatesAsync()
-    {
-        if (_currentUserId.HasValue && Result is { Items.Count: > 0 })
-        {
-            _states = await InteractionReadService.GetStatesOrUnmarkedAsync(
-                [.. Result.Items.Select(i => i.Story.StoryId)], Logger);
-        }
-        else
-        {
-            _states = new Dictionary<int, UserStoryInteractionStateDto>();
-        }
-    }
+    private async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesAsync(TreeSearchListingResultDto result) =>
+        _currentUserId.HasValue && result.Items.Count > 0
+            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. result.Items.Select(i => i.Story.StoryId)], Logger)
+            : new Dictionary<int, UserStoryInteractionStateDto>();
 
     private void UpdateQueryString()
     {

@@ -129,11 +129,22 @@
     // without re-running OnInitializedAsync, so every load runs here, starting from a blank form.
     private int? _loadedGroupId = int.MinValue;
 
+    // Counts the routes this instance has loaded, so that a load or a save asked for on a route it has since
+    // left is answered to nothing here.
+    private int _loads;
+
     protected override async Task OnParametersSetAsync()
     {
         if (GroupId == _loadedGroupId) return;
         bool firstLoad = _loadedGroupId == int.MinValue;
+        await LoadRouteAsync(firstLoad).UnlessOvertaken(() => _loads, Logger);
+    }
+
+    private async Task LoadRouteAsync(bool firstLoad)
+    {
         _loadedGroupId = GroupId;
+        int load = ++_loads;
+        _busy = false;
         _isLoading = true;
         _forbidden = false;
         _errors.Clear();
@@ -146,10 +157,9 @@
         if (GroupId is int groupId)
         {
             // Load existing group for edit — the ?? skips the fetch when [PersistentState] has
-            // already restored it from the prerender payload. After each await, a later move's load
-            // owns the page, so this one stops.
+            // already restored it from the prerender payload.
             GroupDetailDto? source = EditSource ?? await GroupService.GetByIdAsync(groupId);
-            if (_loadedGroupId != groupId) return;
+            if (load != _loads) return;
             EditSource = source;
 
             if (EditSource is null)
@@ -161,7 +171,7 @@
             // UX-level admin pre-check (real gate is in ServerGroupWriteService). Per-viewer
             // state — always fetched fresh, never persisted.
             GroupRole? role = await GroupService.GetCurrentUserRoleAsync(groupId);
-            if (_loadedGroupId != groupId) return;
+            if (load != _loads) return;
             if (role != GroupRole.Admin)
             {
                 _forbidden = true;
@@ -181,22 +191,24 @@
 
     private async Task HandleSubmitAsync()
     {
+        int load = _loads;
         _errors.Clear();
         _errorsIsSessionExpired = false;
         _busy = true;
 
         try
         {
-            if (GroupId.HasValue)
+            string saved;
+            if (GroupId is int groupId)
             {
                 await GroupService.UpdateGroupAsync(new UpdateGroupDto
                 {
-                    GroupId      = GroupId.Value,
+                    GroupId      = groupId,
                     GroupName    = _name,
                     Description  = _description,
                     AudienceType = _audienceType
                 });
-                Nav.NavigateTo($"/group/{GroupId.Value}");
+                saved = $"/group/{groupId}";
             }
             else
             {
@@ -206,8 +218,13 @@
                     Description  = _description,
                     AudienceType = _audienceType
                 });
-                Nav.NavigateTo($"/group/{newId}/{StorySlug.Slugify(_name)}");
+                saved = $"/group/{newId}/{StorySlug.Slugify(_name)}";
             }
+            if (load == _loads) Nav.NavigateTo(saved);
+        }
+        catch (Exception ex) when (load != _loads)
+        {
+            Logger.LogUnshown(ex, "Saving a group failed after its page was left");
         }
         catch (UnauthorizedAccessException)
         {
@@ -221,7 +238,7 @@
         }
         finally
         {
-            _busy = false;
+            if (load == _loads) _busy = false;
         }
     }
 

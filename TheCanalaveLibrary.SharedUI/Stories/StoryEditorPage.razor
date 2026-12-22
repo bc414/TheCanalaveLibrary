@@ -316,6 +316,7 @@ else
                 return;
             }
 
+            if (_reloading) return; // the page has moved on, and its document is on the way out
             if (editData is null)
             {
                 NavigationManager.NotFound();

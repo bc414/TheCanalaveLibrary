@@ -237,52 +237,49 @@ else
             _composeOpen = true;
         }
 
-        if (ConversationId.HasValue)
-        {
-            await LoadThreadAsync();
-        }
-
-        _isLoading = false;
-        _initialized = true;
+        _initialized = true; // before the thread's load, so that a move during it starts its own
+        await LoadThreadAsync().UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
     {
         // Fires on every navigation to this route (same page, different ConversationId).
-        // Skip until OnInitializedAsync has run; also skip when nothing changed.
+        // Skip until OnInitializedAsync has loaded the list; also skip when nothing changed.
         if (!_initialized) return;
         if (ConversationId == _loadedConversationId) return;
+        await LoadThreadAsync().UnlessOvertaken(() => _loads, Logger);
+    }
 
+    // Counts the conversations this page has opened, so that a load, a reply or an older page asked for in one
+    // it has since left is answered to nothing here.
+    private int _loads;
+
+    private async Task LoadThreadAsync()
+    {
+        int load = ++_loads;
+        _loadedConversationId = ConversationId;
         _isLoading = true;
+        _currentPage = 1;
         _threadHeader = null;
         _allMessages = [];
         _totalMessageCount = 0;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
+        _replying = false;
+        _loadingOlder = false;
+        _archiving = false;
 
-        if (ConversationId.HasValue)
+        if (ConversationId is not int conversationId)
         {
-            await LoadThreadAsync();
+            _isLoading = false;
+            return;
         }
-        else
-        {
-            _loadedConversationId = null;
-        }
-
-        _isLoading = false;
-    }
-
-    private async Task LoadThreadAsync()
-    {
-        if (!ConversationId.HasValue) return;
-
-        _currentPage = 1;
-        _loadedConversationId = ConversationId;
 
         try
         {
             var thread = await WriteService.GetConversationThreadAsync(
-                ConversationId.Value, page: 1, MessagingConstants.ThreadPageSize);
+                conversationId, page: 1, MessagingConstants.ThreadPageSize);
+            if (load != _loads) return; // never shown, so not marked read either
 
             _threadHeader = thread;
             // Reverse so _allMessages is newest-first — matches flex-col-reverse rendering.
@@ -290,19 +287,31 @@ else
             _totalMessageCount = thread.TotalMessageCount;
 
             // Mark read + refresh list (updates unread counts in sidebar).
-            await WriteService.MarkConversationReadAsync(ConversationId.Value);
-            _conversations = await WriteService.GetConversationsAsync();
-
-            // The sidebar renders _archivedConversations while the Archived tab is active, so
-            // the mark-read above must be reflected there too — otherwise the just-read thread's
-            // unread badge sits stale in the archived list until the tab is toggled.
-            if (_tab == MessageTab.Archived)
-                _archivedConversations = await LoadArchivedAsync();
+            await WriteService.MarkConversationReadAsync(conversationId);
+            await RefreshListsAsync();
         }
         catch (KeyNotFoundException)
         {
-            Nav.NotFound();
+            if (load == _loads) Nav.NotFound();
         }
+        if (load == _loads) _isLoading = false;
+    }
+
+    private int _listReads;
+
+    /// <summary>Re-reads the sidebar's list after a write changed a conversation in it, open or since left; the
+    /// last re-read asked for is the one shown. The sidebar renders _archivedConversations while the Archived tab
+    /// is active, so that list is re-read too; otherwise a just-read thread's unread badge, or a reply's preview,
+    /// sits stale there until the tab is toggled.</summary>
+    private async Task RefreshListsAsync()
+    {
+        int read = ++_listReads;
+        IReadOnlyList<ConversationSummaryDto> conversations = await WriteService.GetConversationsAsync();
+        if (read != _listReads) return;
+        _conversations = conversations;
+        if (_tab != MessageTab.Archived) return;
+        IReadOnlyList<ConversationSummaryDto> archived = await LoadArchivedAsync();
+        if (read == _listReads && _tab == MessageTab.Archived) _archivedConversations = archived;
     }
 
     // ── Event handlers ────────────────────────────────────────────────────────
@@ -311,6 +320,7 @@ else
     {
         if (!ConversationId.HasValue) return;
 
+        int load = _loads;
         _replying = true;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
@@ -318,33 +328,38 @@ else
         try
         {
             MessageDto sent = await WriteService.SendMessageAsync(ConversationId.Value, html);
-            // Prepend newest message at index 0 — appears at bottom in flex-col-reverse.
-            _allMessages.Insert(0, sent);
-            _totalMessageCount++;
-            // Empty the reply box now that the message is sent, before the sidebar refresh, which can
-            // fail on its own. Quill keeps its content across renders, so without this the sent text
-            // stayed in the box and a second click sent it again (WU-UserDeletion browser pass,
-            // 2026-10-13). A refused send skips this and keeps the text.
-            if (_thread is not null)
-                await _thread.ClearComposerAsync();
-            // Refresh sidebar preview — both lists, since a reply to an archived thread must
-            // update the archived list's preview/timestamp too (same reasoning as LoadThreadAsync).
-            _conversations = await WriteService.GetConversationsAsync();
-            if (_tab == MessageTab.Archived)
-                _archivedConversations = await LoadArchivedAsync();
+            if (load == _loads)
+            {
+                // Prepend newest message at index 0 — appears at bottom in flex-col-reverse.
+                _allMessages.Insert(0, sent);
+                _totalMessageCount++;
+                // Empty the reply box now that the message is sent, before the sidebar refresh, which can
+                // fail on its own. Quill keeps its content across renders, so without this the sent text
+                // stayed in the box and a second click sent it again (WU-UserDeletion browser pass,
+                // 2026-10-13). A refused send skips this and keeps the text.
+                if (_thread is not null)
+                    await _thread.ClearComposerAsync();
+            }
+            // Refresh the sidebar's preview.
+            await RefreshListsAsync();
         }
         catch (Exception ex)
         {
-            ShowReplyError(ex, "Sending a reply");
+            ShowReplyError(ex, "Sending a reply", load);
         }
         finally
         {
-            _replying = false;
+            if (load == _loads) _replying = false;
         }
     }
 
-    private void ShowReplyError(Exception ex, string operation)
+    private void ShowReplyError(Exception ex, string operation, int load)
     {
+        if (load != _loads)
+        {
+            Logger.LogUnshown(ex, "{Operation} failed after its conversation was left", operation);
+            return;
+        }
         _replyError = Logger.UserMessageFor(ex, "{Operation} in conversation {ConversationId} failed unexpectedly",
             operation, ConversationId);
         _replyErrorIsSessionExpired = ex is SessionExpiredException;
@@ -355,6 +370,7 @@ else
         if (!ConversationId.HasValue || _threadHeader is null) return;
         if (_totalMessageCount <= _allMessages.Count) return;
 
+        int load = _loads;
         _loadingOlder = true;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
@@ -363,6 +379,7 @@ else
         {
             var olderThread = await WriteService.GetConversationThreadAsync(
                 ConversationId.Value, _currentPage + 1, MessagingConstants.ThreadPageSize);
+            if (load != _loads) return;
             _currentPage++;
 
             // Append reversed page (oldest of this page at the end = visually at top).
@@ -370,11 +387,11 @@ else
         }
         catch (Exception ex)
         {
-            ShowReplyError(ex, "Loading older messages");
+            ShowReplyError(ex, "Loading older messages", load);
         }
         finally
         {
-            _loadingOlder = false;
+            if (load == _loads) _loadingOlder = false;
         }
     }
 
@@ -390,7 +407,12 @@ else
             _loadingArchived = true;
             try
             {
-                _archivedConversations = await LoadArchivedAsync();
+                IReadOnlyList<ConversationSummaryDto> archived = await LoadArchivedAsync();
+                if (_tab == MessageTab.Archived) _archivedConversations = archived;
+            }
+            catch (Exception ex) when (_tab != MessageTab.Archived)
+            {
+                Logger.LogUnshown(ex, "Loading archived conversations failed after their tab was left");
             }
             catch (Exception ex)
             {
@@ -425,6 +447,7 @@ else
     {
         if (!ConversationId.HasValue || _threadHeader is null) return;
 
+        int load = _loads;
         _archiving = true;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
@@ -433,19 +456,23 @@ else
         {
             await WriteService.SetArchivedAsync(ConversationId.Value, !_threadHeader.IsArchived);
 
-            // Back to a known state: Inbox tab, fresh listing, no thread selected.
-            _tab = MessageTab.Inbox;
-            _archivedConversations = null;
-            _conversations = await WriteService.GetConversationsAsync();
-            Nav.NavigateTo("/messages");
+            // Back to a known state: Inbox tab, fresh listing, no thread selected. A viewer who has opened
+            // another conversation meanwhile stays in it.
+            if (load == _loads)
+            {
+                _tab = MessageTab.Inbox;
+                _archivedConversations = null;
+            }
+            await RefreshListsAsync();
+            if (load == _loads) Nav.NavigateTo("/messages");
         }
         catch (Exception ex)
         {
-            ShowReplyError(ex, "Archiving or unarchiving");
+            ShowReplyError(ex, "Archiving or unarchiving", load);
         }
         finally
         {
-            _archiving = false;
+            if (load == _loads) _archiving = false;
         }
     }
 

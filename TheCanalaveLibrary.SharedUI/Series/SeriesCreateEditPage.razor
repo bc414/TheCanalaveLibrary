@@ -223,8 +223,8 @@
         if (AuthState is not null)
             _currentUserId = (await AuthState).User.GetUserId();
 
-        await LoadForRouteAsync(initialLoad: true);
-        _initialized = true;
+        _initialized = true; // before the load, so that a move during it starts its own
+        await LoadForRouteAsync(initialLoad: true).UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -249,22 +249,29 @@
         _deleteError = null;
         _deleteErrorIsSessionExpired = false;
         _showDeleteConfirm = false;
-        await LoadForRouteAsync(initialLoad: false);
+        _busy = false;
+        _memberBusy = false;
+        await LoadForRouteAsync(initialLoad: false).UnlessOvertaken(() => _loads, Logger);
     }
+
+    // Counts the routes this instance has loaded, so that a load or a save asked for on a route it has since
+    // left is answered to nothing here.
+    private int _loads;
 
     private async Task LoadForRouteAsync(bool initialLoad)
     {
+        int load = ++_loads;
         _loadedSeriesId = SeriesId; // record the route at the start of the load (either mode)
 
         if (SeriesId.HasValue)
         {
-            // Initial (possibly prerendered) load: ??= restore-or-fetch. Dispatcher reload for a
+            // Initial (possibly prerendered) load: restore-or-fetch. Dispatcher reload for a
             // different route: plain fetch — the previous route's [PersistentState] values must not
             // short-circuit (layer3-logic.md §"Route-Parameter Dispatchers").
-            if (initialLoad)
-                LoadedSeries ??= await SeriesService.GetSeriesByIdAsync(SeriesId.Value);
-            else
-                LoadedSeries = await SeriesService.GetSeriesByIdAsync(SeriesId.Value);
+            SeriesDetailDto? series = (initialLoad ? LoadedSeries : null)
+                ?? await SeriesService.GetSeriesByIdAsync(SeriesId.Value);
+            if (load != _loads) return;
+            LoadedSeries = series;
 
             if (LoadedSeries is null)
             {
@@ -287,6 +294,7 @@
             // prerender payload; otherwise LoadMembersAsync plain-assigns fresh server truth.
             if (!initialLoad || Members is null || AddableStories is null)
                 await LoadMembersAsync(LoadedSeries.OrderedStoryIds);
+            if (load != _loads) return;
         }
         else
         {
@@ -302,58 +310,63 @@
 
     private async Task LoadMembersAsync(IReadOnlyList<int> orderedStoryIds)
     {
+        int load = _loads;
         // Both lists are the owner's own stories (Personal plane), whatever their mature setting.
-        Members = orderedStoryIds.Count > 0
+        List<StoryListingDto> members = orderedStoryIds.Count > 0
             ? [.. await StoryService.GetListingsByIdsAsync(orderedStoryIds, personalScope: true)]
             : [];
 
         // Candidates: the owner's own stories not already in this series.
+        List<StoryListingDto> addable = [];
         if (_currentUserId is not null)
         {
             IReadOnlyList<int> authoredIds = await StoryService.GetStoryIdsByAuthorAsync(_currentUserId.Value);
-            HashSet<int> memberIds = [.. Members.Select(m => m.StoryId)];
+            HashSet<int> memberIds = [.. members.Select(m => m.StoryId)];
             IReadOnlyList<int> candidateIds = [.. authoredIds.Where(id => !memberIds.Contains(id))];
-            AddableStories = candidateIds.Count > 0
-                ? [.. await StoryService.GetListingsByIdsAsync(candidateIds, personalScope: true)]
-                : [];
+            if (candidateIds.Count > 0)
+                addable = [.. await StoryService.GetListingsByIdsAsync(candidateIds, personalScope: true)];
         }
-        else
-        {
-            AddableStories = [];
-        }
+        if (load != _loads) return;
+        Members = members;
+        AddableStories = addable;
     }
 
     // ── Name/Description save ───────────────────────────────────────────────────
 
     private async Task HandleSubmitAsync()
     {
+        int load = _loads;
+        int? seriesId = SeriesId;
         _errors.Clear();
         _errorsIsSessionExpired = false;
         _busy = true;
 
         try
         {
-            if (SeriesId.HasValue)
+            if (seriesId.HasValue)
             {
                 await SeriesService.UpdateSeriesAsync(new UpdateSeriesDto
                 {
-                    SeriesId    = SeriesId.Value,
+                    SeriesId    = seriesId.Value,
                     Name        = _name,
                     Description = _description
                 });
-                Nav.NavigateTo($"/series/{SeriesId.Value}/edit");
             }
             else
             {
-                int newId = await SeriesService.CreateSeriesAsync(new CreateSeriesDto
+                // Straight into edit mode — a brand-new series has nothing to add stories to until
+                // it exists, so this is where membership management picks up.
+                seriesId = await SeriesService.CreateSeriesAsync(new CreateSeriesDto
                 {
                     Name        = _name,
                     Description = _description
                 });
-                // Straight into edit mode — a brand-new series has nothing to add stories to until
-                // it exists, so this is where membership management picks up.
-                Nav.NavigateTo($"/series/{newId}/edit");
             }
+            if (load == _loads) Nav.NavigateTo($"/series/{seriesId.Value}/edit");
+        }
+        catch (Exception ex) when (load != _loads)
+        {
+            Logger.LogUnshown(ex, "Saving series {SeriesId} failed after its page was left", seriesId);
         }
         catch (SeriesValidationException ex)
         {
@@ -375,7 +388,7 @@
         }
         finally
         {
-            _busy = false;
+            if (load == _loads) _busy = false;
         }
     }
 
@@ -384,43 +397,46 @@
     private async Task HandleAddAsync()
     {
         if (_addStoryId is null || !SeriesId.HasValue) return;
+        int load = _loads;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
         _memberBusy = true;
         try
         {
             await SeriesService.AddStoryAsync(SeriesId.Value, _addStoryId.Value);
+            if (load != _loads) return;
             _addStoryId = null;
             await ReloadMembersAsync();
         }
         catch (Exception ex)
         {
-            await ShowMemberErrorAsync(ex, "Adding a story");
+            await ShowMemberErrorAsync(ex, "Adding a story", load);
         }
         finally
         {
-            _memberBusy = false;
+            if (load == _loads) _memberBusy = false;
         }
     }
 
     private async Task HandleRemoveAsync(int storyId)
     {
         if (!SeriesId.HasValue) return;
+        int load = _loads;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
         _memberBusy = true;
         try
         {
             await SeriesService.RemoveStoryAsync(SeriesId.Value, storyId);
-            await ReloadMembersAsync();
+            if (load == _loads) await ReloadMembersAsync();
         }
         catch (Exception ex)
         {
-            await ShowMemberErrorAsync(ex, "Removing a story");
+            await ShowMemberErrorAsync(ex, "Removing a story", load);
         }
         finally
         {
-            _memberBusy = false;
+            if (load == _loads) _memberBusy = false;
         }
     }
 
@@ -432,6 +448,7 @@
     private async Task HandleSwapAsync(int upper)
     {
         if (!SeriesId.HasValue || Members is null || _memberBusy || upper < 0 || upper >= Members.Count - 1) return;
+        int load = _loads;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
         _memberBusy = true;
@@ -439,21 +456,27 @@
         {
             List<StoryListingDto> reordered = [.. Members];
             await SeriesService.SwapStoriesAsync(SeriesId.Value, reordered[upper].StoryId, reordered[upper + 1].StoryId);
+            if (load != _loads) return;
             (reordered[upper], reordered[upper + 1]) = (reordered[upper + 1], reordered[upper]);
             Members = reordered;
         }
         catch (Exception ex)
         {
-            await ShowMemberErrorAsync(ex, "Reordering the stories");
+            await ShowMemberErrorAsync(ex, "Reordering the stories", load);
         }
         finally
         {
-            _memberBusy = false;
+            if (load == _loads) _memberBusy = false;
         }
     }
 
-    private async Task ShowMemberErrorAsync(Exception ex, string operation)
+    private async Task ShowMemberErrorAsync(Exception ex, string operation, int load)
     {
+        if (load != _loads)
+        {
+            Logger.LogUnshown(ex, "{Operation} in a series failed after its page was left", operation);
+            return;
+        }
         _memberError = Logger.UserMessageFor(ex, "{Operation} in series {SeriesId} failed unexpectedly", operation, SeriesId);
         _memberErrorIsSessionExpired = ex is SessionExpiredException;
         if (ex is not (SeriesValidationException or KeyNotFoundException)) return;
@@ -463,7 +486,11 @@
         try
         {
             await ReloadMembersAsync();
-            if (AddableStories?.Any(s => s.StoryId == _addStoryId) != true) _addStoryId = null;
+            if (load == _loads && AddableStories?.Any(s => s.StoryId == _addStoryId) != true) _addStoryId = null;
+        }
+        catch (Exception reloadEx) when (load != _loads)
+        {
+            Logger.LogUnshown(reloadEx, "Reloading the stories of a series failed after its page was left");
         }
         catch (Exception reloadEx)
         {
@@ -475,8 +502,9 @@
     private async Task ReloadMembersAsync()
     {
         if (!SeriesId.HasValue) return;
+        int load = _loads;
         SeriesDetailDto? series = await SeriesService.GetSeriesByIdAsync(SeriesId.Value);
-        if (series is not null)
+        if (load == _loads && series is not null)
             await LoadMembersAsync(series.OrderedStoryIds);
     }
 
@@ -485,12 +513,17 @@
     private async Task HandleDeleteConfirmAsync()
     {
         if (!SeriesId.HasValue) return;
+        int load = _loads;
         _deleteError = null;
         _deleteErrorIsSessionExpired = false;
         try
         {
             await SeriesService.DeleteSeriesAsync(SeriesId.Value);
-            Nav.NavigateTo("/series");
+            if (load == _loads) Nav.NavigateTo("/series");
+        }
+        catch (Exception ex) when (load != _loads)
+        {
+            Logger.LogUnshown(ex, "Deleting a series failed after its page was left");
         }
         catch (Exception ex)
         {

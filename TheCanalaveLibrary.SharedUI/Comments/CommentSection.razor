@@ -244,11 +244,17 @@ else
         }
     }
 
-    private async Task LoadAsync()
+    // Counts the loads: the pager stays open to a click during one, so an answer a later load overtook is dropped.
+    private int _loads;
+
+    private Task LoadAsync() => ReadPageAsync().UnlessOvertaken(() => _loads, Logger);
+
+    private async Task ReadPageAsync()
     {
+        int load = ++_loads;
         _error = null;
         _errorIsSessionExpired = false;
-        Page = _target switch
+        CommentPageDto page = _target switch
         {
             CommentTarget.Chapter     => await Comments.GetChapterCommentsAsync(ChapterId!.Value, _currentPage, PageSize),
             CommentTarget.BlogPost    => await Comments.GetBlogPostCommentsAsync(BlogPostId!.Value, _currentPage, PageSize),
@@ -256,6 +262,8 @@ else
             CommentTarget.UserProfile => await Comments.GetUserProfileCommentsAsync(ProfileUserId!.Value, _currentPage, PageSize),
             _                         => throw new InvalidOperationException("Unknown CommentTarget.")
         };
+        if (load != _loads) return;
+        Page            = page;
         _comments       = Page.Comments.ToList();
         _totalRootCount = Page.TotalRootCount;
     }
@@ -282,6 +290,14 @@ else
     {
         _currentPage = page;
         await LoadAsync();
+    }
+
+    // What was just posted is on the first page, but an editor left open keeps the page it is on: turning it would
+    // throw away what is typed there.
+    private Task ShowNewestAsync()
+    {
+        if (_replyingToId is null && _editingId is null) _currentPage = 1;
+        return LoadAsync();
     }
 
     // ── Like (optimistic) ─────────────────────────────────────────────────────────
@@ -375,9 +391,8 @@ else
                         ProfileUserId!.Value, parentId, html));
                     break;
             }
-            _replyingToId = null;
-            _currentPage = 1;
-            await LoadAsync();
+            if (_replyingToId == parentId) _replyingToId = null; // another comment's may have been opened meanwhile
+            await ShowNewestAsync();
         }
         catch (Exception ex)
         {
@@ -410,7 +425,7 @@ else
 
     private async Task HandleEditSaveAsync(string html)
     {
-        if (_editingId is null) return;
+        if (_editingId is not long id) return; // another comment's may be open by the time this one is answered
         _busy  = true;
         _error = null;
         _errorIsSessionExpired = false;
@@ -418,22 +433,22 @@ else
         {
             await Comments.EditCommentAsync(new UpdateCommentDto
             {
-                CommentId   = _editingId.Value,
+                CommentId   = id,
                 CommentText = html,
                 // Spoilers are chapter-only and offered on roots only; null = leave the flag alone,
                 // so a blog/group/profile edit never trips the server's chapter-only refusal.
-                IsSpoiler   = CanEditSpoiler(_editingId.Value) ? _editSpoiler : null
+                IsSpoiler   = CanEditSpoiler(id) ? _editSpoiler : null
             });
-            _editingId = null;
+            if (_editingId == id) _editingId = null;
             await LoadAsync();
         }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Editing comment {CommentId} failed unexpectedly", _editingId ?? 0);
+            _error = Logger.UserMessageFor(ex, "Editing comment {CommentId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException)
             {
-                _editingId = null;
+                if (_editingId == id) _editingId = null;
                 await ReloadAfterRefusalAsync();
             }
         }
@@ -512,8 +527,7 @@ else
                         ProfileUserId!.Value, null, html));
                     break;
             }
-            _currentPage = 1;
-            await LoadAsync();
+            await ShowNewestAsync();
             // Reset the persistent composer — Quill retains its content across renders, so
             // without this the just-posted text lingers and invites an accidental double-post.
             if (_composer is not null)

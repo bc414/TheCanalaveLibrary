@@ -185,4 +185,17 @@ public class ExceptionPresenterTests
         logger.LogUnexpected(new ServerFaultException(null), "Vouching {Id} failed unexpectedly", 7);
         logger.Collector.Count.Should().Be(0);
     }
+
+    [Fact]
+    public void LogUnshown_LogsARefusalToo_SinceNoMessageIsShownForIt()
+    {
+        var logger = new FakeLogger();
+
+        logger.LogUnshown(new VouchLimitException(), "Vouching {Id} failed after its page was left", 7);
+        logger.LogUnshown(new InvalidOperationException("dev text"), "Vouching {Id} failed after its page was left", 7);
+        logger.LogUnshown(new ServerFaultException(null), "Vouching {Id} failed after its page was left", 7);
+
+        logger.Collector.GetSnapshot().Select(r => r.Level).Should().Equal([LogLevel.Warning, LogLevel.Error],
+            "the server has logged its own fault already");
+    }
 }

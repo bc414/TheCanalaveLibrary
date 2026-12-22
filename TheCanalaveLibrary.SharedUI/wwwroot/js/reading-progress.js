@@ -28,8 +28,9 @@ window.readingProgress = (function () {
             _resizeHandler = throttled;
             window.addEventListener('scroll', _scrollHandler, { passive: true });
             window.addEventListener('resize', _resizeHandler, { passive: true });
-            // Initial check after the element is fully painted.
-            setTimeout(report, 400);
+            // Initial check after the element is fully painted. dispose() cancels it like any other, so it never
+            // reports to a chapter the reader has left.
+            _pendingTimer = setTimeout(() => { _pendingTimer = null; report(); }, 400);
         },
 
         dispose() {

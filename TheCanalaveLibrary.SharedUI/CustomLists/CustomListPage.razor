@@ -156,6 +156,7 @@ else
     [PersistentState] public StoryListingDto[]? Items { get; set; }
 
     private IReadOnlyList<int> _storyIds = [];
+    private CustomListSortEnum? _storyIdsSort; // the sort _storyIds came in; null = to be fetched again
 
     // Mature count-line disclosure items (WU-AccessGate) — per-viewer deterministic, not persisted.
     private IReadOnlyList<GatedMetadataDto> _gatedItems = [];
@@ -181,9 +182,8 @@ else
     {
         _currentUserId = (await AuthState).User.GetUserId();
 
-        await LoadListAsync(restore: true);
-        _loadedListId = ListId;
-        _initialized = true;
+        _initialized = true; // before the load, so that a move during it starts its own
+        await LoadListAsync(restore: true).UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -194,52 +194,63 @@ else
         // Detail stays until the plain fetch replaces it: a PageTitle render queued earlier in this
         // batch still reads Detail.ListName after this method yields.
         Items = null;
+        _storyIdsSort = null;
         _sort = CustomListSortEnum.DateAddedDesc;
         _page = 1;
         _renaming = false;
+        _confirmingDelete = false;
         _errors = null;
         _errorsIsSessionExpired = false;
-        await LoadListAsync(restore: false);
-        _loadedListId = ListId;
+        await LoadListAsync(restore: false).UnlessOvertaken(() => _loads, Logger);
     }
+
+    // Counts the loads of a list, a page or a sort, so that an answer a later one overtook is dropped. A write's
+    // own answer asks instead whether the page still shows the list it was made on.
+    private int _loads;
 
     private async Task LoadListAsync(bool restore)
     {
+        int load = ++_loads;
+        _loadedListId = ListId;
         _isLoading = true;
-        if (restore) Detail ??= await CustomListService.GetListDetailAsync(ListId);
-        else Detail = await CustomListService.GetListDetailAsync(ListId);
+        CustomListDetailDto? detail = (restore ? Detail : null) ?? await CustomListService.GetListDetailAsync(ListId);
+        if (load != _loads) return;
+        Detail = detail;
 
         // Real 404 instead of an inline soft-404 (WU-AccessGate Phase 1). Missing and
         // private-to-this-viewer stay deliberately indistinguishable (a list's existence is not
         // otherwise observable) — but as a genuine 404 status, not an indexable 200.
         if (Detail is null) { Nav.NotFound(); _isLoading = false; return; }
 
-        // Candidate ids always fetch (not persisted) so sort/page changes keep working.
-        _storyIds = await CustomListService.GetListStoryIdsAsync(ListId, _sort);
         // Mature count-line disclosure (WU-AccessGate): server returns [] for the owner
         // (Personal-plane reads already include their M entries) and for mature-on viewers.
-        _gatedItems = await CustomListService.GetListHiddenMatureAsync(ListId);
-        if (Items is null)
-            await ReloadPageAsync();
-        else
-            await LoadStatesAsync(); // restored listings — only per-viewer states need fetching
-        _isLoading = false;
+        IReadOnlyList<GatedMetadataDto> gatedItems = await CustomListService.GetListHiddenMatureAsync(ListId);
+        if (load != _loads) return;
+        _gatedItems = gatedItems;
+        await ReloadPageAsync(load, restored: Items);
+        if (load == _loads) _isLoading = false;
     }
 
-    // Plain fetch — also the sort/page-change path, never short-circuited by persisted state.
-    private async Task ReloadPageAsync()
+    // Plain fetch — also the sort/page-change path, never short-circuited by persisted state: only the first
+    // load passes the listings it restored.
+    private async Task ReloadPageAsync(int load, StoryListingDto[]? restored = null)
     {
-        int[] pageIds = [.. _storyIds.Skip((_page - 1) * PageSize).Take(PageSize)];
+        CustomListSortEnum sort = _sort;
+        // Candidate ids always fetch on the first load (not persisted) so sort/page changes keep working.
+        IReadOnlyList<int> storyIds = _storyIdsSort == sort
+            ? _storyIds
+            : await CustomListService.GetListStoryIdsAsync(ListId, sort);
+        int lastPage = Math.Max(1, (int)Math.Ceiling(storyIds.Count / (double)PageSize));
+        int page = Math.Min(_page, lastPage); // a removal may have emptied the last page
+        int[] pageIds = [.. storyIds.Skip((page - 1) * PageSize).Take(PageSize)];
         // Order-preserving; the owner's own list hydrates Personal-plane, as its ids and count do.
-        Items = await StoryReadService.GetListingsByIdsAsync(pageIds, personalScope: IsOwner);
-        await LoadStatesAsync();
-    }
-
-    private async Task LoadStatesAsync()
-    {
-        _states = Items is { Length: > 0 } && _currentUserId is not null
-            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. Items.Select(i => i.StoryId)], Logger)
+        StoryListingDto[] items = restored
+            ?? await StoryReadService.GetListingsByIdsAsync(pageIds, personalScope: IsOwner);
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = items.Length > 0 && _currentUserId is not null
+            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. items.Select(i => i.StoryId)], Logger)
             : new Dictionary<int, UserStoryInteractionStateDto>();
+        if (load != _loads) return;
+        (_storyIds, _storyIdsSort, _page, Items, _states) = (storyIds, sort, page, items, states);
     }
 
     private async Task HandleSortChangedAsync(ChangeEventArgs e)
@@ -247,14 +258,13 @@ else
         if (!Enum.TryParse(e.Value?.ToString(), out CustomListSortEnum parsed)) return;
         _sort = parsed;
         _page = 1;
-        _storyIds = await CustomListService.GetListStoryIdsAsync(ListId, _sort);
-        await ReloadPageAsync();
+        await ReloadPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
     private async Task HandlePageChangedAsync(int page)
     {
         _page = page;
-        await ReloadPageAsync();
+        await ReloadPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
     // ── Owner actions ─────────────────────────────────────────────────────────────
@@ -267,112 +277,114 @@ else
 
     private async Task SaveRenameAsync()
     {
+        int listId = ListId;
+        string name = _renameValue;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
-            await CustomListService.RenameListAsync(ListId, _renameValue);
-            Detail = Detail! with { ListName = _renameValue.Trim() };
+            await CustomListService.RenameListAsync(listId, name);
+            if (listId != ListId) return;
+            Detail = Detail! with { ListName = name.Trim() };
             _renaming = false;
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
-        {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
+        catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
     }
 
     private async Task ToggleVisibilityAsync()
     {
+        int listId = ListId;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
             bool newValue = !Detail!.IsPublic;
-            await CustomListService.SetListVisibilityAsync(ListId, newValue);
-            Detail = Detail with { IsPublic = newValue };
+            await CustomListService.SetListVisibilityAsync(listId, newValue);
+            if (listId == ListId) Detail = Detail with { IsPublic = newValue };
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
-        {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
+        catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
     }
 
     private async Task DeleteConfirmedAsync()
     {
+        int listId = ListId;
         try
         {
-            await CustomListService.DeleteListAsync(ListId);
-            Nav.NavigateTo("/my-lists");
+            await CustomListService.DeleteListAsync(listId);
+            if (listId == ListId) Nav.NavigateTo("/my-lists");
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
-        {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
+        catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
     }
 
     private async Task AddPickedStoryAsync(StoryTitleSearchDto story)
     {
+        int listId = ListId;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
-            await CustomListService.AddStoryAsync(ListId, story.StoryId);
-            await RefreshAfterEntryChangeAsync();
+            await CustomListService.AddStoryAsync(listId, story.StoryId);
+            await RefreshAfterEntryChangeAsync(listId);
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
-        {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
+        catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
     }
 
     private async Task RemoveStoryAsync(int storyId)
     {
+        int listId = ListId;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
-            await CustomListService.RemoveStoryAsync(ListId, storyId);
-            await RefreshAfterEntryChangeAsync();
+            await CustomListService.RemoveStoryAsync(listId, storyId);
+            await RefreshAfterEntryChangeAsync(listId);
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
-        {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
+        catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
     }
 
-    // Post-write refresh: re-derive ids, clamp the page, refresh header count. Plain assignments —
-    // never a restore site.
-    private async Task RefreshAfterEntryChangeAsync()
+    // A write whose page has moved on to another list has nowhere left to show its refusal.
+    private void LogLeftBehind(Exception ex, int listId) =>
+        Logger.LogUnshown(ex, "A write on list {ListId} failed after its page was left", listId);
+
+    private void ShowRefusal(Exception ex)
     {
-        _storyIds = await CustomListService.GetListStoryIdsAsync(ListId, _sort);
-        int lastPage = Math.Max(1, (int)Math.Ceiling(_storyIds.Count / (double)PageSize));
-        _page = Math.Min(_page, lastPage);
-        Detail = await CustomListService.GetListDetailAsync(ListId);
-        await ReloadPageAsync();
+        _errors = ExceptionPresenter.GetUserMessages(ex);
+        _errorsIsSessionExpired = ex is SessionExpiredException;
+    }
+
+    // Post-write refresh: header count, then re-derived ids and their page. Plain fetches —
+    // never a restore site.
+    private async Task RefreshAfterEntryChangeAsync(int listId)
+    {
+        if (listId != ListId) return;
+        int load = ++_loads; // here, so that a page turn still waiting cannot put the old ids back
+        _storyIdsSort = null;
+        CustomListDetailDto? detail = await CustomListService.GetListDetailAsync(listId);
+        if (listId != ListId) return;
+        Detail = detail;
+        if (load == _loads) await ReloadPageAsync(load).UnlessOvertaken(() => _loads, Logger);
     }
 
     // ── Viewer action ─────────────────────────────────────────────────────────────
 
     private async Task CloneAsync()
     {
+        int listId = ListId;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
-            int newListId = await CustomListService.CloneListAsync(ListId);
+            int newListId = await CustomListService.CloneListAsync(listId);
             Toasts.Show("List cloned — it's yours now, private until you publish it.", ToastLevel.Success);
-            Nav.NavigateTo($"/lists/{newListId}");
+            if (listId == ListId) Nav.NavigateTo($"/lists/{newListId}");
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
-        {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
+        catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
     }
 
     // ── Owner per-card remove overlay (StoryDeck CardOverlay slot) ───────────────

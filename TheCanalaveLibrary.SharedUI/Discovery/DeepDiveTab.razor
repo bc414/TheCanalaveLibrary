@@ -31,7 +31,7 @@
         {
             <ManualTreeCanvas Root="_root" Displays="_displays"
                               SelectedNodeId="@_openNode?.NodeId"
-                              OnNodeClicked="OpenNodeAsync"
+                              OnNodeClicked="HandleNodeClickedAsync"
                               InitialPanX="60" InitialPanY="24" />
         }
 
@@ -175,8 +175,21 @@
         if (RootStory is { } s) _listingByStoryId[s.StoryId] = s;
     }
 
+    private async Task HandleNodeClickedAsync(ManualTreeNode node)
+    {
+        try
+        {
+            await OpenNodeAsync(node);
+        }
+        catch (Exception ex) when (_openNode != node)
+        {
+            Logger.LogUnshown(ex, "Reading a tree node's connections failed after another was opened");
+        }
+    }
+
     /// <summary>The single Deep Dive gesture: select the node (panel) + auto-add its bounded
-    /// connections, one stateless pivot per click.</summary>
+    /// connections, one stateless pivot per click. The connections join the node they were read for even
+    /// when another has been opened meanwhile; the panel takes only the open node's answer.</summary>
     private async Task OpenNodeAsync(ManualTreeNode node)
     {
         _openNode = node;
@@ -206,7 +219,7 @@
 
             // Panel detail: the full listing when this session has seen it (root param or an
             // add-site DTO); a restored-tree node we never hydrated degrades to chip-only data.
-            _openStory = _listingByStoryId.GetValueOrDefault(node.EntityId);
+            if (_openNode == node) _openStory = _listingByStoryId.GetValueOrDefault(node.EntityId);
 
             if (!_author) skipped.Add("Author");
             if (!_spotlight) skipped.Add("Author Spotlight");
@@ -245,9 +258,10 @@
                 PageSize = 5,
             });
 
-            _openUser = _displays.TryGetValue((false, node.EntityId), out ManualTreeNodeDisplay? d)
-                ? new UserCardDto(node.EntityId, d.Title, null, d.ImageUrl, [])
-                : null;
+            if (_openNode == node)
+                _openUser = _displays.TryGetValue((false, node.EntityId), out ManualTreeNodeDisplay? d)
+                    ? new UserCardDto(node.EntityId, d.Title, null, d.ImageUrl, [])
+                    : null;
 
             if (!_gem) skipped.Add("Hidden Gem");
             if (!_pinned) skipped.Add("Pinned");
@@ -273,10 +287,12 @@
             }
         }
 
-        if (skipped.Count > 0)
-            _lastSkippedNote = $"Not walked (toggled off): {string.Join(" · ", skipped)}.";
-
-        await LoadPanelStatesAsync();
+        if (_openNode == node)
+        {
+            if (skipped.Count > 0)
+                _lastSkippedNote = $"Not walked (toggled off): {string.Join(" · ", skipped)}.";
+            await LoadPanelStatesAsync(node);
+        }
         await DeviceStore.SaveAsync(TreeKey, _root!.ToPersisted());
         StateHasChanged();
     }
@@ -284,12 +300,14 @@
     // The open story's state (its StoryCard panel) and the open rec's story's (its card's "Saved for
     // later") — the same story for a gem node, the parent story for a recommender node. The card has
     // no saved state of its own, so the entry must be the server's.
-    private async Task LoadPanelStatesAsync()
+    private async Task LoadPanelStatesAsync(ManualTreeNode node)
     {
         if (CurrentUserId is null) return;
         List<int> ids = [.. new[] { _openStory?.StoryId, _openRec?.StoryId }.OfType<int>().Distinct()];
         if (ids.Count == 0) return;
-        _states = await InteractionReadService.GetStatesOrUnmarkedAsync(ids, Logger);
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states =
+            await InteractionReadService.GetStatesOrUnmarkedAsync(ids, Logger);
+        if (_openNode == node) _states = states;
     }
 
     private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) => _states = _states.With(saved);

@@ -130,7 +130,11 @@ else
             }
             @if (_viewerIsModerator && Group.AdminCount == 0)
             {
-                <GroupAdminRescuePanel GroupId="@Group.GroupId" OnAssigned="LoadGroupAsync" OnStale="HandleRescueStaleAsync" />
+                @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it. *@
+                int groupId = Group.GroupId;
+                <GroupAdminRescuePanel GroupId="@groupId"
+                                       OnAssigned="@(() => groupId == GroupId ? LoadGroupAsync() : Task.CompletedTask)"
+                                       OnStale="@(refusal => HandleRescueStaleAsync(refusal, groupId))" />
             }
         </div>
 
@@ -376,40 +380,48 @@ else
             _viewerIsModerator = state.User.IsInRole("Moderator") || state.User.IsInRole("Admin");
         }
 
+        _initialized = true; // before the load, so that a move during it starts its own
         if (Group is null)
         {
             // No persisted prerender value to restore (first pass) — full fresh batch. This is
             // the restore-or-fetch (??=) idiom in branch form: the page's primary content is one
             // parallel batch, so the whole batch is skipped or run together, not per-property.
-            await LoadGroupAsync();
+            await LoadGroupAsync().UnlessOvertaken(() => _loads, Logger);
         }
         else
         {
-            // [PersistentState] restored the primary batch from the prerender payload — skip the
-            // DB calls it covers and refresh only the per-viewer supplementary state, which is
-            // deliberately ephemeral (flicker-free re-fetch; see field comments).
-            _loadedGroupId = GroupId;
-            Stories ??= [];
-            BlogPosts ??= [];
-
-            _currentUserRole = await GroupService.GetCurrentUserRoleAsync(GroupId);
-            if (Stories.Length > 0 && _currentUserId is not null)
-            {
-                IReadOnlyList<int> storyIds = Stories.Select(s => s.StoryId).ToArray();
-                _interactionStates = await InteractionService.GetStatesOrUnmarkedAsync(storyIds, Logger);
-            }
-
-            // Mature count-line disclosure is per-viewer ephemeral (not persisted) — without this
-            // re-fetch it rendered during prerender then vanished at hydration (WU-AccessGate
-            // restore-path fix, found in post-completion review).
-            if (Group is not null && Group.Stories.Count > 0)
-                _gatedItems = await StoryService.GetGatedCardsAsync(Group.Stories.Select(s => s.StoryId).ToList());
-
-            RebuildStoryLookups();
-            _isLoading = false;
+            await LoadViewerStateAsync(Group).UnlessOvertaken(() => _loads, Logger);
         }
+    }
 
-        _initialized = true;
+    // [PersistentState] restored the primary batch from the prerender payload — skip the
+    // DB calls it covers and refresh only the per-viewer supplementary state, which is
+    // deliberately ephemeral (flicker-free re-fetch; see field comments).
+    private async Task LoadViewerStateAsync(GroupDetailDto restored)
+    {
+        int load = ++_loads;
+        _loadedGroupId = GroupId;
+        Stories ??= [];
+        BlogPosts ??= [];
+        IReadOnlyList<int> storyIds = Stories.Select(s => s.StoryId).ToArray();
+        List<int> groupStoryIds = restored.Stories.Select(s => s.StoryId).ToList();
+
+        GroupRole? role = await GroupService.GetCurrentUserRoleAsync(GroupId);
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = storyIds.Count > 0 && _currentUserId is not null
+            ? await InteractionService.GetStatesOrUnmarkedAsync(storyIds, Logger)
+            : _interactionStates;
+        // Mature count-line disclosure is per-viewer ephemeral (not persisted) — without this
+        // re-fetch it rendered during prerender then vanished at hydration (WU-AccessGate
+        // restore-path fix, found in post-completion review).
+        IReadOnlyList<GatedMetadataDto> gatedItems =
+            groupStoryIds.Count > 0 ? await StoryService.GetGatedCardsAsync(groupStoryIds) : [];
+        if (load != _loads) return;
+
+        _currentUserRole = role;
+        _interactionStates = states;
+        _gatedItems = gatedItems;
+        RebuildStoryLookups();
+        _isLoading = false;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -417,8 +429,18 @@ else
         // Fires when the same GroupPage instance is reused for a different GroupId.
         if (!_initialized) return;
         if (GroupId == _loadedGroupId) return;
-        await LoadGroupAsync();
+        ClearMembershipError();
+        ClearStoryError();
+        ClearFolderError();
+        _showAddStory = false;
+        _confirmLastAdminLeaveOpen = false;
+        _confirmRemoveOpen = false;
+        await LoadGroupAsync().UnlessOvertaken(() => _loads, Logger);
     }
+
+    // Counts this page's loads, so that an answer a later load overtook is dropped. A write's own answer asks
+    // instead whether the page still shows the group the write was made in.
+    private int _loads;
 
     // Fresh load — plain assignments (not ??=): param-change reloads and post-write refreshes
     // must never be short-circuited by [PersistentState] values from a previous group
@@ -426,19 +448,24 @@ else
     // there is no persisted state to restore on this path anyway).
     private async Task LoadGroupAsync()
     {
+        int load = ++_loads;
         _isLoading = true;
         _loadedGroupId = GroupId;
         _gate = null;
         _rescueRefusal = null;
 
-        Group = await GroupService.GetByIdAsync(GroupId);
+        GroupDetailDto? group = await GroupService.GetByIdAsync(GroupId);
+        if (load != _loads) return;
+        Group = group;
 
         // Gated-existence read (WU-AccessGate): an M-audience group the viewer hasn't consented
         // to → interstitial (one group consent covers all group-owned content); truly absent →
         // real 404. Child loads below are skipped either way (Group is null).
         if (Group is null)
         {
-            _gate = await GroupService.GetGroupGateAsync(GroupId);
+            GatedMetadataDto? gate = await GroupService.GetGroupGateAsync(GroupId);
+            if (load != _loads) return;
+            _gate = gate;
             if (_gate is null)
                 Nav.NotFound();
         }
@@ -464,20 +491,21 @@ else
 
             await Task.WhenAll(roleTask, storyTask, gatedTask, blogTask);
 
-            _currentUserRole = await roleTask;
-            Stories          = await storyTask;
-            _gatedItems      = await gatedTask;
+            // Interaction states (no-tracking, per-viewer, nullable).
+            StoryListingDto[] stories = await storyTask;
+            IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = stories.Length > 0 && _currentUserId is not null
+                ? await InteractionService.GetStatesOrUnmarkedAsync([.. stories.Select(s => s.StoryId)], Logger)
+                : _interactionStates;
+            if (load != _loads) return;
+
+            _currentUserRole   = await roleTask;
+            Stories            = stories;
+            _gatedItems        = await gatedTask;
+            _interactionStates = states;
 
             (BlogPostListingDto[] blogItems, int blogTotal) = await blogTask;
             BlogPosts      = blogItems;
             TotalBlogPosts = blogTotal;
-
-            // Interaction states (no-tracking, per-viewer, nullable).
-            if (Stories.Length > 0 && _currentUserId is not null)
-            {
-                IReadOnlyList<int> storyIds = Stories.Select(s => s.StoryId).ToArray();
-                _interactionStates = await InteractionService.GetStatesOrUnmarkedAsync(storyIds, Logger);
-            }
 
             RebuildStoryLookups();
         }
@@ -491,13 +519,15 @@ else
     /// where the panel was (error-handling.md, the child-panel case). A failed reload is appended to the
     /// refusal, never shown instead of it.
     /// </summary>
-    private async Task HandleRescueStaleAsync(string refusal)
+    private async Task HandleRescueStaleAsync(string refusal, int groupId)
     {
+        if (groupId != GroupId) return;
         try
         {
             await LoadGroupAsync();
-            _rescueRefusal = refusal;
+            if (groupId == GroupId) _rescueRefusal = refusal;
         }
+        catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Reloading after a refusal"); }
         catch (Exception ex)
         {
             _rescueRefusal = refusal + " " + Logger.UserMessageFor(ex,
@@ -510,12 +540,14 @@ else
 
     private async Task HandleJoinAsync()
     {
+        int groupId = GroupId;
         ClearMembershipError();
         try
         {
-            await GroupService.JoinAsync(GroupId);
-            await LoadGroupAsync();
+            await GroupService.JoinAsync(groupId);
+            if (groupId == GroupId) await LoadGroupAsync();
         }
+        catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Joining"); }
         catch (Exception ex)
         {
             (_membershipError, _membershipErrorIsSessionExpired) = Present(ex, "Joining");
@@ -539,12 +571,14 @@ else
 
     private async Task HandleLeaveAsync()
     {
+        int groupId = GroupId;
         ClearMembershipError();
         try
         {
-            await GroupService.LeaveAsync(GroupId);
-            await LoadGroupAsync();
+            await GroupService.LeaveAsync(groupId);
+            if (groupId == GroupId) await LoadGroupAsync();
         }
+        catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Leaving"); }
         catch (Exception ex)
         {
             (_membershipError, _membershipErrorIsSessionExpired) = Present(ex, "Leaving");
@@ -557,12 +591,13 @@ else
 
     private async Task HandleAddStoryAsync(StoryTitleSearchDto story)
     {
+        int groupId = Group!.GroupId;
         await HandleStoryAddedAsync(new AddGroupStoryDto
         {
-            GroupId = Group!.GroupId,
+            GroupId = groupId,
             StoryId = story.StoryId
         });
-        _showAddStory = false;
+        if (groupId == GroupId) _showAddStory = false;
     }
 
     // ── Folder tree (recursive render — Razor template, not RenderTreeBuilder: this method
@@ -705,6 +740,7 @@ else
     private async Task HandleFolderAssignmentChangedAsync(
         int groupStoryId, IReadOnlyList<int> currentFolderIds, int? newFolderId)
     {
+        int groupId = GroupId;
         ClearStoryError();
         try
         {
@@ -716,8 +752,9 @@ else
                 if (oldFolderId != newFolderId)
                     await GroupService.UnassignStoryFromFolderAsync(groupStoryId, oldFolderId);
             }
-            await LoadGroupAsync();
+            if (groupId == GroupId) await LoadGroupAsync();
         }
+        catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Filing a story"); }
         catch (Exception ex)
         {
             // ContentRatingExceededException (a folder's rating cap) is user-facing like the rest.
@@ -728,13 +765,14 @@ else
     /// <summary>Per-folder × control in the tree — unassigns from exactly that one folder.</summary>
     private async Task HandleUnassignAsync(int groupStoryId, int groupFolderId)
     {
-        _folderError = null;
-        _folderErrorIsSessionExpired = false;
+        int groupId = GroupId;
+        ClearFolderError();
         try
         {
             await GroupService.UnassignStoryFromFolderAsync(groupStoryId, groupFolderId);
-            await LoadGroupAsync();
+            if (groupId == GroupId) await LoadGroupAsync();
         }
+        catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Unfiling a story"); }
         catch (Exception ex)
         {
             (_folderError, _folderErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Unfiling a story");
@@ -752,8 +790,9 @@ else
     /// unwired HandleStoryRemovedAsync (no change needed to that handler itself).</summary>
     private async Task HandleRemoveConfirmedAsync()
     {
-        if (_pendingRemoveGroupStoryId is int groupStoryId)
-            await HandleStoryRemovedAsync(groupStoryId);
+        if (_pendingRemoveGroupStoryId is not int groupStoryId) return;
+        await HandleStoryRemovedAsync(groupStoryId);
+        if (_pendingRemoveGroupStoryId != groupStoryId) return; // the dialog has been opened for another story since
         _pendingRemoveGroupStoryId = null;
         _pendingRemoveStoryTitle = string.Empty;
     }
@@ -766,8 +805,9 @@ else
         try
         {
             await GroupService.AddStoryAsync(dto);
-            await LoadGroupAsync();
+            if (dto.GroupId == GroupId) await LoadGroupAsync();
         }
+        catch (Exception ex) when (dto.GroupId != GroupId) { LogLeftBehind(ex, "Adding a story"); }
         catch (Exception ex)
         {
             // ContentRatingExceededException (the group's rating cap) is user-facing like the rest.
@@ -777,12 +817,14 @@ else
 
     private async Task HandleStoryRemovedAsync(int groupStoryId)
     {
+        int groupId = GroupId;
         ClearStoryError();
         try
         {
             await GroupService.RemoveStoryAsync(groupStoryId);
-            await LoadGroupAsync();
+            if (groupId == GroupId) await LoadGroupAsync();
         }
+        catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Removing a story"); }
         catch (Exception ex)
         {
             (_storyError, _storyErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Removing a story");
@@ -803,6 +845,16 @@ else
         _storyErrorIsSessionExpired = false;
     }
 
+    private void ClearFolderError()
+    {
+        _folderError = null;
+        _folderErrorIsSessionExpired = false;
+    }
+
+    // A write whose page has moved on to another group has nowhere left to show its refusal.
+    private void LogLeftBehind(Exception ex, string operation) =>
+        Logger.LogUnshown(ex, "{Operation} failed after its group's page was left", operation);
+
     /// <summary>The message and its Sign-in flag for a refused operation, set together.</summary>
     private (string Message, bool IsSessionExpired) Present(Exception ex, string operation) =>
         (Logger.UserMessageFor(ex, "{Operation} failed unexpectedly in group {GroupId}", operation, GroupId),
@@ -812,16 +864,23 @@ else
     /// <see cref="Present"/> for a refused change to a listed story, once the group is reloaded: another tab or
     /// admin may have removed the story or its folder, and a move that failed may already have put the story in
     /// its new folder. An expired session keeps the page as it is, since the reload would show it as a
-    /// signed-out visitor sees it. A failed reload is added after the refusal, never instead of it.
+    /// signed-out visitor sees it. A failed reload is added after the refusal, never instead of it. Nothing when
+    /// the page moves on to another group meanwhile.
     /// </summary>
-    private async Task<(string Message, bool IsSessionExpired)> PresentAfterReloadAsync(Exception ex, string operation)
+    private async Task<(string? Message, bool IsSessionExpired)> PresentAfterReloadAsync(Exception ex, string operation)
     {
+        int groupId = GroupId;
         (string Message, bool IsSessionExpired) refusal = Present(ex, operation);
         if (refusal.IsSessionExpired) return refusal;
         try
         {
             await LoadGroupAsync();
-            return refusal;
+            return groupId == GroupId ? refusal : (null, false);
+        }
+        catch (Exception reloadEx) when (groupId != GroupId)
+        {
+            LogLeftBehind(reloadEx, "Reloading after a refusal");
+            return (null, false);
         }
         catch (Exception reloadEx)
         {
