@@ -18,4 +18,10 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
             passkey.CredentialId, passkey.PublicKey, passkey.CreatedAt, passkey.SignCount, [], passkey.IsUserVerified,
             passkey.IsBackupEligible, passkey.IsBackedUp, passkey.AttestationObject, passkey.ClientDataJson)
         { Name = passkey.Name }, cancellationToken);
+
+    /// <summary>
+    /// Text that is no number, as an emailed link altered on its way can carry, is no account's id: the base
+    /// throws on it, where 0 finds no one.
+    /// </summary>
+    public override int ConvertIdFromString(string? id) => int.TryParse(id, out int number) ? number : 0;
 }

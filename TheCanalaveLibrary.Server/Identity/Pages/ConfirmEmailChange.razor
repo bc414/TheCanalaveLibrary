@@ -5,7 +5,6 @@
 
 @inject UserManager<User> UserManager
 @inject SignInManager<User> SignInManager
-@inject IdentityRedirectManager RedirectManager
 
 <PageTitle>Confirm email change</PageTitle>
 
@@ -15,9 +14,7 @@
 </div>
 
 @code {
-    private string? message;
-
-    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    private string message = "Error changing email.";
 
     [SupplyParameterFromQuery] private string? UserId { get; set; }
 
@@ -27,30 +24,28 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (UserId is null || Email is null || Code is null)
+        if (UserId is null || Email is null || Code is null
+            || await UserManager.FindByIdAsync(UserId) is not { } user)
         {
-            RedirectManager.RedirectToWithStatus(
-                "Account/Login", "Error: Invalid email change confirmation link.", HttpContext);
             return;
         }
 
-        var user = await UserManager.FindByIdAsync(UserId);
-        if (user is null)
+        string code;
+        try
         {
-            message = "Unable to find user with Id '{userId}'";
+            code = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(Code));
+        }
+        catch (FormatException)
+        {
+            // The link was cut short or altered: it fails as a wrong code does.
             return;
         }
 
-        var code = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(Code));
-        var result = await UserManager.ChangeEmailAsync(user, Email, code);
-        if (!result.Succeeded)
+        if ((await UserManager.ChangeEmailAsync(user, Email, code)).Succeeded)
         {
-            message = "Error changing email.";
-            return;
+            await SignInManager.RefreshSignInAsync(user);
+            message = "Thank you for confirming your email change.";
         }
-
-        await SignInManager.RefreshSignInAsync(user);
-        message = "Thank you for confirming your email change.";
     }
 
 }

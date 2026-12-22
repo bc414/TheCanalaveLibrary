@@ -4,7 +4,6 @@
 @using System.Text
 
 @inject UserManager<User> UserManager
-@inject IdentityRedirectManager RedirectManager
 
 <PageTitle>Confirm email</PageTitle>
 
@@ -25,10 +24,8 @@
 </div>
 
 @code {
-    private string? statusMessage;
+    private string statusMessage = "Error confirming your email.";
     private bool _confirmed;
-
-    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     [SupplyParameterFromQuery] private string? UserId { get; set; }
 
@@ -36,24 +33,26 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (UserId is null || Code is null)
+        if (UserId is null || Code is null || await UserManager.FindByIdAsync(UserId) is not { } user)
         {
-            RedirectManager.RedirectTo("");
             return;
         }
 
-        var user = await UserManager.FindByIdAsync(UserId);
-        if (user is null)
+        string code;
+        try
         {
-            HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
-            statusMessage = $"Error loading user with ID {UserId}";
+            code = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(Code));
         }
-        else
+        catch (FormatException)
         {
-            var code = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(Code));
-            var result = await UserManager.ConfirmEmailAsync(user, code);
-            _confirmed = result.Succeeded;
-            statusMessage = result.Succeeded ? "Thank you for confirming your email." : "Error confirming your email.";
+            // The link was cut short or altered: it fails as a wrong code does.
+            return;
+        }
+
+        if ((await UserManager.ConfirmEmailAsync(user, code)).Succeeded)
+        {
+            _confirmed = true;
+            statusMessage = "Thank you for confirming your email.";
         }
     }
 

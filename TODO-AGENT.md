@@ -401,12 +401,6 @@ next id: TA-0220
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCard.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCard.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor
 - added: 2026-12-22
 
-### TA-0180 · bug · An emailed account link that was cut short or altered answers the error page
-- do: the email confirmation, email change and password reset pages answer a link whose code does not decode, or whose user id is not a number, with the message a wrong or expired link gets, never an unhandled exception; the email change page's unknown-user message names no id, where it now shows the text `{userId}` as written
-- why: the three pages pass the link's code straight to `WebEncoders.Base64UrlDecode`, which throws a FormatException on a code cut at some lengths or holding another sign, and the first two pass its id to `FindByIdAsync`, whose conversion throws on text; a mail program that wraps or trims a long link is enough; found by TA-0160's finisher's reading on 2026-12-22, both throws confirmed on the framework's own calls, the pages not driven
-- code: TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmail.razor, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/ResetPassword.razor
-- added: 2026-12-22
-
 ### TA-0181 · bug · Signing in with a passkey looks the typed email up as a username
 - do: the login page's passkey sign-in finds the account by the email typed in its form, one with a plus sign included, so the browser is asked for that account's passkeys, one the device cannot list by itself included; an email with no account is answered as an empty field is
 - why: the page's script sends the typed email as `username`, not URL-encoded, and the endpoint passes it to `FindByNameAsync`, while no username is an email, so the lookup never finds an account and only a passkey the device lists by itself can sign in; found by TA-0177's builder's and finisher's reading on 2026-12-22, not driven
