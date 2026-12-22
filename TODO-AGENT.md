@@ -401,12 +401,6 @@ next id: TA-0230
 - code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/Pages/Login.razor
 - added: 2026-12-22
 
-### TA-0184 · bug · A member with no phone number cannot save the account profile page
-- do: /Account/Manage saves with the phone number left empty and then stores no number, a number stored before removed; a number that is not one is still refused by name
-- why: the field's `[Phone]` check refuses the empty text the form posts, so the page shows `The Phone number field is not a valid phone number.`; seen by TA-0159's correctness reviewer in the browser on 2026-12-22, and the attribute's refusal of empty text confirmed by its finisher
-- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Index.razor
-- added: 2026-12-22
-
 ### TA-0185 · bug · An accepted action whose page reload fails says nothing, or reads as refused
 - do: when an action was accepted and the page's reload after it fails, the page says in view that the action went through and that what it shows is out of date, with the Sign in link for an expired session, keeps what it had on screen and never stays on `Loading…`, as ModReportsPage.ReloadAfterActionAsync does
 - why: rejecting a story, an account or a link on /mod/submissions, an account action or an auto-approve change on /mod/users and saving a poll on /polls or in the blog post editor close their panel first, so the reload's message goes to a slot that is no longer drawn, and /polls also stays on `Loading…`; linking a fanon group does the same, and joining or changing a group stays on `Loading…`; the approvals on /mod/submissions, a revoke on /mod/spotlight, the lineage and credit pages, My Lists, a custom list, comments, recommendations, a group's folders, a series' stories, a tag's adoption and a vouch's removal show the reload's message as if the action had been refused, so a reply already posted invites a second one; found by the reading of TA-0164's and TA-0202's finishers on 2026-12-22, not driven; the same fault was seen on /mod/reports and is fixed there

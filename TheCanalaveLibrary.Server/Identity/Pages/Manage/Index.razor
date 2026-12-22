@@ -53,6 +53,8 @@
         phoneNumber = await UserManager.GetPhoneNumberAsync(user);
 
         Input.PhoneNumber ??= phoneNumber;
+        // An emptied field posts empty text, which [Phone] refuses; the account stores no number as null.
+        if (string.IsNullOrWhiteSpace(Input.PhoneNumber)) Input.PhoneNumber = null;
     }
 
     private async Task OnValidSubmitAsync()
