@@ -29,7 +29,10 @@
    (InteractiveAuto-safe by construction). *@
 
 <div>
-    <ErrorAlert Message="@_errorMessage" ShowSignIn="@_errorMessageIsSessionExpired"/>
+    @if (_errorMessage is not null)
+    {
+        <div class="px-3 py-2"><ErrorAlert Message="@_errorMessage" ShowSignIn="@_errorMessageIsSessionExpired"/></div>
+    }
 
     @{ bool currentArcCollapsed = false; }
     @foreach (ChapterListItem item in BuildItems())

@@ -9,11 +9,11 @@
      - IsPrimary locks the Rating picker to inherit/equal-story (primary invariant).
      - VersionCount drives progressive versioning disclosure. *@
 
-<ErrorAlert Messages="@ViewModel.ServerValidationErrors" ShowSignIn="@ViewModel.ServerErrorIsSessionExpired" />
-
 <EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" FormName="chapter-properties-form"
           class="flex flex-col gap-6">
     <DataAnnotationsValidator />
+
+    <ErrorAlert Messages="@ViewModel.ServerValidationErrors" ShowSignIn="@ViewModel.ServerErrorIsSessionExpired" />
 
     @* ── Title ───────────────────────────────────────────────────────────────── *@
     <div class="flex flex-col gap-1">

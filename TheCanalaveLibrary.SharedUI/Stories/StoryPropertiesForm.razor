@@ -13,11 +13,11 @@
      - InitialTagsByType seeds TagSelectors on first render (edit mode). Null = create mode (empty).
      - InitialCharacters/SettingDetails/Pairings/GenrePriorities seed structured data in edit mode. *@
 
-<ErrorAlert Messages="@ViewModel.ServerValidationErrors" ShowSignIn="@ViewModel.ServerErrorIsSessionExpired" />
-
 <EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" FormName="story-properties-form"
           class="flex flex-col gap-6">
     <DataAnnotationsValidator />
+
+    <ErrorAlert Messages="@ViewModel.ServerValidationErrors" ShowSignIn="@ViewModel.ServerErrorIsSessionExpired" />
 
     @* ── Title ───────────────────────────────────────────────────────────────── *@
     <div class="flex flex-col gap-1">

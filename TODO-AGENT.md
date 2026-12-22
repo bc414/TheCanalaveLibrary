@@ -308,12 +308,6 @@ next id: TA-0196
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-01
 
-### TA-0075 · polish · An editor's refusal alert stands clear of its form
-- do: the story, chapter, blog-post and site-announcement editors leave space between a refusal alert and the form below it, so its Sign in link never touches the first label
-- why: the four editors render the alert directly above the form with no space between (was tracker H40)
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor
-- added: 2026-12-01
-
 ### TA-0076 · ruling · Every signed-in check on the server goes through the one shared guard
 - do: every server service and endpoint that refuses an anonymous caller takes the caller's id from the shared `RequireUserId` guard, with no private copy or inline repeat of its check, so how an anonymous caller is answered is decided in one place
 - why: the shared-guards ruling keeps one copy of each guard, yet the user-settings service keeps a private copy and the blog-post, comment, fanon, poll, interaction, group, story, spotlight and reveal writes repeat the check inline; the three read services' `RequireAuthenticatedUser` wrappers already call the shared guard (was tracker H41 item 1)

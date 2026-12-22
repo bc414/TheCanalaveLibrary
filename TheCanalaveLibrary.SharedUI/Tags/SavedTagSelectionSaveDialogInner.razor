@@ -20,9 +20,9 @@
 <Modal IsOpen="_open" IsOpenChanged="(bool open) => { if (!open) Close(); }"
        Title="Save current tag selection" PanelClass="w-full max-w-sm">
     <ChildContent>
-        <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
-
         <div class="flex flex-col gap-3">
+            <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
+
             <div class="flex flex-col gap-1">
                 <label for="stsd-nickname" class="text-sm font-medium text-text">Nickname</label>
                 <input id="stsd-nickname" type="text" maxlength="@SavedTagSelectionValidations.MaxNicknameLength"

@@ -30,7 +30,10 @@
     <Modal IsOpen="_open" IsOpenChanged="(bool open) => { if (!open) Close(); }"
            Title="Saved tag selections" PanelClass="flex max-h-[80vh] w-full max-w-md flex-col">
         <ChildContent>
-                <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
+                @if (_errors.Count > 0)
+                {
+                    <div class="mb-3"><ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" /></div>
+                }
 
                 <div class="mb-3 flex flex-col gap-2 sm:flex-row">
                     <input type="search"
