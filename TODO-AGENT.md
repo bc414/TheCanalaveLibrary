@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0238
+next id: TA-0239
 
 ## Entries
 
@@ -651,4 +651,10 @@ next id: TA-0238
 - do: when the first load of a story's related stories fails after the reader has changed the filter, the failure is logged and what the filter loads stays, as DF-0031 says
 - why: the section's first load is not guarded as its later ones are, so its failure reaches the error boundary whatever has been asked for since; seen by TA-0202's second look on 2026-12-22 in WebAssembly on /story/1, with the first request answered 500 after 3 seconds and `Hide stories I've completed` ticked meanwhile: `Something went wrong` came up although the later load had been sent
 - code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
+- added: 2026-12-22
+
+### TA-0238 · bug · A list's page keeps offering actions on a list that is gone
+- do: when an action on a list's page is refused because the list was deleted, or made private by its owner, after the page loaded, the page stops offering the actions that need the list and keeps the refusal's message; a copy refused because the viewer already has the most lists allowed stays on offer
+- why: every handler of the page only shows the message, so Clone, and for the owner Rename, Make public and Delete, stay and are refused on every click, and a copy's two refusals share one exception type, so the page cannot tell them apart; seen for Clone by TA-0190's correctness reviewer in the browser on 2026-12-22, the owner's actions by its finisher's reading
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs
 - added: 2026-12-22
