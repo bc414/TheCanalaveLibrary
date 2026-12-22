@@ -1834,8 +1834,10 @@ case). Reject is unguarded, so a moderator can always clear the queue.
 `WHERE story_id = @id AND story_status_id = @current`; 0 rows affected throws a user-facing validation
 exception ("reload" for the author, "already handled" for a moderator) instead of overwriting. This closes
 double-approve, approve-vs-withdraw and the author's own lost update. Approve wraps the status flip and the
-author's `ApprovedStorySubmissions + 1` in one `CreateExecutionStrategy().ExecuteAsync` + transaction (0
-rows → throw, nothing incremented); the `StoryApproved` notification stays best-effort after commit. No
+author's `ApprovedStorySubmissions + 1` in one transaction the execution strategy owns
+(`ExecuteInTransactionAsync`; 0 rows → throw, nothing incremented), whose `verifySucceeded` asks whether the
+story has the approved status, so an approval whose commit acknowledgement was lost is not refused as
+already handled; the `StoryApproved` notification stays best-effort after commit. No
 optimistic-concurrency token.
 
 **Publish anchors.** Why `Story.PublishedDate` is nullable (**NULL = never published on this site**)
@@ -2410,9 +2412,11 @@ the mod escape hatch).
 data rewrite — existing placements keep their concrete `StartDate`/`EndDate`.
 
 **Redemption is the concurrency-sensitive write.** `RedeemSlotAsync` validates inside one
-transaction serialized by the booking advisory lock (`DEFAULTS.md`), wrapped in
-`CreateExecutionStrategy().ExecuteAsync(...)` because `EnableRetryOnFailure` refuses bare
-`BeginTransactionAsync` (the `UserDeletionService` precedent). Two users racing for the last
+transaction serialized by the booking advisory lock (`DEFAULTS.md`), which the execution strategy owns
+(`ExecuteInTransactionAsync`) because `EnableRetryOnFailure` refuses bare
+`BeginTransactionAsync` (the `UserDeletionService` precedent); its `verifySucceeded` asks for the slot's
+placement stamped by this call, so a booking whose commit acknowledgement was lost is not refused as
+already used. Two users racing for the last
 opening in a block must not both succeed — count-then-insert is only safe under the lock.
 Validation is server-authoritative; UI affordances are not gates: no self-spotlight (the UI's
 `StoryTitlePicker ExcludeStoryId` can't express "all my stories", so this is service-enforced); an

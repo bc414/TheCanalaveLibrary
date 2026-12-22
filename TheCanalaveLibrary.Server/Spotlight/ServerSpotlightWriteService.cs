@@ -60,14 +60,15 @@ public class ServerSpotlightWriteService(
         if (errors.Count > 0) throw new SpotlightValidationException(errors);
 
         var strategy = writeDb.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
+        // acknowledgement was lost would otherwise be replayed into the already-used refusal. The slot's
+        // placement must carry this call's own timestamp, so another tab's redemption is not taken for it.
+        await strategy.ExecuteInTransactionAsync(async _ =>
         {
             // A transient-failure retry re-runs this whole delegate; without a clean tracker the
             // previous attempt's Add would duplicate. Nothing else is mid-flight on this context: a
             // circuit's WriteGate runs one call at a time, and a request makes one.
             writeDb.ChangeTracker.Clear();
-
-            await using var transaction = await writeDb.Database.BeginTransactionAsync();
 
             // Serialize all bookings — the capacity check below is count-then-insert. The author story
             // delete's slot release takes the same lock (SpotlightLocks).
@@ -155,7 +156,7 @@ public class ServerSpotlightWriteService(
             });
 
             await writeDb.SaveChangesAsync();
-            await transaction.CommitAsync();
-        });
+        },
+        async ct => await writeDb.CommunitySpotlights.AnyAsync(cs => cs.SlotId == dto.SlotId && cs.DateCreated == now, ct));
     }
 }

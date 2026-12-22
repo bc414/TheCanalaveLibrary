@@ -286,6 +286,28 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
             .Should().Be(1);
     }
 
+    [Fact]
+    public async Task Redeem_ACommitWhoseAcknowledgementIsLost_AnswersSuccess_AndBooksOnce()
+    {
+        // The commit lands and its reply is lost: a replay would find the slot redeemed and refuse it as
+        // already used, for a booking that exists.
+        int slotId = await GrantToSponsorAsync();
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+
+        SetActiveUser(_sponsorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerSpotlightWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerSpotlightWriteService>(scope, ConnectionString, lostAck);
+            await using (writeDb)
+                await svc.RedeemSlotAsync(new RedeemSpotlightSlotDto(slotId, _storyId, null, NextBlockStart));
+        }
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        (await CallReadAsync(r => r.GetMyAvailableSlotsAsync())).Should().BeEmpty();
+        (await CallReadAsync(r => r.GetMyBookingsAsync())).Should().ContainSingle(b => b.StoryId == _storyId);
+    }
+
     // ── Go-live sweep ─────────────────────────────────────────────────────────────
 
     [Fact]

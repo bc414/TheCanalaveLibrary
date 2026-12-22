@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -1208,6 +1209,29 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
+    public async Task ApproveStoryAsync_ACommitWhoseAcknowledgementIsLost_AnswersSuccess_AndStillNotifies()
+    {
+        // The commit lands and its reply is lost: a replay would find the story no longer pending, refuse
+        // it as already handled and skip the notification.
+        int authorId = await SeedUserAsync("LostAckApprove");
+        int storyId = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await ActThroughInterceptorAsync(lostAck, mod => mod.ApproveStoryAsync(storyId));
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        (Story story, User author) = await LoadStoryAndAuthorAsync(storyId, authorId);
+        story.StoryStatusId.Should().Be(StoryStatusEnum.InProgress);
+        author.ApprovedStorySubmissions.Should().Be(1, "the committed attempt is never replayed");
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications
+                .CountAsync(n => n.RecipientUserId == authorId
+                    && n.NotificationTypeId == NotificationTypeEnum.StoryApproved))
+            .Should().Be(1, "the committed attempt's notification still runs");
+    }
+
+    [Fact]
     public async Task RejectStoryAsync_StatusChangesBetweenReadAndWrite_Throws_AndWritesNoReason()
     {
         // Another moderator approves between this reject's read and its conditional update.
@@ -1316,7 +1340,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     /// Runs <paramref name="act"/> against a <see cref="ServerModerationWriteService"/> whose write
     /// context carries <paramref name="interceptor"/>; disposes both afterwards.
     /// </summary>
-    private async Task ActThroughInterceptorAsync(InterleavingCommandInterceptor interceptor,
+    private async Task ActThroughInterceptorAsync(IInterceptor interceptor,
         Func<ServerModerationWriteService, Task> act)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

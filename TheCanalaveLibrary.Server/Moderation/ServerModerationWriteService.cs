@@ -605,12 +605,14 @@ public class ServerModerationWriteService(
         // to heal a split (layer2-services.md §"Records of a decision are not counters"). The flip is
         // conditional on PendingApproval, so a second moderator or an author withdraw in between
         // affects 0 rows → nothing is incremented.
+        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
+        // acknowledgement was lost would otherwise be replayed into the already-handled refusal, with no
+        // notification. The status alone answers it: a story that reached it another way (another
+        // moderator's approval, a now-trusted author's resubmit) is still the outcome this call wanted.
         DateTime now = DateTime.UtcNow;
         var strategy = writeDb.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        await strategy.ExecuteInTransactionAsync(async _ =>
         {
-            await using var tx = await writeDb.Database.BeginTransactionAsync();
-
             int affected = await writeDb.Stories
                 .Where(s => s.StoryId == storyId && s.StoryStatusId == StoryStatusEnum.PendingApproval
                             && !s.IsTakenDown)
@@ -625,9 +627,8 @@ public class ServerModerationWriteService(
                 .Where(u => u.Id == authorId)
                 .ExecuteUpdateAsync(u => u.SetProperty(
                     x => x.ApprovedStorySubmissions, x => x.ApprovedStorySubmissions + 1));
-
-            await tx.CommitAsync();
-        });
+        },
+        async ct => await writeDb.Stories.AnyAsync(s => s.StoryId == storyId && s.StoryStatusId == approvedStatus, ct));
 
         if (authorId != modId) // no receipt for the moderator's own act (owner-ruled guardrail)
             await NotifyBestEffortAsync(() => notifications.NotifyStoryApprovedAsync(authorId, storyId),

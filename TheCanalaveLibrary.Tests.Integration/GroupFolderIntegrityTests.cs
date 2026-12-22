@@ -448,6 +448,26 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
         (await FoldersAsync(groupId)).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task DeleteFolder_ACommitWhoseAcknowledgementIsLost_AnswersSuccess()
+    {
+        // The commit lands and its reply is lost: a replay would find the folder gone and answer not found
+        // for a delete that happened.
+        int groupId = await CreateGroupAsync();
+        int folderId = await CreateFolderAsync(groupId, "Gone");
+        int childId = await CreateFolderAsync(groupId, "Child", folderId);
+
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (ServerGroupWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerGroupWriteService>(scope, ConnectionString, lostAck);
+        await using (writeDb)
+            await svc.DeleteFolderAsync(folderId);
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        (await FoldersAsync(groupId)).Should().ContainSingle(f => f.GroupFolderId == childId && f.ParentFolderId == null);
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
     private async Task<int> CreateGroupAsync()

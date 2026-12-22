@@ -525,7 +525,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
 
     /// <summary>Lets the first commit reach the database, then throws a transient error in place of its
     /// acknowledgement — what a connection dropped after the commit looks like to the execution strategy.
-    /// Fires once. The chapter, blog-post and account deletes' tests use it too.</summary>
+    /// Fires once. Every lost-acknowledgement test uses it.</summary>
     internal sealed class LostCommitAcknowledgement : DbTransactionInterceptor
     {
         private int _fired;

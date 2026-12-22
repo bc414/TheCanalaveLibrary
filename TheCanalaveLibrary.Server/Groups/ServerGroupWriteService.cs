@@ -476,12 +476,13 @@ public class ServerGroupWriteService(
         IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
         try
         {
-            await strategy.ExecuteAsync(async () =>
+            // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
+            // acknowledgement was lost would otherwise be replayed into a not-found.
+            await strategy.ExecuteInTransactionAsync(async _ =>
             {
                 // The hard-delete precedent (layer2-services.md §"Hard deletes of content parents"): a
                 // retried delegate must not inherit a failed attempt's tracked state.
                 writeDb.ChangeTracker.Clear();
-                await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
 
                 // Promoted sub-folders sort after the existing top-level folders, in their own order,
                 // instead of tie-sorting against them.
@@ -502,9 +503,8 @@ public class ServerGroupWriteService(
                     .Where(f => f.GroupFolderId == groupFolderId)
                     .ExecuteDeleteAsync();
                 if (deleted == 0) throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
-
-                await tx.CommitAsync();
-            });
+            },
+            async ct => !await writeDb.GroupFolders.AnyAsync(f => f.GroupFolderId == groupFolderId, ct));
         }
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
