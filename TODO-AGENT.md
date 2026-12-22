@@ -365,9 +365,9 @@ next id: TA-0167
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
 
-### TA-0157 · bug · An /api request that routing refuses carries no ProblemDetails body
-- do: an /api request that matches no endpoint (an unknown path, or a route value failing its constraint) or that routing refuses for its Content-Type answers its status, 404 or 415, with a bodied ProblemDetails, in every environment, never an empty body or the HTML status-code page
-- why: the Accepts matcher answers 415 with no body, and an unmatched /api GET is re-executed into the HTML /status-code/404 page, against the conventions' bodied ProblemDetails for every /api failure; seen by TA-0140's correctness review on the running app (POST /api/stories/query as text/plain, GET /api/nope-does-not-exist, GET /api/blog-posts/abc) and confirmed by its finisher's reading on 2026-12-21
+### TA-0157 · bug · An /api request that routing or authorization refuses carries no ProblemDetails body
+- do: an /api request that matches no endpoint (an unknown path, or a route value failing its constraint), that routing refuses for its Content-Type, or that authorization refuses before its endpoint runs answers its status, 404, 415, 401 or 403, with a bodied ProblemDetails, in every environment, never an empty body or the HTML status-code page
+- why: the Accepts matcher answers 415 and the cookie handler 401 or 403 with no body, and a body-less /api GET is re-executed into the HTML /status-code page, against the conventions' bodied ProblemDetails for every /api failure; seen by TA-0140's correctness review on the running app (POST /api/stories/query as text/plain, GET /api/nope-does-not-exist, GET /api/blog-posts/abc) and by TA-0156's (signed out, GET /api/badges and POST /api/saved-tag-selections; the 403 was not observed), each confirmed by its finisher's reading on 2026-12-21
 - code: TheCanalaveLibrary.Server/Program.cs
 - added: 2026-12-21
 
