@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0174
+next id: TA-0175
 
 ## Entries
 
@@ -441,4 +441,10 @@ next id: TA-0174
 - do: after adding a version, importing one, making one primary or saving the text, the chapter editor shows or returns to the chapter it edited, its new version included, whatever number that chapter holds now, and its version and back links open that chapter
 - why: the write names the chapter by its id, but the editor then reads the versions back, returns to the reading page and builds its links by the number in its address, which another chapter may hold; seen by TA-0162's builder on 2026-12-22: Add alternate version saved the version and the page showed neither it nor a message, so a second click adds another; the rest by reading, not observed: an import loads the other chapter into the editor, and a save ends on the other chapter's reading page
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-22
+
+### TA-0174 · bug · Two group folders that hold the same order value cannot be moved past each other
+- do: moving a group folder up or down always changes its place among its siblings, whatever order values they hold, and a new folder is listed last
+- why: HandleMoveAsync swaps the two folders' listed SortOrder values, so two equal ones stay where they are with no message; a new folder takes the number of its siblings, which the last one already holds once an earlier folder was deleted, and a swap sent from a list another tab reordered can leave two equal values as well; found by TA-0162's finisher's reading on 2026-12-22, not observed
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs
 - added: 2026-12-22
