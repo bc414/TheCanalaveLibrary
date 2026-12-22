@@ -133,6 +133,9 @@ public class AcceptedActionReloadTests
                 Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me")))),
             new("request a link's review", typeof(StoryEditorPage), story, "GetStoryForEditAsync",
                 Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(71))),
+            new("save a chapter", typeof(ChapterEditorPage), chapter, "GetChapterForEditAsync",
+                change<ChapterEditorPage>(p => p.IsPublished = true), cut => cut.Find("form").Submit()),
+            new("publish a chapter", typeof(ChapterEditorPage), chapter, "GetChapterForEditAsync", Press("Publish")),
             new("set as default", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync", Press("Set as default")),
             new("add a version", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync", Press("+ Add alternate version")),
             new("import a version", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync",
@@ -238,7 +241,7 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterEditorPage), new Route { ["StoryId"] = 7 });
         await desk.SettleAsync();
 
-        desk.HoldNext(nameof(IChapterReadService.GetChapterTocAsync), new SessionExpiredException());
+        desk.HoldNext(nameof(IChapterReadService.GetChapterListAsync), new SessionExpiredException());
         cut.Find("form").Submit();
         await desk.SettleAsync();
         await desk.ReleaseAsync();

@@ -15,7 +15,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// clearing, so an earlier failure stayed on screen after a success. Publish stands for the four: each
 /// calls <c>ClearServerErrors()</c> the same way. Also the load: a refused story or chapter edit read
 /// renders the forbidden state or the refusal in place of the editor. And where a save lands: the reading
-/// page answers not found for an unpublished chapter, so a draft's save returns to the story's editor.
+/// page answers not found for an unpublished chapter, so a draft's save returns to the story's editor. And a
+/// chapter another tab renumbered, or whose default version it changed: each action stays with the version edited.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
 public class ChapterEditorPageErrorTests : BunitContext
@@ -39,6 +40,9 @@ public class ChapterEditorPageErrorTests : BunitContext
     private CreateChapterDto? _addedVersion;
     private Rating _storyRating = Rating.E;
     private Rating? _rawRating;
+    private int _number = 1; // the number the chapter holds; any other is another chapter's
+    private long _default = ContentId;
+    private Task<IReadOnlyList<ChapterVersionDto>>? _heldVersions;
 
     public ChapterEditorPageErrorTests()
     {
@@ -48,11 +52,10 @@ public class ChapterEditorPageErrorTests : BunitContext
 
         IChapterWriteService chapters = ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script);
         script
-            .On(nameof(IChapterWriteService.GetChapterVersionsAsync), _ => Task.FromResult<IReadOnlyList<ChapterVersionDto>>(
-                _addedVersion is null
-                    ? [new ChapterVersionDto(ContentId, VersionOrder: 1, VersionName: null, Rating: null, WordCount: 3, IsPrimary: true)]
-                    : [new ChapterVersionDto(ContentId, VersionOrder: 1, VersionName: null, Rating: null, WordCount: 3, IsPrimary: true),
-                       new ChapterVersionDto(ContentId + 1, VersionOrder: 2, VersionName: null, Rating: null, WordCount: 3, IsPrimary: false)]))
+            .On(nameof(IChapterWriteService.GetChapterVersionsAsync), args => _heldVersions ?? Task.FromResult<IReadOnlyList<ChapterVersionDto>>(
+                (int)args[1]! != _number
+                    ? [new ChapterVersionDto(ContentId + 50, VersionOrder: 1, VersionName: "Another chapter's", Rating: null, WordCount: 3, IsPrimary: true)]
+                    : Versions()))
             .On(nameof(IChapterWriteService.AddAlternateVersionAsync), args =>
             {
                 _addedVersion = (CreateChapterDto)args[1]!;
@@ -60,11 +63,21 @@ public class ChapterEditorPageErrorTests : BunitContext
             })
             .On(nameof(IChapterWriteService.GetChapterForEditAsync), _ => _chapterReadFailure is not null
                 ? Task.FromException<ChapterReadingDto?>(_chapterReadFailure)
-                : Task.FromResult<ChapterReadingDto?>(new ChapterReadingDto(ChapterId, StoryId, ChapterNumber: 1, "Chapter one", "<p>Text.</p>", null, null,
+                : Task.FromResult<ChapterReadingDto?>(new ChapterReadingDto(ChapterId, StoryId, _number, "Chapter one", "<p>Text.</p>", null, null,
                     WordCount: 3, _rawRating ?? _storyRating, AuthorId: null, "Author", VersionOrder: 1, VersionName: null, PublishDate: null,
                     PreviousChapterNumber: null, NextChapterNumber: null, StoryRating: _storyRating, RawRating: _rawRating)))
             .On(nameof(IChapterWriteService.GetChapterTocAsync), _ => Task.FromResult<IReadOnlyList<ChapterTocEntryDto>>(
-                [new ChapterTocEntryDto(1, "Chapter one", 3, IsPublished: _published, HasAlternateVersions: false)]))
+                [new ChapterTocEntryDto(_number, "Chapter one", 3, IsPublished: _published, HasAlternateVersions: false),
+                 new ChapterTocEntryDto(_number + 1, "Another chapter", 3, IsPublished: _published, HasAlternateVersions: false)]))
+            .On(nameof(IChapterWriteService.GetChapterListAsync), _ => Task.FromResult<IReadOnlyList<ChapterListEntryDto>>(
+                [new ChapterListEntryDto(ChapterId, _number, "Chapter one", 3, _published, null, false, 0, []),
+                 new ChapterListEntryDto(ChapterId + 1, _number + 1, "Another chapter", 3, _published, null, false, 0, [])]))
+            .On(nameof(IChapterWriteService.CreateChapterAsync), _ => Task.FromResult(ChapterId))
+            .On(nameof(IChapterWriteService.SetPrimaryVersionAsync), args =>
+            {
+                _default = (long)args[1]!;
+                return Task.CompletedTask;
+            })
             .On(nameof(IChapterWriteService.UpdateChapterContentAsync), _ => Task.CompletedTask)
             .On(nameof(IChapterWriteService.SetPublishedAsync), args =>
             {
@@ -76,6 +89,12 @@ public class ChapterEditorPageErrorTests : BunitContext
         Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
         ComponentFactories.AddStub<ChapterFileImport>(); // the form's file import, with a service of its own
+    }
+
+    private ChapterVersionDto[] Versions()
+    {
+        ChapterVersionDto version(long id, int order) => new(id, order, VersionName: null, Rating: null, WordCount: 3, IsPrimary: id == _default);
+        return _addedVersion is null ? [version(ContentId, 1)] : [version(ContentId, 1), version(ContentId + 1, 2)];
     }
 
     [Fact]
@@ -154,6 +173,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             .Add(c => c.ChapterNumber, 1));
 
         cut.Find("a[href^='/story/7/']").GetAttribute("href").Should().Be(new Uri(expected).AbsolutePath, "the back link goes where the save does");
+        if (!published) _chapterReadFailure = new SessionExpiredException(); // the story's editor needs nothing of the chapter
         await cut.Find("form").SubmitAsync();
 
         Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(expected);
@@ -195,5 +215,113 @@ public class ChapterEditorPageErrorTests : BunitContext
         _addedVersion!.ChapterText.Should().Be("<p>Imported.</p>");
         cut.FindAll("a[href^='/story/7/chapter/1/']").Should().HaveCount(2);
         cut.Find("#chapter-title").GetAttribute("value").Should().Be("Typed");
+    }
+
+    // Another tab moved the chapter from 1 to 2 while this editor was open, so 1 is another chapter's number. The
+    // page read the versions, landed and built its links by the number in its address: a version just added was not
+    // shown, and a save ended on the other chapter.
+
+    [Theory]
+    [InlineData("Publish", "/story/7/2/2", "/story/7/chapter/2/edit", "/story/7/chapter/2/2/edit")]
+    [InlineData("Set as default", "/story/7/2", "/story/7/chapter/2/1/edit", "/story/7/chapter/2/edit")]
+    [InlineData("Add as new version", "/story/7/2/2", "/story/7/chapter/2/edit", "/story/7/chapter/2/2/edit")]
+    public async Task AnActionOnARenumberedChapter_ShowsThatChaptersVersions_AndLinksToIt(string action, params string[] links)
+    {
+        _published = action != "Publish";
+        _addedVersion = new CreateChapterDto(); // the second version, the one opened
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 2));
+        await cut.InvokeAsync(() => cut.FindComponent<Stub<ChapterFileImport>>().Instance.Parameters.Get(i => i.OnImported)
+            .InvokeAsync(new ImportedChapterDraft(null, "<p>Imported.</p>", 1, [])));
+        _number = 2;
+
+        await cut.FindButton(action).ClickAsync(new MouseEventArgs());
+
+        cut.Find("h1").TextContent.Trim().Should().Be("Edit Chapter 2");
+        cut.FindAll("a[href^='/story/7/']").Select(a => a.GetAttribute("href")).Should().Equal(links);
+    }
+
+    [Fact]
+    public async Task ASaveOfARenumberedChapter_ReturnsToThatChapter()
+    {
+        _published = true;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        _number = 2;
+
+        await cut.Find("form").SubmitAsync();
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/story/7/2");
+    }
+
+    // The save returned to the address without a version's number, which shows the version now the default.
+    [Fact]
+    public async Task ASaveOfAVersion_ReturnsToIt_ThoughAnotherTabHasMadeAnotherTheDefault()
+    {
+        _published = true;
+        _addedVersion = new CreateChapterDto();
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        _default = ContentId + 1;
+
+        await cut.Find("form").SubmitAsync();
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/story/7/1/1");
+        cut.FindComponent<ChapterPropertiesForm>().Instance.IsPrimary.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnEarlierActionsReload_AnsweredAfterALaterOnes_ChangesNothing(bool failed)
+    {
+        _published = true;
+        _addedVersion = new CreateChapterDto();
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 2));
+        ChapterVersionDto[] before = Versions();
+        TaskCompletionSource<IReadOnlyList<ChapterVersionDto>> earlier = new();
+        _heldVersions = earlier.Task;
+        cut.FindButton("Unpublish").Click();
+        _heldVersions = null;
+        await cut.FindButton("Set as default").ClickAsync(new MouseEventArgs());
+
+        await cut.InvokeAsync(() =>
+        {
+            if (failed) earlier.SetException(new SessionExpiredException());
+            else earlier.SetResult(before);
+        });
+
+        cut.Markup.Should().Contain("This is the default version").And.NotContain("out of date");
+    }
+
+    [Fact]
+    public async Task AVersionAddedToARenumberedChapter_Opens()
+    {
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        _number = 2;
+
+        await cut.FindButton("+ Add alternate version").ClickAsync(new MouseEventArgs());
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/story/7/chapter/2/2/edit");
+    }
+
+    [Fact]
+    public async Task ACreatedChapter_Opens_ThoughAnotherTabHasAddedOneAfterIt()
+    {
+        _number = 3;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p.Add(c => c.StoryId, StoryId));
+
+        await cut.Find("form").SubmitAsync();
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/story/7/chapter/3/edit");
     }
 }

@@ -160,6 +160,28 @@ public class LateAnswerTests
         desk.Calls.Should().NotContain(c => c.StartsWith("GetHelpfulPromptAsync"), "the page no longer shows that story");
     }
 
+    [Theory]
+    [InlineData(false, nameof(IChapterWriteService.UpdateChapterContentAsync))]
+    [InlineData(true, nameof(IChapterReadService.GetChapterForEditAsync))] // where a published chapter's save returns to is read after it
+    public async Task ASavedChapter_AnsweredAfterTheAuthorOpenedAnother_TakesThemNowhere(bool published, string held)
+    {
+        await using AnswerDesk desk = new();
+        Route chapter(int number) => new() { ["StoryId"] = Shown, ["ChapterNumber"] = number, ["VersionOrder"] = 1 };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterEditorPage), chapter(1));
+        await desk.SettleAsync();
+        cut.FindComponent<ChapterEditorPage>().Instance.IsPublished = published;
+        desk.HoldNext(held);
+        cut.Find("form").Submit();
+        await desk.SettleAsync();
+        desk.Held.Should().Be(held);
+
+        AnswerDesk.Move(cut, chapter(2));
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        desk.Navigation.History.Should().ContainSingle("the move alone starts a new document").Which.Options.ForceLoad.Should().BeTrue();
+    }
+
     // ── A load overtaken by a later one within the component ────────────────────────
 
     public sealed record Overlap(string Name, Type Component, Route Parameters, string Method,

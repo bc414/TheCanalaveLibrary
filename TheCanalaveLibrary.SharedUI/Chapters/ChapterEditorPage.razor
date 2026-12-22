@@ -18,7 +18,7 @@
    Dispatcher: resolves ChapterContentId from route params, loads chapter data, maps ViewModel.
    ChapterPropertiesForm is a bUnit-testable presentational child (no inject). *@
 
-<PageTitle>@(_isNew ? "New Chapter" : $"Edit Chapter {ChapterNumber}")</PageTitle>
+<PageTitle>@(_isNew ? "New Chapter" : $"Edit Chapter {CurrentNumber}")</PageTitle>
 
 @if (_isLoading || _reloading)
 {
@@ -40,7 +40,7 @@ else
     <div class="mx-auto max-w-2xl px-4 py-8">
         <div class="mb-6 flex items-center justify-between gap-4">
             <h1 class="inline-block rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">
-                @(_isNew ? "New Chapter" : $"Edit Chapter {ChapterNumber}")
+                @(_isNew ? "New Chapter" : $"Edit Chapter {CurrentNumber}")
             </h1>
             @if (!_isNew)
             {
@@ -144,7 +144,7 @@ else
         <ChapterPropertiesForm @ref="_form"
                                ViewModel="_viewModel"
                                StoryRating="@(StoryRating ?? Rating.E)"
-                               IsPrimary="@_isPrimary"
+                               IsPrimary="@(_currentVersion?.IsPrimary ?? true)"
                                VersionCount="@_versionCount"
                                SubmitLabel="@(_isNew ? "Create Chapter" : "Save Changes")"
                                OnValidSubmit="HandleValidSubmit" />
@@ -178,7 +178,6 @@ else
     private bool _forbidden;
     private string? _loadError;
     private bool _loadErrorIsSessionExpired;
-    private bool _isPrimary = true;
     private int _versionCount = 1;
     private int? _chapterId;
     private long? _contentId;
@@ -194,6 +193,10 @@ else
     [PersistentState] public ChapterVersionDto[]? Versions { get; set; }
     [PersistentState] public ChapterReadingDto? EditSource { get; set; }
     [PersistentState] public bool? IsPublished { get; set; }
+
+    // The number the chapter holds, as last read by its version's id. The address's may be another chapter's by now:
+    // a move or a delete in another tab renumbers the story's chapters.
+    private int? CurrentNumber => EditSource?.ChapterNumber ?? ChapterNumber;
 
     // The route this instance last saw. The router reuses this instance for a move to another of its routes
     // (a version switch, another chapter, a history jump), which reloads the document, showing Loading… until
@@ -273,7 +276,6 @@ else
             _contentId = resolvedContentId;
             _versionCount = Versions.Length;
             _currentVersion = Versions.FirstOrDefault(v => v.ChapterContentId == resolvedContentId);
-            _isPrimary = _currentVersion?.IsPrimary ?? false;
 
             // Load chapter content for the form (no rating ceiling — authors see their own).
             try
@@ -314,7 +316,7 @@ else
             {
                 IReadOnlyList<ChapterTocEntryDto> toc = await ChapterService.GetChapterTocAsync(StoryId);
                 if (_reloading) return;
-                IsPublished = toc.FirstOrDefault(e => e.ChapterNumber == ChapterNumber!.Value)?.IsPublished ?? false;
+                IsPublished = toc.FirstOrDefault(e => e.ChapterNumber == CurrentNumber)?.IsPublished ?? false;
             }
 
             // Populate the ViewModel (live editor state — never persisted) from the loaded-for-edit
@@ -364,7 +366,7 @@ else
 
             if (_isNew)
             {
-                await ChapterService.CreateChapterAsync(new CreateChapterDto
+                int chapterId = await ChapterService.CreateChapterAsync(new CreateChapterDto
                 {
                     StoryId           = StoryId,
                     Title             = string.IsNullOrWhiteSpace(_viewModel.Title) ? null : _viewModel.Title,
@@ -374,7 +376,7 @@ else
                     Rating            = _viewModel.Rating,
                     VersionName       = _viewModel.VersionName
                 });
-                await OpenCreatedChapterAsync();
+                await OpenCreatedChapterAsync(chapterId);
             }
             else if (_contentId.HasValue)
             {
@@ -389,7 +391,8 @@ else
                     VersionName       = _viewModel.VersionName
                 });
                 if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-                NavigationManager.NavigateTo(ReturnUrl);
+                // Where a draft's save returns to holds nothing of the chapter, so it waits for no read.
+                if (IsPublished == true ? await ReloadVersionsAfterActionAsync() : !_reloading) NavigationManager.NavigateTo(ReturnUrl);
             }
         }
         catch (UnauthorizedAccessException)
@@ -407,21 +410,21 @@ else
         }
     }
 
-    // Lands on the new draft's edit page, so the author can publish it. CreateChapterAsync returns the ChapterId (PK),
-    // NOT the route's ChapterNumber, so the number the service assigned (the next one) is read from the TOC.
+    // Lands on the new draft's edit page, so the author can publish it. The route takes the chapter's number, which is
+    // read by its id: another tab may have added a chapter after it since, or moved it.
     // A failure here is never the create's refusal: the form goes, since a second Create would add the chapter again,
     // and with it the local backup, which would offer the same text for a new one.
-    private async Task OpenCreatedChapterAsync()
+    private async Task OpenCreatedChapterAsync(int chapterId)
     {
         try
         {
             if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-            IReadOnlyList<ChapterTocEntryDto> toc = await ChapterService.GetChapterTocAsync(StoryId);
+            IReadOnlyList<ChapterListEntryDto> chapters = await ChapterService.GetChapterListAsync(StoryId);
             // forceLoad: same-component create→edit redirect on a Quill-hosting page — an
             // in-place re-render fine-grained-diffs around Quill's JS-inserted toolbar and
             // crashes the WASM renderer (Blazored.TextEditor#71; Global Flip wave finding —
             // see StoryEditorPage's twin comment). [PersistentState] hydrates the reload.
-            NavigationManager.NavigateTo($"/story/{StoryId}/chapter/{toc.Max(t => t.ChapterNumber)}/edit", forceLoad: true);
+            NavigationManager.NavigateTo($"/story/{StoryId}/chapter/{chapters.First(c => c.ChapterId == chapterId).ChapterNumber}/edit", forceLoad: true);
         }
         catch (Exception ex)
         {
@@ -528,6 +531,7 @@ else
         {
             await ChapterService.SetPublishedAsync(_chapterId.Value, publish);
             IsPublished = publish;
+            await ReloadVersionsAfterActionAsync(); // a published chapter's back link is built from its number
         }
         catch (Exception ex)
         {
@@ -543,7 +547,7 @@ else
         try
         {
             await ChapterService.SetPrimaryVersionAsync(_chapterId.Value, _contentId.Value);
-            _isPrimary = true;
+            _currentVersion = _currentVersion with { IsPrimary = true };
             await ReloadVersionsAfterActionAsync();
         }
         catch (Exception ex)
@@ -569,11 +573,10 @@ else
                 Rating      = EditSource.RawRating < EditSource.StoryRating ? null : EditSource.RawRating
             });
             // The new version's order builds its edit URL.
-            await ReloadVersionsAfterActionAsync();
-            if (Versions?.FirstOrDefault(v => v.ChapterContentId == altContentId) is { } added)
+            if (await ReloadVersionsAfterActionAsync() && Versions?.FirstOrDefault(v => v.ChapterContentId == altContentId) is { } added)
                 // forceLoad: same-component version-switch redirect — Quill diff hazard, see the
                 // create path's comment above.
-                NavigationManager.NavigateTo($"/story/{StoryId}/chapter/{ChapterNumber}/{added.VersionOrder}/edit", forceLoad: true);
+                NavigationManager.NavigateTo(VersionEditUrl(added), forceLoad: true);
         }
         catch (Exception ex)
         {
@@ -582,33 +585,52 @@ else
         }
     }
 
-    // Shows the versions as an accepted change left them, the editor and what is typed in it staying as they are.
-    // A failure is the versions', never the refusal of the change before it.
-    private async Task ReloadVersionsAfterActionAsync()
+    // Counts the reloads below: the page stays open to a click during one, so what a later one overtook is dropped.
+    private int _versionReads;
+
+    // Shows the chapter's number and versions as an accepted change left them, the editor and what is typed in it
+    // staying as they are. A failure is the reload's, never the refusal of the change before it. True when the page
+    // may go on from what was read: it was read, and neither the page nor a later action has moved on meanwhile.
+    private async Task<bool> ReloadVersionsAfterActionAsync()
     {
+        int read = ++_versionReads;
         try
         {
             // Plain assignment — post-mutation refresh must re-fetch, never restore.
-            Versions = (await ChapterService.GetChapterVersionsAsync(StoryId, ChapterNumber!.Value)).ToArray();
-            _versionCount = Versions.Length;
-            _currentVersion = Versions.FirstOrDefault(v => v.ChapterContentId == _contentId);
+            ChapterReadingDto source = await ChapterService.GetChapterForEditAsync(_contentId!.Value) ?? throw new KeyNotFoundException();
+            ChapterVersionDto[] versions = (await ChapterService.GetChapterVersionsAsync(StoryId, source.ChapterNumber)).ToArray();
+            // First throws when a renumbering came between the two reads: these are then another chapter's versions.
+            ChapterVersionDto current = versions.First(v => v.ChapterContentId == _contentId);
+            if (read != _versionReads) return false;
+            _currentVersion = current;
+            EditSource = source;
+            Versions = versions;
+            _versionCount = versions.Length;
+            return !_reloading;
+        }
+        catch (Exception ex) when (read != _versionReads)
+        {
+            Logger.LogUnshown(ex, "Reloading the versions of chapter {ChapterId} failed after a later reload had begun", _chapterId);
+            return false;
         }
         catch (Exception ex)
         {
-            _viewModel.ShowServerError(ex, "Your action went through, but the versions shown on this page are out of date. "
+            _viewModel.ShowServerError(ex, "Your action went through, but the chapter number and versions shown on this page are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading the versions of chapter {ChapterId} after an action failed unexpectedly", _chapterId));
+            return false;
         }
     }
 
     // Where the editor returns its author: the reading page answers not found for an unpublished
-    // chapter, even to its author, so a draft returns to the story's editor, where it is listed.
+    // chapter, even to its author, so a draft returns to the story's editor, where it is listed. The version is
+    // the one edited, as last read: an address without a version's number means the default, which another may be by now.
     private string ReturnUrl =>
         IsPublished != true ? $"/story/{StoryId}/edit"
-        : _isPrimary || !VersionOrder.HasValue ? $"/story/{StoryId}/{ChapterNumber}"
-        : $"/story/{StoryId}/{ChapterNumber}/{VersionOrder}";
+        : _currentVersion is { IsPrimary: false } version ? $"/story/{StoryId}/{CurrentNumber}/{version.VersionOrder}"
+        : $"/story/{StoryId}/{CurrentNumber}";
 
     private string VersionEditUrl(ChapterVersionDto version) =>
         version.IsPrimary
-            ? $"/story/{StoryId}/chapter/{ChapterNumber}/edit"
-            : $"/story/{StoryId}/chapter/{ChapterNumber}/{version.VersionOrder}/edit";
+            ? $"/story/{StoryId}/chapter/{CurrentNumber}/edit"
+            : $"/story/{StoryId}/chapter/{CurrentNumber}/{version.VersionOrder}/edit";
 }
