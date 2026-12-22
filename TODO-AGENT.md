@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0217
+next id: TA-0220
 
 ## Entries
 
@@ -567,4 +567,22 @@ next id: TA-0217
 - do: a notification fan-out, and a flush of buffered story views or reading progress, leave out the row whose account, story or chapter is deleted while they write, and store the rest
 - why: each writes its rows in one save or statement, so one foreign-key failure (23503) refuses them all: a fan-out's notifications are lost for every recipient, those of a site announcement among them, and a flush's batch waits for the next flush, or is lost when it was the last before the server stops; seen on 2026-12-22 by TA-0195's finisher in throwaway tests of an announcement, where no member was notified, and of a reading-progress flush, and by its correctness reviewer in the running app's log for the views
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ViewCountFlusher.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressFlusher.cs
+- added: 2026-12-22
+
+### TA-0217 · bug · An outside sign-in whose account cannot sign in yet is asked to register again
+- do: a member who signs in with an outside account already attached to an account here is never shown the registration form: a banned or suspended one is told so, as the login page tells it, and one whose email address is not confirmed yet is told that and sent to the page that already sends the confirmation again, /Account/ResendEmailConfirmation, with a way to correct the address where the first was mistyped, which that page does not have
+- why: the page takes every refused sign-in but a lockout for one with no account, so the member fills the form in only to be told the outside account is already connected; and one who mistyped the address at registration can never get in, since the confirmation goes only to the stored address and the outside account cannot make another account; found by TA-0182's builder on 2026-12-22, who saw the form come back for an unconfirmed account on the running app, with the cookie a provider's callback leaves, the banned and suspended cases by reading; nothing reaches it until a provider is configured
+- code: TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/ExternalLoginRegistrationService.cs
+- added: 2026-12-22
+
+### TA-0218 · bug · Registering with a username or address taken at that moment shows the error page
+- do: a registration, a confirmed email change and an outside account linked on the account page, whose username, address or outside account another request takes between the check and the save, answer with the message they give once it is taken, a double click on Register among them; a test of each lets the other request land between the two
+- why: Identity checks first and the unique index refuses the save, which nothing catches, the mistake TA-0039 fixed in the site's services and TA-0182 on the outside sign-in page; found by TA-0182's builder on 2026-12-22: the registration form sent twice at once on the running app answered the error boundary once in four tries, the index named in the log; the email change and the linking by reading
+- code: TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Data/DbErrors.cs
+- added: 2026-12-22
+
+### TA-0219 · bug · An account change that was not stored is reported as made
+- do: resetting the authenticator key, turning two-factor sign-in on and generating recovery codes say the change was made, and log it, only when it was stored, and otherwise say it was not; the setup page never shows an authenticator key that is not the stored one; the consent pages' mature-content choice never gives the session a setting the account does not have
+- why: each drops the answer of its `UserManager` write, which refuses, without throwing, when another request changed the account in between; seen by TA-0182's correctness reviewer on the running app on 2026-12-22: a key reset sent while another transaction changed the account answered `Your authenticator app key has been reset` and logged it, with two-factor sign-in still on and the old key still stored, so a key reset because someone else holds it can go on working unnoticed; the other places are by reading
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/ResetAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/GenerateRecoveryCodes.razor, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
 - added: 2026-12-22
