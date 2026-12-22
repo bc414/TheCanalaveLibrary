@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0242
+next id: TA-0244
 
 ## Entries
 
@@ -657,4 +657,16 @@ next id: TA-0242
 - do: `Skip to content` moves the keyboard's focus to the main content of the page it is on, and each link over the sections of /tags moves to its section; neither changes the page
 - why: their addresses are a bare `#…`, which the document's `<base href="/">` turns into Home's, so a keyboard user who follows the first from an editor leaves it and what was typed; seen for `Skip to content` by TA-0173's correctness reviewer in the browser on 2026-12-22, from a chapter and from its editor; the links of /tags by its finisher's reading, not driven
 - code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- added: 2026-12-22
+
+### TA-0242 · bug · A second click while a draft is being restored takes the editor down
+- do: on every editor that offers an unsaved draft, a second press of `Restore it`, or a press of `Discard`, while the draft is being put into the form throws nothing, and the restored text is still backed up on the device until it is saved
+- why: RestoreAsync reads the pending draft again after it has waited for the form to be filled, and either press clears it meanwhile, so it throws and the page's error boundary replaces the editor; on the circuit the filling takes a round trip for each text field; a Discard also empties the device's copy while the restore marks the text as already backed up; found by TA-0191's correctness reviewer's reading on 2026-12-22, the throw reproduced for both presses by its finisher in a throwaway component test, not driven
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor
+- added: 2026-12-22
+
+### TA-0243 · bug · A double click in a confirm dialog sends the action twice
+- do: a confirm dialog sends its action once, however often its button is pressed while the answer is on its way
+- why: the dialog's button stays live until the first answer, so the second request finds the thing gone and its refusal shows after an action that worked; seen by TA-0191's correctness reviewer on 2026-12-22 in WebAssembly on /tags, where two clicks sent two deletes and the not-found message came up over a tag that had been deleted; by its finisher's reading the deletes of chapters, comments, recommendations, lists, folders and series, a story's removal from a group, leaving a group and removing a recommendation have no guard of their own either
+- code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor
 - added: 2026-12-22
