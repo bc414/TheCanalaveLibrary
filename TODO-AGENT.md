@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0181
+next id: TA-0183
 
 ## Entries
 
@@ -465,4 +465,16 @@ next id: TA-0181
 - do: the email confirmation, email change and password reset pages answer a link whose code does not decode, or whose user id is not a number, with the message a wrong or expired link gets, never an unhandled exception; the email change page's unknown-user message names no id, where it now shows the text `{userId}` as written
 - why: the three pages pass the link's code straight to `WebEncoders.Base64UrlDecode`, which throws a FormatException on a code cut at some lengths or holding another sign, and the first two pass its id to `FindByIdAsync`, whose conversion throws on text; a mail program that wraps or trims a long link is enough; found by TA-0160's finisher's reading on 2026-12-22, both throws confirmed on the framework's own calls, the pages not driven
 - code: TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmail.razor, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/ResetPassword.razor
+- added: 2026-12-22
+
+### TA-0181 · bug · Signing in with a passkey looks the typed email up as a username
+- do: the login page's passkey sign-in finds the account by the email typed in its form, one with a plus sign included, so the browser is asked for that account's passkeys, one the device cannot list by itself included; an email with no account is answered as an empty field is
+- why: the page's script sends the typed email as `username`, not URL-encoded, and the endpoint passes it to `FindByNameAsync`, while no username is an email, so the lookup never finds an account and only a passkey the device lists by itself can sign in; found by TA-0177's builder's and finisher's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/Pages/Login.razor
+- added: 2026-12-22
+
+### TA-0182 · bug · An outside sign-in that already has an account can make a second one nobody can sign in to
+- do: the outside sign-in page keeps a new account only when the sign-in was attached to it; when it was not, the page says why and stores no account
+- why: the page creates the account, then attaches the sign-in, and does nothing when the second step is refused; seen by TA-0177's finisher on 2026-12-22 in a throwaway test that sent the form again with another username and address, as going back to correct a mistyped address does: the page came back with no message, and the second account had no sign-in, no password and no confirmation mail, its username and address taken; nothing reaches it until a provider is configured
+- code: TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor
 - added: 2026-12-22
