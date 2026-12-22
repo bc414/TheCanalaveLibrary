@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0209
+next id: TA-0213
 
 ## Entries
 
@@ -531,4 +531,28 @@ next id: TA-0209
 - do: the AppHost resolves YamlDotNet 18.1.2 or newer, through an Aspire release that brings it or through a pin whose csproj comment says why it exists, so the build and the package scan list no advisory on it
 - why: GHSA-r5w3-c3gf-w53h, published 2026-12-02 and fixed in 18.1.2, lets a crafted YAML document crash the process that reads it; 18.1.0 comes in through Aspire.Hosting 13.6.5 and its KubernetesClient, only in the AppHost, which no deploy runs today; whether anything there reads YAML from outside was not checked; seen in the build's NU1903 warnings by the lander of TA-0201 and TA-0179 on 2026-12-22
 - code: AppHost/AppHost.csproj
+- added: 2026-12-22
+
+### TA-0209 · bug · A save answered after the reader has left its page takes them back to its result
+- do: a save, creation, deletion, copy, archive or mark-as-read answered after its page is gone, the reader having opened another page of the site meanwhile, leaves them where they are; it goes on to its result only while its page is still open, and for a notification opened from the bell only while the reader has gone nowhere else since
+- why: the handler outlives its page and still navigates, on the circuit and in WebAssembly, since each asks at most whether the page moved to another entity, never whether it is still there, and those that load a whole document also throw away what the reader has begun on the other page; seen in the browser on 2026-12-22 in WebAssembly, where a series' save answered 3 seconds late took a reader who had opened /groups back to /series/1/edit; the other places are by reading
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
+- added: 2026-12-22
+
+### TA-0210 · bug · An answer that comes after the next click undoes what that click did
+- do: where a component lets the user go on while a write or a read is being answered, the answer touches only what it was asked for, as in the components TA-0202 corrected: of several re-reads of one list, count or status only the last asked for is shown; an accepted save closes or clears only the editor, dialog or field it was made from, never one opened, picked or typed in since; a refusal never shows in an editor or under a tab opened since; an import read for one mode is not offered under another; and a manual tree reset while the saved one is still being restored stays reset
+- why: each of these stores its answer, closes its editor or clears its field without asking what has happened since, and requests from the browser do not answer in order, so a list just deleted or a badge just cleared comes back, a page turn is undone and what was typed for the next row is lost; TA-0202's correctness reviewer saw the bell's badge and the tag editor do it in WebAssembly on 2026-12-22, the other places are by its reviewers' and finisher's reading, not driven
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesNavLink.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor
+- added: 2026-12-22
+
+### TA-0211 · bug · Two quick changes to one saved tag selection can undo each other
+- do: a rename, a visibility change and an overwrite of the tags of one saved tag selection, clicked before the one before it was answered, all end up stored
+- why: each row action of the flyout reads the whole selection, changes its own part and writes the whole back, so a second action that read before the first one wrote puts the old name, note, visibility or tags back; found by TA-0202's finisher's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
+- added: 2026-12-22
+
+### TA-0212 · bug · A follow or a vouch made on a profile looks undone after a change of tab
+- do: after following, unfollowing, vouching or removing a vouch on a member's profile, the banner's Follow and Vouch controls show the new state on every tab of that profile
+- why: a change of tab shows `Loading profile…` in place of the whole page, so the banner is built again from the relationship read when the profile was opened, which no click updates; found by TA-0202's finisher's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
 - added: 2026-12-22
