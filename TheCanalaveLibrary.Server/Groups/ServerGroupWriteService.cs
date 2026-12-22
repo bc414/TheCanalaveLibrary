@@ -267,6 +267,10 @@ public class ServerGroupWriteService(
             AddedByUserId = userId,
             DateAdded    = DateTime.UtcNow
         };
+        // Tier 3: optional folder assignment, saved with the add, so a folder that refuses the story leaves
+        // it out of the group too.
+        if (dto.GroupFolderId is int folderId)
+            groupStory.GroupFolders.Add(await RequireFolderForStoryAsync(folderId, story.Rating, dto.GroupId));
         writeDb.GroupStories.Add(groupStory);
         try
         {
@@ -277,13 +281,6 @@ public class ServerGroupWriteService(
             // Another request added this story between the check and the insert: the add happened,
             // once. No folder assignment and no second fan-out.
             return;
-        }
-
-        // Tier 3: optional folder assignment.
-        if (dto.GroupFolderId.HasValue)
-        {
-            await AssignStoryToFolderInternalAsync(
-                groupStory.GroupStoryId, dto.GroupFolderId.Value, story.Rating, dto.GroupId);
         }
 
         // Notifications (best-effort post-commit) — only on a real add. Before the early returns above,
@@ -326,13 +323,20 @@ public class ServerGroupWriteService(
 
         GroupStory? gs = await writeDb.GroupStories
             .Include(gs => gs.Story)
+            .Include(gs => gs.GroupFolders)
             .FirstOrDefaultAsync(gs => gs.GroupStoryId == groupStoryId);
         if (gs is null) throw new KeyNotFoundException($"GroupStory {groupStoryId} not found.");
 
         await RequireAdminAsync(gs.GroupId, userId);
 
-        Rating storyRating = gs.Story?.Rating ?? Rating.E;
-        await AssignStoryToFolderInternalAsync(groupStoryId, groupFolderId, storyRating, gs.GroupId);
+        GroupFolder folder = await RequireFolderForStoryAsync(groupFolderId, gs.Story?.Rating ?? Rating.E, gs.GroupId);
+
+        // Idempotent — no-op if already in this folder.
+        if (gs.GroupFolders.All(f => f.GroupFolderId != groupFolderId))
+        {
+            gs.GroupFolders.Add(folder);
+            await writeDb.SaveChangesAsync();
+        }
     }
 
     public async Task UnassignStoryFromFolderAsync(int groupStoryId, int groupFolderId)
@@ -378,7 +382,7 @@ public class ServerGroupWriteService(
         string name = dto.Name.Trim();
 
         // The parent must be a folder of this group. A nonexistent id and another group's id get the same
-        // answer (the shape in AssignStoryToFolderInternalAsync), so the response never discloses
+        // answer (the shape in RequireFolderForStoryAsync), so the response never discloses
         // that the id exists elsewhere. Before WU-SchemaHardening any id was stored unchecked.
         if (dto.ParentFolderId is int parentId
             && !await writeDb.GroupFolders.AnyAsync(f => f.GroupFolderId == parentId && f.GroupId == dto.GroupId))
@@ -566,8 +570,8 @@ public class ServerGroupWriteService(
             throw new UnauthorizedAccessException("You must be an Admin of this group.");
     }
 
-    private async Task AssignStoryToFolderInternalAsync(
-        int groupStoryId, int groupFolderId, Rating storyRating, int expectedGroupId)
+    /// <summary>The folder, once it is known to take a story of this rating; throws the refusal otherwise.</summary>
+    private async Task<GroupFolder> RequireFolderForStoryAsync(int groupFolderId, Rating storyRating, int expectedGroupId)
     {
         GroupFolder? folder = await writeDb.GroupFolders
             .FirstOrDefaultAsync(f => f.GroupFolderId == groupFolderId);
@@ -585,17 +589,6 @@ public class ServerGroupWriteService(
             throw new ContentRatingExceededException(
                 $"Story rating {storyRating} exceeds folder MaxRating {folder.MaxRating}.");
 
-        // Load the GroupStory with its current folder collection for the many-to-many add.
-        GroupStory? gs = await writeDb.GroupStories
-            .Include(gs => gs.GroupFolders)
-            .FirstOrDefaultAsync(gs => gs.GroupStoryId == groupStoryId);
-        if (gs is null) throw new KeyNotFoundException($"GroupStory {groupStoryId} not found.");
-
-        // Idempotent — no-op if already in this folder.
-        if (gs.GroupFolders.All(f => f.GroupFolderId != groupFolderId))
-        {
-            gs.GroupFolders.Add(folder);
-            await writeDb.SaveChangesAsync();
-        }
+        return folder;
     }
 }

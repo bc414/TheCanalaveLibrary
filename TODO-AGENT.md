@@ -479,12 +479,6 @@ next id: TA-0193
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor
 - added: 2026-12-22
 
-### TA-0186 · bug · A refused folder move takes the story out of the folder it was in
-- do: when moving a story from one group folder to another is refused, by the new folder's rating cap or because that folder is gone, the story stays filed where it was
-- why: the group page takes the story out of its old folder before it asks for the new one, in two calls, so the refusal leaves it in no folder; seen by TA-0163's builder in the browser on 2026-12-22, a T-rated story moved into an E-capped folder
-- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
-- added: 2026-12-22
-
 ### TA-0187 · bug · A series that holds a taken-down story cannot be reordered
 - do: a series' owner can move the stories the series editor lists while a moderator's takedown hides another of its stories, and the hidden one keeps its place among them
 - why: the editor lists only the stories its owner can open and sends that order, while the server refuses any order that does not name every member, so every move is refused with `The provided story order doesn't match this series' current membership.`; seen by TA-0163's builder in the browser on 2026-12-22

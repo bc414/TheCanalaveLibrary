@@ -177,13 +177,13 @@ public class GroupPageTests : BunitContext
     }
 
     [Fact]
-    public async Task Admin_ReassignsFiledStory_UnassignsOldThenAssignsNew()
+    public async Task Admin_ReassignsFiledStory_AssignsNewThenUnassignsOld()
     {
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
 
         cut.Find("select[aria-label='Move Story B to folder']").Change(FolderYId.ToString());
 
-        cut.WaitForState(() => _groupService.AssignStoryToFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _groupService.UnassignStoryFromFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
 
         _groupService.UnassignStoryFromFolderCalls.Should().ContainSingle().Which
             .Should().Be((FiledGroupStoryId, FolderXId));
@@ -513,17 +513,30 @@ public class GroupPageTests : BunitContext
     }
 
     [Fact]
-    public async Task ARefusedMove_ThatAlreadyTookTheStoryOutOfItsFolder_ShowsItUnfiled()
+    public async Task AMoveTheNewFolderRefuses_LeavesTheStoryInItsFolder()
     {
         _groupService.AssignStoryException = new ContentRatingExceededException("Story B is rated above the folder cap.");
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
-        cut.Find("select[aria-label='Move Story B to folder']").GetAttribute("value").Should().Be($"{FolderXId}");
-        _groupService.GroupDetail = NewGroupDetail([NewFolderX() with { Stories = [] }, NewFolderY()]);
 
         await cut.Find("select[aria-label='Move Story B to folder']").ChangeAsync(new() { Value = $"{FolderYId}" });
 
+        _groupService.UnassignStoryFromFolderCalls.Should().BeEmpty("the story leaves its folder only once the new one has taken it");
         cut.Markup.Should().Contain("Story B is rated above the folder cap.");
-        cut.Find("select[aria-label='Move Story B to folder']").HasAttribute("value").Should().BeFalse("the story is in no folder");
+        cut.Find("select[aria-label='Move Story B to folder']").GetAttribute("value").Should().Be($"{FolderXId}");
+    }
+
+    [Fact]
+    public async Task AMoveThatFailsAfterTheNewFolderTookTheStory_ShowsItInBothFolders()
+    {
+        _groupService.UnassignStoryException = new KeyNotFoundException();
+        IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
+        _groupService.GroupDetail = NewGroupDetail([NewFolderX(), NewFolderY() with { Stories = NewFolderX().Stories }]);
+
+        await cut.Find("select[aria-label='Move Story B to folder']").ChangeAsync(new() { Value = $"{FolderYId}" });
+
+        _groupService.AssignStoryToFolderCalls.Should().ContainSingle().Which.Should().Be((FiledGroupStoryId, FolderYId));
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.FindAll("[aria-label='Remove Story B from Folder X'], [aria-label='Remove Story B from Folder Y']").Should().HaveCount(2);
     }
 
     [Fact]

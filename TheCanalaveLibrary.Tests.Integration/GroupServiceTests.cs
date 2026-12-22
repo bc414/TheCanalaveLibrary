@@ -389,6 +389,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
             { GroupId = groupId, StoryId = tStoryId, GroupFolderId = folderId });
         await act.Should().ThrowAsync<ContentRatingExceededException>(
             "T story exceeds folder MaxRating of E");
+        (await GetGroupAsync(groupId))!.Stories.Should().BeEmpty("a refused add leaves the story out of the group too");
     }
 
     [Fact]
@@ -505,7 +506,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [Fact]
     public async Task AssignStoryToFolder_CrossGroupFolder_ThrowsKeyNotFound()
     {
-        // AssignStoryToFolderInternalAsync must
+        // RequireFolderForStoryAsync must
         // reject a folder id that belongs to a DIFFERENT group — same exception as a genuinely
         // nonexistent folder, so the response never discloses that the id exists elsewhere.
         SetActiveUser(_userId);

@@ -708,13 +708,14 @@ else
         ClearStoryError();
         try
         {
+            // The new folder first: it may refuse the story, which then stays filed where it was.
+            if (newFolderId is int folderId && !currentFolderIds.Contains(folderId))
+                await GroupService.AssignStoryToFolderAsync(groupStoryId, folderId);
             foreach (int oldFolderId in currentFolderIds)
             {
                 if (oldFolderId != newFolderId)
                     await GroupService.UnassignStoryFromFolderAsync(groupStoryId, oldFolderId);
             }
-            if (newFolderId is int folderId && !currentFolderIds.Contains(folderId))
-                await GroupService.AssignStoryToFolderAsync(groupStoryId, folderId);
             await LoadGroupAsync();
         }
         catch (Exception ex)
@@ -809,8 +810,8 @@ else
 
     /// <summary>
     /// <see cref="Present"/> for a refused change to a listed story, once the group is reloaded: another tab or
-    /// admin may have removed the story or its folder, and a refused filing may already have taken the story out
-    /// of its old folder. An expired session keeps the page as it is, since the reload would show it as a
+    /// admin may have removed the story or its folder, and a move that failed may already have put the story in
+    /// its new folder. An expired session keeps the page as it is, since the reload would show it as a
     /// signed-out visitor sees it. A failed reload is added after the refusal, never instead of it.
     /// </summary>
     private async Task<(string Message, bool IsSessionExpired)> PresentAfterReloadAsync(Exception ex, string operation)
