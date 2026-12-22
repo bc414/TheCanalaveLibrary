@@ -397,6 +397,24 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         }
     }
 
+    // ── The envelope's other side: outside /api a browser gets a server fault as a page ─────────
+
+    // The registered ProblemDetails service answered it, since a browser's Accept ends in */*.
+    [Fact]
+    public async Task InDevelopment_AnUnhandledExceptionOutsideApi_AnswersTheDeveloperExceptionPage()
+    {
+        using var host = Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<IPublicUrlProvider>(_ => throw new InvalidOperationException("no url provider"))));
+        HttpClient client = host.CreateClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+
+        HttpResponseMessage response = await client.GetAsync("/robots.txt");
+
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("no url provider");
+    }
+
     // ── GET /api/client-config (WU-ParityAndRemaining) ─────────
 
     [Fact]

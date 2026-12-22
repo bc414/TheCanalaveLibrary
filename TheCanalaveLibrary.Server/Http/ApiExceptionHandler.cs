@@ -11,9 +11,9 @@ namespace TheCanalaveLibrary.Server;
 /// error-handling.md §"The API error envelope", layer5-wasm.md §"The Error-Translation
 /// Contract" (WU-ErrorHandling2, 2026-07-30). Outside <c>/api</c> it answers only a
 /// <see cref="BadHttpRequestException"/>, with its bare status, and returns <see langword="false"/>
-/// for anything else so the pipeline falls through to the HTML
-/// <c>UseExceptionHandler("/Error")</c> path (<c>Error.razor</c>) — an API JSON contract must never
-/// answer with an HTML document, and vice versa.
+/// for anything else so the pipeline falls through to the HTML error page Program.cs gives
+/// <c>UseExceptionHandler</c> (the developer exception page in Development, <c>Error.razor</c>
+/// elsewhere) — an API JSON contract must never answer with an HTML document, and vice versa.
 /// </summary>
 public sealed class ApiExceptionHandler(
     IProblemDetailsService problemDetailsService, ILogger<ApiExceptionHandler> logger) : IExceptionHandler

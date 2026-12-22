@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -38,8 +39,8 @@ builder.Services.AddHttpContextAccessor();
 // ProblemDetails envelope for the JSON API surface (WU-ErrorHandling2, 2026-07-30):
 // error-handling.md §"The API error envelope". ApiExceptionHandler is the backstop for
 // exceptions no endpoint's own EndpointHelpers.ExecuteAsync caught; outside /api/* it answers only
-// a bad request, with its bare status, so every other exception still reaches the HTML
-// UseExceptionHandler("/Error") path below.
+// a bad request, with its bare status, so every other exception still reaches the HTML error page
+// UseExceptionHandler falls back to below: the developer's in Development, "/Error" elsewhere.
 builder.Services.AddProblemDetails(ApiExceptionHandler.ConfigureProblemDetails);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 // The binder's refusal (a missing or unbindable parameter, an unreadable body) throws in every
@@ -657,12 +658,20 @@ catch (Exception ex)
 
 if (app.Environment.IsDevelopment())
 {
-    // No HTML fallback path in dev. The parameterless overload runs the DI-registered
-    // IExceptionHandler set: ApiExceptionHandler answers /api/* failures with the JSON envelope
-    // (needed for local dev/testing against the API surface) and a bad request anywhere with its
-    // bare status. Any other exception gets the registered ProblemDetails service's 500, not a
-    // rethrow: ExceptionHandlerMiddleware rethrows only once the response has started or on a 404.
-    app.UseExceptionHandler();
+    // The DI-registered IExceptionHandler set runs first: ApiExceptionHandler answers /api/* failures
+    // with the JSON envelope (needed for local dev/testing against the API surface) and a bad request
+    // anywhere with its bare status. Any other exception is thrown again under a developer exception
+    // page added here. With no fallback, ExceptionHandlerMiddleware answers a page's request with the
+    // ProblemDetails JSON. A fallback that only throws would reach the page WebApplication already
+    // adds, but the middleware logs a failed fallback as well, so one fault writes several Error lines.
+    IApplicationBuilder declined = ((IApplicationBuilder)app).New();
+    declined.UseDeveloperExceptionPage();
+    declined.Run(context => Task.FromException(context.Features.Get<IExceptionHandlerFeature>()!.Error));
+    app.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        ExceptionHandler = declined.Build(),
+        SuppressDiagnosticsCallback = _ => true, // that page logs the exception itself
+    });
     app.UseWebAssemblyDebugging();
     app.UseMigrationsEndPoint();
     app.MapDevDiagnosticsEndpoints();

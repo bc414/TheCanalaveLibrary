@@ -365,12 +365,6 @@ next id: TA-0167
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
 
-### TA-0158 · bug · In Development a page's unhandled exception is answered with a JSON 500
-- do: in Development, an exception on a non-/api request that ApiExceptionHandler declines, before the response has started, reaches the developer exception page, never the ProblemDetails service's JSON 500
-- why: UseExceptionHandler() with no path falls back to the registered ProblemDetails service and rethrows only once the response has started or on a 404, so a browser's page request is answered with JSON, against ApiExceptionHandler's rule that an HTML request never gets JSON; found by TA-0140's finisher reading aspnetcore release/10.0's ExceptionHandlerMiddlewareImpl on 2026-12-21, not observed
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Http/ApiExceptionHandler.cs
-- added: 2026-12-21
-
 ### TA-0159 · bug · Signing in with a hand-made return address outside the site may answer 500
 - do: the sign-in pages (login, register, external login, the two second-factor pages) send home every query ReturnUrl their redirect would refuse, such as an absolute address on another host, so a finished sign-in never answers 500, and still return a real ReturnUrl to its page
 - why: IdentityRedirectManager.RedirectTo hands an address that is not a well-formed relative URI to NavigationManager.ToBaseRelativePath, which throws ArgumentException for one outside the site's base; a different mechanism from LocalRedirect's, so TA-0147's fix does not reach it; found by reading in TA-0147's fidelity review on 2026-12-21 and confirmed by its finisher's reading, not observed

@@ -15,8 +15,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// Unit tests for <see cref="ApiExceptionHandler"/> (WU-ErrorHandling2, 2026-07-30) — constructed
 /// directly over a minimal <see cref="IProblemDetailsService"/>, no host. The behavior worth
 /// pinning: outside <c>/api/*</c> the handler answers only a bad request, with its bare status
-/// (everything else falls through to the HTML <c>UseExceptionHandler("/Error")</c> path), and the
-/// JSON body it writes carries a
+/// (everything else falls through to the error page Program.cs gives <c>UseExceptionHandler</c>), and
+/// the JSON body it writes carries a
 /// <c>traceId</c> extension the client reconstructs into <c>ServerFaultException</c>. Tier: Unit.
 /// </summary>
 public class ApiExceptionHandlerTests
@@ -97,7 +97,7 @@ public class ApiExceptionHandlerTests
         bool handled = await handler.TryHandleAsync(
             httpContext, new InvalidOperationException("boom"), CancellationToken.None);
 
-        // Falls through to the HTML UseExceptionHandler("/Error") path (Program.cs) — this handler
+        // Falls through to the error page Program.cs gives UseExceptionHandler — this handler
         // must not have written a response, or that fallback would double-write.
         handled.Should().BeFalse();
         httpContext.Response.StatusCode.Should().Be(StatusCodes.Status200OK); // untouched default
