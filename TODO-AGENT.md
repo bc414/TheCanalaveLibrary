@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0231
+next id: TA-0236
 
 ## Entries
 
@@ -615,4 +615,34 @@ next id: TA-0231
 - do: a signed-in member reaches the account pages at /Account/Manage (profile, email, password, two-factor, passkeys, personal data and deleting the account) by a link in the user menu or on /settings
 - why: outside those pages nothing links to them, so a member who does not know the address cannot change a password or delete the account; seen by TA-0184's correctness reviewer in the browser on 2026-12-22, the missing link confirmed by its finisher's search
 - code: TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
+- added: 2026-12-22
+
+### TA-0231 · bug · A refused vouch throws away the note typed for it
+- do: when a vouch is refused, its dialog stays open with the note as it was typed and the refusal's message; it closes when the vouch is accepted or cancelled
+- why: HandleSubmitVouch closes the dialog before it sends the vouch, and ConfirmDialog closes itself after OnConfirm whatever came of it, so the note's editor is gone when the message shows and Vouch opens an empty one; found by TA-0188's builder's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor
+- added: 2026-12-22
+
+### TA-0232 · bug · A moderator without a mouse cannot edit or delete a tag
+- do: each tag's Edit and Delete buttons on /tags are reached and used from the keyboard and on a touch screen, not only while a mouse is over the row
+- why: both are `display: none` until the row is hovered, in a style that applies only where the device can hover, so the Tab key skips them and a touch never shows them; TA-0188's builder found the buttons not visible without the mouse in the browser on 2026-12-22, the keyboard and touch by reading
+- code: TheCanalaveLibrary.SharedUI/Tags/TagDirectorySection.razor
+- added: 2026-12-22
+
+### TA-0233 · bug · The tag form's sprite example gives a name that finds no sprite
+- do: the example under Sprite Identifier in the tag form is one that works when followed: the sprite's name with no file ending
+- why: the hint says `bulbasaur.png`, while the site adds the ending itself, so an identifier typed that way asks for `lucas.png.png` and shows the unknown sprite; seen by TA-0188's builder in the browser on 2026-12-22, the requests answering 404
+- code: TheCanalaveLibrary.SharedUI/Tags/TagEditorForm.razor
+- added: 2026-12-22
+
+### TA-0234 · bug · Assigning a group's admin throws away what was typed on the group's page
+- do: when making a member the admin of a group with none is refused and the group still has none, the panel keeps the notes as they were typed and the chosen member, unless that member has left; a comment being written on the page stays as it was typed whether the assignment is accepted or refused
+- why: the panel's answer makes GroupPage load the group again, and LoadGroupAsync draws `Loading…` in place of the whole page meanwhile, so the panel and the comment section are made again empty; seen by TA-0188's correctness reviewer in the browser on 2026-12-22 for the notes and the member of a refused assignment, the comment by its finisher's reading
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor
+- added: 2026-12-22
+
+### TA-0235 · bug · A tag that has child tags can be given a parent or another type
+- do: editing a tag that has child tags is refused, with a message that says it has them, when the edit gives it a parent or changes its type: tags are one level deep, and a child has its parent's type
+- why: the save checks the parent chosen but not the tag's own children; under a parent, the tag's children are listed nowhere on /tags, so nobody can edit them there, and a search by the new parent leaves them out; with another type, they are listed under that type's heading and every later save of one is refused while it keeps its parent; found by TA-0188's finisher's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs
 - added: 2026-12-22
