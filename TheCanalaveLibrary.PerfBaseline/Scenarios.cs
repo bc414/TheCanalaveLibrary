@@ -260,7 +260,7 @@ public static class Scenarios
                     ORDER BY p.date_sent DESC LIMIT 1) AS "LastMessageDate",
                    substring((SELECT p1.message_text FROM private_messages AS p1
                               WHERE c0.conversation_id = p1.conversation_id
-                              ORDER BY p1.date_sent DESC LIMIT 1), 1, 2048) AS "HtmlPrefix"
+                              ORDER BY p1.date_sent DESC, p1.message_id DESC LIMIT 1), 1, 2048) AS "HtmlPrefix"
             FROM conversation_participants AS c
             INNER JOIN conversations AS c0 ON c.conversation_id = c0.conversation_id
             LEFT JOIN (

@@ -385,6 +385,37 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
             + "backs the Archived tab without over-fetching the inbox)");
     }
 
+    [Fact]
+    public async Task GetConversations_MessagesTiedOnSendTime_PreviewIsTheMessageTheThreadShowsLast()
+    {
+        int convId = await CallStartAsync("Tied", "<p>first</p>");
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        long firstId = await db.PrivateMessages
+            .Where(m => m.ConversationId == convId).Select(m => m.MessageId).SingleAsync();
+        DateTime tied = DateTime.UtcNow.AddMinutes(1);
+        // The highest id is stored between the other two, so a read that takes the first or the
+        // last tied row it meets, whichever way the plan walks them, picks the wrong message.
+        foreach (int offset in new[] { 1, 3, 2 })
+        {
+            db.PrivateMessages.Add(new PrivateMessage
+            {
+                MessageId = firstId + offset, ConversationId = convId, SenderUserId = _senderId,
+                MessageText = $"<p>Tied msg {offset}</p>", DateSent = tied,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        IMessagingReadService svc = scope.ServiceProvider.GetRequiredService<IMessagingReadService>();
+        ConversationThreadDto thread = await svc.GetConversationThreadAsync(convId, page: 1, pageSize: 10);
+        IReadOnlyList<ConversationSummaryDto> list = await svc.GetConversationsAsync();
+
+        thread.Messages[^1].MessageText.Should().Be("<p>Tied msg 3</p>");
+        list.Single().LastMessagePreview.Should().Be("Tied msg 3",
+            "the list previews the message the thread shows last");
+    }
+
     /// <summary>
     /// Pins the ID-first read path's bounded preview prefix (WU-MsgReadPath): the hydration step
     /// fetches SUBSTRING(message_text, 1, 2048), not the whole body — this test both exercises

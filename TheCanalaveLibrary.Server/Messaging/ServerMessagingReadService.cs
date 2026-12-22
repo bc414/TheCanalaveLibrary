@@ -104,8 +104,11 @@ public partial class ServerMessagingReadService(
                     .OrderByDescending(m => m.DateSent)
                     .Select(m => (DateTime?)m.DateSent)
                     .FirstOrDefault(),
+                // A tie on the send time breaks by id, as the thread's order does, so the preview is
+                // the message the thread shows last.
                 LastMessageHtmlPrefix = cp.Conversation.PrivateMessages
                     .OrderByDescending(m => m.DateSent)
+                    .ThenByDescending(m => m.MessageId)
                     .Select(m => m.MessageText)
                     .FirstOrDefault()!
                     .Substring(0, PreviewFetchPrefixChars),

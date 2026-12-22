@@ -365,12 +365,6 @@ next id: TA-0160
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
 
-### TA-0151 · bug · The inbox preview can show a different message from the one a thread shows last when send times tie
-- do: the conversation list's preview picks the message the thread shows last, the highest id among those tied on the latest send time, keeping the preview's measured subquery shape and checking its plan by the same measurement
-- why: GetConversationsAsync's LastMessageHtmlPrefix orders by DateSent alone while the thread breaks a tie by MessageId since TA-0128, so a tie on the latest send time can preview one message and end the thread on another; seen by TA-0128's fidelity review and confirmed by its finisher's reading on 2026-12-21
-- code: TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs
-- added: 2026-12-21
-
 ### TA-0152 · bug · The reader, privacy and author settings writes store an enum or a size outside its domain as sent
 - do: saving reader, privacy or author settings refuses with a 400 naming the field an enum value its type does not define (DefaultSearchSort, ReadingBackground, SavedTagSelectionSort, ProfileVisibility, AllowProfileComments, AllowPrivateMessages, DefaultStoryRating) and a FontSize, LineHeight or TextWidth outside the range the reader settings form offers, each held by the database too
 - why: UpdateReaderSettingsAsync, UpdatePrivacySettingsAsync and UpdateAuthorSettingsAsync copy the dto into the JSON column as sent, and the enums bind from any integer since no string enum converter is registered, so a hand-made request stores values no page offers; seen by TA-0129's fidelity review and confirmed by its finisher's reading on 2026-12-21
