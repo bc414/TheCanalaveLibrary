@@ -142,6 +142,9 @@ Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the open bugs, an
 
 const QUEUE_PROMPT = `Read ${R}/TODO-AGENT.md's entry headings and \`blocked:\` lines (\`grep -n -e '^### TA-' -e '^- blocked:' TODO-AGENT.md\`) and return every entry: its id, its kind (the heading's second field), its title, and whether it has a \`blocked:\` line. Edit nothing.`
 
+// The full check runs once per item, at the finisher (owner ruling, 2026-12-22): it takes 5 to 6 minutes, and of about
+// 250 builders' runs two met a failure the change had caused outside its own tests. One of those was a package update,
+// so a change of that reach still gets the builder's own.
 const buildPrompt = (item, mode, attempt) => `You are the builder of ${item.id}, attempt ${attempt} of 2. ${COMMON}
 ## Your item
 ${describe(item, mode)}${(next.earlier[item.id] ?? []).length ? `
@@ -153,12 +156,12 @@ ${JSON.stringify(next.earlier[item.id], null, 1)}` : ''}
 2. If \`git -C ${R} log --oneline ${next.base}..HEAD --grep "${item.id}"\` shows this finding's commit, return already-done with it; a commit whose subject says \`move only:\` is not that commit, and its finding is still to be built on top of it.` : ''}
 3. Read ${skill(mode)} whole and follow it.
 4. Smoke test first: the app builds and starts (start it, load /, stop it).
-5. Build the item's change, with tests where it adds behaviour, and run every check. Leave it uncommitted, since the reviewers read the tree and the finisher commits: stage all of it with \`git -C ${R} add -A\`, then return as \`tree\` the id that \`git -C ${R} stash create\` prints, the tree the reviewers will read.
-6. Your outcome: built, the change in the tree and every check passing; not-real or already-done, nothing changed or, for an entry whose work the code already does, the entry removed in a commit saying so; queued, a consolidation finding that changes behaviour, its TODO-AGENT.md entry committed; parked, an entry blocked on a TODO-OWNER.md entry, committed; failed, no change passing every check after real effort: set your changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} builder, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return anything but built.`
+5. Build the item's change, with tests where it adds behaviour; build the solution, and run the tests that cover what you changed, in every tier that has them. Leave the full check (\`node scripts/check.mjs\`) to the finisher, which runs it before the commit, unless the change touches packages or project files, the app's startup (Program.cs) or set-up that tests share: then run it too. Leave the change uncommitted, since the reviewers read the tree and the finisher commits: stage all of it with \`git -C ${R} add -A\`, then return as \`tree\` the id that \`git -C ${R} stash create\` prints, the tree the reviewers will read.
+6. Your outcome: built, the change in the tree, the solution building and those tests passing; not-real or already-done, nothing changed or, for an entry whose work the code already does, the entry removed in a commit saying so; queued, a consolidation finding that changes behaviour, its TODO-AGENT.md entry committed; parked, an entry blocked on a TODO-OWNER.md entry, committed; failed, no change passing them after real effort: set your changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} builder, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return anything but built.`
 
 const reviewBrief = (item, mode) => `${COMMON}
 ## The change under review
-The builder of ${item.id} left it uncommitted: \`git -C ${R} status --short\` and \`git -C ${R} diff HEAD\`, and any untracked file the status lists. Edit nothing and commit nothing. The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}.
+The builder of ${item.id} left it uncommitted: \`git -C ${R} status --short\` and \`git -C ${R} diff HEAD\`, and any untracked file the status lists. Edit nothing and commit nothing. The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}. Its builder ran the tests that cover it; the full check is the finisher's, before the commit, so one not yet run is no finding.
 Each finding is must-fix (wrong behaviour, an assertion lost or loosened, a failing check, the item not done, a rule broken), should-fix or note; its evidence is what you ran or read and saw.`
 const REVIEWERS = [
   { key: 'correctness', prompt: (item, mode) => `You are the read-only CORRECTNESS reviewer of ${item.id}, in a fresh context. ${reviewBrief(item, mode)}
@@ -178,7 +181,7 @@ ${JSON.stringify(findings, null, 1)}${earlier.length ? `
 ${JSON.stringify(earlier, null, 1)}` : ''}
 ## Do
 1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed, and with it every other place with the item's own mistake that the change missed, as the mode's skill says; a confirmed finding outside the item becomes a TODO-AGENT.md entry, committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own. Every fault outside the item that you or a reviewer saw and you confirmed, however small, goes in \`outside\` with the id of the entry that covers it: one you wrote, or one already in the list. In \`urgent\`, name those of the entries you wrote that cannot wait for the next grouping round.
-2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, which runs every tier on code no full check has passed and on the builder's passed code says so. Drive no app: a second look in a fresh context reads what you changed and drives it before the item counts as done.
+2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, after your last edit. It is usually the first full check this change meets, so a failure far from the change may still be the change's: read it before calling it random. One that is random is run again, and never left untracked: its case joins the TODO-AGENT.md entry that covers it, a blocked one included, or gets an entry. Drive no app: a second look in a fresh context reads what you changed and drives it before the item counts as done.
 3. Commit the item in one commit, listing the findings you refuted and why. A move, rename or formatting pass it mixes with edits, which CLAUDE.md's Commits puts in a commit of its own, is committed first, its subject starting with the item's id and then \`move only:\`.
 4. Your outcome: committed; or failed, no passing and verified change after real effort: set the changes aside with \`git -C ${R} stash push -u -m "tcl-run ${item.id} finisher, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return.`
 

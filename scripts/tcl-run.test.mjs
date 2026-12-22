@@ -56,6 +56,8 @@ test('a round is audited, returned as a checkpoint, then worked; the second roun
 
   const second = await launch({ ...first.result.next }, healthy);
   assert.deepEqual(second.labels.slice(1, 6), ['build:C1R1-01', 'review:correctness:C1R1-01', 'review:fidelity:C1R1-01', 'review:lean:C1R1-01', 'finish:C1R1-01']);
+  assert.match(second.prompt('build:C1R1-01'), /Leave the full check \(`node scripts\/check\.mjs`\) to the finisher/);
+  assert.match(second.prompt('finish:C1R1-01'), /run every check, `node scripts\/check\.mjs`/, 'nothing is committed without a full check');
   assert.match(second.prompt('build:C1R1-01'), /log --oneline h0\.\.HEAD --grep "C1R1-01"/, 'a finding is looked for only in its own run');
   assert.equal(second.result.next.outcomes['C1R1-01'], 'committed');
   assert.equal(second.result.status, 'checkpoint');
