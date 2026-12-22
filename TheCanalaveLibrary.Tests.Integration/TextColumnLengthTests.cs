@@ -138,8 +138,7 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         "SiteSetting.SettingKey",
         "UserStoryInteractionFilterSetting.SearchModeKey", "UserStoryInteractionFilterSetting.UserStoryInteractionFilterKey",
 
-        // The account pages' input models bound these (AccountInputLengthTests, Unit). A username is
-        // registration's 32 characters or an address those models bounded.
+        // The account pages' input models bound these (AccountInputLengthTests, Unit).
         "User.UserName", "User.NormalizedUserName", "User.Email", "User.NormalizedEmail", "User.PhoneNumber",
 
         // Made by the server, or by the framework from a sign-in provider's or its own values.

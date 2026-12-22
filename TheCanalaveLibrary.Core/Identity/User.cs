@@ -134,7 +134,9 @@ public class User : IdentityUser<int>
     public int? PinnedStoryId { get; set; }
     public virtual Story? PinnedStory { get; set; }
     
-    public int ThemeId { get; set; }
+    // The default theme, seeded by the migrations. Set here so every page that creates an account gets
+    // it: 0 has no theme row, and the insert would fail its foreign key.
+    public int ThemeId { get; set; } = 1;
     public Theme Theme { get; set; } = null!;
 
     // --- External-link verification (WU39) ---

@@ -8,7 +8,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// An account page that stores an address or a phone number refuses one past its Identity column's 256
-/// characters in its form, where the save would answer with a 500. Tier: Unit.
+/// characters in its form, where the save would answer with a 500; one that creates an account refuses a
+/// username outside 3 to 32 characters, which the save would store. Tier: Unit.
 /// </summary>
 public class AccountInputLengthTests
 {
@@ -42,5 +43,18 @@ public class AccountInputLengthTests
 
         Validator.TryValidateProperty(address, new ValidationContext(input) { MemberName = property }, validationResults: [])
             .Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(typeof(Register))]
+    [InlineData(typeof(ExternalLogin))]
+    public void AUsernameOutside3To32Characters_IsRefused(Type page)
+    {
+        object input = Activator.CreateInstance(page.GetNestedType("InputModel", BindingFlags.NonPublic)!)!;
+
+        int[] accepted = [.. Enumerable.Range(1, 40).Where(length => Validator.TryValidateProperty(
+            new string('a', length), new ValidationContext(input) { MemberName = "UserName" }, validationResults: []))];
+
+        accepted.Should().Equal(Enumerable.Range(3, 30));
     }
 }

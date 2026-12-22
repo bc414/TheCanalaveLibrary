@@ -449,12 +449,6 @@ next id: TA-0181
 - code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, .claude/skills/canalave-conventions/logging.md
 - added: 2026-12-22
 
-### TA-0177 · bug · Confirming an email change makes the new address the member's public username
-- do: confirming an email change changes the email alone and leaves the username the member chose; an account made through an outside sign-in provider takes a username under registration's rules, never the address, and the default theme registration gives
-- why: ConfirmEmailChange.razor still carries the scaffold's step that sets the username to the address, which Register.razor dropped because the username is shown on every public page; seen by TA-0160's builder on 2026-12-22 in a throwaway test, the confirmed account's username being its new address; ExternalLogin.razor does the same and sets no theme, by reading, and nothing reaches it until a provider is configured
-- code: TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor
-- added: 2026-12-22
-
 ### TA-0178 · bug · A group's description shows &amp; where its admin typed an ampersand
 - do: a group's and a series' description, typed in a plain text box, shows on every card and page as typed, an ampersand and the less-than and greater-than signs included, comes back that way in its edit form, and is measured against its length as typed
 - why: both writes pass the text through the HTML sanitizer, which stores those signs as entities, and GroupPage, GroupCard and SeriesCard print the stored text as plain text; seen by TA-0160's builder on 2026-12-22, `Fire & Ice <3` showing as `Fire &amp; Ice &lt;3` on the group's page; the cards by reading

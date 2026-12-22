@@ -23,14 +23,19 @@
 
     <div class="rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-2 text-sm text-(--color-text)">
         You've successfully authenticated with <strong>@ProviderDisplayName</strong>.
-        Please enter an email address for this site below and click the Register button to finish
-        logging in.
+        Please choose a username and enter an email address for this site below, then click the
+        Register button to finish logging in.
     </div>
 
     <EditForm Model="Input" OnValidSubmit="OnValidSubmitAsync" FormName="confirmation" method="post">
         <DataAnnotationsValidator/>
         <div class="flex flex-col gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
             <ValidationSummary class="text-danger text-sm" role="alert"/>
+            <div class="flex flex-col gap-1">
+                <label for="Input.UserName" class="text-sm font-semibold text-(--color-text)">Username</label>
+                <InputText @bind-Value="Input.UserName" id="Input.UserName" aria-describedby="Input.UserName-error" class="rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2 text-sm text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)" autocomplete="username" aria-required="true" placeholder="username"/>
+                <ValidationMessage id="Input.UserName-error" For="() => Input.UserName" class="text-danger text-sm"/>
+            </div>
             <div class="flex flex-col gap-1">
                 <label for="Input.Email" class="text-sm font-semibold text-(--color-text)">Email</label>
                 <InputText @bind-Value="Input.Email" id="Input.Email" aria-describedby="Input.Email-error" class="rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2 text-sm text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)" autocomplete="email" placeholder="Please enter your email."/>
@@ -140,7 +145,7 @@
         var emailStore = GetEmailStore();
         var user = CreateUser();
 
-        await UserStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
+        await UserStore.SetUserNameAsync(user, Input.UserName, CancellationToken.None);
         await emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
 
         var result = await UserManager.CreateAsync(user);
@@ -203,6 +208,11 @@
 
     private sealed class InputModel
     {
+        [Required]
+        [UserNameFormat]
+        [Display(Name = "Username")]
+        public string UserName { get; set; } = "";
+
         [Required]
         [EmailAddress]
         [StoredEmailLength]

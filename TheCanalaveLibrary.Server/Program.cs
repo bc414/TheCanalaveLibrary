@@ -197,6 +197,10 @@ builder.Services.AddIdentityCore<User>(options =>
         // DbUpdateException 500 instead of a friendly validation error (fixed 2026-07-18).
         options.User.RequireUniqueEmail = true;
 
+        // UserNameFormatAttribute's characters. Identity's default also takes '@' and '.', so the
+        // scaffold's pages could make a member's address the username every public page shows.
+        options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+
         options.Password.RequireDigit = true;
         options.Password.RequireLowercase = true;
         options.Password.RequireUppercase = true;

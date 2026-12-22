@@ -101,8 +101,8 @@
             // PasswordSignInAsync(string, ...) treats its first argument as a USERNAME, but this
             // form collects the user's EMAIL — and usernames on this site are display handles
             // that never equal the email, so the scaffolded call failed for every real account
-            // (found via browser pass 2026-07-01). Resolve email → account first; fall back to
-            // the raw input so a username-equals-email account would still work.
+            // (found via browser pass 2026-07-01). Resolve email → account first; an unknown email
+            // falls through as typed, matches no username, and gets the generic refusal.
             User? account = await UserManager.FindByEmailAsync(Input.Email);
 
             // lockoutOnFailure: true (WU-Security) — failed passwords count toward the account
