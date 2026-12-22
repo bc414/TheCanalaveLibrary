@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0166
+next id: TA-0167
 
 ## Entries
 
@@ -423,4 +423,10 @@ next id: TA-0166
 - do: on /settings a save's success or refusal message shows beside the section it belongs to, in view from the button that was clicked; a refused discovery toggle's message stays beside its row
 - why: the page has one banner under its heading, against InlineAlert's rule that feedback sits next to what it is about, so from the privacy section down a refused save looks like nothing happened; seen by TA-0155's builder on 2026-12-21, the banner 3,080 pixels above the clicked control
 - code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
+- added: 2026-12-21
+
+### TA-0166 · bug · Two quick changes to one notification setting can leave a refused one showing
+- do: on /notifications/settings, once every write to a row has ended, its Email and Collapsed boxes show what the server last accepted, whichever of the writes were refused and in whatever order they ended, as a discovery toggle on /settings does
+- why: NotificationSettingsPage.HandleToggleAsync restores the row as it was drawn at the click, which already holds an earlier write's unconfirmed value, and nothing disables the boxes meanwhile: Email then Collapsed clicked with an expired session, the first refused before the second, leaves Email showing its refused state; found by TA-0155's finisher's reading on 2026-12-21, not observed
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor
 - added: 2026-12-21
