@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0244
+next id: TA-0245
 
 ## Entries
 
@@ -669,4 +669,10 @@ next id: TA-0244
 - do: a confirm dialog sends its action once, however often its button is pressed while the answer is on its way
 - why: the dialog's button stays live until the first answer, so the second request finds the thing gone and its refusal shows after an action that worked; seen by TA-0191's correctness reviewer on 2026-12-22 in WebAssembly on /tags, where two clicks sent two deletes and the not-found message came up over a tag that had been deleted; by its finisher's reading the deletes of chapters, comments, recommendations, lists, folders and series, a story's removal from a group, leaving a group and removing a recommendation have no guard of their own either
 - code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor
+- added: 2026-12-22
+
+### TA-0244 · bug · A page still says it is out of date after a later action has read it again
+- do: on a group's page, the acknowledgments page and the story lineages page, the message that an action went through while what the page shows is out of date goes once a later action has read the page again, whichever section either was taken in; a refusal shown meanwhile stays
+- why: each section clears only its own message and every action reads the whole page again, so after a failed reload in one section an accepted action in another leaves the first one's message over a page that is up to date; on a group's page the moderators' admin assignment, whose failed reload shows beside Join and Leave, never clears that message; found by TA-0198's finisher's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
 - added: 2026-12-22
