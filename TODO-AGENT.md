@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0226
+next id: TA-0230
 
 ## Entries
 
@@ -597,4 +597,28 @@ next id: TA-0226
 - do: a story's external link and an outside account's profile address that name no host, such as `https://` followed by U+202E alone, are refused with the message any other bad address gets
 - why: the framework parses such an address and gives it an empty host, and both checks look at the scheme only, so a link that leads nowhere is stored; seen by TA-0183's correctness reviewer on 2026-12-22 on the running app, where `PUT /api/stories/1` with it answered 204 and the story's edit data returned the row, and the empty host by its finisher in a throwaway program; the profile address by reading
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs
+- added: 2026-12-22
+
+### TA-0226 · polish · A comment in the story write service says a series' description is sanitized
+- do: the comment above the long description's sanitizing in `CreateStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
+- added: 2026-12-22
+
+### TA-0227 · bug · Text with a null character in it answers the error page
+- do: a request whose text holds a null character (U+0000) is refused by name (400) or stored without the character, whatever the field, and never answers 500
+- why: Postgres stores no U+0000 in text, so the save fails with 22021; seen by TA-0178's builder and correctness reviewer on 2026-12-22, `POST /api/groups` and `POST /api/series` answering 500 for one in the name and for one in the description; the other plain text fields by reading, none checking for it
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs
+- added: 2026-12-22
+
+### TA-0228 · polish · A line break typed in a plain text box is shown as a space
+- do: a line break typed in a poll's or a saved tag selection's description, a revision request's note, a report's notes or a moderator's reason shows as a line break wherever the text is shown whole, as in a group's and a series' description
+- why: each is typed in a multi-line box and printed where the browser runs lines together; found by TA-0178's builder and reviewers on 2026-12-22, by reading
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Discovery/SelectionPermalinkBanner.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryLifecyclePanel.razor, TheCanalaveLibrary.SharedUI/Profiles/ExternalAccountsSettingsForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
+- added: 2026-12-22
+
+### TA-0229 · bug · A long run of text without a space makes the whole page scroll sideways
+- do: a run of characters with no place to break, such as a long web address, breaks inside its own column wherever a member's text is shown whole, plain or rich, so no page grows wider than the window for it
+- why: only the spotlight's recommendation and the recommendation prompt set `break-words`, and no style sets it for the rest; seen by TA-0178's correctness reviewer on 2026-12-22, a group's page 19139 pixels wide in a 996-pixel window for a 2048-character description; a series' description and rich text by reading
+- code: TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor
 - added: 2026-12-22
