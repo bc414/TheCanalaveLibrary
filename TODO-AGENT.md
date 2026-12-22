@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0205
+next id: TA-0209
 
 ## Entries
 
@@ -537,4 +537,28 @@ next id: TA-0205
 - do: saving the badges on the settings page hides only the badges the user hid there; one earned after the page loaded stays visible, after the ones the user ordered
 - why: the form sends the badges to show and the server hides every other badge the user holds, one the page never listed included, so a badge earned meanwhile disappears from the profile unseen; seen by TA-0201's correctness reviewer in the browser on 2026-12-22, `Badge display saved.` shown and the new badge stored as hidden
 - code: TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor
+- added: 2026-12-22
+
+### TA-0205 · bug · A blog post, poll, chapter version, group folder or spotlight slot can be stored with a value its choice does not have
+- do: a write given an enum value its type does not define refuses it with a 400 naming the field and stores nothing, for a profile or group blog post's rating (create and update), a poll's results visibility and anonymity mode, a chapter version's rating, a group folder's maximum rating, a spotlight slot's source and a group's audience; the database holds each enum column a request sets to its enum's values, as the `ck_story_tags_priority` check does, and a test over the model fails for an enum column that has neither a check, a lookup row nor a stated reason
+- why: an enum binds from any integer and these writes store it as sent, the mistake TA-0105 and TA-0152 fixed for a story's overlays and the user settings; seen by TA-0179's builder on 2026-12-22 through the API: ratings of 7 on both kinds of post, a poll with both modes at 7, a folder at -1 and a slot with source 7 were all stored with a 200, and a group's audience of 7 answered a 400 with the framework's own text; the chapter version is by reading, its check only refusing a rating below the story's; no page broke, but an undefined value reads as something no form offers
+- code: TheCanalaveLibrary.Core/BlogPosts/BlogPostValidations.cs, TheCanalaveLibrary.Core/BlogPosts/CreateGroupBlogPostDto.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Core/Chapters/ChapterValidations.cs, TheCanalaveLibrary.Core/Groups/CreateGroupDto.cs, TheCanalaveLibrary.Core/Groups/UpdateGroupDto.cs, TheCanalaveLibrary.Core/Groups/CreateFolderDto.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Data/Configurations/DefinedEnum.cs, TheCanalaveLibrary.Tests.Integration/SchemaConstraintTests.cs
+- added: 2026-12-22
+
+### TA-0206 · bug · Granting or revoking a spotlight slot throws away settings typed but not saved
+- do: on /mod/spotlight, a grant or a revoke, accepted or refused, refreshes the grants and the number left and leaves the settings fields, and any message about them, as they were
+- why: both reload the whole page's data, the settings with it, so a value typed and not yet saved goes back to the stored one without a word, and a refused save's message stays beside values it no longer describes; seen by TA-0179's correctness reviewer on WASM on 2026-12-22, with a revoke
+- code: TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor
+- added: 2026-12-22
+
+### TA-0207 · bug · A page whose first read times out in the browser says nothing and can stay on Loading for good
+- do: a read the browser's HttpClient gives up on reaches the page like any other failed read, by its message or its error boundary, never as a load that finished
+- why: a timed-out request throws TaskCanceledException, and the framework takes a cancelled OnInitializedAsync for a finished one, so no error boundary sees it and the page draws whatever it had read; seen by TA-0179's finisher on 2026-12-22 in a component test of /mod/spotlight, which now stays on `Loading…`; the other pages are by reading, and no timeout was driven in a browser
+- code: TheCanalaveLibrary.Client/Program.cs, TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs
+- added: 2026-12-22
+
+### TA-0208 · polish · The AppHost pulls in a YamlDotNet release with a known high-severity advisory
+- do: the AppHost resolves YamlDotNet 18.1.2 or newer, through an Aspire release that brings it or through a pin whose csproj comment says why it exists, so the build and the package scan list no advisory on it
+- why: GHSA-r5w3-c3gf-w53h, published 2026-12-02 and fixed in 18.1.2, lets a crafted YAML document crash the process that reads it; 18.1.0 comes in through Aspire.Hosting 13.6.5 and its KubernetesClient, only in the AppHost, which no deploy runs today; whether anything there reads YAML from outside was not checked; seen in the build's NU1903 warnings by the lander of TA-0201 and TA-0179 on 2026-12-22
+- code: AppHost/AppHost.csproj
 - added: 2026-12-22
