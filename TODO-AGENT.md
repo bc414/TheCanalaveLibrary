@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0220
+next id: TA-0221
 
 ## Entries
 
@@ -573,4 +573,10 @@ next id: TA-0220
 - do: resetting the authenticator key, turning two-factor sign-in on and generating recovery codes say the change was made, and log it, only when it was stored, and otherwise say it was not; the setup page never shows an authenticator key that is not the stored one; the consent pages' mature-content choice never gives the session a setting the account does not have
 - why: each drops the answer of its `UserManager` write, which refuses, without throwing, when another request changed the account in between; seen by TA-0182's correctness reviewer on the running app on 2026-12-22: a key reset sent while another transaction changed the account answered `Your authenticator app key has been reset` and logged it, with two-factor sign-in still on and the old key still stored, so a key reset because someone else holds it can go on working unnoticed; the other places are by reading
 - code: TheCanalaveLibrary.Server/Identity/Pages/Manage/ResetAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/GenerateRecoveryCodes.razor, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
+- added: 2026-12-22
+
+### TA-0220 · bug · Adopting a tag fails when one story has two names linked to it
+- do: adopting a tag skips every row of a story in which two or more rows would take the tag and counts them as skipped, whichever links they come from, as it already does for two spellings of one linked name, and adopts the author's other stories; the adoption page offers no Adopt for such rows, two spellings of one name among them, and says why
+- why: the collision check runs link by link and asks only the database, so rows two links move to the tag in one save are not seen: two characters meet the unique (story, tag, name) index (23505), a 500, two other tags throw EF's own InvalidOperationException, which answers 401, and either way one such story stops the adoption of all the author's stories, nothing being stored; seen by TA-0170's finisher on 2026-12-22 in a throwaway test with one name linked on two base tags, the page's part by reading
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.Tests.Integration/FanonPipelineTests.cs
 - added: 2026-12-22
