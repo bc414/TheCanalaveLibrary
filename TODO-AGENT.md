@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0204
+next id: TA-0205
 
 ## Entries
 
@@ -531,4 +531,10 @@ next id: TA-0204
 - do: when a story's interaction panel saves the marks an earlier refusal was about, that refusal's message goes
 - why: the message is cleared only by a click, and a refusal answered after the next click comes too late for that, though the next save sends the refused mark again; seen by TA-0197's correctness reviewer in the browser on 2026-12-22, both marks saved and `Something went wrong on our end. Please try again.` still showing
 - code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor
+- added: 2026-12-22
+
+### TA-0204 · bug · Saving the badge order hides a badge earned since the settings page was opened
+- do: saving the badges on the settings page hides only the badges the user hid there; one earned after the page loaded stays visible, after the ones the user ordered
+- why: the form sends the badges to show and the server hides every other badge the user holds, one the page never listed included, so a badge earned meanwhile disappears from the profile unseen; seen by TA-0201's correctness reviewer in the browser on 2026-12-22, `Badge display saved.` shown and the new badge stored as hidden
+- code: TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor
 - added: 2026-12-22
