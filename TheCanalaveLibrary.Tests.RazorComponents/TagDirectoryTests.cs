@@ -16,6 +16,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// - Parent chip rendered; child chip nested beneath parent.
 /// - Bounded types rendered expanded; unbounded types rendered in &lt;details&gt;.
 /// - Mod edit/delete controls visible to Moderator/Admin, hidden to anonymous.
+/// - A refused create or edit keeps the form as typed.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
 public class TagDirectoryTests : BunitContext
@@ -125,6 +126,53 @@ public class TagDirectoryTests : BunitContext
         // "+ New Tag" button should be present.
         cut.FindAll("button").Any(b => b.TextContent.Contains("New Tag"))
             .Should().BeTrue("Moderator sees the New Tag button");
+    }
+
+    // ── Refused save ──────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RefusedSave_KeepsEveryFieldAsTyped(bool editing)
+    {
+        _auth.SetAuthorized("mod-user").SetRoles("Moderator");
+        List<object?> sent = [];
+        Services.AddSingleton(ScriptedProxy.Create<ITagWriteService>(out ScriptedProxy script));
+        script
+            .On(nameof(ITagWriteService.CreateTagAsync), args =>
+            {
+                sent.Add(args[0]);
+                return Task.FromException<TagSaveResult>(new TagValidationException("Refused by the server."));
+            })
+            .On(nameof(ITagWriteService.UpdateTagAsync), args =>
+            {
+                sent.Add(args[0]);
+                return Task.FromException<string?>(new TagValidationException("Refused by the server."));
+            });
+        IRenderedComponent<TagDirectoryPage> cut = Render<TagDirectoryPage>();
+        await (editing ? cut.Find("[title='Edit Bulbasaur']") : cut.FindButton("+ New Tag")).ClickAsync(new());
+        cut.Find("#tag-name").Change("Drama");
+        cut.Find("#tag-type").Change(nameof(TagTypeEnum.Genre));
+        cut.Find("#tag-parent").Change("3");
+        cut.Find("#tag-description").Change("Typed text");
+        cut.Find("#tag-sprite").Change("drama.png");
+        cut.Find("#tag-is-fanon").Change(true);
+        cut.Find("#tag-allow-custom-name").Change(true);
+
+        await cut.Find("form").SubmitAsync();
+        cut.Find("[role='alert']").TextContent.Trim().Should().Be("Refused by the server.");
+        await cut.Find("form").SubmitAsync(); // sends what the form holds after the refusal
+
+        sent.Should().HaveCount(2).And.AllBeEquivalentTo(new
+        {
+            TagName = "Drama",
+            TagTypeId = TagTypeEnum.Genre,
+            ParentTagId = 3,
+            Description = "Typed text",
+            SpriteIdentifier = "drama.png",
+            IsFanon = true,
+            AllowCustomName = true
+        });
     }
 }
 

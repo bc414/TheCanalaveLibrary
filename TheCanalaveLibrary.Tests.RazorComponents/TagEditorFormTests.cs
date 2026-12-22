@@ -11,9 +11,9 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// Render tests for <see cref="TagEditorForm"/> (WU27.5). Covers:
 /// - Create mode: empty form, all type options present.
-/// - Edit mode: form pre-populated from the chip's fields.
+/// - Edit mode: form pre-populated from the chip's fields, and again when the tag changes.
 /// - AllowCustomName checkbox visible for every type (WU-TagFanon; mod judgment).
-/// - Parent dropdown filtered to same-type top-level tags, excludes self.
+/// - Parent dropdown filtered to same-type top-level tags, excludes self; a change of type drops the parent.
 /// - Empty name blocks submit (browser validation).
 /// - OnSave emits a TagEditorFormResult with correct values.
 /// - OnCancel fires when Cancel is clicked.
@@ -95,6 +95,20 @@ public class TagEditorFormTests : BunitContext
         cut.Find("input#tag-name").GetAttribute("value").Should().Be("Existingtag");
     }
 
+    [Fact]
+    public void AnotherTagInTheSameForm_ReplacesWhatWasTyped()
+    {
+        // The modal traps no focus: a keyboard reaches "+ New Tag" behind it while a tag is edited.
+        IRenderedComponent<TagEditorForm> cut = Render<TagEditorForm>(p => p
+            .Add(c => c.Directory, MakeDirectory())
+            .Add(c => c.EditingTag, MakeChip(5, "Existingtag", TagTypeEnum.Genre)));
+        cut.Find("input#tag-name").Change("Typed for the first tag");
+
+        cut.Render(p => p.Add(c => c.EditingTag, null));
+
+        cut.Find("input#tag-name").GetAttribute("value").Should().BeNullOrEmpty();
+    }
+
     // ── Parent dropdown filtering ─────────────────────────────────────────────
 
     [Fact]
@@ -128,6 +142,22 @@ public class TagEditorFormTests : BunitContext
             .Where(o => o.GetAttribute("value") == "10")
             .ToList();
         parentOptions.Should().BeEmpty("the tag being edited must not appear as its own parent option");
+    }
+
+    [Fact]
+    public async Task ChangingTheType_DropsTheParentOfTheOldType()
+    {
+        TagEditorFormResult? captured = null;
+        IRenderedComponent<TagEditorForm> cut = Render<TagEditorForm>(p => p
+            .Add(c => c.Directory, MakeDirectory(genre1Id: 20))
+            .Add(c => c.EditingTag, MakeChip(99, "Child", TagTypeEnum.Genre, parentId: 20))
+            .Add(c => c.OnSave, EventCallback.Factory.Create<TagEditorFormResult>(this, r => captured = r)));
+
+        cut.Find("select#tag-type").Change(nameof(TagTypeEnum.Character));
+        await cut.Find("form").SubmitAsync();
+
+        captured!.TagTypeId.Should().Be(TagTypeEnum.Character);
+        captured.ParentTagId.Should().BeNull("the parent select no longer offers it, so nobody would see it sent");
     }
 
     // ── Submit emits correct DTO ──────────────────────────────────────────────
