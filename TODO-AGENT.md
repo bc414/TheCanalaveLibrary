@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0193
+next id: TA-0196
 
 ## Entries
 
@@ -507,4 +507,22 @@ next id: TA-0193
 - do: when a link's verification request is accepted in the story editor, that link's row shows its new status and every other link row stays as the author left it, added, changed or removed ones included
 - why: the accepted request replaces the form's whole link list with the saved one, against its own summary that unsaved edits survive; found by TA-0163's correctness reviewer by reading on 2026-12-22 and confirmed by its finisher, not driven
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- added: 2026-12-22
+
+### TA-0193 · bug · A create whose second step is refused keeps what the first step made and offers the create again
+- do: when the second step of a create is refused, the page goes on from what the first step made, with the refusal's message: a new story whose cover is refused opens in its editor, so saving again never makes a second story; a new list that could not take the story shows in the story's list menu; a fanon tag created for a link that is then refused stays picked as the link's target or is not left behind
+- why: each handler makes two calls and stays on its create form when the second fails; on /story/new a cover over 10 MB or of a refused type leaves the story saved, and every further save makes another; the list menu does not show the new list, and a retry is refused because its name is taken; the fanon panel leaves a tag nothing links to; found by TA-0186's correctness reviewer (the list and the fanon tag) and its finisher (the story) by reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
+- added: 2026-12-22
+
+### TA-0194 · bug · A member who is not an admin can file a story into a group's folder while adding it
+- do: adding a story to a group with a folder named files it only for an admin of the group; from any other member the request is refused and nothing is stored
+- why: filing a story is an admin's action (`.claude/rules/features/groups.md`, Story↔folder membership) and AssignStoryToFolderAsync holds to it, while AddStoryAsync asks only for membership before it files the story into the folder the request names; no page sends a folder with an add, so only a direct call to the API reaches it; confirmed by TA-0186's finisher on 2026-12-22 with a throwaway integration test
+- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
+- added: 2026-12-22
+
+### TA-0195 · bug · Filing a story into a folder deleted at that moment answers an internal error
+- do: when a group folder is deleted between the check and the save of a story filed into it, by a move or by an add that names the folder, the answer is the not-found a missing folder gets, and the story stays where it was
+- why: nothing translates the folder's foreign-key failure (23503), so the caller gets a 500, the mistake TA-0135 fixed for comments, follows, vouches and polls; confirmed by TA-0186's finisher on 2026-12-22 with a throwaway interleaving test on both paths, where nothing was stored
+- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
 - added: 2026-12-22
