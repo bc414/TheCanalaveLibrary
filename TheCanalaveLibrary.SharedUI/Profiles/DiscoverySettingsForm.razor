@@ -33,6 +33,10 @@
                                    @onchange="@(e => HandleToggleAsync(mode.SearchModeKey, row, (bool)e.Value!))" />
                             <span class="text-sm text-(--color-text)">@UserStoryInteractionFilter.LabelFor(row.InteractionType)</span>
                         </label>
+                        @if (RefusedRow == (mode.SearchModeKey, row.FilterKey))
+                        {
+                            <ErrorAlert Message="@RefusedMessage" ShowSignIn="@RefusedShowSignIn" />
+                        }
                     }
                 </div>
             </div>
@@ -43,6 +47,11 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<DiscoveryFilterModeDto> Modes { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The row whose last write was refused, if any; <see cref="RefusedMessage"/> shows beside it.</summary>
+    [Parameter] public (string SearchModeKey, string FilterKey)? RefusedRow { get; set; }
+    [Parameter] public string? RefusedMessage { get; set; }
+    [Parameter] public bool RefusedShowSignIn { get; set; }
 
     /// <summary>
     /// Raised immediately when a checkbox is toggled — no Save button. The page calls

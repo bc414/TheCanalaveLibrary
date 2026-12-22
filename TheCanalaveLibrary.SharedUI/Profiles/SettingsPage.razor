@@ -37,9 +37,10 @@ else
         <h1 class="inline-block self-start rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">Settings</h1>
 
         @* Success / error banner — InlineAlert is the standard channel (error-handling.md);
-           the error slot uses ErrorAlert so an expired session offers a Sign in link. *@
+           the error slot uses ErrorAlert so an expired session offers a Sign in link. A refused
+           discovery toggle's message shows beside its row instead. *@
         <InlineAlert Message="@_successMessage" Variant="InlineAlertVariant.Success" />
-        <ErrorAlert Message="@_errorMessage" ShowSignIn="@_errorMessageIsSessionExpired" />
+        <ErrorAlert Message="@(_refusedDiscoveryRow is null ? _errorMessage : null)" ShowSignIn="@_errorMessageIsSessionExpired" />
 
         @* Profile sub-form *@
         <ProfileSettingsForm
@@ -102,6 +103,9 @@ else
         <DiscoverySettingsForm
             Modes="@(DiscoveryMatrix ?? [])"
             Busy="@_discoveryFilterBusy"
+            RefusedRow="@_refusedDiscoveryRow"
+            RefusedMessage="@_errorMessage"
+            RefusedShowSignIn="@_errorMessageIsSessionExpired"
             OnToggle="HandleToggleDiscoveryFilterAsync" />
     </div>
 }
@@ -150,6 +154,10 @@ else
     private string? _successMessage;
     private string? _errorMessage;
     private bool _errorMessageIsSessionExpired;
+    private (string SearchModeKey, string FilterKey)? _refusedDiscoveryRow;
+
+    // The matrix as the server last accepted it; DiscoveryMatrix runs ahead of it during a write.
+    private IReadOnlyList<DiscoveryFilterModeDto>? _storedDiscoveryMatrix;
 
     protected override async Task OnInitializedAsync()
     {
@@ -180,6 +188,7 @@ else
                 PinnableStories = pinnableTask.Result;
                 DiscoveryMatrix = discoveryTask.Result;
             }
+            _storedDiscoveryMatrix = DiscoveryMatrix;
         }
         else
         {
@@ -266,7 +275,7 @@ else
     {
         bool matureChanged = Settings is not null && Settings.Privacy.ShowMatureContent != dto.ShowMatureContent;
 
-        await RunWithFeedbackAsync(
+        bool saved = await RunWithFeedbackAsync(
             () => SettingsService.UpdatePrivacySettingsAsync(dto),
             v => _privacyBusy = v,
             "Privacy settings saved.");
@@ -275,7 +284,8 @@ else
         // effect at next sign-in. A full-document trip through the claim-refresh
         // endpoint reissues the cookie now — the redirect also rebuilds the circuit, which is
         // required anyway (the viewer context is frozen per scope). WU-AccessGate Phase 2.
-        if (matureChanged)
+        // A refused save changed no claim, and the reload would drop its message.
+        if (saved && matureChanged)
             Nav.NavigateTo("/content-gate/refresh-claims?returnUrl=%2Fsettings", forceLoad: true);
     }
 
@@ -312,23 +322,30 @@ else
     private async Task HandleToggleDiscoveryFilterAsync(
         (string SearchModeKey, string FilterKey, bool IsEnabled) args)
     {
-        // Optimistic local update first — the checkbox is already visually toggled by the
-        // browser; this keeps DiscoveryMatrix in sync so a later re-render (this method's own
-        // success/error banner) doesn't revert it. Same reasoning as
-        // NotificationSettingsPage.HandleToggleAsync.
-        DiscoveryMatrix = DiscoveryMatrix?.Select(mode => mode.SearchModeKey != args.SearchModeKey
-            ? mode
-            : mode with
-            {
-                Rows = [.. mode.Rows.Select(row => row.FilterKey != args.FilterKey
-                    ? row
-                    : row with { EffectiveValue = args.IsEnabled })]
-            }).ToList();
+        // Shown before the write, since the browser has already toggled the checkbox. A finished write
+        // shows what the server last accepted, never the opposite of this click: on a circuit a second
+        // click can be on its way before the first one's render disables the checkbox.
+        DiscoveryMatrix = Toggled(DiscoveryMatrix);
 
-        await RunWithFeedbackAsync(
-            () => DiscoveryFilterSettings.SetOverrideAsync(args.SearchModeKey, args.FilterKey, args.IsEnabled),
-            v => _discoveryFilterBusy = v,
-            "Discovery default saved.");
+        if (await RunWithFeedbackAsync(
+                () => DiscoveryFilterSettings.SetOverrideAsync(args.SearchModeKey, args.FilterKey, args.IsEnabled),
+                v => _discoveryFilterBusy = v,
+                "Discovery default saved."))
+            _storedDiscoveryMatrix = Toggled(_storedDiscoveryMatrix);
+        else
+            _refusedDiscoveryRow = (args.SearchModeKey, args.FilterKey);
+
+        DiscoveryMatrix = _storedDiscoveryMatrix;
+
+        IReadOnlyList<DiscoveryFilterModeDto>? Toggled(IReadOnlyList<DiscoveryFilterModeDto>? matrix) =>
+            matrix?.Select(mode => mode.SearchModeKey != args.SearchModeKey
+                ? mode
+                : mode with
+                {
+                    Rows = [.. mode.Rows.Select(row => row.FilterKey != args.FilterKey
+                        ? row
+                        : row with { EffectiveValue = args.IsEnabled })]
+                }).ToList();
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -336,24 +353,28 @@ else
     /// <summary>
     /// Runs <paramref name="action"/>, manages the <paramref name="setBusy"/> flag, and sets
     /// the success or error banner. Uses an Action&lt;bool&gt; setter instead of a ref bool
-    /// because async methods cannot have ref parameters.
+    /// because async methods cannot have ref parameters. Returns false when the action was refused.
     /// </summary>
-    private async Task RunWithFeedbackAsync(
+    private async Task<bool> RunWithFeedbackAsync(
         Func<Task> action, Action<bool> setBusy, string successMsg)
     {
         _successMessage = null;
         _errorMessage   = null;
         _errorMessageIsSessionExpired = false;
+        _refusedDiscoveryRow = null;
         setBusy(true);
         try
         {
             await action();
             _successMessage = successMsg;
+            return true;
         }
         catch (Exception ex)
         {
             _errorMessage = Logger.UserMessageFor(ex, "Settings save failed unexpectedly");
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
+            _refusedDiscoveryRow = null; // set again by the toggle handler when the refusal is its own
+            return false;
         }
         finally
         {

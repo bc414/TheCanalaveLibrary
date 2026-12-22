@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0164
+next id: TA-0166
 
 ## Entries
 
@@ -365,12 +365,6 @@ next id: TA-0164
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
 
-### TA-0155 · bug · A refused discovery-default toggle on /settings stays in its new state
-- do: when a discovery filter-override write on /settings is refused (any error, such as an expired session or a 400), the toggled row goes back to the value it had before the click and the refusal's message shows, as a refused notification-setting toggle does
-- why: SettingsPage.HandleToggleDiscoveryFilterAsync updates DiscoveryMatrix optimistically and never restores it on error, while NotificationSettingsPage.HandleToggleAsync puts the row back; seen by TA-0138's correctness review on WASM with a rewritten request and confirmed by its finisher's reading on 2026-12-21
-- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
-- added: 2026-12-21
-
 ### TA-0156 · bug · A request body that leaves out a member its DTO declares non-nullable answers 500
 - do: a write whose body the binder reads but which leaves out a member its DTO declares as a non-nullable reference, such as a saved tag selection posted as `{}` with no `nickname`, answers 400, never a 500 with an Error line
 - why: System.Text.Json fills an absent constructor parameter with its default, so SavedTagSelectionInput's Nickname reaches ServerSavedTagSelectionWriteService.NicknameExistsAsync as null and throws there; RespectNullableAnnotations covers a JSON null, not an absent member; seen by TA-0139's correctness review on POST /api/saved-tag-selections and confirmed by its finisher's reading on 2026-12-21
@@ -417,4 +411,16 @@ next id: TA-0164
 - do: when saving or deleting an arc is refused because the arc is gone, the arcs panel keeps the refusal's message and reloads its arcs and its chapter preview, so the gone arc's row stops offering Save and Delete; any other refusal keeps the author's unsaved rows
 - why: SaveRowAsync and DeleteRowAsync only show the KeyNotFoundException's message, against error-handling.md's reload-after-refusal rule; another tab's arc delete removes the arc, and so does a chapter move or delete that empties it, which renumbers the chapters too; found by TA-0154's fidelity review and confirmed by its finisher's reading on 2026-12-21, not observed
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs
+- added: 2026-12-21
+
+### TA-0164 · bug · A refused removal of a revealed item on /settings replaces the whole page with an error
+- do: when removing a revealed item on /settings is refused (any error, such as an expired session), the page stays, the item stays listed and the refusal's message shows, with the Sign in link for an expired session, as the page's other writes do
+- why: SettingsPage.HandleRemoveRevealAsync catches nothing, so the refusal reaches the page's error boundary, against error-handling.md's rule that a write handler shows an expected refusal inline; seen by TA-0155's builder on WASM with an expired session on 2026-12-21
+- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
+- added: 2026-12-21
+
+### TA-0165 · polish · A save on /settings shows its result at the top of the page, out of sight of the section saved
+- do: on /settings a save's success or refusal message shows beside the section it belongs to, in view from the button that was clicked; a refused discovery toggle's message stays beside its row
+- why: the page has one banner under its heading, against InlineAlert's rule that feedback sits next to what it is about, so from the privacy section down a refused save looks like nothing happened; seen by TA-0155's builder on 2026-12-21, the banner 3,080 pixels above the clicked control
+- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-21

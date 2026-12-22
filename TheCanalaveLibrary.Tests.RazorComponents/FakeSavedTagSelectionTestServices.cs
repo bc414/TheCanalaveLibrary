@@ -104,7 +104,9 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
 
     public Task UpdateProfileAsync(UpdateProfileDto dto) => Task.CompletedTask;
     public Task UpdateReaderSettingsAsync(ReaderSettingsDto dto) => Task.CompletedTask;
-    public Task UpdatePrivacySettingsAsync(PrivacySettingsDto dto) => Task.CompletedTask;
+    /// <summary>What <see cref="UpdatePrivacySettingsAsync"/> answers: faulted to refuse it, pending to hold it.</summary>
+    public Task PrivacyWrite { get; set; } = Task.CompletedTask;
+    public Task UpdatePrivacySettingsAsync(PrivacySettingsDto dto) => PrivacyWrite;
     public Task UpdateAuthorSettingsAsync(AuthorSettingsDto dto) => Task.CompletedTask;
     public Task UpdateAppearanceAsync(int themeId, bool prefersAnimated) => Task.CompletedTask;
     public Task<string> UploadProfilePictureAsync(Stream content, string contentType) => Task.FromResult("");
