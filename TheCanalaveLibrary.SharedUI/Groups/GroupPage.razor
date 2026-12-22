@@ -118,7 +118,7 @@ else
 
             @if (!string.IsNullOrWhiteSpace(Group.Description))
             {
-                <p class="text-sm text-(--color-text) leading-relaxed max-w-2xl">@Group.Description</p>
+                <p class="text-sm text-(--color-text) leading-relaxed whitespace-pre-line max-w-2xl">@Group.Description</p>
             }
 
             @* Owner ruling: an admin-less group waits for a site moderator. Affordance only —
@@ -366,7 +366,7 @@ else
     // Open Graph/Twitter meta (WU-Seo). No cover field on GroupDetailDto — falls back to the
     // site-default raster (SeoDefaults.OgFallbackImagePath; was an SVG
     // re-use).
-    private string? OgDescription => Group is null ? null : SocialDescriptionHelper.Clean(Group.Description);
+    private string? OgDescription => Group is null ? null : SocialDescriptionHelper.FromPlainText(Group.Description);
     private string OgImageUrl => PublicUrlProvider.AbsoluteImageUrl(null, SeoDefaults.OgFallbackImagePath);
     private string OgUrl => PublicUrlProvider.AbsolutePageUrl($"/group/{GroupId}");
 

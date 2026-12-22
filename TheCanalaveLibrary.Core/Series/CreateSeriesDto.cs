@@ -4,8 +4,8 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Data required to create a new <see cref="Series"/>. <c>AuthorId</c> is server-stamped from
-/// <see cref="IActiveUserContext.UserId"/>; absent here. <see cref="Description"/> is sanitized
-/// server-side before persisting (layer2-services.md §"User HTML Is Sanitized Once, On Save").
+/// <see cref="IActiveUserContext.UserId"/>; absent here. <see cref="Description"/> is plain
+/// text, stored as typed.
 /// </summary>
 public class CreateSeriesDto
 {

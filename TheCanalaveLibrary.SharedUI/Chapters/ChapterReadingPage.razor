@@ -247,7 +247,7 @@ else
     private string OgTitle => Chapter is null ? "Chapter" : $"{Chapter.Title} – Chapter {ChapterNumber}";
     private string? OgDescription => _storyListing is null
         ? null
-        : SocialDescriptionHelper.Clean(_storyListing.ShortDescription);
+        : SocialDescriptionHelper.FromPlainText(_storyListing.ShortDescription);
     private string OgImageUrl => PublicUrlProvider.AbsoluteImageUrl(_storyListing?.CoverArtRelativeUrl, SeoDefaults.OgFallbackImagePath);
     private string OgUrl => PublicUrlProvider.AbsolutePageUrl($"/story/{StoryId}/{ChapterNumber}");
 

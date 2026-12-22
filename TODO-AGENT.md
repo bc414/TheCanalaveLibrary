@@ -395,12 +395,6 @@ next id: TA-0223
 - code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, .claude/skills/canalave-conventions/logging.md
 - added: 2026-12-22
 
-### TA-0178 · bug · A group's description shows &amp; where its admin typed an ampersand
-- do: a group's and a series' description, typed in a plain text box, shows on every card and page as typed, an ampersand and the less-than and greater-than signs included, comes back that way in its edit form, and is measured against its length as typed
-- why: both writes pass the text through the HTML sanitizer, which stores those signs as entities, and GroupPage, GroupCard and SeriesCard print the stored text as plain text; seen by TA-0160's builder on 2026-12-22, `Fire & Ice <3` showing as `Fire &amp; Ice &lt;3` on the group's page; the cards by reading
-- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCard.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCard.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor
-- added: 2026-12-22
-
 ### TA-0181 · bug · Signing in with a passkey looks the typed email up as a username
 - do: the login page's passkey sign-in finds the account by the email typed in its form, one with a plus sign included, so the browser is asked for that account's passkeys, one the device cannot list by itself included; an email with no account is answered as an empty field is
 - why: the page's script sends the typed email as `username`, not URL-encoded, and the endpoint passes it to `FindByNameAsync`, while no username is an email, so the lookup never finds an account and only a passkey the device lists by itself can sign in; found by TA-0177's builder's and finisher's reading on 2026-12-22, not driven

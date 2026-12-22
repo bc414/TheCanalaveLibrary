@@ -7,8 +7,7 @@ namespace TheCanalaveLibrary.Core;
 /// <see cref="AudienceType"/> drives the <c>(AudienceRating, MaxContentRating)</c> pair via
 /// <see cref="GroupAudienceTypeMapper.ToRatings"/> — not stored directly.
 /// <c>CreatorId</c> is server-stamped from <see cref="IActiveUserContext.UserId"/>; absent here.
-/// <see cref="Description"/> is raw HTML from <c>EditorView</c>; sanitized server-side before
-/// persisting (layer2-services.md §"User HTML Is Sanitized Once, On Save").
+/// <see cref="Description"/> is plain text, stored as typed.
 /// </summary>
 public class CreateGroupDto
 {

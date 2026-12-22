@@ -4,7 +4,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Data required to update an existing <see cref="Series"/>. Owner-only; the write service enforces
-/// <c>Series.AuthorId == ActiveUser.UserId</c>. <see cref="Description"/> is sanitized on save.
+/// <c>Series.AuthorId == ActiveUser.UserId</c>. <see cref="Description"/> is plain text, stored as typed.
 /// </summary>
 public class UpdateSeriesDto
 {

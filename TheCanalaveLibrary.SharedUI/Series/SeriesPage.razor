@@ -67,9 +67,7 @@ else
 
         @if (!string.IsNullOrWhiteSpace(Series.Description))
         {
-            <ContentSurface Variant="ContentSurfaceVariant.Inline">
-                <RichTextView HtmlContent="@Series.Description" />
-            </ContentSurface>
+            <p class="rounded-xl border border-(--color-border) bg-(--color-surface) px-4 py-3 text-sm text-(--color-text) leading-relaxed whitespace-pre-line">@Series.Description</p>
         }
 
         @* ── Member stories, in reading order ────────────────────────────────── *@
@@ -111,7 +109,7 @@ else
 
     // Open Graph/Twitter meta (WU-Seo). No cover field on SeriesDetailDto — falls back to the
     // site-default image.
-    private string? OgDescription => Series is null ? null : SocialDescriptionHelper.Clean(Series.Description);
+    private string? OgDescription => Series is null ? null : SocialDescriptionHelper.FromPlainText(Series.Description);
     private string OgImageUrl => PublicUrlProvider.AbsoluteImageUrl(null, SeoDefaults.OgFallbackImagePath);
     private string OgUrl => PublicUrlProvider.AbsolutePageUrl(Series is null
         ? $"/series/{SeriesId}"

@@ -99,11 +99,8 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         ["Group.GroupName · CreateGroup"] = (_, s, text) => Get<IGroupWriteService>(s).CreateGroupAsync(new() { GroupName = text }),
         ["Group.Description · CreateGroup"] = (_, s, text) => Get<IGroupWriteService>(s)
             .CreateGroupAsync(new() { GroupName = "Described", Description = text }),
-        // Within the limit as typed; the sanitizer stores the ampersand as five characters.
-        ["Group.Description · CreateGroup, encoded"] = (_, s, text) => Get<IGroupWriteService>(s)
-            .CreateGroupAsync(new() { GroupName = "Encoded", Description = $"&{text[2..]}" }),
-        ["Group.Description · UpdateGroup, encoded"] = (t, s, text) => Get<IGroupWriteService>(s)
-            .UpdateGroupAsync(new() { GroupId = t._groupId, GroupName = "Encoded", Description = $"&{text[2..]}" }),
+        ["Group.Description · UpdateGroup"] = (t, s, text) => Get<IGroupWriteService>(s)
+            .UpdateGroupAsync(new() { GroupId = t._groupId, GroupName = "Described", Description = text }),
         ["GroupFolder.Name · CreateFolder"] = (t, s, text) => Get<IGroupWriteService>(s)
             .CreateFolderAsync(new() { GroupId = t._groupId, Name = text }),
 

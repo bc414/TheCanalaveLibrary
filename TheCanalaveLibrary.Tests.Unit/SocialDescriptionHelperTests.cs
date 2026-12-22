@@ -45,6 +45,15 @@ public class SocialDescriptionHelperTests
             .Should().Be("Team Rocket's plan & the aftermath");
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(" \n ", null)]
+    [InlineData("Fire & Ice <3 a <b>bold</b>\nstart &amp; end", "Fire & Ice <3 a <b>bold</b> start &amp; end")]
+    public void FromPlainText_KeepsEverySignAsTyped(string? typed, string? expected)
+    {
+        SocialDescriptionHelper.FromPlainText(typed).Should().Be(expected);
+    }
+
     [Fact]
     public void Clean_CollapsesRepeatedWhitespace()
     {

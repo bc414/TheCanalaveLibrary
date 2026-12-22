@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0034
+next id: DF-0035
 
 ## Entries
 
@@ -175,7 +175,7 @@ next id: DF-0034
 ### DF-0029 · convention · How a write answers text longer than its column
 - default: text a caller sends that would be stored past its column's length is refused by name, with the feature's validation exception (400) or in the account page's own form, never cut and never left to the database; where storing can lengthen the text (the sanitizer's entities, Identity's normalized email) the stored form is measured too; only text the server derives (a slug, a copy's name, a sibling report's note) is cut to fit
 - why: the database answers an overrun with a 500 and an Error line, and a silent cut loses what someone wrote; `TextColumnLengthTests` catches a new column but not a new write to a column it already lists
-- code: TheCanalaveLibrary.Tests.Integration/TextColumnLengthTests.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Identity/StoredEmailLengthAttribute.cs
+- code: TheCanalaveLibrary.Tests.Integration/TextColumnLengthTests.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Identity/StoredEmailLengthAttribute.cs
 - taken: 2026-12-22
 
 ### DF-0030 · convention · What a control that saves itself sends about the values stored beside its own
@@ -200,4 +200,10 @@ next id: DF-0034
 - default: a write that stores a row naming a story, a chapter, a post, a comment, an account or any other row the site deletes answers one deleted after its check as the same call does once it is gone, never with the foreign key's 500: it catches that key's failure by the constraint's name, or, where it takes a set of them, locks those still there (`FOR KEY SHARE`) before it inserts and leaves the others out
 - why: the foreign key keeps the data whole but answers with a 500 and an Error line, and takes back the rows written beside it; `ParentDeletedMidWriteTests` catches a new foreign key but not a new write through a key it already lists
 - code: TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-22
+
+### DF-0034 · convention · Whether text typed in a plain text box is ever treated as HTML
+- default: text typed in a plain text box never passes through the HTML sanitizer and is stored with its signs unencoded, and every surface prints it as text, never as markup (`RichTextView`, `MarkupString`) and never through a step that reads it as HTML, such as `SocialDescriptionHelper.Clean`; only rich text, written in an `EditorView` or converted by an import, is sanitized on save and rendered as markup
+- why: the sanitizer stores an ampersand as an entity, which the page then shows, and drops what it takes for a tag with the text after it, while plain text rendered as markup would run whatever its author typed in every reader's browser; nothing fails when a new field or a new surface mixes the two
+- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.Core/Seo/SocialDescriptionHelper.cs, TheCanalaveLibrary.Tests.Integration/PlainTextFieldPageTests.cs
 - taken: 2026-12-22

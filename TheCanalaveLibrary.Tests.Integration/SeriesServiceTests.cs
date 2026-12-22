@@ -99,12 +99,26 @@ public class SeriesServiceTests(PostgresFixture postgres) : IntegrationTestBase(
         {
             SeriesId    = seriesId,
             Name        = "Updated Name",
-            Description = "<p>New description.</p>"
+            Description = "New description."
         });
 
         SeriesDetailDto? detail = await GetSeriesAsync(seriesId);
         detail!.Name.Should().Be("Updated Name");
-        detail.Description.Should().Contain("New description.");
+        detail.Description.Should().Be("New description.");
+    }
+
+    [Fact]
+    public async Task Description_IsStoredAsTyped_AndMeasuredAsTyped()
+    {
+        SetActiveUser(_authorId);
+        string typed = "Fire & Ice <3\n<b>bold</b> &amp; ".PadRight(SeriesConstants.MaxDescriptionLength, '&');
+
+        int created = await CreateSeriesAsync(new CreateSeriesDto { Name = "Created", Description = typed });
+        int updated = await CreateSeriesAsync(new CreateSeriesDto { Name = "Updated" });
+        await UpdateSeriesAsync(new UpdateSeriesDto { SeriesId = updated, Name = "Updated", Description = typed });
+
+        (await GetSeriesAsync(created))!.Description.Should().Be(typed);
+        (await GetSeriesAsync(updated))!.Description.Should().Be(typed);
     }
 
     [Fact]

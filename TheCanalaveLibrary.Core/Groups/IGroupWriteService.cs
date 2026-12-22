@@ -20,7 +20,6 @@ public interface IGroupWriteService : IGroupReadService
     /// Creates a new group. The caller is automatically added as an Admin member, and the creator's
     /// <c>UserStats.GroupsJoined</c> moves +1 — creating counts as joining (owner ruling).
     /// <c>CreatorId</c> is server-stamped from <see cref="IActiveUserContext.UserId"/>.
-    /// Sanitizes <c>dto.Description</c> before persisting.
     /// </summary>
     /// <returns>The new <c>GroupId</c>.</returns>
     /// <exception cref="GroupValidationException">Name/description validation fails.</exception>
@@ -29,7 +28,6 @@ public interface IGroupWriteService : IGroupReadService
 
     /// <summary>
     /// Updates an existing group's name, description, and audience type. Admin-only.
-    /// Sanitizes <c>dto.Description</c> before persisting.
     /// </summary>
     /// <exception cref="GroupValidationException">Validation fails.</exception>
     /// <exception cref="KeyNotFoundException">Group not found.</exception>

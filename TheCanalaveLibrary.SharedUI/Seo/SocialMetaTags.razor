@@ -6,7 +6,7 @@
    root <HeadOutlet> in App.razor from any render depth. Reaches crawlers only when the emitting
    page's data loads during the server prerender pass — see render-and-layout.md
    §"Social Meta Tags (Open Graph)". Title/Description/Url/ImageUrl are pre-cleaned/pre-resolved
-   by the caller (SocialDescriptionHelper.Clean, IPublicUrlProvider) — this component does not
+   by the caller (SocialDescriptionHelper, IPublicUrlProvider) — this component does not
    truncate, strip HTML, or resolve relative paths itself. *@
 
 <HeadContent>
@@ -37,7 +37,7 @@
     [Parameter, EditorRequired] public string Title { get; set; } = null!;
 
     /// <summary>
-    /// Pre-cleaned plain-text blurb (see <see cref="SocialDescriptionHelper.Clean"/>). Null omits
+    /// Pre-cleaned plain-text blurb (see <see cref="SocialDescriptionHelper"/>). Null omits
     /// the description/og:description/twitter:description tags entirely rather than emitting empty ones.
     /// </summary>
     [Parameter] public string? Description { get; set; }

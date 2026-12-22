@@ -131,6 +131,20 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     }
 
     [Fact]
+    public async Task Description_IsStoredAsTyped_AndMeasuredAsTyped()
+    {
+        SetActiveUser(_userId);
+        string typed = "Fire & Ice <3\n<b>bold</b> &amp; ".PadRight(GroupConstants.MaxDescriptionLength, '&');
+
+        int created = await CreateGroupAsync(new CreateGroupDto { GroupName = "Created", Description = typed });
+        int updated = await CreateGroupAsync(new CreateGroupDto { GroupName = "Updated" });
+        await UpdateGroupAsync(new UpdateGroupDto { GroupId = updated, GroupName = "Updated", Description = typed });
+
+        (await GetGroupAsync(created))!.Description.Should().Be(typed);
+        (await GetGroupAsync(updated))!.Description.Should().Be(typed);
+    }
+
+    [Fact]
     public async Task UpdateGroup_NonAdmin_ThrowsUnauthorizedAccess()
     {
         SetActiveUser(_userId);

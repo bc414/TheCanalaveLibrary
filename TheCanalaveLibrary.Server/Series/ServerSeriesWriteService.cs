@@ -8,13 +8,12 @@ namespace TheCanalaveLibrary.Server;
 /// Server-side write implementation for Series (WU41). Inherits the read path via
 /// primary-constructor chaining, mirroring <see cref="ServerGroupWriteService"/>. A series holds only
 /// the owner's own stories — every membership mutation checks
-/// <c>Story.AuthorId == Series.AuthorId == ActiveUser.UserId</c> (WU41 settled decision, owner ruling). Sanitizes <see cref="Series.Description"/> once on save.
+/// <c>Story.AuthorId == Series.AuthorId == ActiveUser.UserId</c> (WU41 settled decision, owner ruling).
 /// </summary>
 public class ServerSeriesWriteService(
     ApplicationDbContext writeDb,
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser,
-    IHtmlSanitizationService sanitizer,
     IWriteRateLimitService rateLimit)
     : ServerSeriesReadService(readDbFactory, activeUser), ISeriesWriteService
 {
@@ -39,7 +38,7 @@ public class ServerSeriesWriteService(
         {
             AuthorId    = creatorId,
             Name        = trimmedName,
-            Description = dto.Description is not null ? sanitizer.Sanitize(dto.Description) : null,
+            Description = dto.Description,
             DateCreated = DateTime.UtcNow
         };
 
@@ -69,7 +68,7 @@ public class ServerSeriesWriteService(
         if (errors.Count > 0) throw new SeriesValidationException(errors);
 
         series.Name        = trimmedName;
-        series.Description = dto.Description is not null ? sanitizer.Sanitize(dto.Description) : null;
+        series.Description = dto.Description;
 
         await writeDb.SaveChangesAsync();
     }

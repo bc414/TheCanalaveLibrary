@@ -8,14 +8,12 @@ namespace TheCanalaveLibrary.Server;
 /// Server-side write implementation for Groups (WU32). Inherits the read path via primary-constructor
 /// chaining. Enforces the three-tier content-rating waterfall on story adds (see
 /// <c>layer2-services.md</c> §"Group Rating Waterfall"). Admin-gated methods throw
-/// <see cref="UnauthorizedAccessException"/> for non-admins. Sanitizes
-/// <see cref="Group.Description"/> once on save.
+/// <see cref="UnauthorizedAccessException"/> for non-admins.
 /// </summary>
 public class ServerGroupWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
-    IHtmlSanitizationService sanitizer,
     INotificationProducer notifications,
     IWriteRateLimitService rateLimit,
     ILogger<ServerGroupWriteService> logger)
@@ -49,7 +47,6 @@ public class ServerGroupWriteService(
         if (errors.Count > 0) throw new GroupValidationException(errors);
 
         (Rating audienceRating, Rating maxContentRating) = GroupAudienceTypeMapper.ToRatings(dto.AudienceType);
-        string? sanitizedDesc = SanitizeDescription(dto.Description);
 
         // A taken name is a refusal, not the unique index's raw 500. `==` is
         // Postgres `=`, byte-wise — exactly ix_groups_group_name's comparison (layer2-services.md
@@ -63,7 +60,7 @@ public class ServerGroupWriteService(
         {
             CreatorId       = creatorId,
             GroupName       = name,
-            Description     = sanitizedDesc,
+            Description     = dto.Description,
             AudienceRating  = audienceRating,
             MaxContentRating = maxContentRating,
             DateCreated     = now
@@ -107,7 +104,6 @@ public class ServerGroupWriteService(
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new GroupValidationException(errors);
-        string? sanitizedDesc = SanitizeDescription(dto.Description);
 
         Group? group = await writeDb.Groups.FirstOrDefaultAsync(g => g.GroupId == dto.GroupId);
         if (group is null) throw new KeyNotFoundException($"Group {dto.GroupId} not found.");
@@ -121,7 +117,7 @@ public class ServerGroupWriteService(
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
 
         group.GroupName       = name;
-        group.Description     = sanitizedDesc;
+        group.Description     = dto.Description;
         group.AudienceRating  = audienceRating;
         group.MaxContentRating = maxContentRating;
 
@@ -134,20 +130,6 @@ public class ServerGroupWriteService(
             // A concurrent create or rename took the name after the pre-check. Same refusal.
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
         }
-    }
-
-    /// <summary>
-    /// The description as stored. <c>CanSave</c> measured it as typed; the sanitizer then writes an
-    /// ampersand, an angle bracket or a no-break space as an entity, so text within the limit can
-    /// outgrow the column.
-    /// </summary>
-    private string? SanitizeDescription(string? description)
-    {
-        string? sanitized = description is not null ? sanitizer.Sanitize(description) : null;
-        if (sanitized?.Length > GroupConstants.MaxDescriptionLength)
-            throw new GroupValidationException(
-                [$"Description must be {GroupConstants.MaxDescriptionLength} characters or fewer, and some signs, such as &, < and >, count as several."]);
-        return sanitized;
     }
 
     // ── Membership ────────────────────────────────────────────────────────────────

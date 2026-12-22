@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// Data required to update an existing <see cref="Group"/>. Admin-only; the write service enforces
 /// the ownership check. <see cref="AudienceType"/> drives the rating pair via
-/// <see cref="GroupAudienceTypeMapper.ToRatings"/>. <see cref="Description"/> is sanitized on save.
+/// <see cref="GroupAudienceTypeMapper.ToRatings"/>. <see cref="Description"/> is plain text, stored as typed.
 /// </summary>
 public class UpdateGroupDto
 {
