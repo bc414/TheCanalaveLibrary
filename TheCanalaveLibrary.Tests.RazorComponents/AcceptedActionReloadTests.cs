@@ -1,0 +1,287 @@
+using AngleSharp.Dom;
+using Bunit;
+using FluentAssertions;
+using Microsoft.AspNetCore.Components;
+using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.LateAnswerTests;
+using Route = System.Collections.Generic.Dictionary<string, object?>;
+
+namespace TheCanalaveLibrary.Tests.RazorComponents;
+
+/// <summary>
+/// An accepted action whose reload fails says both: that it went through, and that what is shown is out of date, with
+/// the reload's own message and Sign in for an expired session. What was on screen stays, and nothing is left on
+/// "Loading…". Each case takes one action at the <see cref="AnswerDesk"/>, which accepts it, and refuses the read that
+/// follows. The Unit tier's <c>AcceptedActionReloadTests</c> finds the handler that forgets. Tier: RazorComponents (bUnit).
+/// </summary>
+public class AcceptedActionReloadTests
+{
+    public sealed record Case(string Action, Type Component, Route Parameters, string Read, params Action<IRenderedComponent<DynamicComponent>>[] Act)
+    {
+        public override string ToString() => $"{Component.Name} {Action} {Read}";
+    }
+
+    public static TheoryData<Case> Cases()
+    {
+        Route group = new() { ["GroupId"] = 7 };
+        Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Route recs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Route series = new() { ["SeriesId"] = 7 };
+        Route list = new() { ["ListId"] = 7 };
+        Route user = new() { ["UserId"] = 7 };
+        Route story = new() { ["StoryId"] = 7 };
+        Route thread = new() { ["ConversationId"] = 7 };
+        Route fanon = new() { ["AxisSlug"] = "characters" };
+        Route chapter = new() { ["StoryId"] = 7, ["ChapterNumber"] = 1, ["VersionOrder"] = 1 };
+        // Puts the page in a state the desk's made-up data does not hold.
+        Action<IRenderedComponent<DynamicComponent>> change<T>(Action<T> to) where T : IComponent => cut =>
+        {
+            to(cut.FindComponent<T>().Instance);
+            cut.FindComponent<T>().Render();
+        };
+        Action<IRenderedComponent<DynamicComponent>> type(string css, string text) => cut => cut.Find(css).Change(text);
+        Action<IRenderedComponent<DynamicComponent>> choose(string css) => cut =>
+            cut.Find(css).Change(cut.Find(css).QuerySelectorAll("option").Last().GetAttribute("value"));
+        Action<IRenderedComponent<DynamicComponent>> confirm = cut => _ = cut.InvokeAsync(
+            () => cut.FindComponents<ConfirmDialog>().First(d => d.Instance.IsOpen).Instance.OnConfirm.InvokeAsync());
+        Action<IRenderedComponent<DynamicComponent>> warn = Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)));
+        Action<IRenderedComponent<DynamicComponent>> editPoll = Raise<PollView>(p => p.OnEditRequested.InvokeAsync(p.Poll));
+        Action<IRenderedComponent<DynamicComponent>> savePoll = Raise<PollEditorForm>(p => p.OnSubmit.InvokeAsync());
+        Action<IRenderedComponent<DynamicComponent>> pickStory = Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author")));
+        Action<IRenderedComponent<DynamicComponent>> pickUser = Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(9, "Someone", null, null, [])));
+        Action<IRenderedComponent<DynamicComponent>> card(Func<RecommendationCard, EventCallback<int>> callback) =>
+            Raise<RecommendationCard>(c => callback(c).InvokeAsync(c.Rec.RecommendationId));
+
+        return
+        [
+            new("approve", typeof(ModSubmissionsPage), [], "GetPendingSubmissionsAsync", Press("Approve")),
+            new("reject", typeof(ModSubmissionsPage), [], "GetPendingSubmissionsAsync", Press("Reject"), type("textarea", "A reason"), Press("Confirm reject")),
+            new("approve an account", typeof(ModSubmissionsPage), [], "GetPendingAccountVerificationsAsync", Press("Imports"), Press("Approve")),
+            new("reject a link", typeof(ModSubmissionsPage), [], "GetPendingLinkVerificationsAsync", Press("Imports"),
+                cut => cut.FindAll("button").Last(b => b.TextContent.Trim() == "Reject").Click(), type("textarea", "A reason"), Press("Confirm reject")),
+            new("warn", typeof(ModUsersPage), user, "GetUserModerationHistoryAsync", Press("Warn"), warn),
+            new("warn", typeof(ModUsersPage), user, "GetReportQueueAsync", Press("Warn"), warn),
+            new("auto-approve", typeof(ModUsersPage), user, "GetUserModerationHistoryAsync",
+                Press("Restore auto-approve"), type("#auto-approve-reason", "A reason"), Press("Confirm")),
+            new("save a poll", typeof(PollsPage), [], "GetSitePollsAsync", editPoll, savePoll),
+            new("archive a poll", typeof(PollsPage), [], "GetPollAsync", Press("Archive")),
+            new("save a poll", typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "GetPollsForBlogPostAsync", editPoll, savePoll),
+            new("grant", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", pickUser, Press("Grant slot")),
+            new("revoke", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", Press("Revoke")),
+            new("book", typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync",
+                pickStory, cut => cut.Find("input[name='spotlight-block']").Change(true), Press("Book the spotlight")),
+            new("request", typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync",
+                choose("#lineage-source-story"), choose("#lineage-type"), pickStory, Press("Request Link")),
+            new("approve", typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync", Press("Approve")),
+            new("reject", typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync", Press("Reject")),
+            new("remove", typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync", Press("Remove")),
+            new("request", typeof(MyAcknowledgmentsPage), [], "GetManageDataForUserAsync",
+                choose("select"), cut => { IElement role = cut.FindAll("select")[1]; role.Change(role.QuerySelectorAll("option").Last().GetAttribute("value")); },
+                pickUser, cut => cut.FindAll("button").Last(b => !b.HasAttribute("disabled")).Click()),
+            new("accept", typeof(MyAcknowledgmentsPage), [], "GetManageDataForUserAsync", Press("Accept")),
+            new("decline", typeof(MyAcknowledgmentsPage), [], "GetManageDataForUserAsync", Press("Decline")),
+            new("revoke", typeof(MyAcknowledgmentsPage), [], "GetManageDataForUserAsync", Press("Revoke")),
+            new("create", typeof(MyListsPage), [], "GetMyListsAsync", cut => cut.Find("[aria-label='New list name']").Input("A list"), Press("Create list")),
+            new("delete", typeof(MyListsPage), [], "GetMyListsAsync", Press("Delete"), confirm),
+            new("add", typeof(CustomListPage), list, "GetListDetailAsync", pickStory),
+            new("remove", typeof(CustomListPage), list, "GetListStoryIdsAsync", Press("✕ Remove")),
+            new("post", typeof(CommentSection), comments, "GetGroupCommentsAsync",
+                cut => _ = cut.InvokeAsync(() => cut.FindComponents<CommentEditor>().Last().Instance.OnSave.InvokeAsync("<p>Posted</p>"))),
+            new("reply", typeof(CommentSection), comments, "GetGroupCommentsAsync",
+                Raise<CommentItem>(c => c.OnReply.InvokeAsync(c.Comment.CommentId)), Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>A reply</p>"))),
+            new("edit", typeof(CommentSection), comments, "GetGroupCommentsAsync",
+                Raise<CommentItem>(c => c.OnEdit.InvokeAsync(c.Comment.CommentId)), Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>Edited</p>"))),
+            new("delete", typeof(CommentSection), comments, "GetGroupCommentsAsync",
+                Raise<CommentItem>(c => c.OnDelete.InvokeAsync(c.Comment.CommentId)), confirm),
+            new("request a revision", typeof(RecommendationSection), recs, "GetForStoryAsync",
+                card(c => c.OnRequestRevision), cut => cut.Find("textarea").Input("A note"), Press("Send revision request")),
+            new("remove", typeof(RecommendationSection), recs, "GetForStoryAsync", card(c => c.OnRemove), confirm),
+            new("leave", typeof(GroupPage), group, "GetByIdAsync", Press("Leave")),
+            new("leave", typeof(GroupPage), group, "GetByGroupAsync", Press("Leave")),
+            new("add a story", typeof(GroupPage), group, "GetListingsByIdsAsync", Press("+ Add Story"), pickStory),
+            new("remove a story", typeof(GroupPage), group, "GetByIdAsync", Press("Remove from group"), confirm),
+            new("unfile a story", typeof(GroupPage), group, "GetByIdAsync", Press("×")),
+            new("create a folder", typeof(GroupFolderManagementPage), group, "GetByIdAsync",
+                cut => cut.Find("#new-folder-name").Input("A folder"), Press("Create Folder")),
+            new("rename a folder", typeof(GroupFolderManagementPage), group, "GetByIdAsync", Press("Rename"), Press("Save")),
+            new("move a folder", typeof(GroupFolderManagementPage), group, "GetByIdAsync", Press("↓")),
+            new("delete a folder", typeof(GroupFolderManagementPage), group, "GetByIdAsync", Press("Delete"), Press("Delete folder")),
+            new("add a story", typeof(SeriesCreateEditPage), series, "GetSeriesByIdAsync", choose("#series-add-story"), Press("Add")),
+            new("remove a story", typeof(SeriesCreateEditPage), series, "GetSeriesByIdAsync", Press("Remove")),
+            new("adopt", typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "GetMyAdoptionPageAsync", Press("Adopt")),
+            new("remove a vouch", typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "lists" }, "GetProfileHeaderAsync",
+                Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(9))),
+            new("save a tag", typeof(TagDirectoryPage), [], "GetTagDirectoryAsync",
+                cut => cut.Find("[title^='Edit ']").Click(), cut => cut.Find("form").Submit()),
+            new("delete a tag", typeof(TagDirectoryPage), [], "GetTagDirectoryAsync", cut => cut.Find("[title^='Delete ']").Click(), confirm),
+            new("save an arc", typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Press("Save")),
+            new("delete an arc", typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Press("Delete")),
+            new("delete a chapter", typeof(ChapterManagerPanel), story, "GetChapterListAsync", Press("Delete"), confirm),
+            new("mark all read", typeof(NotificationsPage), [], "GetNotificationsAsync", Press("Mark all read")),
+            new("reply", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),
+            new("archive", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
+            new("share a selection", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync",
+                Press("Load saved"), cut => cut.Find("[aria-label='More actions']").Click(), Press("Make public")),
+            new("notify new authors", typeof(FanonAxisPage), fanon, "GetGroupsAsync", Press("Notify 100 new authors")),
+            new("link a group", typeof(FanonAxisPage), fanon, "GetGroupCountAsync",
+                change<FanonAxisPage>(p => p.Groups = [p.Groups![0] with { LinkedTargetTag = null }]), Press("Link to tag…"),
+                type("[placeholder='New tag name']", "A name"), Press("Create “A name” and notify")),
+            new("restore a dismissed tag", typeof(TagAdoptionsPage), [], "GetMyAdoptionIndexAsync",
+                change<TagAdoptionsPage>(p => p.Summaries = [p.Summaries![0] with { IsDismissed = true }]), Press("Restore")),
+            new("request an account's review", typeof(SettingsPage), [], "GetMyExternalAccountsAsync",
+                Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me")))),
+            new("request a link's review", typeof(StoryEditorPage), story, "GetStoryForEditAsync",
+                Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(71))),
+            new("set as default", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync", Press("Set as default")),
+            new("add a version", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync", Press("+ Add alternate version")),
+            new("import a version", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync",
+                Raise<ChapterFileImport>(i => i.OnImported.InvokeAsync(new("A title", "<p>Text</p>", 1, []))), Press("Add as new version")),
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases), DisableDiscoveryEnumeration = true)]
+    public async Task AFailedReload_SaysTheActionWentThrough_AndKeepsWhatWasShown(Case @case)
+    {
+        await FailsAsync(@case, new SessionExpiredException(), new SessionExpiredException().Message, signInLinks: 1);
+        // The generic message's "try again" would have the accepted action taken a second time.
+        await FailsAsync(@case, new InvalidOperationException("A fault."), "Reload the page", signInLinks: 0);
+    }
+
+    private static async Task FailsAsync(Case @case, Exception failure, string says, int signInLinks)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act[..^1])
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+        int rows = cut.FindAll("h1, li, tr").Count;
+
+        desk.HoldNext(@case.Read, failure);
+        @case.Act[^1](cut);
+        await desk.SettleAsync();
+        desk.Held.Should().Be(@case.Read, "the page reloads after the action");
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role='alert']").Where(a => a.TextContent.Contains("out of date")).Should().ContainSingle()
+            .Which.TextContent.Should().Contain(says);
+        cut.SignInLinks().Should().Be(signInLinks);
+        cut.Markup.Should().NotContain("Loading").And.NotContain("try again");
+        cut.FindAll("h1, li, tr").Should().HaveCountGreaterThanOrEqualTo(rows);
+    }
+
+    [Fact]
+    public async Task APostedComment_WhoseReloadFails_LeavesThePagerOnThePageShown()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), new Route { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        Raise<PaginationControls>(p => p.OnPageChanged.InvokeAsync(2))(cut);
+        await desk.SettleAsync();
+
+        desk.HoldNext(nameof(ICommentReadService.GetGroupCommentsAsync), new SessionExpiredException());
+        _ = cut.InvokeAsync(() => cut.FindComponents<CommentEditor>().Last().Instance.OnSave.InvokeAsync("<p>Posted</p>"));
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        cut.FindComponent<PaginationControls>().Instance.CurrentPage.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task AnAddedArc_WhoseReloadFails_IsNotAddedAgainByTheNextSave()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryArcManagerPanel), new Route { ["StoryId"] = 7 });
+        await desk.SettleAsync();
+        Press("+ Add arc")(cut);
+
+        desk.HoldNext(nameof(IStoryArcReadService.GetArcsForStoryAsync), new SessionExpiredException());
+        Press("Add")(cut);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+        cut.FindAll("button").Last(b => b.TextContent.Trim() == "Save").Click();
+        await desk.SettleAsync();
+
+        desk.Calls.Select(c => c[..c.IndexOf('(')]).Where(c => c.EndsWith("ArcAsync")).Should().Equal("CreateArcAsync", "UpdateArcAsync");
+    }
+
+    [Fact]
+    public async Task AReadItLater_WhosePageCannotReReadTheMarks_SaysItWasSaved()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), new Route
+        {
+            ["StoryId"] = 7,
+            ["CurrentUserId"] = AnswerDesk.Viewer,
+            ["OnReadItLaterSaved"] = EventCallback.Factory.Create(this, () => throw new InvalidOperationException("A fault.")),
+        });
+        await desk.SettleAsync();
+        RecommendationSection section = cut.FindComponent<RecommendationSection>().Instance;
+        section.Recs = [section.Recs![0] with { Status = RecommendationStatusEnum.Approved }];
+        cut.FindComponent<RecommendationSection>().Render();
+
+        Raise<RecommendationCard>(c => c.OnReadItLater.InvokeAsync(c.Rec.RecommendationId))(cut);
+        await desk.SettleAsync();
+
+        desk.Calls.Should().Contain(c => c.StartsWith(nameof(IUserStoryInteractionWriteService.SetReadItLaterFromRecommendationAsync)));
+        cut.Find("[role='alert']").TextContent.Should().Contain("saved to Read It Later").And.NotContain("try again");
+    }
+
+    [Fact]
+    public async Task ACreatedChapter_WhoseNumberCannotBeRead_IsSaidToBeCreated_AndCannotBeCreatedAgain()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterEditorPage), new Route { ["StoryId"] = 7 });
+        await desk.SettleAsync();
+
+        desk.HoldNext(nameof(IChapterReadService.GetChapterTocAsync), new SessionExpiredException());
+        cut.Find("form").Submit();
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("CreateChapterAsync("));
+        cut.Find("[role='alert']").TextContent.Should().Contain("The chapter was created").And.Contain(new SessionExpiredException().Message);
+        cut.SignInLinks().Should().Be(1);
+        cut.FindAll("form").Should().BeEmpty("a second Create would add the chapter again");
+        cut.Find("a[href='/story/7/edit']").TextContent.Should().Contain("Back to the story", "it lists the chapter");
+        desk.JSInterop.Invocations["canalaveDeviceStore.clear"].Should().ContainSingle("the backup would offer the same text for a new chapter");
+    }
+
+    // The second action is answered while the first one's reload is still on its way, and its refusal shows in the same place.
+    [Fact]
+    public Task AReloadThatSucceeds_LeavesTheRefusalOfAStoryAddedMeanwhile() =>
+        LeavesTheLaterRefusalAsync(typeof(GroupPage), new() { ["GroupId"] = 7 }, "GetByIdAsync", "AddStoryAsync",
+            first: Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author"))),
+            second: Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(2, "Another", "author"))), before: Press("+ Add Story"));
+
+    [Fact]
+    public Task ARefreshedConversationList_LeavesTheRefusalOfTheOlderMessagesAskedForMeanwhile() =>
+        LeavesTheLaterRefusalAsync(typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "GetConversationsAsync", "GetConversationThreadAsync",
+            first: Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>")),
+            second: Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync()));
+
+    private static async Task LeavesTheLaterRefusalAsync(Type page, Route parameters, string reload, string refused,
+        Action<IRenderedComponent<DynamicComponent>> first, Action<IRenderedComponent<DynamicComponent>> second,
+        Action<IRenderedComponent<DynamicComponent>>? before = null)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, parameters);
+        await desk.SettleAsync();
+        before?.Invoke(cut);
+
+        desk.HoldNext(reload);
+        first(cut);
+        await desk.SettleAsync();
+        desk.Held.Should().Be(reload, "the page reloads after the action");
+        desk.RefuseNext(refused, new UnauthorizedAccessException());
+        second(cut);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
+    }
+}

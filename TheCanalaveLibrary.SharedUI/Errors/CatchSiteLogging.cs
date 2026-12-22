@@ -17,6 +17,14 @@ public static class CatchSiteLogging
     }
 
     /// <summary>
+    /// <see cref="UserMessageFor"/> for a reload that failed after an accepted action. The generic message says to try
+    /// again, which here would take the action a second time, so this one says to reload the page.
+    /// </summary>
+    public static string ReloadMessageFor(this ILogger logger, Exception ex, string unexpectedTemplate, params object?[] args) =>
+        logger.UserMessageFor(ex, unexpectedTemplate, args).Replace(ExceptionPresenter.GenericMessage,
+            "Something went wrong on our end. Reload the page to bring it up to date.");
+
+    /// <summary>
     /// Logs a caught <paramref name="ex"/> at Error with <paramref name="unexpectedTemplate"/>,
     /// unless it is a typed user-facing exception (expected traffic, translated without a log) or a
     /// <see cref="ServerFaultException"/> (the server logged it at Error when it produced the

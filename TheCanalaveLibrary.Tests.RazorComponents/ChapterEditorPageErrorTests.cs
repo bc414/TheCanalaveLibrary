@@ -179,4 +179,21 @@ public class ChapterEditorPageErrorTests : BunitContext
         _addedVersion.Rating.Should().Be(expected);
         Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/story/7/chapter/1/2/edit");
     }
+
+    [Fact]
+    public async Task AddImportAsVersion_ListsTheNewVersion_AndKeepsWhatIsTyped()
+    {
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        cut.Find("#chapter-title").Change("Typed");
+        await cut.InvokeAsync(() => cut.FindComponent<Stub<ChapterFileImport>>().Instance.Parameters.Get(i => i.OnImported)
+            .InvokeAsync(new ImportedChapterDraft(null, "<p>Imported.</p>", 1, [])));
+
+        await cut.FindButton("Add as new version").ClickAsync(new MouseEventArgs());
+
+        _addedVersion!.ChapterText.Should().Be("<p>Imported.</p>");
+        cut.FindAll("a[href^='/story/7/chapter/1/']").Should().HaveCount(2);
+        cut.Find("#chapter-title").GetAttribute("value").Should().Be("Typed");
+    }
 }

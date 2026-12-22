@@ -42,6 +42,8 @@
         </div>
     }
 
+    <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
+
     @if (_isLoading)
     {
         <p class="text-(--color-text-muted)"><em>Loading…</em></p>
@@ -113,6 +115,10 @@
     private IReadOnlyList<string>? _editorErrors;
     private bool _editorErrorsIsSessionExpired;
 
+    // The page's own slot, for a reload that fails once the accepted save has closed the editor.
+    private string? _reloadError;
+    private bool _reloadErrorIsSessionExpired;
+
     private PollDto[] ActivePolls => (Polls ?? []).Where(p => !p.IsArchived).ToArray();
     private PollDto[] ArchivedPolls => (Polls ?? []).Where(p => p.IsArchived).ToArray();
 
@@ -134,8 +140,23 @@
     private async Task LoadAsync()
     {
         _isLoading = true;
-        Polls = await PollService.GetSitePollsAsync(includeArchived: true);
-        _isLoading = false;
+        try { Polls = await PollService.GetSitePollsAsync(includeArchived: true); }
+        finally { _isLoading = false; } // a failed reload leaves the polls it had on screen
+    }
+
+    /// <summary>The reload after an accepted save, whose editor has closed: its failure is the list's.</summary>
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _reloadError = "The poll was saved, but the polls below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the site polls after a save failed unexpectedly");
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     private void StartCreate()
@@ -170,6 +191,8 @@
         _saving = true;
         _editorErrors = null;
         _editorErrorsIsSessionExpired = false;
+        _reloadError = null;
+        _reloadErrorIsSessionExpired = false;
 
         try
         {
@@ -179,7 +202,7 @@
                 await PollService.CreateSitePollAsync(_editing);
 
             CancelEditor();
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -204,7 +227,6 @@
         }
         catch (Exception ex)
         {
-            _isLoading = false;
             _editorErrors = [.. _editorErrors ?? [], Logger.UserMessageFor(ex, "Reloading the site polls after a refusal failed unexpectedly")];
             _editorErrorsIsSessionExpired = ex is SessionExpiredException;
         }

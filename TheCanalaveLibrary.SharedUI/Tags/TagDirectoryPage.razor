@@ -119,6 +119,21 @@ else
                    IsDestructive="true"
                    OnConfirm="ConfirmDeleteAsync"
                    OnCancel="() => { _deleteOpen = false; _deletingTag = null; }" />
+
+    @* A dialog, not a slot on the page: the tag acted on may be a long scroll away from any slot. *@
+    <Modal IsOpen="@(_reloadError is not null)" IsOpenChanged="(bool _) => _reloadError = null"
+           Title="Tag directory out of date" PanelClass="max-w-lg w-full">
+        <ChildContent>
+            <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
+        </ChildContent>
+        <Footer>
+            <button type="button"
+                    class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover)"
+                    @onclick="() => _reloadError = null">
+                Close
+            </button>
+        </Footer>
+    </Modal>
 }
 
 @code {
@@ -139,6 +154,10 @@ else
     private bool _deleteOpen;
     private TagChipDto? _deletingTag;
 
+    // A reload that failed after an accepted save or delete
+    private string? _reloadError;
+    private bool _reloadErrorIsSessionExpired;
+
     protected override async Task OnInitializedAsync()
     {
         // Null only when there's no persisted prerender value to restore (first pass, or a
@@ -157,20 +176,33 @@ else
     {
         TagSaveResult result = await TagWriteService.CreateTagAsync(dto);
         _spriteWarning = result.SpriteWarning;
-        await LoadDirectoryAsync();
     }
 
     private async Task UpdateTagAsync(UpdateTagDto dto)
     {
         _spriteWarning = await TagWriteService.UpdateTagAsync(dto);
-        await LoadDirectoryAsync();
     }
 
     private async Task DeleteTagAsync(int tagId)
     {
         _spriteWarning = null;
         await TagWriteService.DeleteTagAsync(tagId);
-        await LoadDirectoryAsync();
+    }
+
+    /// <summary>The reload after an accepted save or delete, whose form or dialog has closed: its failure is the
+    /// directory's.</summary>
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadDirectoryAsync();
+        }
+        catch (Exception ex)
+        {
+            _reloadError = "Your action went through, but the tag directory shown here is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the tag directory after an action failed unexpectedly");
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     // ── Modal handlers ────────────────────────────────────────────────────────
@@ -239,6 +271,7 @@ else
                 });
             }
             CloseEditor();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -252,6 +285,7 @@ else
         try
         {
             await DeleteTagAsync(_deletingTag.TagId);
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {

@@ -358,16 +358,29 @@ else
     }
 
     // Post-write refresh: header count, then re-derived ids and their page. Plain fetches —
-    // never a restore site.
+    // never a restore site. A failure is the list's, never the write's refusal.
     private async Task RefreshAfterEntryChangeAsync(int listId)
     {
         if (listId != ListId) return;
         int load = ++_loads; // here, so that a page turn still waiting cannot put the old ids back
         _storyIdsSort = null;
-        CustomListDetailDto? detail = await CustomListService.GetListDetailAsync(listId);
-        if (listId != ListId) return;
-        Detail = detail;
-        if (load == _loads) await ReloadPageAsync(load).UnlessOvertaken(() => _loads, Logger);
+        try
+        {
+            CustomListDetailDto? detail = await CustomListService.GetListDetailAsync(listId);
+            if (listId != ListId) return;
+            Detail = detail;
+            if (load == _loads) await ReloadPageAsync(load).UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex) when (listId != ListId)
+        {
+            Logger.LogUnshown(ex, "Reloading list {ListId} after a write failed after its page was left", listId);
+        }
+        catch (Exception ex)
+        {
+            _errors = ["Your action went through, but the list below is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading list {ListId} after a write failed unexpectedly", listId)];
+            _errorsIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     // ── Viewer action ─────────────────────────────────────────────────────────────

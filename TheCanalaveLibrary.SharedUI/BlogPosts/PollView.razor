@@ -328,15 +328,13 @@
     private Task CloseAsync() => RunAsync(async () =>
     {
         await PollService.ClosePollAsync(Poll.PollId);
-        PollDto? updated = await PollService.GetPollAsync(Poll.PollId);
-        if (updated is not null) await ApplyUpdatedAsync(updated);
+        await ReloadAfterActionAsync();
     });
 
     private Task ToggleArchiveAsync() => RunAsync(async () =>
     {
         await PollService.SetSitePollArchivedAsync(Poll.PollId, !Poll.IsArchived);
-        PollDto? updated = await PollService.GetPollAsync(Poll.PollId);
-        if (updated is not null) await ApplyUpdatedAsync(updated);
+        await ReloadAfterActionAsync();
     });
 
     private Task DeleteAsync() => RunAsync(async () =>
@@ -373,6 +371,21 @@
         finally
         {
             _busy = false;
+        }
+    }
+
+    // Shows the poll as an accepted action left it. A failed read is the poll's, never the action's refusal.
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            if (await PollService.GetPollAsync(Poll.PollId) is { } updated) await ApplyUpdatedAsync(updated);
+        }
+        catch (Exception ex)
+        {
+            _error = "Your action went through, but the poll shown here is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading poll {PollId} after an action failed unexpectedly", Poll.PollId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

@@ -336,6 +336,22 @@
         }
     }
 
+    /// <summary>The reload of <paramref name="load"/>'s queue after an accepted action. Its failure is the queue's, not
+    /// the action's, whose reject panel has closed: the queue still on screen lists the row as it was before.</summary>
+    private async Task ReloadAfterActionAsync(Func<Task> load)
+    {
+        try
+        {
+            await load();
+        }
+        catch (Exception ex)
+        {
+            _actionError = "Your action went through, but the queue below is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading a submission queue after an action failed unexpectedly");
+            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
     private async Task ApproveAsync(int storyId)
     {
         _actingStoryId = storyId;
@@ -344,7 +360,7 @@
         try
         {
             await ModerationService.ApproveStoryAsync(storyId);
-            await LoadAsync();
+            await ReloadAfterActionAsync(LoadAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
@@ -373,7 +389,7 @@
         {
             await ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!);
             _storyReject.Cancel();
-            await LoadAsync();
+            await ReloadAfterActionAsync(LoadAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
@@ -408,7 +424,7 @@
         try
         {
             await ExternalVerificationService.ApproveAccountVerificationAsync(userExternalIdentityId);
-            await LoadAccountsAsync();
+            await ReloadAfterActionAsync(LoadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
@@ -436,7 +452,7 @@
         {
             await ExternalVerificationService.RejectAccountVerificationAsync(userExternalIdentityId, _accountReject.Reason!);
             _accountReject.Cancel();
-            await LoadAccountsAsync();
+            await ReloadAfterActionAsync(LoadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
@@ -470,7 +486,7 @@
         try
         {
             await ExternalVerificationService.ApproveLinkVerificationAsync(storyExternalLinkId);
-            await LoadLinksAsync();
+            await ReloadAfterActionAsync(LoadLinksAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
@@ -497,7 +513,7 @@
         {
             await ExternalVerificationService.RejectLinkVerificationAsync(storyExternalLinkId, _linkReject.Reason!);
             _linkReject.Cancel();
-            await LoadLinksAsync();
+            await ReloadAfterActionAsync(LoadLinksAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {

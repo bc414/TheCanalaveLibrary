@@ -34,6 +34,8 @@
            placeholder="Search names…"
            class="self-start rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)" />
 
+    <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
+
     @if (Groups is null)
     {
         <p class="text-sm text-(--color-text-muted)"><em>Loading…</em></p>
@@ -202,6 +204,10 @@
     private string? _notifyError;
     private bool _notifyErrorIsSessionExpired;
 
+    // The page's own slot, for a reload that fails once an accepted link has closed its panel.
+    private string? _reloadError;
+    private bool _reloadErrorIsSessionExpired;
+
     private string Title => _axis == TagTypeEnum.Character ? "Original characters" : "Original settings";
 
     // The axis slug this instance last loaded; null before the first load. The router reuses this
@@ -250,6 +256,7 @@
     private async Task ReadGroupsAsync()
     {
         int load = ++_loads;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         TagTypeEnum axis = _axis; // a move mid-load may set _axis to -1, which the count read must not send
         List<FanonGroupDto> groups = (await FanonService.GetGroupsAsync(axis, _search, _page, PageSize)).ToList();
         int total = await FanonService.GetGroupCountAsync(axis, _search);
@@ -314,6 +321,7 @@
     {
         // The panel confirmed in: when the link answers, another group's may be open, or none after a move.
         string? panel = _linkingGroupKey;
+        string axisSlug = AxisSlug;
         _linkError = null;
         _linkErrorIsSessionExpired = false;
         try
@@ -340,7 +348,7 @@
 
             await FanonWriteService.LinkGroupAsync(new FanonLinkCreateDto(group.Name, group.BaseTag.TagId, targetTagId));
             if (_linkingGroupKey == panel) _linkingGroupKey = null;
-            await LoadAsync();
+            if (axisSlug == AxisSlug) await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (_linkingGroupKey != panel)
         {
@@ -363,11 +371,12 @@
         _notifyGroupKey = null;
         _notifyError = null;
         _notifyErrorIsSessionExpired = false;
+        string axisSlug = AxisSlug;
         if (_linkingGroupKey == groupKey) _linkingGroupKey = null; // the linked group's leftover link refusal
         try
         {
             await FanonWriteService.NotifyNewAuthorsAsync(group.Name, group.BaseTag.TagId);
-            await LoadAsync();
+            if (axisSlug == AxisSlug) await ReloadAfterActionAsync();
         }
         catch (KeyNotFoundException ex)
         {
@@ -379,6 +388,22 @@
             _notifyGroupKey = groupKey;
             _notifyError = Logger.UserMessageFor(ex, "Notify-new failed for fanon group {Name}", group.Name);
             _notifyErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    /// <summary>The reload after an accepted link or notification. Its failure is the list's, so it shows over the
+    /// groups: the link panel has closed.</summary>
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _reloadError = "Your action went through, but the groups below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the fanon groups after an action failed unexpectedly");
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

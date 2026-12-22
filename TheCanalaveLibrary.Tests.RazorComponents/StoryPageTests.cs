@@ -325,11 +325,13 @@ public class StoryPageTests : BunitContext
             "anonymous user must not see the Recommend CTA");
     }
 
-    [Fact]
-    public async Task StoryPage_RecommendationCardReadItLater_TheInteractionPanelAdoptsTheSave()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StoryPage_RecommendationCardReadItLater_TheInteractionPanelAdoptsTheSave(bool sessionExpired)
     {
         // Owner ruling: the card writes the same IsReadItLater bit the page's panel owns, so the page
-        // re-reads the state and hands it down.
+        // re-reads the state and hands it down. A re-read an expired session refuses still leaves the save known.
         Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
         _auth.SignInAs(7);
         _fakeRecommendations.SetGetForStoryResult(
@@ -341,13 +343,14 @@ public class StoryPageTests : BunitContext
         cut.WaitForAssertion(() => cut.Find("[aria-label='Save this story to Read It Later']"));
         cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeFalse();
 
-        _fakeInteractions.States[1] = UserStoryInteractionStateDto.AllFalse(1) with { IsReadItLater = true }; // the server after the write
+        if (sessionExpired) _fakeInteractions.ReadThrows = new SessionExpiredException();
+        else _fakeInteractions.States[1] = UserStoryInteractionStateDto.AllFalse(1) with { IsReadItLater = true }; // the server after the write
         await cut.Find("[aria-label='Save this story to Read It Later']").ClickAsync(new());
 
         _fakeInteractions.ReadItLaterFromRecommendationCalls.Should().Equal([5]);
         cut.WaitForAssertion(() =>
             cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue(
-                "the panel adopts the re-read state"));
+                "the panel adopts the save"));
         cut.Find("[aria-label='Saved to Read It Later']"); // the section's cards follow the page's state
     }
 

@@ -71,8 +71,7 @@
         try
         {
             await Interactions.SetReadItLaterFromRecommendationAsync(recommendationId);
-            if (OnSaved.HasDelegate)
-                await OnSaved.InvokeAsync(Rec.StoryId);
+            await RaiseSavedAsync();
         }
         catch (Exception ex)
         {
@@ -83,6 +82,21 @@
                 _gone = true;
                 await OnGone.InvokeAsync();
             }
+        }
+    }
+
+    // The host re-reads the story's marks. A failure there is theirs, never the refusal of the save before it.
+    private async Task RaiseSavedAsync()
+    {
+        try
+        {
+            await OnSaved.InvokeAsync(Rec.StoryId);
+        }
+        catch (Exception ex)
+        {
+            _error = "The story was saved to Read It Later, but its buttons here are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the marks of story {StoryId} after a Read It Later failed unexpectedly", Rec.StoryId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

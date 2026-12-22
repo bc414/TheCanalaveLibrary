@@ -250,7 +250,7 @@ else
         {
             await Recommendations.SubmitAsync(new RecommendationSubmitDto(StoryId, html));
             _composing = false;
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -341,7 +341,7 @@ else
         {
             await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html));
             _editingId = null;
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
@@ -377,7 +377,7 @@ else
         try
         {
             await Recommendations.DeleteAsync(_pendingDeleteId);
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
@@ -435,7 +435,7 @@ else
         try
         {
             await Recommendations.SetHighlightedByAuthorAsync(id, target);
-            await LoadAsync(); // re-sort: highlighted-first ordering may change
+            await ReloadAfterActionAsync(); // re-sort: highlighted-first ordering may change
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -477,7 +477,7 @@ else
             await Recommendations.RequestRevisionAsync(recId, _revisionNote);
             _revisionRequestId = null;
             _revisionNote = string.Empty;
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
@@ -513,7 +513,7 @@ else
         try
         {
             await Recommendations.RemoveAsync(_pendingRemoveId);
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -538,7 +538,7 @@ else
         try
         {
             await Recommendations.UnblockAsync(id);
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -564,6 +564,23 @@ else
     // permission refusal, and a deleted one as not found. Their validation refusals are not stale.
     private static bool IsRemovedUnderTheSection(Exception ex) =>
         ex is UnauthorizedAccessException or KeyNotFoundException;
+
+    // The reload after an accepted action. Its failure is the section's, never the action's refusal, and the cards
+    // it had on screen stay.
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = "Your action went through, but the recommendations above are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading recommendations for story {StoryId} after an action failed unexpectedly", StoryId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
+            _loading = false;
+        }
+    }
 
     // Keep the refusal's message and reload, so the section stops offering the refused action
     // (the list pages' shape). A failed reload is reported after the refusal, never instead of it.
@@ -600,14 +617,28 @@ else
         try
         {
             await Interactions.SetReadItLaterFromRecommendationAsync(recommendationId);
-            if (OnReadItLaterSaved.HasDelegate)
-                await OnReadItLaterSaved.InvokeAsync();
+            await ReloadMarksAfterReadItLaterAsync();
         }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Read It Later from recommendation {RecommendationId} failed unexpectedly", recommendationId);
             _errorIsSessionExpired = ex is SessionExpiredException;
             if (IsMovedUnderTheSection(ex)) await ReloadAfterRefusalAsync();
+        }
+    }
+
+    // The page re-reads the story's marks. A failure there is theirs, never the refusal of the save before it.
+    private async Task ReloadMarksAfterReadItLaterAsync()
+    {
+        try
+        {
+            await OnReadItLaterSaved.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = "The story was saved to Read It Later, but its buttons on this page are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the marks of story {StoryId} after a Read It Later failed unexpectedly", StoryId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

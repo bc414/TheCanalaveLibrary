@@ -738,7 +738,7 @@ else
         try
         {
             await FollowingWriteService.RemoveVouchAsync(vouchedUserId);
-            await ReloadVouchesAsync(userId).UnlessOvertaken(() => _vouchReloads, Logger);
+            await ReloadVouchesAfterRemovalAsync(userId);
         }
         catch (Exception ex) when (userId != UserId)
         {
@@ -754,6 +754,25 @@ else
     // Counts the reloads after a removal: every vouch's Remove stays open to a click during one, so only the last
     // one's list is shown.
     private int _vouchReloads;
+
+    // A failed reload is the list's, never the removal's refusal.
+    private async Task ReloadVouchesAfterRemovalAsync(int userId)
+    {
+        try
+        {
+            await ReloadVouchesAsync(userId).UnlessOvertaken(() => _vouchReloads, Logger);
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Reloading the vouches after a removal failed after the profile was left");
+        }
+        catch (Exception ex)
+        {
+            _removeVouchError = "The vouch was removed, but the list below is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the vouches after a removal failed unexpectedly");
+            _removeVouchErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
 
     // The vouch list comes with the banner's header (plain assignment: this is a post-write refresh, never a
     // restore site). Only the owner is offered the removal.

@@ -112,7 +112,7 @@
             await CustomListService.CreateListAsync(_newListName, _newListIsPublic);
             _newListName = "";
             _newListIsPublic = false;
-            MyLists = await CustomListService.GetMyListsAsync(); // post-write refresh — plain assignment
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
         {
@@ -129,7 +129,7 @@
         try
         {
             await CustomListService.DeleteListAsync(_pendingDelete.CustomListId);
-            MyLists = await CustomListService.GetMyListsAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
         {
@@ -138,6 +138,21 @@
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         _pendingDelete = null;
+    }
+
+    // The reload after an accepted action. Its failure is the lists', never the action's refusal.
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            MyLists = await CustomListService.GetMyListsAsync(); // plain assignment, never a restore site
+        }
+        catch (Exception ex)
+        {
+            _createErrors = ["Your action went through, but the lists below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the lists after an action failed unexpectedly")];
+            _createErrorsIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     // Another tab deleted the list: reload, so its row stops offering Delete. A failed reload is added after

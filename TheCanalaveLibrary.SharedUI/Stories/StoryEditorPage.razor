@@ -701,10 +701,7 @@ else
         try
         {
             await ExternalVerificationWriteService.RequestLinkVerificationAsync(storyExternalLinkId);
-
-            StoryUpdateDTO? refreshed = await StoryReadService.GetStoryForEditAsync(StoryId.Value);
-            if (refreshed is not null)
-                _viewModel.ExternalLinks = refreshed.ExternalLinks;
+            await ReloadLinksAfterRequestAsync(StoryId.Value);
         }
         catch (Exception ex)
         {
@@ -715,6 +712,22 @@ else
                 _viewModel.ExternalLinks.RemoveAll(l => l.StoryExternalLinkId == storyExternalLinkId);
             if (ex is ExternalVerificationValidationException)
                 await ReloadVerifiedPlatformsAfterRefusalAsync();
+        }
+    }
+
+    // A failed reload is the links', never the refusal of the request before it.
+    private async Task ReloadLinksAfterRequestAsync(int storyId)
+    {
+        try
+        {
+            StoryUpdateDTO? refreshed = await StoryReadService.GetStoryForEditAsync(storyId);
+            if (refreshed is not null)
+                _viewModel.ExternalLinks = refreshed.ExternalLinks;
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ShowServerError(ex, "The review was requested, but the links shown here are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the links of story {StoryId} after a verification request failed unexpectedly", storyId));
         }
     }
 

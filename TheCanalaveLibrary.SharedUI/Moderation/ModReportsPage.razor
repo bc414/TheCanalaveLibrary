@@ -271,7 +271,7 @@
         catch (Exception ex)
         {
             _queueError = "Your action went through, but the queue below is out of date. "
-                + Logger.UserMessageFor(ex, "Reloading the report queue after an action failed unexpectedly");
+                + Logger.ReloadMessageFor(ex, "Reloading the report queue after an action failed unexpectedly");
             _queueErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }

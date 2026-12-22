@@ -258,12 +258,26 @@ else
         try
         {
             await NotificationService.MarkAllAsReadAsync();
-            // Refresh to reflect updated IsRead state.
+            await ReloadAfterMarkAllReadAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex, "Marking all notifications read failed unexpectedly");
+        }
+    }
+
+    // Shows what is now read. A failure is the feed's, never the mark's refusal.
+    private async Task ReloadAfterMarkAllReadAsync()
+    {
+        try
+        {
             await LoadAsync(_view, _order, _page);
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Marking all notifications read, or reloading the feed after it, failed unexpectedly");
+            _error = "Your notifications are marked read, but the list below is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the notification feed after marking all read failed unexpectedly");
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

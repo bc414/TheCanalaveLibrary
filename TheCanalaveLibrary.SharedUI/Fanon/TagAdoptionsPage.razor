@@ -93,11 +93,26 @@
         try
         {
             await FanonWriteService.SetDismissedAsync(tagId, dismissed: false);
-            Summaries = (await FanonService.GetMyAdoptionIndexAsync()).ToList();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
             _error = Logger.UserMessageFor(ex, "Restoring tag {TagId}'s adoption failed unexpectedly", tagId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    // Its failure is the lists', never the refusal of the action before it.
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            Summaries = (await FanonService.GetMyAdoptionIndexAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = "Your action went through, but what this page shows is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the tag adoptions after an action failed unexpectedly");
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }

@@ -121,9 +121,9 @@
         }
         catch (Exception ex)
         {
-            // Added after any refusal already shown, never instead of it.
-            string failure = Logger.UserMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
-            _errorMessage = _errorMessage is null ? failure : $"{_errorMessage} {failure}";
+            // Added after a refusal, never instead of it; with none, what led here was accepted, and is said so.
+            string failure = Logger.ReloadMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
+            _errorMessage = $"{_errorMessage ?? "Your action went through, but the chapters below are out of date."} {failure}";
             _errorMessageIsSessionExpired |= ex is SessionExpiredException;
         }
         _isLoading = false;

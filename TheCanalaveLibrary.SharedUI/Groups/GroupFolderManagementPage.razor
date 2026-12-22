@@ -269,7 +269,7 @@
 
             _newName = string.Empty;
             _newParentFolderId = null;
-            await ReloadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Creating a folder"); }
         catch (GroupValidationException ex) { _errors.AddRange(ex.Errors); }
@@ -288,6 +288,23 @@
     // A write whose page has moved on to another group has nowhere left to show its refusal.
     private void LogLeftBehind(Exception ex, string operation) =>
         Logger.LogUnshown(ex, "{Operation} failed after its group's page was left", operation);
+
+    // The reload after an accepted action. Its failure is the folders', never the action's refusal.
+    private async Task ReloadAfterActionAsync()
+    {
+        int load = _loads;
+        try
+        {
+            await ReloadAsync();
+        }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Reloading after an action"); }
+        catch (Exception ex)
+        {
+            _errors.Add("Your action went through, but the folders below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the folders of group {GroupId} after an action failed unexpectedly", GroupId));
+            _errorsIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
 
     // The folder (or the chosen parent) is gone under the page: keep the refusal and reload, so the
     // stale row stops offering actions on a folder that no longer exists. A failed reload is added
@@ -346,7 +363,7 @@
             await GroupService.RenameFolderAsync(folderId, _editName);
             if (load != _loads) return;
             _editingFolderId = null;
-            await ReloadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Renaming a folder"); }
         catch (GroupValidationException ex) { _errors.AddRange(ex.Errors); }
@@ -378,7 +395,7 @@
         try
         {
             await GroupService.DeleteFolderAsync(folderId);
-            if (load == _loads) await ReloadAsync();
+            if (load == _loads) await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Deleting a folder"); }
         // A sub-folder would duplicate a top-level name: the service deleted nothing and names each
@@ -424,7 +441,7 @@
         try
         {
             await GroupService.SwapFoldersAsync(siblings[upper].GroupFolderId, siblings[upper + 1].GroupFolderId);
-            if (load == _loads) await ReloadAsync();
+            if (load == _loads) await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Moving a folder"); }
         catch (GroupValidationException ex)

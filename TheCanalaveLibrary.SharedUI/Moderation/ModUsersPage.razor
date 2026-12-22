@@ -137,6 +137,8 @@
             </div>
         </div>
 
+        <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
+
         @* ── Account actions ──────────────────────────────────────────────────── *@
         <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
             <h2 class="mb-2 text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">Account action</h2>
@@ -322,6 +324,10 @@
     private string? _autoApproveError;
     private bool _autoApproveErrorIsSessionExpired;
 
+    // The page's own slot, for a reload that fails once the accepted action has closed its panel.
+    private string? _reloadError;
+    private bool _reloadErrorIsSessionExpired;
+
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     protected override async Task OnInitializedAsync()
@@ -353,8 +359,37 @@
         _acting = false;
         CancelAccountAction();
         CancelAutoApproveChange();
+        ClearReloadError();
         _history = null;
         await LoadHistoryAsync();
+    }
+
+    private void ClearReloadError()
+    {
+        _reloadError = null;
+        _reloadErrorIsSessionExpired = false;
+    }
+
+    /// <summary>The reload after an accepted action, whose panel has closed: its failure is the page's, which still
+    /// shows the account as it was before. The account comes last, so that it is out of date whichever read failed.</summary>
+    private async Task ReloadAfterActionAsync(int userId, bool reportsToo)
+    {
+        try
+        {
+            // Plain assignments: persistence only reads at hydration.
+            if (reportsToo) UserReports = await FetchUserReportsAsync();
+            if (userId == UserId) await LoadHistoryAsync();
+        }
+        catch (Exception ex) when (userId != UserId)
+        {
+            Logger.LogUnshown(ex, "Reloading an account after an action failed after its page was left");
+        }
+        catch (Exception ex)
+        {
+            _reloadError = "Your action went through, but what this page shows is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading an account after an action failed unexpectedly");
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     /// <summary>Only user-targeted reports (all statuses, to see history).</summary>
@@ -386,6 +421,7 @@
     private void OpenAccountAction(ModeratorActionType action)
     {
         _pendingAction = action;
+        ClearReloadError();
         _actionError = null;
         _actionErrorIsSessionExpired = false;
     }
@@ -419,13 +455,8 @@
                     submission.Reason,
                     submission.SuspendedUntilUtc);
 
-            // Post-action refetch — plain assignments (persistence only reads at hydration).
-            if (userId == UserId)
-            {
-                CancelAccountAction();
-                await LoadHistoryAsync();
-            }
-            UserReports = await FetchUserReportsAsync();
+            if (userId == UserId) CancelAccountAction();
+            await ReloadAfterActionAsync(userId, reportsToo: true);
         }
         catch (Exception ex) when (userId != UserId)
         {
@@ -465,6 +496,7 @@
     private void OpenAutoApproveChange()
     {
         _autoApprovePending = true;
+        ClearReloadError();
         _autoApproveReason = null;
         _autoApproveError = null;
         _autoApproveErrorIsSessionExpired = false;
@@ -499,8 +531,8 @@
             if (userId != UserId) return;
 
             CancelAutoApproveChange();
-            // Post-action refetch — the trust line and the history (the audit Report row) both moved.
-            await LoadHistoryAsync();
+            // The trust line and the history (the audit Report row) both moved.
+            await ReloadAfterActionAsync(userId, reportsToo: false);
         }
         catch (Exception ex) when (userId != UserId)
         {

@@ -30,6 +30,7 @@ internal sealed class AnswerDesk : BunitContext
     private string? _heldMethod;
     private Exception? _heldRefusal;
     private Answer? _held;
+    private (string Method, Exception Refusal)? _refused;
 
     private sealed record Answer(string Method, Action Give);
 
@@ -42,7 +43,8 @@ internal sealed class AnswerDesk : BunitContext
         Services.AddSingleton<IToastService>(new ToastService());
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
         foreach (Type service in typeof(IStoryReadService).Assembly.GetTypes().Append(typeof(IPublicUrlProvider))
-                     .Where(t => t.IsInterface && (t.Name.EndsWith("Service") || t.Name.EndsWith("Allocator") || t == typeof(IPublicUrlProvider)))
+                     .Where(t => t.IsInterface && (t.Name.EndsWith("Service") || t.Name.EndsWith("Allocator")
+                         || t == typeof(IPublicUrlProvider) || t == typeof(IActiveUserContext)))
                      .Where(t => Services.All(s => s.ServiceType != t)))
         {
             object proxy = typeof(DispatchProxy).GetMethod(nameof(DispatchProxy.Create), 2, [])!
@@ -92,6 +94,10 @@ internal sealed class AnswerDesk : BunitContext
         _held = null;
     }
 
+    /// <summary>Has <paramref name="refusal"/> answer the next call of <paramref name="method"/> in its turn, while
+    /// another call stays held.</summary>
+    public void RefuseNext(string method, Exception refusal) => _refused = (method, refusal);
+
     /// <summary>Opens <paramref name="component"/> with the parameters given, its calls still to be answered.</summary>
     public IRenderedComponent<DynamicComponent> Open(Type component, IReadOnlyDictionary<string, object?> parameters) =>
         Render<DynamicComponent>(p => p.Add(c => c.Type, component).Add(c => c.Parameters, new Dictionary<string, object>(parameters!)));
@@ -125,6 +131,7 @@ internal sealed class AnswerDesk : BunitContext
         TaskCompletionSource<T> answer = new();
         bool held = --_callsUntilHeld == 0 || method == _heldMethod;
         Exception? refusal = held ? _heldRefusal : null;
+        if (!held && method == _refused?.Method) (refusal, _refused) = (_refused.Value.Refusal, null);
         Answer waiting = new(method, () =>
         {
             if (refusal is null) answer.SetResult(value);
@@ -191,7 +198,8 @@ internal sealed class AnswerDesk : BunitContext
             if (concrete.IsArray || (concrete != typeof(string) && typeof(IEnumerable).IsAssignableFrom(concrete)))
             {
                 Type element = concrete.IsArray ? concrete.GetElementType()! : concrete.GetGenericArguments()[0];
-                Array items = Array.CreateInstance(element, depth > 3 ? 0 : 2);
+                bool none = depth > 3 || (element.IsInterface && !element.IsGenericType); // no one type to make up
+                Array items = Array.CreateInstance(element, none ? 0 : 2);
                 string item = element.IsPrimitive ? "Id" : name; // a list of numbers is one of ids
                 for (int i = 0; i < items.Length; i++) items.SetValue(Of(element, item, (id * 10) + i + 1, depth + 1), i);
                 return concrete.IsArray ? items : Activator.CreateInstance(concrete, items);

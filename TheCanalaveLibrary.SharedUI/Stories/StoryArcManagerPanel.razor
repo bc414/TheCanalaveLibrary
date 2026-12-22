@@ -148,8 +148,9 @@
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
-            _errorMessages = [.. ExceptionPresenter.GetUserMessages(ex)];
+            // Alone, the failure would say nothing of the chapters having changed.
+            _errorMessages = ["The chapters and arcs shown here are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId)];
             _errorMessagesIsSessionExpired = ex is SessionExpiredException;
         }
         StateHasChanged(); // the page's call renders nothing of this panel by itself
@@ -194,9 +195,10 @@
                 await StoryArcWriteService.UpdateArcAsync(
                     new UpdateStoryArcDto(arcId, row.Title, row.Start, row.End));
             else
-                await StoryArcWriteService.CreateArcAsync(
+                // The id, so that Save changes the arc instead of adding it again should the reload fail.
+                row.StoryArcId = await StoryArcWriteService.CreateArcAsync(
                     new CreateStoryArcDto(StoryId, row.Title, row.Start, row.End));
-            await ReloadArcsAsync(); // server truth: assigned ids + StartChapterNumber ordering
+            await ReloadArcsAfterActionAsync(); // server truth: StartChapterNumber ordering
         }
         catch (Exception ex)
         {
@@ -212,11 +214,26 @@
             _errorMessages = [];
             _errorMessagesIsSessionExpired = false;
             await StoryArcWriteService.DeleteArcAsync(arcId);
-            await ReloadArcsAsync();
+            await ReloadArcsAfterActionAsync();
         }
         catch (Exception ex)
         {
             await ShowErrorAsync(ex, "Deleting", arcId);
+        }
+    }
+
+    // The reload after an accepted save or delete. Its failure is the arcs', never the action's refusal.
+    private async Task ReloadArcsAfterActionAsync()
+    {
+        try
+        {
+            await ReloadArcsAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessages = ["Your action went through, but the arcs below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the arcs of story {StoryId} after an action failed unexpectedly", StoryId)];
+            _errorMessagesIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

@@ -483,14 +483,14 @@ public class LateAnswerTests
 
     private static Func<int, Route> Id(string parameter) => id => new() { [parameter] = id };
 
-    private static Action<IRenderedComponent<DynamicComponent>> Press(string text) => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> Press(string text) => cut =>
         cut.FindAll("button").First(b => b.TextContent.Trim() == text || (text.Length == 1 && b.TextContent.Trim().StartsWith(text))).Click();
 
     private static Action<IRenderedComponent<DynamicComponent>> PressNth(string text, int nth) => cut =>
         cut.FindAll("button").Where(b => b.TextContent.Trim() == text).ElementAt(nth).Click();
 
     /// <summary>Raises a child's callback as the child would, without waiting for its answer.</summary>
-    private static Action<IRenderedComponent<DynamicComponent>> Raise<T>(Func<T, Task> callback) where T : IComponent => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> Raise<T>(Func<T, Task> callback) where T : IComponent => cut =>
     {
         T child = cut.FindComponent<T>().Instance;
         Task raised = cut.InvokeAsync(() => callback(child));

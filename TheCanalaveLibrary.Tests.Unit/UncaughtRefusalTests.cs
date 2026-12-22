@@ -103,20 +103,31 @@ public class UncaughtRefusalTests
         (string markup, string services, List<(string Name, string Body)> methods) = Component(source);
         // A typeahead catches what its search method throws (CanalaveTypeahead.HandleInputAsync).
         markup = Regex.Replace(markup, @"(?s)@\*.*?\*@|SearchMethod=""\w+""", "");
-        HashSet<string> catching = [.. methods.Where(m => CatchesARefusal.IsMatch(m.Body)).Select(m => m.Name)];
-
-        HashSet<string> throwing = [.. methods
-            .Where(m => Regex.Matches(m.Body, $@"\b(?:{services})\.(\w+)")
-                .Any(call => gated.Contains(call.Groups[1].Value) && !IsCaught(m.Body, call.Index, catching)))
-            .Select(m => m.Name)];
-        while (methods.FirstOrDefault(m => !throwing.Contains(m.Name) && throwing.Any(helper =>
-                   Regex.Matches(m.Body, $@"\b{helper}\b").Any(call => !IsCaught(m.Body, call.Index, catching)))) is { Name: { } name })
-            throwing.Add(name);
+        HashSet<string> catching = Catching(methods);
+        HashSet<string> throwing = Throwing(methods, services, gated.Contains, catching);
 
         // A [JSInvokable] method's exception goes back to the script, so its body starts with the attribute and is no match.
         return methods.Where(m => throwing.Contains(m.Name)
                 && (Regex.IsMatch(markup, $@"\b{m.Name}\b") || Regex.IsMatch(m.Body, @"^\s*public async Task\b")))
             .Select(m => m.Name);
+    }
+
+    /// <summary>The methods that catch a refusal somewhere in them.</summary>
+    internal static HashSet<string> Catching(List<(string Name, string Body)> methods) =>
+        [.. methods.Where(m => CatchesARefusal.IsMatch(m.Body)).Select(m => m.Name)];
+
+    /// <summary>The methods from which a service call <paramref name="counts"/> names, their own or a helper's, can throw.</summary>
+    internal static HashSet<string> Throwing(
+        List<(string Name, string Body)> methods, string services, Func<string, bool> counts, HashSet<string> catching)
+    {
+        HashSet<string> throwing = [.. methods
+            .Where(m => Regex.Matches(m.Body, $@"\b(?:{services})\.(\w+)")
+                .Any(call => counts(call.Groups[1].Value) && !IsCaught(m.Body, call.Index, catching)))
+            .Select(m => m.Name)];
+        while (methods.FirstOrDefault(m => !throwing.Contains(m.Name) && throwing.Any(helper =>
+                   Regex.Matches(m.Body, $@"\b{helper}\b").Any(call => !IsCaught(m.Body, call.Index, catching)))) is { Name: { } name })
+            throwing.Add(name);
+        return throwing;
     }
 
     /// <summary>A component's markup, the services it injects, as alternatives of a regex, and the methods of its
@@ -136,7 +147,7 @@ public class UncaughtRefusalTests
 
     /// <summary>Whether the call at <paramref name="at"/> sits in a <c>try</c> that catches a refusal, or is
     /// handed to a method of the component that does.</summary>
-    private static bool IsCaught(string body, int at, HashSet<string> catching)
+    internal static bool IsCaught(string body, int at, HashSet<string> catching)
     {
         int braces = 0, parens = 0;
         for (int i = at - 1; i >= 0; i--)

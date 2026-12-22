@@ -110,6 +110,17 @@ public class ReadItLaterRecommendationCardTests : BunitContext
     }
 
     [Fact]
+    public async Task AHostThatCannotReReadTheMarks_LeavesTheSaveSaidAsMade()
+    {
+        IRenderedComponent<ReadItLaterRecommendationCard> cut =
+            RenderCard(currentUserId: 3, _ => throw new InvalidOperationException("A fault."));
+
+        await cut.Find(SaveButton).ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("saved to Read It Later").And.NotContain("try again");
+    }
+
+    [Fact]
     public async Task SavedState_IsTheHosts_NeverLatched()
     {
         IRenderedComponent<ReadItLaterRecommendationCard> cut = RenderCard(currentUserId: 3);

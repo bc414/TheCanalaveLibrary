@@ -185,7 +185,7 @@
             AdoptResultDto? result = await action();
             if (tagId != TagId) return;
             _lastResult = result;
-            await LoadAsync(restore: false);
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (tagId != TagId)
         {
@@ -196,6 +196,21 @@
             _error = Logger.UserMessageFor(ex, "{Operation} failed for tag {TagId}", operation, TagId);
             _errorIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+        }
+    }
+
+    // The reload after an accepted action. Its failure is the page's, never the action's refusal.
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync(restore: false);
+        }
+        catch (Exception ex)
+        {
+            _error = "Your action went through, but what this page shows is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the adoption page of tag {TagId} after an action failed unexpectedly", TagId);
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

@@ -310,10 +310,25 @@ else
             async () =>
             {
                 await ExternalVerificationWriteService.SubmitAccountForVerificationAsync(request);
-                ExternalAccounts = await ExternalVerificationReadService.GetMyExternalAccountsAsync();
+                await ReloadExternalAccountsAsync();
             },
             v => _externalAccountBusy = v,
             "Verification requested — a moderator will review it soon.");
+    }
+
+    // A failed reload is the accounts', never the refusal of the request before it.
+    private async Task ReloadExternalAccountsAsync()
+    {
+        try
+        {
+            ExternalAccounts = await ExternalVerificationReadService.GetMyExternalAccountsAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Your request was sent, but the accounts below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the external accounts after a verification request failed unexpectedly");
+            _errorMessageIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     private async Task HandleToggleDiscoveryFilterAsync(

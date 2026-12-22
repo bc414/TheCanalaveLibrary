@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0035
+next id: DF-0036
 
 ## Entries
 
@@ -206,4 +206,10 @@ next id: DF-0035
 - default: text typed in a plain text box never passes through the HTML sanitizer and is stored with its signs unencoded, and every surface prints it as text, never as markup (`RichTextView`, `MarkupString`) and never through a step that reads it as HTML, such as `SocialDescriptionHelper.Clean`; only rich text, written in an `EditorView` or converted by an import, is sanitized on save and rendered as markup
 - why: the sanitizer stores an ampersand as an entity, which the page then shows, and drops what it takes for a tag with the text after it, while plain text rendered as markup would run whatever its author typed in every reader's browser; nothing fails when a new field or a new surface mixes the two
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.Core/Seo/SocialDescriptionHelper.cs, TheCanalaveLibrary.Tests.Integration/PlainTextFieldPageTests.cs
+- taken: 2026-12-22
+
+### DF-0035 · convention · What a page says when an action was accepted and the reload after it fails
+- default: the reload has a catch of its own, apart from the action's: the page says that the action went through and that what it shows is out of date, with the failure's message from `ReloadMessageFor`, which never says to try again, and Sign in for an expired session; it says so where it is still drawn once the accepted action has closed its panel or dialog, and keeps what it had on screen; a reload that succeeds, or that a later one overtook, leaves that place as it is, since a later action may have been refused there; a result known without the reload is shown instead
+- why: read as the action's refusal, a failed reload has a member post, book or add the same thing a second time; `AcceptedActionReloadTests` of the unit tests finds a write and a re-read under one catch, but not what a catch says, where it says it, or a re-read made by a host the component calls back
+- code: TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs, TheCanalaveLibrary.Tests.RazorComponents/AcceptedActionReloadTests.cs, .claude/skills/canalave-conventions/logging.md
 - taken: 2026-12-22

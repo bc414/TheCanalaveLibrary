@@ -133,7 +133,7 @@ else
                 @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it. *@
                 int groupId = Group.GroupId;
                 <GroupAdminRescuePanel GroupId="@groupId"
-                                       OnAssigned="@(() => groupId == GroupId ? LoadGroupAsync() : Task.CompletedTask)"
+                                       OnAssigned="@(() => HandleAdminAssignedAsync(groupId))"
                                        OnStale="@(refusal => HandleRescueStaleAsync(refusal, groupId))" />
             }
         </div>
@@ -454,26 +454,26 @@ else
         _gate = null;
         _rescueRefusal = null;
 
+        // Nothing is stored before every read has answered: a reload that fails leaves the group as it was shown.
         GroupDetailDto? group = await GroupService.GetByIdAsync(GroupId);
         if (load != _loads) return;
-        Group = group;
 
         // Gated-existence read (WU-AccessGate): an M-audience group the viewer hasn't consented
         // to → interstitial (one group consent covers all group-owned content); truly absent →
-        // real 404. Child loads below are skipped either way (Group is null).
-        if (Group is null)
+        // real 404. Child loads below are skipped either way.
+        if (group is null)
         {
             GatedMetadataDto? gate = await GroupService.GetGroupGateAsync(GroupId);
             if (load != _loads) return;
+            Group = null;
             _gate = gate;
             if (_gate is null)
                 Nav.NotFound();
         }
-
-        if (Group is not null)
+        else
         {
             // Role and stories batch-loaded in parallel.
-            List<int> groupStoryIds = Group.Stories.Select(s => s.StoryId).ToList();
+            List<int> groupStoryIds = group.Stories.Select(s => s.StoryId).ToList();
             Task<GroupRole?> roleTask      = GroupService.GetCurrentUserRoleAsync(GroupId);
             Task<StoryListingDto[]> storyTask =
                 groupStoryIds.Count > 0
@@ -498,6 +498,7 @@ else
                 : _interactionStates;
             if (load != _loads) return;
 
+            Group              = group;
             _currentUserRole   = await roleTask;
             Stories            = stories;
             _gatedItems        = await gatedTask;
@@ -511,6 +512,33 @@ else
         }
 
         _isLoading = false;
+    }
+
+    /// <summary>
+    /// Reloads the group after an accepted change. Only a failure is shown, by <paramref name="show"/> where the
+    /// change was made: that it went through while the page shows the group as it was before, never the failure as if
+    /// the change had been refused. A reload that succeeds, or that a later one overtook, says nothing there, since a
+    /// change made meanwhile may have been refused in the same place.
+    /// </summary>
+    private async Task ReloadAfterActionAsync(Action<string, bool> show)
+    {
+        try
+        {
+            await LoadGroupAsync().UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _isLoading = false;
+            show("Your action went through, but what this page shows is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading group {GroupId} after an action failed unexpectedly", GroupId),
+                ex is SessionExpiredException);
+        }
+    }
+
+    // The rescue panel could not show a failed reload itself: the page's loading state takes it down.
+    private async Task HandleAdminAssignedAsync(int groupId)
+    {
+        if (groupId == GroupId) await ReloadAfterActionAsync(ShowMembershipError);
     }
 
     /// <summary>
@@ -545,7 +573,7 @@ else
         try
         {
             await GroupService.JoinAsync(groupId);
-            if (groupId == GroupId) await LoadGroupAsync();
+            if (groupId == GroupId) await ReloadAfterActionAsync(ShowMembershipError);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Joining"); }
         catch (Exception ex)
@@ -576,7 +604,7 @@ else
         try
         {
             await GroupService.LeaveAsync(groupId);
-            if (groupId == GroupId) await LoadGroupAsync();
+            if (groupId == GroupId) await ReloadAfterActionAsync(ShowMembershipError);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Leaving"); }
         catch (Exception ex)
@@ -752,7 +780,7 @@ else
                 if (oldFolderId != newFolderId)
                     await GroupService.UnassignStoryFromFolderAsync(groupStoryId, oldFolderId);
             }
-            if (groupId == GroupId) await LoadGroupAsync();
+            if (groupId == GroupId) await ReloadAfterActionAsync(ShowStoryError);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Filing a story"); }
         catch (Exception ex)
@@ -770,7 +798,7 @@ else
         try
         {
             await GroupService.UnassignStoryFromFolderAsync(groupStoryId, groupFolderId);
-            if (groupId == GroupId) await LoadGroupAsync();
+            if (groupId == GroupId) await ReloadAfterActionAsync(ShowFolderError);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Unfiling a story"); }
         catch (Exception ex)
@@ -805,7 +833,7 @@ else
         try
         {
             await GroupService.AddStoryAsync(dto);
-            if (dto.GroupId == GroupId) await LoadGroupAsync();
+            if (dto.GroupId == GroupId) await ReloadAfterActionAsync(ShowStoryError);
         }
         catch (Exception ex) when (dto.GroupId != GroupId) { LogLeftBehind(ex, "Adding a story"); }
         catch (Exception ex)
@@ -822,7 +850,7 @@ else
         try
         {
             await GroupService.RemoveStoryAsync(groupStoryId);
-            if (groupId == GroupId) await LoadGroupAsync();
+            if (groupId == GroupId) await ReloadAfterActionAsync(ShowStoryError);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Removing a story"); }
         catch (Exception ex)
@@ -850,6 +878,16 @@ else
         _folderError = null;
         _folderErrorIsSessionExpired = false;
     }
+
+    // Added after a refusal shown meanwhile, never instead of it.
+    private void ShowMembershipError(string message, bool isSessionExpired) =>
+        (_membershipError, _membershipErrorIsSessionExpired) = ($"{_membershipError} {message}".TrimStart(), isSessionExpired);
+
+    private void ShowStoryError(string message, bool isSessionExpired) =>
+        (_storyError, _storyErrorIsSessionExpired) = ($"{_storyError} {message}".TrimStart(), isSessionExpired);
+
+    private void ShowFolderError(string message, bool isSessionExpired) =>
+        (_folderError, _folderErrorIsSessionExpired) = ($"{_folderError} {message}".TrimStart(), isSessionExpired);
 
     // A write whose page has moved on to another group has nowhere left to show its refusal.
     private void LogLeftBehind(Exception ex, string operation) =>

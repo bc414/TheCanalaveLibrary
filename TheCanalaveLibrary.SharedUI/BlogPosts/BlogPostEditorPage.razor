@@ -73,6 +73,8 @@
                                       OnEditRequested="StartPollEdit" />
                         }
 
+                        <ErrorAlert Message="@_pollReloadError" ShowSignIn="@_pollReloadErrorIsSessionExpired" />
+
                         @if (_pollEditing is not null)
                         {
                             <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-4">
@@ -139,6 +141,8 @@
     private bool _pollSaving;
     private IReadOnlyList<string>? _pollErrors;
     private bool _pollErrorsIsSessionExpired;
+    private string? _pollReloadError; // the list's own slot, for a reload that fails once an accepted save has closed the editor
+    private bool _pollReloadErrorIsSessionExpired;
     private int? ResolvedUserId { get; set; }
 
     // The route this instance last saw: null = /blog/new, an id = its edit route. A move to another of
@@ -254,6 +258,8 @@
         _pollSaving = true;
         _pollErrors = null;
         _pollErrorsIsSessionExpired = false;
+        _pollReloadError = null;
+        _pollReloadErrorIsSessionExpired = false;
 
         try
         {
@@ -263,7 +269,7 @@
                 await PollService.CreateBlogPostPollAsync(BlogPostId.Value, _pollEditing);
 
             CancelPollEditor();
-            _polls = await PollService.GetPollsForBlogPostAsync(BlogPostId.Value);
+            await ReloadPollsAfterActionAsync(BlogPostId.Value);
         }
         catch (Exception ex)
         {
@@ -277,6 +283,21 @@
         finally
         {
             _pollSaving = false;
+        }
+    }
+
+    // The reload after an accepted save, whose editor has closed: its failure is the list's.
+    private async Task ReloadPollsAfterActionAsync(int blogPostId)
+    {
+        try
+        {
+            _polls = await PollService.GetPollsForBlogPostAsync(blogPostId);
+        }
+        catch (Exception ex)
+        {
+            _pollReloadError = "The poll was saved, but the polls above are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the polls of blog post {BlogPostId} after a save failed unexpectedly", blogPostId);
+            _pollReloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

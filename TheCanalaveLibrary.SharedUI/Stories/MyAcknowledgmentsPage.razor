@@ -238,7 +238,8 @@
             });
             _pickedUser = null;
             _roleId = null;
-            await ReloadAsync();
+            (string? stale, _createErrorsIsSessionExpired) = await ReloadAfterActionAsync();
+            if (stale is not null) _createErrors.Add(stale);
         }
         catch (StoryAcknowledgmentValidationException ex)
         {
@@ -265,7 +266,7 @@
         try
         {
             await AcknowledgmentService.AcceptAsync(req.StoryId, req.RoleId);
-            await ReloadAsync();
+            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsMovedUnderThePage(ex))
         {
@@ -291,7 +292,7 @@
         try
         {
             await AcknowledgmentService.DeclineAsync(req.StoryId, req.RoleId);
-            await ReloadAsync();
+            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsMovedUnderThePage(ex))
         {
@@ -317,7 +318,7 @@
         try
         {
             await AcknowledgmentService.RevokeAsync(credit.StoryId, credit.AcknowledgedUserId, credit.RoleId);
-            await ReloadAsync();
+            (_outgoingError, _outgoingErrorIsSessionExpired) = await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (IsMovedUnderThePage(ex))
         {
@@ -332,6 +333,24 @@
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>The reload after an accepted action. What it returns goes where the action was taken: nothing once the
+    /// page is loaded, and else that the action went through while the page is out of date, never the failure as its
+    /// refusal.</summary>
+    private async Task<(string? Message, bool IsSessionExpired)> ReloadAfterActionAsync()
+    {
+        try
+        {
+            await ReloadAsync();
+            return (null, false);
+        }
+        catch (Exception ex)
+        {
+            return ("Your action went through, but what this page shows is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the acknowledgments page after an action failed unexpectedly"),
+                ex is SessionExpiredException);
         }
     }
 

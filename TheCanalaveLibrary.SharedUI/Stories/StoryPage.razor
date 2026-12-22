@@ -375,10 +375,12 @@ else
     private async Task ReloadInteractionStateAsync()
     {
         if (_currentUserId is null) return;
-        // A refused re-read keeps the page's copy rather than handing the panel all-false, and one answered
-        // after the page moved to another story is of the story it left.
-        UserStoryInteractionStateDto? reread = await UsiReadService.GetStateOrUnmarkedAsync(StoryId, Logger);
-        if (reread?.StoryId == StoryId) _usiState = reread;
+        int storyId = StoryId;
+        UserStoryInteractionStateDto? reread = await UsiReadService.GetStateOrUnmarkedAsync(storyId, Logger);
+        if (storyId != StoryId) return; // answered after the page moved to another story
+        // Without the row, an expired session's refusal, the save is still known, so the page's copy is marked
+        // with it, as UserStoryInteractionStateMap does for the discovery hosts.
+        _usiState = reread ?? (_usiState ?? UserStoryInteractionStateDto.AllFalse(storyId)) with { IsReadItLater = true };
     }
 
     // The chapter list found a chapter gone, and a deleted one renumbers the rest and shifts the arcs. From then

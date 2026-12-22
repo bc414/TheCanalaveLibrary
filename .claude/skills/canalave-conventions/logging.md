@@ -157,8 +157,9 @@ double-log rule):
    paths that must preserve the draft) — log `Error` with the entity IDs the operation was
    about. Components gain `ILogger<T>` for this (consistent with "services gain loggers when
    they gain something worth logging"). The log goes through `CatchSiteLogging`
-   (`UserMessageFor` for one message, `LogUnexpected` where the site shows the messages itself,
-   as beside a view model's `ShowServerError` or `GetUserMessages`), never a
+   (`UserMessageFor` for one message, `ReloadMessageFor` for that of a reload that failed after an
+   accepted action, which has a `catch` of its own, `LogUnexpected` where the site shows the messages
+   itself, as beside a view model's `ShowServerError` or `GetUserMessages`), never a
    catch site's own `IsUserFacing` gate: it also skips a WASM `ServerFaultException`, which the
    server already logged.
 3. **Exception nothing caught** — `CanalaveErrorBoundary` logs `Error` with its `ErrorId`, the

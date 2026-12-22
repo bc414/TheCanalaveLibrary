@@ -285,6 +285,24 @@ else
         }
     }
 
+    /// <summary>The reload after an accepted action; false when it failed. That is said apart from the action, which
+    /// went through: read as its refusal, it would have a posted comment posted again.</summary>
+    private async Task<bool> ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _error = "Your action went through, but the comments above are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the comments of {Target} {TargetId} after an action failed unexpectedly", _target, TargetId());
+            _errorIsSessionExpired = ex is SessionExpiredException;
+            return false;
+        }
+    }
+
     // ── Pagination ────────────────────────────────────────────────────────────────
     private async Task HandlePageChanged(int page)
     {
@@ -293,11 +311,12 @@ else
     }
 
     // What was just posted is on the first page, but an editor left open keeps the page it is on: turning it would
-    // throw away what is typed there.
-    private Task ShowNewestAsync()
+    // throw away what is typed there. A failed reload leaves the page it had on screen, and the pager on it.
+    private async Task ShowNewestAsync()
     {
+        int shown = _currentPage;
         if (_replyingToId is null && _editingId is null) _currentPage = 1;
-        return LoadAsync();
+        if (!await ReloadAfterActionAsync()) _currentPage = shown;
     }
 
     // ── Like (optimistic) ─────────────────────────────────────────────────────────
@@ -440,7 +459,7 @@ else
                 IsSpoiler   = CanEditSpoiler(id) ? _editSpoiler : null
             });
             if (_editingId == id) _editingId = null;
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -475,7 +494,7 @@ else
         try
         {
             await Comments.DeleteCommentAsync(_pendingDeleteId);
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {

@@ -406,7 +406,7 @@
             await SeriesService.AddStoryAsync(SeriesId.Value, _addStoryId.Value);
             if (load != _loads) return;
             _addStoryId = null;
-            await ReloadMembersAsync();
+            await ReloadMembersAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -428,7 +428,7 @@
         try
         {
             await SeriesService.RemoveStoryAsync(SeriesId.Value, storyId);
-            if (load == _loads) await ReloadMembersAsync();
+            if (load == _loads) await ReloadMembersAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -496,6 +496,21 @@
         {
             _memberError += " " + Logger.UserMessageFor(reloadEx, "Reloading the stories of series {SeriesId} after a refusal failed unexpectedly", SeriesId);
             _memberErrorIsSessionExpired = reloadEx is SessionExpiredException;
+        }
+    }
+
+    // The reload after an accepted change. Its failure is the lists', never the change's refusal.
+    private async Task ReloadMembersAfterActionAsync()
+    {
+        try
+        {
+            await ReloadMembersAsync().UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _memberError = "Your action went through, but the stories shown here are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the stories of series {SeriesId} after an action failed unexpectedly", SeriesId);
+            _memberErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

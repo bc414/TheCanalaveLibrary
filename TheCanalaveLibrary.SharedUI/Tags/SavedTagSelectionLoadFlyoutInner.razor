@@ -218,7 +218,8 @@
     // Counts the list's loads: the sort stays open to a change during one, so an answer a later load overtook is dropped.
     private int _loads;
 
-    private async Task RefreshAsync()
+    // After an accepted action a failed load says so too: alone, it reads as the action's refusal.
+    private async Task RefreshAsync(bool afterAction = false)
     {
         int load = ++_loads;
         _loading = true;
@@ -231,6 +232,12 @@
         catch (Exception ex) when (load != _loads)
         {
             Logger.LogUnshown(ex, "Loading saved tag selections failed after a later load began");
+        }
+        catch (Exception ex) when (afterAction)
+        {
+            _errors = ["Your action went through, but the selections below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading saved tag selections after an action failed unexpectedly")];
+            _errorsIsSessionExpired = ex is SessionExpiredException;
         }
         catch (Exception ex)
         {
@@ -359,7 +366,7 @@
             await ShowRowErrorAsync(ex, "Deleting a saved tag selection", id);
             return;
         }
-        await RefreshAsync();
+        await RefreshAsync(afterAction: true);
     }
 
     // A row action names only what it changes: the next can be clicked before this one is answered, and
@@ -370,7 +377,7 @@
         try
         {
             await WriteService.UpdateAsync(id, update);
-            await RefreshAsync();
+            await RefreshAsync(afterAction: true);
         }
         catch (Exception ex)
         {

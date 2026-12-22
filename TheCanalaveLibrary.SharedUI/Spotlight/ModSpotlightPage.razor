@@ -210,11 +210,11 @@
             Toasts.Show($"{(_grantMature ? "Mature slot" : "Slot")} granted to {_grantRecipient.Username}.", ToastLevel.Success);
             _grantRecipient = null;
             _grantMature = false;
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
-            _grantError = Logger.UserMessageFor(ex, "Granting a spotlight slot, or reloading the page after it, failed unexpectedly");
+            _grantError = Logger.UserMessageFor(ex, "Granting a spotlight slot failed unexpectedly");
             _grantErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
         }
@@ -232,17 +232,32 @@
         try
         {
             await Allocator.RevokeSlotAsync(slotId);
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
-            _grantError = Logger.UserMessageFor(ex, "Revoking a spotlight slot, or reloading the page after it, failed unexpectedly");
+            _grantError = Logger.UserMessageFor(ex, "Revoking a spotlight slot failed unexpectedly");
             _grantErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    // The reload after an accepted grant or revoke. Its failure is the page's, never the action's refusal.
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _grantError = "Your action went through, but what this page shows is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the spotlight page after an action failed unexpectedly");
+            _grantErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

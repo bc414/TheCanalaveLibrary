@@ -101,7 +101,7 @@ public class StaleRowRefusalTests
     }
 
     /// <summary>Matches <paramref name="call"/> and a call of any method that makes it, through another or itself.</summary>
-    private static Regex Reaching(List<(string Name, string Body)> methods, string call)
+    internal static Regex Reaching(List<(string Name, string Body)> methods, string call)
     {
         List<string> names = [];
         Regex reaching = new(call);

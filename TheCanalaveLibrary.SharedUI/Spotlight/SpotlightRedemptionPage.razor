@@ -307,17 +307,32 @@
             Toasts.Show("Spotlight booked!", ToastLevel.Success);
             ClearStoryPick();
             _pickedBlockStart = null;
-            await LoadAsync();
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Booking a spotlight, or reloading the page after it, failed unexpectedly");
+            _error = Logger.UserMessageFor(ex, "Booking a spotlight failed unexpectedly");
             _errorIsSessionExpired = ex is SessionExpiredException;
             if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    // The reload after an accepted booking. Its failure is the page's, never the booking's refusal.
+    private async Task ReloadAfterActionAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = "Your spotlight is booked, but what this page shows is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the spotlight page after a booking failed unexpectedly");
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

@@ -27,10 +27,11 @@ public abstract class EditorFormViewModel
     public bool ServerErrorIsSessionExpired { get; private set; }
 
     /// <summary>Replaces the shown messages with <paramref name="ex"/>'s user-facing ones
-    /// (<see cref="ExceptionPresenter"/>) and records whether the session expired.</summary>
-    public void ShowServerError(Exception ex)
+    /// (<see cref="ExceptionPresenter"/>), or with <paramref name="message"/> where the page says more than they do,
+    /// as after an accepted action, and records whether the session expired.</summary>
+    public void ShowServerError(Exception ex, string? message = null)
     {
-        ServerValidationErrors = [.. ExceptionPresenter.GetUserMessages(ex)];
+        ServerValidationErrors = message is null ? [.. ExceptionPresenter.GetUserMessages(ex)] : [message];
         ServerErrorIsSessionExpired = ex is SessionExpiredException;
     }
 

@@ -309,10 +309,31 @@ else
         IReadOnlyList<ConversationSummaryDto> conversations = await WriteService.GetConversationsAsync();
         if (read != _listReads) return;
         _conversations = conversations;
+        (_listError, _listErrorIsSessionExpired) = (null, false); // it said the list was out of date, or not read
         if (_tab != MessageTab.Archived) return;
         IReadOnlyList<ConversationSummaryDto> archived = await LoadArchivedAsync();
         if (read == _listReads && _tab == MessageTab.Archived) _archivedConversations = archived;
     }
+
+    /// <summary>The re-read after an accepted reply or archive. Only a failure is shown, by <paramref name="show"/>: that
+    /// the action went through and the list is out of date. Read as the refusal of a reply, it would have it sent again.
+    /// A re-read that succeeds, or that a later one overtook, leaves what an action since has shown.</summary>
+    private async Task RefreshListsAfterActionAsync(Action<string, bool> show)
+    {
+        try
+        {
+            await RefreshListsAsync().UnlessOvertaken(() => _listReads, Logger);
+        }
+        catch (Exception ex)
+        {
+            show("Your action went through, but the conversation list is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the conversation list after an action failed unexpectedly"),
+                ex is SessionExpiredException);
+        }
+    }
+
+    private void ShowListError(string message, bool isSessionExpired) =>
+        (_listError, _listErrorIsSessionExpired) = (message, isSessionExpired);
 
     // ── Event handlers ────────────────────────────────────────────────────────
 
@@ -340,8 +361,13 @@ else
                 if (_thread is not null)
                     await _thread.ClearComposerAsync();
             }
-            // Refresh the sidebar's preview.
-            await RefreshListsAsync();
+            // Refresh the sidebar's preview. Its failure shows where the reply was sent, or over the list once
+            // another conversation is open.
+            await RefreshListsAfterActionAsync((message, isSessionExpired) =>
+            {
+                if (load == _loads) (_replyError, _replyErrorIsSessionExpired) = (message, isSessionExpired);
+                else ShowListError(message, isSessionExpired);
+            });
         }
         catch (Exception ex)
         {
@@ -463,7 +489,7 @@ else
                 _tab = MessageTab.Inbox;
                 _archivedConversations = null;
             }
-            await RefreshListsAsync();
+            await RefreshListsAfterActionAsync(ShowListError);
             if (load == _loads) Nav.NavigateTo("/messages");
         }
         catch (Exception ex)
