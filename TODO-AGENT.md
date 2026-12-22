@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0183
+next id: TA-0185
 
 ## Entries
 
@@ -471,4 +471,16 @@ next id: TA-0183
 - do: the outside sign-in page keeps a new account only when the sign-in was attached to it; when it was not, the page says why and stores no account
 - why: the page creates the account, then attaches the sign-in, and does nothing when the second step is refused; seen by TA-0177's finisher on 2026-12-22 in a throwaway test that sent the form again with another username and address, as going back to correct a mistyped address does: the page came back with no message, and the second account had no sign-in, no password and no confirmation mail, its username and address taken; nothing reaches it until a provider is configured
 - code: TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor
+- added: 2026-12-22
+
+### TA-0183 · bug · A web address that names only an invisible text-direction mark answers the error page
+- do: a story's external link and an outside account's profile address made of `\\`, `//` or `file://` and a text-direction mark such as U+202E are refused with the message any other bad address gets; the story form stays open while one is typed; a story whose text links to one exports to Word with the link's text kept and the link dropped
+- why: `Uri.TryCreate` throws IndexOutOfRangeException for these where it should answer false, and only IdentityRedirectManager catches it; found by TA-0159's correctness reviewer and confirmed by its finisher on 2026-12-22 in throwaway tests: `POST /api/stories` and `POST /api/external-verification/accounts` answered 500, and DocxWriter threw on a link the sanitizer had let through while the other five writers did not; the story form by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Export/DocxWriter.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs
+- added: 2026-12-22
+
+### TA-0184 · bug · A member with no phone number cannot save the account profile page
+- do: /Account/Manage saves with the phone number left empty and then stores no number, a number stored before removed; a number that is not one is still refused by name
+- why: the field's `[Phone]` check refuses the empty text the form posts, so the page shows `The Phone number field is not a valid phone number.`; seen by TA-0159's correctness reviewer in the browser on 2026-12-22, and the attribute's refusal of empty text confirmed by its finisher
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Index.razor
 - added: 2026-12-22
