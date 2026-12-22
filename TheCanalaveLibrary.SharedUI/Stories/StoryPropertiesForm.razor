@@ -74,9 +74,21 @@
         <label for="story-cover-art" class="text-sm font-semibold text-(--color-text)">Cover Art</label>
         @if (!string.IsNullOrEmpty(ViewModel.CoverArtRelativeUrl))
         {
-            <img src="@ViewModel.CoverArtRelativeUrl"
-                 alt="Current cover"
-                 class="h-32 w-24 rounded-md object-cover shadow-subtle" />
+            @if (ViewModel.CoverArtRelativeUrl != _failedCoverUrl)
+            {
+                @* data-hide-on-error covers the prerendered page, where @onerror does nothing yet. *@
+                <img src="@ViewModel.CoverArtRelativeUrl"
+                     alt="Current cover"
+                     class="h-32 w-24 rounded-md object-cover shadow-subtle"
+                     data-hide-on-error @onerror="HandleCoverArtError" />
+            }
+            else
+            {
+                <div role="img" aria-label="Current cover, image missing"
+                     class="h-32 w-24 rounded-md bg-(--color-surface-raised) ring-1 ring-(--color-border) flex items-center justify-center">
+                    <span class="text-4xl text-(--color-text-muted) select-none">@(ViewModel.Title is { Length: > 0 } title ? title[0] : '?')</span>
+                </div>
+            }
             <button type="button" disabled="@CoverControlsDisabled" @onclick="HandleRemoveCoverAsync"
                     class="self-start rounded-md px-2 py-1 text-sm text-(--color-danger) transition-colors hover:bg-(--color-danger)/10 disabled:cursor-not-allowed disabled:opacity-50">
                 Remove cover
@@ -619,6 +631,11 @@
         if (e.File is not null)
             await OnCoverSelected.InvokeAsync(e.File);
     }
+
+    // The URL that failed, not a flag: an upload replaces the cover in place and must show again.
+    private string? _failedCoverUrl;
+
+    private void HandleCoverArtError() => _failedCoverUrl = ViewModel.CoverArtRelativeUrl;
 
     private Task HandleRemoveCoverAsync() => OnRemoveCover.InvokeAsync();
 

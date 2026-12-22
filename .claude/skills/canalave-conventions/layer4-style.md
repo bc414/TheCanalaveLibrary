@@ -156,8 +156,10 @@ the element means:
 2. **Hide** when adjacent text already carries the meaning — badge icons: the `data-hide-on-error`
    marker, handled by `img-fallback.js`'s delegated listener.
 3. **Placeholder swap** when the slot must stay visually occupied — avatars (`data-fallback-src` →
-   the default-avatar asset, same listener), cover art (`@onerror` flips a `_coverArtFailed` flag to a styled
-   placeholder block — `StoryPage`).
+   the default-avatar asset, same listener), cover art (`@onerror` swaps in a styled placeholder
+   block — `StoryPage`). `@onerror` does nothing on prerendered HTML, where an empty `alt` paints
+   nothing on a miss; a cover with a non-empty `alt` also carries `data-hide-on-error`
+   (`StoryPropertiesForm`).
 
 ## Interaction Icons Are Inline SVG
 

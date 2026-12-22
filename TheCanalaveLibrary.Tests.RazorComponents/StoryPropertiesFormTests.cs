@@ -210,6 +210,29 @@ public class StoryPropertiesFormTests : BunitContext
     }
 
     [Fact]
+    public void MissingCoverFile_ShowsThePlaceholder_UntilAnotherCoverReplacesIt()
+    {
+        StoryPropertiesViewModel vm = MakeValidViewModel();
+        vm.CoverArtRelativeUrl = "/uploads/stories/1/cover-11111111-1111-1111-1111-111111111111.png";
+        IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(
+            p => p.Add(f => f.ViewModel, vm));
+
+        cut.Find("img[alt='Current cover']").HasAttribute("data-hide-on-error")
+            .Should().BeTrue("the prerendered image has no @onerror, so img-fallback.js must hide the miss");
+        cut.Find("img[alt='Current cover']").TriggerEvent("onerror", new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
+
+        cut.FindAll("img[alt='Current cover']").Should().BeEmpty("a missing file must not show a broken-image glyph");
+        cut.Find("[role='img'][aria-label='Current cover, image missing']").TextContent.Trim().Should().Be("V");
+        cut.FindAll("button").Should().Contain(b => b.TextContent.Trim() == "Remove cover");
+
+        const string replacement = "/uploads/stories/1/cover-22222222-2222-2222-2222-222222222222.png";
+        vm.CoverArtRelativeUrl = replacement;
+        cut.Render(p => p.Add(f => f.ViewModel, vm));
+
+        cut.Find("img[alt='Current cover']").GetAttribute("src").Should().Be(replacement);
+    }
+
+    [Fact]
     public void Form_Renders_SubmitButton_WithDefaultLabel()
     {
         IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(
