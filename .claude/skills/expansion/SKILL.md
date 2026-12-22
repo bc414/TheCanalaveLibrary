@@ -15,12 +15,16 @@ built; this file adds how TCL runs the pass.
   a round leaves no bug, a use pass checks the fixed site before the rulings, features and polish
   follow in the plugin's kind order; the bugs found while they are built make a last round, and
   another use pass ends the pass.
-- **A defect is fixed at its root cause, once, everywhere:** the fix goes in the code every path
-  sharing the defect goes through. Before fixing, search the codebase for every other place with the
-  same mistake, one the same correction settles, and fix them all in the item; its commit names the
+- **A defect is fixed at its root cause, everywhere it is:** where every path sharing the defect
+  already goes through one piece of code, the fix goes there. Before fixing, search the codebase for
+  every other place with the same mistake and correct them all in the item; its commit names the
   search and removes every entry the fix settles. Where they are too many for one item, the rest go
-  in one entry that lists them all. A place whose defect only looks like the others', by the same
-  one-decision test as reuse below, is a different defect and gets its own entry.
+  in one entry that lists them all.
+- **The search finds places to correct, never code to merge:** each place is corrected where it
+  stands, in its own terms, and keeps its own rule, message and shape. New shared code is written for
+  them only where the reuse test below holds: they carry one decision, and would have to change
+  together. Two places making the same mistake is not that. A place whose defect only looks like the
+  others', or where it is in doubt, is a different defect and gets its own entry.
 - **A mistake an earlier commit already fixed elsewhere** gets an automated check in the same item, as
   the plugin's `Mechanize a rule after its second failure` says, wherever a test or a gate can see it.
 - **A value with a fixed domain** (an enum, a range, a length) is refused at the API boundary with
