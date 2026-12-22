@@ -68,10 +68,13 @@ internal sealed class FakeCustomListWriteService : ICustomListWriteService
 
     public Task DeleteListAsync(int listId) => Task.CompletedTask;
 
+    /// <summary>What an AddStoryAsync call answers: a refusal, or a task the test holds back.</summary>
+    public Task AddAnswer { get; set; } = Task.CompletedTask;
+
     public Task AddStoryAsync(int listId, int storyId)
     {
         LastAddCall = (listId, storyId);
-        return Task.CompletedTask;
+        return AddAnswer;
     }
 
     public Task RemoveStoryAsync(int listId, int storyId)

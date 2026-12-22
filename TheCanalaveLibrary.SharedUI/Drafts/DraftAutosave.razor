@@ -178,13 +178,22 @@
         await Store.ClearAsync(DraftKey);
     }
 
-    /// <summary>Call via @ref after a successful submit — the persisted save supersedes the backup.</summary>
+    /// <summary>Call via @ref after a successful submit — the persisted save supersedes the backup. A failure is
+    /// logged and goes no further: read as the submit's, it would keep the user on a form whose content is stored,
+    /// to create it again.</summary>
     public async Task ClearAsync()
     {
         _pendingRestore = null;
         _lastSavedJson = null;
         _baselineJson = null; // next capture re-baselines to the just-saved content
-        await Store.ClearAsync(DraftKey);
+        try
+        {
+            await Store.ClearAsync(DraftKey);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Clearing the draft backup {DraftKey} failed", DraftKey);
+        }
     }
 
     private static string FieldsJson(Dictionary<string, string?> fields)

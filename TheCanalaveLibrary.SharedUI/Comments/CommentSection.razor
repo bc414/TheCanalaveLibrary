@@ -547,10 +547,7 @@ else
                     break;
             }
             await ShowNewestAsync();
-            // Reset the persistent composer — Quill retains its content across renders, so
-            // without this the just-posted text lingers and invites an accidental double-post.
-            if (_composer is not null)
-                await _composer.ClearAsync();
+            await ClearComposerAfterPostAsync();
         }
         catch (Exception ex)
         {
@@ -560,6 +557,22 @@ else
         finally
         {
             _busy = false;
+        }
+    }
+
+    // Reset the persistent composer — Quill retains its content across renders, so without this the just-posted text
+    // lingers and invites an accidental double-post. A failure is the box's, never the refusal of the post before it.
+    private async Task ClearComposerAfterPostAsync()
+    {
+        if (_composer is null) return;
+        try
+        {
+            await _composer.ClearAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogUnexpected(ex, "Emptying the comment box after a post failed unexpectedly (target {TargetId})", TargetId());
+            _error ??= "Your comment was posted, but its text is still in the box."; // a failed reload has said it was posted
         }
     }
 

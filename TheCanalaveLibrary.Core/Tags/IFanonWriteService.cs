@@ -13,10 +13,10 @@ public interface IFanonWriteService : IFanonReadService
 {
     /// <summary>
     /// Moderator: link a (name, base tag) group to <c>TargetTagId</c> and notify the affected
-    /// authors who have never been told about this tag. The target may be fanon or canon; create
-    /// a new tag first via <see cref="ITagWriteService"/> when it doesn't exist yet. Throws
-    /// <see cref="UnauthorizedAccessException"/> for non-mods; rejects a duplicate link for the
-    /// same group.
+    /// authors who have never been told about this tag. The target may be fanon or canon; one that
+    /// doesn't exist yet is named by <c>NewTargetTagName</c> and stored with the link, so a refused
+    /// link leaves no tag behind. Throws <see cref="UnauthorizedAccessException"/> for non-mods;
+    /// rejects a duplicate link for the same group.
     /// </summary>
     /// <returns>The number of authors notified.</returns>
     Task<int> LinkGroupAsync(FanonLinkCreateDto dto);

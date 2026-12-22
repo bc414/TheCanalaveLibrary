@@ -85,7 +85,6 @@ public class InPlaceRouteMoveTests : BunitContext
             .On(nameof(IFanonReadService.GetGroupStoriesAsync), _ => _heldStories.Task);
         Services.AddSingleton(fanonReads);
         Services.AddSingleton<ITagReadService>(new FakeTagReadService());
-        Services.AddSingleton<ITagWriteService>(new FakeTagWriteService());
 
         IFanonWriteService fanonWrites = ScriptedProxy.Create<IFanonWriteService>(out ScriptedProxy fanonWriteScript);
         fanonWriteScript

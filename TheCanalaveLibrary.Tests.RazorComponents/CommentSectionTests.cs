@@ -206,6 +206,22 @@ public class CommentSectionTests : BunitContext
     }
 
     [Fact]
+    public async Task CommentSection_PostComment_WhoseBoxCannotBeEmptied_SaysItWasPosted()
+    {
+        // It read as the post's refusal, "Please try again", and the next click stored the comment twice.
+        _fakeService.SetGetResult(new CommentPageDto([], 0));
+        JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new TaskCanceledException());
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
+            .Add(c => c.ChapterId, 5)
+            .Add(c => c.CurrentUserId, 99));
+
+        await cut.Find("button[aria-label='Post Comment']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        _fakeService.PostCalls.Should().ContainSingle();
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your comment was posted").And.NotContain("try again");
+    }
+
+    [Fact]
     public async Task CommentSection_PostComment_WithSpoilerToggled_IsSpoilerTrue()
     {
         _fakeService.SetGetResult(new CommentPageDto([], 0));

@@ -419,12 +419,6 @@ next id: TA-0239
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-22
 
-### TA-0193 · bug · A create whose second step is refused keeps what the first step made and offers the create again
-- do: when the second step of a create is refused, the page goes on from what the first step made, with the refusal's message: a new story whose cover is refused opens in its editor, so saving again never makes a second story; a new list that could not take the story shows in the story's list menu; a fanon tag created for a link that is then refused stays picked as the link's target or is not left behind
-- why: each handler makes two calls and stays on its create form when the second fails; on /story/new a cover over 10 MB or of a refused type leaves the story saved, and every further save makes another; the list menu does not show the new list, and a retry is refused because its name is taken; the fanon panel leaves a tag nothing links to; found by TA-0186's correctness reviewer (the list and the fanon tag) and its finisher (the story) by reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
-- added: 2026-12-22
-
 ### TA-0194 · bug · A member who is not an admin can file a story into a group's folder while adding it
 - do: adding a story to a group with a folder named files it only for an admin of the group; from any other member the request is refused and nothing is stored
 - why: filing a story is an admin's action (`.claude/rules/features/groups.md`, Story↔folder membership) and AssignStoryToFolderAsync holds to it, while AddStoryAsync asks only for membership before it files the story into the folder the request names; no page sends a folder with an add, so only a direct call to the API reaches it; confirmed by TA-0186's finisher on 2026-12-22 with a throwaway integration test
@@ -443,10 +437,10 @@ next id: TA-0239
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
 - added: 2026-12-22
 
-### TA-0199 · bug · Two quick clicks on a list in a story card's menu replace the card with an error
-- do: after an accepted write, a story card's list menu and a recommendation's Hidden Gem toggle find the changed row by its id in the list as it then is: two quick clicks on one list leave the card standing with the list's tick as the server has it, and a list reloaded during the write is changed at that row or not at all
-- why: the menu looks the clicked row up by value after the write, so once the first click has replaced it the second gets index -1, and the exception reaches the card's error boundary; the Hidden Gem toggle takes its row's index before the write and uses it after, so a reload between the two can mark another card or report an accepted change as failed; the menu was seen by TA-0166's correctness reviewer on /discover on 2026-12-22, the toggle found by its finisher's reading, not driven
-- code: TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+### TA-0199 · bug · Changing a Hidden Gem while the recommendations reload can mark another card
+- do: after an accepted write, a recommendation's Hidden Gem toggle finds the changed card by its id in the list as it then is: a list reloaded during the write is changed at that card or not at all
+- why: the toggle takes its card's index before the write and uses it after, so a reload between the two can mark another card or report an accepted change as failed; found by TA-0166's finisher's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
 - added: 2026-12-22
 
 ### TA-0203 · bug · A story button's refusal message stays after the next save has saved both clicks

@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
@@ -177,5 +178,16 @@ public class SettingsPageTests : BunitContext
 
         Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(expectedUri);
         cut.Markup.Contains("session has expired").Should().Be(refused);
+    }
+
+    [Fact]
+    public void APictureOverTheLimit_IsRefusedWithTheLimit_NotAsAFaultOfTheSites()
+    {
+        IRenderedComponent<SettingsPage> cut = Render<SettingsPage>();
+
+        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(
+            new byte[5 * 1024 * 1024 + 1], "me.png", contentType: "image/png"));
+
+        cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Should().Contain("Images can be at most 5 MB."));
     }
 }

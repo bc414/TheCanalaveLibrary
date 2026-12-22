@@ -255,6 +255,9 @@ else
         await RunWithFeedbackAsync(async () =>
         {
             const long maxFileSize = 5 * 1024 * 1024; // 5 MB
+            // Refused here, since the browser's stream answers it with an IOException, which reads as a fault of the site's.
+            if (file.Size > maxFileSize)
+                throw new ImageUploadValidationException($"Images can be at most {maxFileSize / (1024 * 1024)} MB.");
             await using Stream stream = file.OpenReadStream(maxAllowedSize: maxFileSize);
             _pictureUrl = await SettingsService.UploadProfilePictureAsync(stream, file.ContentType);
         },

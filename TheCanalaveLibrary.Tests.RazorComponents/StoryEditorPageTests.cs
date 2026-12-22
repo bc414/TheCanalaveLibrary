@@ -473,6 +473,68 @@ public class StoryEditorPageTests : BunitContext
         _writes.Calls.Should().Equal(["Create"]);
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, null)]
+    public async Task CreateMode_ARefusedCover_LeavesTheForm_AndTheNewStorysEditorSaysWhy(bool tooLarge, bool? deviceKeeps)
+    {
+        // The page stayed on the create form with the refusal, and every further Create stored another story.
+        JSRuntimeInvocationHandler<bool> save = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true);
+        if (deviceKeeps is bool keeps) save.SetResult(keeps);
+        else save.SetException(new TaskCanceledException());
+        _writes.CoverFailure = new ImageUploadValidationException("Images must be JPEG, PNG or WebP files.");
+        string told = "Your story was created, but its cover was not saved. "
+            + (tooLarge ? "Images can be at most 10 MB." : "Images must be JPEG, PNG or WebP files.");
+        IRenderedComponent<StoryEditorPage> cut = Render<StoryEditorPage>();
+        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(
+            tooLarge ? new byte[10 * 1024 * 1024 + 1] : CoverBytes, "cover.png", contentType: "image/png"));
+        await cut.Find("#story-title").ChangeAsync(new() { Value = "A brand new story" });
+        await cut.Find("#story-short-description").ChangeAsync(new() { Value = "A short description" });
+
+        await cut.Find("form").SubmitAsync();
+
+        BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
+        if (deviceKeeps is not true)
+        {
+            cut.Find("[role='alert']").TextContent.Should().Contain(told);
+            cut.FindAll("a").Should().ContainSingle(a => a.GetAttribute("href") == $"/story/{_writes.CreatedStoryId}/edit");
+            cut.FindAll("form").Should().BeEmpty();
+            JSInterop.VerifyInvoke("canalaveDeviceStore.clear"); // the backup, which would offer the same story again
+            nav.History.Should().BeEmpty();
+            return;
+        }
+        nav.Uri.Should().EndWith($"/story/{_writes.CreatedStoryId}/edit");
+        nav.History.First().Options.ForceLoad.Should().BeTrue();
+
+        // The document that loads there: the new story's editor, over what the device kept.
+        IReadOnlyList<object?> kept = save.Invocations.Single().Arguments;
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", kept[0]).SetResult((string?)kept[1]);
+        _reads.EditDto = new StoryEditDTO { StoryId = _writes.CreatedStoryId, Title = "A brand new story" };
+        IRenderedComponent<StoryEditorPage> editor = Render<StoryEditorPage>(p => p.Add(c => c.StoryId, _writes.CreatedStoryId));
+
+        editor.Find("form [role='alert']").TextContent.Should().Contain(told);
+        JSInterop.Invocations.Should().Contain(i => i.Identifier == "canalaveDeviceStore.clear" && Equals(i.Arguments[0], kept[0]),
+            "it is told once");
+    }
+
+    [Fact]
+    public async Task CreateMode_ACoverThatFailsUnexpectedly_DoesNotSayToTryAgain()
+    {
+        JSRuntimeInvocationHandler<bool> save = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true).SetResult(true);
+        _writes.CoverFailure = new InvalidOperationException("A fault.");
+        IRenderedComponent<StoryEditorPage> cut = Render<StoryEditorPage>();
+        PickCover(cut);
+        await cut.Find("#story-title").ChangeAsync(new() { Value = "A brand new story" });
+        await cut.Find("#story-short-description").ChangeAsync(new() { Value = "A short description" });
+
+        await cut.Find("form").SubmitAsync();
+
+        save.Invocations.Single().Arguments[1].As<string>().Should().Contain("Something went wrong on our end.").And
+            .NotContain("try again", "it would read as creating the story again");
+    }
+
     // ── Author story delete (owner ruling, WU-AuthorStoryDelete 2026-10-13) ─────────────────────
 
     private const int AuthorUserId = 5;

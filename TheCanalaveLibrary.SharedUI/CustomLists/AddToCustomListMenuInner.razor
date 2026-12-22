@@ -103,9 +103,10 @@
                 await CustomListService.AddStoryAsync(list.CustomListId, StoryId);
 
             // Local state flip — no refetch; the write is idempotent and this row is the truth
-            // for this story×list pair.
-            int i = _memberships!.IndexOf(list);
-            _memberships[i] = list with { ContainsStory = !list.ContainsStory };
+            // for this story×list pair. Found by its id: another click on it may have changed the row
+            // meanwhile, or a reload dropped it.
+            int i = _memberships!.FindIndex(l => l.CustomListId == list.CustomListId);
+            if (i >= 0) _memberships[i] = _memberships[i] with { ContainsStory = !list.ContainsStory };
         }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
         {
@@ -134,20 +135,25 @@
     {
         _errors = null;
         _errorsIsSessionExpired = false;
+        CustomListMembershipDto created;
         try
         {
             // New lists default private (settled 2026-07-13); publish later from the list page.
             int listId = await CustomListService.CreateListAsync(_newListName, isPublic: false);
-            await CustomListService.AddStoryAsync(listId, StoryId);
-            _memberships!.Add(new CustomListMembershipDto(listId, _newListName.Trim(), true));
-            _memberships.Sort((a, b) => string.Compare(a.ListName, b.ListName, StringComparison.OrdinalIgnoreCase));
-            _newListName = "";
-            _creating = false;
+            created = new(listId, _newListName.Trim(), false);
         }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
         {
             _errors = ExceptionPresenter.GetUserMessages(ex);
             _errorsIsSessionExpired = ex is SessionExpiredException;
+            return;
         }
+
+        // The list exists by now, so it joins the others before the add, whose refusal leaves it there to click.
+        _memberships!.Add(created);
+        _memberships.Sort((a, b) => string.Compare(a.ListName, b.ListName, StringComparison.OrdinalIgnoreCase));
+        _newListName = "";
+        _creating = false;
+        await ToggleMembershipAsync(created);
     }
 }

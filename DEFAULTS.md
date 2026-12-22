@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0036
+next id: DF-0037
 
 ## Entries
 
@@ -212,4 +212,10 @@ next id: DF-0036
 - default: the reload has a catch of its own, apart from the action's: the page says that the action went through and that what it shows is out of date, with the failure's message from `ReloadMessageFor`, which never says to try again, and Sign in for an expired session; it says so where it is still drawn once the accepted action has closed its panel or dialog, and keeps what it had on screen; a reload that succeeds, or that a later one overtook, leaves that place as it is, since a later action may have been refused there; a result known without the reload is shown instead
 - why: read as the action's refusal, a failed reload has a member post, book or add the same thing a second time; `AcceptedActionReloadTests` of the unit tests finds a write and a re-read under one catch, but not what a catch says, where it says it, or a re-read made by a host the component calls back
 - code: TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs, TheCanalaveLibrary.Tests.RazorComponents/AcceptedActionReloadTests.cs, .claude/skills/canalave-conventions/logging.md
+- taken: 2026-12-22
+
+### DF-0036 · convention · What a page does when a create is stored and a step after it fails
+- default: whatever follows a create, another write, a file's upload or a call to the browser, has a catch of its own, and its failure never reads as the create's refusal nor leaves the same thing to be created again unawares: the page goes on from what was stored, opening it or showing it where it was created, with the failure's message, or says that it went through; a failure that changes nothing the user sees, such as a draft backup left on the device, is only logged; a second step the first has no use without, as a fanon tag made for its link, is stored by the server in one save with it, so that a refusal leaves neither
+- why: read as the create's refusal, it has a member create, post or send the same thing a second time; `AcceptedActionReloadTests` of the unit tests finds a later step under the create's catch, by the names the site gives its creates, but not a second create, one repeated in a loop, or what the later step's own catch leaves on the page
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
 - taken: 2026-12-22

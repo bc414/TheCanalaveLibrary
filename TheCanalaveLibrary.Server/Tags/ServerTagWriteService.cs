@@ -15,27 +15,7 @@ public class ServerTagWriteService(
     {
         activeUser.RequireModerator();
 
-        bool nameExists = await writeDb.Tags
-            .AnyAsync(t => t.TagName.ToLower() == dto.TagName.ToLower() && t.TagTypeId == dto.TagTypeId);
-
-        Tag? parentTag = dto.ParentTagId is null
-            ? null
-            : await writeDb.Tags.FindAsync(dto.ParentTagId.Value);
-
-        TagValidations.ValidateCreate(dto, nameExists, parentTag);
-
-        var tag = new Tag
-        {
-            TagName = dto.TagName.Trim(),
-            TagTypeId = dto.TagTypeId,
-            Description = dto.Description?.Trim(),
-            SpriteIdentifier = dto.SpriteIdentifier?.Trim(),
-            IsFanon = dto.IsFanon,
-            // Mod judgment, any type (WU-TagFanon) — no type coercion.
-            AllowCustomName = dto.AllowCustomName,
-            ParentTagId = dto.ParentTagId
-        };
-
+        Tag tag = await NewTagAsync(writeDb, dto);
         writeDb.Tags.Add(tag);
         await writeDb.SaveChangesAsync();
         // Broad invalidation — ANY tag write, not just ParentTagId changes. Tag writes are rare
@@ -114,6 +94,32 @@ public class ServerTagWriteService(
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /// <summary>The checked tag a create stores, not yet added, so that a caller can store what names it in the same
+    /// save. That caller drops the <see cref="ServerTagHierarchyCache"/> after the save, as every tag write does.</summary>
+    internal static async Task<Tag> NewTagAsync(ApplicationDbContext writeDb, CreateTagDto dto)
+    {
+        bool nameExists = await writeDb.Tags
+            .AnyAsync(t => t.TagName.ToLower() == dto.TagName.ToLower() && t.TagTypeId == dto.TagTypeId);
+
+        Tag? parentTag = dto.ParentTagId is null
+            ? null
+            : await writeDb.Tags.FindAsync(dto.ParentTagId.Value);
+
+        TagValidations.ValidateCreate(dto, nameExists, parentTag);
+
+        return new Tag
+        {
+            TagName = dto.TagName.Trim(),
+            TagTypeId = dto.TagTypeId,
+            Description = dto.Description?.Trim(),
+            SpriteIdentifier = dto.SpriteIdentifier?.Trim(),
+            IsFanon = dto.IsFanon,
+            // Mod judgment, any type (WU-TagFanon) — no type coercion.
+            AllowCustomName = dto.AllowCustomName,
+            ParentTagId = dto.ParentTagId
+        };
+    }
 
     /// <summary>
     /// Probes for the sprite asset and returns an advisory warning string if it doesn't exist.

@@ -94,6 +94,18 @@ public class DraftAutosaveTests : BunitContext
     }
 
     [Fact]
+    public async Task ClearAfterASubmit_WhoseCallFails_IsNoRefusalOfTheSubmit()
+    {
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(null);
+        JSInterop.SetupVoid("canalaveDeviceStore.clear", Key).SetException(new TaskCanceledException());
+        IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "stored" });
+
+        await cut.InvokeAsync(cut.Instance.ClearAsync);
+
+        JSInterop.VerifyInvoke("canalaveDeviceStore.clear");
+    }
+
+    [Fact]
     public void StoredDraftIdenticalToLoadedContent_IsSilentlyCleared()
     {
         Dictionary<string, string?> same = new() { ["Title"] = "identical" };

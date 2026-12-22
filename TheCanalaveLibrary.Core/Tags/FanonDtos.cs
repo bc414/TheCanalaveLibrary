@@ -28,8 +28,8 @@ public sealed record FanonGroupStoriesDto(IReadOnlyList<FanonGroupStoryDto> Visi
 public sealed record FanonTagDto(TagChipDto Tag, int StoryReach);
 
 /// <summary>Moderator link request (WU-TagFanon Group 7): point a (name, base tag) group at an
-/// existing target tag, or create the target inline first via ITagWriteService.</summary>
-public sealed record FanonLinkCreateDto(string Name, int BaseTagId, int TargetTagId);
+/// existing target tag, or at a new one the link creates under the name given. One of the two, never both.</summary>
+public sealed record FanonLinkCreateDto(string Name, int BaseTagId, int? TargetTagId, string? NewTargetTagName = null);
 
 /// <summary>One affected row on the per-tag adoption page (Group 8).</summary>
 public sealed record TagAdoptionRowDto(

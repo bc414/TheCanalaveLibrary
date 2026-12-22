@@ -127,7 +127,54 @@ public class AddToCustomListMenuTests : BunitContext
 
         _service.LastCreateCall.Should().Be(("Sinnoh starter pack", false)); // new lists default private
         _service.LastAddCall.Should().Be((55, StoryId));
-        cut.Markup.Should().Contain("Sinnoh starter pack"); // appears as a checked row
+        Row(cut, "Sinnoh starter pack").TextContent.Should().Contain("✓");
+    }
+
+    private static IElement Row(IRenderedComponent<AddToCustomListMenu> cut, string list) =>
+        cut.Find($"button[aria-label='Toggle list {list}']");
+
+    [Fact]
+    public async Task CreateAndAdd_WhenTheAddIsRefused_ShowsTheNewListUnticked_AndItsRowAddsTheStory()
+    {
+        // The list was stored and the menu did not show it, and a second Add was refused for its name.
+        _auth.SetAuthorized("user");
+        _service.NextId = 55;
+        _service.AddAnswer = Task.FromException(new SessionExpiredException());
+        IRenderedComponent<AddToCustomListMenu> cut = RenderMenu();
+        await ExpandAsync(cut);
+        await cut.Find("button[aria-label='New list']").ClickAsync(new MouseEventArgs());
+        await cut.Find("input[aria-label='New list name']").InputAsync(new ChangeEventArgs { Value = " Sinnoh " });
+
+        await cut.Find("button[aria-label='Create list and add story']").ClickAsync(new MouseEventArgs());
+
+        Row(cut, "Sinnoh").TextContent.Should().NotContain("✓");
+        cut.Find("[role='alert']").TextContent.Should().Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.FindAll("input").Should().BeEmpty("the list exists, so its name is not offered for another");
+
+        _service.AddAnswer = Task.CompletedTask;
+        await Row(cut, "Sinnoh").ClickAsync(new MouseEventArgs());
+        _service.LastAddCall.Should().Be((55, StoryId));
+        Row(cut, "Sinnoh").TextContent.Should().Contain("✓");
+    }
+
+    [Fact]
+    public async Task TwoQuickClicksOnARow_TickIt()
+    {
+        // The second click's answer looked for the row as it stood before the first changed it, and threw.
+        _auth.SetAuthorized("user");
+        _service.Memberships = [new CustomListMembershipDto(7, "Shelf", false)];
+        TaskCompletionSource add = new();
+        _service.AddAnswer = add.Task;
+        IRenderedComponent<AddToCustomListMenu> cut = RenderMenu();
+        await ExpandAsync(cut);
+
+        Task[] clicks = [Row(cut, "Shelf").ClickAsync(new MouseEventArgs()), Row(cut, "Shelf").ClickAsync(new MouseEventArgs())];
+        add.SetResult();
+        await Task.WhenAll(clicks);
+
+        Renderer.UnhandledException.IsCompleted.Should().BeFalse("it would replace the card");
+        Row(cut, "Shelf").TextContent.Should().Contain("✓");
     }
 
     [Fact]

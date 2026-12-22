@@ -10,10 +10,10 @@ namespace TheCanalaveLibrary.Server;
 /// <para><b>Why this is cacheable when ISiteSettingsReadService deliberately is not:</b> the map
 /// is tiny, identical for every viewer (no query filter touches <c>Tag</c> — verified against
 /// <see cref="ReadOnlyApplicationDbContext"/>'s <c>OnModelCreating</c>), and changes only when a
-/// moderator writes a tag through the single choke point <see cref="ServerTagWriteService"/>. Site
-/// settings are a single-row read whose contract is "a mod edit takes effect on the next read"; a
-/// hierarchy edit tolerating one cycle of staleness does not have that contract. See
-/// layer2-services.md §"Reference-Data Caching".</para>
+/// moderator writes a tag, through <see cref="ServerTagWriteService"/> or with a fanon link
+/// (<see cref="ServerFanonWriteService.LinkGroupAsync"/>). Site settings are a single-row read whose
+/// contract is "a mod edit takes effect on the next read"; a hierarchy edit tolerating one cycle of
+/// staleness does not have that contract. See layer2-services.md §"Reference-Data Caching".</para>
 ///
 /// <para><b>Lifetime:</b> singleton. <c>IDbContextFactory&lt;ReadOnlyApplicationDbContext&gt;</c> is
 /// registered scoped, so it cannot be injected here — the loader takes
@@ -28,7 +28,7 @@ public sealed class ServerTagHierarchyCache(
 {
     /// <summary>
     /// Absolute ceiling on staleness, on top of write-invalidation. Two jobs: (1) it catches tag
-    /// rows written outside <see cref="ServerTagWriteService"/> (DataSeeder, SeedTool, direct SQL);
+    /// rows written outside the site's own tag writes (DataSeeder, SeedTool, direct SQL);
     /// (2) it is what makes this design self-healing at N≥2 with ZERO shared-store work — each node
     /// converges within one window, so no Valkey dependency is added to the N≥2 checklist
     /// (horizontal-scaling.md). Cost at the ceiling: one ~136-row query per minute per process, and
@@ -69,7 +69,7 @@ public sealed class ServerTagHierarchyCache(
     /// <summary>
     /// Drops the snapshot so the next read reloads. Called after every successful
     /// <see cref="ServerTagWriteService"/> write (broad trigger — any Tag write, not just
-    /// ParentTagId changes: trivially correct and nearly free), and by
+    /// ParentTagId changes: trivially correct and nearly free) and every fanon link that made its tag, and by
     /// <c>IntegrationTestBase.ResetSharedHostState</c> for per-test isolation.
     /// </summary>
     public void Invalidate() => _snapshot = null;

@@ -8,6 +8,7 @@
 @inject IExternalVerificationWriteService ExternalVerificationWriteService
 @inject ITagReadService TagReadService
 @inject IFanonReadService FanonReadService
+@inject DeviceStore DeviceStore
 @inject NavigationManager NavigationManager
 @inject ILogger<StoryEditorPage> Logger
 @using Microsoft.AspNetCore.Authorization
@@ -18,7 +19,8 @@
    DTO-mapping. StoryPropertiesForm is a presentational child (no inject, bUnit-testable).
    The cover is never on a write DTO (owner ruling): in edit mode a picked file is uploaded and
    persisted at once (UploadCoverArtAsync) and "Remove cover" clears it (RemoveCoverArtAsync); in
-   create mode the picked file waits for CreateStoryAsync's id. Form-cancel does not revert a cover.
+   create mode the picked file waits for CreateStoryAsync's id, and a refused one is told in the new
+   story's editor. Form-cancel does not revert a cover.
    Its four writes (a cover call, the save, a status change, the delete) never overlap (see
    CoverChangeBlocked). Edit mode ends with "Delete story" (owner ruling, WU-AuthorStoryDelete):
    StoryDeleteDialog confirms against the SAVED title and offers Unpublish instead and a download first.
@@ -37,7 +39,13 @@ else if (_forbidden)
 }
 else if (_loadError is not null)
 {
-    <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />
+    <div class="flex flex-col items-start gap-3">
+        <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />
+        @if (_createdStoryId is int created)
+        {
+            <a href="/story/@created/edit" class="text-sm text-(--color-action-ink) hover:underline">Edit the new story →</a>
+        }
+    </div>
 }
 else
 {
@@ -193,6 +201,7 @@ else
     private bool _forbidden;
     private string? _loadError;
     private bool _loadErrorIsSessionExpired;
+    private int? _createdStoryId; // where _loadError links to when it is about the story just created
 
     // A moderator took the story down (the edit DTO's IsTakenDown echo): the page renders delete-only.
     private bool _takenDown;
@@ -519,21 +528,7 @@ else
                     OriginalLastUpdatedDate = _viewModel.OriginalLastUpdatedDate
                 };
 
-                int newStoryId = await StoryWriteService.CreateStoryAsync(createDto);
-
-                // Upload the picked cover now that the story has an id. UploadCoverArtAsync persists it
-                // itself (owner ruling), so there is no second UpdateStoryAsync. Known gap, unchanged
-                // here: if this upload fails, the story exists but the page stays on /story/new.
-                if (_pendingCoverFile is { } coverFile)
-                {
-                    await using Stream stream = coverFile.OpenReadStream(MaxCoverBytes);
-                    await StoryWriteService.UploadCoverArtAsync(stream, coverFile.ContentType, newStoryId);
-                    _pendingCoverFile = null;
-                }
-
-                if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-                // forceLoad: same-component create→edit redirect — see the update path's comment.
-                NavigationManager.NavigateTo($"/story/{newStoryId}/edit", forceLoad: true);
+                await OpenCreatedStoryAsync(await StoryWriteService.CreateStoryAsync(createDto));
             }
         }
         catch (UnauthorizedAccessException)
@@ -549,6 +544,63 @@ else
         {
             _viewModel.IsLoading = false;
         }
+    }
+
+    // Uploads the picked cover, now that the story has an id, and lands in the story's editor. A refused cover does not
+    // keep the author on this form, whose next Create would store a second story: the refusal crosses the document load
+    // in the device's store, for that editor to show, or stands in place of the form where the device keeps nothing.
+    private async Task OpenCreatedStoryAsync(int storyId)
+    {
+        if (_pendingCoverFile is { } cover)
+        {
+            try
+            {
+                await UploadCoverAsync(cover, storyId);
+            }
+            catch (Exception ex)
+            {
+                // Not "try again", which would read as creating the story again.
+                string refusal = "Your story was created, but its cover was not saved. "
+                    + Logger.UserMessageFor(ex, "Uploading the cover of the new story {StoryId} failed unexpectedly", storyId)
+                        .Replace(ExceptionPresenter.GenericMessage, "Something went wrong on our end.");
+                (_loadError, _loadErrorIsSessionExpired, _createdStoryId) = (refusal, ex is SessionExpiredException, storyId);
+                try
+                {
+                    if (await DeviceStore.SaveAsync(CoverRefusalKey(storyId), refusal)) _loadError = null;
+                }
+                catch (Exception deviceEx)
+                {
+                    Logger.LogWarning(deviceEx, "Keeping the cover refusal of the new story {StoryId} on the device failed", storyId);
+                }
+            }
+        }
+
+        if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
+        // forceLoad: same-component create→edit redirect — see the update path's comment.
+        if (_loadError is null) NavigationManager.NavigateTo($"/story/{storyId}/edit", forceLoad: true);
+    }
+
+    private static string CoverRefusalKey(int storyId) => $"cover-refusal:story:{storyId}";
+
+    // The first interactive render is the earliest the device's store can be read.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || StoryId is not int storyId) return;
+        if (await DeviceStore.LoadAsync<string>(CoverRefusalKey(storyId)) is not { } refusal) return;
+        await DeviceStore.ClearAsync(CoverRefusalKey(storyId));
+        _viewModel.ShowServerError(new ImageUploadValidationException(refusal));
+        StateHasChanged();
+    }
+
+    /// <summary>Uploads a picked cover, which the service persists itself (owner ruling), and returns its path. One
+    /// over the limit is refused here, since the browser's stream answers it with an <c>IOException</c>, which the
+    /// author would see as a fault of the site's.</summary>
+    private async Task<string> UploadCoverAsync(IBrowserFile file, int storyId)
+    {
+        if (file.Size > MaxCoverBytes)
+            throw new ImageUploadValidationException($"Images can be at most {MaxCoverBytes / (1024 * 1024)} MB.");
+        await using Stream stream = file.OpenReadStream(MaxCoverBytes);
+        return await StoryWriteService.UploadCoverArtAsync(stream, file.ContentType, storyId);
     }
 
     /// <summary>
@@ -567,12 +619,8 @@ else
             return;
         }
 
-        await RunCoverChangeAsync(async () =>
-        {
-            await using Stream stream = file.OpenReadStream(MaxCoverBytes);
-            _viewModel.CoverArtRelativeUrl =
-                await StoryWriteService.UploadCoverArtAsync(stream, file.ContentType, StoryId.Value);
-        }, "upload");
+        await RunCoverChangeAsync(
+            async () => _viewModel.CoverArtRelativeUrl = await UploadCoverAsync(file, StoryId.Value), "upload");
     }
 
     /// <summary>"Remove cover" (edit mode only — the button shows only while a cover is set, and a new
@@ -657,17 +705,7 @@ else
             return;
         }
 
-        // The story is gone; the backup is device-local convenience. A failure here must not strand the
-        // author on a page whose story no longer exists, so it is logged and the navigation still runs.
-        try
-        {
-            if (_autosave is not null) await _autosave.ClearAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Clearing the draft backup of deleted story {StoryId} failed", StoryId);
-        }
-
+        if (_autosave is not null) await _autosave.ClearAsync();
         NavigationManager.NavigateTo(await AfterDeleteTargetAsync(), forceLoad: true);
     }
 

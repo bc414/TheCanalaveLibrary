@@ -439,7 +439,7 @@ builder.Services.AddScoped<ITagReadService, ServerTagReadService>();
 builder.Services.AddGatedScoped<ITagWriteService, ServerTagWriteService>();
 // Tag hierarchy roll-up map (WU-ApplyFiltersPurity) — the
 // codebase's first cache. Singleton concrete + forwarded interface (same shape as
-// IFanonReadService/Write below): ServerTagWriteService and IntegrationTestBase need Invalidate(),
+// IFanonReadService/Write below): the services that write tags and IntegrationTestBase need Invalidate(),
 // which is not on the read contract. See layer2-services.md §"Reference-Data Caching".
 builder.Services.AddSingleton<ServerTagHierarchyCache>();
 builder.Services.AddSingleton<ITagHierarchyReadService>(sp => sp.GetRequiredService<ServerTagHierarchyCache>());

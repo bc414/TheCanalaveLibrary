@@ -354,12 +354,7 @@ else
                 // Prepend newest message at index 0 — appears at bottom in flex-col-reverse.
                 _allMessages.Insert(0, sent);
                 _totalMessageCount++;
-                // Empty the reply box now that the message is sent, before the sidebar refresh, which can
-                // fail on its own. Quill keeps its content across renders, so without this the sent text
-                // stayed in the box and a second click sent it again (WU-UserDeletion browser pass,
-                // 2026-10-13). A refused send skips this and keeps the text.
-                if (_thread is not null)
-                    await _thread.ClearComposerAsync();
+                await ClearComposerAfterSendAsync(load);
             }
             // Refresh the sidebar's preview. Its failure shows where the reply was sent, or over the list once
             // another conversation is open.
@@ -376,6 +371,24 @@ else
         finally
         {
             if (load == _loads) _replying = false;
+        }
+    }
+
+    // Empties the reply box now that the message is sent, before the sidebar refresh, which can fail on its own. Quill
+    // keeps its content across renders, so without this the sent text stayed in the box and a second click sent it again
+    // (WU-UserDeletion browser pass, 2026-10-13). A refused send skips this and keeps the text; a failure here is the
+    // box's, never the refusal of the send before it.
+    private async Task ClearComposerAfterSendAsync(int load)
+    {
+        if (_thread is null) return;
+        try
+        {
+            await _thread.ClearComposerAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogUnexpected(ex, "Emptying the reply box after a send in conversation {ConversationId} failed unexpectedly", ConversationId);
+            if (load == _loads) _replyError = "Your reply was sent, but its text is still in the box.";
         }
     }
 

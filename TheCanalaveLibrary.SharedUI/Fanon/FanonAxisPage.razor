@@ -2,7 +2,6 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject IFanonReadService FanonService
 @inject ITagReadService TagReadService
-@inject ITagWriteService TagWriteService
 @inject IFanonWriteService FanonWriteService
 @inject NavigationManager NavigationManager
 @inject ILogger<FanonAxisPage> Logger
@@ -326,27 +325,8 @@
         _linkErrorIsSessionExpired = false;
         try
         {
-            int targetTagId;
-            if (_pickedTarget is not null)
-            {
-                targetTagId = _pickedTarget.TagId;
-            }
-            else
-            {
-                // Create the target inline: fanon child of the group's base tag, no custom names
-                // (a fanonized character/setting is a specific entity — 7.5).
-                TagSaveResult created = await TagWriteService.CreateTagAsync(new CreateTagDto
-                {
-                    TagName = _newTagName.Trim(),
-                    TagTypeId = _axis,
-                    IsFanon = true,
-                    AllowCustomName = false,
-                    ParentTagId = group.BaseTag.ParentTagId is null ? group.BaseTag.TagId : group.BaseTag.ParentTagId
-                });
-                targetTagId = created.TagId;
-            }
-
-            await FanonWriteService.LinkGroupAsync(new FanonLinkCreateDto(group.Name, group.BaseTag.TagId, targetTagId));
+            await FanonWriteService.LinkGroupAsync(new FanonLinkCreateDto(group.Name, group.BaseTag.TagId,
+                _pickedTarget?.TagId, _pickedTarget is null ? _newTagName.Trim() : null));
             if (_linkingGroupKey == panel) _linkingGroupKey = null;
             if (axisSlug == AxisSlug) await ReloadAfterActionAsync();
         }

@@ -294,9 +294,13 @@ public class StaleRowReloadTests : BunitContext
             .On(nameof(IFanonReadService.GetGroupsAsync), Read<IReadOnlyList<FanonGroupDto>>(() => [group]))
             .On(nameof(IFanonReadService.GetGroupCountAsync), Read(() => 1));
         Script<ITagReadService>();
-        Script<ITagWriteService>().On(nameof(ITagWriteService.CreateTagAsync), _ => Task.FromResult(new TagSaveResult(5, null)));
+        object? link = null;
         Script<IFanonWriteService>()
-            .On(nameof(IFanonWriteService.LinkGroupAsync), _ => Task.FromException<int>(new TagValidationException(Refused)))
+            .On(nameof(IFanonWriteService.LinkGroupAsync), args =>
+            {
+                link = args[0];
+                return Task.FromException<int>(new TagValidationException(Refused));
+            })
             .On(nameof(IFanonWriteService.NotifyNewAuthorsAsync), _ => Task.FromException<int>(new KeyNotFoundException()));
         IRenderedComponent<FanonAxisPage> cut = Render<FanonAxisPage>(p => p.Add(c => c.AxisSlug, "characters"));
         if (linked)
@@ -313,6 +317,8 @@ public class StaleRowReloadTests : BunitContext
         cut.FindAll("button").Select(b => b.TextContent.Trim()).Should()
             .Contain(linked == reloadFails ? (linked ? "Create “Riley” and notify" : "Link to tag…") : "Notify 2 new authors",
                 "the row offers what the server's state allows, once it is read");
+        if (linked)
+            link.Should().Be(new FanonLinkCreateDto("Riley", Tag.TagId, null, "Riley"), "the server makes the tag with its link, or neither");
     }
 
     [Theory]

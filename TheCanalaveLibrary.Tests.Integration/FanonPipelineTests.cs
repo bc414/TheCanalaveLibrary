@@ -418,6 +418,69 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         await act.Should().ThrowAsync<TagValidationException>("the group key is normalized — casing doesn't make a new group");
     }
 
+    /// <summary>A target named in the link is a fanon tag beside or under the group's base tag, which takes no custom
+    /// names, and the tag filters know it at once.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LinkGroupAsync_ToANewTag_StoresTheTagWithTheLink(bool baseIsAChild)
+    {
+        int baseId = baseIsAChild ? _targetTagId : _baseTagId; // the target is the base's child: tags are one level deep
+        string newName = $"New-{Guid.NewGuid():N}"[..12];
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using IServiceScope scope = NewScope();
+        ITagHierarchyReadService hierarchy = scope.ServiceProvider.GetRequiredService<ITagHierarchyReadService>();
+        await hierarchy.GetExpansionMapAsync(); // warm: the new child is not in it
+
+        await scope.ServiceProvider.GetRequiredService<IFanonWriteService>()
+            .LinkGroupAsync(new FanonLinkCreateDto("Riley", baseId, null, newName));
+
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Tag stored = await db.Tags.AsNoTracking().SingleAsync(t => t.TagName == newName);
+        (stored.TagTypeId, stored.IsFanon, stored.AllowCustomName, stored.ParentTagId)
+            .Should().Be((TagTypeEnum.Character, true, false, _baseTagId));
+        (await db.FanonLinks.SingleAsync(l => l.BaseTagId == baseId)).TargetTagId.Should().Be(stored.TagId);
+        (await hierarchy.GetExpansionMapAsync()).Expand(_baseTagId).Should().Contain(stored.TagId);
+    }
+
+    [Fact]
+    public async Task LinkGroupAsync_RefusedWithANewTag_LeavesNoTagBehind()
+    {
+        string newName = $"New-{Guid.NewGuid():N}"[..12];
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using IServiceScope scope = NewScope();
+        IFanonWriteService fanon = scope.ServiceProvider.GetRequiredService<IFanonWriteService>();
+        await fanon.LinkGroupAsync(new FanonLinkCreateDto("Riley", _baseTagId, _targetTagId));
+
+        await fanon.Awaiting(f => f.LinkGroupAsync(new FanonLinkCreateDto("riley", _baseTagId, null, newName)))
+            .Should().ThrowAsync<TagValidationException>().WithMessage("*already linked*");
+        // The link fails after its tag was inserted, as when another moderator links the group at that moment.
+        InterleavingCommandInterceptor fault = new(ConnectionString, "INSERT INTO fanon_links",
+            failWith: new InvalidOperationException("A fault."), interceptReaders: true);
+        (ServerFanonWriteService service, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerFanonWriteService>(scope, ConnectionString, fault);
+        await using (writeDb)
+            await service.Awaiting(f => f.LinkGroupAsync(new FanonLinkCreateDto("Other", _baseTagId, null, newName)))
+                .Should().ThrowAsync<Exception>();
+
+        fault.Fired.Should().BeTrue();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Tags.AnyAsync(t => t.TagName == newName))
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LinkGroupAsync_WithNoTargetOrWithTwo_IsRefused()
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using IServiceScope scope = NewScope();
+        IFanonWriteService fanon = scope.ServiceProvider.GetRequiredService<IFanonWriteService>();
+
+        await fanon.Awaiting(f => f.LinkGroupAsync(new FanonLinkCreateDto("Riley", _baseTagId, null)))
+            .Should().ThrowAsync<TagValidationException>();
+        await fanon.Awaiting(f => f.LinkGroupAsync(new FanonLinkCreateDto("Riley", _baseTagId, _targetTagId, "Riley")))
+            .Should().ThrowAsync<TagValidationException>();
+    }
+
     // ── Adoption ───────────────────────────────────────────────────────────────
 
     [Fact]

@@ -296,6 +296,22 @@ public class MessagesPageTests : BunitContext
     }
 
     [Fact]
+    public void SendReply_WhoseBoxCannotBeEmptied_SaysItWasSent()
+    {
+        // It read as the send's refusal, "Please try again", and the next click sent the reply twice.
+        _fakeService.SetConversations(NewConversation(1, "Ash"));
+        _fakeService.SetThread(NewThread(1, isArchived: false));
+        JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new TaskCanceledException());
+        IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p
+            .Add(c => c.ConversationId, 1));
+
+        cut.FindButton("Send Reply").Click();
+
+        _fakeService.SendMessageCalls.Should().ContainSingle();
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your reply was sent").And.NotContain("try again");
+    }
+
+    [Fact]
     public void SendReply_WhenRefused_KeepsTheText()
     {
         _fakeService.SetConversations(NewConversation(1, "Ash"));
