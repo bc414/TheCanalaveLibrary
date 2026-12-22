@@ -360,6 +360,43 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         (await response.Content.ReadAsStringAsync()).Should().Contain("Tag type 99 doesn't exist.");
     }
 
+    // ── A refusal no endpoint wrote, routing's or authorization's ─────────
+    // It answered with no body, which on a GET became the HTML status-code page.
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task ARefusalNoEndpointWrote_AnswersItsStatusInTheEnvelope(string environment)
+    {
+        using var host = Factory.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        FakeActiveUserContext viewer = host.Services.GetRequiredService<FakeActiveUserContext>();
+        HttpClient client = host.CreateClient();
+        // A browser's own request for the address: the envelope does not depend on asking for JSON.
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+
+        await ShouldAnswerAsync(HttpMethod.Get, "/api/nope-does-not-exist", HttpStatusCode.NotFound);
+        await ShouldAnswerAsync(HttpMethod.Get, "/api/blog-posts/abc", HttpStatusCode.NotFound);
+        await ShouldAnswerAsync(HttpMethod.Post, "/api/stories/query", HttpStatusCode.UnsupportedMediaType);
+        await ShouldAnswerAsync(HttpMethod.Delete, "/api/stories/query", HttpStatusCode.MethodNotAllowed);
+        await ShouldAnswerAsync(HttpMethod.Get, "/api/badges", HttpStatusCode.Unauthorized);
+        await ShouldAnswerAsync(HttpMethod.Post, "/api/polls/1/close", HttpStatusCode.Unauthorized);
+
+        (viewer.UserId, viewer.IsAuthenticated) = (1, true);
+        await ShouldAnswerAsync(HttpMethod.Get, "/api/moderation/submissions", HttpStatusCode.Forbidden);
+
+        async Task ShouldAnswerAsync(HttpMethod method, string url, HttpStatusCode status)
+        {
+            using HttpRequestMessage request = new(method, url);
+            if (method == HttpMethod.Post) request.Content = new StringContent("x"); // text/plain
+            using HttpResponseMessage response = await client.SendAsync(request);
+
+            response.StatusCode.Should().Be(status, $"{method} {url}");
+            response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json", $"{method} {url}");
+            using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            body.RootElement.GetProperty("status").GetInt32().Should().Be((int)status);
+        }
+    }
+
     // ── GET /api/client-config (WU-ParityAndRemaining) ─────────
 
     [Fact]

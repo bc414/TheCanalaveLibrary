@@ -78,10 +78,6 @@ public static class EndpointHelpers
         }
         catch (KeyNotFoundException)
         {
-            // Results.Problem, NOT Results.NotFound(): the app's UseStatusCodePagesWithReExecute
-            // re-executes a BODY-LESS error on a GET into the HTML /status-code/{code} page, so the
-            // API caller gets an HTML page as the error's body. Bodied results are skipped by that
-            // middleware. Applies to every API error status.
             return Results.Problem(statusCode: StatusCodes.Status404NotFound);
         }
         catch (WriteRateLimitExceededException ex)

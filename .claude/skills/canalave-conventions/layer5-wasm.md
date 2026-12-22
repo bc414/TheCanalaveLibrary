@@ -177,17 +177,15 @@ symmetrically — endpoint maps exception→status, client impl maps status→ex
 
 **Every API error status must be a bodied result (`Results.Problem`), never a bare
 `Results.NotFound()`/`Results.StatusCode(...)`.** Scope: this rule governs **JSON API endpoints** —
-the `/api/*` surfaces a client service deserializes. Binary/asset serving is exempt: there is no
-JSON contract to protect and no non-GET verb to hit the 405-re-execute trap, so a bare
-`Results.NotFound()` simply re-executes into the HTML not-found page, which is acceptable for a
-missing asset URL. Exempt surfaces: `ImageEndpoints`' GET-only `/uploads/{**key}`;
-`ExportEndpoints`' GET-only `.../export/{format}` downloads (anchor-navigation, not a client-service
-call); the `Diagnostics/DevDiagnosticsEndpoints` dev-only surface. The app's
-`UseStatusCodePagesWithReExecute("/not-found")` re-executes **body-less** error responses into
-the HTML not-found route **with the original HTTP method** — a PUT/DELETE re-executed against
-that GET-only page surfaces as 405 to the client (regression net: `TagEndpointsTests`).
-Bodied results are skipped by that middleware; success statuses (`Results.Ok`,
-`Results.NoContent`, and the 202s in `UserActivityEndpoints`/`ViewCountEndpoints`) are unaffected.
+the `/api/*` surfaces a client service deserializes. The `/api` status pages in `Program.cs` are the
+backstop for a refusal no endpoint wrote (an unknown route, a wrong method or Content-Type, a missing
+sign-in or role): they give a body-less one the envelope with its status and no detail. Binary/asset
+serving is exempt: there is no JSON contract to protect, so a bare `Results.NotFound()` re-executes
+into the HTML not-found page (`UseStatusCodePagesWithReExecute`), which is acceptable for a missing
+asset URL. Exempt surfaces: `ImageEndpoints`' GET-only `/uploads/{**key}`; `ExportEndpoints`'
+GET-only `.../export/{format}` downloads (anchor-navigation, not a client-service call), which the
+`/api` status pages leave out by their rate-limit policy; the
+`Diagnostics/DevDiagnosticsEndpoints` dev-only surface.
 
 **Server side:** every handler — write **or read** — whose service can throw a typed exception
 wraps in the **shared** `EndpointHelpers.ExecuteAsync(Func<Task<IResult>>)`, or, for a write whose
@@ -434,8 +432,8 @@ Two directives, **both required**:
   `AddAuthenticationStateSerialization`/`Deserialization`.
 - Minting wrapper DTOs for scalar returns, or new endpoints for server-side convenience
   wrappers — Layer 5 never changes the service contract.
-- Bare `Results.NotFound()`/body-less error statuses in API endpoints (405-via-re-execute trap —
-  see §"The Error-Translation Contract").
+- Bare `Results.NotFound()`/body-less error statuses in API endpoints (see §"The Error-Translation
+  Contract").
 - Referencing MVC's `ProblemDetails` type in the Client — deserialize the one field you need.
 - Creating an HTTP-based `IDistributedCache` for the WASM client (rejected: extreme overhead).
 - Instantiating rich domain models on the client for validation reuse (WASM payload bloat).

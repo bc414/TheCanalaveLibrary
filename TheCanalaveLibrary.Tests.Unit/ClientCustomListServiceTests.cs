@@ -152,7 +152,7 @@ public class ClientCustomListServiceTests
     public async Task RenameListAsync_Unauthorized_ThrowsSessionExpiredException()
     {
         // The server maps the services' "…requires an authenticated user" InvalidOperationException
-        // to 401 (EndpointHelpers.ExecuteAsync) — the cookie handler's own body-less 401 lands the
+        // to 401 (EndpointHelpers.ExecuteAsync) — the cookie handler's own 401 lands the
         // same way. The shared client translation reconstructs both as SessionExpiredException
         // (WU-ErrorHandling2, 2026-07-30) — a session signal, not an authorization denial.
         var handler = new CannedHandler(HttpStatusCode.Unauthorized, "");

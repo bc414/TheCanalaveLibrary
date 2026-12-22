@@ -63,8 +63,7 @@ public static class ModerationEndpoints
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // 404 rather than a null body when the user id doesn't exist, so the client impl's
-        // ProblemDetails translation turns it into the standard not-found message. Results.Problem,
-        // not Results.NotFound(): the bodied-result rule (EndpointHelpers' KeyNotFound arm).
+        // ProblemDetails translation turns it into the standard not-found message.
         group.MapGet("/users/{userId:int}/history",
                 (IModerationReadService moderation, int userId) =>
                     EndpointHelpers.ExecuteAsync(async () =>

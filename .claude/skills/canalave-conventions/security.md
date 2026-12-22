@@ -155,8 +155,8 @@ none; the Fanon author half has none) — §"Unthrottled write surfaces", modera
 - Rejections are **429 with a small plain-text body**, plus a `Retry-After` header when the
   limiter knows one (the window limiters do; a concurrency limiter has no refill time, so its
   429 carries none). The body is
-  load-bearing: a body-less error response gets re-executed into `/not-found` by
-  `UseStatusCodePagesWithReExecute` (same trap documented in `TagEndpoints.cs`).
+  load-bearing: `UseStatusCodePagesWithReExecute` answers a body-less rejected GET with the HTML
+  status-code page.
 - **Per-IP partitioning is meaningless in production until the ForwardedHeaders work
   lands** — behind Cloudflare, `RemoteIpAddress` is a Cloudflare IP for everyone. The limiter
   is correct as written for dev/tests and becomes correct in prod only together with the

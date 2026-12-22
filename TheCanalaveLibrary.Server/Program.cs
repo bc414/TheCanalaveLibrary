@@ -43,9 +43,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails(ApiExceptionHandler.ConfigureProblemDetails);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 // The binder's refusal (a missing or unbindable parameter, an unreadable body) throws in every
-// environment, not only Development's default, so ApiExceptionHandler gives an /api refusal its
-// envelope rather than the binder's body-less 400, which the status-code page re-executes into HTML
-// on a GET.
+// environment, not only Development's default, so ApiExceptionHandler gives an /api refusal an
+// envelope naming what the binder refused, which its body-less 400 does not say.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 // A polymorphic interface sent with no type discriminator (a story tag without its "$type") is a body
 // the binder cannot read, but System.Text.Json refuses it with a NotSupportedException the binder lets
@@ -700,6 +699,18 @@ app.Use((ctx, next) =>
     }
     return next(ctx);
 });
+
+// An /api refusal nothing wrote a body for (no such route, a method or Content-Type it does not take,
+// a sign-in or role the request lacks) gets the JSON envelope on every method; the re-execute above
+// skips a response that has a body. The export downloads are left to it: a browser follows their
+// links, so their 404 is the HTML page.
+app.UseWhen(
+    context => context.Request.Path.StartsWithSegments("/api")
+        && context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName
+            != ExportEndpoints.RateLimitPolicy,
+    api => api.UseStatusCodePages(context =>
+        Results.Problem(statusCode: context.HttpContext.Response.StatusCode).ExecuteAsync(context.HttpContext)));
+
 app.UseHttpsRedirection();
 
 // Security headers + per-request CSP nonce on every response (WU-Security). CSP is enforced

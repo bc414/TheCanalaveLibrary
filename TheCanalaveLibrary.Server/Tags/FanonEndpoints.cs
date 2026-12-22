@@ -42,9 +42,6 @@ public static class FanonEndpoints
                 EndpointHelpers.ExecuteAsync(async () =>
                 {
                     TagAdoptionPageDto? page = await fanon.GetMyAdoptionPageAsync(tagId);
-                    // Bodied Results.Problem, not bare Results.NotFound() — layer5-wasm.md's
-                    // JSON-API rule (WU-ErrorHandling2 audit, 2026-07-30): a bare 404 re-executes
-                    // into the HTML not-found route under UseStatusCodePagesWithReExecute.
                     return page is null
                         ? Results.Problem(statusCode: StatusCodes.Status404NotFound)
                         : Results.Ok(page);

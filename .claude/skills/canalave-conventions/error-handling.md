@@ -91,7 +91,7 @@ shape). These Core exception types complete the table:
 
 | Status | Exception | Note |
 |---|---|---|
-| 401 | `SessionExpiredException` | The cookie handler's bare 401 *and* a service's `InvalidOperationException`→401 arm both reconstruct as this — a **session** signal, not an authorization denial (403 stays `UnauthorizedAccessException`; see `identity-and-authorization.md`). |
+| 401 | `SessionExpiredException` | The cookie handler's 401 *and* a service's `InvalidOperationException`→401 arm both reconstruct as this — a **session** signal, not an authorization denial (403 stays `UnauthorizedAccessException`; see `identity-and-authorization.md`). |
 | 5xx (unhandled) | `ServerFaultException(string? traceId)` | Thrown by `ServerFaultHandler` when the body carries the envelope's `traceId`; carries the **server's** trace id so the id a user reports is the id of the request that actually failed, correct under both InteractiveServer and the WASM hop (`Activity.Current` is null in WASM — the client has no OpenTelemetry). |
 
 **Channel per failure kind** (extends "Feedback channels" above): validation → `InlineAlert`;

@@ -23,8 +23,8 @@ internal static class ClientHttpHelpers
     private const string GenericValidationMessage = "The request failed validation.";
 
     /// <summary>Reads <c>ProblemDetails.Detail</c> off a 4xx response body. Null if absent —
-    /// including a body-less response (e.g. the cookie handler's bare 401), which the strict
-    /// <c>ReadFromJsonAsync</c> would reject as malformed JSON.</summary>
+    /// including a body-less response, which the strict <c>ReadFromJsonAsync</c> would reject as
+    /// malformed JSON.</summary>
     public static async Task<string?> ReadProblemDetailAsync(HttpResponseMessage response) =>
         (await ReadNullableFromJsonAsync<ProblemPayload>(response.Content))?.Detail;
 
@@ -36,7 +36,7 @@ internal static class ClientHttpHelpers
     /// <c>errors</c> array (a non-validation 400 such as <c>ArgumentException</c>, or a shape this
     /// client doesn't know — see <see cref="ReadValidationErrorsAsync"/>), and a 413 the same way, its
     /// <c>detail</c> naming the body ceiling (<c>RequestBodyLimits.UseBodyLimitRefusal</c>); 401 →
-    /// <see cref="SessionExpiredException"/> (the cookie handler's bare 401 and the server's
+    /// <see cref="SessionExpiredException"/> (the cookie handler's 401 and the server's
     /// "…requires an authenticated user" arm both land here — a session signal, not an
     /// authorization denial; error-handling.md §"The API error envelope"); 403 →
     /// <see cref="UnauthorizedAccessException"/>; 404 → <see cref="KeyNotFoundException"/>; 429 →

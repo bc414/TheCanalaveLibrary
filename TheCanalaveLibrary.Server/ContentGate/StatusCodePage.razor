@@ -3,8 +3,9 @@
 @layout TheCanalaveLibrary.SharedUI.MainLayout
 
 @* Target of UseStatusCodePagesWithReExecute("/status-code/{0}") — WU-AccessGate Phase 1.
-   Body-less 4xx/5xx responses (the cookie handler's 401/403, endpoint 404s) re-execute here so
-   the browser gets a styled page instead of a blank one. 401/403 render the shared
+   Body-less 4xx/5xx responses to a GET or HEAD (the cookie handler's 401/403, endpoint 404s)
+   re-execute here so the browser gets a styled page instead of a blank one; under /api only the
+   export downloads' do, since Program.cs gives every other one a JSON body. 401/403 render the shared
    SignInRequired experience with the ORIGINAL request path (from IStatusCodeReExecuteFeature —
    the re-execute rewrites the request path, so NavigationManager points at /status-code/{Code}
    and cannot supply it); everything else renders the NotFound treatment.
@@ -31,7 +32,7 @@ else
     {
         // Razor-component endpoint rendering resets the response to 200 — re-assert the
         // original status so a styled 401/403/404 page still IS a 401/403/404 on the wire
-        // (integration tests and API callers read the status, not the body).
+        // (integration tests and crawlers read the status, not the body).
         if (HttpContext is not null && !HttpContext.Response.HasStarted && Code is >= 400 and <= 599)
             HttpContext.Response.StatusCode = Code;
     }

@@ -222,13 +222,15 @@ public class ExportServiceTests(PostgresFixture postgres) : IntegrationTestBase(
     }
 
     [Fact]
-    public async Task ExportEndpoint_MissingStory_Returns404()
+    public async Task ExportEndpoint_MissingStory_Returns404_AsThePage()
     {
         using HttpClient client = Factory.CreateClient();
 
         HttpResponseMessage response = await client.GetAsync("/api/stories/999999999/export/pdf");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("text/html",
+            "a browser follows a download link, so it is not given the JSON the rest of /api answers");
     }
 
     // ── Concurrency limiters (owner ruling, WU-ThrottleCoverage 2026-10-13) ──────────────────────

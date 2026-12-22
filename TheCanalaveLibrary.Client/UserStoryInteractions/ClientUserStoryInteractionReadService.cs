@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.Client;
 /// WASM-side <see cref="IUserStoryInteractionReadService"/>: HttpClient wrapper over
 /// UserStoryInteractionEndpoints (Server/UserStoryInteractions/UserStoryInteractionEndpoints.cs).
 /// The whole cluster's endpoint group carries <c>RequireAuthorization()</c> (per-user data), so an
-/// unauthenticated caller gets a body-less 401 from the cookie handler before any of these methods'
+/// unauthenticated caller gets a 401 from the cookie handler before any of these methods'
 /// bodies matter.
 /// </summary>
 public class ClientUserStoryInteractionReadService(HttpClient http) : IUserStoryInteractionReadService

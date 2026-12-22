@@ -65,8 +65,8 @@ public sealed class HttpRateLimitTests(PostgresFixture postgres) : IntegrationTe
 
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         rejected.Headers.Contains("Retry-After").Should().BeTrue();
-        // Body-less error responses get re-executed into /not-found by
-        // UseStatusCodePagesWithReExecute — the body is load-bearing (security.md).
+        // The body is load-bearing: UseStatusCodePagesWithReExecute answers a body-less rejected GET
+        // with the HTML status-code page.
         (await rejected.Content.ReadAsStringAsync()).Should().NotBeEmpty();
     }
 

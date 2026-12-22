@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// <see cref="ClientSavedTagSelectionReadService"/>'s two owner reads over a canned handler: the
-/// cookie handler's bare 401 for an expired session reaches the flyout as
+/// cookie handler's 401 for an expired session reaches the flyout as
 /// <see cref="SessionExpiredException"/>, never a bare <see cref="HttpRequestException"/>.
 /// Tier: Unit.
 /// </summary>
