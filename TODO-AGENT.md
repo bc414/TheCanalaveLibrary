@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0170
+next id: TA-0172
 
 ## Entries
 
@@ -423,4 +423,16 @@ next id: TA-0170
 - do: a story rejection, a story's submit, publish or unpublish, an external account or story link review and a lineage approval whose statement landed but whose reply was lost answer success once and still run their post-commit work (the notification, the counter), while a change that lost a race to another is still refused
 - why: each is one `ExecuteUpdateAsync` conditional on the status it read, which commits itself; the retrying strategy runs it again, it finds the status already changed, affects 0 rows and throws its refusal, skipping what follows; the story rejection seen in a throwaway test by TA-0161's builder on 2026-12-22, the others found by reading, not observed
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs
+- added: 2026-12-22
+
+### TA-0170 · bug · A poll edit that swaps the texts of two options is refused with an internal error message
+- do: a poll edit whose renames give an option the text another option of the same poll had (a swap, or a longer cycle) is saved, each option keeping its id and its votes
+- why: the renamed options are written in one save, EF finds a circular dependency on the unique (poll_id, text) index and throws InvalidOperationException, which answers 401 with EF's own text; seen by TA-0161's correctness review on 2026-12-22 on `PUT /api/polls/1`, nothing stored, and confirmed by its finisher's reading
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-22
+
+### TA-0171 · bug · A discovery mart whose rebuild fails, or whose swap lost its reply, keeps the marts after it from being rebuilt that day
+- do: a mart rebuild whose swap landed but whose reply was lost counts as done, and a mart whose rebuild fails does not stop the marts after it from being rebuilt in the same run
+- why: RebuildAllAsync runs the three in a row and the first exception ends the run until the next day; a swap is raw SQL with its own COMMIT that nothing asks about afterwards; seen by TA-0161's correctness review on 2026-12-22, the reply cut on the tree-search swap: a 500, that table replaced, the two after it not rebuilt; the live tables stay valid, only older
+- code: TheCanalaveLibrary.Server/Discovery/DiscoveryMartRebuilder.cs, TheCanalaveLibrary.Server/Discovery/DiscoveryMartWorker.cs
 - added: 2026-12-22
