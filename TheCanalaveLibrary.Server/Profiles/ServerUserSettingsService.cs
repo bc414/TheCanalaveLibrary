@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -204,6 +205,8 @@ public class ServerUserSettingsService(
         // gate lives here — the pinned story must be the caller's own AND publicly visible
         // (published statuses 2..7, not taken down; same predicate the discovery mart uses).
         // writeDb is the ground-truth context (no display filters), so check explicitly.
+        UserSettingsValidationException NotPinnable() => new(
+            [$"Story {dto.PinnedStoryId} cannot be pinned by user {userId}: it must be their own, published, visible story."]);
         if (dto.PinnedStoryId is int pinnedId)
         {
             bool pinnable = await writeDb.Stories.AnyAsync(s =>
@@ -214,8 +217,7 @@ public class ServerUserSettingsService(
                 && s.StoryStatusId <= StoryStatusEnum.OpenBeta);
 
             if (!pinnable)
-                throw new UserSettingsValidationException(
-                    [$"Story {pinnedId} cannot be pinned by user {userId}: it must be their own, published, visible story."]);
+                throw NotPinnable();
         }
 
         user.PinnedStoryId = dto.PinnedStoryId;
@@ -224,7 +226,15 @@ public class ServerUserSettingsService(
             DefaultStoryRating = dto.DefaultStoryRating
         };
 
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        // The story was deleted after its check: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_asp_net_users_stories_pinned_story_id"))
+        {
+            throw NotPinnable();
+        }
     }
 
     // ── Write — Appearance section ───────────────────────────────────

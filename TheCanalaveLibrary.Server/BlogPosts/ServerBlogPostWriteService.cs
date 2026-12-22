@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -67,7 +68,14 @@ public class ServerBlogPostWriteService(
         };
 
         writeDb.BlogPosts.Add(post);
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, LinkedStoryForeignKey))
+        {
+            throw LinkedStoryNotOwned();
+        }
 
         // Increment UserStats.BlogPostsWritten — ExecuteUpdateAsync pattern (layer2-services.md
         // §"UserStats Updates"). Best-effort: stat drift is recovered by the background recalculator.
@@ -93,8 +101,14 @@ public class ServerBlogPostWriteService(
         bool ownsStory = await writeDb.Stories
             .AnyAsync(s => s.StoryId == linkedStoryId && s.AuthorId == authorId);
         if (!ownsStory)
-            throw new UnauthorizedAccessException("You can only link your own stories.");
+            throw LinkedStoryNotOwned();
     }
+
+    /// <summary>The key that refuses a story deleted after <see cref="EnsureLinkedStoryOwnedAsync"/> saw it,
+    /// answered as that check answers a missing story.</summary>
+    private const string LinkedStoryForeignKey = "fk_profile_blog_posts_stories_story_id";
+
+    private static UnauthorizedAccessException LinkedStoryNotOwned() => new("You can only link your own stories.");
 
     public async Task UpdateBlogPostAsync(UpdateBlogPostDto dto)
     {
@@ -126,22 +140,33 @@ public class ServerBlogPostWriteService(
 
         string sanitizedContent = sanitizer.Sanitize(dto.Content);
 
-        // Base-table columns: Title and Content only (author_id never changes after creation).
-        await writeDb.BlogPosts
-            .Where(b => b.BlogPostId == dto.BlogPostId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(b => b.Title,   dto.Title.Trim())
-                .SetProperty(b => b.Content, sanitizedContent));
+        // One transaction, so an edit whose story link is refused changes nothing.
+        try
+        {
+            await WriteTransaction.RunAsync(writeDb, async () =>
+            {
+                // Base-table columns: Title and Content only (author_id never changes after creation).
+                await writeDb.BlogPosts
+                    .Where(b => b.BlogPostId == dto.BlogPostId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(b => b.Title,   dto.Title.Trim())
+                        .SetProperty(b => b.Content, sanitizedContent));
 
-        // Child-table columns: discovery + profile-specific fields.
-        await writeDb.ProfileBlogPosts
-            .Where(p => p.BlogPostId == dto.BlogPostId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(p => p.Rating,          dto.Rating)
-                .SetProperty(p => p.IsPublished,     dto.IsPublished)
-                .SetProperty(p => p.LastUpdatedDate, DateTime.UtcNow)
-                .SetProperty(p => p.HasSpoilers,     dto.HasSpoilers)
-                .SetProperty(p => p.StoryId,         dto.StoryId));
+                // Child-table columns: discovery + profile-specific fields.
+                await writeDb.ProfileBlogPosts
+                    .Where(p => p.BlogPostId == dto.BlogPostId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(p => p.Rating,          dto.Rating)
+                        .SetProperty(p => p.IsPublished,     dto.IsPublished)
+                        .SetProperty(p => p.LastUpdatedDate, DateTime.UtcNow)
+                        .SetProperty(p => p.HasSpoilers,     dto.HasSpoilers)
+                        .SetProperty(p => p.StoryId,         dto.StoryId));
+            });
+        }
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, LinkedStoryForeignKey))
+        {
+            throw LinkedStoryNotOwned();
+        }
 
         // Publish-transition fan-out (WU-B2, best-effort post-commit): fires only on the
         // false→true edge — drafts stay silent, and a republish after unpublish re-notifies
@@ -237,14 +262,23 @@ public class ServerBlogPostWriteService(
         // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
         // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
         bool nowLiked = !alreadyLiked;
-        int delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
-            ? await writeDb.Database.ExecuteSqlAsync($"""
-                INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({blogPostId}, {userId})
-                ON CONFLICT (blog_post_id, user_id) DO NOTHING
-                """)
-            : -await writeDb.BlogPostLikes
-                .Where(l => l.BlogPostId == blogPostId && l.UserId == userId)
-                .ExecuteDeleteAsync());
+        int delta;
+        try
+        {
+            delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
+                ? await writeDb.Database.ExecuteSqlAsync($"""
+                    INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({blogPostId}, {userId})
+                    ON CONFLICT (blog_post_id, user_id) DO NOTHING
+                    """)
+                : -await writeDb.BlogPostLikes
+                    .Where(l => l.BlogPostId == blogPostId && l.UserId == userId)
+                    .ExecuteDeleteAsync());
+        }
+        // The post was deleted after its check: the same answer as a missing one.
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_blog_post_likes_blog_posts_blog_post_id"))
+        {
+            throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
+        }
 
         // LikeCount stays on the base table — updated via base DbSet as an atomic ±1 delta
         // (layer2-services.md counter rule — a C#-computed absolute is a read-then-write with a
@@ -267,7 +301,7 @@ public class ServerBlogPostWriteService(
         int newCount = await writeDb.BlogPosts
             .Where(b => b.BlogPostId == blogPostId)
             .Select(b => b.LikeCount)
-            .SingleAsync();
+            .FirstOrDefaultAsync(); // none once the post is deleted
 
         // No notification generated — anti-addictive design (BlogPostLike entity comment).
         return new LikeResultDto(newCount, nowLiked);

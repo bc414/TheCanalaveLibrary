@@ -212,6 +212,9 @@ public class ServerUserStoryInteractionWriteService(
     /// wins, on a re-created row if need be, and moves only the counters its own flips earn: every
     /// counter moves after the save, so a failed attempt moved none. Bounded, so a pair under a flood of
     /// writes still fails.
+    /// <para>A recommendation deleted before its attribution's insert starts the write over too: the next
+    /// attempt no longer finds it attributable, so the reader's bit lands without it, as if saved just before
+    /// the delete.</para>
     /// <para>Before a retry only the pair's tracked entries are dropped, never
     /// <c>ChangeTracker.Clear()</c>: the scoped write context is shared with callers
     /// (<see cref="ServerChapterReadMarkWriteService"/>) whose tracked state must survive, and a tracked
@@ -229,7 +232,8 @@ public class ServerUserStoryInteractionWriteService(
             catch (Exception ex) when (attempt < 3 && (ex is DbUpdateConcurrencyException
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, "pk_user_story_recommendation_sources")
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_interaction_dates_user_story_interactions_user_i")
-                || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_user_story_interactions_u")))
+                || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_user_story_interactions_u")
+                || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_recommendations_source_re")))
             {
                 foreach (EntityEntry entry in writeDb.ChangeTracker.Entries().ToList())
                 {
@@ -267,13 +271,21 @@ public class ServerUserStoryInteractionWriteService(
         // flag columns have no DB default, so every one is listed — a new NOT NULL column without a
         // default fails loudly (23502) instead of silently.
         UserStoryInteraction fresh = new() { UserId = userId, StoryId = storyId };
-        await WriteTransaction.CommitOnceAsync(writeDb, ct => writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO user_story_interactions (user_id, story_id, has_started, is_completed, is_favorite,
-                is_hidden_favorite, is_followed, is_read_it_later, is_ignored)
-            VALUES ({fresh.UserId}, {fresh.StoryId}, {fresh.HasStarted}, {fresh.IsCompleted}, {fresh.IsFavorite},
-                {fresh.IsHiddenFavorite}, {fresh.IsFollowed}, {fresh.IsReadItLater}, {fresh.IsIgnored})
-            ON CONFLICT (user_id, story_id) DO NOTHING
-            """, ct), CancellationToken.None);
+        try
+        {
+            await WriteTransaction.CommitOnceAsync(writeDb, ct => writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO user_story_interactions (user_id, story_id, has_started, is_completed, is_favorite,
+                    is_hidden_favorite, is_followed, is_read_it_later, is_ignored)
+                VALUES ({fresh.UserId}, {fresh.StoryId}, {fresh.HasStarted}, {fresh.IsCompleted}, {fresh.IsFavorite},
+                    {fresh.IsHiddenFavorite}, {fresh.IsFollowed}, {fresh.IsReadItLater}, {fresh.IsIgnored})
+                ON CONFLICT (user_id, story_id) DO NOTHING
+                """, ct), CancellationToken.None);
+        }
+        // The story was deleted after the raise guard: the guard's own answer to a missing one.
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_interactions_stories_story_id"))
+        {
+            throw new KeyNotFoundException($"Story {storyId} not found.");
+        }
 
         return await include(writeDb.UserStoryInteractions)
                    .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId)

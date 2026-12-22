@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -145,7 +146,21 @@ public class ServerSpotlightWriteService(
                 DateCreated = now
             });
 
-            await writeDb.SaveChangesAsync();
+            try
+            {
+                await writeDb.SaveChangesAsync();
+            }
+            // The story or the recommendation was deleted after its check, by a delete that takes no booking
+            // lock (a moderator's, a recommender's): the same answer as a missing one.
+            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_community_spotlights_stories_story_id"))
+            {
+                throw new SpotlightValidationException("Story not found.");
+            }
+            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+                                                   "fk_community_spotlights_recommendations_recommendation_id"))
+            {
+                throw new SpotlightValidationException("That recommendation doesn't belong to the chosen story.");
+            }
         });
     }
 }

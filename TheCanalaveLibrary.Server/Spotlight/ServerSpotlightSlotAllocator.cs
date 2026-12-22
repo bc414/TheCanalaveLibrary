@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -53,7 +54,15 @@ public class ServerSpotlightSlotAllocator(
             GrantedUtc = DateTime.UtcNow
         };
         writeDb.SpotlightSlots.Add(slot);
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        // The awardee's account was deleted after its check: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_spotlight_slots_users_granted_to_user_id"))
+        {
+            throw new SpotlightValidationException("That user does not exist.");
+        }
 
         // Best-effort post-commit (standard notification pattern).
         try

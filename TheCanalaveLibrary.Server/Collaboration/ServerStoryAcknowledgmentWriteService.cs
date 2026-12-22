@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -93,7 +94,20 @@ public class ServerStoryAcknowledgmentWriteService(
             });
         }
 
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        // The story or the credited account was deleted after its check: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_acknowledgments_stories_story_id"))
+        {
+            throw new StoryAcknowledgmentValidationException(["The story could not be found."]);
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+                                               "fk_story_acknowledgments_users_acknowledged_user_id"))
+        {
+            throw new StoryAcknowledgmentValidationException(["The selected user could not be found."]);
+        }
 
         // Best-effort post-commit — never let a notification failure roll back the primary action.
         try

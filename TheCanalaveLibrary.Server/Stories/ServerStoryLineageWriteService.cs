@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -121,7 +122,19 @@ public class ServerStoryLineageWriteService(
             });
         }
 
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        // A story was deleted after its check: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_lineages_stories_source_story_id"))
+        {
+            throw new StoryLineageValidationException(["The source story could not be found."]);
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_lineages_stories_target_story_id"))
+        {
+            throw new StoryLineageValidationException(["The target story could not be found."]);
+        }
 
         // Best-effort post-commit — never let a notification failure roll back the primary action.
         if (notifies && target.AuthorId is int targetAuthorId)

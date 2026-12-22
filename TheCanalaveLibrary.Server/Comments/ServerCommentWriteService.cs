@@ -599,14 +599,23 @@ public class ServerCommentWriteService(
         // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
         // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
         bool nowLiked = existingLike is null;
-        int delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
-            ? await writeDb.Database.ExecuteSqlAsync($"""
-                INSERT INTO comment_likes (comment_id, user_id) VALUES ({commentId}, {userId})
-                ON CONFLICT (comment_id, user_id) DO NOTHING
-                """)
-            : -await writeDb.CommentLikes
-                .Where(l => l.CommentId == commentId && l.UserId == userId)
-                .ExecuteDeleteAsync());
+        int delta;
+        try
+        {
+            delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
+                ? await writeDb.Database.ExecuteSqlAsync($"""
+                    INSERT INTO comment_likes (comment_id, user_id) VALUES ({commentId}, {userId})
+                    ON CONFLICT (comment_id, user_id) DO NOTHING
+                    """)
+                : -await writeDb.CommentLikes
+                    .Where(l => l.CommentId == commentId && l.UserId == userId)
+                    .ExecuteDeleteAsync());
+        }
+        // The comment was deleted after the load: the same answer as a missing one.
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_comment_likes_base_comments_comment_id"))
+        {
+            throw new KeyNotFoundException($"Comment {commentId} not found.");
+        }
         // No notification generated — anti-addictive design (§6.11).
 
         // Atomic counter update — see layer2-services.md §"Counter mutation rule" for why

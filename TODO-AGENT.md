@@ -479,12 +479,6 @@ next id: TA-0209
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
 - added: 2026-12-22
 
-### TA-0195 · bug · Filing a story into a folder deleted at that moment answers an internal error
-- do: when a group folder is deleted between the check and the save of a story filed into it, by a move or by an add that names the folder, the answer is the not-found a missing folder gets, and the story stays where it was
-- why: nothing translates the folder's foreign-key failure (23503), so the caller gets a 500, the mistake TA-0135 fixed for comments, follows, vouches and polls; confirmed by TA-0186's finisher on 2026-12-22 with a throwaway interleaving test on both paths, where nothing was stored
-- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
-- added: 2026-12-22
-
 ### TA-0196 · bug · A refused rename of a saved tag selection throws away the name and note typed
 - do: when saving a saved tag selection's new nickname or note is refused, the rename box stays open with both fields as they were typed and the refusal's message shows; it closes when the save is accepted, or when the selection is gone
 - why: SaveRenameAsync closes the box after UpdatePreservingTagsAsync, which catches the refusal itself, so it closes either way; seen by TA-0075's correctness reviewer in the browser on 2026-12-22 with a nickname another selection had, and confirmed by its finisher's reading

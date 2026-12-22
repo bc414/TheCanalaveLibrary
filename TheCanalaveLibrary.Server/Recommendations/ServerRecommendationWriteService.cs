@@ -176,6 +176,11 @@ public class ServerRecommendationWriteService(
         {
             throw new RecommendationValidationException(["You have already submitted a recommendation for this story."]);
         }
+        // The story was deleted after its check: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_recommendations_stories_story_id"))
+        {
+            throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
+        }
 
         // Increment UserStats counters (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == userId)
@@ -298,14 +303,24 @@ public class ServerRecommendationWriteService(
         // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
         // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
         bool nowLiked = existing is null;
-        int delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
-            ? await writeDb.Database.ExecuteSqlAsync($"""
-                INSERT INTO recommendation_likes (user_id, recommendation_id) VALUES ({userId}, {recommendationId})
-                ON CONFLICT (user_id, recommendation_id) DO NOTHING
-                """)
-            : -await writeDb.RecommendationLikes
-                .Where(l => l.RecommendationId == recommendationId && l.UserId == userId)
-                .ExecuteDeleteAsync());
+        int delta;
+        try
+        {
+            delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
+                ? await writeDb.Database.ExecuteSqlAsync($"""
+                    INSERT INTO recommendation_likes (user_id, recommendation_id) VALUES ({userId}, {recommendationId})
+                    ON CONFLICT (user_id, recommendation_id) DO NOTHING
+                    """)
+                : -await writeDb.RecommendationLikes
+                    .Where(l => l.RecommendationId == recommendationId && l.UserId == userId)
+                    .ExecuteDeleteAsync());
+        }
+        // The recommendation was deleted after the load: the same answer as a missing one.
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+                                       "fk_recommendation_likes_recommendations_recommendation_id"))
+        {
+            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
+        }
         // No notification — anti-addictive design (§6.11).
 
         // Atomic counter update — see layer2-services.md §"Counter mutation rule" for why

@@ -81,14 +81,14 @@ public class ServerFanonWriteService(
     {
         if (ActiveUser.UserId is not int authorId)
             throw new InvalidOperationException("Adopting a tag requires an authenticated user.");
-        return await AdoptCoreAsync(targetTagId, authorId, storyId);
+        return await WriteTransaction.RunAsync(writeDb, () => AdoptCoreAsync(targetTagId, authorId, storyId));
     }
 
     public async Task<AdoptResultDto> AdoptAllAsync(int targetTagId)
     {
         if (ActiveUser.UserId is not int authorId)
             throw new InvalidOperationException("Adopting a tag requires an authenticated user.");
-        return await AdoptCoreAsync(targetTagId, authorId, storyId: null);
+        return await WriteTransaction.RunAsync(writeDb, () => AdoptCoreAsync(targetTagId, authorId, storyId: null));
     }
 
     public async Task SetDismissedAsync(int targetTagId, bool dismissed)
@@ -192,10 +192,16 @@ public class ServerFanonWriteService(
     /// <summary>
     /// The adoption mutation. In-place on <c>StoryCharacter</c> (stable id → pairings survive);
     /// delete+insert on <c>StoryTag</c> (composite PK cannot be updated) with the overlay carried
-    /// across minus the custom name. Collisions skip, never merge.
+    /// across minus the custom name. Collisions skip, never merge. Runs inside its caller's
+    /// <see cref="WriteTransaction"/>.
     /// </summary>
     private async Task<AdoptResultDto> AdoptCoreAsync(int targetTagId, int authorId, int? storyId)
     {
+        // Locked until the commit as the rows' own FK check locks them, before anything is read: a story
+        // deleted meanwhile is left out instead of failing the adoption of the author's others.
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM stories WHERE author_id = {authorId} ORDER BY story_id FOR KEY SHARE");
+
         var links = await writeDb.FanonLinks
             .Where(l => l.TargetTagId == targetTagId)
             .Select(l => new { l.NormalizedName, l.BaseTagId, BaseTypeId = l.BaseTag.TagTypeId })

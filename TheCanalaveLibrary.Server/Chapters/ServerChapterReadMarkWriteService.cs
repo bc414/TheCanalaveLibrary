@@ -69,7 +69,8 @@ public class ServerChapterReadMarkWriteService(
         // Drop any in-flight buffered ping BEFORE saving — its high-water merge on the next flush
         // would otherwise resurrect the overridden progress (the whole reason for this seam).
         progressBuffer.Discard(userId, chapterId);
-        await MarkReadAsync(userId, [chapterId]);
+        if (await MarkReadAsync(userId, [chapterId]) == 0)
+            throw new KeyNotFoundException($"Chapter {chapterId} not found.");
 
         // "Read it elsewhere" implies reading began; idempotent, never clears other flags.
         await usiWrite.MarkStartedAsync(chapter.StoryId);
@@ -113,7 +114,13 @@ public class ServerChapterReadMarkWriteService(
         if (chapterIds.Count == 0) return;
 
         progressBuffer.Discard(userId, chapterIds);
-        await MarkReadAsync(userId, chapterIds);
+        // Every chapter was deleted since its id was read: the same answer as finding none, or no story.
+        if (await MarkReadAsync(userId, chapterIds) == 0)
+        {
+            if (!await writeDb.Stories.AnyAsync(s => s.StoryId == storyId))
+                throw new KeyNotFoundException($"Story {storyId} not found.");
+            return;
+        }
 
         await usiWrite.MarkStartedAsync(storyId);
 
@@ -179,13 +186,16 @@ public class ServerChapterReadMarkWriteService(
     /// <summary>
     /// Marks the caller's rows read, creating the absent ones, in one upsert: a concurrent mark of
     /// the same chapter lands on the winner's row instead of a 500 on its key. The ids go in sorted, so
-    /// two concurrent marks of one story lock its rows in one order and never deadlock.
+    /// two concurrent marks of one story lock its rows in one order and never deadlock. A chapter deleted
+    /// since the caller read its id is left out: the select locks each chapter as the row's FK check does,
+    /// so none can go before the commit. Returns the number of chapters marked.
     /// </summary>
-    private Task MarkReadAsync(int userId, List<int> chapterIds) =>
+    private Task<int> MarkReadAsync(int userId, List<int> chapterIds) =>
         WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date)
-            SELECT {userId}, x.chapter_id, TRUE, 1, {DateTime.UtcNow}
-            FROM unnest({chapterIds.Order().ToArray()}) AS x(chapter_id)
+            SELECT {userId}, c.chapter_id, TRUE, 1, {DateTime.UtcNow}
+            FROM chapters c WHERE c.chapter_id = ANY({chapterIds.ToArray()})
+            ORDER BY c.chapter_id FOR KEY SHARE
             ON CONFLICT (user_id, chapter_id) DO UPDATE SET
                 is_read = TRUE, read_progress = 1, last_interaction_date = EXCLUDED.last_interaction_date
             """));

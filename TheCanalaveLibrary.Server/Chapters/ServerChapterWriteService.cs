@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -96,7 +97,16 @@ public class ServerChapterWriteService(
             // graph-tracked Add: Chapter + ChapterContent inserted in one SaveChanges,
             // same as the Stories pattern (ServerStoryWriteService / WU12 lesson — no Attach()).
             writeDb.Chapters.Add(chapter);
-            await writeDb.SaveChangesAsync();
+            try
+            {
+                await writeDb.SaveChangesAsync();
+            }
+            // The story was deleted after its check, so the lock above found no row to hold: the same answer
+            // as a missing one.
+            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_chapters_stories_story_id"))
+            {
+                throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
+            }
 
             chapter.PrimaryContentId = firstVersion.ChapterContentId;
             await writeDb.SaveChangesAsync();

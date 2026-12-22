@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -102,10 +103,22 @@ public class ServerCustomListWriteService(
 
         // Idempotent on the composite PK (ListId, StoryId), in the statement: a concurrent double add's
         // loser lands 0 rows instead of a 500.
-        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO custom_list_entries (list_id, story_id, date_added) VALUES ({listId}, {storyId}, {DateTime.UtcNow})
-            ON CONFLICT (list_id, story_id) DO NOTHING
-            """));
+        try
+        {
+            await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO custom_list_entries (list_id, story_id, date_added) VALUES ({listId}, {storyId}, {DateTime.UtcNow})
+                ON CONFLICT (list_id, story_id) DO NOTHING
+                """));
+        }
+        // The story or the list was deleted after its check: the same answer as a missing one.
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_custom_list_entries_stories_story_id"))
+        {
+            throw new KeyNotFoundException($"Story {storyId} not found.");
+        }
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_custom_list_entries_custom_lists_list_id"))
+        {
+            throw new KeyNotFoundException($"Custom list {listId} not found.");
+        }
     }
 
     public async Task RemoveStoryAsync(int listId, int storyId)
@@ -158,23 +171,32 @@ public class ServerCustomListWriteService(
             : source.ListName;
 
         DateTime now = DateTime.UtcNow; // entry stamps are the clone time, not the source's
-        CustomList clone = new()
+        return await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            UserId = userId,
-            ListName = cloneName,
-            IsPublic = false, // sharing is not transitive — see ICustomListWriteService docs.
-            DateCreated = now,
-            CustomListEntries = [.. visibleStoryIds.Select(id => new CustomListEntry
+            // Only the stories still there, locked until the commit as the entries' own FK check locks them:
+            // one deleted since the read above is left out instead of failing the whole clone.
+            List<int> storyIds = await writeDb.Database.SqlQuery<int>($"""
+                SELECT story_id AS "Value" FROM stories WHERE story_id = ANY({visibleStoryIds}) ORDER BY story_id FOR KEY SHARE
+                """).ToListAsync();
+
+            CustomList clone = new()
             {
-                StoryId = id,
-                DateAdded = now
-            })]
-        };
+                UserId = userId,
+                ListName = cloneName,
+                IsPublic = false, // sharing is not transitive — see ICustomListWriteService docs.
+                DateCreated = now,
+                CustomListEntries = [.. storyIds.Select(id => new CustomListEntry
+                {
+                    StoryId = id,
+                    DateAdded = now
+                })]
+            };
 
-        writeDb.CustomLists.Add(clone);
-        await writeDb.SaveChangesAsync();
+            writeDb.CustomLists.Add(clone);
+            await writeDb.SaveChangesAsync();
 
-        return clone.CustomListId;
+            return clone.CustomListId;
+        });
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────

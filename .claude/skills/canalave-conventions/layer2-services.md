@@ -2348,9 +2348,13 @@ race a write there loses on the pair to the same user's write starts it over thr
 join-row create is an `INSERT … ON CONFLICT DO NOTHING` and a delete a set-based
 `ExecuteDeleteAsync`; a counter, notification or answer that depends on the write is gated on its
 rows-affected. Where the loser is refused instead (an add already done), the catch names the
-constraint (`DbErrors.IsViolationOf`). A number read as `MAX + 1` cannot be resolved in the statement
-at Read Committed: its create locks the parent row (`FOR NO KEY UPDATE`) before the read, so the next
-create waits and reads the number after it, while the unique index stays the guarantee.
+constraint (`DbErrors.IsViolationOf`). So does the catch for a parent deleted between its check and the
+insert, answered as the check answers a missing one; a write that takes a set of parents locks them
+(`FOR KEY SHARE`, by id) before it inserts and leaves out those already gone. A new foreign key to a row
+the site deletes is placed in `ParentDeletedMidWriteTests`. A number read as `MAX + 1` cannot be
+resolved in the statement at Read Committed: its create locks the parent row (`FOR NO KEY UPDATE`)
+before the read, so the next create waits and reads the number after it, while the unique index stays
+the guarantee.
 
 ## Site Settings (`ISiteSettingsReadService`/`ISiteSettingsWriteService`) — DB-Backed Mod-Editable Runtime Knobs
 

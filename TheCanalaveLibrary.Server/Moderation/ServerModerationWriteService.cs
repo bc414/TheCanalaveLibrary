@@ -88,6 +88,9 @@ public class ServerModerationWriteService(
     /// matched by name in <see cref="SubmitReportAsync"/>'s race catch.</summary>
     internal const string OpenReporterTargetIndex = "ix_reports_open_reporter_target";
 
+    /// <summary>Refuses a report row naming an account deleted after it was read.</summary>
+    private const string ReportedUserForeignKey = "fk_reports_asp_net_users_reported_user_id";
+
     /// <summary>The seeded "Other" report reason (<c>ModerationConfigurations</c> HasData) — the reason
     /// an administrative row carries when no moderator-chosen category applies (Reinstate).</summary>
     private const short OtherReportReasonId = 1;
@@ -164,6 +167,14 @@ public class ServerModerationWriteService(
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, OpenReporterTargetIndex))
         {
             throw new ModerationValidationException([DuplicateReport]);
+        }
+        // The answerable account was deleted after it was read. The target check, asked again, refuses a
+        // report on the account itself; its content stays reportable with nobody answerable.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, ReportedUserForeignKey))
+        {
+            await RequireReportableTargetAsync(request.EntityType, request.EntityId);
+            report.ReportedUserId = null;
+            await writeDb.SaveChangesAsync();
         }
 
         await AdjustActiveReportCountAsync(request.EntityType, request.EntityId, +1);
@@ -437,7 +448,7 @@ public class ServerModerationWriteService(
         // No AdjustActiveReportCountAsync call: the row opens and resolves in one step, so the
         // +1/-1 pair every other path makes would cancel out.
         ApplyStatus(targetUser, newStatus, suspendedUntilUtc);
-        await writeDb.SaveChangesAsync();
+        await SaveAccountChangeAsync(targetUserId);
         await BumpSecurityStampIfEjectingAsync(targetUser, newStatus);
 
         // Guardrail (owner ruling): this report is moderator-filed (ReporterUserId == modId), so it
@@ -475,7 +486,7 @@ public class ServerModerationWriteService(
         AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, OtherReportReasonId,
             trimmed, trimmed, modId, DateTime.UtcNow);
 
-        await writeDb.SaveChangesAsync();
+        await SaveAccountChangeAsync(targetUserId);
     }
 
     // ── Group rescue (owner ruling, WU-UserDeletion 2026-10-13) ──────
@@ -523,12 +534,21 @@ public class ServerModerationWriteService(
         // assignment. ReportedUserId is the founder snapshot (the owner-ruled Group arm) — NULL whenever the founder
         // deleted their account, which is the scenario this action exists for.
         int? founderId = await ResolveAnswerableUserIdAsync(ReportedEntityType.Group, groupId);
-        AddModeratorFiledReport(ReportedEntityType.Group, groupId, founderId, OtherReportReasonId,
+        Report ledgerRow = AddModeratorFiledReport(ReportedEntityType.Group, groupId, founderId, OtherReportReasonId,
             trimmed, trimmed, modId, DateTime.UtcNow);
 
         try
         {
-            await writeDb.SaveChangesAsync();
+            try
+            {
+                await writeDb.SaveChangesAsync();
+            }
+            // The founder's account was deleted after it was read: the snapshot is NULL, as for one gone before.
+            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, ReportedUserForeignKey))
+            {
+                ledgerRow.ReportedUserId = null;
+                await writeDb.SaveChangesAsync();
+            }
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -705,7 +725,7 @@ public class ServerModerationWriteService(
         AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, trimmed, actionTaken,
             modId, DateTime.UtcNow);
 
-        await writeDb.SaveChangesAsync();
+        await SaveAccountChangeAsync(targetUserId);
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────
@@ -719,7 +739,7 @@ public class ServerModerationWriteService(
 
     /// <summary>Adds the moderator-filed audit row, opened and resolved together;
     /// ReporterUserId == ModeratorUserId is what marks it moderator-initiated.</summary>
-    private void AddModeratorFiledReport(ReportedEntityType entityType, long entityId, int? reportedUserId,
+    private Report AddModeratorFiledReport(ReportedEntityType entityType, long entityId, int? reportedUserId,
         short reasonId, string notes, string actionTaken, int modId, DateTime now) =>
         writeDb.Reports.Add(new Report
         {
@@ -734,7 +754,7 @@ public class ServerModerationWriteService(
             ActionTaken = actionTaken,
             DateReported = now,
             DateResolved = now,
-        });
+        }).Entity;
 
     private const string NoAccountToActOn =
         "There's no account to act on for this report — the content is anonymous, or its " +
@@ -846,6 +866,20 @@ public class ServerModerationWriteService(
     /// </summary>
     private Task<User?> LoadTargetUserAsync(int userId) =>
         writeDb.Users.SingleOrDefaultAsync(u => u.Id == userId);
+
+    /// <summary>Saves a moderator-initiated account change with its audit row. An account deleted since
+    /// <see cref="LoadTargetUserAsync"/> is answered as that load's caller answers a missing one.</summary>
+    private async Task SaveAccountChangeAsync(int targetUserId)
+    {
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, ReportedUserForeignKey))
+        {
+            throw new KeyNotFoundException($"User {targetUserId} was not found.");
+        }
+    }
 
     /// <summary>
     /// Writes the status. <c>SuspendedUntilUtc</c> is set only when the resulting status is

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -113,10 +114,22 @@ public class ServerSeriesWriteService(
 
         // Idempotent on the composite PK, in the statement: re-adding a member, or the loser of a
         // concurrent double add, lands 0 rows instead of a 500.
-        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO series_entries (series_id, story_id, order_index) VALUES ({seriesId}, {storyId}, {nextIndex})
-            ON CONFLICT (series_id, story_id) DO NOTHING
-            """));
+        try
+        {
+            await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO series_entries (series_id, story_id, order_index) VALUES ({seriesId}, {storyId}, {nextIndex})
+                ON CONFLICT (series_id, story_id) DO NOTHING
+                """));
+        }
+        // The story or the series was deleted after its check: the same answer as a missing one.
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_series_entries_stories_story_id"))
+        {
+            throw new KeyNotFoundException($"Story {storyId} not found.");
+        }
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_series_entries_series_series_id"))
+        {
+            throw new KeyNotFoundException($"Series {seriesId} not found.");
+        }
     }
 
     public async Task RemoveStoryAsync(int seriesId, int storyId)

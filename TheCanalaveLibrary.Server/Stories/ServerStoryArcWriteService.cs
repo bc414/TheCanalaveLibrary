@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -42,7 +43,15 @@ public class ServerStoryArcWriteService(
             EndChapterNumber   = dto.EndChapterNumber
         };
         writeDb.StoryArcs.Add(arc);
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        // The story was deleted after its check: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_arcs_stories_story_id"))
+        {
+            throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
+        }
         return arc.StoryArcId;
     }
 

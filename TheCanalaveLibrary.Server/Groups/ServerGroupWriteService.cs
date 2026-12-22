@@ -21,11 +21,13 @@ public class ServerGroupWriteService(
     ILogger<ServerGroupWriteService> logger)
     : ServerGroupReadService(readDbFactory, activeUser), IGroupWriteService
 {
-    // Database names the race backstops match on (GroupConfigurations.cs pins each one), so any other
+    // Database names the race backstops match on (GroupConfigurations.cs pins each index's), so any other
     // 23505/23503 stays a genuine fault. layer2-services.md §"Group Folder Integrity".
     private const string GroupStoryIndex = "ix_group_stories_group_id_story_id";
     private const string FolderNameIndex = "ix_group_folders_group_id_parent_folder_id_name";
     private const string FolderParentForeignKey = "fk_group_folders_group_folders_parent_folder_id";
+    // Cut to Postgres' 63 characters.
+    private const string FiledFolderForeignKey = "fk_group_folder_group_story_group_folders_group_folders_group_";
     private const string GroupNameIndex = "ix_groups_group_name";
 
     /// <summary>The refusal for a name another group already holds (byte-wise, the index's
@@ -282,6 +284,15 @@ public class ServerGroupWriteService(
             // once. No folder assignment and no second fan-out.
             return;
         }
+        // The story or the folder was deleted after its check: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_group_stories_stories_story_id"))
+        {
+            throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FiledFolderForeignKey))
+        {
+            throw new KeyNotFoundException($"Folder {dto.GroupFolderId} not found.");
+        }
 
         // Notifications (best-effort post-commit) — only on a real add. Before the early returns above,
         // any member could re-add an already-added story and re-fire the whole fan-out. An authorless
@@ -335,7 +346,21 @@ public class ServerGroupWriteService(
         if (gs.GroupFolders.All(f => f.GroupFolderId != groupFolderId))
         {
             gs.GroupFolders.Add(folder);
-            await writeDb.SaveChangesAsync();
+            try
+            {
+                await writeDb.SaveChangesAsync();
+            }
+            // The folder, or the story's place in the group, was deleted after its check: the same answer
+            // as a missing one.
+            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FiledFolderForeignKey))
+            {
+                throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
+            }
+            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+                                                   "fk_group_folder_group_story_group_stories_group_stories_group_"))
+            {
+                throw new KeyNotFoundException($"GroupStory {groupStoryId} not found.");
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -90,7 +91,15 @@ public class ServerMessagingWriteService(
         conversation.PrivateMessages.Add(firstMessage);
         writeDb.Conversations.Add(conversation);
 
-        await writeDb.SaveChangesAsync();
+        try
+        {
+            await writeDb.SaveChangesAsync();
+        }
+        // The recipient's account was deleted after the load: the same answer as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_conversation_participants_users_user_id"))
+        {
+            throw new KeyNotFoundException($"Recipient user {dto.RecipientUserId} not found.");
+        }
         EnqueueNewMessageEmail(firstMessage.MessageId);
 
         logger.LogInformation(

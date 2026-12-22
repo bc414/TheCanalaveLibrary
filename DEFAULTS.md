@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0033
+next id: DF-0034
 
 ## Entries
 
@@ -194,4 +194,10 @@ next id: DF-0033
 - default: a save refused once its page shows something else, or once its dialog or panel has been closed or opened for something else, is logged, in WebAssembly to the browser's console alone, and the member is told nothing, unless the page has a place for it outside that panel, as the report queue has
 - why: the refusal's place is beside the form it was about, which is gone, and on what shows by then it would read as that page's own; the cost is that a change the member believes saved, or a report they believe filed, is not, with no word of it
 - code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
+- taken: 2026-12-22
+
+### DF-0033 · convention · How a write answers a parent deleted between its check and its insert
+- default: a write that stores a row naming a story, a chapter, a post, a comment, an account or any other row the site deletes answers one deleted after its check as the same call does once it is gone, never with the foreign key's 500: it catches that key's failure by the constraint's name, or, where it takes a set of them, locks those still there (`FOR KEY SHARE`) before it inserts and leaves the others out
+- why: the foreign key keeps the data whole but answers with a 500 and an Error line, and takes back the rows written beside it; `ParentDeletedMidWriteTests` catches a new foreign key but not a new write through a key it already lists
+- code: TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
 - taken: 2026-12-22
