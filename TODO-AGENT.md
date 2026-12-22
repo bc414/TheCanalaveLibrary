@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0186
+next id: TA-0193
 
 ## Entries
 
@@ -477,4 +477,40 @@ next id: TA-0186
 - do: when an action was accepted and the page's reload after it fails, the page says in view that the action went through and that what it shows is out of date, with the Sign in link for an expired session, keeps what it had on screen and never stays on `Loading…`, as ModReportsPage.ReloadAfterActionAsync does
 - why: rejecting a story, an account or a link on /mod/submissions, an account action or an auto-approve change on /mod/users and saving a poll on /polls or in the blog post editor close their panel first, so the reload's message goes to a slot that is no longer drawn, and /polls also stays on `Loading…`; the approvals on /mod/submissions, a revoke on /mod/spotlight, the lineage and credit pages and My Lists show the reload's message as if the action had been refused; found by TA-0164's finisher's reading on 2026-12-22, not driven; the same fault was seen on /mod/reports and is fixed there
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor
+- added: 2026-12-22
+
+### TA-0186 · bug · A refused folder move takes the story out of the folder it was in
+- do: when moving a story from one group folder to another is refused, by the new folder's rating cap or because that folder is gone, the story stays filed where it was
+- why: the group page takes the story out of its old folder before it asks for the new one, in two calls, so the refusal leaves it in no folder; seen by TA-0163's builder in the browser on 2026-12-22, a T-rated story moved into an E-capped folder
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
+- added: 2026-12-22
+
+### TA-0187 · bug · A series that holds a taken-down story cannot be reordered
+- do: a series' owner can move the stories the series editor lists while a moderator's takedown hides another of its stories, and the hidden one keeps its place among them
+- why: the editor lists only the stories its owner can open and sends that order, while the server refuses any order that does not name every member, so every move is refused with `The provided story order doesn't match this series' current membership.`; seen by TA-0163's builder in the browser on 2026-12-22
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs
+- added: 2026-12-22
+
+### TA-0188 · bug · A refused tag save throws away what the moderator typed
+- do: when creating or editing a tag on /tags is refused, the form keeps every field as it was typed, with the refusal's message
+- why: TagEditorForm fills its fields from the tag again on every render of the page around it, the one that shows the refusal included; seen by TA-0163's builder in the browser on 2026-12-22 on an edit, a create by reading
+- code: TheCanalaveLibrary.SharedUI/Tags/TagEditorForm.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- added: 2026-12-22
+
+### TA-0190 · bug · The alerts bell keeps showing a follow that another tab ended
+- do: when switching a followed member's alerts is refused because the viewer no longer follows them, the button shows Follow with no bell, the vouch control beside it follows suit, and the refusal's message stays
+- why: FollowButton's bell only shows the message, so `Following` and the bell stay and are refused on every click; seen by TA-0163's correctness reviewer in the browser on 2026-12-22
+- code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor
+- added: 2026-12-22
+
+### TA-0191 · bug · A refused tag delete shows its message inside an empty New Tag form
+- do: when deleting a tag on /tags is refused, because it is in use or already gone, the message shows on the page or in the delete dialog, and no tag form opens
+- why: ConfirmDeleteAsync opens the tag editor to have a place for the message, with no tag to edit, so a blank New Tag form comes up with its Save button; seen by TA-0163's correctness reviewer in the browser on 2026-12-22
+- code: TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- added: 2026-12-22
+
+### TA-0192 · bug · Requesting a link's verification drops the links added to the story but not yet saved
+- do: when a link's verification request is accepted in the story editor, that link's row shows its new status and every other link row stays as the author left it, added, changed or removed ones included
+- why: the accepted request replaces the form's whole link list with the saved one, against its own summary that unsaved edits survive; found by TA-0163's correctness reviewer by reading on 2026-12-22 and confirmed by its finisher, not driven
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-22
