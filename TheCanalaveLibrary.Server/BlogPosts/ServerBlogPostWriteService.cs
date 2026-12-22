@@ -193,29 +193,19 @@ public class ServerBlogPostWriteService(
     /// <summary>
     /// The one delete shape for every blog-post subtype (owner ruling): the post's comments and
     /// polls through their base rows, then the post through <c>base_blog_posts</c> — all
-    /// <see cref="TptDelete.BlogPostAsync"/>, in one transaction the execution strategy owns (a bare
-    /// <c>BeginTransactionAsync</c> throws under <c>EnableRetryOnFailure</c>). The delegate tracks
-    /// nothing, and every statement is idempotent, so a retry is safe. Counters stay with the caller,
-    /// after this returns.
+    /// <see cref="TptDelete.BlogPostAsync"/>, in one <see cref="WriteTransaction"/>. Counters stay with the
+    /// caller, after this returns.
     /// <para><b>A 0-row delete is a lost race</b> (layer2-services.md §"Hard deletes of content
     /// parents"): two deletes of one post can both pass the caller's owner probe. The loser deletes
     /// nothing, so it throws <see cref="KeyNotFoundException"/> (rolling back) — the 404 a sequential
     /// re-delete gets — and never reaches the caller's counter decrement.</para>
-    /// <para><b>A lost commit acknowledgement is not replayed:</b> before retrying a transient failure the
-    /// strategy asks whether the post is gone, so a delete that committed answers success and the
-    /// caller's counter moves, where a replay would delete 0 rows and answer 404.</para>
     /// </summary>
-    private async Task DeleteWithDependentsAsync(int blogPostId)
-    {
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-        await strategy.ExecuteInTransactionAsync(
-            async ct =>
-            {
-                if (await TptDelete.BlogPostAsync(writeDb, blogPostId) == 0)
-                    throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
-            },
-            async ct => !await writeDb.BlogPosts.AnyAsync(b => b.BlogPostId == blogPostId, ct));
-    }
+    private Task DeleteWithDependentsAsync(int blogPostId) =>
+        WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            if (await TptDelete.BlogPostAsync(writeDb, blogPostId) == 0)
+                throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
+        });
 
     public async Task<LikeResultDto> ToggleLikeAsync(int blogPostId)
     {

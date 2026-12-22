@@ -197,7 +197,7 @@ public class ServerModerationWriteService(
 
         // No sibling closing (owner ruling): the target is unchanged and every other report on it is
         // still genuinely actionable — one moderator's "no" is a ruling on one complaint.
-        int? reporterUserId = await InResolveTransactionAsync(reportId, ReportStatusEnum.ResolvedNoAction, actionNotes, modId, async () =>
+        int? reporterUserId = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             Report report = await LockResolvableReportAsync(reportId);
 
@@ -222,7 +222,7 @@ public class ServerModerationWriteService(
     {
         int modId = ActiveUser.RequireModerator();
 
-        RemovalOutcome outcome = await InResolveTransactionAsync(reportId, ReportStatusEnum.ResolvedActionTaken, removalReason, modId, async () =>
+        RemovalOutcome outcome = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             // (1) Lock and guard the primary report.
             Report report = await LockResolvableReportAsync(reportId);
@@ -354,7 +354,7 @@ public class ServerModerationWriteService(
 
         // No sibling closing (owner ruling): the account changes, the reported artifact does not, and
         // every other report still asks a live question.
-        (int targetUserId, int? reporterUserId, bool standingBan) = await InResolveTransactionAsync(reportId, ReportStatusEnum.ResolvedActionTaken, reason, modId, async () =>
+        (int targetUserId, int? reporterUserId, bool standingBan) = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             Report report = await LockResolvableReportAsync(reportId);
 
@@ -605,13 +605,8 @@ public class ServerModerationWriteService(
         // to heal a split (layer2-services.md §"Records of a decision are not counters"). The flip is
         // conditional on PendingApproval, so a second moderator or an author withdraw in between
         // affects 0 rows → nothing is incremented.
-        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
-        // acknowledgement was lost would otherwise be replayed into the already-handled refusal, with no
-        // notification. The status alone answers it: a story that reached it another way (another
-        // moderator's approval, a now-trusted author's resubmit) is still the outcome this call wanted.
         DateTime now = DateTime.UtcNow;
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-        await strategy.ExecuteInTransactionAsync(async _ =>
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
             int affected = await writeDb.Stories
                 .Where(s => s.StoryId == storyId && s.StoryStatusId == StoryStatusEnum.PendingApproval
@@ -627,8 +622,7 @@ public class ServerModerationWriteService(
                 .Where(u => u.Id == authorId)
                 .ExecuteUpdateAsync(u => u.SetProperty(
                     x => x.ApprovedStorySubmissions, x => x.ApprovedStorySubmissions + 1));
-        },
-        async ct => await writeDb.Stories.AnyAsync(s => s.StoryId == storyId && s.StoryStatusId == approvedStatus, ct));
+        });
 
         if (authorId != modId) // no receipt for the moderator's own act (owner-ruled guardrail)
             await NotifyBestEffortAsync(() => notifications.NotifyStoryApprovedAsync(authorId, storyId),
@@ -750,31 +744,6 @@ public class ServerModerationWriteService(
     private readonly record struct HardDeleteOutcome(int? AuthorId, string? CoverPath);
 
     /// <summary>
-    /// Runs one resolve path in a single transaction the execution strategy owns
-    /// (<c>ExecuteInTransactionAsync</c>; a transaction begun outside the strategy throws under
-    /// <c>EnableRetryOnFailure</c>). The tracker is cleared first because a transient-failure retry
-    /// re-runs the whole delegate. Callers notify only after this returns, never inside the delegate, so
-    /// a retry cannot double-notify. Owning the transaction lets the strategy ask whether a commit whose
-    /// acknowledgement was lost landed, instead of replaying it into an already-resolved refusal: the
-    /// report must carry this call's status, moderator and text, so a resolve by another path (a sibling
-    /// closing, another tab) is not taken for this one. The committed attempt's result is returned, so
-    /// its notifications and cover delete still run.
-    /// </summary>
-    private async Task<T> InResolveTransactionAsync<T>(long reportId, ReportStatusEnum resolvedAs,
-        string? actionTaken, int modId, Func<Task<T>> body)
-    {
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteInTransactionAsync(
-            async _ =>
-            {
-                writeDb.ChangeTracker.Clear();
-                return await body();
-            },
-            async ct => await writeDb.Reports.AnyAsync(r => r.ReportId == reportId
-                && r.ReportStatusId == resolvedAs && r.ModeratorUserId == modId && r.ActionTaken == actionTaken, ct));
-    }
-
-    /// <summary>
     /// The guard: locks the report row (<c>FOR UPDATE</c>, inside the caller's transaction)
     /// and returns it tracked. Missing → <see cref="KeyNotFoundException"/> (404); not Open/UnderReview →
     /// <see cref="ModerationValidationException"/> (400). The lock serializes a second moderator, who
@@ -861,8 +830,8 @@ public class ServerModerationWriteService(
     /// empty between a circuit's calls (a request's scope is new): the transition checks decide on the current status, and
     /// <see cref="BumpSecurityStampIfEjectingAsync"/>'s full-row <c>UserManager</c> write puts back every
     /// column a stale copy held (a member's message-email unsubscribe, <c>ActiveReportCount</c>,
-    /// <c>ApprovedStorySubmissions</c>). The report-driven path's <see cref="InResolveTransactionAsync{T}"/>
-    /// clears the tracker before its own load.
+    /// <c>ApprovedStorySubmissions</c>). The report-driven path's <see cref="WriteTransaction"/> clears the
+    /// tracker before its own load.
     /// </summary>
     private Task<User?> LoadTargetUserAsync(int userId) =>
         writeDb.Users.SingleOrDefaultAsync(u => u.Id == userId);
@@ -884,7 +853,7 @@ public class ServerModerationWriteService(
     /// minutes; a mismatch ends the live circuit, and the next sign-in attempt is blocked by
     /// CanalaveSignInManager.CanSignInAsync. <c>UserManager</c> writes every column of
     /// <paramref name="targetUser"/>, so the caller must have loaded it fresh
-    /// (<see cref="LoadTargetUserAsync"/>, or after <see cref="InResolveTransactionAsync{T}"/>'s clear).
+    /// (<see cref="LoadTargetUserAsync"/>, or after <see cref="WriteTransaction"/>'s clear).
     /// </summary>
     private async Task BumpSecurityStampIfEjectingAsync(User targetUser, AccountStatusEnum newStatus)
     {
@@ -1164,9 +1133,9 @@ public class ServerModerationWriteService(
     /// post's comments and polls are deleted through their base rows by <see cref="TptDelete"/> — no
     /// cascade from a content parent reaches a TPT base row, and the parent → child FKs are RESTRICT,
     /// so the save would otherwise fail. That SQL runs at once while the <c>Remove</c> waits for the
-    /// caller's <c>SaveChangesAsync</c>; both sit inside <see cref="InResolveTransactionAsync{T}"/>'s
-    /// transaction. A Comment, Recommendation or Message is a loaded entity whose own removal deletes
-    /// every row it owns (a <c>BaseComment</c> removal deletes base and child rows).</para>
+    /// caller's <c>SaveChangesAsync</c>; both sit inside the resolve's <see cref="WriteTransaction"/>.
+    /// A Comment, Recommendation or Message is a loaded entity whose own removal deletes every row it
+    /// owns (a <c>BaseComment</c> removal deletes base and child rows).</para>
     /// </summary>
     private async Task<HardDeleteOutcome> ApplyHardDeleteAsync(ReportedEntityType type, long id)
     {

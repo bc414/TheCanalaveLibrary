@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -45,15 +44,8 @@ public class ServerChapterWriteService(
         // used to commit separately, so a failure between them left a chapter
         // whose PrimaryContentId stayed NULL for good. The throttle charge, the author gate and
         // validation stay outside the delegate, so an execution-strategy retry never charges twice.
-        IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
-        int chapterId = await strategy.ExecuteAsync(async () =>
+        int chapterId = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // A retried attempt must not inherit the failed one's tracked graph (the Spotlight
-            // precedent). Safe because a circuit's WriteGate runs one call at a time on this context, and a
-            // request makes one.
-            writeDb.ChangeTracker.Clear();
-            await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
-
             // At Read Committed the transaction alone does not serialize the MAX + 1 read below, so two
             // concurrent creates read the same number and the unique (story_id, chapter_number) index
             // refuses the loser as a 500. Locking the story row first makes the next create wait here
@@ -114,7 +106,6 @@ public class ServerChapterWriteService(
             chapter.PrimaryContentId = firstVersion.ChapterContentId;
             await writeDb.SaveChangesAsync();
 
-            await tx.CommitAsync();
             return chapter.ChapterId;
         });
 
@@ -149,13 +140,8 @@ public class ServerChapterWriteService(
         string? sanitizedBottom = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
         int wordCount           = ChapterText.CountWords(sanitizedText);
 
-        IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
-        long altVersionId = await strategy.ExecuteAsync(async () =>
+        long altVersionId = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // A retried attempt must not inherit the failed one's tracked graph (CreateChapterAsync's reason).
-            writeDb.ChangeTracker.Clear();
-            await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
-
             // The MAX + 1 read below races a concurrent add of the same chapter at Read Committed, so the
             // chapter row is locked first: the next add waits here, then reads the number after this one.
             await writeDb.Database.ExecuteSqlAsync(
@@ -192,7 +178,6 @@ public class ServerChapterWriteService(
 
             writeDb.ChapterContents.Add(altVersion);
             await writeDb.SaveChangesAsync();
-            await tx.CommitAsync();
             return altVersion.ChapterContentId;
         });
 
@@ -358,13 +343,8 @@ public class ServerChapterWriteService(
             throw new ChapterValidationException(
                 [$"Target position must be between 1 and {chapterCount}."]);
 
-        // EnableRetryOnFailure refuses bare user transactions — the whole unit runs through the
-        // execution strategy (UserDeletionService precedent).
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            await using var tx = await writeDb.Database.BeginTransactionAsync();
-
             int lo = Math.Min(fromNumber, toNumber);
             int hi = Math.Max(fromNumber, toNumber);
             List<Chapter> affected = await writeDb.Chapters
@@ -390,7 +370,6 @@ public class ServerChapterWriteService(
             await writeDb.SaveChangesAsync();
 
             await ShiftArcsForMoveAsync(storyId, fromNumber, toNumber);
-            await tx.CommitAsync();
         });
     }
 
@@ -398,8 +377,8 @@ public class ServerChapterWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        // The gate is a projection: the chapter entity is loaded inside the delegate, after the
-        // tracker is cleared (below).
+        // The gate is a projection: the chapter entity is loaded inside the delegate, whose tracker
+        // starts empty.
         var gate = await writeDb.Chapters
             .Where(c => c.ChapterId == chapterId)
             .Select(c => new { c.StoryId, c.Story.AuthorId })
@@ -410,16 +389,8 @@ public class ServerChapterWriteService(
 
         int storyId = gate.StoryId; // stable: a chapter never changes story
 
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
-        // acknowledgement was lost would otherwise be replayed into a 404 that skips the word-count
-        // refresh. Asked only for a transient failure, so a lost race still throws (the story delete's shape).
-        await strategy.ExecuteInTransactionAsync(async ct =>
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // Clear first (layer2-services.md §"Hard deletes of content parents"): a retried attempt must
-            // not inherit the failed one's tracked state.
-            writeDb.ChangeTracker.Clear();
-
             // The chapter's comments go first, through their base rows (owner ruling): no cascade
             // from chapters can reach base_comments, and chapter_comments.chapter_id is RESTRICT, so
             // the chapter delete below would fail while any comment remains. One set-based statement;
@@ -428,7 +399,7 @@ public class ServerChapterWriteService(
             await TptDelete.ChapterCommentsAsync(writeDb, chapterId);
 
             // Gone since the gate → a concurrent delete won; answer as a sequential re-delete would.
-            Chapter chapter = await writeDb.Chapters.FirstOrDefaultAsync(c => c.ChapterId == chapterId, ct)
+            Chapter chapter = await writeDb.Chapters.FirstOrDefaultAsync(c => c.ChapterId == chapterId)
                 ?? throw new KeyNotFoundException($"Chapter {chapterId} not found.");
             int deletedNumber = chapter.ChapterNumber; // read here: a reorder may land after the gate
 
@@ -465,8 +436,7 @@ public class ServerChapterWriteService(
                     writeDb.StoryArcs.Remove(arc);
             }
             await writeDb.SaveChangesAsync();
-        },
-        async ct => !await writeDb.Chapters.AnyAsync(c => c.ChapterId == chapterId, ct));
+        });
 
         await RefreshStoryWordCountAsync(storyId);
     }

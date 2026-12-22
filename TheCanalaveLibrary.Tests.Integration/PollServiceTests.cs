@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -478,6 +480,56 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         updated.Options.Single(o => o.PollOptionId == keepId).VoteCount.Should().Be(1); // vote survived rename+move
         updated.Options.Should().NotContain(o => o.PollOptionId == dropId);
         updated.TotalVoterCount.Should().Be(1);   // voter2's vote cascaded away with Piplup
+    }
+
+    [Fact]
+    public async Task Update_ACommitWhoseAcknowledgementIsLost_IsAppliedOnce()
+    {
+        // A replay would delete the option this edit added, with any vote already cast on it, and add it
+        // again: the poll reads the same, so the commits are what tells.
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+        await RenameDropAndAddThroughAsync(lostAck);
+        lostAck.Commits.Should().Be(1, "the commit landed, its acknowledgement was lost, and nothing was replayed");
+    }
+
+    [Fact]
+    public async Task Update_RetriedAfterAnAttemptThatRolledBack_WritesTheWholeEdit()
+    {
+        // The first attempt fails on its last save, with the renames and the removal it had saved tracked
+        // as stored although the rollback took them back.
+        InterleavingCommandInterceptor failsOnce = new(ConnectionString, "INSERT INTO poll_options",
+            failWith: new NpgsqlException("The connection dropped.", new IOException("connection reset")),
+            interceptReaders: true);
+        await RenameDropAndAddThroughAsync(failsOnce);
+        failsOnce.Fired.Should().BeTrue("the last save must have failed");
+    }
+
+    /// <summary>Renames the poll and its first option, drops the third and adds one, over a write context
+    /// carrying <paramref name="interceptor"/>, then asserts that the stored poll is exactly that edit.</summary>
+    private async Task RenameDropAndAddThroughAsync(IInterceptor interceptor)
+    {
+        int pollId = await CreateSitePollAsync();
+        PollDto poll = await GetPollAsync(pollId, _voterId);
+        PollEditDto dto = NewDto(name: "Best starter?");
+        dto.Options =
+        [
+            new PollOptionEditDto(poll.Options[1].PollOptionId, "Chimchar"),
+            new PollOptionEditDto(null, "Eevee"),
+            new PollOptionEditDto(poll.Options[0].PollOptionId, "Turtwig (the best)"),
+        ];
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using (IServiceScope scope = NewScope())
+        {
+            (ServerPollWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
+            await using (writeDb)
+                await svc.UpdatePollAsync(pollId, dto);
+        }
+
+        PollDto updated = await GetPollAsync(pollId, _modId, asMod: true);
+        updated.PollName.Should().Be("Best starter?");
+        updated.Options.OrderBy(o => o.SortOrder).Select(o => o.Text).Should().Equal("Chimchar", "Eevee", "Turtwig (the best)");
     }
 
     [Fact]

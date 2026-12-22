@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using TheCanalaveLibrary.Core;
 
@@ -473,17 +472,10 @@ public class ServerGroupWriteService(
         (List<string> collisions, int nextSortOrder) = await CheckPromotionAsync();
         if (collisions.Count > 0) throw new GroupValidationException(collisions);
 
-        IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
         try
         {
-            // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
-            // acknowledgement was lost would otherwise be replayed into a not-found.
-            await strategy.ExecuteInTransactionAsync(async _ =>
+            await WriteTransaction.RunAsync(writeDb, async () =>
             {
-                // The hard-delete precedent (layer2-services.md §"Hard deletes of content parents"): a
-                // retried delegate must not inherit a failed attempt's tracked state.
-                writeDb.ChangeTracker.Clear();
-
                 // Promoted sub-folders sort after the existing top-level folders, in their own order,
                 // instead of tie-sorting against them.
                 for (int i = 0; i < children.Count; i++)
@@ -503,8 +495,7 @@ public class ServerGroupWriteService(
                     .Where(f => f.GroupFolderId == groupFolderId)
                     .ExecuteDeleteAsync();
                 if (deleted == 0) throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
-            },
-            async ct => !await writeDb.GroupFolders.AnyAsync(f => f.GroupFolderId == groupFolderId, ct));
+            });
         }
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {

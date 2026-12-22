@@ -45,30 +45,15 @@ public class UserDeletionService(
     /// <returns>True if the user was deleted, false if not found.</returns>
     public async Task<bool> DeleteUserAsync(int userId)
     {
-        // EnableRetryOnFailure() (Program.cs DbContext registration — settled WU12, see
-        // layer2-services.md "DbContext Registration") enables Npgsql's retrying execution strategy,
-        // which refuses user-initiated transactions started directly via BeginTransactionAsync — the
-        // whole retriable unit (including the transaction) must run through CreateExecutionStrategy().
-        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
-        // acknowledgement was lost would otherwise be replayed, find no user and answer not found, skipping
-        // the avatar delete. Asked only for a transient failure.
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-
         // The avatar path the committed attempt saw (owner ruling). Declared out here so the blob
         // delete can run after the strategy returns: a retried delegate must not re-delete, and a blob
         // delete cannot roll back with a failed commit.
         string? avatarPath = null;
 
-        bool deleted = await strategy.ExecuteInTransactionAsync(async ct =>
+        bool deleted = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             // Reset per attempt, so only the attempt that commits decides what is deleted.
             avatarPath = null;
-
-            // Clear first (layer2-services.md §"Hard deletes of content parents"): the profile wall goes
-            // by raw SQL below, which never reaches the tracker, and EF refuses to Remove the user while
-            // a tracked UserProfileComment (a RESTRICT dependent) remains. A retried attempt must not
-            // inherit the failed one's tracked state either.
-            writeDb.ChangeTracker.Clear();
 
             // --- 0. LOCK THE USER ROW, to the end of the transaction ---
             // Every row that names this user through a foreign key checks it with FOR KEY SHARE, which
@@ -76,9 +61,9 @@ public class UserDeletionService(
             // otherwise land after steps 1–4 cleared its RESTRICT edge and fail the user delete (23001);
             // now it waits, then fails its own FK check once the user is gone.
             await writeDb.Database.ExecuteSqlAsync(
-                $"""SELECT 1 FROM "AspNetUsers" WHERE id = {userId} FOR UPDATE""", ct);
+                $"""SELECT 1 FROM "AspNetUsers" WHERE id = {userId} FOR UPDATE""");
 
-            var user = await writeDb.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+            var user = await writeDb.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)
             {
@@ -204,8 +189,7 @@ public class UserDeletionService(
             }
 
             return true;
-        },
-        async ct => !await writeDb.Users.AnyAsync(u => u.Id == userId, ct));
+        });
 
         // --- 9. DELETE THE AVATAR BLOB (owner ruling) ---
         // After the commit, outside the retry. Best-effort: the account is already gone, so a failed

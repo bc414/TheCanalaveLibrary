@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -97,6 +99,39 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(_otherUserId);
         Func<Task> act = () => MoveAsync(_storyId, 1, 2);
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    // ── Move: a transient failure ────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Move_ACommitWhoseAcknowledgementIsLost_MovesTheChapterOnce()
+    {
+        // A replay would move Ch C, which holds number 2 once the first attempt has landed.
+        await SeedChaptersAsync(5);
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+
+        await MoveThroughAsync(lostAck, 2, 4);
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        (await TitlesInOrderAsync()).Should().Equal("Ch A", "Ch C", "Ch D", "Ch B", "Ch E");
+        await AssertContiguousNumberingAsync(5);
+    }
+
+    [Fact]
+    public async Task Move_RetriedAfterAnAttemptThatRolledBack_StartsFromTheDatabasesNumbers()
+    {
+        // The first attempt fails on its second pass, with the moved range tracked at the negative numbers
+        // its first pass wrote and the rollback took back.
+        await SeedChaptersAsync(5);
+        InterleavingCommandInterceptor failsOnce = new(ConnectionString, "UPDATE chapters SET chapter_number",
+            failWith: new NpgsqlException("The connection dropped.", new IOException("connection reset")),
+            interceptReaders: true, fireOnMatch: 2);
+
+        await MoveThroughAsync(failsOnce, 2, 4);
+
+        failsOnce.Fired.Should().BeTrue("the second pass must have failed");
+        (await TitlesInOrderAsync()).Should().Equal("Ch A", "Ch C", "Ch D", "Ch B", "Ch E");
+        await AssertContiguousNumberingAsync(5);
     }
 
     // ── Move: arc-bound composition (WU45 settled rule) ──────────────────────────
@@ -279,6 +314,15 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = Factory.Services.CreateScope();
         IChapterWriteService svc = scope.ServiceProvider.GetRequiredService<IChapterWriteService>();
         await svc.MoveChapterAsync(storyId, from, to);
+    }
+
+    private async Task MoveThroughAsync(IInterceptor interceptor, int from, int to)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (ServerChapterWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerChapterWriteService>(scope, ConnectionString, interceptor);
+        await using (writeDb)
+            await svc.MoveChapterAsync(_storyId, from, to);
     }
 
     private async Task PublishAsync(int chapterId)

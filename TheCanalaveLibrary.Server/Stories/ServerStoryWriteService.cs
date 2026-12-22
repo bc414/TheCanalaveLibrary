@@ -303,26 +303,16 @@ public class ServerStoryWriteService(
 
         string? coverPath = null;
         int slotsReturned = 0;
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-        // The strategy owns the transaction so it can ask verifySucceeded before a retry. A commit that
-        // reached the database but whose acknowledgement was lost would otherwise be replayed: the
-        // replay finds the story gone and reports a completed delete as a 404, with no blob delete and
-        // no trace. Asked only for a transient failure, so a lost race (KeyNotFoundException) still
-        // throws (WU-AuthorStoryDelete review fixes, 2026-10-13).
-        await strategy.ExecuteInTransactionAsync(
-            async ct =>
+        await WriteTransaction.RunAsync(writeDb,
+            async () =>
             {
-                // Clear first: a retried attempt must not inherit the failed one's state
-                // (layer2-services.md §"Hard deletes of content parents").
-                writeDb.ChangeTracker.Clear();
-
                 // Captured inside the transaction, before the row delete (owner ruling): the
                 // cascade removes the listing row that names the cover. Only a rolled-back attempt is
                 // retried, so a retry recaptures the same path.
                 coverPath = await writeDb.StoryListings
                     .Where(l => l.StoryId == storyId)
                     .Select(l => l.CoverArtRelativeUrl)
-                    .FirstOrDefaultAsync(ct);
+                    .FirstOrDefaultAsync();
 
                 // Every chapter comment and reply of the story, one statement through base_comments (owner
                 // ruling, at story scope), after locking the story's chapters so no comment can land before the
@@ -340,11 +330,10 @@ public class ServerStoryWriteService(
                 // sequential re-delete does.
                 int deleted = await writeDb.Stories
                     .Where(s => s.StoryId == storyId && s.AuthorId == userId)
-                    .ExecuteDeleteAsync(ct);
+                    .ExecuteDeleteAsync();
                 if (deleted == 0)
                     throw new KeyNotFoundException($"Story with ID {storyId} not found.");
-            },
-            async ct => !await writeDb.Stories.AnyAsync(s => s.StoryId == storyId, ct));
+            });
 
         // After the strategy returns, never inside the retried delegate (owner ruling): best-effort, and the
         // orphan sweep collects a blob this misses. No counter moves (owner rulings; ApprovedStorySubmissions

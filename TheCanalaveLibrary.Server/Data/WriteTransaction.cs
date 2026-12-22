@@ -1,0 +1,73 @@
+using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+
+namespace TheCanalaveLibrary.Server;
+
+/// <summary>
+/// Runs a write of several statements in one transaction the execution strategy owns, never applied twice
+/// however often a transient failure makes the strategy retry it.
+/// <para>
+/// A commit can land and still fail for the caller, when the connection drops before its acknowledgement
+/// arrives. Replaying it would add the row again, act on numbers it already moved, or be refused by the
+/// change it made. So before a retry the strategy asks Postgres how that very transaction ended, by its id,
+/// rather than infer it from rows: another tab may have changed those since, and they cannot show a commit
+/// that is still running.
+/// </para>
+/// </summary>
+internal static class WriteTransaction
+{
+    /// <summary>How long a commit that outlived its connection may still run before the write fails.</summary>
+    private static readonly TimeSpan CommitWait = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Runs <paramref name="write"/>, commits it and returns the committed attempt's result. Each attempt
+    /// starts on an empty change tracker, so the delegate loads what it changes, and a retry never works from
+    /// what a rolled-back attempt left tracked. Emptying it is safe because a circuit's
+    /// <see cref="WriteGate"/> runs one call at a time on this context, and a request makes one. Post-commit
+    /// work (counters, notifications, blob deletes) follows the call, never inside the delegate.
+    /// </summary>
+    internal static async Task<T> RunAsync<T>(ApplicationDbContext writeDb, Func<Task<T>> write)
+    {
+        string transactionId = "";
+        return await writeDb.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
+            async ct =>
+            {
+                writeDb.ChangeTracker.Clear();
+                T result = await write();
+                transactionId = await writeDb.Database
+                    .SqlQuery<string>($"""SELECT pg_current_xact_id()::text AS "Value" """).SingleAsync(ct);
+                return result;
+            },
+            ct => LandedAsync(writeDb, transactionId, ct));
+    }
+
+    /// <inheritdoc cref="RunAsync{T}"/>
+    internal static Task RunAsync(ApplicationDbContext writeDb, Func<Task> write) =>
+        RunAsync(writeDb, async () =>
+        {
+            await write();
+            return true;
+        });
+
+    /// <summary>
+    /// Whether the transaction committed. Postgres finishes a commit whose connection dropped, so while it
+    /// runs the answer is not no: a replay then would wait on its locks and be applied on top of it.
+    /// </summary>
+    private static async Task<bool> LandedAsync(ApplicationDbContext writeDb, string transactionId, CancellationToken ct)
+    {
+        long start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            string status = await writeDb.Database
+                .SqlQuery<string>($"""SELECT pg_xact_status({transactionId}::xid8) AS "Value" """).SingleAsync(ct);
+            if (status != "in progress") return status == "committed";
+
+            // Not a transient error, so the strategy gives up here instead of replaying. The server may take
+            // far longer to notice a dead connection, and until then nothing says whether the write lands.
+            if (Stopwatch.GetElapsedTime(start) > CommitWait)
+                throw new DbUpdateException(
+                    $"Transaction {transactionId} was still in progress {CommitWait.TotalSeconds:0} seconds after its commit failed, so whether it lands is unknown and it is not retried.");
+            await Task.Delay(100, ct);
+        }
+    }
+}

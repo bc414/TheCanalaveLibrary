@@ -9,10 +9,9 @@ namespace TheCanalaveLibrary.Server;
 /// <para><b>Concurrency:</b> block capacity is a count-then-insert check, safe only when
 /// serialized — the whole redemption runs in one transaction holding
 /// <see cref="SpotlightLocks.BookingLockSql"/> (<c>pg_advisory_xact_lock(hashtext('canalave_spotlight_booking'))</c>,
-/// also taken by <see cref="SpotlightPlacementRelease"/>), wrapped in
-/// <c>CreateExecutionStrategy()</c> because <c>EnableRetryOnFailure</c> refuses bare
-/// user-initiated transactions (the <c>UserDeletionService</c> precedent). Redemption volume is
-/// a handful per month — one global lock is deliberate simplicity, not a bottleneck.</para>
+/// also taken by <see cref="SpotlightPlacementRelease"/>), run through <see cref="WriteTransaction"/>.
+/// Redemption volume is a handful per month — one global lock is deliberate simplicity, not a
+/// bottleneck.</para>
 ///
 /// <para>No <c>IWriteRateLimitService</c> here: the consumed slot <i>is</i> the rate limit
 /// (grants are mod-gated/capped). No notification fires at booking — go-live notifications come
@@ -59,17 +58,8 @@ public class ServerSpotlightWriteService(
             errors.Add($"Blocks can be booked at most {horizonDays} days ahead.");
         if (errors.Count > 0) throw new SpotlightValidationException(errors);
 
-        var strategy = writeDb.Database.CreateExecutionStrategy();
-        // The strategy owns the transaction so it can ask verifySucceeded before a retry: a commit whose
-        // acknowledgement was lost would otherwise be replayed into the already-used refusal. The slot's
-        // placement must carry this call's own timestamp, so another tab's redemption is not taken for it.
-        await strategy.ExecuteInTransactionAsync(async _ =>
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // A transient-failure retry re-runs this whole delegate; without a clean tracker the
-            // previous attempt's Add would duplicate. Nothing else is mid-flight on this context: a
-            // circuit's WriteGate runs one call at a time, and a request makes one.
-            writeDb.ChangeTracker.Clear();
-
             // Serialize all bookings — the capacity check below is count-then-insert. The author story
             // delete's slot release takes the same lock (SpotlightLocks).
             await writeDb.Database.ExecuteSqlRawAsync(SpotlightLocks.BookingLockSql);
@@ -156,7 +146,6 @@ public class ServerSpotlightWriteService(
             });
 
             await writeDb.SaveChangesAsync();
-        },
-        async ct => await writeDb.CommunitySpotlights.AnyAsync(cs => cs.SlotId == dto.SlotId && cs.DateCreated == now, ct));
+        });
     }
 }

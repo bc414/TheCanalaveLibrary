@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server.Data.Configurations;
@@ -115,7 +114,13 @@ public class ServerPollWriteService(
         return poll.PollId;
     }
 
-    public async Task UpdatePollAsync(int pollId, PollEditDto dto)
+    // The load and every check run in the retried transaction too: they decide what the edit writes, so a
+    // retry decides again from the database's rows.
+    public Task UpdatePollAsync(int pollId, PollEditDto dto) =>
+        WriteTransaction.RunAsync(writeDb, () => ApplyEditAsync(pollId, dto));
+
+    /// <summary><see cref="UpdatePollAsync"/>'s work, inside its transaction.</summary>
+    private async Task ApplyEditAsync(int pollId, PollEditDto dto)
     {
         BasePoll poll = await LoadAuthorizedPollWithOptionsAsync(pollId);
 
@@ -177,77 +182,64 @@ public class ServerPollWriteService(
         }
 
         // AllowMultiple is half of base_polls' alternate key (the vote rows' mode-FK target), and EF holds
-        // a key property read-only once saved, so a pre-vote mode change is written set-based inside the
-        // transaction below (layer1-data-model.md §"Column Conventions"). If a first vote lands after the
-        // hasVotes read, that UPDATE is what the database refuses.
-        bool modeChange = !hasVotes && dto.AllowMultiple != poll.AllowMultiple;
+        // a key property read-only once saved, so a pre-vote mode change is written set-based
+        // (layer1-data-model.md §"Column Conventions").
+        if (!hasVotes && dto.AllowMultiple != poll.AllowMultiple)
+        {
+            try
+            {
+                await writeDb.Polls
+                    .Where(p => p.PollId == poll.PollId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(p => p.AllowMultiple, dto.AllowMultiple));
+            }
+            // A first vote committed after the hasVotes read: the mode FK (no ON UPDATE action) refuses
+            // the UPDATE and the transaction rolls back. Same answer as the service check.
+            catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+                                           PollVoteConfiguration.PollModeForeignKey))
+            {
+                throw new PollValidationException(VoteModeLockedMessage);
+            }
+        }
 
         if (materialChange && hasVotes)
             poll.LastEditedAt = now;   // sweep picks this up after the 30-min quiet period
 
         // Options reconcile. The (PollId, SortOrder) and (PollId, Text) unique indexes are
-        // non-deferred, so reorders/renames go through a staged sequence inside one transaction:
+        // non-deferred, so reorders/renames go through a staged sequence inside the transaction:
         // 1) delete removed options; 2) retained options get updated text + temporary NEGATIVE
         // sort orders (can't collide with anything); 3) inserts + final sort orders (finals are
-        // >= 0, retained rows still negative when the inserts land). EnableRetryOnFailure demands
-        // the execution-strategy wrapper around the explicit transaction.
+        // >= 0, retained rows still negative when the inserts land).
         List<PollOption> removed = poll.PollOptions.Where(o => !retainedIds.Contains(o.PollOptionId)).ToList();
-
-        IExecutionStrategy strategy = writeDb.Database.CreateExecutionStrategy();
-        try
+        if (removed.Count > 0)
         {
-            await strategy.ExecuteAsync(async () =>
+            writeDb.PollOptions.RemoveRange(removed);   // votes cascade
+            await writeDb.SaveChangesAsync();
+        }
+
+        for (int i = 0; i < dto.Options.Count; i++)
+        {
+            if (dto.Options[i].PollOptionId is int id)
             {
-                await using IDbContextTransaction tx = await writeDb.Database.BeginTransactionAsync();
-
-                if (modeChange)
-                {
-                    await writeDb.Polls
-                        .Where(p => p.PollId == poll.PollId)
-                        .ExecuteUpdateAsync(set => set.SetProperty(p => p.AllowMultiple, dto.AllowMultiple));
-                }
-
-                if (removed.Count > 0)
-                {
-                    writeDb.PollOptions.RemoveRange(removed);   // votes cascade
-                    await writeDb.SaveChangesAsync();
-                }
-
-                for (int i = 0; i < dto.Options.Count; i++)
-                {
-                    if (dto.Options[i].PollOptionId is int id)
-                    {
-                        PollOption existing = byId[id];
-                        existing.Text = dto.Options[i].Text.Trim();
-                        existing.SortOrder = -(i + 1);
-                    }
-                }
-                await writeDb.SaveChangesAsync();
-
-                for (int i = 0; i < dto.Options.Count; i++)
-                {
-                    if (dto.Options[i].PollOptionId is int id)
-                        byId[id].SortOrder = i;
-                    else
-                        writeDb.PollOptions.Add(new PollOption
-                        {
-                            PollId = poll.PollId,
-                            Text = dto.Options[i].Text.Trim(),
-                            SortOrder = i,
-                        });
-                }
-                await writeDb.SaveChangesAsync();
-
-                await tx.CommitAsync();
-            });
+                PollOption existing = byId[id];
+                existing.Text = dto.Options[i].Text.Trim();
+                existing.SortOrder = -(i + 1);
+            }
         }
-        // A first vote committed after the hasVotes read: the mode FK (no ON UPDATE action) refuses the
-        // set-based UPDATE above and the transaction rolls back. Same answer as the service check.
-        catch (Exception ex) when (modeChange && DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
-                                       PollVoteConfiguration.PollModeForeignKey))
+        await writeDb.SaveChangesAsync();
+
+        for (int i = 0; i < dto.Options.Count; i++)
         {
-            throw new PollValidationException(VoteModeLockedMessage);
+            if (dto.Options[i].PollOptionId is int id)
+                byId[id].SortOrder = i;
+            else
+                writeDb.PollOptions.Add(new PollOption
+                {
+                    PollId = poll.PollId,
+                    Text = dto.Options[i].Text.Trim(),
+                    SortOrder = i,
+                });
         }
+        await writeDb.SaveChangesAsync();
     }
 
     public async Task ClosePollAsync(int pollId)

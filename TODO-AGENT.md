@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0168
+next id: TA-0170
 
 ## Entries
 
@@ -377,12 +377,6 @@ next id: TA-0168
 - code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor
 - added: 2026-12-21
 
-### TA-0161 · bug · A chapter create, an added version, a chapter move or a poll edit whose commit acknowledgement is lost is applied twice or answers 500
-- do: a chapter create, an alternate-version add, a chapter move and a poll edit whose commit landed but whose acknowledgement was lost answer success with the write applied once, as the story approval and the deletes do; and a chapter move or poll edit retried after an attempt that rolled back starts from the database's rows, not from what the failed attempt left tracked
-- why: each runs a bare transaction under the strategy's ExecuteAsync, so a retry replays a commit that landed: the create adds a second chapter and the version add a second version, the move moves whichever chapter now holds the number, and a poll edit that added or removed an option fails in SaveChanges; the move and the poll edit also never clear the tracker between attempts; the create and the move seen by TA-0153's correctness review in throwaway tests on 2026-12-21, the rest found by reading and confirmed by its finisher's reading, not observed
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
-- added: 2026-12-21
-
 ### TA-0162 · bug · Dragging a chapter in a list another tab has renumbered moves a different chapter
 - do: a chapter move names the dragged chapter by its id and never moves another one: when that chapter no longer holds the number the list showed, the move is refused with a message and changes nothing, and the chapter manager reloads as it does for a number that is gone
 - why: DropOnAsync sends only the two listed numbers and MoveChapterAsync moves whichever chapter now holds the first, so a stale list whose numbers are both still in range answers success on the wrong chapter with no message; seen by TA-0154's correctness review on WASM (dragging the draft listed as 3 onto 2 moved Chapter 2) and confirmed by its finisher's reading on 2026-12-21
@@ -417,4 +411,16 @@ next id: TA-0168
 - do: security.md, the Server csproj's comment and TO-0006's meanwhile line state the accepted risk for every advisory the scan lists on ImageSharp 3.1.12, GHSA-v76p-62qx-wwq2 included, with no count that goes stale
 - why: GitHub reviewed GHSA-v76p-62qx-wwq2 on 2026-10-26, after the 2026-10-12 assessment; its fault is in decoding a tiled fax TIFF and ImageUploadProcessor configures no TIFF decoder, so by reading the risk stands and only the record is short; seen in the build's NU1903 warnings by TA-0158's finisher on 2026-12-22
 - code: .claude/skills/canalave-conventions/security.md, TheCanalaveLibrary.Server/TheCanalaveLibrary.Server.csproj, TheCanalaveLibrary.Server/Images/ImageUploadProcessor.cs, TODO-OWNER.md
+- added: 2026-12-22
+
+### TA-0168 · bug · A create or a delete saved outside a transaction of its own is applied twice or answers an error when its acknowledgement is lost
+- do: a `SaveChangesAsync` that adds or removes rows outside `WriteTransaction`, the account pages' `UserManager` writes included, answers success with its rows written once when it landed but the acknowledgement was lost, a commit still running when its connection dropped counting as `WriteTransaction` counts it, and a retry after an attempt that rolled back still writes everything; fixed in the write context's save, which every one of them goes through, not service by service
+- why: under the retrying strategy EF replays a save whose outcome it does not know as if it rolled back, so a create with no unique key adds its row again and the others are refused by their unique index or by the row that is gone; TA-0161's search found them, and its builder's throwaway tests on 2026-12-22 saw a chapter comment posted twice, a site poll created twice, a poll delete fail with DbUpdateConcurrencyException and a report insert fail on its unique index; the rest are the same call, by reading (a `UserManager` update is refused by the concurrency stamp its landed save changed)
+- code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Passkeys.razor, TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentRevealRecorder.cs, TheCanalaveLibrary.Server/ContentGate/ServerContentRevealService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/SiteSettings/ServerSiteSettingsWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs
+- added: 2026-12-22
+
+### TA-0169 · bug · A status change made by one conditional statement whose reply is lost is refused as already handled
+- do: a story rejection, a story's submit, publish or unpublish, an external account or story link review and a lineage approval whose statement landed but whose reply was lost answer success once and still run their post-commit work (the notification, the counter), while a change that lost a race to another is still refused
+- why: each is one `ExecuteUpdateAsync` conditional on the status it read, which commits itself; the retrying strategy runs it again, it finds the status already changed, affects 0 rows and throws its refusal, skipping what follows; the story rejection seen in a throwaway test by TA-0161's builder on 2026-12-22, the others found by reading, not observed
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs
 - added: 2026-12-22

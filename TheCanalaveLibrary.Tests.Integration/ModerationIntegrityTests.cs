@@ -146,7 +146,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     public async Task HardDelete_ACommitWhoseAcknowledgementIsLost_AnswersSuccess_AndStillNotifies()
     {
         // The commit lands and its reply is lost: a replay would find the report resolved and refuse it,
-        // skipping the post-commit work. verifySucceeded sees it resolved and the call succeeds.
+        // skipping the post-commit work. The check sees that the transaction committed.
         int authorId = await SeedUserAsync("Author");
         int storyId = await SeedStoryAsync(authorId);
         string cover = $"/uploads/stories/{storyId}/cover.png";

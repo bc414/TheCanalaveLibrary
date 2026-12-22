@@ -157,6 +157,28 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         chapter.PrimaryContentId.Should().NotBe(altId);
     }
 
+    [Fact]
+    public async Task AddAlternateVersionAsync_ACommitWhoseAcknowledgementIsLost_AddsOneVersion()
+    {
+        // A replay would add the version again under the next sort order.
+        int chapterId = await CallCreateAsync(NewChapter("Primary"));
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+
+        long altId;
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerChapterWriteService svc, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerChapterWriteService>(scope, ConnectionString, lostAck);
+            await using (writeDb)
+                altId = await svc.AddAlternateVersionAsync(chapterId, NewChapter("Alternate"));
+        }
+
+        lostAck.Fired.Should().BeTrue("the first commit's acknowledgement must have been lost");
+        (Chapter chapter, List<ChapterContent> versions) = await LoadChapterAsync(chapterId);
+        versions.Select(v => v.ChapterContentId).Should().Equal([chapter.PrimaryContentId!.Value, altId]);
+        chapter.VersionCount.Should().Be(2);
+    }
+
     // --- SetPrimaryVersionAsync ---
 
     [Fact]

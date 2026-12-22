@@ -367,8 +367,8 @@ without it, the write lands, and the test fails on what that write breaks. Prece
 **Simulating a lost commit acknowledgement.** A `DbTransactionInterceptor` whose
 `TransactionCommittedAsync` throws a transient error once (an `NpgsqlException` wrapping an
 `IOException`) lets the commit land and then tells the execution strategy it failed — what a connection
-dropped after the commit looks like. It proves that a strategy-run write passes `verifySucceeded`
-instead of replaying. Precedent: `StoryDeletionTests.ACommitWhoseAcknowledgementIsLost_IsNotReplayedIntoA404`.
+dropped after the commit looks like. It proves that the write asks how its transaction ended
+instead of replaying it. Precedent: `StoryDeletionTests.ACommitWhoseAcknowledgementIsLost_IsNotReplayedIntoA404`.
 
 **A re-entry test must not await the second call before asserting it was refused.** When a gated fake
 makes a call wait (a `TaskCompletionSource` the test releases later), a second call that the guard failed

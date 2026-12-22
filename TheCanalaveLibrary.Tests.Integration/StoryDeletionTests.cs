@@ -468,7 +468,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     {
         // Review fixes (2026-10-13). The commit reaches the database and the reply is lost (a dropped
         // connection), so the strategy sees a transient error. A replay would find the story gone and
-        // answer 404 for a delete that happened; verifySucceeded sees it gone and reports success.
+        // answer 404 for a delete that happened; the check sees that the transaction committed.
         int slotId = await GrantSlotToReaderAsync();
         await RedeemAsReaderAsync(slotId, NextBlockStart);
         LostCommitAcknowledgement lostAck = new();
@@ -528,14 +528,15 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     /// Fires once. Every lost-acknowledgement test uses it.</summary>
     internal sealed class LostCommitAcknowledgement : DbTransactionInterceptor
     {
-        private int _fired;
+        /// <summary>Commits that reached the database: 1 unless the write was replayed.</summary>
+        public int Commits { get; private set; }
 
-        public bool Fired => Volatile.Read(ref _fired) == 1;
+        public bool Fired => Commits > 0;
 
         public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
             CancellationToken cancellationToken = default)
         {
-            if (Interlocked.Exchange(ref _fired, 1) == 0)
+            if (++Commits == 1)
                 throw new NpgsqlException("The commit's acknowledgement was lost.", new IOException("connection reset"));
             return Task.CompletedTask;
         }

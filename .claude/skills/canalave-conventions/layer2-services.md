@@ -139,7 +139,7 @@ Mechanics:
   passes and every column changed since the load goes back to the old value: a counter, a member's
   message-email unsubscribe. So a method that hands a `User` to `UserManager`, or decides on its current
   values, loads it in the same call (`ServerModerationWriteService.LoadTargetUserAsync`; the
-  report-driven account action inside `InResolveTransactionAsync`); what remains is the milliseconds
+  report-driven account action inside its `WriteTransaction`); what remains is the milliseconds
   between that load and the save, Identity's own design, accepted.
   **A gate that only reads another entity's values projects them; it never tracks the entity**
   (`.claude/rules/layers/services.md`, Gates project what they read).
@@ -214,6 +214,9 @@ Use `ReadOnlyApplicationDbContext` (`NoTracking`) and project straight to DTOs w
 
 Use `ApplicationDbContext` with tracked entities. Load → mutate → save.
 
+A write that needs several statements to commit together runs through `WriteTransaction.RunAsync`
+(`Server/Data/WriteTransaction.cs`, whose doc comment says why).
+
 Durable user intent — including Favorite/Follow/Ignore toggles — always takes this direct path
 (the old "Redis write-behind for interactions" plan was a SQL-Server-era artifact: its
 protect-reads-from-write-locks rationale is void under Postgres MVCC, and the 2s client debounce
@@ -228,8 +231,7 @@ skips inserting the listing/detail rows (`CreateStoryAsync`'s lesson, which the 
 
 The ruling is `.claude/rules/layers/data-model.md`, TPT FK posture. A content parent that owns TPT
 children (a chapter, a blog post, a story via its chapters, a profile wall) is deleted in this order,
-inside **one** transaction the execution strategy owns (`ExecuteInTransactionAsync`, for the reason
-under the two transaction edges below):
+inside **one** `WriteTransaction.RunAsync`:
 1. **`TptDelete` first** (`Server/Data/TptDelete.cs`) — the base rows of every TPT child, set-based raw
    SQL.
 2. **Then the parent**, by EF `Remove` on a loaded entity or by the helper's own base-row `DELETE`
@@ -251,30 +253,22 @@ parent". Skip step 1 and the delete fails with 23001 (`restrict_violation` — P
 partial delete.
 - **The helper's SQL runs immediately; EF's `Remove` waits for `SaveChangesAsync`.** Both must be in
   the same transaction, or a failure between them leaves the children gone and the parent standing.
-- **A delegate that `Remove`s the parent through EF starts with `writeDb.ChangeTracker.Clear()` and
-  loads the parent inside the delegate** (the existence/owner gate before the delegate is a projection).
-  Two reasons. The `WriteGate` empties the context between calls, not within one, so a TPT child the
-  call tracked before the delegate is still tracked; the raw `DELETE` never reaches the tracker, and EF
-  refuses to delete a principal while a tracked dependent of a RESTRICT relationship remains
-  (`InvalidOperationException`, "the association … has been severed"). And a retried delegate must not
-  inherit the failed attempt's tracked state. Callers that delete the parent by raw SQL
-  (`TptDelete.BlogPostAsync`) are immune to the first reason.
+- **A delegate that `Remove`s the parent through EF loads it inside the delegate, on the tracker
+  `RunAsync` has emptied** (the existence/owner gate before the delegate is a projection). The `WriteGate`
+  empties the context between calls, not within one, so without that a TPT child the call tracked before
+  the delegate would still be tracked; the raw `DELETE` never reaches the tracker, and EF refuses to
+  delete a principal while a tracked dependent of a RESTRICT relationship remains
+  (`InvalidOperationException`, "the association … has been severed").
 - **Never `Include` the TPT children on a delete path** — the same refusal, from the delete's own load.
 - **A 0-row base delete is a lost race, not a success.** Two deletes of one post can both pass the
   owner probe; `TptDelete.BlogPostAsync` returns the rows deleted, and the loser (0) throws
   `KeyNotFoundException` inside the delegate, so it rolls back and never reaches the counter
   decrement — the counter moves only on the actual delete.
-- **Two transaction edges are closed:**
-  - *A child posted mid-delete.* Each `TptDelete` scope locks its parent `FOR UPDATE` before deleting
-    the children (the story's chapters, the chapter, the blog post), and `UserDeletionService` locks the
-    user row first, which also holds off its non-TPT RESTRICT edges. A child insert's FK check then waits
-    and fails once the parent is gone, instead of landing between the helper and the parent delete and
-    failing that with 23001.
-  - *A lost commit acknowledgement.* The story, chapter, blog-post and account deletes run under
-    `ExecuteInTransactionAsync(operation, verifySucceeded)`, which asks whether the parent is gone before
-    retrying, so a delete that committed answers success and runs its post-commit work instead of a
-    replay answering not found (§"Author story deletion"). The moderation hard delete rides its resolve's
-    transaction, whose check reads the report instead (§"Resolve paths — lock, guard, then transition").
+- **A child posted mid-delete** waits. Each `TptDelete` scope locks its parent `FOR UPDATE` before deleting
+  the children (the story's chapters, the chapter, the blog post), and `UserDeletionService` locks the
+  user row first, which also holds off its non-TPT RESTRICT edges. A child insert's FK check then waits
+  and fails once the parent is gone, instead of landing between the helper and the parent delete and
+  failing that with 23001.
 - A comment, poll or recommendation delete removes a loaded entity of its own and needs no helper.
 
 **Blog-post lifecycle methods are per subtype.** Each subtype has its own methods with its own gate:
@@ -289,15 +283,9 @@ post (`AuthorId` NULL after account deletion) is owned by nobody — `Unauthoriz
 
 The ruling is `.claude/rules/features/stories.md`, Author story deletion (archive permanence).
 
-**The order** — one `CreateExecutionStrategy().ExecuteInTransactionAsync(operation, verifySucceeded)`,
-never a loop of `DeleteChapterAsync` (that would renumber and refresh word counts for a parent that is
-going away, in O(chapters) transactions). `ServerStoryWriteService.DeleteStoryAsync` holds the steps;
-the reasons a change to them must keep:
-- *The strategy owns the transaction*, so it can ask `verifySucceeded` (is the story gone?) before
-  retrying a transient failure. A commit that reached the database but whose acknowledgement was lost
-  would otherwise be replayed, find the story gone, and answer 404 for a delete that happened, skipping
-  the blob delete and the trace. The check runs only for a transient failure, so a lost race still
-  throws.
+**The order** — one `WriteTransaction.RunAsync`, never a loop of `DeleteChapterAsync` (that would renumber
+and refresh word counts for a parent that is going away, in O(chapters) transactions).
+`ServerStoryWriteService.DeleteStoryAsync` holds the steps; the reasons a change to them must keep:
 - The cover path is captured inside the transaction, before the row delete. Only a rolled-back attempt
   is retried, so a retry recaptures the same path.
 - After the commit, one `LogInformation` records the deletion — the durable trace of an irreversible
@@ -1834,11 +1822,8 @@ case). Reject is unguarded, so a moderator can always clear the queue.
 `WHERE story_id = @id AND story_status_id = @current`; 0 rows affected throws a user-facing validation
 exception ("reload" for the author, "already handled" for a moderator) instead of overwriting. This closes
 double-approve, approve-vs-withdraw and the author's own lost update. Approve wraps the status flip and the
-author's `ApprovedStorySubmissions + 1` in one transaction the execution strategy owns
-(`ExecuteInTransactionAsync`; 0 rows → throw, nothing incremented), whose `verifySucceeded` asks whether the
-story has the approved status, so an approval whose commit acknowledgement was lost is not refused as
-already handled; the `StoryApproved` notification stays best-effort after commit. No
-optimistic-concurrency token.
+author's `ApprovedStorySubmissions + 1` in one `WriteTransaction` (0 rows → throw, nothing incremented); the
+`StoryApproved` notification stays best-effort after commit. No optimistic-concurrency token.
 
 **Publish anchors.** Why `Story.PublishedDate` is nullable (**NULL = never published on this site**)
 and never re-stamped, why the chapter anchor is chapter-level, and why imports never backdate:
@@ -1964,19 +1949,13 @@ the Group arm's founder snapshot (`groups.creator_id`, often NULL), never the me
 ### Resolve paths — lock, guard, then transition
 
 `ResolveNoActionAsync`, `ResolveWithRemovalAsync` and `ApplyAccountActionAsync` each run inside one
-transaction the execution strategy owns (`InResolveTransactionAsync`:
-`CreateExecutionStrategy().ExecuteInTransactionAsync(operation, verifySucceeded)`, `ChangeTracker.Clear()`
-first). Its `verifySucceeded` asks whether the report carries this call's status, moderator and
-`ActionTaken`, so a resolve whose commit landed but whose acknowledgement was lost answers success and
-runs its post-commit work instead of a replay refusing it as already resolved; matching the text too
-keeps a resolve of the same report by another path (a sibling closing, another tab) from passing for
-this one. Each path opens with
+`WriteTransaction.RunAsync`. Each path opens with
 `LockResolvableReportAsync`: `SELECT * FROM reports WHERE report_id = … FOR UPDATE` via `FromSql`
 (materialized with `ToListAsync`, never composed further — EF would wrap the locking query as a
 subquery). The row lock serializes a second moderator: they block, then read the committed status and
 are refused — so the counter is decremented only on the actual transition, without a concurrency
 token. The counter adjustment runs **inside** the transaction (the row lock needs one anyway).
-**Notifications run after the strategy call returns, never inside the retried delegate**, each in
+**Notifications run after `RunAsync` returns, never inside the retried delegate**, each in
 its own best-effort `try/catch`. A `ClaimReportAsync` claim is triage bookkeeping, not a lock.
 
 ### Sibling closing on removal
@@ -2412,11 +2391,7 @@ the mod escape hatch).
 data rewrite — existing placements keep their concrete `StartDate`/`EndDate`.
 
 **Redemption is the concurrency-sensitive write.** `RedeemSlotAsync` validates inside one
-transaction serialized by the booking advisory lock (`DEFAULTS.md`), which the execution strategy owns
-(`ExecuteInTransactionAsync`) because `EnableRetryOnFailure` refuses bare
-`BeginTransactionAsync` (the `UserDeletionService` precedent); its `verifySucceeded` asks for the slot's
-placement stamped by this call, so a booking whose commit acknowledgement was lost is not refused as
-already used. Two users racing for the last
+`WriteTransaction` serialized by the booking advisory lock (`DEFAULTS.md`). Two users racing for the last
 opening in a block must not both succeed — count-then-insert is only safe under the lock.
 Validation is server-authoritative; UI affordances are not gates: no self-spotlight (the UI's
 `StoryTitlePicker ExcludeStoryId` can't express "all my stories", so this is service-enforced); an
