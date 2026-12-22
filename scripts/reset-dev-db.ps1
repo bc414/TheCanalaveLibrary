@@ -52,7 +52,7 @@ Write-Host "Database dropped. Next Development server start recreates + migrates
 
 # 3. Optionally bring the server straight back up (which performs the rebuild now).
 if ($Restart) {
-    & (Join-Path $PSScriptRoot "start-dev-server.ps1") -Background -Port $ServerPort
+    & (Join-Path $PSScriptRoot "start-dev-server.ps1") -Background -Port $ServerPort -Database $Database
     exit $LASTEXITCODE
 }
 exit 0

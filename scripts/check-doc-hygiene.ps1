@@ -45,9 +45,10 @@ $fileCheckAllowlist = '^(Foo\w*\.|Component\.razor\.|dotnet\.runtime\.js$|tailwi
 $repoFileIndex = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 # -Force and the either-separator exclusion keep CI (Linux) in parity with Windows: on Linux every
 # dot-prefixed directory is hidden, so without -Force the index never sees .claude/ or .github/ and
-# every doc cross-reference reads as MISSING (411 false violations on CI until 2026-09-29).
+# every doc cross-reference reads as MISSING (411 false violations on CI until 2026-09-29). The TCL run's
+# copies of the repo, under .claude/run/, are left out: a file deleted here would still be found in one.
 Get-ChildItem -Recurse -File -Force -Path . |
-    Where-Object { $_.FullName -notmatch '[\\/](bin|obj|node_modules|\.git|TestResults)[\\/]' } |
+    Where-Object { $_.FullName.Substring($PWD.Path.Length) -notmatch '[\\/](bin|obj|node_modules|\.git|TestResults|\.claude[\\/]run)[\\/]' } |
     ForEach-Object { [void]$repoFileIndex.Add($_.Name) }
 foreach ($doc in $liveDocs) {
     # -CaseSensitive: real file extensions are lowercase; skips namespace-shaped tokens

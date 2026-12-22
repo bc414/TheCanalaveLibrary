@@ -17,6 +17,13 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   and their groups come before the rest; with no users and no real data, engineering soundness
   sets the order (typed 2026-12-08: "The site isn't ready for any usage. I want the best path to
   engineering soundness. There isn't any real data yet.").
+- **The run's expansion works two items in one step wherever two can share it, to put the usage
+  that is doubled until 2027-01-03 into real bugs sooner:** each is built, reviewed and fixed in a git
+  worktree of its own, then one agent combines them on master, runs one full check on both and commits them one
+  after the other. For the run this replaces the plugin's `Only one agent writes to a repo at a time`,
+  and the first commit rests on a check that also held the second. Two independent lanes, each landing
+  by itself, were put to him and not taken (typed 2026-12-22: "What about if it's still single threaded
+  workflow but the agents are duplicated and the full check is shared and two commits back to back?").
 - **The run's skills and workflow are TCL's own:** expansion, consolidation and the run's workflow
   live in this repo and nowhere in the plugin, since StoryPlanner 3, the plugin's other user, has no
   use for them and plugin edits go live in its sessions (typed 2026-11-28: "Go with A, only in

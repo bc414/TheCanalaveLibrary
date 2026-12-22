@@ -14,7 +14,10 @@ description: >
 ## Two run paths — pick one, they're mutually exclusive
 
 Both bind the web app to `http://localhost:5028`, so only one can run at a time (every start
-script refuses to start if 5028 is taken). All verification techniques below — curl, browser
+script refuses to start if 5028 is taken). A second server-only app, from another git worktree, runs
+beside it only on a port and a database of its own: `-Port` and `-Database` on
+`start-dev-server.ps1`, `-Port` on `stop-dev-server.ps1`, `-ServerPort` and `-Database` on
+`reset-dev-db.ps1`. All verification techniques below — curl, browser
 tools, DevLoginBar, dev diagnostics endpoints — work identically under either path.
 
 | | **Server-only** (default) | **Aspire** |

@@ -1,6 +1,6 @@
 ---
 name: run-browser-agent
-description: Every agent of the TCL run's workflow, kept from every browser but two Playwright MCP servers of the run's own, which only one of its agents at a time drives. Any other agent that drives a browser is a browser-agent.
+description: Every agent of the TCL run's workflow but those of a pair's second item, which are browser-agents, kept from every browser but two Playwright MCP servers of the run's own, which only one of its agents at a time drives. Any other agent that drives a browser is a browser-agent.
 disallowedTools: mcp__playwright, mcp__playwright-b, mcp__agent-browser-a, mcp__agent-browser-b, mcp__claude-in-chrome
 mcpServers:
   - run-browser-a:

@@ -6,6 +6,8 @@
 #
 #   .\scripts\start-dev-server.ps1                # foreground (Ctrl+C to stop) - manual use
 #   .\scripts\start-dev-server.ps1 -Background    # detached, logs to file, waits for "Now listening"
+#   .\scripts\start-dev-server.ps1 -Background -Port 5038 -Database TheCanalaveLibraryDB_B
+#                                                 # a second app beside the first, on a database of its own
 #
 # NOTE: keep this file ASCII-only (PowerShell 5.1 + BOM-less file encoding trap).
 # Workflow doc: .claude/skills/run-server/SKILL.md
@@ -13,7 +15,8 @@
 param(
     [switch]$Background,
     [int]$Port = 5028,
-    [string]$LogPath = (Join-Path $env:TEMP "canalave-dev-server.log")
+    [string]$Database,
+    [string]$LogPath = (Join-Path $env:TEMP $(if ($Port -eq 5028) { "canalave-dev-server.log" } else { "canalave-dev-server-$Port.log" }))
 )
 
 Set-StrictMode -Version Latest
@@ -30,6 +33,10 @@ if ($existing) {
 }
 
 $env:ASPNETCORE_ENVIRONMENT = "Development"
+if ($Database) {
+    # Dev-only credentials, mirroring appsettings.Development.json, whose database this replaces.
+    $env:ConnectionStrings__canalavedb = "Server=localhost;Port=5432;Database=$Database;User Id=postgres;Password=butterfree;"
+}
 
 if (-not $Background) {
     Write-Host "Starting dev server (foreground) on $urls - Ctrl+C to stop."

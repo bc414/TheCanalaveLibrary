@@ -1,6 +1,6 @@
 ---
 name: browser-agent
-description: Any agent of The Canalave Library that drives a browser outside the TCL run's workflow, from two Playwright MCP servers of its own; two browser-agents running at once share them, so run one at a time.
+description: Any agent of The Canalave Library that drives a browser outside the TCL run's workflow, and within it the agents of a pair's second item, from two Playwright MCP servers of its own; browser-agents running at once share them, so only one may drive a browser at a time, and none outside the run while it works a pair.
 disallowedTools: mcp__playwright, mcp__playwright-b, mcp__run-browser-a, mcp__run-browser-b, mcp__claude-in-chrome
 mcpServers:
   - agent-browser-a:

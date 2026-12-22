@@ -113,10 +113,10 @@ next id: DF-0030
 - taken: 2026-12-01
 
 ### DF-0019 · unseen · Which Playwright MCP tools agents may call without a permission prompt
-- default: every tool of the session's two Playwright MCP servers runs without a prompt, and `browser_run_code_unsafe` is denied outright on those and on the servers each agent type starts for itself
+- default: every tool of the session's two Playwright MCP servers and of the two that each browser agent type starts for itself runs without a prompt, but `browser_run_code_unsafe`, which is denied outright on all six
 - why: an unattended session or agent cannot answer prompts, and that one tool runs code in the server's own process on this machine, beyond the shell deny rules; the cost is that an agent may take the browser to any site and upload any local file to it unasked
 - code: .claude/settings.json, .mcp.json, .claude/agents/browser-agent.md, .claude/agents/run-browser-agent.md
-- taken: 2026-12-03
+- taken: 2026-12-22
 
 ### DF-0020 · convention · What marks a fault an error boundary contained, so the smoke tier sees it
 - default: every error-boundary fallback the site renders carries a `data-error-boundary` attribute: a new boundary is a `CanalaveErrorBoundary`, and a custom `ErrorContent` carries the attribute itself
