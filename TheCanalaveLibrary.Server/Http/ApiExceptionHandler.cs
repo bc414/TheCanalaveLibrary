@@ -57,7 +57,7 @@ public sealed class ApiExceptionHandler(
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
 
         // The envelope's traceId extension is ConfigureProblemDetails' (registered in Program.cs);
-        // the client reconstructs ServerFaultException(traceId) from it, ClientHttpHelpers' default arm.
+        // the client reconstructs ServerFaultException(traceId) from it in ServerFaultHandler.
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,

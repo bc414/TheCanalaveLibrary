@@ -13,7 +13,7 @@ namespace TheCanalaveLibrary.Client;
 /// for <see cref="MessagingPermissionException"/> (the <c>AllowPrivateMessages</c> gate,
 /// <c>StartConversationAsync</c> only; message read through from <c>ProblemDetails.Detail</c>).
 /// Everything else (400 → <see cref="MessagingValidationException"/> from the error lines;
-/// 401/404/429/5xx) delegates to the shared <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>.
+/// 401/404/429) delegates to the shared <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>.
 /// </para>
 /// </summary>
 public sealed class ClientMessagingWriteService(HttpClient http)

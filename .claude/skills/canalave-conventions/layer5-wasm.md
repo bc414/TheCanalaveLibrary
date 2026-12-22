@@ -108,8 +108,8 @@ with `PostAsJsonAsync`; the pattern is `StoryEndpoints`' `/query` and
   `ThrowIfReadFailedAsync`, whose 400 arm surfaces the detail as an
   `InvalidOperationException` (§"The Error-Translation Contract").
 - **The endpoint is a plain pass-through that never answers a typed 400**:
-  `EnsureSuccessStatusCode` — a failure there is a client bug or a fault, not a user-facing
-  validation case.
+  `EnsureSuccessStatusCode` — a failure there is a client bug, not a user-facing validation case
+  (a server fault has already thrown in `ServerFaultHandler`).
 
 Sub-route naming: `/query` when the interface has exactly one such read; a short descriptive
 segment (`/neighbors/story`, `/neighbors/user`) when it has more than one — mirror the
@@ -216,14 +216,15 @@ XValidationException([.. errs])`; Poll and Spotlight have both ctors, so the lis
 families join it (`errs => new TagValidationException(string.Join(" ", errs))`, likewise
 `ImportException` and the BCL types). The signature changed rather than gaining an overload, so
 the compiler found every call site: an implicitly typed `msg => new X([msg])` would have bound
-silently to a kept `Func<string, …>`. **Every arm that matches the table's
+silently to a kept `Func<string, …>`. **The 500 row is `ServerFaultHandler`'s, for every request**
+(`error-handling.md` §"The API error envelope"). **Every 4xx arm that matches the table's
 standard mapping delegates to `ClientHttpHelpers.ThrowIfWriteFailedAsync`/`ThrowIfReadFailedAsync`
 rather than re-switching** — a private override is reserved for a *documented deviation* from the
 table (Messaging's 403 → `MessagingPermissionException`, Groups' content-rating 403
 disambiguation), not for the standard arms. Read services whose server counterpart can throw get
-the same treatment via `ThrowIfReadFailedAsync`; genuinely public reads (theme resolution, tag
-directory, external-platform lookup) are left untranslated by design. **The exception:** a read
-whose server impl can throw a feature validation exception the user must read reuses
+the same treatment via `ThrowIfReadFailedAsync`; the 4xx of genuinely public reads (theme
+resolution, tag directory, external-platform lookup) is left untranslated by design. **The
+exception:** a read whose server impl can throw a feature validation exception the user must read reuses
 `ThrowIfWriteFailedAsync` with that family's factory, since only it rebuilds the type and the error
 list — §"Reads with non-scalar parameters" → "Which translator a read uses".
 

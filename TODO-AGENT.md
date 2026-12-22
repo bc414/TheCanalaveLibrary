@@ -365,12 +365,6 @@ next id: TA-0160
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
 
-### TA-0150 · bug · A WASM read that hits a server fault is logged again in the browser and shown with a client-made id
-- do: a client read that gets ApiExceptionHandler's 5xx envelope throws ServerFaultException with the envelope's traceId, as the writes and the translated reads do, so an error boundary or catch site it reaches logs nothing and shows the server's id
-- why: GetFromJsonAsync, GetPagedFromJsonAsync and GetNullableFromJsonAsync fail through EnsureSuccessStatusCode, so the fault arrives as an HttpRequestException that CanalaveErrorBoundary logs at Error with a Guid; seen by TA-0122's correctness reviewer on 2026-12-20, when a signed-out WASM move to Groups with the groups table renamed showed `Error ID: d9ab88b3792a4e1c` and a browser `fail:` from GroupsPage.LoadAsync while the server logged `Unhandled exception on /api/groups`
-- code: TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs
-- added: 2026-12-20
-
 ### TA-0151 · bug · The inbox preview can show a different message from the one a thread shows last when send times tie
 - do: the conversation list's preview picks the message the thread shows last, the highest id among those tied on the latest send time, keeping the preview's measured subquery shape and checking its plan by the same measurement
 - why: GetConversationsAsync's LastMessageHtmlPrefix orders by DateSent alone while the thread breaks a tie by MessageId since TA-0128, so a tie on the latest send time can preview one message and end the thread on another; seen by TA-0128's fidelity review and confirmed by its finisher's reading on 2026-12-21

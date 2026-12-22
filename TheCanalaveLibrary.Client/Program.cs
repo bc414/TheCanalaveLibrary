@@ -118,8 +118,9 @@ builder.Services.AddScoped<IAccountStatusReadService, ClientAccountStatusReadSer
 // shared Core OptimisticSpriteReadService over the server's sprite root from ClientRuntimeConfig.
 
 // Register HttpClient for dependency injection into services
-// The base address is configured to point to the server application.
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+// The base address is configured to point to the server application; the handler turns every
+// server fault into ServerFaultException.
+builder.Services.AddScoped(sp => new HttpClient(new ServerFaultHandler(new HttpClientHandler())) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
 WebAssemblyHost host = builder.Build();
 

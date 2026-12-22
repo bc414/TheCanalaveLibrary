@@ -15,7 +15,7 @@ namespace TheCanalaveLibrary.Client;
 /// carries the message) to the same status code. The client disambiguates the same way the server
 /// distinguishes them: a non-null <c>Detail</c> means the rating ceiling was exceeded; an empty body
 /// means a plain authorization failure. This is the one arm this class still handles privately —
-/// everything else (400 → <see cref="GroupValidationException"/>, 401/404/5xx) delegates to the
+/// everything else (400 → <see cref="GroupValidationException"/>, 401/404/429) delegates to the
 /// shared <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/> (WU-ErrorHandling2, 2026-07-30).
 /// </para>
 /// </summary>

@@ -43,10 +43,8 @@ internal static class ClientHttpHelpers
     /// <see cref="WriteRateLimitExceededException"/>, rebuilt from the body's
     /// <c>writeActionKind</c>/<c>retryAfterSeconds</c> extensions for every write behind the service
     /// throttle (security.md §"Write Throttling"), and <c>EnsureSuccessStatusCode</c> for any other
-    /// 429 (an edge limiter's plain-text body); anything else (an unhandled 5xx carrying the
-    /// <c>ApiExceptionHandler</c> envelope) → <see cref="ServerFaultException"/> with the server's
-    /// <c>traceId</c>, falling back to <c>EnsureSuccessStatusCode</c> for a genuinely
-    /// non-<c>ProblemDetails</c> response (e.g. a network-layer failure with no body at all).
+    /// 429 (an edge limiter's plain-text body) and for anything else. An unhandled 5xx never gets
+    /// here: <see cref="ServerFaultHandler"/> has thrown its <see cref="ServerFaultException"/>.
     /// Services whose endpoint mapping deviates from this shape (e.g. Messaging's 403 →
     /// MessagingPermissionException, Groups' content-rating 403 disambiguation) keep their own
     /// private translation for that one arm and delegate everything else here.
@@ -72,7 +70,7 @@ internal static class ClientHttpHelpers
                 await ThrowRateLimitedAsync(response);
                 return;
             default:
-                await ThrowServerFaultOrEnsureSuccessAsync(response);
+                response.EnsureSuccessStatusCode(); // throws HttpRequestException with the status
                 return;
         }
     }
@@ -98,7 +96,7 @@ internal static class ClientHttpHelpers
                 string? detail = await ReadProblemDetailAsync(response);
                 throw new InvalidOperationException(detail ?? GenericValidationMessage);
             default:
-                await ThrowServerFaultOrEnsureSuccessAsync(response);
+                response.EnsureSuccessStatusCode(); // throws HttpRequestException with the status
                 return;
         }
     }
@@ -137,20 +135,10 @@ internal static class ClientHttpHelpers
         return [problem?.Detail ?? GenericValidationMessage];
     }
 
-    /// <summary>Shared 5xx fall-through for both translators — reconstructs
-    /// <see cref="ServerFaultException"/> off the <c>ApiExceptionHandler</c> envelope's
-    /// <c>traceId</c> extension when present; otherwise falls back to
-    /// <c>EnsureSuccessStatusCode</c> (a genuinely bodyless failure, e.g. a network error).</summary>
-    private static async Task ThrowServerFaultOrEnsureSuccessAsync(HttpResponseMessage response)
-    {
-        ProblemPayload? problem = await ReadNullableFromJsonAsync<ProblemPayload>(response.Content);
-        if (problem is null)
-        {
-            response.EnsureSuccessStatusCode(); // throws HttpRequestException with the status
-            return;
-        }
-        throw new ServerFaultException(problem.TraceId);
-    }
+    /// <summary>The <c>traceId</c> of a <c>ProblemDetails</c> body, 4xx or 5xx; null when the body
+    /// has none. For <see cref="ServerFaultHandler"/>.</summary>
+    public static async Task<string?> ReadTraceIdAsync(HttpResponseMessage response) =>
+        (await ReadProblemTolerantlyAsync(response))?.TraceId;
 
     /// <summary>
     /// GET + deserialize for endpoints whose service contract returns a NULLABLE value
@@ -261,8 +249,8 @@ internal static class ClientHttpHelpers
     }
 
     /// <summary>Just the ProblemDetails fields consumed client-side — MVC's type isn't referenced
-    /// in WASM. <c>TraceId</c> is the <c>ApiExceptionHandler</c> envelope's extension
-    /// (WU-ErrorHandling2, 2026-07-30), present only on the unhandled-5xx path;
+    /// in WASM. <c>TraceId</c> is the extension <c>ApiExceptionHandler.ConfigureProblemDetails</c>
+    /// adds to an envelope, 4xx included;
     /// <c>RetryAfterSeconds</c> and <c>WriteActionKind</c> are the service throttle's 429
     /// extensions (<c>EndpointHelpers</c>); <c>Errors</c> is the validation 400's error list
     /// (WU-ParityAndRemaining), kept as a raw <see cref="JsonElement"/> so an unexpected shape never

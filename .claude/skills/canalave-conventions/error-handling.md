@@ -80,8 +80,10 @@ throw the same typed exceptions writes do: an unwrapped read endpoint turns a le
 Contract" for the full table and the binary/asset exemption list (image/export downloads: GET-only,
 no JSON contract to protect).
 
-**Client side.** `ClientHttpHelpers` is the single translation seam: `ThrowIfWriteFailedAsync`
-covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. A
+**Client side.** `ClientHttpHelpers` translates the 4xx answers: `ThrowIfWriteFailedAsync`
+covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. The 5xx
+envelope is translated once for every request, plain reads included, by `ServerFaultHandler` in the
+client's `HttpClient`. A
 validation 400 also carries an **`errors`** extension — the exception's whole error list — and the
 client rebuilds the feature's exception from it, so a form shows the same bullets on WASM as on the
 circuit (`layer5-wasm.md` §"The Error-Translation Contract" has the tolerant read and the factory
@@ -90,7 +92,7 @@ shape). These Core exception types complete the table:
 | Status | Exception | Note |
 |---|---|---|
 | 401 | `SessionExpiredException` | The cookie handler's bare 401 *and* a service's `InvalidOperationException`→401 arm both reconstruct as this — a **session** signal, not an authorization denial (403 stays `UnauthorizedAccessException`; see `identity-and-authorization.md`). |
-| 5xx (unhandled) | `ServerFaultException(string? traceId)` | Replaces the bare `EnsureSuccessStatusCode()` fall-through when the body is a `ProblemDetails` envelope; carries the **server's** trace id so the id a user reports is the id of the request that actually failed, correct under both InteractiveServer and the WASM hop (`Activity.Current` is null in WASM — the client has no OpenTelemetry). |
+| 5xx (unhandled) | `ServerFaultException(string? traceId)` | Thrown by `ServerFaultHandler` when the body carries the envelope's `traceId`; carries the **server's** trace id so the id a user reports is the id of the request that actually failed, correct under both InteractiveServer and the WASM hop (`Activity.Current` is null in WASM — the client has no OpenTelemetry). |
 
 **Channel per failure kind** (extends "Feedback channels" above): validation → `InlineAlert`;
 permission (403) / not-found (404) → `InlineAlert`; session-expired (401) → `InlineAlert` +
@@ -118,6 +120,7 @@ keep its Sign-in link honest:
 
 **Logging note:** `ServerFaultException` is deliberately **not** user-facing
 (`ExceptionPresenter.IsUserFacing` excludes it — it's the generic-message path) but must not be
-double-logged at the client catch site: the failure was already logged at `Error` server-side
-when the envelope was produced; the client only re-presents the trace id. `CatchSiteLogging`'s
-`LogUnexpected` and `CanalaveErrorBoundary` are the two gates that skip it.
+logged at `Error` again at the client catch site: the failure was already logged at `Error`
+server-side when the envelope was produced; the client only re-presents the trace id.
+`CatchSiteLogging`'s `LogUnexpected` and `CanalaveErrorBoundary` are the two gates that skip it. A
+site that degrades and continues still logs its `Warning` (`logging.md`).

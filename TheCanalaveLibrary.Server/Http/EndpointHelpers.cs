@@ -110,6 +110,6 @@ public static class EndpointHelpers
             return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status401Unauthorized);
         }
         // Anything else (e.g. the one domain-invariant NotSupportedException) → unhandled → 500;
-        // the client surfaces it via HttpRequestException/EnsureSuccessStatusCode().
+        // the client surfaces it as ServerFaultException (ServerFaultHandler).
     }
 }
