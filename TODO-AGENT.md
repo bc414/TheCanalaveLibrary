@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0223
+next id: TA-0226
 
 ## Entries
 
@@ -579,4 +579,22 @@ next id: TA-0223
 - do: the tree search page, opened with a `degrees` that is not a whole number or is too large for one, loads as it does when none is given, the way it already treats an unknown `edges` or `sort`; the two-factor sign-in page takes a `rememberMe` that is neither true nor false for false
 - why: both take the value into a typed query parameter, and the framework throws where the text does not parse; the tree search page writes its own address for a reader to share or edit; found by TA-0180's correctness reviewer on the running app on 2026-12-22 and confirmed by its finisher in a throwaway test, the framework's parse error logged for both pages; no other page has a query parameter that is not text
 - code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWith2fa.razor
+- added: 2026-12-22
+
+### TA-0223 · bug · A link with no scheme leads somewhere else from an exported file
+- do: a link in a story's text written `//example.com/page` or `/story/1` leads, from every exported format that keeps links, to the page it leads to on the site
+- why: the sanitizer keeps both forms and every writer copies the address as it stands, but a file opened from disk has no site to resolve it against, so the first names a network share and the second nothing; seen by TA-0183's builder on 2026-12-22 in the running app's exports of one story: the Word file's link target was `//example.com/page` and its `/story/1` had lost its link, and the HTML and Markdown files held both addresses unchanged; the EPUB and PDF files by reading, and no exported file was opened in its program
+- code: TheCanalaveLibrary.Server/Export/ServerExportService.cs, TheCanalaveLibrary.Server/Export/ExportDom.cs, TheCanalaveLibrary.Server/Export/DocxWriter.cs, TheCanalaveLibrary.Server/Export/HtmlWriter.cs, TheCanalaveLibrary.Server/Export/MarkdownWriter.cs, TheCanalaveLibrary.Server/Export/PdfWriter.cs, TheCanalaveLibrary.Server/Export/EpubWriter.cs, TheCanalaveLibrary.Core/Seo/IPublicUrlProvider.cs
+- added: 2026-12-22
+
+### TA-0224 · bug · A typed text-direction mark reverses the message that quotes the text
+- do: a message that quotes a text or name someone typed keeps its own words in reading order whatever direction marks the quoted text holds, the mark that closes an isolate (U+2069) among them: the refusals and the confirmations alike
+- why: no message sets the quoted text apart, so an override such as U+202E runs on to the end of the sentence; TA-0183's correctness reviewer saw it on 2026-12-22 on the running app, where the refusal of the external link `nope` with U+2069 and U+202E before it read backwards, and `\\` with U+202E read in order while that message had isolate marks around the address, which TA-0183 did not keep; the other messages by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Import/ArchiveGuard.cs, TheCanalaveLibrary.Server/Import/ServerContentImportService.cs, TheCanalaveLibrary.Core/Groups/GroupFolderValidations.cs, TheCanalaveLibrary.Core/CustomLists/CustomListValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.SharedUI/Import/ChapterFileImport.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
+- added: 2026-12-22
+
+### TA-0225 · bug · A web address whose site name is only an invisible text-direction mark is stored as a link
+- do: a story's external link and an outside account's profile address that name no host, such as `https://` followed by U+202E alone, are refused with the message any other bad address gets
+- why: the framework parses such an address and gives it an empty host, and both checks look at the scheme only, so a link that leads nowhere is stored; seen by TA-0183's correctness reviewer on 2026-12-22 on the running app, where `PUT /api/stories/1` with it answered 204 and the story's edit data returned the row, and the empty host by its finisher in a throwaway program; the profile address by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs
 - added: 2026-12-22
