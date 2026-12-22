@@ -18,8 +18,9 @@ built; this file adds how TCL runs the pass.
 - **A defect is fixed at its root cause, everywhere it is:** where every path sharing the defect
   already goes through one piece of code, the fix goes there. Before fixing, search the codebase for
   every other place with the same mistake and correct them all in the item; its commit names the
-  search and removes every entry the fix settles. Where they are too many for one item, the rest go
-  in one entry that lists them all.
+  search and removes every entry the fix settles. An item changes at most about 20 product files, since
+  one agent's context holds no more: where the places need more than that, correct those where the
+  mistake costs a user most, and the rest go in one entry that lists them all.
 - **The search finds places to correct, never code to merge:** each place is corrected where it
   stands, in its own terms, and keeps its own rule, message and shape. New shared code is written for
   them only where the reuse test below holds: they carry one decision, and would have to change
