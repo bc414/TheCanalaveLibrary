@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0176
+next id: TA-0177
 
 ## Entries
 
@@ -447,4 +447,10 @@ next id: TA-0176
 - do: `ServerRenderedPages.TwoFactorSignInPageLoads` passes on every run for both of its paths, the cause of its timeout found and fixed in the page or the test; a longer timeout or a retry hides it
 - why: four full checks failed it from 2026-12-07 to 2026-12-09 (the builders of C1R1-69, C1R2-13 and C1R2-15 and C1R2-42's finisher), each after 30 s in the wait for the address of /Account/LoginWith2fa that follows the password sign-in, inside Playwright's WaitForLoadStateAsync, its log ending in `"NetworkIdle" event fired`; each passed when run again, and it has not been seen since
 - code: TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs, TheCanalaveLibrary.Tests.Smoke/PageLoad.cs
+- added: 2026-12-22
+
+### TA-0176 · polish · A write that succeeds after its commit's answer was lost still writes an Error line
+- do: a commit whose connection dropped writes no `Error` line of EF's own: a write that then answers success leaves at most a `Warning`, and one that fails is logged at `Error` once, by whatever catches it
+- why: `OnConfiguring` lowers EF's failed-command and failed-save lines but not `RelationalEventId.TransactionError`, so logging.md's level table and its one-log rule are both broken; TA-0168's correctness reviewer saw 28 such lines for 27 writes that succeeded and one that failed, on 2026-12-22
+- code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, .claude/skills/canalave-conventions/logging.md
 - added: 2026-12-22
