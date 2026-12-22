@@ -267,6 +267,35 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         body.RootElement.TryGetProperty("errors", out _).Should().BeFalse("the binder refuses the body before any service runs");
     }
 
+    // System.Text.Json filled the absent record parameter with null, which the service dereferenced: a 500.
+    [Theory]
+    [InlineData("/api/saved-tag-selections", """{}""")]
+    [InlineData("/api/saved-tag-selections", """{"nickname":"N"}""")]
+    [InlineData("/api/fanon/links", """{"baseTagId":1,"targetTagId":2}""")]
+    [InlineData("/api/stories/query", """{}""")]
+    [InlineData("/api/content-import/resplit", """{}""")]
+    public async Task ABody_LeavingOutAMemberItsDtoDeclaresNonNullable_Returns400(string url, string json)
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("AbsentMember")));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsync(url,
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ABody_LeavingOutANullableOrValueTypedMember_StillBinds()
+    {
+        SetActiveUser(await SeedUserAsync("AbsentOptional"));
+
+        HttpResponseMessage response = await Factory.CreateClient().PostAsync("/api/saved-tag-selections",
+            new StringContent("""{"nickname":"N","includedTagIds":[],"excludedTagIds":[]}""", System.Text.Encoding.UTF8, "application/json"));
+
+        // The service's own refusal, so the body bound without its description and isPublic.
+        (await response.Content.ReadAsStringAsync()).Should().Contain("must include or exclude at least one tag");
+    }
+
     [Fact]
     public async Task AReport_WithAnUnknownReasonId_Returns400NamingTheReason()
     {

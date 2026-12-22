@@ -52,10 +52,13 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 // through as a 500; a JsonException it answers 400 like any other unreadable body.
 // A body's null where its DTO declares non-nullable, for a member (a story save's "externalLinks": null)
 // or an element of a list a DTO holds ("externalLinks": [null]), is refused the same way, rather than
-// reaching a service that dereferences it; responses stay unchecked.
+// reaching a service that dereferences it. So is a body that leaves out a non-nullable reference
+// parameter of a positional record (a saved tag selection without its "nickname"), which
+// System.Text.Json would fill with null. Responses stay unchecked.
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.RespectNullableAnnotations = true;
+    options.SerializerOptions.RespectRequiredConstructorParameters = true;
     options.SerializerOptions.TypeInfoResolver =
         options.SerializerOptions.TypeInfoResolver!.WithAddedModifier(typeInfo =>
         {
@@ -63,8 +66,14 @@ builder.Services.ConfigureHttpJsonOptions(options =>
                 typeInfo.CreateObject = () => throw new System.Text.Json.JsonException(
                     $"A {typeInfo.Type.Name} needs its type discriminator.");
             foreach (JsonPropertyInfo property in typeInfo.Properties)
+            {
                 if (!property.PropertyType.IsValueType)
                     property.IsGetNullable = true;
+                // An absent nullable or value-typed parameter is filled with a value its DTO allows.
+                if (property.AssociatedParameter is { } parameter
+                    && (parameter.IsNullable || property.PropertyType.IsValueType))
+                    property.IsRequired = false;
+            }
             // RespectNullableAnnotations checks members only, never a list's elements.
             NullabilityInfoContext nullability = new();
             JsonPropertyInfo[] lists = typeInfo.Properties.Where(property =>
