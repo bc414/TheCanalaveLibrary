@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0175
+next id: TA-0176
 
 ## Entries
 
@@ -354,7 +354,7 @@ next id: TA-0175
 
 ### TA-0132 · bug · The smoke tier's WebAssembly revisit of a chapter page fails now and then with a navigation abort
 - do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test
-- why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher
+- why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher; an earlier abort of the same kind failed `WebAssemblyRevisit.PageLoads(path: "/discover/story/{story}", viewer: "anonymous")` after 18 s in C1R2-16's builder's check on 2026-12-08, so the cause is not the chapter page's
 - code: TheCanalaveLibrary.Tests.Smoke/PageLoad.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
@@ -447,4 +447,10 @@ next id: TA-0175
 - do: moving a group folder up or down always changes its place among its siblings, whatever order values they hold, and a new folder is listed last
 - why: HandleMoveAsync swaps the two folders' listed SortOrder values, so two equal ones stay where they are with no message; a new folder takes the number of its siblings, which the last one already holds once an earlier folder was deleted, and a swap sent from a list another tab reordered can leave two equal values as well; found by TA-0162's finisher's reading on 2026-12-22, not observed
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs
+- added: 2026-12-22
+
+### TA-0175 · bug · The smoke tier's two-factor sign-in now and then times out waiting for its page to finish loading
+- do: `ServerRenderedPages.TwoFactorSignInPageLoads` passes on every run for both of its paths, the cause of its timeout found and fixed in the page or the test; a longer timeout or a retry hides it
+- why: four full checks failed it from 2026-12-07 to 2026-12-09 (the builders of C1R1-69, C1R2-13 and C1R2-15 and C1R2-42's finisher), each after 30 s in the wait for the address of /Account/LoginWith2fa that follows the password sign-in, inside Playwright's WaitForLoadStateAsync, its log ending in `"NetworkIdle" event fired`; each passed when run again, and it has not been seen since
+- code: TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs, TheCanalaveLibrary.Tests.Smoke/PageLoad.cs
 - added: 2026-12-22
