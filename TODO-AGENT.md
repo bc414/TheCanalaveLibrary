@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0162
+next id: TA-0164
 
 ## Entries
 
@@ -405,4 +405,16 @@ next id: TA-0162
 - do: a chapter create, an alternate-version add, a chapter move and a poll edit whose commit landed but whose acknowledgement was lost answer success with the write applied once, as the story approval and the deletes do; and a chapter move or poll edit retried after an attempt that rolled back starts from the database's rows, not from what the failed attempt left tracked
 - why: each runs a bare transaction under the strategy's ExecuteAsync, so a retry replays a commit that landed: the create adds a second chapter and the version add a second version, the move moves whichever chapter now holds the number, and a poll edit that added or removed an option fails in SaveChanges; the move and the poll edit also never clear the tracker between attempts; the create and the move seen by TA-0153's correctness review in throwaway tests on 2026-12-21, the rest found by reading and confirmed by its finisher's reading, not observed
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-21
+
+### TA-0162 · bug · Dragging a chapter in a list another tab has renumbered moves a different chapter
+- do: a chapter move names the dragged chapter by its id and never moves another one: when that chapter no longer holds the number the list showed, the move is refused with a message and changes nothing, and the chapter manager reloads as it does for a number that is gone
+- why: DropOnAsync sends only the two listed numbers and MoveChapterAsync moves whichever chapter now holds the first, so a stale list whose numbers are both still in range answers success on the wrong chapter with no message; seen by TA-0154's correctness review on WASM (dragging the draft listed as 3 onto 2 moved Chapter 2) and confirmed by its finisher's reading on 2026-12-21
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.Core/Chapters/IChapterWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Chapters/ChapterEndpoints.cs, TheCanalaveLibrary.Client/Chapters/ClientChapterWriteService.cs
+- added: 2026-12-21
+
+### TA-0163 · bug · Saving or deleting a story arc another tab already removed leaves its row listed
+- do: when saving or deleting an arc is refused because the arc is gone, the arcs panel keeps the refusal's message and reloads its arcs and its chapter preview, so the gone arc's row stops offering Save and Delete; any other refusal keeps the author's unsaved rows
+- why: SaveRowAsync and DeleteRowAsync only show the KeyNotFoundException's message, against error-handling.md's reload-after-refusal rule; another tab's arc delete removes the arc, and so does a chapter move or delete that empties it, which renumbers the chapters too; found by TA-0154's fidelity review and confirmed by its finisher's reading on 2026-12-21, not observed
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs
 - added: 2026-12-21
