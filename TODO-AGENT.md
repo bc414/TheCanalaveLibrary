@@ -371,12 +371,6 @@ next id: TA-0220
 - code: .claude/skills/canalave-conventions/security.md, TheCanalaveLibrary.Server/TheCanalaveLibrary.Server.csproj, TheCanalaveLibrary.Server/Images/ImageUploadProcessor.cs, TODO-OWNER.md
 - added: 2026-12-22
 
-### TA-0170 · bug · A poll edit that swaps the texts of two options is refused with an internal error message
-- do: a poll edit whose renames give an option the text another option of the same poll had (a swap, or a longer cycle) is saved, each option keeping its id and its votes
-- why: the renamed options are written in one save, EF finds a circular dependency on the unique (poll_id, text) index and throws InvalidOperationException, which answers 401 with EF's own text; seen by TA-0161's correctness review on 2026-12-22 on `PUT /api/polls/1`, nothing stored, and confirmed by its finisher's reading
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
-- added: 2026-12-22
-
 ### TA-0172 · bug · Saving a story arc from a chapter list another tab has renumbered covers different chapters
 - do: an arc save never stores a range over other chapters than the arcs panel's preview showed for it: when the story's chapters were renumbered since the panel loaded, the save is refused with a message and changes nothing, and the panel reloads its arcs and its preview, dropping unsaved rows as it does after a chapter move made on its own page; an edit of the arc itself made elsewhere is still overwritten, as DF-0012 says
 - why: the panel sends only the two numbers and nothing says which chapters they named, so the save puts back the range another tab's move or delete had shifted, though nobody edited the arc; seen by TA-0162's builder on WASM on 2026-12-22: an arc over chapter Two, saved unchanged after another tab moved the chapters, covered chapter One with no message; an arc may end past the last chapter, so its range cannot simply name two chapters, and only the story's row lock (DF-0028) keeps the numbers still while the save checks them

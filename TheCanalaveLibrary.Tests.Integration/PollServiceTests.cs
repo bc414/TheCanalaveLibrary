@@ -482,6 +482,30 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         updated.TotalVoterCount.Should().Be(1);   // voter2's vote cascaded away with Piplup
     }
 
+    [Theory]
+    [InlineData("Chimchar", "Turtwig", "Piplup")]   // a swap
+    [InlineData("Chimchar", "Piplup", "Turtwig")]   // a longer cycle
+    public async Task Update_OptionsTradingTexts_IsSaved_EachKeepingItsIdAndVotes(params string[] texts)
+    {
+        int pollId = await CreateSitePollAsync();   // Turtwig, Chimchar, Piplup
+        int[] ids = (await GetPollAsync(pollId, _voterId)).Options.Select(o => o.PollOptionId).ToArray();
+        await VoteAsync(pollId, _voterId, [ids[0]]);
+        await VoteAsync(pollId, _voter2Id, [ids[1]]);
+
+        PollEditDto dto = NewDto();
+        dto.Options = ids.Zip(texts, (id, text) => new PollOptionEditDto(id, text)).ToList();
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using (IServiceScope scope = NewScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IPollWriteService>().UpdatePollAsync(pollId, dto);
+        }
+
+        PollDto updated = await GetPollAsync(pollId, _modId, asMod: true);
+        updated.Options.Select(o => (o.PollOptionId, o.Text, o.VoteCount)).Should()
+            .Equal((ids[0], texts[0], 1), (ids[1], texts[1], 1), (ids[2], texts[2], 0));
+    }
+
     [Fact]
     public async Task Update_ACommitWhoseAcknowledgementIsLost_IsAppliedOnce()
     {
@@ -495,7 +519,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task Update_RetriedAfterAnAttemptThatRolledBack_WritesTheWholeEdit()
     {
-        // The first attempt fails on its last save, with the renames and the removal it had saved tracked
+        // The first attempt fails on its last save, with the poll's rename and the removal it had saved tracked
         // as stored although the rollback took them back.
         InterleavingCommandInterceptor failsOnce = new(ConnectionString, "INSERT INTO poll_options",
             failWith: new NpgsqlException("The connection dropped.", new IOException("connection reset")),

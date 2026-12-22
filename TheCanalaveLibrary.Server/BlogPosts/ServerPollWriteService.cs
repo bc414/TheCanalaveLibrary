@@ -206,9 +206,10 @@ public class ServerPollWriteService(
 
         // Options reconcile. The (PollId, SortOrder) and (PollId, Text) unique indexes are
         // non-deferred, so reorders/renames go through a staged sequence inside the transaction:
-        // 1) delete removed options; 2) retained options get updated text + temporary NEGATIVE
-        // sort orders (can't collide with anything); 3) inserts + final sort orders (finals are
-        // >= 0, retained rows still negative when the inserts land).
+        // 1) delete removed options; 2) retained options give up their text and sort order for
+        // temporary ones nothing collides with: a negative sort order (finals are >= 0) and a text
+        // led by a space (finals are trimmed); 3) inserts + final texts and sort orders. Without the
+        // temporary text, two options trading texts is a cycle that EF refuses to save.
         List<PollOption> removed = poll.PollOptions.Where(o => !retainedIds.Contains(o.PollOptionId)).ToList();
         if (removed.Count > 0)
         {
@@ -221,7 +222,7 @@ public class ServerPollWriteService(
             if (dto.Options[i].PollOptionId is int id)
             {
                 PollOption existing = byId[id];
-                existing.Text = dto.Options[i].Text.Trim();
+                existing.Text = $" {id}";
                 existing.SortOrder = -(i + 1);
             }
         }
@@ -230,7 +231,10 @@ public class ServerPollWriteService(
         for (int i = 0; i < dto.Options.Count; i++)
         {
             if (dto.Options[i].PollOptionId is int id)
+            {
+                byId[id].Text = dto.Options[i].Text.Trim();
                 byId[id].SortOrder = i;
+            }
             else
                 writeDb.PollOptions.Add(new PollOption
                 {
