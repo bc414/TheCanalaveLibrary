@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0236
+next id: TA-0238
 
 ## Entries
 
@@ -645,4 +645,16 @@ next id: TA-0236
 - do: editing a tag that has child tags is refused, with a message that says it has them, when the edit gives it a parent or changes its type: tags are one level deep, and a child has its parent's type
 - why: the save checks the parent chosen but not the tag's own children; under a parent, the tag's children are listed nowhere on /tags, so nobody can edit them there, and a search by the new parent leaves them out; with another type, they are listed under that type's heading and every later save of one is refused while it keeps its parent; found by TA-0188's finisher's reading on 2026-12-22, not driven
 - code: TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs
+- added: 2026-12-22
+
+### TA-0236 · bug · Applying the tree search's controls early drops the reader's own exclusions
+- do: on /discover/story/{id} and /discover/user/{id}, an Apply on the traversal controls made while the reader's search defaults are still being read searches with those defaults, unless the reader has applied a filter of their own, and the filter panel shows them ticked
+- why: the load returns as overtaken before it puts the defaults into the filter, and the search the Apply starts reads the filter without them, so `Hide stories I've ignored` stays off for that root; brought in by TA-0202 and seen by its second look on 2026-12-22 in WebAssembly, with the defaults held for 3 seconds: the search sent no exclusions, where without the press it sent the one stored
+- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
+- added: 2026-12-22
+
+### TA-0237 · bug · A failed first load of the related stories replaces the ones a filter has loaded since
+- do: when the first load of a story's related stories fails after the reader has changed the filter, the failure is logged and what the filter loads stays, as DF-0031 says
+- why: the section's first load is not guarded as its later ones are, so its failure reaches the error boundary whatever has been asked for since; seen by TA-0202's second look on 2026-12-22 in WebAssembly on /story/1, with the first request answered 500 after 3 seconds and `Hide stories I've completed` ticked meanwhile: `Something went wrong` came up although the later load had been sent
+- code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
 - added: 2026-12-22
