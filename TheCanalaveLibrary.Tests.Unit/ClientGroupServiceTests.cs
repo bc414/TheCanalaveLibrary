@@ -167,15 +167,15 @@ public class ClientGroupServiceTests
     }
 
     [Fact]
-    public async Task ReorderFolderAsync_NoContent_PutsSortOrderAsQueryParam()
+    public async Task SwapFoldersAsync_NoContent_PutsThePairAsQueryParams()
     {
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientGroupWriteService svc = new(NewClient(handler));
 
-        await svc.ReorderFolderAsync(5, 3);
+        await svc.SwapFoldersAsync(5, 3);
 
         handler.LastRequest!.Method.Should().Be(HttpMethod.Put);
-        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/groups/folders/5/sort-order?newSortOrder=3");
+        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/groups/folders/swap?upperFolderId=5&lowerFolderId=3");
     }
 
     [Fact]

@@ -201,11 +201,11 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
     public async Task DeleteFolder_WithSubFolders_MovesThemToTheTopLevel_AfterTheExistingOnes_WithTheirStories()
     {
         int groupId = await CreateGroupAsync();
-        int first = await CreateFolderAsync(groupId, "First", sortOrder: 0);
-        int parent = await CreateFolderAsync(groupId, "Parent", sortOrder: 1);
-        int last = await CreateFolderAsync(groupId, "Last", sortOrder: 2);
-        int childA = await CreateFolderAsync(groupId, "Child A", parent, sortOrder: 0);
-        int childB = await CreateFolderAsync(groupId, "Child B", parent, sortOrder: 1);
+        int first = await CreateFolderAsync(groupId, "First");
+        int parent = await CreateFolderAsync(groupId, "Parent");
+        int last = await CreateFolderAsync(groupId, "Last");
+        int childA = await CreateFolderAsync(groupId, "Child A", parent);
+        int childB = await CreateFolderAsync(groupId, "Child B", parent);
 
         int storyInChild = await SeedStoryAsync();
         int storyInParent = await SeedStoryAsync();
@@ -398,7 +398,8 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
     {
         int groupId = await CreateGroupAsync();
         int parent = await CreateFolderAsync(groupId, "Fanfic");
-        int child = await CreateFolderAsync(groupId, "Favorites", parent, sortOrder: 4);
+        await CreateFolderAsync(groupId, "Other"); // so the delete would move the child to a value it does not hold
+        int child = await CreateFolderAsync(groupId, "Favorites", parent);
 
         // The check passed (no top-level "Favorites" yet); one appears just before the DELETE, so the
         // database's SET NULL trips the unique index and the whole transaction rolls back.
@@ -420,7 +421,7 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
         folders.Should().Contain(f => f.GroupFolderId == parent, "the delete rolled back");
         GroupFolder stillChild = folders.Single(f => f.GroupFolderId == child);
         stillChild.ParentFolderId.Should().Be(parent);
-        stillChild.SortOrder.Should().Be(4, "the sort-order move rolled back with the delete");
+        stillChild.SortOrder.Should().Be(0, "the sort-order move rolled back with the delete");
     }
 
     [Fact]
@@ -468,7 +469,70 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
         (await FoldersAsync(groupId)).Should().ContainSingle(f => f.GroupFolderId == childId && f.ParentFolderId == null);
     }
 
+    // ── Order ────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task CreateFolder_IsListedLast_AfterAnEarlierFolderWasDeleted()
+    {
+        // The page used to send the number of siblings, which the last one already held by then.
+        int groupId = await CreateGroupAsync();
+        int a = await CreateFolderAsync(groupId, "A");
+        int b = await CreateFolderAsync(groupId, "B");
+        int c = await CreateFolderAsync(groupId, "C");
+        await DeleteFolderAsync(a);
+
+        int late = await CreateFolderAsync(groupId, "Late");
+
+        (await FoldersAsync(groupId)).OrderBy(f => f.SortOrder).Select(f => f.GroupFolderId).Should().Equal(b, c, late);
+        (await FoldersAsync(groupId)).Select(f => f.SortOrder).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task SwapFolders_KeepsAMoveAnotherAdminMade_AndRefusesAPairThatNoLongerStandsSo()
+    {
+        // A move used to write the two order values its page held, which another admin's move had changed.
+        int groupId = await CreateGroupAsync();
+        int x = await CreateFolderAsync(groupId, "X");
+        int y = await CreateFolderAsync(groupId, "Y");
+        int z = await CreateFolderAsync(groupId, "Z");
+        int child = await CreateFolderAsync(groupId, "Child", x);
+
+        await SwapFoldersAsync(x, y); // the other admin's
+        foreach ((int upper, int lower) in new[] { (x, y), (y, z), (z, child), (x, x) })
+            await FluentActions.Awaiting(() => SwapFoldersAsync(upper, lower))
+                .Should().ThrowAsync<GroupValidationException>("{0} right above {1} is not the stored order", upper, lower);
+        await FluentActions.Awaiting(() => SwapFoldersAsync(int.MaxValue, x)).Should().ThrowAsync<KeyNotFoundException>();
+        SetActiveUser(_otherId);
+        await FluentActions.Awaiting(() => SwapFoldersAsync(y, x)).Should().ThrowAsync<UnauthorizedAccessException>();
+
+        SetActiveUser(_adminId);
+        await SwapFoldersAsync(x, z);
+        (await GetGroupAsync(groupId))!.FolderTree.Select(f => f.GroupFolderId).Should().Equal(y, z, x);
+    }
+
+    [Fact]
+    public async Task SwapFolders_ThatHoldOneOrderValue_ChangesTheirPlaces()
+    {
+        int groupId = await CreateGroupAsync();
+        int a = await CreateFolderAsync(groupId, "A");
+        int b = await CreateFolderAsync(groupId, "B");
+        int c = await CreateFolderAsync(groupId, "C");
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().GroupFolders
+                .ExecuteUpdateAsync(u => u.SetProperty(f => f.SortOrder, 1));
+
+        await SwapFoldersAsync(b, c);
+
+        (await GetGroupAsync(groupId))!.FolderTree.Select(f => f.GroupFolderId).Should().Equal(a, c, b);
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
+
+    private async Task SwapFoldersAsync(int upperFolderId, int lowerFolderId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IGroupWriteService>().SwapFoldersAsync(upperFolderId, lowerFolderId);
+    }
 
     private async Task<int> CreateGroupAsync()
     {
@@ -477,11 +541,11 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
             .CreateGroupAsync(new CreateGroupDto { GroupName = $"Folders {Guid.NewGuid():N}"[..24] });
     }
 
-    private async Task<int> CreateFolderAsync(int groupId, string name, int? parentId = null, int sortOrder = 0)
+    private async Task<int> CreateFolderAsync(int groupId, string name, int? parentId = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IGroupWriteService>().CreateFolderAsync(new CreateFolderDto
-            { GroupId = groupId, Name = name, ParentFolderId = parentId, SortOrder = sortOrder });
+            { GroupId = groupId, Name = name, ParentFolderId = parentId });
     }
 
     private async Task RenameFolderAsync(int folderId, string name)

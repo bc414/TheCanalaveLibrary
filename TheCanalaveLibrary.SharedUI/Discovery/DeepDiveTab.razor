@@ -74,7 +74,7 @@
                     {
                         string nodeId = _openNode.NodeId;
                         @* Read It Later / Read now (owner ruling); the save refreshes the story's state
-                           so the panel above can't flush it back. Keyed like the StoryCard above. *@
+                           so the panel above shows it. Keyed like the StoryCard above. *@
                         <ReadItLaterRecommendationCard @key="rec.RecommendationId"
                                                        Rec="rec"
                                                        CurrentUserId="CurrentUserId"

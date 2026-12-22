@@ -114,9 +114,9 @@ public static class GroupEndpoints
                 EndpointHelpers.NoContentAsync(() => groups.DeleteFolderAsync(groupFolderId)))
             .RequireAuthorization();
 
-        group.MapPut("/folders/{groupFolderId:int}/sort-order",
-                (IGroupWriteService groups, int groupFolderId, int newSortOrder) =>
-                    EndpointHelpers.NoContentAsync(() => groups.ReorderFolderAsync(groupFolderId, newSortOrder)))
+        group.MapPut("/folders/swap",
+                (IGroupWriteService groups, int upperFolderId, int lowerFolderId) =>
+                    EndpointHelpers.NoContentAsync(() => groups.SwapFoldersAsync(upperFolderId, lowerFolderId)))
             .RequireAuthorization();
 
         return app;

@@ -350,24 +350,26 @@ public class GroupEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
     }
 
     [Fact]
-    public async Task PutFolderSortOrder_Admin_Returns204AndUpdatesRow()
+    public async Task PutFoldersSwap_Admin_Returns204AndUpdatesTheRows()
     {
         int adminId = await SeedUserAsync("Admin");
         int groupId = await SeedGroupWithAdminAsync(adminId);
 
         using IServiceScope scope = Factory.Services.CreateScope();
         IGroupWriteService svc = scope.ServiceProvider.GetRequiredService<IGroupWriteService>();
-        int folderId = await svc.CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Movable" });
+        int upperId = await svc.CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Upper" });
+        int lowerId = await svc.CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Lower" });
 
         SetActiveUser(adminId);
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response =
-            await client.PutAsync($"/api/groups/folders/{folderId}/sort-order?newSortOrder=7", null);
+        HttpResponseMessage response = await client.PutAsync(
+            $"/api/groups/folders/swap?upperFolderId={upperId}&lowerFolderId={lowerId}", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         ApplicationDbContext db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        (await db.GroupFolders.FindAsync(folderId))!.SortOrder.Should().Be(7);
+        (await db.GroupFolders.FindAsync(upperId))!.SortOrder.Should().Be(1);
+        (await db.GroupFolders.FindAsync(lowerId))!.SortOrder.Should().Be(0);
     }
 }

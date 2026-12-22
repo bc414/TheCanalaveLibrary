@@ -455,7 +455,7 @@ public class RecommendationSectionTests : BunitContext
         await cut.Find("[aria-label='Save this story to Read It Later']").ClickAsync(new());
 
         _fakeInteractions.ReadItLaterFromRecommendationCalls.Should().Equal([5]);
-        saved.Should().BeTrue("the page re-reads the viewer's state so the interaction panel can't flush it back");
+        saved.Should().BeTrue("the page re-reads the viewer's state so the interaction panel shows the save");
 
         // The saved state is the page's, never latched by the section (review fixes): it shows once the
         // page's re-read hands the bit back down.

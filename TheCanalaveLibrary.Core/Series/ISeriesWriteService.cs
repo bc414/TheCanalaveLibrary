@@ -33,9 +33,10 @@ public interface ISeriesWriteService : ISeriesReadService
     Task RemoveStoryAsync(int seriesId, int storyId);
 
     /// <summary>
-    /// Rewrites <c>OrderIndex</c> for every entry in the series to match the order of
-    /// <paramref name="orderedStoryIds"/>. Owner-only. Throws <see cref="SeriesValidationException"/>
-    /// if the given id set doesn't exactly match the series' current membership.
+    /// Exchanges the places of two stories the owner's list shows one right below the other. Owner-only.
+    /// The caller names only the pair, never its whole order, which another tab may have changed since.
+    /// Throws <see cref="SeriesValidationException"/>, moving nothing, when the pair no longer stands so.
+    /// A taken-down story between the two, which that list does not show, keeps its place.
     /// </summary>
-    Task ReorderAsync(int seriesId, IReadOnlyList<int> orderedStoryIds);
+    Task SwapStoriesAsync(int seriesId, int upperStoryId, int lowerStoryId);
 }

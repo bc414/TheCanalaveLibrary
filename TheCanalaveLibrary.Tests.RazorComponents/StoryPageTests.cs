@@ -328,8 +328,8 @@ public class StoryPageTests : BunitContext
     [Fact]
     public async Task StoryPage_RecommendationCardReadItLater_TheInteractionPanelAdoptsTheSave()
     {
-        // Owner ruling + the panel-clobber closure (WU-InertFeatures): the card writes the same
-        // IsReadItLater bit the page's panel owns, so the page re-reads the state and hands it down.
+        // Owner ruling: the card writes the same IsReadItLater bit the page's panel owns, so the page
+        // re-reads the state and hands it down.
         Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
         _auth.SignInAs(7);
         _fakeRecommendations.SetGetForStoryResult(
@@ -347,7 +347,7 @@ public class StoryPageTests : BunitContext
         _fakeInteractions.ReadItLaterFromRecommendationCalls.Should().Equal([5]);
         cut.WaitForAssertion(() =>
             cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue(
-                "the panel adopts the re-read state, so its next flush can't write the bit back to false"));
+                "the panel adopts the re-read state"));
         cut.Find("[aria-label='Saved to Read It Later']"); // the section's cards follow the page's state
     }
 
@@ -377,7 +377,6 @@ public class StoryPageTests : BunitContext
     [Fact]
     public async Task StoryPage_AFlushAnsweredAfterMovingToAnotherStory_MarksNothingThere()
     {
-        // The next flush from the new story's panel would write the left story's bits onto it.
         TaskCompletionSource write = new();
         _fakeInteractions.SetStateWrites.Enqueue(write.Task);
         _auth.SignInAs(7);

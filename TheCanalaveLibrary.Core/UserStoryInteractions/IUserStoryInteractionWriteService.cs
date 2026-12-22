@@ -7,20 +7,22 @@ namespace TheCanalaveLibrary.Core;
 public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadService
 {
     /// <summary>
-    /// Consolidated upsert of the six panel-managed bits for the current viewer + story. Called
-    /// once per story after the panel's debounce fires, not on every button click. The service:
+    /// Consolidated upsert of the panel-managed bits <paramref name="update"/> sets, for the current
+    /// viewer + story. Called once per story after the panel's debounce fires, not on every button
+    /// click. The service:
     /// <list type="bullet">
+    ///   <item>Leaves a bit the update holds as null, with its date, as it is stored.</item>
     ///   <item>Preserves <c>HasStarted</c> (read-path owned, WU26).</item>
     ///   <item>Stamps / nulls <see cref="UserStoryInteractionDate"/> columns per spec §4.</item>
-    ///   <item>Removes the row entirely when all seven bits are false (sparse semantics).</item>
+    ///   <item>Removes the row entirely when all seven stored bits are false (sparse semantics).</item>
     ///   <item>Accepts every combination — spec §4's zero-coupling model forbids nothing
     ///   (ValidateCombination is an empty extension point for future restrictions).</item>
     ///   <item><b>Guards raises only (owner ruling):</b> if any bit goes false→true (with no row,
     ///   every true bit), the story must be visible to the caller, else
     ///   <see cref="KeyNotFoundException"/> and nothing is written — a mixed payload is refused
-    ///   whole. Clears on the caller's existing row, including the all-false delete, always succeed,
-    ///   even when the story is now hidden (rating, status or takedown). No row + all-false is a
-    ///   silent no-op for any story id, real or not.</item>
+    ///   whole. Clears on the caller's existing row, including one that empties and deletes it, always
+    ///   succeed, even when the story is now hidden (rating, status or takedown). No row + no true bit
+    ///   is a silent no-op for any story id, real or not.</item>
     ///   <item><b>Attribution removal (owner ruling):</b> when <c>IsReadItLater</c> goes
     ///   true→false, the viewer's recommendation attribution for the story is deleted in the same unit
     ///   of work — the attribution describes how that bit was set, so it dies with it.</item>
@@ -33,8 +35,7 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     /// The recommendation card's Read It Later button (recommendation attribution's durable entry point, owner ruling).
     /// In <b>one</b> unit of work: upserts the viewer's interaction row for the recommendation's
     /// story with <c>IsReadItLater = true</c> (stamping <c>ReadItLaterDate</c> once; every other bit
-    /// untouched — unlike <see cref="SetUserStoryInteractionStateAsync"/>'s six-bit absolute set) and,
-    /// when this call flipped the bit false→true, records the recommendation as the attribution — unless
+    /// untouched) and, when this call flipped the bit false→true, records the recommendation as the attribution — unless
     /// one already exists (first wins) or the viewer is the story's author (the save still happens).
     /// A raise, so the full story-visibility guard applies (owner ruling).
     /// </summary>

@@ -406,7 +406,7 @@ public class StaleRowReloadTests : BunitContext
         Script<ISeriesWriteService>()
             .On(nameof(ISeriesReadService.GetSeriesByIdAsync), Read<SeriesDetailDto?>(
                 () => new(5, "Saga", null, 3, "viewer", DateTime.UtcNow, members)))
-            .On(nameof(ISeriesWriteService.ReorderAsync), Refuse(new SeriesValidationException([Refused])))
+            .On(nameof(ISeriesWriteService.SwapStoriesAsync), Refuse(new SeriesValidationException([Refused])))
             .On(nameof(ISeriesWriteService.AddStoryAsync), Refuse(new KeyNotFoundException()));
         Script<IStoryReadService>()
             .On(nameof(IStoryReadService.GetStoryIdsByAuthorAsync), _ => Task.FromResult<IReadOnlyList<int>>(mine))

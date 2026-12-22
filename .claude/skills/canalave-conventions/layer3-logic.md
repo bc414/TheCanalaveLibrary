@@ -174,8 +174,10 @@ For high-frequency interactions (Favorite/Follow/Ignore buttons):
 1. **Optimistic local update** on click — toggle the bool, re-render immediately.
 2. **2-second per-component debounce** (`UserStoryInteractionConstants.UserStoryInteractionDebounceMs`
    — lives in **Core**, not Server's `SiteConstants`, because `SharedUI` cannot reference Server).
-3. When the timer fires, one API call for that one story, and one flush at a time: each writes all
-   six bits, so it waits for the outcome of the one before it.
+3. When the timer fires, one API call for that one story, carrying the unsaved toggles alone: a bit the
+   user did not click is sent as null and the server leaves it as stored, since the panel's copy of it
+   may be old (`DEFAULTS.md` DF-0030). One flush at a time, since one button's older flush landing after
+   its newer one would undo it.
 4. **A refused flush rolls back and says why.** The
    panel keeps the last server-accepted state apart from the toggles still unsaved. Every accepted
    flush, one a newer toggle has overtaken included, moves the toggles it sent, and only those, into
@@ -191,12 +193,11 @@ For high-frequency interactions (Favorite/Follow/Ignore buttons):
 5. **Adopt a changed parent value under what is unsaved; report what you saved.** Another component can
    write the same bits the panel owns — a recommendation card's Read It Later sets `IsReadItLater`
    (see `.claude/rules/features/recommendations.md`). The host then re-reads and passes the panel a
-   new `State`, and the panel's next six-bit flush
-   must not write the old value back. So in `OnParametersSet` the panel adopts `State` when it is
+   new `State`, which its buttons must show. So in `OnParametersSet` the panel adopts `State` when it is
    **changed** from the last value it was given: an unchanged
    value (a plain parent re-render) is ignored, so already-flushed local toggles are never reverted,
-   and a pending toggle stays on top of the adopted value and is flushed with it, because the user's
-   latest action here is in flight. In the other
+   and a pending toggle stays on top of the adopted value, because the user's latest action here is
+   in flight. In the other
    direction, after every flush the server accepted but the one it makes on disposal, the panel raises
    `OnStateSaved` with its server-accepted state. What the host and its siblings do with the state in
    both directions is `DEFAULTS.md` DF-0006.
@@ -234,8 +235,8 @@ a parent later needs to hard-replace its contents from an external source.
 **When adoption beats a remount.** `UserStoryInteractionPanel` re-adopts a changed `State` in
 `OnParametersSet` instead (§"Optimistic Updates & Debounce" item 5), and that is deliberate, not a
 departure from this idiom. A remount disposes the instance, and this child's disposal *flushes* a
-pending debounced toggle — a remount forced by the host's re-read would fire that flush at the worst
-moment, writing the panel's stale bits over the very save that triggered the re-read. Adoption
+pending debounced toggle — a remount forced by the host's re-read would send that toggle early and leave
+its refusal nowhere to show, since a disposal's flush only logs one. Adoption
 takes the parent's value and leaves a pending toggle on top of it. Use the
 `@key` remount for a child whose seed the parent must replace wholesale; use adoption for
 a child with an in-flight write a remount would fire or drop. The two are independent of positional

@@ -179,9 +179,9 @@ else
 
     /// <summary>
     /// Raised after a card's Read It Later succeeds, so the page can re-read the viewer's interaction
-    /// state and hand it to <c>UserStoryInteractionPanel</c> — otherwise the panel's next flush would
-    /// write the bit back to false over this save (WU-InertFeatures, the panel-clobber closure). The
-    /// re-read is also what turns the cards to "Saved for later" (via <see cref="StoryIsReadItLater"/>).
+    /// state and hand it to <c>UserStoryInteractionPanel</c>, which otherwise keeps showing the story as
+    /// not saved. The re-read is also what turns the cards to "Saved for later" (via
+    /// <see cref="StoryIsReadItLater"/>).
     /// </summary>
     [Parameter] public EventCallback OnReadItLaterSaved { get; set; }
 

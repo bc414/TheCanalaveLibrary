@@ -401,12 +401,6 @@ next id: TA-0204
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-22
 
-### TA-0174 · bug · Two group folders that hold the same order value cannot be moved past each other
-- do: moving a group folder up or down always changes its place among its siblings, whatever order values they hold, and a new folder is listed last
-- why: HandleMoveAsync swaps the two folders' listed SortOrder values, so two equal ones stay where they are with no message; a new folder takes the number of its siblings, which the last one already holds once an earlier folder was deleted, and a swap sent from a list another tab reordered can leave two equal values as well; found by TA-0162's finisher's reading on 2026-12-22, not observed
-- code: TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs
-- added: 2026-12-22
-
 ### TA-0175 · bug · The smoke tier's two-factor sign-in now and then times out waiting for its page to finish loading
 - do: `ServerRenderedPages.TwoFactorSignInPageLoads` passes on every run for both of its paths, the cause of its timeout found and fixed in the page or the test; a longer timeout or a retry hides it
 - why: four full checks failed it from 2026-12-07 to 2026-12-09 (the builders of C1R1-69, C1R2-13 and C1R2-15 and C1R2-42's finisher), each after 30 s in the wait for the address of /Account/LoginWith2fa that follows the password sign-in, inside Playwright's WaitForLoadStateAsync, its log ending in `"NetworkIdle" event fired`; each passed when run again, and it has not been seen since
@@ -465,12 +459,6 @@ next id: TA-0204
 - do: when an action was accepted and the page's reload after it fails, the page says in view that the action went through and that what it shows is out of date, with the Sign in link for an expired session, keeps what it had on screen and never stays on `Loading…`, as ModReportsPage.ReloadAfterActionAsync does
 - why: rejecting a story, an account or a link on /mod/submissions, an account action or an auto-approve change on /mod/users and saving a poll on /polls or in the blog post editor close their panel first, so the reload's message goes to a slot that is no longer drawn, and /polls also stays on `Loading…`; the approvals on /mod/submissions, a revoke on /mod/spotlight, the lineage and credit pages and My Lists show the reload's message as if the action had been refused; found by TA-0164's finisher's reading on 2026-12-22, not driven; the same fault was seen on /mod/reports and is fixed there
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor
-- added: 2026-12-22
-
-### TA-0187 · bug · A series that holds a taken-down story cannot be reordered
-- do: a series' owner can move the stories the series editor lists while a moderator's takedown hides another of its stories, and the hidden one keeps its place among them
-- why: the editor lists only the stories its owner can open and sends that order, while the server refuses any order that does not name every member, so every move is refused with `The provided story order doesn't match this series' current membership.`; seen by TA-0163's builder in the browser on 2026-12-22
-- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs
 - added: 2026-12-22
 
 ### TA-0188 · bug · A refused tag save throws away what the moderator typed
@@ -539,15 +527,9 @@ next id: TA-0204
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor
 - added: 2026-12-22
 
-### TA-0201 · bug · A click on one of a story's buttons rewrites its other five marks from the page's copy, undoing one made elsewhere
-- do: saving one of a story's interaction buttons changes that mark alone on the server; a mark made since the page read them, in another tab, by a recommendation card's Read It Later or by finishing the story, stays as it is with its date and the recommendation it came from
-- why: the panel sends all six marks and the server writes all six, so whatever the page's copy does not know of is cleared: the copy is old once another tab has written, when a card's save crosses the panel's, when the re-read after a card's save is answered after a later save, and when a list shows another page's marks (TA-0202); found by TA-0197's finisher's reading on 2026-12-22, not driven, after its correctness reviewer saw an old copy clear a saved Read It Later and its attribution in the browser
-- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.Core/UserStoryInteractions/UserStoryInteractionStateUpdate.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/UserStoryInteractionEndpoints.cs, TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionWriteService.cs
-- added: 2026-12-22
-
 ### TA-0202 · bug · A page moved on before its load was answered shows, and can save, what belongs to the one it left
 - do: where a page or tab is reused for another story, chapter, series, group, post, conversation, member, page of a list or tree node, the answer to a load it has since moved on from is dropped, so what it shows and what a click saves are the current one's, as the fanon pages and the group editor already do
-- why: these loads store each result after its wait without asking whether the page still wants it; TA-0197's correctness reviewer saw story 6's buttons take story 3's marks in the browser on 2026-12-22, after two quick moves; the rest is its finisher's reading, not driven: the chapter editor can save one chapter's text over another's, the series editor one series' name and description over another's, and a list's story buttons can come up unmarked, so that a click clears the marks the reader had
+- why: these loads store each result after its wait without asking whether the page still wants it; TA-0197's correctness reviewer saw story 6's buttons take story 3's marks in the browser on 2026-12-22, after two quick moves; the rest is its finisher's reading, not driven: the chapter editor can save one chapter's text over another's, the series editor one series' name and description over another's, and a list's story buttons can come up unmarked where the reader has marks
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
 - added: 2026-12-22
 

@@ -190,7 +190,7 @@ public class ServerGroupReadService(
         // Flat load — includes each folder's direct story assignments.
         var flatFolders = await readDb.GroupFolders
             .Where(f => f.GroupId == groupId)
-            .OrderBy(f => f.SortOrder)
+            .OrderBy(f => f.SortOrder).ThenBy(f => f.GroupFolderId)
             .Select(f => new
             {
                 f.GroupFolderId,

@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -79,10 +78,9 @@ public static class SeriesEndpoints
                     EndpointHelpers.NoContentAsync(() => series.RemoveStoryAsync(seriesId, storyId)))
             .RequireAuthorization();
 
-        // Body-bound, not query-bound: a reorder list can run past a handful of ids.
-        group.MapPut("/{seriesId:int}/order",
-                (ISeriesWriteService series, int seriesId, [FromBody] List<int> orderedStoryIds) =>
-                    EndpointHelpers.NoContentAsync(() => series.ReorderAsync(seriesId, orderedStoryIds)))
+        group.MapPut("/{seriesId:int}/stories/swap",
+                (ISeriesWriteService series, int seriesId, int upperStoryId, int lowerStoryId) =>
+                    EndpointHelpers.NoContentAsync(() => series.SwapStoriesAsync(seriesId, upperStoryId, lowerStoryId)))
             .RequireAuthorization();
 
         return app;

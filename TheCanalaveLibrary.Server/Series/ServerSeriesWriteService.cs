@@ -134,7 +134,7 @@ public class ServerSeriesWriteService(
             .ExecuteDeleteAsync();
     }
 
-    public async Task ReorderAsync(int seriesId, IReadOnlyList<int> orderedStoryIds)
+    public async Task SwapStoriesAsync(int seriesId, int upperStoryId, int lowerStoryId)
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -142,20 +142,24 @@ public class ServerSeriesWriteService(
         if (series is null) throw new KeyNotFoundException($"Series {seriesId} not found.");
         RequireOwner(series, userId);
 
-        List<SeriesEntry> entries = await writeDb.SeriesEntries
+        // In the order GetSeriesByIdAsync lists them.
+        var members = await writeDb.SeriesEntries
             .Where(se => se.SeriesId == seriesId)
+            .OrderBy(se => se.OrderIndex).ThenBy(se => se.StoryId)
+            .Select(se => new { Entry = se, se.Story.IsTakenDown })
             .ToListAsync();
-
-        // Reject unless the given id set is exactly this series' current membership — no partial
-        // reorders, no smuggling in an id that was never added via AddStoryAsync.
-        HashSet<int> currentIds = entries.Select(e => e.StoryId).ToHashSet();
-        if (orderedStoryIds.Count != currentIds.Count || !currentIds.SetEquals(orderedStoryIds))
+        int upper = members.FindIndex(m => m.Entry.StoryId == upperStoryId);
+        int lower = members.FindIndex(m => m.Entry.StoryId == lowerStoryId);
+        // The pair was picked from an order that no longer holds, so the owner picks again. The owner's
+        // list hides a taken-down story, so one between the two does not part them.
+        if (upper < 0 || lower <= upper || members[(upper + 1)..lower].Exists(m => !m.IsTakenDown))
             throw new SeriesValidationException(
-                ["The provided story order doesn't match this series' current membership."]);
+                ["The stories were reordered after this list loaded, so nothing was moved. Move the story again from the updated list."]);
 
-        Dictionary<int, SeriesEntry> byStoryId = entries.ToDictionary(e => e.StoryId);
-        for (int i = 0; i < orderedStoryIds.Count; i++)
-            byStoryId[orderedStoryIds[i]].OrderIndex = i;
+        // Renumbered whole, so two entries that hold one value (two adds at once) change places too.
+        (members[upper], members[lower]) = (members[lower], members[upper]);
+        for (int i = 0; i < members.Count; i++)
+            members[i].Entry.OrderIndex = i;
 
         await writeDb.SaveChangesAsync();
     }

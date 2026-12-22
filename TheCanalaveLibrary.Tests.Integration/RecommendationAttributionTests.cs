@@ -71,7 +71,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
 
         UserStoryInteraction row = (await LoadRowAsync(_readerId, _storyId))!;
         row.IsReadItLater.Should().BeTrue();
-        row.IsFavorite.Should().BeTrue("the card sets one bit — never the panel's six-bit absolute set");
+        row.IsFavorite.Should().BeTrue("the card sets one bit");
         row.IsFollowed.Should().BeTrue();
         row.HasStarted.Should().BeTrue();
     }

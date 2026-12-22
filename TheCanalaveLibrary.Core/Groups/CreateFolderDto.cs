@@ -23,6 +23,4 @@ public class CreateFolderDto
     /// beyond the group cap).
     /// </summary>
     public Rating MaxRating { get; set; } = Rating.M;
-
-    public int SortOrder { get; set; }
 }

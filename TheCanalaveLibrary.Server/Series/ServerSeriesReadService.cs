@@ -44,7 +44,7 @@ public class ServerSeriesReadService(
                 // Raw membership order — the page hydrates via IStoryReadService.GetListingsByIdsAsync,
                 // which silently drops ids the viewer can't see (see WU41, owner ruling).
                 OrderedStoryIds = s.SeriesEntries
-                    .OrderBy(se => se.OrderIndex)
+                    .OrderBy(se => se.OrderIndex).ThenBy(se => se.StoryId)
                     .Select(se => se.StoryId)
                     .ToList()
             })
@@ -106,7 +106,7 @@ public class ServerSeriesReadService(
                 from se in readDb.SeriesEntries
                 join s in readDb.Stories on se.StoryId equals s.StoryId
                 where se.SeriesId == seriesId
-                orderby se.OrderIndex
+                orderby se.OrderIndex, se.StoryId
                 select new
                 {
                     se.StoryId,

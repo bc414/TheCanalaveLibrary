@@ -98,9 +98,8 @@ public class DeepDiveTabTests : BunitContext
     [Fact]
     public async Task GemNode_CardReadItLater_TheStoryCardPanelBesideItAdoptsTheSave()
     {
-        // The panel-clobber closure (the spec's "sharpest trap"): the panel beside the card must
-        // show the card's save, or its next six-bit flush writes IsReadItLater = false over it. Fails
-        // if the tab stops refreshing its state entry on the card's OnSaved.
+        // The panel beside the card must show the card's save. Fails if the tab stops refreshing its
+        // state entry on the card's OnSaved.
         IRenderedComponent<DeepDiveTab> cut = RenderUserRootWithGemNode((6, 3));
         cut.FindComponents<ManualTreeCanvas>().Single().FindAll("[data-tree-node]")[1].Click(); // the gem story
         cut.WaitForAssertion(() => cut.Find("[aria-label='Save this story to Read It Later']"));

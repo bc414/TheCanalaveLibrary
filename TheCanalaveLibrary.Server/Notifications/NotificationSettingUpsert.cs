@@ -11,15 +11,14 @@ namespace TheCanalaveLibrary.Server;
 /// representation of "default" and a later change to a type's <c>DefaultEmailEnabled</c> (or
 /// <c>DefaultCollapsed</c>) reaches every user who never chose that field — including users who did
 /// override the <em>other</em> field. The row exists only while at least one column is non-NULL: it
-/// is deleted when both are NULL. A row-level rule (the shape before that ruling) pinned an
-/// <c>EmailEnabled</c> the user never chose the moment they collapsed a panel section, because the
-/// settings page submits both effective values on every toggle. Reimplementing any of this in a
+/// is deleted when both are NULL. Reimplementing any of this in a
 /// second caller is how stale values start pinning users to an old default — so both callers land
 /// here, and <see cref="StoredValue"/> / <see cref="DeleteIfBothDefaultAsync"/> are its only copies.</para>
 ///
-/// <para><b>Each writer owns only its own columns.</b> <see cref="ApplyAsync"/> (the settings page)
-/// owns both; <see cref="UnsubscribeAsync"/> (the one-click email link) owns <c>email_enabled</c>
-/// only and never reads or rewrites <c>collapsed</c>.</para>
+/// <para><b>Each write sets only the columns it was sent.</b> <see cref="ApplyAsync"/> (the settings page)
+/// leaves the field its caller holds as null as it is stored, so a box ticked on a page loaded before an
+/// unsubscribe does not turn the email back on; <see cref="UnsubscribeAsync"/> (the one-click email link)
+/// sets <c>email_enabled</c> only and never reads or rewrites <c>collapsed</c>.</para>
 ///
 /// <para><b>Race-free (owner ruling: "a visible 500 is never a posture").</b> A non-delete write is a single
 /// parameterized <c>INSERT … ON CONFLICT (user_id, notification_type_id) DO UPDATE</c> that sets only
@@ -40,8 +39,9 @@ namespace TheCanalaveLibrary.Server;
 public static class NotificationSettingUpsert
 {
     /// <summary>
-    /// Applies both effective settings for one (user, type): each field equal to its type default
-    /// is stored as NULL, and the row is deleted when both are. Throws
+    /// Applies the effective settings the caller sent for one (user, type): a sent field equal to its
+    /// type default is stored as NULL, one sent as null keeps what is stored, and the row is deleted when
+    /// both columns end NULL. Throws
     /// <see cref="UserSettingsValidationException"/> (400) when <paramref name="notifType"/> is not a
     /// seeded type, so a hand-made request is never told it saved.
     /// </summary>
@@ -50,8 +50,8 @@ public static class NotificationSettingUpsert
         ReadOnlyApplicationDbContext readDb,
         int userId,
         NotificationTypeEnum notifType,
-        bool emailEnabled,
-        bool collapsed,
+        bool? emailEnabled,
+        bool? collapsed,
         CancellationToken cancellationToken = default)
     {
         NotificationType? type = await readDb.NotificationTypes
@@ -59,25 +59,17 @@ public static class NotificationSettingUpsert
         if (type is null)
             throw new UserSettingsValidationException([$"Notification type {(short)notifType} doesn't exist."]);
 
-        bool? storedEmail = StoredValue(emailEnabled, type.DefaultEmailEnabled);
-        bool? storedCollapsed = StoredValue(collapsed, type.DefaultCollapsed);
+        bool? storedEmail = emailEnabled is bool email ? StoredValue(email, type.DefaultEmailEnabled) : null;
+        bool? storedCollapsed = collapsed is bool fold ? StoredValue(fold, type.DefaultCollapsed) : null;
 
-        if (storedEmail is null && storedCollapsed is null)
-        {
-            // Both fields follow their defaults: no row at all.
-            await writeDb.UserNotificationSettings
-                .Where(s => s.UserId == userId && s.NotificationTypeId == notifType)
-                .ExecuteDeleteAsync(cancellationToken);
-            return;
-        }
-
-        // At least one column is non-NULL, so this statement can never leave an all-NULL row.
         await writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO user_notification_settings (user_id, notification_type_id, email_enabled, collapsed)
+            INSERT INTO user_notification_settings AS stored (user_id, notification_type_id, email_enabled, collapsed)
             VALUES ({userId}, {(short)notifType}, {storedEmail}, {storedCollapsed})
             ON CONFLICT (user_id, notification_type_id)
-            DO UPDATE SET email_enabled = EXCLUDED.email_enabled, collapsed = EXCLUDED.collapsed
+            DO UPDATE SET email_enabled = CASE WHEN {emailEnabled.HasValue} THEN EXCLUDED.email_enabled ELSE stored.email_enabled END,
+                          collapsed = CASE WHEN {collapsed.HasValue} THEN EXCLUDED.collapsed ELSE stored.collapsed END
             """, cancellationToken);
+        await DeleteIfBothDefaultAsync(writeDb, userId, notifType, cancellationToken);
     }
 
     /// <summary>

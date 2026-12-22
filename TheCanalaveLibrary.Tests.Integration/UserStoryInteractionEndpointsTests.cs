@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -127,5 +129,56 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.UserStoryRecommendationSources.Should().ContainSingle(s =>
             s.UserId == readerId && s.SourceRecommendationId == recId);
+    }
+
+    // ── The panel's save, through the WASM client: a mark it does not send stays ──
+
+    [Fact]
+    public async Task ASaveOfOneMark_KeepsTheMarksMadeElsewhere_WithTheirDatesAndAttribution()
+    {
+        int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync(), storyId: _publicFavoriteStoryId);
+        int readerId = await SeedUserAsync("two-tab-reader");
+        await SeedUserStatAsync(readerId);
+        SetActiveUser(readerId);
+        ClientUserStoryInteractionWriteService client = new(Factory.CreateClient());
+        // Made after the saving page read the marks: a recommendation card's Read It Later, and the story finished.
+        await client.SetReadItLaterFromRecommendationAsync(recId);
+        await client.MarkCompletedAsync(_publicFavoriteStoryId);
+        UserStoryInteraction before = await LoadAsync();
+
+        await client.SetUserStoryInteractionStateAsync(_publicFavoriteStoryId, new UserStoryInteractionStateUpdate(IsFavorite: true));
+        UserStoryInteraction favorited = await LoadAsync();
+        favorited.IsFavorite.Should().BeTrue();
+        favorited.InteractionDatePartition!.FavoriteDate.Should().NotBeNull();
+        ShouldKeepTheOthers(favorited);
+
+        await client.SetUserStoryInteractionStateAsync(_publicFavoriteStoryId, new UserStoryInteractionStateUpdate(IsFavorite: false));
+        UserStoryInteraction cleared = await LoadAsync();
+        cleared.IsFavorite.Should().BeFalse();
+        cleared.InteractionDatePartition!.FavoriteDate.Should().BeNull();
+        ShouldKeepTheOthers(cleared);
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserStats.Single(us => us.UserId == readerId)
+            .StoriesRead.Should().Be(1, "the finished story still counts");
+
+        async Task<UserStoryInteraction> LoadAsync()
+        {
+            using IServiceScope load = Factory.Services.CreateScope();
+            return await load.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserStoryInteractions
+                .Include(i => i.InteractionDatePartition).Include(i => i.RecommendationSource)
+                .SingleAsync(i => i.UserId == readerId && i.StoryId == _publicFavoriteStoryId);
+        }
+
+        void ShouldKeepTheOthers(UserStoryInteraction row)
+        {
+            row.IsReadItLater.Should().BeTrue();
+            row.IsCompleted.Should().BeTrue();
+            row.InteractionDatePartition!.ReadItLaterDate.Should().NotBeNull()
+                .And.Be(before.InteractionDatePartition!.ReadItLaterDate);
+            row.InteractionDatePartition.CompletedDate.Should().NotBeNull()
+                .And.Be(before.InteractionDatePartition.CompletedDate);
+            row.RecommendationSource!.SourceRecommendationId.Should().Be(recId);
+        }
     }
 }

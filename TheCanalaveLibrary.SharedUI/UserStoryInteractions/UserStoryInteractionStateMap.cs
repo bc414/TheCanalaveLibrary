@@ -16,8 +16,7 @@ public static class UserStoryInteractionStateMap
         new Dictionary<int, UserStoryInteractionStateDto>(states) { [saved.StoryId] = saved };
 
     /// <summary>After a recommendation card's Read It Later (owner ruling): the story's entry becomes
-    /// its row in <paramref name="reread"/>, so the StoryCard panel adopts the save instead of
-    /// flushing it back to false. A re-read without the row still knows the save, so the entry is
+    /// its row in <paramref name="reread"/>, so the StoryCard panel shows the save. A re-read without the row still knows the save, so the entry is
     /// marked locally. The host calls it on its map as it stands after the re-read's await, so an
     /// entry that changed during the read is kept.</summary>
     public static IReadOnlyDictionary<int, UserStoryInteractionStateDto> WithReadItLaterSaved(

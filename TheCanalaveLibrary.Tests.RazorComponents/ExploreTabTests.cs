@@ -102,7 +102,7 @@ public class ExploreTabTests : BunitContext
     public async Task FamilyRow_ReadItLaterOnTheRecommendation_SavesIt_AndTheStoryCardPanelAdoptsIt()
     {
         // User anchor → the compound row renders StoryCard (with its interaction panel) beside the
-        // recommendation (owner ruling; the panel-clobber closure, WU-InertFeatures).
+        // recommendation (owner ruling, WU-InertFeatures).
         _manualTree.UserResult = new ManualTreeNeighborsDto
         {
             RecommendationFamily = new ManualTreeSectionDto<ManualTreeRecItemDto>(

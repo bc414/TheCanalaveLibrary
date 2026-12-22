@@ -163,7 +163,7 @@
                                         }
                                         <div class="space-y-2">
                                             @* Read It Later / Read now (owner ruling) — the save refreshes this story's
-                                               state so the StoryCard panel can't flush it back. *@
+                                               state so the StoryCard panel shows it. *@
                                             <ReadItLaterRecommendationCard Rec="item.Recommendation"
                                                                            CurrentUserId="CurrentUserId"
                                                                            IsReadItLaterSaved="@(_states.GetValueOrDefault(item.Recommendation.StoryId)?.IsReadItLater ?? false)"

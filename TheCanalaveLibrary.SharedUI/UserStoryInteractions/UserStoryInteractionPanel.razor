@@ -64,10 +64,10 @@
     private UserStoryInteractionStateDto? _lastStateParameter;
     // The last state the server accepted (or the parent supplied) — what a refused flush rolls back to.
     private UserStoryInteractionStateDto? _confirmedState;
-    // The toggles no flush has settled yet. The buttons show them, and a flush sends them, on top of _confirmedState.
+    // The toggles no flush has settled yet. The buttons show them on top of _confirmedState, and a flush sends them alone.
     private readonly Dictionary<UserStoryInteractionTypeEnum, bool> _unsaved = [];
     private CancellationTokenSource? _debounce;
-    // One flush at a time: each writes all six bits, so one landing after a newer one would undo it,
+    // One flush at a time: a button's older flush landing after its newer one would undo it,
     // and a refusal rolls back right only once the outcome of the flush before it is known.
     private readonly SemaphoreSlim _flushTurn = new(1, 1);
     // Bumped per toggle: a flush that fails after a newer toggle started leaves that toggle's state alone.
@@ -78,12 +78,11 @@
     protected override void OnParametersSet()
     {
         // Adopt the parent's State on first render, and again whenever the parent passes a CHANGED
-        // value. The second half is what keeps a sibling's write from being clobbered (WU-InertFeatures,
-        // owner ruling): a recommendation card's Read It Later saves the story outside this panel, and
-        // the host re-reads the state and passes it down; without adopting it, this panel's next six-bit
-        // flush would write IsReadItLater = false over the card's save (and delete its attribution). An
-        // unchanged value (a parent re-render) is ignored, so already-flushed local toggles are never
-        // reverted. A toggle still in _unsaved stays on top, being the user's latest action here.
+        // value. The second half is what shows a sibling's write (WU-InertFeatures, owner ruling): a
+        // recommendation card's Read It Later saves the story outside this panel, and the host re-reads
+        // the state and passes it down. An unchanged value (a parent re-render) is ignored, so
+        // already-flushed local toggles are never reverted. A toggle still in _unsaved stays on top,
+        // being the user's latest action here.
         if (!Equals(State, _lastStateParameter))
             _confirmedState = State;
         _lastStateParameter = State;
@@ -192,17 +191,17 @@
             await OnStateSaved.InvokeAsync(accepted);
     }
 
-    /// <summary>Writes the current six bits.</summary>
+    /// <summary>Writes the unsaved toggles alone: this panel's copy of the other bits may be old.</summary>
     private Task FlushAsync()
     {
-        UserStoryInteractionStateDto state = LocalState;
+        bool? Unsaved(UserStoryInteractionTypeEnum type) => _unsaved.TryGetValue(type, out bool value) ? value : null;
         return WriteService.SetUserStoryInteractionStateAsync(StoryId, new UserStoryInteractionStateUpdate(
-            IsFavorite: state.IsFavorite,
-            IsHiddenFavorite: state.IsHiddenFavorite,
-            IsFollowed: state.IsFollowed,
-            IsCompleted: state.IsCompleted,
-            IsReadItLater: state.IsReadItLater,
-            IsIgnored: state.IsIgnored));
+            IsFavorite: Unsaved(UserStoryInteractionTypeEnum.Favorite),
+            IsHiddenFavorite: Unsaved(UserStoryInteractionTypeEnum.PrivateFavorite),
+            IsFollowed: Unsaved(UserStoryInteractionTypeEnum.Follow),
+            IsCompleted: Unsaved(UserStoryInteractionTypeEnum.Complete),
+            IsReadItLater: Unsaved(UserStoryInteractionTypeEnum.ReadLater),
+            IsIgnored: Unsaved(UserStoryInteractionTypeEnum.Ignore)));
     }
 
     private static UserStoryInteractionStateDto ApplyToggle(

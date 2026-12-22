@@ -63,8 +63,8 @@ public static class NotificationEndpoints
         group.MapPut("/settings/{notifType}", (
                 INotificationWriteService notifications,
                 NotificationTypeEnum notifType,
-                bool emailEnabled,
-                bool collapsed) =>
+                bool? emailEnabled,
+                bool? collapsed) =>
             EndpointHelpers.NoContentAsync(() => notifications.SetSettingAsync(notifType, emailEnabled, collapsed)));
 
         return app;

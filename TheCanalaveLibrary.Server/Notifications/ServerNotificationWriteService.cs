@@ -88,7 +88,7 @@ public class ServerNotificationWriteService(
 
     // ── Settings ─────────────────────────────────────────────────────────────────
 
-    public async Task SetSettingAsync(NotificationTypeEnum notifType, bool emailEnabled, bool collapsed)
+    public async Task SetSettingAsync(NotificationTypeEnum notifType, bool? emailEnabled, bool? collapsed)
     {
         int userId = ActiveUser.RequireUserId();
 

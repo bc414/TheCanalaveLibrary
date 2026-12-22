@@ -391,13 +391,18 @@ public class ServerGroupWriteService(
         if (await SiblingNameTakenAsync(dto.GroupId, dto.ParentFolderId, name, exceptFolderId: null))
             throw new GroupValidationException([GroupFolderValidations.DuplicateName(name)]);
 
+        // Last: above every sibling's value, which a count of them is not once an earlier folder is deleted.
+        int lastSortOrder = await writeDb.GroupFolders
+            .Where(f => f.GroupId == dto.GroupId && f.ParentFolderId == dto.ParentFolderId)
+            .MaxAsync(f => (int?)f.SortOrder) ?? -1;
+
         GroupFolder folder = new()
         {
             GroupId        = dto.GroupId,
             ParentFolderId = dto.ParentFolderId,
             Name           = name,
             MaxRating      = dto.MaxRating,
-            SortOrder      = dto.SortOrder
+            SortOrder      = lastSortOrder + 1
         };
 
         writeDb.GroupFolders.Add(folder);
@@ -523,17 +528,33 @@ public class ServerGroupWriteService(
         }
     }
 
-    public async Task ReorderFolderAsync(int groupFolderId, int newSortOrder)
+    public async Task SwapFoldersAsync(int upperFolderId, int lowerFolderId)
     {
         int userId = ActiveUser.RequireUserId();
 
-        GroupFolder? folder = await writeDb.GroupFolders
-            .FirstOrDefaultAsync(f => f.GroupFolderId == groupFolderId);
-        if (folder is null) throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
+        var folder = await writeDb.GroupFolders
+            .Where(f => f.GroupFolderId == upperFolderId)
+            .Select(f => new { f.GroupId, f.ParentFolderId })
+            .FirstOrDefaultAsync();
+        if (folder is null) throw new KeyNotFoundException($"Folder {upperFolderId} not found.");
 
         await RequireAdminAsync(folder.GroupId, userId);
 
-        folder.SortOrder = newSortOrder;
+        // In the order BuildFolderTreeAsync lists them.
+        List<GroupFolder> siblings = await writeDb.GroupFolders
+            .Where(f => f.GroupId == folder.GroupId && f.ParentFolderId == folder.ParentFolderId)
+            .OrderBy(f => f.SortOrder).ThenBy(f => f.GroupFolderId)
+            .ToListAsync();
+        int lower = siblings.FindIndex(f => f.GroupFolderId == lowerFolderId);
+        // The pair was picked from an order that no longer holds, so the admin picks again.
+        if (lower < 1 || siblings[lower - 1].GroupFolderId != upperFolderId)
+            throw new GroupValidationException(
+                ["The folders were changed after this list loaded, so nothing was moved. Move the folder again from the updated list."]);
+
+        // Renumbered whole, so two siblings that hold one value change places too.
+        (siblings[lower - 1], siblings[lower]) = (siblings[lower], siblings[lower - 1]);
+        for (int i = 0; i < siblings.Count; i++)
+            siblings[i].SortOrder = i;
         await writeDb.SaveChangesAsync();
     }
 

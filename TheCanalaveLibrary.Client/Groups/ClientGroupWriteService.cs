@@ -93,10 +93,10 @@ public sealed class ClientGroupWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task ReorderFolderAsync(int groupFolderId, int newSortOrder)
+    public async Task SwapFoldersAsync(int upperFolderId, int lowerFolderId)
     {
         HttpResponseMessage response = await Http.PutAsync(
-            $"api/groups/folders/{groupFolderId}/sort-order?newSortOrder={newSortOrder}", content: null);
+            $"api/groups/folders/swap?upperFolderId={upperFolderId}&lowerFolderId={lowerFolderId}", content: null);
         await ThrowIfWriteFailedAsync(response);
     }
 

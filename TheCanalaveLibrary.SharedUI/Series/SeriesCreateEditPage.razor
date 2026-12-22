@@ -96,11 +96,11 @@
                                     <li class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
                                         <span class="w-6 shrink-0 text-sm text-(--color-text-muted)">@(index + 1).</span>
                                         <span class="flex-1 truncate text-sm text-(--color-text)">@member.Title</span>
-                                        <button type="button" @onclick="() => HandleMoveUpAsync(index)"
+                                        <button type="button" @onclick="() => HandleSwapAsync(index - 1)"
                                                 disabled="@(index == 0 || _memberBusy)"
                                                 aria-label="Move up"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&uarr;</button>
-                                        <button type="button" @onclick="() => HandleMoveDownAsync(index)"
+                                        <button type="button" @onclick="() => HandleSwapAsync(index)"
                                                 disabled="@(index == members.Count - 1 || _memberBusy)"
                                                 aria-label="Move down"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&darr;</button>
@@ -424,31 +424,22 @@
         }
     }
 
-    private async Task HandleMoveUpAsync(int index)
+    /// <summary>
+    /// Exchanges the story listed at <paramref name="upper"/> with the one below it. Names that pair alone:
+    /// this page's order may be older than another tab's move. A second click sent before the buttons were
+    /// disabled is dropped, since its pair no longer stands so once the first is saved.
+    /// </summary>
+    private async Task HandleSwapAsync(int upper)
     {
-        if (index <= 0) return;
-        await SwapAndReorderAsync(index, index - 1);
-    }
-
-    private async Task HandleMoveDownAsync(int index)
-    {
-        if (Members is null || index >= Members.Count - 1) return;
-        await SwapAndReorderAsync(index, index + 1);
-    }
-
-    private async Task SwapAndReorderAsync(int indexA, int indexB)
-    {
-        if (!SeriesId.HasValue || Members is null) return;
+        if (!SeriesId.HasValue || Members is null || _memberBusy || upper < 0 || upper >= Members.Count - 1) return;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
         _memberBusy = true;
         try
         {
             List<StoryListingDto> reordered = [.. Members];
-            (reordered[indexA], reordered[indexB]) = (reordered[indexB], reordered[indexA]);
-            IReadOnlyList<int> orderedIds = [.. reordered.Select(m => m.StoryId)];
-
-            await SeriesService.ReorderAsync(SeriesId.Value, orderedIds);
+            await SeriesService.SwapStoriesAsync(SeriesId.Value, reordered[upper].StoryId, reordered[upper + 1].StoryId);
+            (reordered[upper], reordered[upper + 1]) = (reordered[upper + 1], reordered[upper]);
             Members = reordered;
         }
         catch (Exception ex)

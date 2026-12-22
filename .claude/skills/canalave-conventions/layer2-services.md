@@ -893,12 +893,11 @@ table stores exactly two user-settable fields per type — `EmailEnabled` (the e
 No in-app mute column exists; that toggle was deliberately dropped from spec §5.18.
 
 **Sparse per field, not per row** (`.claude/rules/features/notifications.md`, UserNotificationSetting
-granularity). The settings page submits both effective values on every toggle, so under a row-level
-rule collapsing a panel section would have pinned an `EmailEnabled` the user never chose, and a later
-change to the type's `DefaultEmailEnabled` would never reach them. The mechanism is owned by one helper
+granularity). The mechanism is owned by one helper
 (`NotificationSettingUpsert` — never reimplemented inline):
-- **Each writer owns only the columns it sets.** `SetSettingAsync` owns both; the one-click
-  unsubscribe owns `email_enabled` only and never reads or rewrites `collapsed`.
+- **Each write sets only the columns it was sent.** A box on the settings page sends its own field, and
+  `SetSettingAsync` leaves the other, null, as stored, since the page may hold an old copy of it; the
+  one-click unsubscribe sets `email_enabled` only and never reads or rewrites `collapsed`.
 - **Readers coalesce per field**, in the explicit `s != null && s.X != null ? s.X.Value : nt.DefaultX`
   shape. "No row" is no longer a meaningful answer once a row can be half-NULL.
 
@@ -1365,8 +1364,8 @@ provenance lives". Every rule below follows from it.
    `SaveChangesAsync` sets the bit and inserts the sources row together. A missing USI row is created
    first by the ensure-row upsert, in its own committed statement (§"Check-then-act posture"), so the
    parent always exists before the sources row and the FK-ordering hazard stays unreachable. The card
-   cannot reuse `SetUserStoryInteractionStateAsync` (six-bit absolute set — it would clobber the
-   viewer's other flags). The sources row is inserted only when this call flipped the bit false→true
+   does not reuse `SetUserStoryInteractionStateAsync`, the panel's write, which records no
+   attribution. The sources row is inserted only when this call flipped the bit false→true
    (or created the row): a bit already set elsewhere was not "set from the card". A raise, so the full
    story-visibility guard applies.
 2. **Direct link** (`/story/{id}/1?rec={recId}`, the "Read now" anchor) — the same-session read-now
@@ -2226,10 +2225,11 @@ the correct rule is **increment or decrement only when the boolean flips**:
 
 ```csharp
 // Before writing:
-bool wasFavorite = existing?.IsFavorite ?? false;
-bool willBeFavorite = dto.IsFavorite;
+bool wasFavorite = row.IsFavorite;
+row.IsFavorite = update.IsFavorite ?? row.IsFavorite; // null: the caller did not change it
 
 // After SaveChangesAsync:
+bool willBeFavorite = row.IsFavorite;
 if (willBeFavorite && !wasFavorite)
     // +1 FavoritesOnStories on story.AuthorId
 else if (!willBeFavorite && wasFavorite)

@@ -27,11 +27,13 @@ public sealed class ClientNotificationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task SetSettingAsync(NotificationTypeEnum notifType, bool emailEnabled, bool collapsed)
+    public async Task SetSettingAsync(NotificationTypeEnum notifType, bool? emailEnabled, bool? collapsed)
     {
+        // A field the caller leaves null stays out of the query, which the endpoint reads as null.
         HttpResponseMessage response = await Http.PutAsync(
-            $"api/notifications/settings/{(short)notifType}" +
-            $"?emailEnabled={(emailEnabled ? "true" : "false")}&collapsed={(collapsed ? "true" : "false")}",
+            $"api/notifications/settings/{(short)notifType}?" +
+            (emailEnabled is bool email ? $"emailEnabled={email}&" : "") +
+            (collapsed is bool fold ? $"collapsed={fold}" : ""),
             content: null);
         await ThrowIfWriteFailedAsync(response);
     }

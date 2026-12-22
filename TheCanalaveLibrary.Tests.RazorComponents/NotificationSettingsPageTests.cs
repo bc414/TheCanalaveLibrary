@@ -139,7 +139,7 @@ public class NotificationSettingsPageTests : BunitContext
         boxes()[0].Change(false);
         boxes()[1].Change(true);
         shouldShow(email: false, collapsed: true);
-        _notifications.SettingCalls.Should().ContainSingle("a write carries both values, so the second waits to know the first's outcome");
+        _notifications.SettingCalls.Should().ContainSingle("one write at a time, so two clicks on one box land in order");
 
         end(emailWrite, emailRefused);
         shouldShow(email: emailRefused, collapsed: true);
@@ -148,10 +148,10 @@ public class NotificationSettingsPageTests : BunitContext
 
         _notifications.SettingCalls.Should().Equal(
             [
-                (NotificationTypeEnum.NewFollowerOnYou, false, false),
-                (NotificationTypeEnum.NewFollowerOnYou, emailRefused, true),
+                (NotificationTypeEnum.NewFollowerOnYou, false, null),
+                (NotificationTypeEnum.NewFollowerOnYou, null, true),
             ],
-            "a refused change is not saved by the next one");
+            "a box sends its own value alone: the page's copy of the other may be old");
         cut.FindAll("[role='alert']").Should().HaveCount(emailRefused || collapsedRefused ? 1 : 0);
     }
 

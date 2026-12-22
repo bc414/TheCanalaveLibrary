@@ -11,9 +11,9 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// Render tests for <see cref="GroupFolderManagementPage"/> (WU-GroupsL5, 2026-07-24) —
 /// the deferred group folder-management page, the only UI consumer of
 /// <see cref="IGroupWriteService"/>'s four folder-write methods
-/// (<c>CreateFolderAsync</c>/<c>RenameFolderAsync</c>/<c>DeleteFolderAsync</c>/<c>ReorderFolderAsync</c>).
+/// (<c>CreateFolderAsync</c>/<c>RenameFolderAsync</c>/<c>DeleteFolderAsync</c>/<c>SwapFoldersAsync</c>).
 /// Pins: the admin gate, folder-write dispatch shapes (incl. nested creation), the two-step delete
-/// guard, and the reorder value-swap + boundary-disabled state. Semantic output and service-call
+/// guard, and the pair a move names + boundary-disabled state. Semantic output and service-call
 /// correctness only — no CSS class assertions (testing.md §"What belongs in RazorComponents").
 /// Tier: RazorComponents (bUnit, no host or DB).
 /// </summary>
@@ -101,9 +101,7 @@ public class GroupFolderManagementPageTests : BunitContext
         dto.GroupId.Should().Be(TestGroupId);
         dto.Name.Should().Be("New Folder");
         dto.MaxRating.Should().Be(Rating.T);
-        dto.ParentFolderId.Should().BeNull("no parent selected ⇒ root folder");
-        dto.SortOrder.Should().Be(1, "one existing root sibling ⇒ new folder appends at index 1");
-    }
+        dto.ParentFolderId.Should().BeNull("no parent selected ⇒ root folder");    }
 
     [Fact]
     public async Task Create_WithParentSelected_DispatchesNestedDto()
@@ -121,9 +119,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.WaitForState(() => _fakeService.CreateFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
 
         CreateFolderDto dto = _fakeService.CreateFolderCalls.Single();
-        dto.ParentFolderId.Should().Be(1, "the selected parent must be carried through");
-        dto.SortOrder.Should().Be(0, "the chosen parent has no children yet");
-    }
+        dto.ParentFolderId.Should().Be(1, "the selected parent must be carried through");    }
 
     [Fact]
     public async Task Create_ValidationFailure_SurfacesViaInlineAlert()
@@ -316,15 +312,18 @@ public class GroupFolderManagementPageTests : BunitContext
             "the editor for a folder that no longer exists closes");
     }
 
-    [Fact]
-    public void Move_FolderGone_KeepsTheMessage_AndReloadsTheTree()
+    [Theory]
+    [InlineData(true, "That folder no longer exists.")]
+    [InlineData(false, "The folders were changed.")] // the server's refusal of a pair that no longer stands so
+    public void Move_FolderGoneOrMovedMeanwhile_KeepsTheMessage_AndReloadsTheTree(bool gone, string shown)
     {
         _fakeService.Role = GroupRole.Admin;
         _fakeService.GroupDetail = NewGroupDetail([
             NewFolder(1, "First", 0),
             NewFolder(2, "Second", 1),
         ]);
-        _fakeService.ReorderFolderException = new KeyNotFoundException("Folder 1 not found.");
+        _fakeService.SwapFoldersException = gone
+            ? new KeyNotFoundException("Folder 1 not found.") : new GroupValidationException([shown]);
 
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
@@ -335,7 +334,7 @@ public class GroupFolderManagementPageTests : BunitContext
 
         cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
 
-        cut.Find("[role='alert']").TextContent.Should().Contain("That folder no longer exists.");
+        cut.Find("[role='alert']").TextContent.Should().Contain(shown);
         _fakeService.GetByIdCalls.Should().BeGreaterThan(loadsBefore,
             "the refusal means the tree moved under the page, so it reloads (error-handling.md)");
         cut.FindAll("[aria-label='Move First down']").Should().BeEmpty("the stale row is gone after the reload");
@@ -343,25 +342,26 @@ public class GroupFolderManagementPageTests : BunitContext
 
     // ── Reorder ──────────────────────────────────────────────────────────────────
 
-    [Fact]
-    public async Task MoveDown_SwapsSortOrderWithNextSibling()
+    [Theory]
+    [InlineData("Move Second up", 1, 2)]
+    [InlineData("Move Second down", 2, 3)]
+    public void Move_NamesThePairThatChangesPlaces_UpperFirst(string button, int upper, int lower)
     {
         _fakeService.Role = GroupRole.Admin;
         _fakeService.GroupDetail = NewGroupDetail([
             NewFolder(1, "First", 0),
-            NewFolder(2, "Second", 5), // non-contiguous SortOrder on purpose
+            NewFolder(2, "Second", 1),
+            NewFolder(3, "Third", 2),
         ]);
 
         IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
             .Add(c => c.GroupId, TestGroupId));
 
-        cut.Find("[aria-label='Move First down']").Click();
+        cut.Find($"[aria-label='{button}']").Click();
 
-        cut.WaitForState(() => _fakeService.ReorderFolderCalls.Count >= 2, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _fakeService.SwapFoldersCalls.Count > 0, TimeSpan.FromSeconds(2));
 
-        _fakeService.ReorderFolderCalls.Should().ContainInOrder(
-            (1, 5), // First takes Second's old SortOrder
-            (2, 0)); // Second takes First's old SortOrder
+        _fakeService.SwapFoldersCalls.Should().Equal((upper, lower));
     }
 
     [Fact]
@@ -394,7 +394,7 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
     public Exception? CreateFolderException { get; set; }
     public Exception? RenameFolderException { get; set; }
     public Exception? DeleteFolderException { get; set; }
-    public Exception? ReorderFolderException { get; set; }
+    public Exception? SwapFoldersException { get; set; }
     public int GetByIdCalls { get; private set; }
 
     // Group-page leave and the admin-less rescue panel (WU-UserDeletion, owner ruling).
@@ -406,7 +406,7 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
     public List<CreateFolderDto> CreateFolderCalls { get; } = [];
     public List<(int FolderId, string NewName)> RenameFolderCalls { get; } = [];
     public List<int> DeleteFolderCalls { get; } = [];
-    public List<(int FolderId, int NewSortOrder)> ReorderFolderCalls { get; } = [];
+    public List<(int UpperFolderId, int LowerFolderId)> SwapFoldersCalls { get; } = [];
     public List<int> RemoveStoryCalls { get; } = [];
     public List<(int GroupStoryId, int GroupFolderId)> AssignStoryToFolderCalls { get; } = [];
     public List<(int GroupStoryId, int GroupFolderId)> UnassignStoryFromFolderCalls { get; } = [];
@@ -495,10 +495,10 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
         return Task.CompletedTask;
     }
 
-    public Task ReorderFolderAsync(int groupFolderId, int newSortOrder)
+    public Task SwapFoldersAsync(int upperFolderId, int lowerFolderId)
     {
-        if (ReorderFolderException is not null) throw ReorderFolderException;
-        ReorderFolderCalls.Add((groupFolderId, newSortOrder));
+        if (SwapFoldersException is not null) throw SwapFoldersException;
+        SwapFoldersCalls.Add((upperFolderId, lowerFolderId));
         return Task.CompletedTask;
     }
 }

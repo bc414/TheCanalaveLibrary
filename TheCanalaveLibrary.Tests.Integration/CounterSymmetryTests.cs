@@ -782,15 +782,31 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     {
         await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, IsFavorite = true });
         SetActiveUser(_readerId);
-        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("DELETE FROM user_story_interactions",
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("UPDATE user_story_interactions",
             $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
-            svc => svc.SetUserStoryInteractionStateAsync(_storyId, AllFalse));
+            svc => svc.SetUserStoryInteractionStateAsync(_storyId, Unfavorite));
 
         using IServiceScope verify = Factory.Services.CreateScope();
         ApplicationDbContext db = Db(verify);
         (await db.UserStoryInteractions.AnyAsync(i => i.UserId == _readerId)).Should().BeFalse();
         (await db.UserStats.Where(us => us.UserId == _authorId).Select(us => us.FavoritesOnStories).SingleAsync())
             .Should().Be(0, "the retry finds no row and nothing to clear, so it uncounts nothing");
+    }
+
+    [Fact]
+    public async Task SetState_AMarkMadeElsewhereBeforeTheEmptiedRowIsDeleted_KeepsTheRow()
+    {
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, IsFavorite = true });
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerUserStoryInteractionWriteService>("DELETE FROM user_story_interactions",
+            $"UPDATE user_story_interactions SET is_read_it_later = true WHERE user_id = {_readerId} AND story_id = {_storyId};",
+            svc => svc.SetUserStoryInteractionStateAsync(_storyId, Unfavorite));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        UserStoryInteraction row = await Db(verify).UserStoryInteractions
+            .SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId);
+        row.IsReadItLater.Should().BeTrue("the clear of another mark must not take it along");
+        row.IsFavorite.Should().BeFalse();
     }
 
     [Fact]
@@ -808,7 +824,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
             .Include(i => i.InteractionDatePartition)
             .SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId);
         row.IsFavorite.Should().BeTrue("the write that finished last wins");
-        row.IsFollowed.Should().BeFalse("the panel writes its whole state");
+        row.IsFollowed.Should().BeFalse("the concurrent clear removed it, and the retry reads the row afresh");
         row.InteractionDatePartition!.FavoriteDate.Should().NotBeNull();
         (await db.UserStats.Where(us => us.UserId == _authorId).Select(us => us.FavoritesOnStories).SingleAsync())
             .Should().Be(1, "one false-to-true flip on the re-created row");
@@ -916,13 +932,9 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
 
     // ── helpers ──────────────────────────────────────────────────────────────────
 
-    private static readonly UserStoryInteractionStateUpdate Favorite = new(
-        IsFavorite: true, IsHiddenFavorite: false, IsFollowed: false,
-        IsCompleted: false, IsReadItLater: false, IsIgnored: false);
+    private static readonly UserStoryInteractionStateUpdate Favorite = new(IsFavorite: true);
 
-    private static readonly UserStoryInteractionStateUpdate AllFalse = new(
-        IsFavorite: false, IsHiddenFavorite: false, IsFollowed: false,
-        IsCompleted: false, IsReadItLater: false, IsIgnored: false);
+    private static readonly UserStoryInteractionStateUpdate Unfavorite = new(IsFavorite: false);
 
     private static ApplicationDbContext Db(IServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

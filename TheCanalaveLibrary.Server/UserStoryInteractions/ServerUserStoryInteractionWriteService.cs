@@ -7,9 +7,9 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Server-side write implementation. Inherits the read path via primary-constructor chaining.
-/// Applies the six panel-managed bits in a single upsert: load→decide (the raise guard, owner ruling)→ensure
-/// the row→apply→stamp dates→sparse cleanup→save. HasStarted is never touched — it belongs to the
-/// reading path (WU26).
+/// Applies the panel-managed bits a save sends, and no other, in a single upsert: load→decide (the raise
+/// guard, owner ruling)→ensure the row→apply→stamp dates→save→sparse cleanup. HasStarted is never touched
+/// — it belongs to the reading path (WU26).
 /// <para><b>Create-create (owner ruling).</b> Every write here that finds no row creates it
 /// through <see cref="EnsureRowAsync"/> — an <c>INSERT … ON CONFLICT DO NOTHING</c>, then a tracked
 /// re-read — and creates a missing date partition through <see cref="EnsureDatePartitionAsync"/>, so
@@ -77,15 +77,15 @@ public class ServerUserStoryInteractionWriteService(
             .Include(i => i.RecommendationSource)
             .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId);
 
-        // No row + all-false: nothing to clear and nothing to raise. Returns BEFORE any guard, so
+        // No row + no true bit: nothing to clear and nothing to raise. Returns BEFORE any guard, so
         // a hidden, an absent and a nonexistent story are indistinguishable (no existence oracle).
         if (row is null && !AnyBitTrue(update))
             return;
 
         // ── 2. Decide: any raise anywhere guards the whole call ──────────────────────
         // No per-bit partial application — the guard runs before the first property is assigned,
-        // so a refused mixed payload leaves the row exactly as it was. Pure clears (including the
-        // all-false sparse cleanup below) never reach the guard.
+        // so a refused mixed payload leaves the row exactly as it was. Pure clears (including one
+        // that empties the row, cleaned up below) never reach the guard.
         if (IsRaise(row, update))
             await RequireStoryVisibleAsync(storyId);
 
@@ -104,45 +104,53 @@ public class ServerUserStoryInteractionWriteService(
         bool wasInProgress  = hadStarted && !wasCompleted;
         bool wasReadItLater = row.IsReadItLater;
 
-        // Apply the six panel bits — HasStarted is intentionally untouched.
+        // Apply the bits the caller sent — HasStarted is intentionally untouched.
         DateTime now = DateTime.UtcNow;
         if (AnyBitTrue(update))
             await EnsureDatePartitionAsync(row);
 
-        row.IsFavorite = update.IsFavorite;
-        row.IsHiddenFavorite = update.IsHiddenFavorite;
-        row.IsFollowed = update.IsFollowed;
-        row.IsCompleted = update.IsCompleted;
-        row.IsReadItLater = update.IsReadItLater;
-        row.IsIgnored = update.IsIgnored;
+        row.IsFavorite = update.IsFavorite ?? row.IsFavorite;
+        row.IsHiddenFavorite = update.IsHiddenFavorite ?? row.IsHiddenFavorite;
+        row.IsFollowed = update.IsFollowed ?? row.IsFollowed;
+        row.IsCompleted = update.IsCompleted ?? row.IsCompleted;
+        row.IsReadItLater = update.IsReadItLater ?? row.IsReadItLater;
+        row.IsIgnored = update.IsIgnored ?? row.IsIgnored;
 
-        // Stamp / clear dates on the date partition.
+        // Stamp / clear the sent bits' dates on the date partition.
         if (row.InteractionDatePartition is { } d)
         {
-            d.FavoriteDate = update.IsFavorite ? (d.FavoriteDate ?? now) : null;
-            d.HiddenFavoriteDate = update.IsHiddenFavorite ? (d.HiddenFavoriteDate ?? now) : null;
-            d.FollowedDate = update.IsFollowed ? (d.FollowedDate ?? now) : null;
-            d.CompletedDate = update.IsCompleted ? (d.CompletedDate ?? now) : null;
-            d.ReadItLaterDate = update.IsReadItLater ? (d.ReadItLaterDate ?? now) : null;
-            d.IgnoredDate = update.IsIgnored ? (d.IgnoredDate ?? now) : null;
+            DateTime? Stamp(bool? sent, DateTime? stored) =>
+                sent switch { true => stored ?? now, false => null, null => stored };
+
+            d.FavoriteDate = Stamp(update.IsFavorite, d.FavoriteDate);
+            d.HiddenFavoriteDate = Stamp(update.IsHiddenFavorite, d.HiddenFavoriteDate);
+            d.FollowedDate = Stamp(update.IsFollowed, d.FollowedDate);
+            d.CompletedDate = Stamp(update.IsCompleted, d.CompletedDate);
+            d.ReadItLaterDate = Stamp(update.IsReadItLater, d.ReadItLaterDate);
+            d.IgnoredDate = Stamp(update.IsIgnored, d.IgnoredDate);
         }
 
         // Removal trigger (owner ruling): the attribution is metadata on the IsReadItLater bit, so un-saving the
         // story deletes it in the same unit of work. A clear — never guarded (owner ruling). An attribution that
         // exists while the bit was never set (a direct-link reader) is untouched by unrelated toggles.
-        if (wasReadItLater && !update.IsReadItLater && row.RecommendationSource is { } attribution)
+        if (wasReadItLater && !row.IsReadItLater && row.RecommendationSource is { } attribution)
         {
             writeDb.UserStoryRecommendationSources.Remove(attribution);
         }
 
-        // Sparse cleanup: if all bits (including the read-only HasStarted) are false, remove the row
-        // (its attribution, if any, goes with it — FK cascade, owner ruling).
-        if (!row.HasStarted && !AnyBitTrue(update))
-        {
-            writeDb.UserStoryInteractions.Remove(row);
-        }
-
         await writeDb.SaveChangesAsync();
+
+        // Sparse cleanup: a row whose bits (including the read-only HasStarted) are all false goes, its
+        // attribution, if any, with it (FK cascade, owner ruling). The stored bits decide, not this copy's:
+        // one set elsewhere since the load keeps the row.
+        if (!AnyBitTrue(update))
+        {
+            await writeDb.UserStoryInteractions
+                .Where(i => i.UserId == userId && i.StoryId == storyId && !i.HasStarted
+                            && !i.IsFavorite && !i.IsHiddenFavorite && !i.IsFollowed
+                            && !i.IsCompleted && !i.IsReadItLater && !i.IsIgnored)
+                .ExecuteDeleteAsync();
+        }
 
         // ── Transition-delta UserStats updates ───────────────────────────────────
         // Counter moves only when the effective derived state *flips* (layer2-services.md
@@ -151,7 +159,7 @@ public class ServerUserStoryInteractionWriteService(
         // ruling's accepted counter consequence).
 
         // FavoritesOnStories → story author's stat
-        bool willBeFavorite = update.IsFavorite;
+        bool willBeFavorite = row.IsFavorite;
         if (willBeFavorite != wasFavorite)
         {
             // Anonymous-type projection so a null AuthorId (authorless story) is not confused with
@@ -170,8 +178,8 @@ public class ServerUserStoryInteractionWriteService(
 
         // StoriesRead / StoriesInProgress / StoriesIgnored → acting user's stat.
         // HasStarted is unchanged by this method; use captured hadStarted.
-        bool willBeCompleted  = update.IsCompleted;
-        bool willBeIgnored    = update.IsIgnored;
+        bool willBeCompleted  = row.IsCompleted;
+        bool willBeIgnored    = row.IsIgnored;
         bool willBeInProgress = hadStarted && !willBeCompleted;
 
         if (willBeCompleted != wasCompleted)
@@ -243,10 +251,10 @@ public class ServerUserStoryInteractionWriteService(
     /// transition-delta captures are taken against real state.
     /// <para>The insert commits on its own, so until the caller's <c>SaveChangesAsync</c> the row is
     /// all-false. If the request dies there, or that save fails, the all-false row stays. No read
-    /// notices it, because every bookshelf query filters on a flag. Only an all-false panel write on the
-    /// pair removes it.</para>
-    /// <para>The re-read can find nothing: the same user's concurrent all-false panel write can
-    /// sparse-delete the row between the insert and the read. That is a lost race, which
+    /// notices it, because every bookshelf query filters on a flag. Only a panel write on the pair that
+    /// sends no true bit removes it.</para>
+    /// <para>The re-read can find nothing: such a write by the same user can sparse-delete the row
+    /// between the insert and the read. That is a lost race, which
     /// <see cref="RetryLostRaceAsync"/> answers by starting the write over. Never <c>FirstAsync</c>
     /// here: its <c>InvalidOperationException</c> maps to a 401 at the endpoint (<c>EndpointHelpers</c>'
     /// auth safety net).</para>
@@ -301,20 +309,20 @@ public class ServerUserStoryInteractionWriteService(
     }
 
     private static bool AnyBitTrue(UserStoryInteractionStateUpdate update) =>
-        update.IsFavorite || update.IsHiddenFavorite || update.IsFollowed
-        || update.IsCompleted || update.IsReadItLater || update.IsIgnored;
+        update.IsFavorite == true || update.IsHiddenFavorite == true || update.IsFollowed == true
+        || update.IsCompleted == true || update.IsReadItLater == true || update.IsIgnored == true;
 
     /// <summary>
     /// Owner ruling: a raise is any panel bit going false→true. With no row every bit starts false, so every
     /// true bit is a raise — the guessed-id enumeration kind (g) exists to stop stays blocked.
     /// </summary>
     private static bool IsRaise(UserStoryInteraction? row, UserStoryInteractionStateUpdate update) =>
-        (update.IsFavorite       && !(row?.IsFavorite       ?? false))
-        || (update.IsHiddenFavorite && !(row?.IsHiddenFavorite ?? false))
-        || (update.IsFollowed       && !(row?.IsFollowed       ?? false))
-        || (update.IsCompleted      && !(row?.IsCompleted      ?? false))
-        || (update.IsReadItLater    && !(row?.IsReadItLater    ?? false))
-        || (update.IsIgnored        && !(row?.IsIgnored        ?? false));
+        (update.IsFavorite == true          && row?.IsFavorite != true)
+        || (update.IsHiddenFavorite == true && row?.IsHiddenFavorite != true)
+        || (update.IsFollowed == true       && row?.IsFollowed != true)
+        || (update.IsCompleted == true      && row?.IsCompleted != true)
+        || (update.IsReadItLater == true    && row?.IsReadItLater != true)
+        || (update.IsIgnored == true        && row?.IsIgnored != true);
 
     public async Task SetReadItLaterFromRecommendationAsync(int recommendationId)
     {
@@ -371,7 +379,7 @@ public class ServerUserStoryInteractionWriteService(
         // ONE save: the bit and the attribution row commit together. A missing parent was already
         // created by EnsureRowAsync's own committed upsert, so the FK-ordering hazard the old on-load
         // write hit (sources row before any USI row) stays unreachable. If this save fails, that
-        // all-false parent stays until an all-false panel write removes it (harmless to every read).
+        // all-false parent stays, harmless to every read, until a write EnsureRowAsync names removes it.
         await writeDb.SaveChangesAsync();
     }
 

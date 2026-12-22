@@ -214,9 +214,9 @@ row, diff it against the payload, and call the guard only if some bit goes **fal
 - **Mixed payloads:** any raise anywhere guards the whole call — no per-bit partial application, so
   the guard runs before the first property is assigned.
 - **No row ⇒ every true bit is a raise ⇒ guarded.** The guessed-id enumeration stays blocked.
-- **No row + all-false payload ⇒ silent no-op, returned before any guard,** so hidden, absent and
+- **No row + no true bit in the payload ⇒ silent no-op, returned before any guard,** so hidden, absent and
   nonexistent parents are indistinguishable (no oracle).
-- **Sparse cleanup is a clear.** An all-false update deleting the row is permitted on a hidden parent.
+- **Sparse cleanup is a clear.** An update that empties the row and deletes it is permitted on a hidden parent.
 - **A clear path performs no parent existence check either** — `writeDb` sees hidden rows, so "hidden
   but real succeeds, absent 404s" is itself an oracle. A clear on a nonexistent parent is a silent no-op.
 

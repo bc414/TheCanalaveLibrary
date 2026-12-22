@@ -48,10 +48,10 @@ public sealed class ClientSeriesWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task ReorderAsync(int seriesId, IReadOnlyList<int> orderedStoryIds)
+    public async Task SwapStoriesAsync(int seriesId, int upperStoryId, int lowerStoryId)
     {
-        HttpResponseMessage response =
-            await Http.PutAsJsonAsync($"api/series/{seriesId}/order", orderedStoryIds);
+        HttpResponseMessage response = await Http.PutAsync(
+            $"api/series/{seriesId}/stories/swap?upperStoryId={upperStoryId}&lowerStoryId={lowerStoryId}", content: null);
         await ThrowIfWriteFailedAsync(response);
     }
 

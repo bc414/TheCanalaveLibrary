@@ -101,7 +101,7 @@ public interface IGroupWriteService : IGroupReadService
     // ── Folder management (admin-only) ────────────────────────────────────────────
 
     /// <summary>
-    /// Creates a new folder in the group. Admin-only. <c>dto.MaxRating</c> must be ≤ the group's
+    /// Creates a new folder in the group, last among its siblings. Admin-only. <c>dto.MaxRating</c> must be ≤ the group's
     /// <see cref="Group.MaxContentRating"/>. The trimmed name is required, at most
     /// <see cref="GroupConstants.MaxFolderNameLength"/> characters, and unique among its siblings (same
     /// parent; the top level is one sibling set), compared byte-wise. A <c>dto.ParentFolderId</c> must
@@ -131,6 +131,13 @@ public interface IGroupWriteService : IGroupReadService
     /// <exception cref="UnauthorizedAccessException">Caller is not an Admin.</exception>
     Task DeleteFolderAsync(int groupFolderId);
 
-    /// <summary>Updates a folder's <see cref="GroupFolder.SortOrder"/> (admin).</summary>
-    Task ReorderFolderAsync(int groupFolderId, int newSortOrder);
+    /// <summary>
+    /// Exchanges the places of two sibling folders, one listed right below the other (admin). The caller
+    /// names only the pair, never the order values its page holds, which another admin's move may have
+    /// changed since.
+    /// </summary>
+    /// <exception cref="GroupValidationException">The pair no longer stands so; nothing is moved.</exception>
+    /// <exception cref="KeyNotFoundException">The upper folder does not exist.</exception>
+    /// <exception cref="UnauthorizedAccessException">Caller is not an Admin.</exception>
+    Task SwapFoldersAsync(int upperFolderId, int lowerFolderId);
 }

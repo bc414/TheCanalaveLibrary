@@ -77,8 +77,8 @@ public static class UserStoryInteractionEndpoints
             (IUserStoryInteractionWriteService interactions, int storyId, int? recommendationId) =>
                 EndpointHelpers.NoContentAsync(() => interactions.MarkStartedAsync(storyId, recommendationId)));
 
-        // The recommendation card's Read It Later button (the owner ruling's durable entry point): one targeted
-        // single-bit write plus the attribution, never the six-bit panel set.
+        // The recommendation card's Read It Later button (the owner ruling's durable entry point): the one bit
+        // plus the attribution, which the panel's write above never records.
         group.MapPost("/read-it-later/from-recommendation/{recommendationId:int}",
             (IUserStoryInteractionWriteService interactions, int recommendationId) =>
                 EndpointHelpers.NoContentAsync(() => interactions.SetReadItLaterFromRecommendationAsync(recommendationId)));

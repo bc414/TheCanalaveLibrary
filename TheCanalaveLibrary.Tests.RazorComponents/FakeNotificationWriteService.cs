@@ -18,7 +18,7 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     public Exception? WriteFailure { get; set; }
     public Exception? FeedFailure { get; set; }
 
-    public List<(NotificationTypeEnum Type, bool Email, bool Collapsed)> SettingCalls { get; } = [];
+    public List<(NotificationTypeEnum Type, bool? Email, bool? Collapsed)> SettingCalls { get; } = [];
     /// <summary>What the next writes answer, in turn; once empty, <see cref="WriteFailure"/> decides.</summary>
     public Queue<Task> Writes { get; } = new();
 
@@ -33,7 +33,7 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
     // ── User-facing writes ────────────────────────────────────────────────────
     public Task MarkAsReadAsync(long notificationId) => Write();
     public Task MarkAllAsReadAsync() => Write();
-    public Task SetSettingAsync(NotificationTypeEnum notifType, bool emailEnabled, bool collapsed)
+    public Task SetSettingAsync(NotificationTypeEnum notifType, bool? emailEnabled, bool? collapsed)
     { SettingCalls.Add((notifType, emailEnabled, collapsed)); return Write(); }
 
     private Task Write() =>

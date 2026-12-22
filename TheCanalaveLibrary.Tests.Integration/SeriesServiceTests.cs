@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -233,37 +234,61 @@ public class SeriesServiceTests(PostgresFixture postgres) : IntegrationTestBase(
     }
 
     [Fact]
-    public async Task Reorder_Owner_RewritesOrderIndex()
+    public async Task Swap_ThroughTheWasmClient_KeepsAMoveAnotherTabMade()
     {
-        SetActiveUser(_authorId);
-        int seriesId = await CreateSeriesAsync(new CreateSeriesDto { Name = "Series" });
-        int story1 = await SeedStoryAsync(authorId: _authorId);
-        int story2 = await SeedStoryAsync(authorId: _authorId);
-        int story3 = await SeedStoryAsync(authorId: _authorId);
-        await AddStoryAsync(seriesId, story1);
-        await AddStoryAsync(seriesId, story2);
-        await AddStoryAsync(seriesId, story3);
+        // A move used to send its page's whole order, so one made from a page loaded before another tab's
+        // move put the old order back.
+        (int seriesId, int[] s) = await SeedSeriesOfAsync(4);
+        ClientSeriesWriteService client = new(Factory.CreateClient());
 
-        await ReorderAsync(seriesId, [story3, story1, story2]);
+        await client.SwapStoriesAsync(seriesId, s[0], s[1]);
+        await client.SwapStoriesAsync(seriesId, s[2], s[3]);
 
-        SeriesDetailDto? detail = await GetSeriesAsync(seriesId);
-        detail!.OrderedStoryIds.Should().Equal(story3, story1, story2);
+        (await GetSeriesAsync(seriesId))!.OrderedStoryIds.Should().Equal(s[1], s[0], s[3], s[2]);
     }
 
     [Fact]
-    public async Task Reorder_MismatchedIdSet_ThrowsSeriesValidationException()
+    public async Task Swap_APairThatNoLongerStandsSo_IsRefused_AndMovesNothing()
     {
-        SetActiveUser(_authorId);
-        int seriesId = await CreateSeriesAsync(new CreateSeriesDto { Name = "Series" });
-        int story1 = await SeedStoryAsync(authorId: _authorId);
-        int story2 = await SeedStoryAsync(authorId: _authorId);
-        await AddStoryAsync(seriesId, story1);
-        await AddStoryAsync(seriesId, story2);
+        (int seriesId, int[] s) = await SeedSeriesOfAsync(3);
+        await SwapAsync(seriesId, s[0], s[1]);
+        int neverAMember = await SeedStoryAsync(authorId: _authorId);
 
-        // Missing story2, and includes an id that was never a member.
-        int intruder = await SeedStoryAsync(authorId: _authorId);
-        Func<Task> act = () => ReorderAsync(seriesId, [story1, intruder]);
-        await act.Should().ThrowAsync<SeriesValidationException>();
+        foreach ((int upper, int lower) in new[] { (s[0], s[1]), (s[1], s[2]), (s[2], neverAMember), (s[0], s[0]) })
+            await FluentActions.Awaiting(() => SwapAsync(seriesId, upper, lower))
+                .Should().ThrowAsync<SeriesValidationException>("{0} above {1} is not the stored order", upper, lower);
+        SetActiveUser(_otherUserId);
+        await FluentActions.Awaiting(() => SwapAsync(seriesId, s[1], s[0]))
+            .Should().ThrowAsync<UnauthorizedAccessException>("the series is another user's");
+
+        (await GetSeriesAsync(seriesId))!.OrderedStoryIds.Should().Equal(s[1], s[0], s[2]);
+    }
+
+    [Fact]
+    public async Task Swap_WithATakenDownStoryBetweenThePair_KeepsItsPlace()
+    {
+        // The owner's list does not show the hidden story, so to the owner the pair stands together.
+        (int seriesId, int[] s) = await SeedSeriesOfAsync(3);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Stories
+                .Where(x => x.StoryId == s[1]).ExecuteUpdateAsync(u => u.SetProperty(x => x.IsTakenDown, true));
+
+        await SwapAsync(seriesId, s[0], s[2]);
+
+        (await GetSeriesAsync(seriesId))!.OrderedStoryIds.Should().Equal(s[2], s[1], s[0]);
+    }
+
+    [Fact]
+    public async Task Swap_TwoEntriesThatHoldOneOrderValue_ChangePlaces()
+    {
+        (int seriesId, int[] s) = await SeedSeriesOfAsync(3);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().SeriesEntries
+                .ExecuteUpdateAsync(u => u.SetProperty(se => se.OrderIndex, 1));
+
+        await SwapAsync(seriesId, s[1], s[2]);
+
+        (await GetSeriesAsync(seriesId))!.OrderedStoryIds.Should().Equal(s[0], s[2], s[1]);
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -462,11 +487,25 @@ public class SeriesServiceTests(PostgresFixture postgres) : IntegrationTestBase(
         await svc.RemoveStoryAsync(seriesId, storyId);
     }
 
-    private async Task ReorderAsync(int seriesId, IReadOnlyList<int> orderedStoryIds)
+    private async Task SwapAsync(int seriesId, int upperStoryId, int lowerStoryId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ISeriesWriteService svc = scope.ServiceProvider.GetRequiredService<ISeriesWriteService>();
-        await svc.ReorderAsync(seriesId, orderedStoryIds);
+        await svc.SwapStoriesAsync(seriesId, upperStoryId, lowerStoryId);
+    }
+
+    /// <summary>A series of the author's, who becomes the active user, with its stories in the order they are listed.</summary>
+    private async Task<(int SeriesId, int[] StoryIds)> SeedSeriesOfAsync(int storyCount)
+    {
+        SetActiveUser(_authorId);
+        int seriesId = await CreateSeriesAsync(new CreateSeriesDto { Name = "Series" });
+        int[] storyIds = new int[storyCount];
+        for (int i = 0; i < storyCount; i++)
+        {
+            storyIds[i] = await SeedStoryAsync(authorId: _authorId);
+            await AddStoryAsync(seriesId, storyIds[i]);
+        }
+        return (seriesId, storyIds);
     }
 
     private async Task<SeriesDetailDto?> GetSeriesAsync(int seriesId)

@@ -83,7 +83,7 @@ else
                                        class="size-4 cursor-pointer accent-(--color-action-ink)"
                                        title="@(d.EmailEnabled ? "Disable email for this notification type" : "Enable email for this notification type")"
                                        @bind:get="d.EmailEnabled"
-                                       @bind:set="on => HandleToggleAsync(d.TypeId, s => s with { EmailEnabled = on })" />
+                                       @bind:set="on => HandleToggleAsync(new(d.TypeId, Email: on))" />
                             </div>
 
                             @* Collapsed toggle *@
@@ -92,7 +92,7 @@ else
                                        class="size-4 cursor-pointer accent-(--color-action-ink)"
                                        title="@(d.Collapsed ? "Show this category expanded by default" : "Show this category collapsed by default")"
                                        @bind:get="d.Collapsed"
-                                       @bind:set="on => HandleToggleAsync(d.TypeId, s => s with { Collapsed = on })" />
+                                       @bind:set="on => HandleToggleAsync(new(d.TypeId, Collapsed: on))" />
                             </div>
 
                             @if (_settingErrorTypeId == d.TypeId)
@@ -170,8 +170,15 @@ else
     // Holds what the server last accepted; the boxes show it with _unsaved on top.
     [PersistentState] public NotificationSettingDto[]? Settings { get; set; }
 
+    /// <summary>One box's change; the row's other box is null.</summary>
+    private sealed record Change(NotificationTypeEnum TypeId, bool? Email = null, bool? Collapsed = null)
+    {
+        public NotificationSettingDto ApplyTo(NotificationSettingDto row) => row.TypeId != TypeId ? row
+            : row with { EmailEnabled = Email ?? row.EmailEnabled, Collapsed = Collapsed ?? row.Collapsed };
+    }
+
     // The changes whose write has not ended, oldest first.
-    private readonly Queue<(NotificationTypeEnum TypeId, Func<NotificationSettingDto, NotificationSettingDto> Change)> _unsaved = new();
+    private readonly Queue<Change> _unsaved = new();
 
     // The new-message email preference (owner ruling) — Messaging's own value, persisted across
     // the prerender→interactive handoff like Settings. Nullable so "not loaded" is distinguishable from
@@ -224,32 +231,31 @@ else
     }
 
     /// <summary>
-    /// Queues one box's change and saves the queue one write at a time: a write carries both of its row's
-    /// values, so it is built only once the outcome of the write before it is known. A refused change
-    /// leaves the queue unsaved, which puts its box back; the latest refusal says why beside its row.
+    /// Queues one box's change and saves the queue one write at a time, so two clicks on one box land in
+    /// order. A write sends its box alone: this page's copy of the row's other box may be old. A refused
+    /// change leaves the queue unsaved, which puts its box back; the latest refusal says why beside its row.
     /// </summary>
-    private async Task HandleToggleAsync(NotificationTypeEnum typeId, Func<NotificationSettingDto, NotificationSettingDto> change)
+    private async Task HandleToggleAsync(Change change)
     {
         _settingErrorTypeId = null;
         _settingError = null;
         _settingErrorIsSessionExpired = false;
 
-        _unsaved.Enqueue((typeId, change));
+        _unsaved.Enqueue(change);
         if (_unsaved.Count > 1) return; // the loop below, already running for an earlier click, saves it
 
-        while (_unsaved.TryPeek(out var next))
+        while (_unsaved.TryPeek(out Change? next))
         {
-            NotificationSettingDto row = next.Change(Settings!.First(s => s.TypeId == next.TypeId));
             try
             {
                 // Persist — service handles sparse upsert/delete (no row stored when both match defaults).
-                await NotificationService.SetSettingAsync(row.TypeId, row.EmailEnabled, row.Collapsed);
-                Settings = [.. Settings!.Select(s => s.TypeId == row.TypeId ? row : s)];
+                await NotificationService.SetSettingAsync(next.TypeId, next.Email, next.Collapsed);
+                Settings = [.. Settings!.Select(next.ApplyTo)];
             }
             catch (Exception ex)
             {
-                _settingErrorTypeId = row.TypeId;
-                _settingError = Logger.UserMessageFor(ex, "Saving notification setting {TypeId} failed unexpectedly", row.TypeId);
+                _settingErrorTypeId = next.TypeId;
+                _settingError = Logger.UserMessageFor(ex, "Saving notification setting {TypeId} failed unexpectedly", next.TypeId);
                 _settingErrorIsSessionExpired = ex is SessionExpiredException;
             }
             _unsaved.Dequeue();
@@ -258,5 +264,5 @@ else
     }
 
     private NotificationSettingDto WithUnsaved(NotificationSettingDto saved) =>
-        _unsaved.Where(u => u.TypeId == saved.TypeId).Aggregate(saved, (row, u) => u.Change(row));
+        _unsaved.Aggregate(saved, (row, change) => change.ApplyTo(row));
 }

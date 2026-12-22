@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -385,6 +386,30 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
+    public async Task SetSettingAsync_OneFieldSent_ThroughTheWasmClient_KeepsTheOtherAsStored()
+    {
+        // A settings page left open while the email's own link unsubscribed: its Collapsed box used to send
+        // the page's old copy of Email with it, which turned the email back on.
+        await CallUnsubscribeAsync(_recipientId, NotificationTypeEnum.NewFollowerOnYou);
+        SetActiveUser(_recipientId);
+        ClientNotificationWriteService client = new(Factory.CreateClient());
+
+        await client.SetSettingAsync(NotificationTypeEnum.NewFollowerOnYou, emailEnabled: null, collapsed: true);
+        UserNotificationSetting? row = await SettingRowAsync(_recipientId, NotificationTypeEnum.NewFollowerOnYou);
+        row!.EmailEnabled.Should().BeFalse("the page did not send it");
+        row.Collapsed.Should().BeTrue();
+
+        await client.SetSettingAsync(NotificationTypeEnum.NewFollowerOnYou, emailEnabled: true, collapsed: null);
+        row = await SettingRowAsync(_recipientId, NotificationTypeEnum.NewFollowerOnYou);
+        row!.EmailEnabled.Should().BeNull("the type's default");
+        row.Collapsed.Should().BeTrue("the page did not send it");
+
+        await client.SetSettingAsync(NotificationTypeEnum.NewFollowerOnYou, emailEnabled: null, collapsed: false);
+        (await SettingRowAsync(_recipientId, NotificationTypeEnum.NewFollowerOnYou)).Should().BeNull(
+            "both fields now follow their defaults");
+    }
+
+    [Fact]
     public async Task Unsubscribe_OnACollapsedType_WritesOnlyEmail_AndLeavesCollapsedAlone()
     {
         SetActiveUser(_recipientId);
@@ -511,7 +536,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
 
         interceptor.Fired.Should().BeTrue();
         UserNotificationSetting? row = await SettingRowAsync(_recipientId, NotificationTypeEnum.NewFollowerOnYou);
-        row!.EmailEnabled.Should().BeNull("the settings page owns both columns, and email equals its default");
+        row!.EmailEnabled.Should().BeNull("the call sent both fields, and email equals its default");
         row.Collapsed.Should().BeTrue();
     }
 

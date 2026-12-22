@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0030
+next id: DF-0031
 
 ## Entries
 
@@ -42,7 +42,7 @@ next id: DF-0030
 
 ### DF-0006 · convention · Who holds a story's interaction bits when the interaction panel and other components show them
 - default: the host that renders a `UserStoryInteractionPanel` holds the one copy of the viewer's interaction state: it updates that copy from the panel's `OnStateSaved` after every flush the server accepted, re-reads it and passes the panel the new `State` after another component writes one of the panel's bits, and every sibling that derives from those bits reads the host's copy and never latches its own copy of a bit the panel can change
-- why: the panel flushes all six bits at once, so a copy kept anywhere else either shows a bit the panel has since changed or, handed back to the panel, writes the old value over a newer save, and nothing fails when a new host or sibling keeps its own copy
+- why: the panel shows and reports back the state its host hands it, so a copy kept anywhere else shows a bit the panel has since changed, or, handed back to the panel, hides a newer save, and nothing fails when a new host or sibling keeps its own copy
 - code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
 - taken: 2026-12-01
 
@@ -176,4 +176,10 @@ next id: DF-0030
 - default: text a caller sends that would be stored past its column's length is refused by name, with the feature's validation exception (400) or in the account page's own form, never cut and never left to the database; where storing can lengthen the text (the sanitizer's entities, Identity's normalized email) the stored form is measured too; only text the server derives (a slug, a copy's name, a sibling report's note) is cut to fit
 - why: the database answers an overrun with a 500 and an Error line, and a silent cut loses what someone wrote; `TextColumnLengthTests` catches a new column but not a new write to a column it already lists
 - code: TheCanalaveLibrary.Tests.Integration/TextColumnLengthTests.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Identity/StoredEmailLengthAttribute.cs
+- taken: 2026-12-22
+
+### DF-0030 · convention · What a control that saves itself sends about the values stored beside its own
+- default: a click that saves itself never sends the page's old copy of what is stored beside the value the user changed: it names the change alone, and the server leaves the rest as it is stored; in an ordered list the change is the two neighbours that trade places, refused when they no longer stand so; only a form saved with a button sends every field it shows
+- why: a page's copy of the values beside the clicked one is old once another tab, another component or an email's unsubscribe link has written, so sending it undoes that change, as the story buttons, the notification settings and the series and group folder moves each did, and nothing fails when a new control sends its page's copy
+- code: TheCanalaveLibrary.Core/UserStoryInteractions/UserStoryInteractionStateUpdate.cs, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.Core/Series/ISeriesWriteService.cs, TheCanalaveLibrary.Core/Groups/IGroupWriteService.cs
 - taken: 2026-12-22

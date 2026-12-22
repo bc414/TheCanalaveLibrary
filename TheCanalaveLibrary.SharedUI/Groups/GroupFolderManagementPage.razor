@@ -19,10 +19,8 @@
    KeyNotFound.
 
    Every write reloads the whole tree via GetByIdAsync (no local tree mutation) — the server is
-   the source of truth for name-uniqueness, the group's rating cap, and folder ordering. Reorder
-   is a two-call SortOrder value-swap between adjacent siblings (see HandleMoveAsync) — robust to
-   non-contiguous SortOrder values and safe because ReorderFolderAsync has no unique constraint on
-   SortOrder. Story-to-folder assignment (AssignStoryToFolderAsync/UnassignStoryFromFolderAsync)
+   the source of truth for name-uniqueness, the group's rating cap, and folder ordering.
+   Story-to-folder assignment (AssignStoryToFolderAsync/UnassignStoryFromFolderAsync)
    is deliberately out of scope — a separate follow-up alongside GroupPage's story listing. *@
 
 <PageTitle>Manage Folders</PageTitle>
@@ -263,17 +261,12 @@
         _busy = true;
         try
         {
-            IReadOnlyList<GroupFolderDto> siblings = _newParentFolderId is int parentId
-                ? FindFolder(Group.FolderTree, parentId)?.Children ?? []
-                : Group.FolderTree;
-
             await GroupService.CreateFolderAsync(new CreateFolderDto
             {
                 GroupId        = GroupId,
                 ParentFolderId = _newParentFolderId,
                 Name           = _newName,
-                MaxRating      = _newMaxRating,
-                SortOrder      = siblings.Count
+                MaxRating      = _newMaxRating
             });
 
             _newName = string.Empty;
@@ -397,27 +390,32 @@
     }
 
     /// <summary>
-    /// Moves a folder one slot among its siblings via a two-call SortOrder value-swap —
-    /// <paramref name="direction"/> is -1 (up) or +1 (down). Robust to non-contiguous SortOrder:
-    /// works off the sibling's actual current value rather than assuming i±1, and the transient
-    /// equal-SortOrder state between the two calls is harmless (no unique constraint).
+    /// Moves a folder one slot among its siblings; <paramref name="direction"/> is -1 (up) or +1 (down).
+    /// Names the two folders that change places and nothing else: this page's order may be older than
+    /// another admin's move. A second click sent before the buttons were disabled is dropped, since its
+    /// pair no longer stands so once the first is saved.
     /// </summary>
     private async Task HandleMoveAsync(GroupFolderDto folder, int direction)
     {
+        if (_busy) return;
         List<GroupFolderDto> siblings = FindSiblings(folder).ToList();
         int index = siblings.FindIndex(f => f.GroupFolderId == folder.GroupFolderId);
         int swapIndex = index + direction;
         if (index < 0 || swapIndex < 0 || swapIndex >= siblings.Count) return;
 
-        GroupFolderDto other = siblings[swapIndex];
+        int upper = Math.Min(index, swapIndex);
 
         ClearErrors();
         _busy = true;
         try
         {
-            await GroupService.ReorderFolderAsync(folder.GroupFolderId, other.SortOrder);
-            await GroupService.ReorderFolderAsync(other.GroupFolderId, folder.SortOrder);
+            await GroupService.SwapFoldersAsync(siblings[upper].GroupFolderId, siblings[upper + 1].GroupFolderId);
             await ReloadAsync();
+        }
+        catch (GroupValidationException ex)
+        {
+            _errors.AddRange(ex.Errors);
+            await ReloadAfterRefusalAsync();
         }
         catch (UnauthorizedAccessException) { _forbidden = true; }
         catch (KeyNotFoundException)

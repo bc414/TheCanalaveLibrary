@@ -154,6 +154,29 @@ public class SeriesCreateEditPageTests : BunitContext
         cut.WaitForAssertion(() => cut.Markup.Should().Contain(ExceptionPresenter.GenericMessage));
         cut.Markup.Should().NotContain("developer text");
     }
+
+    [Theory]
+    [InlineData("Move up", 1, 2, new[] { 2, 1, 3 })]
+    [InlineData("Move down", 2, 3, new[] { 1, 3, 2 })]
+    public async Task AMove_NamesThePairThatChangesPlaces_UpperFirst(string button, int upper, int lower, int[] shown)
+    {
+        _seriesService.Series[ExistingSeriesId] = _seriesService.Series[ExistingSeriesId] with { OrderedStoryIds = [1, 2, 3] };
+        Services.AddScoped(_ =>
+        {
+            IStoryReadService stories = ScriptedProxy.Create<IStoryReadService>(out ScriptedProxy script);
+            script.On(nameof(IStoryReadService.GetStoryIdsByAuthorAsync), _ => Task.FromResult<IReadOnlyList<int>>([1, 2, 3]))
+                .On(nameof(IStoryReadService.GetListingsByIdsAsync), args => Task.FromResult(
+                    ((IReadOnlyList<int>)args[0]!).Select(id => StoryListingTestSupport.MakeStory(id)).ToArray()));
+            return stories;
+        });
+        IRenderedComponent<SeriesCreateEditPage> cut = Render<SeriesCreateEditPage>(p => p
+            .Add(c => c.SeriesId, ExistingSeriesId));
+
+        await cut.FindAll($"[aria-label='{button}']")[1].ClickAsync(new());
+
+        _seriesService.SwapCalls.Should().Equal((upper, lower));
+        cut.FindAll("ol li span.flex-1").Select(s => s.TextContent).Should().Equal(shown.Select(id => $"Story {id}"));
+    }
 }
 
 // ── Fakes ────────────────────────────────────────────────────────────────────────────────────
@@ -185,7 +208,12 @@ internal sealed class FakeSeriesWriteService : ISeriesWriteService
     public Task DeleteSeriesAsync(int seriesId) => Task.CompletedTask;
     public Task AddStoryAsync(int seriesId, int storyId) => Task.CompletedTask;
     public Task RemoveStoryAsync(int seriesId, int storyId) => Task.CompletedTask;
-    public Task ReorderAsync(int seriesId, IReadOnlyList<int> orderedStoryIds) => Task.CompletedTask;
+    public List<(int UpperStoryId, int LowerStoryId)> SwapCalls { get; } = [];
+    public Task SwapStoriesAsync(int seriesId, int upperStoryId, int lowerStoryId)
+    {
+        SwapCalls.Add((upperStoryId, lowerStoryId));
+        return Task.CompletedTask;
+    }
 }
 
 // FakeStoryReadService is defined in FakeProfileTestServices.cs — reused here (same assembly/namespace).

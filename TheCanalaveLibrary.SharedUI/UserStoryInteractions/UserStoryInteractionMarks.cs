@@ -8,9 +8,8 @@ namespace TheCanalaveLibrary.SharedUI;
 /// them. A WASM tab whose session expired after the page loaded still reads as signed in, and the
 /// read's refusal must never reach the error boundary that holds the page or section, so a
 /// <see cref="SessionExpiredException"/> logs a Warning and the stories render unmarked. Only that
-/// refusal: the panel writes all six bits from what it was handed, and an expired session's write is
-/// refused too, while after any other failure an unmarked panel would write false over every mark
-/// the viewer holds on the story, so that failure reaches the boundary.
+/// refusal: any other failure is a fault, and an unmarked panel would show the viewer that the marks
+/// they hold are gone, so it reaches the boundary.
 /// </summary>
 public static class UserStoryInteractionMarks
 {

@@ -244,14 +244,13 @@ public class UserStoryInteractionPanelTests : BunitContext
             "clicking ReadLater optimistically toggles it active before debounce fires");
     }
 
-    // ── Adopting a changed State (the panel-clobber closure, WU-InertFeatures) ───
+    // ── Adopting a changed State (WU-InertFeatures) ───
 
     [Fact]
     public void Idle_AdoptsAChangedStateParameter()
     {
         // A recommendation card beside this panel saved the story for later (owner ruling); the
-        // host re-read the state and passes it down. Without adopting it, the panel's next six-bit
-        // flush would write IsReadItLater = false over the card's save.
+        // host re-read the state and passes it down.
         IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
             .Add(c => c.StoryId, 5)
             .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(5))
@@ -284,7 +283,7 @@ public class UserStoryInteractionPanelTests : BunitContext
     }
 
     [Fact]
-    public async Task PendingToggle_StaysOnTopOfAChangedStateParameter_AndItsFlushKeepsBoth()
+    public async Task PendingToggle_StaysOnTopOfAChangedStateParameter_AndIsFlushedAlone()
     {
         // The card's save can also land inside this panel's debounce window.
         IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
@@ -303,8 +302,8 @@ public class UserStoryInteractionPanelTests : BunitContext
         cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue();
 
         await pending;
-        _fakeService.SetStateCalls.Should().ContainSingle().Which.Update.Should()
-            .Match<UserStoryInteractionStateUpdate>(u => u.IsFavorite && u.IsReadItLater);
+        _fakeService.SetStateCalls.Should().ContainSingle().Which.Update.Should().Be(
+            new UserStoryInteractionStateUpdate(IsFavorite: true), "this panel's copy of any other bit may be old");
     }
 
     // ── Reporting an accepted flush to the host (WU-InertFeatures review fixes) ──
@@ -401,7 +400,7 @@ public class UserStoryInteractionPanelTests : BunitContext
     // ── A toggle made while the one before it is being saved ────────────────────
 
     /// <summary>A save accepted after a newer click was dropped, so that click's refusal went back to before
-    /// both, and the next flush cleared the saved favorite on the server.</summary>
+    /// both.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)] // the first answer comes only once the second toggle's debounce has run out
@@ -440,9 +439,8 @@ public class UserStoryInteractionPanelTests : BunitContext
         reported.Should().Equal(favorited);
 
         await ClickAsync(cut, "Completed");
-        _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(
-            IsFavorite: true, IsHiddenFavorite: false, IsFollowed: false,
-            IsCompleted: true, IsReadItLater: false, IsIgnored: false));
+        _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(IsCompleted: true),
+            "neither the saved toggle nor the refused one is sent again");
     }
 
     [Fact]
@@ -468,8 +466,8 @@ public class UserStoryInteractionPanelTests : BunitContext
         IsPressed(cut, "Read It Later").Should().BeTrue();
 
         await second;
-        _fakeService.SetStateCalls[^1].Update.Should().Match<UserStoryInteractionStateUpdate>(
-            u => u.IsFollowed && u.IsReadItLater, "a false would clear the card's save and its attribution");
+        _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(IsFollowed: true),
+            "a false Read It Later would clear the card's save and its attribution");
     }
 
     [Fact]
@@ -512,7 +510,7 @@ public class UserStoryInteractionPanelTests : BunitContext
         await pending;
 
         IsPressed(cut, "Following").Should().BeFalse();
-        IsPressed(cut, "Read It Later").Should().BeTrue("rolling back past the card's save would let the next flush clear it");
+        IsPressed(cut, "Read It Later").Should().BeTrue("the card saved it");
     }
 
     [Fact]
@@ -534,7 +532,7 @@ public class UserStoryInteractionPanelTests : BunitContext
         await disposed;
 
         WaitForFlushes(2);
-        _fakeService.SetStateCalls[^1].Update.Should().Match<UserStoryInteractionStateUpdate>(u => u.IsFavorite && u.IsFollowed);
+        _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(IsFollowed: true));
     }
 
     private static Task ClickAsync(IRenderedComponent<UserStoryInteractionPanel> cut, string label) =>

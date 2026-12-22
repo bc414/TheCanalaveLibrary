@@ -164,7 +164,7 @@ public class CommunitySpotlightDisplayTests : BunitContext
 
         _fakeInteractions.GetStatesCalls.Should().ContainSingle().Which.Should().Equal([7]);
         cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue(
-            "the StoryCard's panel used to get no state at all — its first flush wiped the viewer's flags");
+            "a StoryCard's panel that gets no state shows the viewer's marks as gone");
         cut.Find("[aria-label='Saved to Read It Later']"); // the recommendation card agrees
     }
 
@@ -190,7 +190,7 @@ public class CommunitySpotlightDisplayTests : BunitContext
 
         _fakeInteractions.ReadItLaterFromRecommendationCalls.Should().Equal([3]);
         cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue(
-            "the host refreshes the story's state so the panel can't flush the save back to false");
+            "the host refreshes the story's state so the panel shows the save");
     }
 
     [Fact]
