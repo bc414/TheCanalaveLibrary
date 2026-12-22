@@ -186,10 +186,27 @@
             Logger.LogUnexpected(ex, "Saving site poll {PollId} failed unexpectedly", _editingPollId);
             _editorErrors = ExceptionPresenter.GetUserMessages(ex);
             _editorErrorsIsSessionExpired = ex is SessionExpiredException;
+            if (_editingPollId is not null && ex is PollValidationException or KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         finally
         {
             _saving = false;
+        }
+    }
+
+    // Another moderator may have closed or deleted the poll: reload the list below the editor, which keeps what
+    // was typed. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _isLoading = false;
+            _editorErrors = [.. _editorErrors ?? [], Logger.UserMessageFor(ex, "Reloading the site polls after a refusal failed unexpectedly")];
+            _editorErrorsIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

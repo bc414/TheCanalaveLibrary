@@ -669,13 +669,17 @@ else
                 }
                 @if (currentFolders.Count <= 1)
                 {
+                    @* Bound, not an @onchange beside selected options: a refused move renders the same options as
+                       before, so nothing would take the browser's own choice back. *@
+                    int? currentFolder = currentFolders.Count == 0 ? null : currentFolders[0];
                     <select aria-label="@($"Move {story.Title} to folder")"
                             class="rounded border border-(--color-border) bg-(--color-surface) px-1 py-0.5 text-xs text-(--color-text)"
-                            @onchange="@(e => HandleFolderAssignmentChangedAsync(groupStoryId, currentFolders, ParseFolderSelectValue(e.Value)))">
-                        <option value="" selected="@(currentFolders.Count == 0)">(unfiled)</option>
+                            @bind:get="currentFolder"
+                            @bind:set="folderId => HandleFolderAssignmentChangedAsync(groupStoryId, currentFolders, folderId)">
+                        <option value="">(unfiled)</option>
                         @foreach ((int id, string label) in _folderOptions)
                         {
-                            <option value="@id" selected="@(currentFolders.Contains(id))">@label</option>
+                            <option value="@id">@label</option>
                         }
                     </select>
                 }
@@ -691,9 +695,6 @@ else
                     Remove from group
                 </button>
             </div>;
-
-    private static int? ParseFolderSelectValue(object? value) =>
-        value is string s && int.TryParse(s, out int id) ? id : null;
 
     /// <summary>
     /// Reconciles a story's folder membership toward <paramref name="newFolderId"/> (null =
@@ -719,7 +720,7 @@ else
         catch (Exception ex)
         {
             // ContentRatingExceededException (a folder's rating cap) is user-facing like the rest.
-            (_storyError, _storyErrorIsSessionExpired) = Present(ex, "Filing a story");
+            (_storyError, _storyErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Filing a story");
         }
     }
 
@@ -735,7 +736,7 @@ else
         }
         catch (Exception ex)
         {
-            (_folderError, _folderErrorIsSessionExpired) = Present(ex, "Unfiling a story");
+            (_folderError, _folderErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Unfiling a story");
         }
     }
 
@@ -783,7 +784,7 @@ else
         }
         catch (Exception ex)
         {
-            (_storyError, _storyErrorIsSessionExpired) = Present(ex, "Removing a story");
+            (_storyError, _storyErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Removing a story");
         }
     }
 
@@ -805,4 +806,27 @@ else
     private (string Message, bool IsSessionExpired) Present(Exception ex, string operation) =>
         (Logger.UserMessageFor(ex, "{Operation} failed unexpectedly in group {GroupId}", operation, GroupId),
             ex is SessionExpiredException);
+
+    /// <summary>
+    /// <see cref="Present"/> for a refused change to a listed story, once the group is reloaded: another tab or
+    /// admin may have removed the story or its folder, and a refused filing may already have taken the story out
+    /// of its old folder. An expired session keeps the page as it is, since the reload would show it as a
+    /// signed-out visitor sees it. A failed reload is added after the refusal, never instead of it.
+    /// </summary>
+    private async Task<(string Message, bool IsSessionExpired)> PresentAfterReloadAsync(Exception ex, string operation)
+    {
+        (string Message, bool IsSessionExpired) refusal = Present(ex, operation);
+        if (refusal.IsSessionExpired) return refusal;
+        try
+        {
+            await LoadGroupAsync();
+            return refusal;
+        }
+        catch (Exception reloadEx)
+        {
+            _isLoading = false;
+            (string failure, bool isSessionExpired) = Present(reloadEx, "Reloading after a refusal");
+            return ($"{refusal.Message} {failure}", isSessionExpired);
+        }
+    }
 }

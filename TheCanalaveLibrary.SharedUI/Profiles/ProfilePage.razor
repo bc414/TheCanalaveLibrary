@@ -233,6 +233,11 @@ else
                    browse/gallery surface: this tab lists a given owner's selections, and each card
                    links to that selection's own permalink (owner ruling), which is what makes a
                    shared selection runnable rather than merely visible. *@
+                @* The refusal of a copy whose card went with the reload after it. *@
+                @if (_copyErrorSelectionId is not null && TagSelectionItems?.Any(s => s.Id == _copyErrorSelectionId) != true)
+                {
+                    <div class="mb-4"><ErrorAlert Message="@_copyError" ShowSignIn="@_copyErrorIsSessionExpired" /></div>
+                }
                 @if (TagSelectionItems is null || TagSelectionItems.Count == 0)
                 {
                     <p class="text-sm text-(--color-text-muted)">@(_isOwner ? "You haven't made any saved tag selections public yet." : "No public saved tag selections yet.")</p>
@@ -765,7 +770,8 @@ else
     /// "Add to my filters" on a public selection card. Copy-on-write — the new row lands only in the
     /// copier's own SavedTagSelectionLoadFlyout, never on this profile page, so no local reload is
     /// needed. Success is a toast (a transient system event with no inline home on this page); a
-    /// refusal shows on the card whose button caused it, never as a toast.
+    /// refusal shows on the card whose button caused it, never as a toast, or above the cards once
+    /// that card is gone.
     /// </summary>
     private async Task HandleCopyTagSelectionAsync(int sourceId)
     {
@@ -781,6 +787,22 @@ else
         {
             _copyErrorSelectionId = sourceId;
             _copyError = Logger.UserMessageFor(ex, "Copying saved tag selection {SelectionId} failed unexpectedly", sourceId);
+            _copyErrorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is SavedTagSelectionValidationException) await ReloadTagSelectionsAfterRefusalAsync();
+        }
+    }
+
+    // The owner deleted the selection or made it private: reload, so its card goes. A failed reload is added
+    // after the refusal, never instead of it.
+    private async Task ReloadTagSelectionsAfterRefusalAsync()
+    {
+        try
+        {
+            TagSelectionItems = await TagSelectionReadService.GetPublicSelectionsByUserAsync(UserId);
+        }
+        catch (Exception ex)
+        {
+            _copyError += " " + Logger.UserMessageFor(ex, "Reloading the tag selections of user {UserId} after a refusal failed unexpectedly", UserId);
             _copyErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }

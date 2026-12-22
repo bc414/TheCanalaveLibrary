@@ -374,6 +374,25 @@ public class StoryPageTests : BunitContext
             cut.Find("[aria-label='Save this story to Read It Later']").HasAttribute("disabled").Should().BeFalse());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoryPage_AMarkOnAChapterSinceGone_ShowsTheRefusal_AndDropsItsRow(bool anotherIsLeft)
+    {
+        Services.AddSingleton<IChapterReadMarkWriteService>(
+            new FakeChapterReadMarkWriteService { ChapterRefusal = new KeyNotFoundException() });
+        _auth.SignInAs(7);
+        IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(), [MakeChapter(1, "Gone"), MakeChapter(2, "Left")]);
+        _chapterReadService.ChapterList = anotherIsLeft ? [MakeChapter(1, "Left")] : [];
+
+        await cut.FindAll("[aria-label='Mark read or unread']")[0].ClickAsync(new());
+
+        IRenderedComponent<ChapterList> list = cut.FindComponent<ChapterList>();
+        list.Markup.Should().Contain(ExceptionPresenter.NotFoundMessage).And.NotContain("Gone");
+        list.FindAll("[aria-label='Mark read or unread']").Should().HaveCount(anotherIsLeft ? 1 : 0);
+        if (anotherIsLeft) list.Find("a[href='/story/1/1']").TextContent.Should().Contain("Left", "the rest are renumbered");
+    }
+
     [Fact]
     public void StoryPage_InteractionMarkReadsRefused_ThePageRendersUnmarked()
     {

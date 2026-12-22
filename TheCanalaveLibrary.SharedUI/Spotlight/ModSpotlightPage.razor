@@ -233,6 +233,7 @@
         {
             _grantError = Logger.UserMessageFor(ex, "Granting a spotlight slot, or reloading the page after it, failed unexpectedly");
             _grantErrorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
         }
         finally
         {
@@ -254,10 +255,26 @@
         {
             _grantError = Logger.UserMessageFor(ex, "Revoking a spotlight slot, or reloading the page after it, failed unexpectedly");
             _grantErrorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    // The slot was booked or revoked, or the month's grants ran out, since the page loaded: reload, so neither is
+    // offered again. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _grantError += " " + Logger.UserMessageFor(ex, "Reloading the spotlight page after a refusal failed unexpectedly");
+            _grantErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

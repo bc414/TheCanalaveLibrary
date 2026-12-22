@@ -469,10 +469,75 @@ public class GroupPageTests : BunitContext
     {
         _groupService.UnassignStoryException = new SessionExpiredException();
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
+        int loadsBefore = _groupService.GetByIdCalls;
 
         cut.Find("[aria-label='Remove Story B from Folder X']").Click();
 
         cut.WaitForAssertion(() => cut.Find("aside [role='alert']").TextContent.Should().Contain("session has expired"));
         cut.SignInLinks().Should().Be(1);
+        _groupService.GetByIdCalls.Should().Be(loadsBefore, "a reload would show the page as a signed-out visitor sees it");
+    }
+
+    [Theory]
+    [InlineData("file")]
+    [InlineData("unfile")]
+    [InlineData("remove")]
+    public async Task AStoryAnotherAdminRemoved_KeepsTheRefusal_AndLeavesThePage(string action)
+    {
+        _groupService.AssignStoryException = _groupService.UnassignStoryException = _groupService.RemoveStoryException =
+            new KeyNotFoundException();
+        IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
+        // Another admin removed Story B, the filed one.
+        _groupService.GroupDetail = NewGroupDetail([NewFolderX() with { Stories = [] }, NewFolderY()]) with
+        {
+            Stories = [new GroupStoryDto(UnfiledGroupStoryId, UnfiledStoryId)],
+        };
+        _storyService.StoriesById = new Dictionary<int, StoryListingDto> { [UnfiledStoryId] = NewStory(UnfiledStoryId, "Story A") };
+
+        switch (action)
+        {
+            case "file":
+                await cut.Find("select[aria-label='Move Story B to folder']").ChangeAsync(new() { Value = $"{FolderYId}" });
+                break;
+            case "unfile":
+                await cut.Find("[aria-label='Remove Story B from Folder X']").ClickAsync(new());
+                break;
+            default:
+                await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Remove from group").ClickAsync(new());
+                await cut.FindButton("Remove").ClickAsync(new());
+                break;
+        }
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.Markup.Should().NotContain("Story B").And.Contain("Story A");
+    }
+
+    [Fact]
+    public async Task ARefusedMove_ThatAlreadyTookTheStoryOutOfItsFolder_ShowsItUnfiled()
+    {
+        _groupService.AssignStoryException = new ContentRatingExceededException("Story B is rated above the folder cap.");
+        IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
+        cut.Find("select[aria-label='Move Story B to folder']").GetAttribute("value").Should().Be($"{FolderXId}");
+        _groupService.GroupDetail = NewGroupDetail([NewFolderX() with { Stories = [] }, NewFolderY()]);
+
+        await cut.Find("select[aria-label='Move Story B to folder']").ChangeAsync(new() { Value = $"{FolderYId}" });
+
+        cut.Markup.Should().Contain("Story B is rated above the folder cap.");
+        cut.Find("select[aria-label='Move Story B to folder']").HasAttribute("value").Should().BeFalse("the story is in no folder");
+    }
+
+    [Fact]
+    public async Task ARefusalWhoseReloadAlsoFails_KeepsTheRefusal_AndTheGroup()
+    {
+        _groupService.UnassignStoryException = new KeyNotFoundException();
+        IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
+        _groupService.GetByIdException = new SessionExpiredException();
+
+        await cut.Find("[aria-label='Remove Story B from Folder X']").ClickAsync(new());
+
+        cut.Find("aside [role='alert']").TextContent.Should()
+            .Contain(ExceptionPresenter.NotFoundMessage).And.Contain("session has expired");
+        cut.SignInLinks().Should().Be(1);
+        cut.Markup.Should().Contain("Story B").And.NotContain("Loading…");
     }
 }

@@ -2,7 +2,9 @@
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 @inject ICustomListWriteService CustomListService
+@inject ILogger<MyListsPage> Logger
 
 @* Page — Custom Lists, WU-CustomLists. The owner's list-of-lists management surface
    (settled 2026-07-13: a separate "My Lists" section, NOT dynamic Bookshelves tabs). Create +
@@ -122,6 +124,8 @@
     private async Task DeleteConfirmedAsync()
     {
         if (_pendingDelete is null) return;
+        _createErrors = null;
+        _createErrorsIsSessionExpired = false;
         try
         {
             await CustomListService.DeleteListAsync(_pendingDelete.CustomListId);
@@ -131,8 +135,24 @@
         {
             _createErrors = ExceptionPresenter.GetUserMessages(ex);
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         _pendingDelete = null;
+    }
+
+    // Another tab deleted the list: reload, so its row stops offering Delete. A failed reload is added after
+    // the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        try
+        {
+            MyLists = await CustomListService.GetMyListsAsync();
+        }
+        catch (Exception ex)
+        {
+            _createErrors = [.. _createErrors ?? [], Logger.UserMessageFor(ex, "Reloading the lists after a refusal failed unexpectedly")];
+            _createErrorsIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     private static string VisibilityBadgeClasses(bool isPublic) => isPublic

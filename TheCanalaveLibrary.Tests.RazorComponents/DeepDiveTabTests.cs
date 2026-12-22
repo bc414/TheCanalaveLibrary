@@ -135,6 +135,14 @@ public class DeepDiveTabTests : BunitContext
             cut.FindComponent<ReadItLaterRecommendationCard>().Instance.Rec.RecommendationId.Should().Be(7);
             cut.FindAll("[role=alert]").Should().BeEmpty("the previous rec's refusal belongs to that rec");
         });
+
+        nodes()[1].Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.Markup.Should().Contain("Gem 3");
+            cut.FindComponents<ReadItLaterRecommendationCard>().Should().BeEmpty("the tab forgets a recommendation found gone");
+        });
     }
 
     [Fact]

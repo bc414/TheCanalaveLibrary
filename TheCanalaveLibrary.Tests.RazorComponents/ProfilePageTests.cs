@@ -173,6 +173,34 @@ public class ProfilePageTests : BunitContext
         builder.CloseComponent();
     };
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CopyingASelectionItsOwnerDeleted_ShowsTheRefusal_AndDropsItsCard(bool reloadFails)
+    {
+        const string refused = "The saved selection you're copying no longer exists.";
+        List<SavedTagSelectionDetailDto> selections = [new(5, "Fluff", null, true, TestUserId, [], [])];
+        Exception? reloadFailure = null;
+        Services.AddSingleton(ScriptedProxy.Create<ISavedTagSelectionReadService>(out ScriptedProxy reads));
+        reads.On(nameof(ISavedTagSelectionReadService.GetPublicSelectionsByUserAsync),
+            _ => reloadFailure is null ? Task.FromResult(selections) : Task.FromException<List<SavedTagSelectionDetailDto>>(reloadFailure));
+        Services.AddSingleton(ScriptedProxy.Create<ISavedTagSelectionWriteService>(out ScriptedProxy writes));
+        writes.On(nameof(ISavedTagSelectionWriteService.CopyPublicSelectionAsync),
+            _ => Task.FromException<int>(new SavedTagSelectionValidationException([refused])));
+        _auth.SignInAs(99);
+        IRenderedComponent<ProfilePage> cut = Render<ProfilePage>(p => p
+            .Add(c => c.UserId, TestUserId)
+            .Add(c => c.Tab, ProfileTabSlug.For(ProfileTab.TagSelections)));
+        selections = [];
+        if (reloadFails) reloadFailure = new SessionExpiredException();
+
+        await cut.FindButton("Add to my filters").ClickAsync(new());
+
+        cut.FindAll("[role=alert]").Should().ContainSingle().Which.TextContent.Should().Contain(refused);
+        cut.SignInLinks().Should().Be(reloadFails ? 1 : 0);
+        cut.FindAll("button").Count(b => b.TextContent.Trim() == "Add to my filters").Should().Be(reloadFails ? 1 : 0);
+    }
+
     // ── Story-tab page size ──────────────────────────────────────────────────────────────────
 
     [Fact]

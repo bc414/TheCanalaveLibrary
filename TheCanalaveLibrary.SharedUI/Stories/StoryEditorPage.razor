@@ -77,11 +77,14 @@ else
                 <div class="mb-6 flex flex-col gap-2">
                     <InlineAlert Message="@_lifecycleNotice" Variant="InlineAlertVariant.Success" />
                     <ErrorAlert Messages="_lifecycleErrors" ShowSignIn="_lifecycleErrorIsSessionExpired" />
-                    <StoryLifecyclePanel CurrentStatus="_currentStatus"
-                                         SavedPostApprovalStatus="_savedPostApprovalStatus"
-                                         RejectionReason="@_rejectionReason"
-                                         IsBusy="@(_transitioning || _coverUploadBusy || _viewModel.IsLoading || _deleting)"
-                                         OnTransition="HandleTransitionAsync" />
+                    @if (!_statusFrozen)
+                    {
+                        <StoryLifecyclePanel CurrentStatus="_currentStatus"
+                                             SavedPostApprovalStatus="_savedPostApprovalStatus"
+                                             RejectionReason="@_rejectionReason"
+                                             IsBusy="@(_transitioning || _coverUploadBusy || _viewModel.IsLoading || _deleting)"
+                                             OnTransition="HandleTransitionAsync" />
+                    }
                 </div>
             }
 
@@ -163,7 +166,7 @@ else
                                IsOpenChanged="@(open => _deleteDialogOpen = open)"
                                StoryId="StoryId.Value"
                                StoryTitle="@_savedTitle"
-                               CanUnpublish="@StoryLifecycle.IsPublished(_currentStatus)"
+                               CanUnpublish="@(StoryLifecycle.IsPublished(_currentStatus) && !_statusFrozen)"
                                IsTakenDown="_takenDown"
                                IsBusy="_deleting"
                                ErrorMessages="_deleteErrors"
@@ -230,6 +233,9 @@ else
     private string? _lifecycleNotice;
     private readonly List<string> _lifecycleErrors = [];
     private bool _lifecycleErrorIsSessionExpired;
+    // A refused status change found the story taken down or deleted since the page loaded: no status move is
+    // offered any more, while the form stays with what was typed.
+    private bool _statusFrozen;
 
     // Persisted lookup lists (prerender→interactive, [PersistentState]) — both are rendered by the
     // form, so persisting adds no browser exposure. The edit-source StoryEditDTO is deliberately
@@ -345,14 +351,17 @@ else
             _initialFlatTags   = editData.StoryTags.OfType<StoryTagDTO>().ToList();
             _initialPairings   = editData.StoryCharacterPairings;
 
-            VerifiedPlatformIds ??= (await ExternalVerificationReadService.GetMyExternalAccountsAsync())
-                .Where(a => a.Status == VerificationStatusEnum.Verified)
-                .Select(a => a.ExternalPlatformId)
-                .ToHashSet();
+            VerifiedPlatformIds ??= await LoadVerifiedPlatformIdsAsync();
         }
 
         _isLoading = false;
     }
+
+    private async Task<HashSet<short>> LoadVerifiedPlatformIdsAsync() =>
+        (await ExternalVerificationReadService.GetMyExternalAccountsAsync())
+            .Where(a => a.Status == VerificationStatusEnum.Verified)
+            .Select(a => a.ExternalPlatformId)
+            .ToHashSet();
 
     private void PopulateViewModelFromEdit(StoryEditDTO dto)
     {
@@ -412,10 +421,31 @@ else
             Logger.LogUnexpected(ex, "Changing the status of story {StoryId} failed unexpectedly", StoryId);
             _lifecycleErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is StoryValidationException or KeyNotFoundException) await ReloadStatusAfterRefusalAsync(StoryId.Value);
         }
         finally
         {
             _transitioning = false;
+        }
+    }
+
+    // Another tab or a moderator moved the story on since the page loaded: show its status as it is now, and only
+    // that, since the form may hold unsaved edits. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadStatusAfterRefusalAsync(int storyId)
+    {
+        try
+        {
+            StoryEditDTO? current = await StoryReadService.GetStoryForEditAsync(storyId);
+            _statusFrozen = current is null or { IsTakenDown: true };
+            if (current is null) return;
+            _currentStatus = current.StoryStatusId;
+            _savedPostApprovalStatus = current.PostApprovalStatus;
+            _rejectionReason = current.RejectionReason;
+        }
+        catch (Exception ex)
+        {
+            _lifecycleErrors.Add(Logger.UserMessageFor(ex, "Reloading the status of story {StoryId} after a refusal failed unexpectedly", storyId));
+            _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 
@@ -679,6 +709,28 @@ else
         {
             Logger.LogUnexpected(ex, "Requesting link verification failed unexpectedly for link {LinkId}", storyExternalLinkId);
             _viewModel.ShowServerError(ex);
+            // Another tab removed the link. Only its row goes: a re-read would drop the form's unsaved links.
+            if (ex is KeyNotFoundException)
+                _viewModel.ExternalLinks.RemoveAll(l => l.StoryExternalLinkId == storyExternalLinkId);
+            if (ex is ExternalVerificationValidationException)
+                await ReloadVerifiedPlatformsAfterRefusalAsync();
+        }
+    }
+
+    // The account is no longer verified, re-submitted in another tab: reload which ones are, so that platform's
+    // links stop offering the request. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadVerifiedPlatformsAfterRefusalAsync()
+    {
+        try
+        {
+            VerifiedPlatformIds = await LoadVerifiedPlatformIdsAsync();
+        }
+        catch (Exception ex)
+        {
+            List<string> refusal = _viewModel.ServerValidationErrors;
+            Logger.LogUnexpected(ex, "Reloading the verified accounts after a refusal failed unexpectedly");
+            _viewModel.ShowServerError(ex);
+            _viewModel.ServerValidationErrors.InsertRange(0, refusal);
         }
     }
 

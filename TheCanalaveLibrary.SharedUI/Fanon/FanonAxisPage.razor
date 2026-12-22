@@ -138,10 +138,16 @@
                                         class="self-start text-xs text-(--color-action-ink) hover:underline">
                                     Notify @group.UnnotifiedAuthorCount new @(group.UnnotifiedAuthorCount == 1 ? "author" : "authors")
                                 </button>
-                                @if (_notifyGroupKey == groupKey)
-                                {
-                                    <ErrorAlert Message="@_notifyError" ShowSignIn="@_notifyErrorIsSessionExpired" />
-                                }
+                            }
+                            @* Outside the controls: the reload after a refusal may take away the button or the
+                               link panel it came from. *@
+                            @if (_notifyGroupKey == groupKey)
+                            {
+                                <ErrorAlert Message="@_notifyError" ShowSignIn="@_notifyErrorIsSessionExpired" />
+                            }
+                            @if (_linkingGroupKey == groupKey && group.LinkedTargetTag is not null)
+                            {
+                                <ErrorAlert Message="@_linkError" ShowSignIn="@_linkErrorIsSessionExpired" />
                             }
                         </Authorized>
                     </AuthorizeView>
@@ -326,6 +332,10 @@
             _linkingGroupKey = null;
             await LoadAsync();
         }
+        catch (Exception ex) when (ex is TagValidationException or KeyNotFoundException)
+        {
+            (_linkError, _linkErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+        }
         catch (Exception ex)
         {
             _linkError = Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name);
@@ -338,16 +348,40 @@
         _notifyGroupKey = null;
         _notifyError = null;
         _notifyErrorIsSessionExpired = false;
+        if (_linkingGroupKey == groupKey) _linkingGroupKey = null; // the linked group's leftover link refusal
         try
         {
             await FanonWriteService.NotifyNewAuthorsAsync(group.Name, group.BaseTag.TagId);
             await LoadAsync();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            _notifyGroupKey = groupKey;
+            (_notifyError, _notifyErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
         }
         catch (Exception ex)
         {
             _notifyGroupKey = groupKey;
             _notifyError = Logger.UserMessageFor(ex, "Notify-new failed for fanon group {Name}", group.Name);
             _notifyErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    /// <summary>Another moderator may have linked the group, or its link may be gone: reloads, so the row offers
+    /// what the server still accepts, and returns the refusal. A failed reload is added after the refusal, never
+    /// instead of it.</summary>
+    private async Task<(string Message, bool IsSessionExpired)> ReloadAfterRefusalAsync(Exception refusal)
+    {
+        string message = ExceptionPresenter.GetUserMessage(refusal);
+        try
+        {
+            await LoadAsync();
+            return (message, false);
+        }
+        catch (Exception ex)
+        {
+            return ($"{message} {Logger.UserMessageFor(ex, "Reloading the fanon groups after a refusal failed unexpectedly")}",
+                ex is SessionExpiredException);
         }
     }
 }

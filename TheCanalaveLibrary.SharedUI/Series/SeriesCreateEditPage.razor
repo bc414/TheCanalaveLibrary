@@ -395,7 +395,7 @@
         }
         catch (Exception ex)
         {
-            ShowMemberError(ex, "Adding a story");
+            await ShowMemberErrorAsync(ex, "Adding a story");
         }
         finally
         {
@@ -416,7 +416,7 @@
         }
         catch (Exception ex)
         {
-            ShowMemberError(ex, "Removing a story");
+            await ShowMemberErrorAsync(ex, "Removing a story");
         }
         finally
         {
@@ -453,7 +453,7 @@
         }
         catch (Exception ex)
         {
-            ShowMemberError(ex, "Reordering the stories");
+            await ShowMemberErrorAsync(ex, "Reordering the stories");
         }
         finally
         {
@@ -461,10 +461,24 @@
         }
     }
 
-    private void ShowMemberError(Exception ex, string operation)
+    private async Task ShowMemberErrorAsync(Exception ex, string operation)
     {
         _memberError = Logger.UserMessageFor(ex, "{Operation} in series {SeriesId} failed unexpectedly", operation, SeriesId);
         _memberErrorIsSessionExpired = ex is SessionExpiredException;
+        if (ex is not (SeriesValidationException or KeyNotFoundException)) return;
+
+        // Another tab changed the series' stories, or deleted the picked one: reload both lists, so neither
+        // offers the refused action again. A failed reload is added after the refusal, never instead of it.
+        try
+        {
+            await ReloadMembersAsync();
+            if (AddableStories?.Any(s => s.StoryId == _addStoryId) != true) _addStoryId = null;
+        }
+        catch (Exception reloadEx)
+        {
+            _memberError += " " + Logger.UserMessageFor(reloadEx, "Reloading the stories of series {SeriesId} after a refusal failed unexpectedly", SeriesId);
+            _memberErrorIsSessionExpired = reloadEx is SessionExpiredException;
+        }
     }
 
     private async Task ReloadMembersAsync()

@@ -74,15 +74,28 @@ public class ReadItLaterRecommendationCardTests : BunitContext
     [Fact]
     public async Task RefusedSave_ShowsTheRefusalInline_AndRaisesNothing()
     {
-        _interactions.ReadItLaterFromRecommendationThrows = new KeyNotFoundException();
+        WriteRateLimitExceededException refusal = new(WriteActionKind.VerificationRequest, TimeSpan.FromSeconds(5));
+        _interactions.ReadItLaterFromRecommendationThrows = refusal;
         int? raised = null;
         IRenderedComponent<ReadItLaterRecommendationCard> cut = RenderCard(currentUserId: 3, id => raised = id);
 
         await cut.Find(SaveButton).ClickAsync(new());
 
         raised.Should().BeNull();
-        cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.Find("[role=alert]").TextContent.Should().Contain(refusal.Message);
         cut.Find(SaveButton).HasAttribute("disabled").Should().BeFalse("nothing was saved");
+    }
+
+    [Fact]
+    public async Task ARecommendationSinceRemoved_LeavesItsRefusal_AndDropsTheCard()
+    {
+        _interactions.ReadItLaterFromRecommendationThrows = new KeyNotFoundException();
+        IRenderedComponent<ReadItLaterRecommendationCard> cut = RenderCard(currentUserId: 3);
+
+        await cut.Find(SaveButton).ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.FindComponents<RecommendationCard>().Should().BeEmpty();
     }
 
     [Fact]

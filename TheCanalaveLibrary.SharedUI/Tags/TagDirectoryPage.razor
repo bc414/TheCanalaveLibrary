@@ -242,7 +242,7 @@ else
         }
         catch (Exception ex)
         {
-            ShowEditorError(ex, "Saving tag {TagId} failed unexpectedly", _editingTag?.TagId);
+            await ShowEditorErrorAsync(ex, "Saving tag {TagId} failed unexpectedly", _editingTag?.TagId);
         }
     }
 
@@ -256,16 +256,29 @@ else
         catch (Exception ex)
         {
             // Surface the refusal (the "in use" error above all) as an editor error for visibility.
-            ShowEditorError(ex, "Deleting tag {TagId} failed unexpectedly", _deletingTag.TagId);
+            await ShowEditorErrorAsync(ex, "Deleting tag {TagId} failed unexpectedly", _deletingTag.TagId);
             _editorOpen = true;
         }
         _deleteOpen = false;
         _deletingTag = null;
     }
 
-    private void ShowEditorError(Exception ex, string unexpectedTemplate, int? tagId)
+    private async Task ShowEditorErrorAsync(Exception ex, string unexpectedTemplate, int? tagId)
     {
         _editorError = Logger.UserMessageFor(ex, unexpectedTemplate, tagId);
         _editorErrorIsSessionExpired = ex is SessionExpiredException;
+        if (ex is not KeyNotFoundException) return;
+
+        // Another moderator deleted the tag: the directory behind the message stops listing it. A failed reload
+        // is added after the refusal, never instead of it.
+        try
+        {
+            await LoadDirectoryAsync();
+        }
+        catch (Exception reloadEx)
+        {
+            _editorError += " " + Logger.UserMessageFor(reloadEx, "Reloading the tag directory after a refusal failed unexpectedly");
+            _editorErrorIsSessionExpired = reloadEx is SessionExpiredException;
+        }
     }
 }

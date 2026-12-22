@@ -48,14 +48,14 @@
 
     @* ── Active site poll — inline, only when one is open; nothing otherwise
          (RelatedStoriesSection precedent: no empty-state stub). ────────────── *@
-    @if (OpenPoll is not null)
+    @if (ShownPoll is not null)
     {
         <section aria-label="Community Poll" class="flex flex-col gap-3">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="font-display text-lg font-semibold text-(--color-text)">Community Poll</h2>
                 <a href="/polls" class="text-sm text-(--color-action-ink) hover:underline">All polls →</a>
             </div>
-            <PollView Poll="OpenPoll" CurrentUserId="_currentUserId" CanManage="false"
+            <PollView Poll="ShownPoll" CurrentUserId="_currentUserId" CanManage="false"
                       OnPollChanged="HandlePollChanged" />
         </section>
     }
@@ -105,7 +105,10 @@
 
     private int? _currentUserId;
 
-    private PollDto? OpenPoll => (SitePolls ?? []).FirstOrDefault(p => p.Status == PollStatus.Open);
+    // The open poll is picked once, at load: one that closes while the page is open keeps its place, with
+    // PollView's refusal of the late vote, instead of vanishing or giving way to the next open one.
+    private int? _shownPollId;
+    private PollDto? ShownPoll => SitePolls?.FirstOrDefault(p => p.PollId == _shownPollId);
 
     // Open Graph/Twitter meta (Site SEO) — root URL had none; every other shareable page does.
     // Mirrors StoryPage/GroupPage/SeriesPage's backing-property convention (avoids nested-quote
@@ -121,6 +124,7 @@
             _currentUserId = (await AuthState).User.GetUserId();
 
         SitePolls ??= await PollService.GetSitePollsAsync(includeArchived: false);
+        _shownPollId = SitePolls.FirstOrDefault(p => p.Status == PollStatus.Open)?.PollId;
     }
 
     private void HandleSpotlightsLoaded(bool hasLiveSpotlights) => _blurbExpanded = !hasLiveSpotlights;

@@ -90,6 +90,26 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         cut.Markup.Should().Contain("No pending submissions.");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASubmissionItsAuthorDeleted_ShowsTheMessage_AndLeavesTheQueue(bool reject)
+    {
+        _moderation.Queue = [Row(1, DateTime.UtcNow)];
+        IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
+        _moderation.Queue = [];
+        _moderation.ApproveBehavior = _moderation.RejectBehavior = () => throw new KeyNotFoundException();
+
+        await cut.FindButton(reject ? "Reject" : "Approve").ClickAsync(new());
+        if (reject)
+        {
+            cut.Find("textarea").Change("Spam.");
+            await cut.FindButton("Confirm reject").ClickAsync(new());
+        }
+
+        cut.Markup.Should().Contain(ExceptionPresenter.NotFoundMessage).And.Contain("No pending submissions.");
+    }
+
     [Fact]
     public async Task Approve_Refusal_ThenTheReloadFails_KeepsTheMessage_AndTheQueue()
     {

@@ -598,6 +598,7 @@ else
         {
             _error = Logger.UserMessageFor(ex, "Read It Later from recommendation {RecommendationId} failed unexpectedly", recommendationId);
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (IsMovedUnderTheSection(ex)) await ReloadAfterRefusalAsync();
         }
     }
 }

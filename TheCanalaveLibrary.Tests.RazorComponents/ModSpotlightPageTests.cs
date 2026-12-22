@@ -100,6 +100,22 @@ public class ModSpotlightPageTests : BunitContext
         cut.Markup.Should().Contain("HolderA").And.Contain("Homepage positions");
     }
 
+    [Fact]
+    public async Task AGrantRefusedAtTheCap_ShowsTheGrantsLeftAsTheyAreNow()
+    {
+        IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
+        await cut.InvokeAsync(() => cut.FindComponent<UserPicker>().Instance.OnUserSelected.InvokeAsync(
+            new UserCardDto(42, "Holder", null, null, [])));
+        _allocator.Remaining = 0;
+        _allocator.Refusal = new SpotlightValidationException("The monthly grant cap has been reached.");
+
+        cut.FindButton("Grant slot").Click();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("The monthly grant cap has been reached.");
+        cut.FindAll("p").First(p => p.TextContent.Contains("left this month")).TextContent.Trim().Should().StartWith("0");
+        cut.Markup.Should().Contain("Holder", "the picked recipient stays picked");
+    }
+
     // ── Fakes ─────────────────────────────────────────────────────────────────────
 
     private sealed class FakeAllocator : ISpotlightSlotAllocator
@@ -109,7 +125,7 @@ public class ModSpotlightPageTests : BunitContext
         public Exception? Refusal { get; set; }
 
         public Task<int> GrantSlotAsync(int toUserId, SpotlightSlotSource source, Rating maxStoryRating = Rating.E) =>
-            Task.FromResult(1);
+            Refusal is null ? Task.FromResult(1) : Task.FromException<int>(Refusal);
 
         public Task RevokeSlotAsync(int slotId) => Refusal is null ? Task.CompletedTask : Task.FromException(Refusal);
         public Task<int> GetRemainingMonthlyGrantCapacityAsync() => Task.FromResult(Remaining);

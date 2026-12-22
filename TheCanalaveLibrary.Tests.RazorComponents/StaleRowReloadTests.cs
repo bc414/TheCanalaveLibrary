@@ -1,0 +1,598 @@
+using System.Security.Claims;
+using Bunit;
+using FluentAssertions;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
+
+namespace TheCanalaveLibrary.Tests.RazorComponents;
+
+/// <summary>
+/// A refused action on a row another tab or moderator already removed or handled keeps its message and reloads what
+/// the component shows, so the row stops offering the action. Each test renders a component over one row, takes the
+/// row away on the server, and acts on it; with <c>reloadFails</c> the reload is refused too, and its message is
+/// added after the first. The group, story and profile pages, the submission queue, the story editor and the
+/// recommendation cards are tested in their own classes; the Unit tier's <c>StaleRowRefusalTests</c> finds the handler that forgets. Tier: RazorComponents (bUnit).
+/// </summary>
+public class StaleRowReloadTests : BunitContext
+{
+    private const string Refused = "Refused by the server.";
+    private static readonly string Gone = ExceptionPresenter.NotFoundMessage;
+    private static readonly TagChipDto Tag = new() { TagId = 4, TagName = "Lucario", TagTypeId = TagTypeEnum.Character };
+
+    private Exception? _reloadFailure;
+
+    public StaleRowReloadTests()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        this.AddAuthorization().SetAuthorized("viewer").SetRoles("Moderator").SetClaims(new Claim(ClaimTypes.NameIdentifier, "3"));
+        Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
+        Services.AddSingleton<IStoryReadService>(new FakeStoryReadService());
+        Services.AddSingleton<IToastService>(new ToastService());
+    }
+
+    private ScriptedProxy Script<T>() where T : class
+    {
+        Services.AddSingleton(ScriptedProxy.Create<T>(out ScriptedProxy script));
+        return script;
+    }
+
+    /// <summary>A scripted read: the value as it stands, or the reload's failure.</summary>
+    private Func<object?[], object?> Read<T>(Func<T> value) =>
+        _ => _reloadFailure is null ? Task.FromResult(value()) : Task.FromException<T>(_reloadFailure);
+
+    private static Func<object?[], object?> Refuse(Exception refusal) => _ => Task.FromException(refusal);
+
+    /// <summary>From here on a read is refused as an expired session, if <paramref name="reloadFails"/>.</summary>
+    private void FailReloads(bool reloadFails) => _reloadFailure = reloadFails ? new SessionExpiredException() : null;
+
+    private static void AssertShown<T>(IRenderedComponent<T> cut, string refusal, bool reloadFails) where T : IComponent
+    {
+        cut.Markup.Should().Contain(refusal, "the refusal is kept").And.NotContain("Loading…");
+        cut.SignInLinks().Should().Be(reloadFails ? 1 : 0);
+        if (reloadFails) cut.Markup.Should().Contain(new SessionExpiredException().Message, "a failed reload is added after it");
+    }
+
+    private static Task ClickAsync<T>(IRenderedComponent<T> cut, string text) where T : IComponent =>
+        cut.FindButton(text).ClickAsync(new());
+
+    [Theory]
+    [InlineData("Accept", false)]
+    [InlineData("Accept", true)]
+    [InlineData("Decline", false)]
+    [InlineData("Decline", true)]
+    [InlineData("Revoke", false)]
+    [InlineData("Revoke", true)]
+    public async Task ACreditAnotherTabAnsweredOrItsStoryTookAway(string button, bool reloadFails)
+    {
+        StoryAcknowledgmentManageDto shown = new(
+            [new StoryAcknowledgmentOutgoingDto(8, "Mine", 5, "Beta", 1, "Beta Reader", StoryAcknowledgmentStatus.Pending)],
+            [new StoryAcknowledgmentIncomingRequestDto(9, "Theirs", "Author", 1, "Beta Reader")]);
+        Script<IStoryAcknowledgmentWriteService>()
+            .On(nameof(IStoryAcknowledgmentReadService.GetManageDataForUserAsync), Read(() => shown))
+            .On(nameof(IStoryAcknowledgmentReadService.GetAcknowledgmentRolesAsync), Read<IReadOnlyList<AcknowledgmentRoleDto>>(() => []))
+            .On(nameof(IStoryAcknowledgmentWriteService.AcceptAsync), Refuse(new StoryAcknowledgmentValidationException([Refused])))
+            .On(nameof(IStoryAcknowledgmentWriteService.DeclineAsync), Refuse(new KeyNotFoundException()))
+            .On(nameof(IStoryAcknowledgmentWriteService.RevokeAsync), Refuse(new UnauthorizedAccessException()));
+        IRenderedComponent<MyAcknowledgmentsPage> cut = Render<MyAcknowledgmentsPage>();
+        shown = new([], []);
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, button);
+
+        AssertShown(cut, button switch { "Accept" => Refused, "Decline" => Gone, _ => ExceptionPresenter.PermissionMessage }, reloadFails);
+        cut.FindAll("li").Should().HaveCount(reloadFails ? 2 : 0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AListAnotherTabDeleted(bool reloadFails)
+    {
+        List<CustomListSummaryDto> lists = [new(1, "Comfort", false, DateTime.UtcNow, 2)];
+        Script<ICustomListWriteService>()
+            .On(nameof(ICustomListReadService.GetMyListsAsync), Read(() => lists))
+            .On(nameof(ICustomListWriteService.DeleteListAsync), Refuse(new KeyNotFoundException()));
+        IRenderedComponent<MyListsPage> cut = Render<MyListsPage>();
+        await cut.Find("[aria-label='Delete list Comfort']").ClickAsync(new());
+        lists = [];
+        FailReloads(reloadFails);
+
+        await cut.FindComponent<ConfirmDialog>().FindAll("button")[1].ClickAsync(new());
+
+        AssertShown(cut, Gone, reloadFails);
+        cut.FindAll("[aria-label='Delete list Comfort']").Should().HaveCount(reloadFails ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AListAnotherTabDeleted_InAStoryCardsMenu(bool reloadFails)
+    {
+        List<CustomListMembershipDto> memberships = [new(7, "Shelf", false)];
+        Script<ICustomListWriteService>()
+            .On(nameof(ICustomListReadService.GetMyListMembershipsAsync), Read(() => memberships))
+            .On(nameof(ICustomListWriteService.AddStoryAsync), Refuse(new KeyNotFoundException()));
+        IRenderedComponent<AddToCustomListMenu> cut = Render<AddToCustomListMenu>(p => p.Add(c => c.StoryId, 42));
+        await cut.Find("[aria-label='Add to list']").ClickAsync(new());
+        memberships = [];
+        FailReloads(reloadFails);
+
+        await cut.Find("[aria-label='Toggle list Shelf']").ClickAsync(new());
+
+        AssertShown(cut, Gone, reloadFails);
+        cut.FindAll("[aria-label='Toggle list Shelf']").Should().HaveCount(reloadFails ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData("Apply", false)]
+    [InlineData("Make public", false)]
+    [InlineData("Delete", false)]
+    [InlineData("Delete", true)]
+    public async Task ASavedSelectionAnotherTabDeleted(string action, bool reloadFails)
+    {
+        List<SavedTagSelectionSummaryDto> selections = [new(1, "Fluff", null, false, DateTime.UtcNow, 1, 0)];
+        ISavedTagSelectionReadService reads = ScriptedProxy.Create<ISavedTagSelectionReadService>(out ScriptedProxy script);
+        script
+            .On(nameof(ISavedTagSelectionReadService.GetMySelectionsAsync), Read(() => selections))
+            .On(nameof(ISavedTagSelectionReadService.GetSelectionDetailAsync), _ => Task.FromResult<SavedTagSelectionDetailDto?>(null));
+        Services.AddSingleton(reads);
+        Services.AddSingleton<IUserSettingsService>(new FakeUserSettingsService());
+        Script<ISavedTagSelectionWriteService>()
+            .On(nameof(ISavedTagSelectionWriteService.DeleteAsync), Refuse(new KeyNotFoundException()));
+        IRenderedComponent<SavedTagSelectionLoadFlyout> cut = Render<SavedTagSelectionLoadFlyout>();
+        await cut.Find("button").ClickAsync(new());
+        if (action != "Apply") await cut.Find("[aria-label='More actions']").ClickAsync(new());
+        if (action == "Delete") await ClickAsync(cut, "Delete");
+        selections = [];
+        FailReloads(reloadFails);
+
+        await (action == "Delete" ? cut.Find("button.bg-danger").ClickAsync(new()) : ClickAsync(cut, action));
+
+        AssertShown(cut, Gone, reloadFails);
+        cut.FindAll("[aria-label='More actions']").Should().HaveCount(reloadFails ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ATagAnotherModeratorDeleted(bool delete, bool reloadFails)
+    {
+        List<TagDirectoryGroupDto> directory =
+            [new() { TagType = TagTypeEnum.Character, Nodes = [new() { Tag = Tag, Children = [] }] }];
+        Script<ITagReadService>().On(nameof(ITagReadService.GetTagDirectoryAsync), Read(() => directory));
+        Script<ITagWriteService>()
+            .On(nameof(ITagWriteService.UpdateTagAsync), _ => Task.FromException<string?>(new KeyNotFoundException()))
+            .On(nameof(ITagWriteService.DeleteTagAsync), Refuse(new KeyNotFoundException()));
+        IRenderedComponent<TagDirectoryPage> cut = Render<TagDirectoryPage>();
+        await cut.Find($"[title='{(delete ? "Delete" : "Edit")} Lucario']").ClickAsync(new());
+        directory = [new() { TagType = TagTypeEnum.Character, Nodes = [] }];
+        FailReloads(reloadFails);
+
+        if (delete) await cut.FindComponent<ConfirmDialog>().FindAll("button")[1].ClickAsync(new());
+        else await cut.Find("form").SubmitAsync();
+
+        AssertShown(cut, Gone, reloadFails);
+        cut.FindAll("[title='Edit Lucario']").Should().HaveCount(reloadFails ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASlotBookedOrRevokedMeanwhile(bool reloadFails)
+    {
+        SpotlightSlotAdminDto grant = new(1, 42, "Holder", SpotlightSlotSource.ModAward, SpotlightSlotStatus.Available, DateTime.UtcNow);
+        Script<ISpotlightSlotAllocator>()
+            .On(nameof(ISpotlightSlotAllocator.GetRemainingMonthlyGrantCapacityAsync), Read(() => 5))
+            .On(nameof(ISpotlightSlotAllocator.GetRecentGrantsAsync), Read<IReadOnlyList<SpotlightSlotAdminDto>>(() => [grant]))
+            .On(nameof(ISpotlightSlotAllocator.RevokeSlotAsync), Refuse(new SpotlightValidationException(Refused)));
+        Script<ISiteSettingsWriteService>().On(nameof(ISiteSettingsReadService.GetIntAsync), _ => Task.FromResult(1));
+        Services.AddSingleton<IUserProfileReadService>(new FakeUserProfileReadService());
+        IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
+        grant = grant with { Status = SpotlightSlotStatus.Redeemed };
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Revoke");
+
+        AssertShown(cut, Refused, reloadFails);
+        cut.FindAll("button").Count(b => b.TextContent.Trim() == "Revoke").Should().Be(reloadFails ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AWeekThatFilledUp_OrASlotUsedMeanwhile(bool slotUsed, bool reloadFails)
+    {
+        DateTime week = SpotlightBlocks.Epoch.AddDays(700);
+        int booked = 0;
+        List<SpotlightSlotDto> slots = [new(1, SpotlightSlotSource.ModAward, DateTime.UtcNow)];
+        Script<ISpotlightWriteService>()
+            .On(nameof(ISpotlightReadService.GetMyAvailableSlotsAsync), Read<IReadOnlyList<SpotlightSlotDto>>(() => slots))
+            .On(nameof(ISpotlightReadService.GetMyBookingsAsync), Read<IReadOnlyList<SpotlightBookingDto>>(() => []))
+            .On(nameof(ISpotlightReadService.GetMyPickCandidatesAsync), Read<IReadOnlyList<SpotlightPickCandidateDto>>(
+                () => [new(5, 7, "Candidate", "Other", IsHiddenGem: false, DateTime.UtcNow)]))
+            .On(nameof(ISpotlightReadService.GetBlockAvailabilityAsync), Read<IReadOnlyList<SpotlightBlockDto>>(
+                () => [new(week, week.AddDays(7), booked, 3)]))
+            .On(nameof(ISpotlightWriteService.RedeemSlotAsync), Refuse(new SpotlightValidationException(Refused)));
+        Script<IRecommendationReadService>()
+            .On(nameof(IRecommendationReadService.GetForStoryAsync), _ => Task.FromResult(new List<RecommendationDto>()));
+        IRenderedComponent<SpotlightRedemptionPage> cut = Render<SpotlightRedemptionPage>();
+        await cut.FindAll("button").First(b => b.TextContent.Contains("Candidate")).ClickAsync(new());
+        await cut.Find("input[name='spotlight-block']").ChangeAsync(new());
+        if (slotUsed) slots = [];
+        else booked = 3;
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Book the spotlight");
+
+        AssertShown(cut, Refused, reloadFails);
+        cut.FindAll("button").Count(b => b.TextContent.Trim() == "Book the spotlight" && !b.HasAttribute("disabled"))
+            .Should().Be(reloadFails ? 1 : 0, "the full week, or the used slot, is not offered again");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARecommendationPickedForASpotlight_GoneMeanwhile(bool reloadFails)
+    {
+        DateTime week = SpotlightBlocks.Epoch.AddDays(700);
+        List<RecommendationDto> recs = [ManualTreeTestSupport.MakeRec(5, 7, new UserCardDto(9, "Beta", null, null, []))];
+        Script<ISpotlightWriteService>()
+            .On(nameof(ISpotlightReadService.GetMyAvailableSlotsAsync), _ => Task.FromResult<IReadOnlyList<SpotlightSlotDto>>(
+                [new(1, SpotlightSlotSource.ModAward, DateTime.UtcNow)]))
+            .On(nameof(ISpotlightReadService.GetMyBookingsAsync), _ => Task.FromResult<IReadOnlyList<SpotlightBookingDto>>([]))
+            .On(nameof(ISpotlightReadService.GetMyPickCandidatesAsync), _ => Task.FromResult<IReadOnlyList<SpotlightPickCandidateDto>>(
+                [new(5, 7, "Candidate", "Other", IsHiddenGem: false, DateTime.UtcNow)]))
+            .On(nameof(ISpotlightReadService.GetBlockAvailabilityAsync), _ => Task.FromResult<IReadOnlyList<SpotlightBlockDto>>(
+                [new(week, week.AddDays(7), 0, 3)]))
+            .On(nameof(ISpotlightWriteService.RedeemSlotAsync), Refuse(new SpotlightValidationException(Refused)));
+        Script<IRecommendationReadService>().On(nameof(IRecommendationReadService.GetForStoryAsync), Read(() => recs));
+        IRenderedComponent<SpotlightRedemptionPage> cut = Render<SpotlightRedemptionPage>();
+        await cut.FindAll("button").First(b => b.TextContent.Contains("Candidate")).ClickAsync(new());
+        await cut.Find("input[name='spotlight-block']").ChangeAsync(new());
+        cut.Markup.Should().Contain("by Beta");
+        recs = [];
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Book the spotlight");
+
+        AssertShown(cut, Refused, reloadFails);
+        cut.FindAll("input[name='spotlight-rec']").Should().HaveCount(reloadFails ? 2 : 0, "the gone recommendation is not offered again");
+        cut.Find("input[name='spotlight-block']").HasAttribute("checked").Should().BeTrue("the week is still open");
+    }
+
+    [Fact]
+    public async Task ASelectionItsOwnerDeleted_OnItsPermalink()
+    {
+        Script<ISavedTagSelectionWriteService>().On(nameof(ISavedTagSelectionWriteService.CopyPublicSelectionAsync),
+            _ => Task.FromException<int>(new SavedTagSelectionValidationException([Refused])));
+        IRenderedComponent<SelectionAdoptButton> cut = Render<SelectionAdoptButton>(p => p.Add(c => c.SelectionId, 5));
+
+        await ClickAsync(cut, "Add to my filters");
+
+        AssertShown(cut, Refused, reloadFails: false);
+        cut.FindAll("button").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AFanonGroupAnotherModeratorLinked_OrWhoseLinkWent(bool linked, bool reloadFails)
+    {
+        FanonGroupDto unlinked = new("Riley", Tag, 3, 3, LinkedTargetTag: null, 0, 0);
+        FanonGroupDto withLink = unlinked with { LinkedTargetTag = Tag, UnnotifiedAuthorCount = 2 };
+        FanonGroupDto group = linked ? unlinked : withLink;
+        Script<IFanonReadService>()
+            .On(nameof(IFanonReadService.GetGroupsAsync), Read<IReadOnlyList<FanonGroupDto>>(() => [group]))
+            .On(nameof(IFanonReadService.GetGroupCountAsync), Read(() => 1));
+        Script<ITagReadService>();
+        Script<ITagWriteService>().On(nameof(ITagWriteService.CreateTagAsync), _ => Task.FromResult(new TagSaveResult(5, null)));
+        Script<IFanonWriteService>()
+            .On(nameof(IFanonWriteService.LinkGroupAsync), _ => Task.FromException<int>(new TagValidationException(Refused)))
+            .On(nameof(IFanonWriteService.NotifyNewAuthorsAsync), _ => Task.FromException<int>(new KeyNotFoundException()));
+        IRenderedComponent<FanonAxisPage> cut = Render<FanonAxisPage>(p => p.Add(c => c.AxisSlug, "characters"));
+        if (linked)
+        {
+            await ClickAsync(cut, "Link to tag…");
+            await cut.Find("input[placeholder='New tag name']").ChangeAsync(new() { Value = "Riley" });
+        }
+        group = linked ? withLink : unlinked;
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, linked ? "Create “Riley” and notify" : "Notify 2 new authors");
+
+        AssertShown(cut, linked ? Refused : Gone, reloadFails);
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Should()
+            .Contain(linked == reloadFails ? (linked ? "Create “Riley” and notify" : "Link to tag…") : "Notify 2 new authors",
+                "the row offers what the server's state allows, once it is read");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAdoptionWhoseLinkWent(bool reloadFails)
+    {
+        TagAdoptionPageDto? page = new(Tag, false, [new TagAdoptionRowDto(6, "My Story", "Trainer", "lucario", null, false)]);
+        Script<IFanonReadService>().On(nameof(IFanonReadService.GetMyAdoptionPageAsync), Read(() => page));
+        Script<IFanonWriteService>()
+            .On(nameof(IFanonWriteService.AdoptAsync), _ => Task.FromException<AdoptResultDto>(new KeyNotFoundException()));
+        IRenderedComponent<TagAdoptionDetailPage> cut = Render<TagAdoptionDetailPage>(p => p.Add(c => c.TagId, Tag.TagId));
+        page = null;
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Adopt");
+
+        AssertShown(cut, Gone, reloadFails);
+        cut.FindAll("button").Count(b => b.TextContent.Trim() == "Adopt").Should().Be(reloadFails ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData("No action", true, false)]
+    [InlineData("Hide content", true, false)]
+    [InlineData("Ban user", true, false)]
+    [InlineData("No action", true, true)]
+    [InlineData("Hide content", false, false)]
+    [InlineData("Ban user", false, false)]
+    public async Task AReportAnotherModeratorResolved_OrStillOpen(string action, bool resolved, bool reloadFails)
+    {
+        ReportQueueItemDto report = new(1, ReportedEntityType.Story, 42, "A Story", null, "Spam", null, ReportStatusEnum.UnderReview,
+            "Reporter", 3, null, DateTime.UtcNow, null, 1);
+        Func<object?[], object?> refuse = Refuse(new ModerationValidationException([Refused]));
+        Script<IModerationWriteService>()
+            .On(nameof(IModerationReadService.GetReportQueueAsync), Read<ReportQueueItemDto[]>(() => [report]))
+            .On(nameof(IModerationWriteService.ResolveNoActionAsync), refuse)
+            .On(nameof(IModerationWriteService.ResolveWithRemovalAsync), refuse)
+            .On(nameof(IModerationWriteService.ApplyAccountActionAsync), refuse);
+        IRenderedComponent<ModReportsPage> cut = Render<ModReportsPage>();
+        await ClickAsync(cut, "Act");
+        if (action == "Ban user") await ClickAsync(cut, action);
+        await cut.Find("textarea").ChangeAsync(new() { Value = "Spam." });
+        if (resolved) report = report with { Status = ReportStatusEnum.ResolvedNoAction };
+        FailReloads(reloadFails);
+
+        await (action == "Ban user"
+            ? cut.FindComponent<AccountActionPanel>().FindAll("button")[0].ClickAsync(new())
+            : ClickAsync(cut, action));
+
+        AssertShown(cut, Refused, reloadFails);
+        bool stillOffered = !resolved || reloadFails;
+        cut.FindAll("button").Count(b => b.TextContent.Trim() == "Act").Should().Be(stillOffered ? 1 : 0);
+        cut.FindAll("textarea").Select(t => t.GetAttribute("value")).Should().Equal(
+            stillOffered ? ["Spam."] : [], "the panel closes with its report, and else keeps what was typed");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAccountAnotherModeratorBanned(bool reloadFails)
+    {
+        UserModerationHistoryDto history = new(42, "SomeUser", null, AccountStatusEnum.Active, null, 0, []);
+        Script<IModerationReadService>()
+            .On(nameof(IModerationReadService.GetReportQueueAsync), Read(() => Array.Empty<ReportQueueItemDto>()))
+            .On(nameof(IModerationReadService.GetUserModerationHistoryAsync), Read<UserModerationHistoryDto?>(() => history));
+        Script<IModerationWriteService>()
+            .On(nameof(IModerationWriteService.ApplyAccountActionToUserAsync), Refuse(new ModerationValidationException([Refused])));
+        Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService { Reasons = [new ReportReasonDto(4, "Harassment", null)] });
+        Services.AddSingleton<IUserProfileReadService>(new FakeUserProfileReadService());
+        IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
+        await ClickAsync(cut, "Ban");
+        await cut.Find("textarea").ChangeAsync(new() { Value = "Spam." });
+        history = history with { AccountStatus = AccountStatusEnum.Banned };
+        FailReloads(reloadFails);
+
+        await cut.FindComponent<AccountActionPanel>().FindAll("button")[0].ClickAsync(new());
+
+        AssertShown(cut, Refused, reloadFails);
+        cut.FindAll("button").Count(b => b.TextContent.Trim() == "Reinstate").Should().Be(reloadFails ? 0 : 1, "the page shows the ban");
+        cut.Find("textarea").GetAttribute("value").Should().Be("Spam.", "the open panel keeps the typed reason");
+    }
+
+    [Theory]
+    [InlineData("Move down", false)]
+    [InlineData("Move down", true)]
+    [InlineData("Add", false)]
+    [InlineData("Add", true)]
+    public async Task ASeriesAnotherTabChanged(string action, bool reloadFails)
+    {
+        List<int> members = [1, 2];
+        List<int> mine = [1, 2, 3];
+        Script<ISeriesWriteService>()
+            .On(nameof(ISeriesReadService.GetSeriesByIdAsync), Read<SeriesDetailDto?>(
+                () => new(5, "Saga", null, 3, "viewer", DateTime.UtcNow, members)))
+            .On(nameof(ISeriesWriteService.ReorderAsync), Refuse(new SeriesValidationException([Refused])))
+            .On(nameof(ISeriesWriteService.AddStoryAsync), Refuse(new KeyNotFoundException()));
+        Script<IStoryReadService>()
+            .On(nameof(IStoryReadService.GetStoryIdsByAuthorAsync), _ => Task.FromResult<IReadOnlyList<int>>(mine))
+            .On(nameof(IStoryReadService.GetListingsByIdsAsync), args => Task.FromResult(
+                ((IReadOnlyList<int>)args[0]!).Select(id => StoryListingTestSupport.MakeStory(id)).ToArray()));
+        IRenderedComponent<SeriesCreateEditPage> cut = Render<SeriesCreateEditPage>(p => p.Add(c => c.SeriesId, 5));
+        if (action == "Add") await cut.Find("#series-add-story").ChangeAsync(new() { Value = "3" });
+        members = [1];
+        mine = [1, 2];
+        FailReloads(reloadFails);
+
+        await (action == "Add" ? ClickAsync(cut, "Add") : cut.Find("[aria-label='Move down']").ClickAsync(new()));
+
+        AssertShown(cut, action == "Add" ? Gone : Refused, reloadFails);
+        cut.FindAll("ol li").Should().HaveCount(reloadFails ? 2 : 1);
+        cut.FindAll("#series-add-story option[value='3']").Should().HaveCount(reloadFails ? 1 : 0, "the picked story is gone");
+        if (!reloadFails) cut.FindButton("Add").HasAttribute("disabled").Should().BeTrue("no story is picked any more");
+    }
+
+    private static CommentDto Comment(long id) =>
+        new(id, null, 3, "viewer", null, $"<p>Comment {id}</p>", DateTime.UtcNow, 0, false, false, null);
+
+    [Theory]
+    [InlineData("Like", false)]
+    [InlineData("Edit", false)]
+    [InlineData("Edit", true)]
+    [InlineData("Delete", false)]
+    [InlineData("Delete", true)]
+    public async Task ACommentDeletedOrRemovedMeanwhile(string action, bool reloadFails)
+    {
+        CommentPageDto page = new([Comment(1), Comment(2)], 2);
+        Script<ICommentWriteService>()
+            .On(nameof(ICommentReadService.GetChapterCommentsAsync), Read(() => page))
+            .On(nameof(ICommentWriteService.ToggleLikeAsync), _ => Task.FromException<LikeResultDto>(new KeyNotFoundException()))
+            .On(nameof(ICommentWriteService.EditCommentAsync), Refuse(new KeyNotFoundException()))
+            .On(nameof(ICommentWriteService.DeleteCommentAsync), Refuse(new KeyNotFoundException()));
+        Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService());
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p.Add(c => c.ChapterId, 1).Add(c => c.CurrentUserId, 3));
+        if (action != "Like") await cut.Find($"[aria-label='{action} comment']").ClickAsync(new());
+        page = new([Comment(2)], 1);
+        FailReloads(reloadFails);
+
+        await (action switch
+        {
+            "Like" => cut.Find("[aria-label='Like comment']"),
+            "Edit" => cut.Find("[aria-label='Save']"),
+            _ => cut.FindComponent<ConfirmDialog>().FindAll("button")[1],
+        }).ClickAsync(new());
+
+        AssertShown(cut, Gone, reloadFails);
+        cut.FindAll("[aria-label='Delete comment']").Should().HaveCount(reloadFails ? 2 : 1);
+        cut.FindAll("[aria-label='Save']").Should().BeEmpty("there is nothing left to save the edit to");
+        cut.Markup.Should().Contain("Comment 2");
+    }
+
+    [Fact]
+    public async Task AReplyToACommentDeletedMeanwhile_KeepsItsEditor()
+    {
+        CommentPageDto page = new([Comment(1)], 1);
+        Script<ICommentWriteService>()
+            .On(nameof(ICommentReadService.GetChapterCommentsAsync), Read(() => page))
+            .On(nameof(ICommentWriteService.PostChapterCommentAsync), _ => Task.FromException<long>(new KeyNotFoundException()));
+        Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService());
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p.Add(c => c.ChapterId, 1).Add(c => c.CurrentUserId, 3));
+        await cut.Find("[aria-label='Reply to comment']").ClickAsync(new());
+        page = new([], 0);
+
+        await cut.Find("[aria-label='Reply']").ClickAsync(new());
+
+        AssertShown(cut, Gone, reloadFails: false);
+        cut.FindAll("[aria-label='Reply']").Should().ContainSingle("a reload would take the typed reply with its comment");
+    }
+
+    private static PollDto Poll(PollStatus status) => new(
+        PollId: 7, PollName: "Favorite region", Description: null, DateOpened: DateTime.UtcNow.AddDays(-1), DateClosed: null,
+        AllowMultiple: false, ResultsVisibility: PollResultsVisibility.Always, AnonymityMode: PollAnonymityMode.Public,
+        OwnerId: 3, OwnerUserName: "viewer", IsArchived: false, BlogPostId: null, Status: status, ResultsVisibleToViewer: true,
+        ConfigLocked: false, ViewerVotedOptionIds: [], ViewerVotedAnonymously: false, TotalVoterCount: 0,
+        Options: [new PollOptionResultDto(70, "Sinnoh", 0, 0, []), new PollOptionResultDto(71, "Johto", 1, 0, [])]);
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task APollAnotherModeratorClosedOrDeleted(bool deleted, bool reloadFails)
+    {
+        PollDto? stored = Poll(PollStatus.Open);
+        Script<IPollWriteService>()
+            .On(nameof(IPollReadService.GetSitePollsAsync), Read<PollDto[]>(() => [stored!]))
+            .On(nameof(IPollReadService.GetPollAsync), Read(() => stored))
+            .On(nameof(IPollWriteService.ClosePollAsync),
+                Refuse(deleted ? new KeyNotFoundException() : new PollValidationException(Refused)));
+        IRenderedComponent<PollsPage> cut = Render<PollsPage>();
+        stored = deleted ? null : Poll(PollStatus.Closed);
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Close now");
+
+        AssertShown(cut, deleted ? Gone : Refused, reloadFails);
+        cut.Markup.Should().Contain("Favorite region");
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Where(t => t is "Close now" or "Delete")
+            .Should().HaveCount(reloadFails ? 2 : deleted ? 0 : 1, "a closed poll can still be deleted and a gone one offers nothing");
+    }
+
+    [Fact]
+    public async Task APollAnotherModeratorClosedAndArchived_KeepsTheRefusalWhereItWas()
+    {
+        PollDto stored = Poll(PollStatus.Open);
+        Script<IPollWriteService>()
+            .On(nameof(IPollReadService.GetSitePollsAsync), Read<PollDto[]>(() => [stored]))
+            .On(nameof(IPollReadService.GetPollAsync), Read<PollDto?>(() => stored))
+            .On(nameof(IPollWriteService.ClosePollAsync), Refuse(new PollValidationException(Refused)));
+        IRenderedComponent<PollsPage> cut = Render<PollsPage>();
+        stored = Poll(PollStatus.Closed) with { IsArchived = true };
+
+        await ClickAsync(cut, "Close now");
+
+        AssertShown(cut, Refused, reloadFails: false);
+        cut.FindAll("details").Should().BeEmpty("moving the poll among the archived ones would take the refusal with it");
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().Equal("New Site Poll");
+    }
+
+    [Fact]
+    public async Task ALateVoteOnTheHomePage_KeepsTheClosedPollWithItsRefusal()
+    {
+        PollDto stored = Poll(PollStatus.Open);
+        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IPollReadService.GetSitePollsAsync),
+                _ => Task.FromResult<PollDto[]>([stored, Poll(PollStatus.Open) with { PollId = 8, PollName = "The next poll" }]))
+            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromResult<PollDto?>(stored))
+            .On(nameof(IPollWriteService.VoteAsync), _ => Task.FromException<PollDto?>(new PollValidationException(Refused)));
+        Services.AddSingleton(polls);
+        Services.AddSingleton<IPollReadService>(polls);
+        Services.AddSingleton<IPublicUrlProvider>(new PublicUrlProvider("https://test.local"));
+        ComponentFactories.AddStub<DevLoginBar>();
+        ComponentFactories.AddStub<CommunitySpotlightDisplay>();
+        IRenderedComponent<HomePage> cut = Render<HomePage>();
+        await cut.FindAll("input[type=radio]")[0].ChangeAsync(new());
+        stored = Poll(PollStatus.Closed);
+
+        await ClickAsync(cut, "Vote");
+
+        AssertShown(cut, Refused, reloadFails: false);
+        cut.Markup.Should().Contain("Favorite region").And.NotContain("The next poll");
+        cut.FindAll("button").Should().BeEmpty("a closed poll takes no vote");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task APollClosedWhileItWasEdited(bool inABlogPost, bool reloadFails)
+    {
+        PollDto stored = Poll(PollStatus.Open);
+        Script<IPollWriteService>()
+            .On(nameof(IPollReadService.GetSitePollsAsync), Read<PollDto[]>(() => [stored]))
+            .On(nameof(IPollReadService.GetPollsForBlogPostAsync), Read<PollDto[]>(() => [stored]))
+            .On(nameof(IPollWriteService.UpdatePollAsync), Refuse(new PollValidationException(Refused)));
+
+        if (inABlogPost)
+        {
+            Script<IBlogPostWriteService>().On(nameof(IBlogPostWriteService.GetForEditAsync), _ => Task.FromResult<BlogPostEditDto?>(
+                new BlogPostEditDto(9, 3, "A post", "<p>Body.</p>", Rating.E, HasSpoilers: false, StoryId: null, IsPublished: true)));
+            Services.AddScoped<DeviceStore>();
+            await SaveAsync(Render<BlogPostEditorPage>(p => p.Add(c => c.BlogPostId, 9)));
+        }
+        else
+        {
+            await SaveAsync(Render<PollsPage>());
+        }
+
+        async Task SaveAsync<T>(IRenderedComponent<T> cut) where T : class, IComponent
+        {
+            await ClickAsync(cut, "Edit");
+            stored = Poll(PollStatus.Closed);
+            FailReloads(reloadFails);
+
+            await cut.FindComponent<PollEditorForm>().FindAll("button")
+                .First(b => b.TextContent.Trim() == "Save Changes").ClickAsync(new());
+
+            AssertShown(cut, Refused, reloadFails);
+            cut.FindComponent<PollEditorForm>().Should().NotBeNull("the editor keeps what was typed");
+            cut.FindAll("button").Count(b => b.TextContent.Trim() == "Edit").Should().Be(reloadFails ? 1 : 0);
+        }
+    }
+}

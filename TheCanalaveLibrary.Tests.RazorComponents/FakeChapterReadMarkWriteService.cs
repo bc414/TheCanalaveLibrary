@@ -12,10 +12,13 @@ public class FakeChapterReadMarkWriteService : IChapterReadMarkWriteService
     public List<(int ChapterId, bool IsRead)> SetChapterReadCalls { get; } = [];
     public List<(int StoryId, bool IsRead)> SetAllCalls { get; } = [];
 
+    /// <summary>When set, a single chapter's mark is refused with it.</summary>
+    public Exception? ChapterRefusal { get; set; }
+
     public Task SetChapterReadAsync(int chapterId, bool isRead)
     {
         SetChapterReadCalls.Add((chapterId, isRead));
-        return Task.CompletedTask;
+        return ChapterRefusal is null ? Task.CompletedTask : Task.FromException(ChapterRefusal);
     }
 
     public Task SetAllChaptersReadAsync(int storyId, bool isRead)

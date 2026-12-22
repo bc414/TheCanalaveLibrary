@@ -308,10 +308,10 @@ next id: TA-0186
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-01
 
-### TA-0075 · polish · A refused folder move shows the story's real folder, and an editor's refusal alert stands clear of its form
-- do: when filing a story into a group folder is refused, the story's folder select shows the folder the story is actually in again; and the story, chapter, blog-post and site-announcement editors leave space between a refusal alert and the form below it, so its Sign in link never touches the first label
-- why: the group page reloads only after a successful file, so a refused one leaves the select on a folder the story is not in until a reload, and the four editors render the alert directly above the form with no space between (was tracker H40)
-- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor
+### TA-0075 · polish · An editor's refusal alert stands clear of its form
+- do: the story, chapter, blog-post and site-announcement editors leave space between a refusal alert and the form below it, so its Sign in link never touches the first label
+- why: the four editors render the alert directly above the form with no space between (was tracker H40)
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor
 - added: 2026-12-01
 
 ### TA-0076 · ruling · Every signed-in check on the server goes through the one shared guard
@@ -364,12 +364,6 @@ next id: TA-0186
 - why: it says the method throws InvalidOperationException, which answers 401, while the server throws ExternalVerificationValidationException (400); seen by TA-0110's finisher on 2026-12-20 beside the request doc that item corrected
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
-
-### TA-0163 · bug · Saving or deleting a story arc another tab already removed leaves its row listed
-- do: when saving or deleting an arc is refused because the arc is gone, the arcs panel keeps the refusal's message and reloads its arcs and its chapter preview, so the gone arc's row stops offering Save and Delete; a refusal of what the row holds, or for an expired session, keeps the author's unsaved rows
-- why: SaveRowAsync and DeleteRowAsync only show the KeyNotFoundException's message, against error-handling.md's reload-after-refusal rule; another tab's arc delete removes the arc, and so does a chapter move or delete that empties it, which renumbers the chapters too; found by TA-0154's fidelity review and confirmed by its finisher's reading on 2026-12-21, not observed
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs
-- added: 2026-12-21
 
 ### TA-0165 · polish · A save on /settings shows its result at the top of the page, out of sight of the section saved
 - do: on /settings a save's success or refusal message shows beside the section it belongs to, in view from the button that was clicked; a refused discovery toggle's message stays beside its row

@@ -258,6 +258,23 @@ else
         _totalRootCount = Page.TotalRootCount;
     }
 
+    // The comment is gone, deleted or removed since this section loaded: keep the refusal and reload, so its
+    // row stops offering what was refused. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        string? refusal = _error; // LoadAsync clears the message
+        try
+        {
+            await LoadAsync();
+            _error = refusal;
+        }
+        catch (Exception ex)
+        {
+            _error = $"{refusal} {Logger.UserMessageFor(ex, "Reloading the comments of {Target} {TargetId} after a refusal failed unexpectedly", _target, TargetId())}";
+            _errorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
     // ── Pagination ────────────────────────────────────────────────────────────────
     private async Task HandlePageChanged(int page)
     {
@@ -297,6 +314,7 @@ else
             if (idx >= 0) _comments[idx] = original;
             _error = Logger.UserMessageFor(ex, "Toggling like on comment {CommentId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
             StateHasChanged();
         }
     }
@@ -357,6 +375,7 @@ else
         }
         catch (Exception ex)
         {
+            // No reload even when the comment is gone: it would take the typed reply with it.
             _error = Logger.UserMessageFor(ex, "Posting a reply to comment {CommentId} failed unexpectedly", parentId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
@@ -406,6 +425,11 @@ else
         {
             _error = Logger.UserMessageFor(ex, "Editing comment {CommentId} failed unexpectedly", _editingId ?? 0);
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException)
+            {
+                _editingId = null;
+                await ReloadAfterRefusalAsync();
+            }
         }
         finally
         {
@@ -436,6 +460,7 @@ else
         {
             _error = Logger.UserMessageFor(ex, "Deleting comment {CommentId} failed unexpectedly", _pendingDeleteId);
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         finally
         {

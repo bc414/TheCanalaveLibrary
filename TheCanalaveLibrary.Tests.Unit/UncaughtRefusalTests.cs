@@ -11,8 +11,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// report dialog, the tag-selection flyout) while seven more still did it. The gated service methods are read
 /// off the server's endpoint files, so a new endpoint is covered without a list here. The scan reads text: it
 /// sees a component's private handlers its markup names and its <c>public async Task</c> methods, which a host
-/// calls, but no handler inside a render fragment in <c>@code</c>. A page's own first load is not a handler: a
-/// page that cannot load belongs to the boundary. Tier: Unit.
+/// calls. A page's own first load is not a handler: a page that cannot load belongs to the boundary. Tier: Unit.
 /// </summary>
 public class UncaughtRefusalTests
 {
@@ -101,16 +100,9 @@ public class UncaughtRefusalTests
     /// <summary>The handlers of a component from which a call of a <paramref name="gated"/> method, its own or a helper's, can throw.</summary>
     private static IEnumerable<string> UncaughtHandlers(string source, HashSet<string> gated)
     {
-        Match codeBlock = Regex.Match(source, "(?m)^@code");
-        string services = string.Join('|', Regex.Matches(source, @"(?m)^(?:@inject|\s*\[Inject\][^;{]*?)\s+I\w+\s+(\w+)").Select(m => m.Groups[1].Value));
-        if (!codeBlock.Success || services.Length == 0) return [];
-
-        string code = WithoutComments(source[codeBlock.Index..]);
+        (string markup, string services, List<(string Name, string Body)> methods) = Component(source);
         // A typeahead catches what its search method throws (CanalaveTypeahead.HandleInputAsync).
-        string markup = Regex.Replace(source[..codeBlock.Index], @"(?s)@\*.*?\*@|SearchMethod=""\w+""", "");
-        MatchCollection heads = Regex.Matches(code, @"(?m)^(?:    \[JSInvokable\]\s*?\n)?    (?:private|public|protected|internal)[^\n;=]*?\b(\w+)\s*\(");
-        List<(string Name, string Body)> methods = [.. heads.Select((head, i) =>
-            (head.Groups[1].Value, code[head.Index..(i + 1 < heads.Count ? heads[i + 1].Index : code.Length)]))];
+        markup = Regex.Replace(markup, @"(?s)@\*.*?\*@|SearchMethod=""\w+""", "");
         HashSet<string> catching = [.. methods.Where(m => CatchesARefusal.IsMatch(m.Body)).Select(m => m.Name)];
 
         HashSet<string> throwing = [.. methods
@@ -125,6 +117,21 @@ public class UncaughtRefusalTests
         return methods.Where(m => throwing.Contains(m.Name)
                 && (Regex.IsMatch(markup, $@"\b{m.Name}\b") || Regex.IsMatch(m.Body, @"^\s*public async Task\b")))
             .Select(m => m.Name);
+    }
+
+    /// <summary>A component's markup, the services it injects, as alternatives of a regex, and the methods of its
+    /// <c>@code</c> block, which are none when it injects no service.</summary>
+    internal static (string Markup, string Services, List<(string Name, string Body)> Methods) Component(string source)
+    {
+        Match codeBlock = Regex.Match(source, "(?m)^@code");
+        string services = string.Join('|', Regex.Matches(source, @"(?m)^(?:@inject|\s*\[Inject\][^;{]*?)\s+I\w+\s+(\w+)").Select(m => m.Groups[1].Value));
+        if (!codeBlock.Success || services.Length == 0) return (source, services, []);
+
+        string code = WithoutComments(source[codeBlock.Index..]);
+        // Fields and properties count too, so that none is read as the end of the method above it.
+        MatchCollection heads = Regex.Matches(code, @"(?m)^(?:    \[JSInvokable\]\s*?\n)?    (?:private|public|protected|internal)[^\n;=]*?\b(\w+)\s*(?:[(=;{]|$)");
+        return (source[..codeBlock.Index], services, [.. heads.Select((head, i) =>
+            (head.Groups[1].Value, code[head.Index..(i + 1 < heads.Count ? heads[i + 1].Index : code.Length)]))]);
     }
 
     /// <summary>Whether the call at <paramref name="at"/> sits in a <c>try</c> that catches a refusal, or is
@@ -155,7 +162,7 @@ public class UncaughtRefusalTests
         return false;
     }
 
-    private static int BlockEnd(string body, int open)
+    internal static int BlockEnd(string body, int open)
     {
         int depth = 0;
         for (int i = open; i < body.Length; i++)
@@ -168,7 +175,7 @@ public class UncaughtRefusalTests
 
     private static string WithoutComments(string source) => Regex.Replace(source, "(?<!:)//.*", "");
 
-    private static IEnumerable<(string Name, string Text)> Sources(string project, string pattern) =>
+    internal static IEnumerable<(string Name, string Text)> Sources(string project, string pattern) =>
         Directory.EnumerateFiles(Path.Combine(BareTransactionTests.RepoRoot(), project), pattern, SearchOption.AllDirectories)
             .Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin)[\\/]"))
             .Select(f => (Path.GetFileName(f), File.ReadAllText(f)));

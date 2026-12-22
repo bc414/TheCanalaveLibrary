@@ -77,7 +77,10 @@ public class StoryEditorPageTests : BunitContext
         Services.AddSingleton(chapters);
         Services.AddSingleton<IChapterReadService>(chapters);
         IStoryArcWriteService arcs = ScriptedProxy.Create<IStoryArcWriteService>(out ScriptedProxy arcScript);
-        arcScript.On(nameof(IStoryArcReadService.GetArcsForStoryAsync), _ => Task.FromResult(_arcs));
+        arcScript
+            .On(nameof(IStoryArcReadService.GetArcsForStoryAsync), _ => Task.FromResult(_arcs))
+            .On(nameof(IStoryArcWriteService.UpdateArcAsync), _ => Task.FromException(_arcRefusal!))
+            .On(nameof(IStoryArcWriteService.DeleteArcAsync), _ => Task.FromException(_arcRefusal!));
         Services.AddSingleton(arcs);
         ComponentFactories.AddStub<StoryChapterImport>();
     }
@@ -89,6 +92,7 @@ public class StoryEditorPageTests : BunitContext
     private object?[]? _chapterMove;
     private Exception? _chapterMoveFailure;
     private Exception? _chapterListFailure;
+    private Exception? _arcRefusal;
 
     private Task ApplyChapterWrite()
     {
@@ -185,6 +189,33 @@ public class StoryEditorPageTests : BunitContext
         cut.Markup.Should().Contain("This story's status just changed");
         ShownStatus(cut).Should().Be(StoryDisplayFormat.StatusLabel(StoryStatusEnum.PendingApproval));
         cut.Markup.Should().NotContain("Moved back to draft.");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RefusedTransition_AfterTheStoryMovedOnElsewhere_ShowsItAsItIsNow_AndKeepsTheForm(
+        bool takenDown, bool reloadFails)
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        cut.FindComponent<StoryPropertiesForm>().Instance.ViewModel.Title = "Unsaved title";
+        _writes.Failure = new StoryValidationException(["Refused by the server."]);
+        _reads.EditDto = new StoryEditDTO
+        {
+            StoryId = StoryId, Title = "Lifecycle Story", StoryStatusId = StoryStatusEnum.InProgress,
+            PostApprovalStatus = StoryStatusEnum.InProgress, IsTakenDown = takenDown,
+        };
+        if (reloadFails) _reads.EditFailure = new SessionExpiredException();
+
+        await ClickAsync(cut, "Submit for publication");
+
+        cut.Markup.Should().Contain("Refused by the server.");
+        cut.SignInLinks().Should().Be(reloadFails ? 1 : 0, "a failed reload is added after the refusal");
+        cut.FindAll("[data-testid=lifecycle-status]").Select(s => s.TextContent).Should().Equal(
+            takenDown ? [] : [StoryDisplayFormat.StatusLabel(reloadFails ? StoryStatusEnum.Draft : StoryStatusEnum.InProgress)],
+            "a taken-down story's status cannot change");
+        cut.FindComponent<StoryPropertiesForm>().Instance.ViewModel.Title.Should().Be("Unsaved title");
     }
 
     [Fact]
@@ -794,6 +825,116 @@ public class StoryEditorPageTests : BunitContext
         PreviewRows(cut).Should().Equal("1. One", "2. Imported");
         cut.FindComponent<StoryArcManagerPanel>().Find("input[placeholder^='Arc title']").GetAttribute("value")
             .Should().Be("Book, renamed", "an import shifts no arc, so the rows are not rebuilt");
+    }
+
+    [Theory]
+    [InlineData("Save", false)]
+    [InlineData("Delete", false)]
+    [InlineData("Delete", true)]
+    public void AnArcAnotherTabRemoved_KeepsTheRefusal_AndTheArcsAndThePreviewReload(string button, bool reloadFails)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 1, 1), new StoryArcDto(6, "Next", 2, 3)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        // Another tab deleted chapter One, which emptied its arc and renumbered the rest.
+        (_chapters, _arcs) = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(6, "Next", 1, 2)]);
+        _arcRefusal = new KeyNotFoundException("Story arc 5 not found.");
+        if (reloadFails) _chapterListFailure = new SessionExpiredException();
+
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        arcs.FindButton(button).Click();
+
+        cut.WaitForAssertion(() => arcs.Markup.Should().Contain(ExceptionPresenter.NotFoundMessage));
+        if (reloadFails)
+        {
+            arcs.Markup.Should().Contain(new SessionExpiredException().Message, "a failed reload is added after the refusal");
+            arcs.SignInLinks().Should().Be(1);
+            return;
+        }
+        ArcRange(cut).Should().Equal("1", "2");
+        PreviewRows(cut).Should().Equal("1. Two", "2. Three");
+    }
+
+    public static TheoryData<Exception> RefusalsOfAnArcStillThere =>
+        new(new StoryArcValidationException(["Arcs cannot overlap."]), new SessionExpiredException());
+
+    [Theory]
+    [MemberData(nameof(RefusalsOfAnArcStillThere))]
+    public void AnArcSaveRefusedForAnotherReason_KeepsTheUnsavedRows(Exception refusal)
+    {
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        arcs.Find("input[placeholder^='Arc title']").Input("Book, renamed");
+        _arcRefusal = refusal;
+
+        arcs.FindButton("Save").Click();
+
+        arcs.Markup.Should().Contain(ExceptionPresenter.GetUserMessage(refusal));
+        arcs.Find("input[placeholder^='Arc title']").GetAttribute("value").Should().Be("Book, renamed");
+    }
+
+    [Fact]
+    public async Task RequestingVerificationOfALinkAnotherTabRemoved_DropsItsRow_AndKeepsTheUnsavedLink()
+    {
+        IExternalVerificationWriteService verification =
+            ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync),
+                _ => Task.FromResult<IReadOnlyList<ExternalAccountDto>>([]))
+            .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync),
+                _ => Task.FromException(new KeyNotFoundException()));
+        Services.AddSingleton<IExternalVerificationReadService>(verification);
+        Services.AddSingleton(verification);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        StoryPropertiesForm form = cut.FindComponent<StoryPropertiesForm>().Instance;
+        form.ViewModel.ExternalLinks.AddRange(
+        [
+            new StoryExternalLinkEditDto { StoryExternalLinkId = 12, Url = "https://a.test/gone" },
+            new StoryExternalLinkEditDto { Url = "https://a.test/unsaved" },
+        ]);
+
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+
+        cut.Markup.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        form.ViewModel.ExternalLinks.Should().ContainSingle().Which.Url.Should().Be("https://a.test/unsaved");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequestingVerificationWithAnAccountNoLongerVerified_StopsOfferingIt_AndKeepsTheUnsavedLink(bool reloadFails)
+    {
+        const string refused = "Verify your FanFiction.Net account first.";
+        VerificationStatusEnum status = VerificationStatusEnum.Verified;
+        Exception? reloadFailure = null;
+        IExternalVerificationWriteService verification =
+            ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync), _ => reloadFailure is null
+                ? Task.FromResult<IReadOnlyList<ExternalAccountDto>>([new(2, "FanFiction.Net", "https://a.test/me", "me", status, null)])
+                : Task.FromException<IReadOnlyList<ExternalAccountDto>>(reloadFailure))
+            .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync),
+                _ => Task.FromException(new ExternalVerificationValidationException([refused])));
+        Services.AddSingleton<IExternalVerificationReadService>(verification);
+        Services.AddSingleton(verification);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryPropertiesForm> form = cut.FindComponent<StoryPropertiesForm>();
+        form.Instance.ViewModel.ExternalLinks.AddRange(
+        [
+            new StoryExternalLinkEditDto { StoryExternalLinkId = 12, ExternalPlatformId = 2, Url = "https://a.test/saved" },
+            new StoryExternalLinkEditDto { ExternalPlatformId = 2, Url = "https://a.test/unsaved" },
+        ]);
+        form.Render();
+        status = VerificationStatusEnum.Unverified;
+        if (reloadFails) reloadFailure = new SessionExpiredException();
+
+        await cut.Find("[aria-label='Request verification']").ClickAsync(new());
+
+        cut.Markup.Should().Contain(refused);
+        cut.SignInLinks().Should().Be(reloadFails ? 1 : 0, "a failed reload is added after the refusal");
+        cut.FindAll("[aria-label='Request verification']").Should().OnlyContain(b => b.HasAttribute("disabled") != reloadFails);
+        form.Instance.ViewModel.ExternalLinks.Should().HaveCount(2);
     }
 
     private static ChapterListEntryDto Chapter(int id, int number, string title) =>

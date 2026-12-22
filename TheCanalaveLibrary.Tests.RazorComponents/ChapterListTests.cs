@@ -464,6 +464,23 @@ public class ChapterListTests : BunitContext
     }
 
     [Fact]
+    public async Task AMarkOnAChapterSinceGone_WhoseReloadFails_KeepsBothMessages()
+    {
+        _fakeReadMarks.ChapterRefusal = new KeyNotFoundException();
+        IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
+            .Add(c => c.Chapters, [MakeChapter(chapterNumber: 1)])
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.CanMarkRead, true)
+            .Add(c => c.OnStale, () => throw new SessionExpiredException()));
+
+        await cut.Find("[aria-label='Mark read or unread']").ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should()
+            .Contain(ExceptionPresenter.NotFoundMessage).And.Contain(new SessionExpiredException().Message);
+        cut.SignInLinks().Should().Be(1);
+    }
+
+    [Fact]
     public void Wu45_DownloadMenu_LinksToChapterExportEndpoint_PublishedOnly()
     {
         IReadOnlyList<ChapterListEntryDto> chapters =

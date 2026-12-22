@@ -346,10 +346,10 @@
             await ModerationService.ApproveStoryAsync(storyId);
             await LoadAsync();
         }
-        catch (ModerationValidationException ex)
+        catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            // A guard refused (already handled elsewhere, non-live author, unpublishable status):
-            // show why, and reload so a row another moderator / the author already moved disappears.
+            // A guard refused (already handled elsewhere, deleted by its author, non-live author,
+            // unpublishable status): show why, and reload so a row already moved or gone disappears.
             _actionError = ExceptionPresenter.GetUserMessage(ex);
             await ReloadAfterRefusalAsync(LoadAsync);
         }
@@ -375,10 +375,10 @@
             _storyReject.Cancel();
             await LoadAsync();
         }
-        catch (ModerationValidationException ex)
+        catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            // Already handled elsewhere — the row is gone after the reload, so the message moves to
-            // the queue-level slot (the reject panel closes with its row).
+            // Already handled elsewhere, or deleted by its author — the row is gone after the reload, so
+            // the message moves to the queue-level slot (the reject panel closes with its row).
             _storyReject.Cancel();
             _actionError = ExceptionPresenter.GetUserMessage(ex);
             await ReloadAfterRefusalAsync(LoadAsync);
@@ -410,7 +410,7 @@
             await ExternalVerificationService.ApproveAccountVerificationAsync(userExternalIdentityId);
             await LoadAccountsAsync();
         }
-        catch (ExternalVerificationValidationException ex)
+        catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             // Already handled elsewhere: show why, and reload so the handled row disappears.
             _actionError = ExceptionPresenter.GetUserMessage(ex);
@@ -438,7 +438,7 @@
             _accountReject.Cancel();
             await LoadAccountsAsync();
         }
-        catch (ExternalVerificationValidationException ex)
+        catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             // Already handled elsewhere — the panel closes with its row, so the message moves to the queue-level slot.
             _accountReject.Cancel();
@@ -472,7 +472,7 @@
             await ExternalVerificationService.ApproveLinkVerificationAsync(storyExternalLinkId);
             await LoadLinksAsync();
         }
-        catch (ExternalVerificationValidationException ex)
+        catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             _actionError = ExceptionPresenter.GetUserMessage(ex);
             await ReloadAfterRefusalAsync(LoadLinksAsync);
@@ -499,7 +499,7 @@
             _linkReject.Cancel();
             await LoadLinksAsync();
         }
-        catch (ExternalVerificationValidationException ex)
+        catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             _linkReject.Cancel();
             _actionError = ExceptionPresenter.GetUserMessage(ex);

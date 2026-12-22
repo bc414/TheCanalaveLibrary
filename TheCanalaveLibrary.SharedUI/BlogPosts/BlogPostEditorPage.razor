@@ -270,10 +270,27 @@
                 _pollEditingId, BlogPostId);
             _pollErrors = ExceptionPresenter.GetUserMessages(ex);
             _pollErrorsIsSessionExpired = ex is SessionExpiredException;
+            if (_pollEditingId is not null && ex is PollValidationException or KeyNotFoundException)
+                await ReloadPollsAfterRefusalAsync(BlogPostId.Value);
         }
         finally
         {
             _pollSaving = false;
+        }
+    }
+
+    // Another tab may have closed or deleted the poll: reload the list above the editor, which keeps what was
+    // typed. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadPollsAfterRefusalAsync(int blogPostId)
+    {
+        try
+        {
+            _polls = await PollService.GetPollsForBlogPostAsync(blogPostId);
+        }
+        catch (Exception ex)
+        {
+            _pollErrors = [.. _pollErrors ?? [], Logger.UserMessageFor(ex, "Reloading the polls of blog post {BlogPostId} after a refusal failed unexpectedly", blogPostId)];
+            _pollErrorsIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

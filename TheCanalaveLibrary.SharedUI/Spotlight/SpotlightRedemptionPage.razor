@@ -186,10 +186,11 @@
                         Book the spotlight
                     </button>
                 }
-
-                @* Outside the steps: an accepted booking clears the pick, and the reload after it can fail. *@
-                <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
             }
+
+            @* Outside the steps: an accepted booking clears the pick, and the reload after it can fail; a refused
+               one may find the last slot used or revoked. *@
+            <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
         </section>
     }
 </div>
@@ -259,13 +260,16 @@
         _error = null;
         _pickedStoryId = storyId;
         _pickedStoryTitle = title;
+        // Primary path pre-attaches the candidate's own recommendation.
+        await LoadStoryRecsAsync(storyId, preselectRecommendationId);
+    }
+
+    /// <summary>The story's recommendations, with <paramref name="recommendationId"/> picked; none when it isn't
+    /// in the visible list (e.g. taken down since).</summary>
+    private async Task LoadStoryRecsAsync(int storyId, int? recommendationId)
+    {
         _storyRecs = await Recommendations.GetForStoryAsync(storyId);
-        // Primary path pre-attaches the candidate's own recommendation; fall back to "none" when
-        // it isn't in the visible list (e.g. taken down since).
-        _pickedRecommendationId = preselectRecommendationId is int recId
-                                  && _storyRecs.Any(r => r.RecommendationId == recId)
-            ? recId
-            : null;
+        _pickedRecommendationId = _storyRecs.Any(r => r.RecommendationId == recommendationId) ? recommendationId : null;
     }
 
     private void ClearStoryPick()
@@ -300,10 +304,28 @@
         {
             _error = Logger.UserMessageFor(ex, "Booking a spotlight, or reloading the page after it, failed unexpectedly");
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    // The slot was used or revoked, the week filled up or the recommendation went, since the page loaded: reload,
+    // so none is offered again. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        try
+        {
+            await LoadAsync();
+            if (_pickedStoryId is int storyId) await LoadStoryRecsAsync(storyId, _pickedRecommendationId);
+            if (!Blocks!.Any(b => b.StartUtc == _pickedBlockStart && b.HasOpening)) _pickedBlockStart = null;
+        }
+        catch (Exception ex)
+        {
+            _error += " " + Logger.UserMessageFor(ex, "Reloading the spotlight page after a refusal failed unexpectedly");
+            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

@@ -236,6 +236,23 @@
         _errorsIsSessionExpired = ex is SessionExpiredException;
     }
 
+    // A row's refusal: another tab may have deleted the selection, and the reload then drops its row. A failed
+    // reload is added after the refusal, never instead of it.
+    private async Task ShowRowErrorAsync(Exception ex, string operation, int selectionId)
+    {
+        ShowError(ex, operation, selectionId);
+        if (ex is not KeyNotFoundException) return;
+
+        List<string> refusal = _errors; // RefreshAsync replaces the messages
+        await RefreshAsync();
+        _errors = [.. refusal, .. _errors];
+    }
+
+    // The read answers null for a selection that is gone.
+    private async Task<SavedTagSelectionDetailDto> LoadDetailAsync(int id) =>
+        await ReadService.GetSelectionDetailAsync(id)
+        ?? throw new KeyNotFoundException($"Saved tag selection {id} not found.");
+
     private void ClearErrors()
     {
         _errors = [];
@@ -255,17 +272,16 @@
     {
         _menuOpenId = null;
         ClearErrors();
-        SavedTagSelectionDetailDto? detail;
+        SavedTagSelectionDetailDto detail;
         try
         {
-            detail = await ReadService.GetSelectionDetailAsync(id);
+            detail = await LoadDetailAsync(id);
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Applying a saved tag selection", id);
+            await ShowRowErrorAsync(ex, "Applying a saved tag selection", id);
             return;
         }
-        if (detail is null) return;
         await OnApply.InvokeAsync(detail);
         Close();
     }
@@ -323,7 +339,7 @@
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Deleting a saved tag selection", id);
+            await ShowRowErrorAsync(ex, "Deleting a saved tag selection", id);
             return;
         }
         await RefreshAsync();
@@ -340,8 +356,7 @@
         ClearErrors();
         try
         {
-            SavedTagSelectionDetailDto? detail = await ReadService.GetSelectionDetailAsync(id);
-            if (detail is null) return;
+            SavedTagSelectionDetailDto detail = await LoadDetailAsync(id);
 
             SavedTagSelectionInput current = new(
                 detail.Nickname,
@@ -355,7 +370,7 @@
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Updating a saved tag selection", id);
+            await ShowRowErrorAsync(ex, "Updating a saved tag selection", id);
         }
     }
 }

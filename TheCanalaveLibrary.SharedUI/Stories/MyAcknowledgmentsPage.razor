@@ -267,6 +267,10 @@
             await AcknowledgmentService.AcceptAsync(req.StoryId, req.RoleId);
             await ReloadAsync();
         }
+        catch (Exception ex) when (IsMovedUnderThePage(ex))
+        {
+            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+        }
         catch (Exception ex)
         {
             _incomingError = Logger.UserMessageFor(ex, "Accepting the credit on story {StoryId} as role {RoleId} failed unexpectedly",
@@ -288,6 +292,10 @@
         {
             await AcknowledgmentService.DeclineAsync(req.StoryId, req.RoleId);
             await ReloadAsync();
+        }
+        catch (Exception ex) when (IsMovedUnderThePage(ex))
+        {
+            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
         }
         catch (Exception ex)
         {
@@ -311,6 +319,10 @@
             await AcknowledgmentService.RevokeAsync(credit.StoryId, credit.AcknowledgedUserId, credit.RoleId);
             await ReloadAsync();
         }
+        catch (Exception ex) when (IsMovedUnderThePage(ex))
+        {
+            (_outgoingError, _outgoingErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+        }
         catch (Exception ex)
         {
             _outgoingError = Logger.UserMessageFor(ex, "Revoking the credit of user {UserId} on story {StoryId} failed unexpectedly",
@@ -320,6 +332,28 @@
         finally
         {
             _busy = false;
+        }
+    }
+
+    // The credit changed under this page: another tab answered it (no longer pending) or its author revoked it
+    // (not found), or its story is gone, which the server answers to a Revoke as not the caller's own.
+    private static bool IsMovedUnderThePage(Exception ex) =>
+        ex is StoryAcknowledgmentValidationException or KeyNotFoundException or UnauthorizedAccessException;
+
+    /// <summary>Reloads, so the stale row stops offering what was refused, and returns the refusal for its
+    /// section's alert. A failed reload is added after the refusal, never instead of it.</summary>
+    private async Task<(string Message, bool IsSessionExpired)> ReloadAfterRefusalAsync(Exception refusal)
+    {
+        string message = ExceptionPresenter.GetUserMessage(refusal);
+        try
+        {
+            await ReloadAsync();
+            return (message, false);
+        }
+        catch (Exception ex)
+        {
+            return ($"{message} {Logger.UserMessageFor(ex, "Reloading the acknowledgments page after a refusal failed unexpectedly")}",
+                ex is SessionExpiredException);
         }
     }
 

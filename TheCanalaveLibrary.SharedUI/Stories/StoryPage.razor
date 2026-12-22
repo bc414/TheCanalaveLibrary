@@ -206,14 +206,14 @@ else
         }
 
         @* ── Chapter selection ────────────────────────────────────────────────────── *@
-        @if ((Chapters?.Length ?? 0) > 0 || _isAuthor)
+        @if ((Chapters?.Length ?? 0) > 0 || _isAuthor || _chaptersReloaded)
         {
             <section>
                 <h2 class="text-lg font-semibold text-(--color-text) mb-2">Chapters</h2>
                 <div class="rounded-xl border border-(--color-border) bg-(--color-surface) overflow-hidden">
                     <ChapterList Chapters="@(Chapters ?? [])" StoryId="Story.StoryId" ShowDrafts="_isAuthor"
                                  Arcs="_arcs" ViewerWatermarkUtc="_viewerWatermarkUtc"
-                                 CanMarkRead="_currentUserId is not null" />
+                                 CanMarkRead="_currentUserId is not null" OnStale="ReloadChaptersAsync" />
                 </div>
             </section>
         }
@@ -356,6 +356,17 @@ else
         _usiState = await UsiReadService.GetStateOrUnmarkedAsync(StoryId, Logger) ?? _usiState;
     }
 
+    // The chapter list found a chapter gone, and a deleted one renumbers the rest and shifts the arcs. From then
+    // on the list stays even with no chapter left, since it holds the refusal.
+    private bool _chaptersReloaded;
+
+    private async Task ReloadChaptersAsync()
+    {
+        _chaptersReloaded = true;
+        Chapters = (await ChapterReadService.GetChapterListAsync(StoryId)).ToArray();
+        _arcs = await StoryArcReadService.GetArcsForStoryAsync(StoryId);
+    }
+
     // The panel reports each flush the server accepted; the page's copy feeds the recommendation
     // section's "Saved for later" too, so a Read It Later cleared in the panel re-enables the cards'
     // button (layer3-logic.md §"Optimistic Updates & Debounce" item 5).
@@ -425,6 +436,7 @@ else
         // Plain reload: null the persisted chapter list so LoadSupplementaryAsync refetches it for
         // the new StoryId (the [PersistentState] value belongs to the previous story).
         Chapters = null;
+        _chaptersReloaded = false;
         await LoadSupplementaryAsync();
         _isAuthor = _currentUserId.HasValue && Story.AuthorId == _currentUserId;
         _isLoading = false;

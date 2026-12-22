@@ -134,7 +134,8 @@
     }
 
     /// <summary>
-    /// The page's call after chapters change outside this panel. A move or a delete also shifted the
+    /// The page's call after chapters change outside this panel, and this panel's when an arc turns out to be
+    /// gone. A move or a delete also shifted the
     /// arc ranges server-side, so the rows rebuild from the server's arcs, dropping any unsaved edit
     /// made against the old numbers; an import only appends chapters, so unsaved edits stay.
     /// </summary>
@@ -199,7 +200,7 @@
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Saving", row.StoryArcId);
+            await ShowErrorAsync(ex, "Saving", row.StoryArcId);
         }
     }
 
@@ -215,14 +216,21 @@
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Deleting", arcId);
+            await ShowErrorAsync(ex, "Deleting", arcId);
         }
     }
 
-    private void ShowError(Exception ex, string operation, int? arcId)
+    private async Task ShowErrorAsync(Exception ex, string operation, int? arcId)
     {
         Logger.LogUnexpected(ex, "{Operation} arc {StoryArcId} of story {StoryId} failed unexpectedly", operation, arcId, StoryId);
         _errorMessages = [.. ExceptionPresenter.GetUserMessages(ex)];
         _errorMessagesIsSessionExpired = ex is SessionExpiredException;
+
+        // The arc is gone: another tab deleted it, or moved or deleted the chapters it covered, renumbering the rest.
+        // A failed reload is added after the refusal, never instead of it.
+        if (arcId is null || ex is not KeyNotFoundException) return;
+        List<string> refusal = _errorMessages; // a failed reload replaces the list
+        await ReloadChaptersAsync(arcsShifted: true);
+        if (_errorMessages != refusal) _errorMessages = [.. refusal, .. _errorMessages];
     }
 }

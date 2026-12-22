@@ -416,10 +416,13 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
     public Task<(GroupCardDto[] Items, int TotalCount)> GetListingsAsync(int page, int pageSize) =>
         Task.FromResult((Array.Empty<GroupCardDto>(), 0));
 
+    /// <summary>When set, the group read throws it (GroupPage's reload after a refusal).</summary>
+    public Exception? GetByIdException { get; set; }
+
     public Task<GroupDetailDto?> GetByIdAsync(int groupId)
     {
         GetByIdCalls++;
-        return Task.FromResult(GroupDetail);
+        return GetByIdException is null ? Task.FromResult(GroupDetail) : Task.FromException<GroupDetailDto?>(GetByIdException);
     }
 
     public Task<GatedMetadataDto?> GetGroupGateAsync(int groupId) => Task.FromResult<GatedMetadataDto?>(null);

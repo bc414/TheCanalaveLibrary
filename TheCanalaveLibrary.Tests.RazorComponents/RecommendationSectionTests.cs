@@ -471,6 +471,22 @@ public class RecommendationSectionTests : BunitContext
     }
 
     [Fact]
+    public async Task ReadItLater_OnARecommendationSinceRemoved_ShowsTheRefusal_AndDropsTheCard()
+    {
+        _fakeService.SetGetForStoryResult([MakeRec(5)]);
+        _fakeInteractions.ReadItLaterFromRecommendationThrows = new KeyNotFoundException();
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 99)
+            .Add(c => c.CurrentUserId, 3));
+        _fakeService.SetGetForStoryResult([]);
+
+        await cut.Find("[aria-label='Save this story to Read It Later']").ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.FindAll("[aria-label='Save this story to Read It Later']").Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task ReadItLater_Anonymous_NavigatesToLogin_WithoutCallingTheService()
     {
         _fakeService.SetGetForStoryResult([MakeRec(5)]);

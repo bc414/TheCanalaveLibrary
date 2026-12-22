@@ -17,12 +17,15 @@
    can clear the same bit, and a latched "saved" would leave the button disabled over a story that is
    no longer saved — blocking the owner ruling's "a re-RIL after a clear starts a new one" (review fixes). Holds a
    per-item error slot, so a host that swaps the Rec under one instance keys it on the rec id
-   (layer3.5-structure.md §"@key"). *@
+   (layer3.5-structure.md §"@key"). A recommendation the save finds gone leaves only its refusal here. *@
 
-<RecommendationCard Rec="@Rec"
-                    OnReadItLater="HandleReadItLaterAsync"
-                    IsReadItLaterSaved="@IsReadItLaterSaved"
-                    ShowReadNow="true" />
+@if (!_gone)
+{
+    <RecommendationCard Rec="@Rec"
+                        OnReadItLater="HandleReadItLaterAsync"
+                        IsReadItLaterSaved="@IsReadItLaterSaved"
+                        ShowReadNow="true" />
+}
 @if (_error is not null)
 {
     <div class="mt-2"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
@@ -46,6 +49,11 @@
     /// </summary>
     [Parameter, EditorRequired] public EventCallback<int> OnSaved { get; set; }
 
+    /// <summary>Raised when the save finds the recommendation gone, for a host that would show it again from
+    /// its own copy.</summary>
+    [Parameter] public EventCallback OnGone { get; set; }
+
+    private bool _gone;
     private string? _error;
     private bool _errorIsSessionExpired;
 
@@ -70,6 +78,11 @@
         {
             _error = Logger.UserMessageFor(ex, "Read It Later from recommendation {RecommendationId} failed unexpectedly", recommendationId);
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException)
+            {
+                _gone = true;
+                await OnGone.InvokeAsync();
+            }
         }
     }
 }

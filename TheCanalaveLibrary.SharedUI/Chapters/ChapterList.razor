@@ -129,6 +129,10 @@
     /// </summary>
     [Parameter] public bool CanMarkRead { get; set; }
 
+    /// <summary>Raised when a mark is refused because its chapter is gone, so the host reloads <see cref="Chapters"/>
+    /// (a deleted chapter renumbers the rest). The refusal stays here.</summary>
+    [Parameter] public EventCallback OnStale { get; set; }
+
     // ── Ephemeral view-state (deterministically re-derived defaults on a fresh load) ──
     private readonly Dictionary<int, bool> _arcToggles = [];       // user overrides of DefaultCollapsed
     private readonly HashSet<string> _revealedRuns = [];           // expander keys shown in place
@@ -168,6 +172,22 @@
         catch (Exception ex)
         {
             _errorMessage = Logger.UserMessageFor(ex, "Marking chapter {ChapterId} read={IsRead} failed unexpectedly", entry.ChapterId, target);
+            _errorMessageIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+        }
+    }
+
+    // The chapter was unpublished or deleted since the page loaded, so its row goes. A failed reload is added
+    // after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        try
+        {
+            await OnStale.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage += " " + Logger.UserMessageFor(ex, "Reloading the chapters of story {StoryId} after a refusal failed unexpectedly", StoryId);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
     }

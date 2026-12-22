@@ -430,8 +430,24 @@
         {
             _actionError = Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly");
             _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is ModerationValidationException or KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         finally { _acting = false; }
+    }
+
+    // Another moderator may have changed the account's status since the page loaded: reload it beside the open
+    // panel, which keeps the typed reason. A failed reload is added after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        try
+        {
+            await LoadHistoryAsync();
+        }
+        catch (Exception ex)
+        {
+            _actionError += " " + Logger.UserMessageFor(ex, "Reloading an account after a refused action failed unexpectedly");
+            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     // ── Auto-approve (WU-StoryLifecycle, owner ruling) ──────────────────────────────────

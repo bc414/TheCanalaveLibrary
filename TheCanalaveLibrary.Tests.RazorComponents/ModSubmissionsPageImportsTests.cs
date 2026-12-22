@@ -208,6 +208,24 @@ public class ModSubmissionsPageImportsTests : BunitContext
             "the queue reloads, so the row another moderator handled is gone");
     }
 
+    [Theory]
+    [InlineData(false, false)] // account approve
+    [InlineData(false, true)]  // account reject
+    [InlineData(true, false)]  // link approve
+    [InlineData(true, true)]   // link reject
+    public async Task ImportsTab_ARequestSinceDeleted_ShowsWhy_AndReloadsTheQueue(bool link, bool reject)
+    {
+        SeedOneRow(link);
+        _verification.AlreadyHandled = true;
+        _verification.HandledRefusal = new KeyNotFoundException();
+
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        await DecideAsync(cut, reject);
+
+        cut.Markup.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.Markup.Should().Contain(link ? "No pending link verifications." : "No pending account verifications.");
+    }
+
     [Fact]
     public async Task ImportsTab_ARefusal_ThenTheReloadFails_KeepsTheMessage_AndTheQueue()
     {
@@ -320,6 +338,10 @@ public class ModSubmissionsPageImportsTests : BunitContext
         /// </summary>
         public bool AlreadyHandled { get; set; }
 
+        /// <summary>What <see cref="AlreadyHandled"/> refuses with.</summary>
+        public Exception HandledRefusal { get; set; } =
+            new ExternalVerificationValidationException(["This verification was already handled."]);
+
         /// <summary>When set, both queue reads throw it (the reload-after-refusal failure).</summary>
         public Exception? LoadException { get; set; }
 
@@ -328,7 +350,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
             if (!AlreadyHandled) return;
             PendingAccounts = [];
             PendingLinks = [];
-            throw new ExternalVerificationValidationException(["This verification was already handled."]);
+            throw HandledRefusal;
         }
 
         public Task<IReadOnlyList<VerificationPlatformDto>> GetVerificationPlatformsAsync() =>
