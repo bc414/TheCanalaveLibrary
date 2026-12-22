@@ -521,12 +521,6 @@ next id: TA-0201
 - code: TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
 - added: 2026-12-22
 
-### TA-0197 · bug · A story button's saved change is taken back, and can be erased, when the next one is refused
-- do: when a story's interaction panel saves one change while the reader has already made the next, and the next is then refused, the panel goes back to the saved change, the page showing the panel has been told of it, and no later click writes it away
-- why: a save accepted after a newer click is neither kept as the panel's confirmed state nor reported through OnStateSaved, on the ground that the newer save will replace it, so a refusal of that one goes back to before both; the next click then sends all six bits from there, and the server clears the saved favorite and its date; the panel's half was seen by TA-0166's builder in a throwaway component test and by its correctness reviewer in the browser on 2026-12-22, the erasing by its fidelity reviewer's and its finisher's reading
-- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor
-- added: 2026-12-22
-
 ### TA-0198 · bug · A refused like's message stays after the like is saved
 - do: clicking Like on a comment or a recommendation clears the section's earlier message, so an accepted like leaves no refusal on the page, as a blog post's like does
 - why: HandleLike sets the section's error and never clears it, unlike the sections' other actions; seen by TA-0166's builder in the browser on 2026-12-22, `Your session has expired` still showing after signing in again and a like the server saved

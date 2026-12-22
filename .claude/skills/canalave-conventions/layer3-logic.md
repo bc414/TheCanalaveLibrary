@@ -174,9 +174,12 @@ For high-frequency interactions (Favorite/Follow/Ignore buttons):
 1. **Optimistic local update** on click — toggle the bool, re-render immediately.
 2. **2-second per-component debounce** (`UserStoryInteractionConstants.UserStoryInteractionDebounceMs`
    — lives in **Core**, not Server's `SiteConstants`, because `SharedUI` cannot reference Server).
-3. When the timer fires, one API call for that one story.
+3. When the timer fires, one API call for that one story, and one flush at a time: each writes all
+   six bits, so it waits for the outcome of the one before it.
 4. **A refused flush rolls back and says why.** The
-   panel keeps the last server-accepted state; a refusal (the story was hidden after the page loaded
+   panel keeps the last server-accepted state apart from the toggles still unsaved. Every accepted
+   flush, one a newer toggle has overtaken included, moves the toggles it sent, and only those, into
+   that state; a refusal (the story was hidden after the page loaded
    — raises stay guarded, see `.claude/rules/layers/services.md` — a throttle, an expired session)
    restores it and shows
    `ExceptionPresenter`'s message inline in an `ErrorAlert`. A toggle that started after the failed
@@ -185,17 +188,18 @@ For high-frequency interactions (Favorite/Follow/Ignore buttons):
    one trips the page-level `CanalaveErrorBoundary` and replaces the whole page
    (`error-handling.md` §"Layered error boundaries").
 
-5. **Adopt a changed parent value only while idle; report what you saved.** Another component can
+5. **Adopt a changed parent value under what is unsaved; report what you saved.** Another component can
    write the same bits the panel owns — a recommendation card's Read It Later sets `IsReadItLater`
    (see `.claude/rules/features/recommendations.md`). The host then re-reads and passes the panel a
    new `State`, and the panel's next six-bit flush
    must not write the old value back. So in `OnParametersSet` the panel adopts `State` when it is
-   **changed** from the last value it was given **and** no local toggle is pending: an unchanged
+   **changed** from the last value it was given: an unchanged
    value (a plain parent re-render) is ignored, so already-flushed local toggles are never reverted,
-   and a pending toggle wins, because the user's latest action here is in flight. In the other
-   direction, after a flush the server accepted, the panel raises `OnStateSaved` with the state it
-   sent. What the host and its siblings do with the state in both directions is `DEFAULTS.md`
-   DF-0006.
+   and a pending toggle stays on top of the adopted value and is flushed with it, because the user's
+   latest action here is in flight. In the other
+   direction, after every flush the server accepted but the one it makes on disposal, the panel raises
+   `OnStateSaved` with its server-accepted state. What the host and its siblings do with the state in
+   both directions is `DEFAULTS.md` DF-0006.
 
 The debounce timer lives in the coordination composite (`UserStoryInteractionPanel`), not in
 individual leaf buttons.
@@ -227,13 +231,13 @@ bumped once per apply forces all of them to remount together. Reach for this pat
 component is deliberately init-only-seeded (typeahead/editor-style "the child owns it after that") but
 a parent later needs to hard-replace its contents from an external source.
 
-**When idle adoption beats a remount.** `UserStoryInteractionPanel` re-adopts a changed `State` in
+**When adoption beats a remount.** `UserStoryInteractionPanel` re-adopts a changed `State` in
 `OnParametersSet` instead (§"Optimistic Updates & Debounce" item 5), and that is deliberate, not a
 departure from this idiom. A remount disposes the instance, and this child's disposal *flushes* a
 pending debounced toggle — a remount forced by the host's re-read would fire that flush at the worst
-moment, writing the panel's stale bits over the very save that triggered the re-read. Idle adoption
-leaves a pending toggle alone and takes the parent's value only when nothing is in flight. Use the
-`@key` remount for a child whose seed the parent must replace wholesale; use guarded idle adoption for
+moment, writing the panel's stale bits over the very save that triggered the re-read. Adoption
+takes the parent's value and leaves a pending toggle on top of it. Use the
+`@key` remount for a child whose seed the parent must replace wholesale; use adoption for
 a child with an in-flight write a remount would fire or drop. The two are independent of positional
 reuse: a looped or re-pointed instance still needs `@key` on its item id
 (`layer3.5-structure.md` §"`@key` on `@foreach` Over Stateful Children").

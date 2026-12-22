@@ -38,7 +38,14 @@ internal sealed class FakeRelatedStoriesStoryReadService : IStoryReadService
     /// registration). Default null preserves the original not-found behavior.</summary>
     public StoryDetailsDTO? StoryDetails { get; set; }
 
-    public Task<StoryDetailsDTO?> GetStoryByIdAsync(int storyId) => Task.FromResult(StoryDetails);
+    /// <summary>Set to hold the story's load until this completes, so the page shows Loading… first.</summary>
+    public Task StoryLoad { get; set; } = Task.CompletedTask;
+
+    public async Task<StoryDetailsDTO?> GetStoryByIdAsync(int storyId)
+    {
+        await StoryLoad;
+        return StoryDetails;
+    }
     public Task<GatedMetadataDto?> GetStoryGateAsync(int storyId) => Task.FromResult<GatedMetadataDto?>(null);
     public Task<StoryEditDTO?> GetStoryForEditAsync(int storyId) => Task.FromResult<StoryEditDTO?>(null);
 

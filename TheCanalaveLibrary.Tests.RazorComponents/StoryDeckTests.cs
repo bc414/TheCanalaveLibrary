@@ -221,16 +221,21 @@ public class StoryDeckTests : BunitContext
         received.Should().ContainSingle().Which.Should().Be(2);
     }
 
-    // ── F2 mutation-sanity — @key forces a fresh panel on story swap ─────────────
-    //
-    // Root cause: UserStoryInteractionPanel caches State → _localState once (the `if (_localState is null)`
-    // guard in OnParametersSet). Without @key, Blazor reuses the positional panel instance and
-    // OnParametersSet skips the update — _localState still holds story A's values while the panel
-    // is now bound to story B. The Favorite span from A bleeds into B's slot.
-    //
-    // Fix: @key="story.StoryId" on <StoryCard> in StoryDeck.razor. Blazor tears down the key=1
-    // instance and creates a fresh key=2 instance, so _localState starts null and is correctly
-    // seeded from story B's all-false state.
+    // ── A story swapped for another at the same position ─────────────────────────
+
+    [Fact]
+    public void KeyedList_WhenStorySwapped_APendingToggleIsSavedToItsOwnStory()
+    {
+        // Without StoryDeck's @key, Blazor reuses the panel at the position, and a toggle it has not saved
+        // yet shows on, and is written to, the story that took the place.
+        IRenderedComponent<StoryDeck> cut = Render<StoryDeck>(p => p.Add(c => c.Stories, new[] { MakeStory(storyId: 1) }));
+        _ = cut.Find("button[aria-label='Read It Later']").ClickAsync(new());
+
+        cut.Render(p => p.Add(c => c.Stories, new[] { MakeStory(storyId: 2) }));
+
+        cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeFalse();
+        cut.WaitForAssertion(() => _fakeService.SetStateCalls.Should().ContainSingle().Which.StoryId.Should().Be(1));
+    }
 
     [Fact]
     public void KeyedList_WhenStorySwapped_PanelReflectsNewStorysState_NotPreviousStorysState()
@@ -259,13 +264,7 @@ public class StoryDeckTests : BunitContext
             .Add(c => c.UserStoryInteractionStates, (IReadOnlyDictionary<int, UserStoryInteractionStateDto>)statesB));
 
         // ── Assert ───────────────────────────────────────────────────────────────
-        // @key="story.StoryId" destroys the storyId=1 panel and creates a fresh storyId=2 panel.
-        // The new panel starts with _localState=null, seeds from story B's all-false state, and
-        // renders no active Favorite indicator. Without @key, the positional panel's _localState
-        // would still hold story A's IsFavorite=true → the span would bleed.
-        cut.FindAll("span[aria-label='Favorite']").Should().BeEmpty(
-            "story B has IsFavorite=false — @key must have created a fresh panel; " +
-            "if Favorite span appears, the panel is bleeding story A's _localState into story B's slot");
+        cut.FindAll("span[aria-label='Favorite']").Should().BeEmpty("story B has IsFavorite=false");
     }
     // ── Report (the caret's optional item) ──────────────────────────────────────
 

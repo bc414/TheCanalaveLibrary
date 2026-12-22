@@ -348,12 +348,14 @@ else
     }
 
     // After a recommendation card's Read It Later: hand the panel the server's view of the six bits
-    // (it adopts a changed State when it has no pending toggle) so its next flush can't undo the save.
+    // (it adopts a changed State) so its next flush can't undo the save.
     private async Task ReloadInteractionStateAsync()
     {
         if (_currentUserId is null) return;
-        // A refused re-read keeps the page's copy rather than handing the panel all-false.
-        _usiState = await UsiReadService.GetStateOrUnmarkedAsync(StoryId, Logger) ?? _usiState;
+        // A refused re-read keeps the page's copy rather than handing the panel all-false, and one answered
+        // after the page moved to another story is of the story it left.
+        UserStoryInteractionStateDto? reread = await UsiReadService.GetStateOrUnmarkedAsync(StoryId, Logger);
+        if (reread?.StoryId == StoryId) _usiState = reread;
     }
 
     // The chapter list found a chapter gone, and a deleted one renumbers the rest and shifts the arcs. From then
@@ -369,8 +371,12 @@ else
 
     // The panel reports each flush the server accepted; the page's copy feeds the recommendation
     // section's "Saved for later" too, so a Read It Later cleared in the panel re-enables the cards'
-    // button (layer3-logic.md §"Optimistic Updates & Debounce" item 5).
-    private void HandleInteractionStateSaved(UserStoryInteractionStateDto saved) => _usiState = saved;
+    // button (layer3-logic.md §"Optimistic Updates & Debounce" item 5). A flush still in flight when the page
+    // moved to another story reports the story it left.
+    private void HandleInteractionStateSaved(UserStoryInteractionStateDto saved)
+    {
+        if (saved.StoryId == StoryId) _usiState = saved;
+    }
 
     // The six supplementary loads are mutually independent, so they run under Task.WhenAll
     // (layer2-services.md §"Read-Context Concurrency" — server reads are factory-per-method, so

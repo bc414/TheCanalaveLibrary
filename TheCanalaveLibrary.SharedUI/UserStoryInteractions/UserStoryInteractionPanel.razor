@@ -15,7 +15,7 @@
    — or a throttle / expired session) rolls the buttons back to the last server-accepted state and
    shows the refusal inline; it never escapes the handler (it would replace the whole page with the
    error boundary — WU-AccessGateSweep2 browser pass, layer3-logic.md §"Optimistic Updates").
-   After a flush the server accepted it raises OnStateSaved with the state it sent, so a host that
+   After a flush the server accepted it raises OnStateSaved with the state it then holds, so a host that
    derives other UI from the same bits (a recommendation card's "Saved for later") re-syncs — the
    host's copy is the single source (layer3-logic.md §"Optimistic Updates & Debounce" item 5). *@
 
@@ -54,18 +54,22 @@
     [Parameter] public bool IsOwnStory { get; set; }
 
     /// <summary>
-    /// Raised after a flush the server accepted, with the six bits it wrote (on the current
-    /// <see cref="StoryId"/>). Optional: a host that also renders UI from these bits updates its copy
-    /// and passes it back as <see cref="State"/>, which this panel adopts while idle.
+    /// Raised after a flush the server accepted, unless it was the disposal's, with the toggles it saved
+    /// on top of the newest <see cref="State"/> (on the current <see cref="StoryId"/>).
+    /// Optional: a host that also renders UI from these bits updates its copy
+    /// and passes it back as <see cref="State"/>, which this panel adopts.
     /// </summary>
     [Parameter] public EventCallback<UserStoryInteractionStateDto> OnStateSaved { get; set; }
 
-    private UserStoryInteractionStateDto? _localState;
     private UserStoryInteractionStateDto? _lastStateParameter;
     // The last state the server accepted (or the parent supplied) — what a refused flush rolls back to.
     private UserStoryInteractionStateDto? _confirmedState;
+    // The toggles no flush has settled yet. The buttons show them, and a flush sends them, on top of _confirmedState.
+    private readonly Dictionary<UserStoryInteractionTypeEnum, bool> _unsaved = [];
     private CancellationTokenSource? _debounce;
-    private bool _flushPending;
+    // One flush at a time: each writes all six bits, so one landing after a newer one would undo it,
+    // and a refusal rolls back right only once the outcome of the flush before it is known.
+    private readonly SemaphoreSlim _flushTurn = new(1, 1);
     // Bumped per toggle: a flush that fails after a newer toggle started leaves that toggle's state alone.
     private int _toggleGeneration;
     private string? _error;
@@ -74,29 +78,31 @@
     protected override void OnParametersSet()
     {
         // Adopt the parent's State on first render, and again whenever the parent passes a CHANGED
-        // value while this panel has no pending local toggle. The second half is what keeps a
-        // sibling's write from being clobbered (WU-InertFeatures, owner ruling): a recommendation
-        // card's Read It Later saves the story outside this panel, and the host re-reads the state and
-        // passes it down; without adopting it, this panel's next six-bit flush would write
-        // IsReadItLater = false over the card's save (and delete its attribution). An unchanged value
-        // (a parent re-render) is ignored, so already-flushed local toggles are never reverted; a
-        // pending toggle wins, because the user's most recent action here is in flight.
-        if (_localState is null || (!_flushPending && !Equals(State, _lastStateParameter)))
-        {
-            _localState = State;
+        // value. The second half is what keeps a sibling's write from being clobbered (WU-InertFeatures,
+        // owner ruling): a recommendation card's Read It Later saves the story outside this panel, and
+        // the host re-reads the state and passes it down; without adopting it, this panel's next six-bit
+        // flush would write IsReadItLater = false over the card's save (and delete its attribution). An
+        // unchanged value (a parent re-render) is ignored, so already-flushed local toggles are never
+        // reverted. A toggle still in _unsaved stays on top, being the user's latest action here.
+        if (!Equals(State, _lastStateParameter))
             _confirmedState = State;
-        }
         _lastStateParameter = State;
     }
 
+    private UserStoryInteractionStateDto LocalState => ConfirmedWith(_unsaved);
+
+    private UserStoryInteractionStateDto ConfirmedWith(Dictionary<UserStoryInteractionTypeEnum, bool> toggles) =>
+        toggles.Aggregate(_confirmedState ?? UserStoryInteractionStateDto.AllFalse(StoryId),
+            (state, toggle) => ApplyToggle(state, toggle.Key, toggle.Value));
+
     private bool GetIsActive(UserStoryInteractionTypeEnum type) => type switch
     {
-        UserStoryInteractionTypeEnum.Favorite => _localState?.IsFavorite ?? false,
-        UserStoryInteractionTypeEnum.PrivateFavorite => _localState?.IsHiddenFavorite ?? false,
-        UserStoryInteractionTypeEnum.Follow => _localState?.IsFollowed ?? false,
-        UserStoryInteractionTypeEnum.Complete => _localState?.IsCompleted ?? false,
-        UserStoryInteractionTypeEnum.ReadLater => _localState?.IsReadItLater ?? false,
-        UserStoryInteractionTypeEnum.Ignore => _localState?.IsIgnored ?? false,
+        UserStoryInteractionTypeEnum.Favorite => LocalState.IsFavorite,
+        UserStoryInteractionTypeEnum.PrivateFavorite => LocalState.IsHiddenFavorite,
+        UserStoryInteractionTypeEnum.Follow => LocalState.IsFollowed,
+        UserStoryInteractionTypeEnum.Complete => LocalState.IsCompleted,
+        UserStoryInteractionTypeEnum.ReadLater => LocalState.IsReadItLater,
+        UserStoryInteractionTypeEnum.Ignore => LocalState.IsIgnored,
         _ => false
     };
 
@@ -108,13 +114,12 @@
     {
         get
         {
-            bool activelyReading = (_localState?.HasStarted ?? false)
-                && !(_localState?.IsCompleted ?? false)
-                && !(_localState?.IsIgnored ?? false);
-            return !(_localState?.IsFavorite ?? false)
-                && !(_localState?.IsHiddenFavorite ?? false)
-                && !(_localState?.IsFollowed ?? false)
-                && !(_localState?.IsCompleted ?? false)
+            UserStoryInteractionStateDto state = LocalState;
+            bool activelyReading = state.HasStarted && !state.IsCompleted && !state.IsIgnored;
+            return !state.IsFavorite
+                && !state.IsHiddenFavorite
+                && !state.IsFollowed
+                && !state.IsCompleted
                 && !activelyReading;
         }
     }
@@ -131,14 +136,12 @@
 
     private async Task HandleToggleAsync(UserStoryInteractionTypeEnum type, bool newValue)
     {
-        var current = _localState ?? UserStoryInteractionStateDto.AllFalse(StoryId);
-        _localState = ApplyToggle(current, type, newValue);
+        _unsaved[type] = newValue;
         _error = null;
         _errorIsSessionExpired = false;
         StateHasChanged();
 
         int generation = ++_toggleGeneration;
-        _flushPending = true;
         _debounce?.Cancel();
         _debounce?.Dispose();
         _debounce = new CancellationTokenSource();
@@ -147,24 +150,26 @@
         try
         {
             await Task.Delay(UserStoryInteractionConstants.UserStoryInteractionDebounceMs, token);
+            await _flushTurn.WaitAsync(token);
         }
         catch (OperationCanceledException)
         {
             // Debounce reset by a subsequent toggle (next HandleToggleAsync fires the flush) or
-            // by disposal (DisposeAsync fires it — _flushPending stays true until a flush lands).
+            // by disposal (DisposeAsync fires it — the toggle stays in _unsaved until a flush lands).
             return;
         }
 
         UserStoryInteractionStateDto? accepted = null;
+        Dictionary<UserStoryInteractionTypeEnum, bool> sent = new(_unsaved);
         try
         {
-            UserStoryInteractionStateDto sent = await FlushAsync();
-            if (generation == _toggleGeneration)
-            {
-                _confirmedState = sent;
-                _flushPending = false;
-                accepted = sent;
-            }
+            await FlushAsync();
+            // Kept even when a newer toggle has started: that one's flush may still be refused. The sent toggles
+            // alone, since the host may have passed a newer State while the flush was in flight.
+            accepted = _confirmedState = ConfirmedWith(sent);
+            foreach ((UserStoryInteractionTypeEnum saved, bool value) in sent)
+                if (_unsaved[saved] == value)
+                    _unsaved.Remove(saved);
         }
         catch (Exception ex)
         {
@@ -173,33 +178,31 @@
             // boundary. Roll the buttons back to what the server last accepted, unless a newer
             // toggle has started (its own flush decides), and say why inline.
             if (generation == _toggleGeneration)
-            {
-                _localState = _confirmedState;
-                _flushPending = false;
-            }
+                _unsaved.Clear();
             _error = Logger.UserMessageFor(ex, "Saving interaction state for story {StoryId} failed unexpectedly", StoryId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
+        finally
+        {
+            _flushTurn.Release();
+        }
 
-        // Report outside the flush's try: only the latest toggle's accepted flush reports (an older
-        // one is about to be overwritten by the newer flush, which reports in turn), and a host
-        // handler's failure is not a refused write to roll back.
+        // Report outside the flush's try: a host handler's failure is not a refused write to roll back.
         if (accepted is not null && OnStateSaved.HasDelegate)
             await OnStateSaved.InvokeAsync(accepted);
     }
 
-    /// <summary>Writes the current six bits; returns the state it sent.</summary>
-    private async Task<UserStoryInteractionStateDto> FlushAsync()
+    /// <summary>Writes the current six bits.</summary>
+    private Task FlushAsync()
     {
-        var state = _localState ?? UserStoryInteractionStateDto.AllFalse(StoryId);
-        await WriteService.SetUserStoryInteractionStateAsync(StoryId, new UserStoryInteractionStateUpdate(
+        UserStoryInteractionStateDto state = LocalState;
+        return WriteService.SetUserStoryInteractionStateAsync(StoryId, new UserStoryInteractionStateUpdate(
             IsFavorite: state.IsFavorite,
             IsHiddenFavorite: state.IsHiddenFavorite,
             IsFollowed: state.IsFollowed,
             IsCompleted: state.IsCompleted,
             IsReadItLater: state.IsReadItLater,
             IsIgnored: state.IsIgnored));
-        return state;
     }
 
     private static UserStoryInteractionStateDto ApplyToggle(
@@ -222,10 +225,10 @@
 
         // Flush-on-dispose: a toggle inside the debounce window is durable user intent (axiom 7 —
         // "durable-direct for intent"); toggle-then-navigate-away must not silently drop the write.
-        // The write is an absolute-state set, so racing an in-flight flush is idempotent.
-        if (_flushPending)
+        // A flush in flight ends first, and may have saved the toggle.
+        await _flushTurn.WaitAsync();
+        if (_unsaved.Count > 0)
         {
-            _flushPending = false;
             try
             {
                 await FlushAsync();

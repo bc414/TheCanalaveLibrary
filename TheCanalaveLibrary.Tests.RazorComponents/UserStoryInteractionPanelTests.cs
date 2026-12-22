@@ -284,8 +284,9 @@ public class UserStoryInteractionPanelTests : BunitContext
     }
 
     [Fact]
-    public async Task PendingToggle_IsNotOverwrittenByAChangedStateParameter()
+    public async Task PendingToggle_StaysOnTopOfAChangedStateParameter_AndItsFlushKeepsBoth()
     {
+        // The card's save can also land inside this panel's debounce window.
         IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
             .Add(c => c.StoryId, 5)
             .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(5))
@@ -295,13 +296,15 @@ public class UserStoryInteractionPanelTests : BunitContext
         Task pending = cut.Find("button[aria-label='Favorite']")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        cut.Render(p => p.Add(c => c.State, UserStoryInteractionStateDto.AllFalse(5) with { IsFollowed = true }));
+        cut.Render(p => p.Add(c => c.State, UserStoryInteractionStateDto.AllFalse(5) with { IsReadItLater = true }));
 
         cut.Find("button[aria-label='Favorite']").HasAttribute("aria-pressed").Should().BeTrue(
             "the user's in-flight toggle wins over an incoming state while its flush is pending");
-        cut.Find("button[aria-label='Following']").HasAttribute("aria-pressed").Should().BeFalse();
+        cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue();
 
         await pending;
+        _fakeService.SetStateCalls.Should().ContainSingle().Which.Update.Should()
+            .Match<UserStoryInteractionStateUpdate>(u => u.IsFavorite && u.IsReadItLater);
     }
 
     // ── Reporting an accepted flush to the host (WU-InertFeatures review fixes) ──
@@ -394,4 +397,154 @@ public class UserStoryInteractionPanelTests : BunitContext
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         cut.FindAll("[role=alert]").Should().BeEmpty();
     }
+
+    // ── A toggle made while the one before it is being saved ────────────────────
+
+    /// <summary>A save accepted after a newer click was dropped, so that click's refusal went back to before
+    /// both, and the next flush cleared the saved favorite on the server.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the first answer comes only once the second toggle's debounce has run out
+    public async Task ASavedToggle_SurvivesTheRefusalOfTheNextOne(bool firstAnswerIsSlow)
+    {
+        TaskCompletionSource firstWrite = new(), secondWrite = new();
+        _fakeService.SetStateWrites.Enqueue(firstWrite.Task);
+        _fakeService.SetStateWrites.Enqueue(secondWrite.Task);
+        UserStoryInteractionStateDto favorited = UserStoryInteractionStateDto.AllFalse(7) with { IsFavorite = true };
+        List<UserStoryInteractionStateDto> reported = [];
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 7)
+            .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail)
+            .Add(c => c.OnStateSaved, Microsoft.AspNetCore.Components.EventCallback.Factory
+                .Create<UserStoryInteractionStateDto>(this, reported.Add)));
+
+        Task first = ClickAsync(cut, "Favorite");
+        WaitForFlushes(1);
+        Task second = ClickAsync(cut, "Following");
+        if (firstAnswerIsSlow)
+        {
+            await Task.Delay(UserStoryInteractionConstants.UserStoryInteractionDebounceMs + 500);
+            _fakeService.SetStateCalls.Should().ContainSingle("a flush waits to know the outcome of the one before it");
+        }
+        firstWrite.SetResult();
+        await first;
+        reported.Should().Equal([favorited], "the host keeps its copy from every accepted flush");
+        IsPressed(cut, "Following").Should().BeTrue("the newer toggle is still pending");
+
+        WaitForFlushes(2);
+        secondWrite.SetException(new KeyNotFoundException());
+        await second;
+        IsPressed(cut, "Favorite").Should().BeTrue("the server saved it");
+        IsPressed(cut, "Following").Should().BeFalse();
+        reported.Should().Equal(favorited);
+
+        await ClickAsync(cut, "Completed");
+        _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(
+            IsFavorite: true, IsHiddenFavorite: false, IsFollowed: false,
+            IsCompleted: true, IsReadItLater: false, IsIgnored: false));
+    }
+
+    [Fact]
+    public async Task ASavedToggle_IsNoLongerOnTopOfTheStateTheHostPassesNext()
+    {
+        // Read It Later is cleared here, the save re-enables a recommendation card's button, and the card saves the
+        // story again while a newer toggle is still pending in this panel.
+        TaskCompletionSource firstWrite = new();
+        _fakeService.SetStateWrites.Enqueue(firstWrite.Task);
+        UserStoryInteractionStateDto forLater = UserStoryInteractionStateDto.AllFalse(7) with { IsReadItLater = true };
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 7)
+            .Add(c => c.State, forLater)
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
+        Task first = ClickAsync(cut, "Read It Later");
+        WaitForFlushes(1);
+        Task second = ClickAsync(cut, "Following");
+        firstWrite.SetResult();
+        await first;
+
+        cut.Render(p => p.Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))); // the host's copy of the save
+        cut.Render(p => p.Add(c => c.State, forLater));
+        IsPressed(cut, "Read It Later").Should().BeTrue();
+
+        await second;
+        _fakeService.SetStateCalls[^1].Update.Should().Match<UserStoryInteractionStateUpdate>(
+            u => u.IsFollowed && u.IsReadItLater, "a false would clear the card's save and its attribution");
+    }
+
+    [Fact]
+    public async Task AStatePassedWhileAFlushIsInFlight_OutlivesItsAcceptance()
+    {
+        TaskCompletionSource write = new();
+        _fakeService.SetStateWrites.Enqueue(write.Task);
+        UserStoryInteractionStateDto forLater = UserStoryInteractionStateDto.AllFalse(7) with { IsReadItLater = true };
+        List<UserStoryInteractionStateDto> reported = [];
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 7)
+            .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail)
+            .Add(c => c.OnStateSaved, Microsoft.AspNetCore.Components.EventCallback.Factory
+                .Create<UserStoryInteractionStateDto>(this, reported.Add)));
+        Task click = ClickAsync(cut, "Favorite");
+        WaitForFlushes(1);
+
+        cut.Render(p => p.Add(c => c.State, forLater)); // a recommendation card saved the story
+        write.SetResult();
+        await click;
+
+        IsPressed(cut, "Favorite").Should().BeTrue();
+        IsPressed(cut, "Read It Later").Should().BeTrue();
+        reported.Should().Equal([forLater with { IsFavorite = true }], "the host's copy must not lose the card's save");
+    }
+
+    [Fact]
+    public async Task RefusedFlush_RollsBackToAStateTheHostPassedMeanwhile()
+    {
+        // A recommendation card saved the story for later while this toggle was pending.
+        _fakeService.SetStateThrows = new KeyNotFoundException();
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 7)
+            .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
+
+        Task pending = ClickAsync(cut, "Following");
+        cut.Render(p => p.Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7) with { IsReadItLater = true }));
+        await pending;
+
+        IsPressed(cut, "Following").Should().BeFalse();
+        IsPressed(cut, "Read It Later").Should().BeTrue("rolling back past the card's save would let the next flush clear it");
+    }
+
+    [Fact]
+    public async Task Disposal_FlushesAPendingToggle_OnlyAfterTheFlushInFlight()
+    {
+        TaskCompletionSource firstWrite = new();
+        _fakeService.SetStateWrites.Enqueue(firstWrite.Task);
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 7)
+            .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
+        _ = ClickAsync(cut, "Favorite");
+        WaitForFlushes(1);
+        _ = ClickAsync(cut, "Following");
+
+        Task disposed = DisposeComponentsAsync();
+        _fakeService.SetStateCalls.Should().ContainSingle("sent together, the older write could land last and undo the newer");
+        firstWrite.SetResult();
+        await disposed;
+
+        WaitForFlushes(2);
+        _fakeService.SetStateCalls[^1].Update.Should().Match<UserStoryInteractionStateUpdate>(u => u.IsFavorite && u.IsFollowed);
+    }
+
+    private static Task ClickAsync(IRenderedComponent<UserStoryInteractionPanel> cut, string label) =>
+        cut.Find($"button[aria-label='{label}']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+    private static bool IsPressed(IRenderedComponent<UserStoryInteractionPanel> cut, string label) =>
+        cut.Find($"button[aria-label='{label}']").HasAttribute("aria-pressed");
+
+    // A flush renders nothing when it starts, so there is no render for bUnit's own waits to check on.
+    private void WaitForFlushes(int count) =>
+        SpinWait.SpinUntil(() => _fakeService.SetStateCalls.Count >= count, TimeSpan.FromSeconds(10))
+            .Should().BeTrue("flush {0} is sent", count);
 }

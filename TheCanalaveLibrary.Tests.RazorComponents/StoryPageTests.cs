@@ -374,6 +374,61 @@ public class StoryPageTests : BunitContext
             cut.Find("[aria-label='Save this story to Read It Later']").HasAttribute("disabled").Should().BeFalse());
     }
 
+    [Fact]
+    public async Task StoryPage_AFlushAnsweredAfterMovingToAnotherStory_MarksNothingThere()
+    {
+        // The next flush from the new story's panel would write the left story's bits onto it.
+        TaskCompletionSource write = new();
+        _fakeInteractions.SetStateWrites.Enqueue(write.Task);
+        _auth.SignInAs(7);
+        IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(storyId: 1));
+        Task click = cut.Find("button[aria-label='Favorite']").ClickAsync(new());
+        SpinWait.SpinUntil(() => _fakeInteractions.SetStateCalls.Count == 1, TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        MoveToAnotherStory(cut);
+        write.SetResult();
+        await click;
+
+        cut.Find("button[aria-label='Favorite']").HasAttribute("aria-pressed").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task StoryPage_ACardsReReadAnsweredAfterMovingToAnotherStory_MarksNothingThere()
+    {
+        Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
+        _auth.SignInAs(7);
+        _fakeRecommendations.SetGetForStoryResult(
+        [
+            new RecommendationDto(5, 1, new UserCardDto(43, "Recommender", null, null, []), "<p>read it</p>",
+                0, false, false, 0, DateTime.UtcNow, false, false),
+        ]);
+        IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(storyId: 1, authorId: 42));
+        cut.WaitForAssertion(() => cut.Find("[aria-label='Save this story to Read It Later']"));
+        TaskCompletionSource reread = new();
+        _fakeInteractions.StateReads.Enqueue(reread.Task);
+        _fakeInteractions.States[1] = UserStoryInteractionStateDto.AllFalse(1) with { IsReadItLater = true };
+        Task click = cut.Find("[aria-label='Save this story to Read It Later']").ClickAsync(new());
+        _fakeInteractions.StateReads.Should().BeEmpty("the re-read is on its way");
+
+        MoveToAnotherStory(cut);
+        reread.SetResult();
+        await click;
+
+        cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeFalse();
+    }
+
+    /// <summary>Moves the page to story 2 in place. The load is held a moment, so the page shows Loading… and
+    /// the left story's panel goes, as over a real read.</summary>
+    private void MoveToAnotherStory(IRenderedComponent<StoryPage> cut)
+    {
+        TaskCompletionSource load = new();
+        _storyReadService.StoryLoad = load.Task;
+        _storyReadService.StoryDetails = MakeStory(storyId: 2, title: "Next Story");
+        cut.Render(p => p.Add(c => c.StoryId, 2));
+        load.SetResult();
+        cut.WaitForAssertion(() => cut.Find("h1").TextContent.Should().Contain("Next Story"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

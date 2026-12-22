@@ -14,9 +14,13 @@ public class FakeUserStoryInteractionWriteService : IUserStoryInteractionWriteSe
     /// <summary>Set to make every flush throw — the server refused the write (error-path tests).</summary>
     public Exception? SetStateThrows { get; set; }
 
+    /// <summary>What the next flushes answer, in turn; once empty, <see cref="SetStateThrows"/> decides.</summary>
+    public Queue<Task> SetStateWrites { get; } = new();
+
     public Task SetUserStoryInteractionStateAsync(int storyId, UserStoryInteractionStateUpdate update)
     {
         SetStateCalls.Add((storyId, update));
+        if (SetStateWrites.TryDequeue(out Task? write)) return write;
         return SetStateThrows is { } ex ? Task.FromException(ex) : Task.CompletedTask;
     }
 
@@ -30,11 +34,15 @@ public class FakeUserStoryInteractionWriteService : IUserStoryInteractionWriteSe
     /// loaded.</summary>
     public Exception? ReadThrows { get; set; }
 
-    public Task<UserStoryInteractionStateDto> GetStateAsync(int storyId) =>
-        ReadThrows is { } ex
-            ? Task.FromException<UserStoryInteractionStateDto>(ex)
-            : Task.FromResult(States.TryGetValue(storyId, out UserStoryInteractionStateDto? s)
-                ? s : UserStoryInteractionStateDto.AllFalse(storyId));
+    /// <summary>What the next single-story reads wait for, in turn; once empty, they answer at once.</summary>
+    public Queue<Task> StateReads { get; } = new();
+
+    public async Task<UserStoryInteractionStateDto> GetStateAsync(int storyId)
+    {
+        if (StateReads.TryDequeue(out Task? read)) await read;
+        if (ReadThrows is { } ex) throw ex;
+        return States.GetValueOrDefault(storyId) ?? UserStoryInteractionStateDto.AllFalse(storyId);
+    }
 
     public Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesByStoryIdsAsync(
         IReadOnlyList<int> storyIds)

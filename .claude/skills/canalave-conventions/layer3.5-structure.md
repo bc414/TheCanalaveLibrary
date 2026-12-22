@@ -231,7 +231,7 @@ fields (the rule, and the corruption that set it: `.claude/rules/layers/componen
 id (even if it moved slots), disposes instances whose ids disappear, and creates fresh instances for
 new ids. The instance↔data identity is preserved.
 
-Re-adopting a *changed* parameter while idle, as `UserStoryInteractionPanel` does (the rule:
+Re-adopting a *changed* parameter, as `UserStoryInteractionPanel` does (the rule:
 `layer3-logic.md` §"Optimistic Updates & Debounce"; why it is not an `@key` remount: `layer3-logic.md`
 §"Forcing a Child to Re-Seed via `@key`"), narrows the bleed
 but **does not remove the need for `@key`**: a reused slot whose new story has an *equal* state (both
@@ -243,7 +243,7 @@ path; `@key` stays required.
 
 Indicators that a child holds per-item state:
 
-- An optimistic cache (`_localState`, `_like`, etc.) populated once in `OnParametersSet` with an
+- An optimistic cache (`_like`, etc.) populated once in `OnParametersSet` with an
   `if (field is null)` guard — the hallmark of the corruption pattern.
 - Ephemeral reveal / menu flags (`_isRevealed`, `_menuOpen`, `_showSpoilerConfirm`).
 - A disposable resource scoped per row (debounce `CancellationTokenSource`).
