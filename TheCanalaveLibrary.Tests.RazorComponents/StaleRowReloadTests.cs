@@ -178,6 +178,7 @@ public class StaleRowReloadTests : BunitContext
 
         AssertShown(cut, Gone, reloadFails);
         cut.FindAll("[title='Edit Lucario']").Should().HaveCount(reloadFails ? 1 : 0);
+        cut.FindAll("form").Should().HaveCount(delete ? 0 : 1, "a refused delete opens no form");
     }
 
     [Theory]

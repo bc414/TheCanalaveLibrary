@@ -827,6 +827,25 @@ public class StoryEditorPageTests : BunitContext
     }
 
     [Fact]
+    public async Task AChapterDeleteCancelledOnItsWay_StillShowsItsRefusal()
+    {
+        _chapters = [Chapter(11, 1, "One")];
+        TaskCompletionSource answer = new();
+        Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
+        script.On(nameof(IChapterWriteService.DeleteChapterAsync), _ => answer.Task);
+        IRenderedComponent<ChapterManagerPanel> cut = Render<ChapterManagerPanel>(p => p.Add(c => c.StoryId, 1));
+        await cut.FindButton("Delete").ClickAsync(new());
+        Task deleting = cut.FindComponent<ConfirmDialog>().FindButton("Delete").ClickAsync(new());
+        await cut.FindButton("Cancel").ClickAsync(new());
+
+        answer.SetException(new SessionExpiredException());
+        await deleting;
+
+        cut.Markup.Should().Contain(new SessionExpiredException().Message);
+        cut.FindAll("[draggable=true]").Should().ContainSingle();
+    }
+
+    [Fact]
     public void MovingAChapter_TheArcsPanelListsTheNewOrder_AndTheShiftedRange()
     {
         _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];

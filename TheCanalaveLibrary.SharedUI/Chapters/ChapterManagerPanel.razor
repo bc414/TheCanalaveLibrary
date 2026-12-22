@@ -175,12 +175,12 @@
 
     private async Task DeleteConfirmedAsync()
     {
-        if (_deleteTarget is null) return;
+        if (_deleteTarget is not { ChapterId: var chapterId }) return; // Cancel clears it while the delete is on its way
         try
         {
             _errorMessage = null;
             _errorMessageIsSessionExpired = false;
-            await ChapterWriteService.DeleteChapterAsync(_deleteTarget.ChapterId);
+            await ChapterWriteService.DeleteChapterAsync(chapterId);
             await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
         }
@@ -190,7 +190,7 @@
         }
         catch (Exception ex)
         {
-            _errorMessage = Logger.UserMessageFor(ex, "Deleting chapter {ChapterId} failed unexpectedly", _deleteTarget.ChapterId);
+            _errorMessage = Logger.UserMessageFor(ex, "Deleting chapter {ChapterId} failed unexpectedly", chapterId);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
         finally

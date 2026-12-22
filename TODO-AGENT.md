@@ -401,12 +401,6 @@ next id: TA-0242
 - code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor
 - added: 2026-12-22
 
-### TA-0191 · bug · A refused tag delete shows its message inside an empty New Tag form
-- do: when deleting a tag on /tags is refused, because it is in use or already gone, the message shows on the page or in the delete dialog, and no tag form opens
-- why: ConfirmDeleteAsync opens the tag editor to have a place for the message, with no tag to edit, so a blank New Tag form comes up with its Save button; seen by TA-0163's correctness reviewer in the browser on 2026-12-22
-- code: TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
-- added: 2026-12-22
-
 ### TA-0192 · bug · Requesting a link's verification drops the links added to the story but not yet saved
 - do: when a link's verification request is accepted in the story editor, that link's row shows its new status and every other link row stays as the author left it, added, changed or removed ones included
 - why: the accepted request replaces the form's whole link list with the saved one, against its own summary that unsaved edits survive; found by TA-0163's correctness reviewer by reading on 2026-12-22 and confirmed by its finisher, not driven

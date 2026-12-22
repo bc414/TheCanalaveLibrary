@@ -121,15 +121,15 @@ else
                    OnCancel="() => { _deleteOpen = false; _deletingTag = null; }" />
 
     @* A dialog, not a slot on the page: the tag acted on may be a long scroll away from any slot. *@
-    <Modal IsOpen="@(_reloadError is not null)" IsOpenChanged="(bool _) => _reloadError = null"
-           Title="Tag directory out of date" PanelClass="max-w-lg w-full">
+    <Modal IsOpen="@(_notice is not null)" IsOpenChanged="(bool _) => _notice = null"
+           Title="@(_notice?.Title ?? "")" PanelClass="max-w-lg w-full">
         <ChildContent>
-            <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
+            <ErrorAlert Message="@_notice?.Message" ShowSignIn="@(_notice?.IsSessionExpired is true)" />
         </ChildContent>
         <Footer>
             <button type="button"
                     class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover)"
-                    @onclick="() => _reloadError = null">
+                    @onclick="() => _notice = null">
                 Close
             </button>
         </Footer>
@@ -154,9 +154,8 @@ else
     private bool _deleteOpen;
     private TagChipDto? _deletingTag;
 
-    // A reload that failed after an accepted save or delete
-    private string? _reloadError;
-    private bool _reloadErrorIsSessionExpired;
+    // A failure whose form or dialog has closed: a refused delete, or the reload after an accepted save or delete
+    private (string Title, string Message, bool IsSessionExpired)? _notice;
 
     protected override async Task OnInitializedAsync()
     {
@@ -199,9 +198,10 @@ else
         }
         catch (Exception ex)
         {
-            _reloadError = "Your action went through, but the tag directory shown here is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the tag directory after an action failed unexpectedly");
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
+            _notice = ("Tag directory out of date",
+                "Your action went through, but the tag directory shown here is out of date. "
+                    + Logger.ReloadMessageFor(ex, "Reloading the tag directory after an action failed unexpectedly"),
+                ex is SessionExpiredException);
         }
     }
 
@@ -275,32 +275,32 @@ else
         }
         catch (Exception ex)
         {
-            await ShowEditorErrorAsync(ex, "Saving tag {TagId} failed unexpectedly", _editingTag?.TagId);
+            await ShowRefusalAsync(ex, "Saving tag {TagId} failed unexpectedly", _editingTag?.TagId,
+                (message, isSessionExpired) => (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired));
         }
     }
 
     private async Task ConfirmDeleteAsync()
     {
-        if (_deletingTag is null) return;
+        if (_deletingTag is not { TagId: var tagId }) return; // Cancel clears it while the delete is on its way
         try
         {
-            await DeleteTagAsync(_deletingTag.TagId);
+            await DeleteTagAsync(tagId);
             await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
-            // Surface the refusal (the "in use" error above all) as an editor error for visibility.
-            await ShowEditorErrorAsync(ex, "Deleting tag {TagId} failed unexpectedly", _deletingTag.TagId);
-            _editorOpen = true;
+            await ShowRefusalAsync(ex, "Deleting tag {TagId} failed unexpectedly", tagId,
+                (message, isSessionExpired) => _notice = ("Delete Tag", message, isSessionExpired));
         }
         _deleteOpen = false;
         _deletingTag = null;
     }
 
-    private async Task ShowEditorErrorAsync(Exception ex, string unexpectedTemplate, int? tagId)
+    private async Task ShowRefusalAsync(Exception ex, string unexpectedTemplate, int? tagId, Action<string, bool> show)
     {
-        _editorError = Logger.UserMessageFor(ex, unexpectedTemplate, tagId);
-        _editorErrorIsSessionExpired = ex is SessionExpiredException;
+        string message = Logger.UserMessageFor(ex, unexpectedTemplate, tagId);
+        show(message, ex is SessionExpiredException);
         if (ex is not KeyNotFoundException) return;
 
         // Another moderator deleted the tag: the directory behind the message stops listing it. A failed reload
@@ -311,8 +311,8 @@ else
         }
         catch (Exception reloadEx)
         {
-            _editorError += " " + Logger.UserMessageFor(reloadEx, "Reloading the tag directory after a refusal failed unexpectedly");
-            _editorErrorIsSessionExpired = reloadEx is SessionExpiredException;
+            show($"{message} {Logger.UserMessageFor(reloadEx, "Reloading the tag directory after a refusal failed unexpectedly")}",
+                reloadEx is SessionExpiredException);
         }
     }
 }

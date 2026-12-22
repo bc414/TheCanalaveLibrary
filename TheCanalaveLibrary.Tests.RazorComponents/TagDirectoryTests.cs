@@ -16,7 +16,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// - Parent chip rendered; child chip nested beneath parent.
 /// - Bounded types rendered expanded; unbounded types rendered in &lt;details&gt;.
 /// - Mod edit/delete controls visible to Moderator/Admin, hidden to anonymous.
-/// - A refused create or edit keeps the form as typed.
+/// - A refused create or edit keeps the form as typed; a refused delete opens none.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
 public class TagDirectoryTests : BunitContext
@@ -173,6 +173,33 @@ public class TagDirectoryTests : BunitContext
             IsFanon = true,
             AllowCustomName = true
         });
+    }
+
+    // ── Refused delete ────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefusedDelete_ShowsItsMessageAlone(bool cancelledMeanwhile)
+    {
+        _auth.SetAuthorized("mod-user").SetRoles("Moderator");
+        TaskCompletionSource answer = new();
+        Services.AddSingleton(ScriptedProxy.Create<ITagWriteService>(out ScriptedProxy script));
+        script.On(nameof(ITagWriteService.DeleteTagAsync), _ => answer.Task);
+        IRenderedComponent<TagDirectoryPage> cut = Render<TagDirectoryPage>();
+        await cut.Find("[title='Delete Bulbasaur']").ClickAsync(new());
+        Task deleting = cut.FindButton("Delete").ClickAsync(new());
+        if (cancelledMeanwhile) await cut.FindButton("Cancel").ClickAsync(new());
+
+        answer.SetException(new TagValidationException("Refused by the server."));
+        await deleting;
+
+        cut.FindAll("[role='dialog']").Should().ContainSingle("the confirm dialog has closed");
+        cut.Find("[role='dialog'] [role='alert']").TextContent.Trim().Should().Be("Refused by the server.");
+        cut.FindAll("form").Should().BeEmpty("there is no tag to edit");
+
+        await cut.FindButton("Close").ClickAsync(new());
+        cut.FindAll("[role='dialog']").Should().BeEmpty();
     }
 }
 
