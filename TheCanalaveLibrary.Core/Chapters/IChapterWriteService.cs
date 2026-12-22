@@ -65,18 +65,21 @@ public interface IChapterWriteService : IChapterReadService
     Task SetPublishedAsync(int chapterId, bool isPublished);
 
     /// <summary>
-    /// Moves the chapter at <paramref name="fromNumber"/> to <paramref name="toNumber"/>,
-    /// renumbering every chapter between them by ±1 (WU45 — drag-to-reorder; creation stays
+    /// Moves a chapter from <paramref name="fromNumber"/> to <paramref name="toNumber"/>, the place of the
+    /// chapter <paramref name="toChapterId"/> it was dropped on; both numbers are what the caller's list
+    /// showed. If either chapter no longer holds its number, the list is stale and the move is refused,
+    /// changing nothing.
+    /// Every chapter between the two is renumbered by ±1 (WU45 — drag-to-reorder; creation stays
     /// append-only). Only <c>Chapter.ChapterNumber</c> changes — content, comments, and read
     /// state key on the stable <c>ChapterId</c>. Applies silently to published and draft
     /// chapters alike (link/arc-crossing warnings explicitly waived, WU45 settled). StoryArc
     /// bounds shift in the same transaction (remove-at-from + insert-at-to composition; an arc
     /// emptied by the move is auto-deleted). Author-gated. No-op when from == to.
     /// </summary>
-    /// <exception cref="KeyNotFoundException">Story or source chapter not found.</exception>
+    /// <exception cref="KeyNotFoundException">Chapter not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
-    /// <exception cref="ChapterValidationException">toNumber outside [1, chapter count].</exception>
-    Task MoveChapterAsync(int storyId, int fromNumber, int toNumber);
+    /// <exception cref="ChapterValidationException">Either chapter no longer holds its number.</exception>
+    Task MoveChapterAsync(int chapterId, int fromNumber, int toChapterId, int toNumber);
 
     /// <summary>
     /// Deletes a chapter and renumbers every later chapter down by one (WU45). The chapter's

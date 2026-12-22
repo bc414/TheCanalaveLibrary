@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -46,7 +47,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
     {
         await SeedChaptersAsync(5); // titles "Ch A".."Ch E" at numbers 1..5
 
-        await MoveAsync(_storyId, 2, 4); // B: 2 → 4
+        await MoveAsync(2, 4); // B: 2 → 4
 
         (await TitlesInOrderAsync()).Should().ContainInOrder("Ch A", "Ch C", "Ch D", "Ch B", "Ch E");
         await AssertContiguousNumberingAsync(5);
@@ -57,7 +58,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
     {
         await SeedChaptersAsync(5);
 
-        await MoveAsync(_storyId, 4, 2); // D: 4 → 2
+        await MoveAsync(4, 2); // D: 4 → 2
 
         (await TitlesInOrderAsync()).Should().ContainInOrder("Ch A", "Ch D", "Ch B", "Ch C", "Ch E");
         await AssertContiguousNumberingAsync(5);
@@ -68,10 +69,10 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
     {
         await SeedChaptersAsync(4);
 
-        await MoveAsync(_storyId, 3, 1);
+        await MoveAsync(3, 1);
         (await TitlesInOrderAsync()).Should().ContainInOrder("Ch C", "Ch A", "Ch B", "Ch D");
 
-        await MoveAsync(_storyId, 1, 4);
+        await MoveAsync(1, 4);
         (await TitlesInOrderAsync()).Should().ContainInOrder("Ch A", "Ch B", "Ch D", "Ch C");
         await AssertContiguousNumberingAsync(4);
     }
@@ -80,15 +81,17 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
     public async Task Move_SamePosition_IsNoOp()
     {
         await SeedChaptersAsync(3);
-        await MoveAsync(_storyId, 2, 2);
+        await MoveAsync(2, 2);
         (await TitlesInOrderAsync()).Should().ContainInOrder("Ch A", "Ch B", "Ch C");
     }
 
     [Fact]
     public async Task Move_TargetOutOfRange_ThrowsValidation()
     {
-        await SeedChaptersAsync(3);
-        Func<Task> act = () => MoveAsync(_storyId, 1, 4);
+        List<int> ids = await SeedChaptersAsync(3);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        Func<Task> act = () => scope.ServiceProvider.GetRequiredService<IChapterWriteService>()
+            .MoveChapterAsync(ids[0], 1, ids[2], 4);
         await act.Should().ThrowAsync<ChapterValidationException>();
     }
 
@@ -97,8 +100,68 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
     {
         await SeedChaptersAsync(3);
         SetActiveUser(_otherUserId);
-        Func<Task> act = () => MoveAsync(_storyId, 1, 2);
+        Func<Task> act = () => MoveAsync(1, 2);
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
+    public async Task Move_MissingChapter_ThrowsKeyNotFound()
+    {
+        List<int> ids = await SeedChaptersAsync(2);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        Func<Task> act = () => scope.ServiceProvider.GetRequiredService<IChapterWriteService>()
+            .MoveChapterAsync(999_999, 1, ids[1], 2);
+        await act.Should().ThrowAsync<KeyNotFoundException>();
+    }
+
+    // ── Move: a list another tab renumbered ──────────────────────────────────────
+
+    [Fact]
+    public async Task Move_FromAStaleList_OverHttp_IsRefused_AndChangesNothing_ThenMovesFromTheNewNumber()
+    {
+        // The list still shows Ch C as 3, a number Ch D holds since Ch B was deleted elsewhere.
+        List<int> ids = await SeedChaptersAsync(4);
+        int arcId = await CreateArcAsync(_storyId, "Book 1", 3, 4);
+        await DeleteAsync(ids[1]);
+        ClientChapterWriteService client = new(Factory.CreateClient());
+
+        Func<Task> stale = () => client.MoveChapterAsync(ids[2], 3, ids[0], 1);
+
+        (await stale.Should().ThrowAsync<ChapterValidationException>())
+            .Which.Errors.Should().ContainSingle().Which.Should().Contain("renumbered");
+        (await TitlesInOrderAsync()).Should().Equal("Ch A", "Ch C", "Ch D");
+        StoryArcDto arc = (await GetArcsAsync(_storyId)).Single(a => a.StoryArcId == arcId);
+        (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((2, 3), "only the delete shifted the arc");
+
+        await client.MoveChapterAsync(ids[2], 2, ids[0], 1);
+        (await TitlesInOrderAsync()).Should().Equal("Ch C", "Ch A", "Ch D");
+    }
+
+    [Fact]
+    public async Task Move_OntoAChapterRenumberedElsewhere_IsRefused_AndChangesNothing()
+    {
+        // The list still shows Ch C as 3, a number Ch B holds since the two swapped elsewhere.
+        List<int> ids = await SeedChaptersAsync(3);
+        await MoveAsync(2, 3);
+        using IServiceScope scope = Factory.Services.CreateScope();
+
+        Func<Task> stale = () => scope.ServiceProvider.GetRequiredService<IChapterWriteService>()
+            .MoveChapterAsync(ids[0], 1, ids[2], 3);
+
+        await stale.Should().ThrowAsync<ChapterValidationException>("it would land on Ch B's place, not Ch C's");
+        (await TitlesInOrderAsync()).Should().Equal("Ch A", "Ch C", "Ch B");
+    }
+
+    [Fact]
+    public async Task Move_DuringAConcurrentRenumbering_WaitsForIt_AndIsRefused()
+    {
+        List<int> ids = await SeedChaptersAsync(3);
+
+        Func<Task> move = () => DuringAConcurrentSwapAsync(ids[1], ids[2], svc => svc.MoveChapterAsync(ids[1], 2, ids[0], 1));
+
+        await move.Should().ThrowAsync<ChapterValidationException>("Ch B held number 2 only until the other move committed");
+        (await TitlesInOrderAsync()).Should().Equal("Ch A", "Ch C", "Ch B");
+        await AssertContiguousNumberingAsync(3);
     }
 
     // ── Move: a transient failure ────────────────────────────────────────────────
@@ -106,7 +169,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task Move_ACommitWhoseAcknowledgementIsLost_MovesTheChapterOnce()
     {
-        // A replay would move Ch C, which holds number 2 once the first attempt has landed.
+        // A replay would be refused: Ch B no longer holds number 2 once the first attempt has landed.
         await SeedChaptersAsync(5);
         StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
 
@@ -142,7 +205,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         await SeedChaptersAsync(8);
         int arcId = await CreateArcAsync(_storyId, "Book 1", 1, 4);
 
-        await MoveAsync(_storyId, 7, 3); // outside chapter dropped inside the arc
+        await MoveAsync(7, 3); // outside chapter dropped inside the arc
 
         StoryArcDto arc = (await GetArcsAsync(_storyId)).Single(a => a.StoryArcId == arcId);
         (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((1, 5),
@@ -155,7 +218,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         await SeedChaptersAsync(8);
         int arcId = await CreateArcAsync(_storyId, "Book 1", 1, 4);
 
-        await MoveAsync(_storyId, 2, 8); // arc chapter dragged past the end of the story
+        await MoveAsync(2, 8); // arc chapter dragged past the end of the story
 
         StoryArcDto arc = (await GetArcsAsync(_storyId)).Single(a => a.StoryArcId == arcId);
         (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((1, 3),
@@ -168,7 +231,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         await SeedChaptersAsync(8);
         int arcId = await CreateArcAsync(_storyId, "Book 2", 5, 8);
 
-        await MoveAsync(_storyId, 6, 2); // move happens inside the arc→before-it direction
+        await MoveAsync(6, 2); // move happens inside the arc→before-it direction
 
         StoryArcDto arc = (await GetArcsAsync(_storyId)).Single(a => a.StoryArcId == arcId);
         (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((6, 8),
@@ -181,7 +244,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         await SeedChaptersAsync(8);
         int arcId = await CreateArcAsync(_storyId, "Book 1", 2, 6);
 
-        await MoveAsync(_storyId, 3, 5);
+        await MoveAsync(3, 5);
 
         StoryArcDto arc = (await GetArcsAsync(_storyId)).Single(a => a.StoryArcId == arcId);
         (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((2, 6));
@@ -193,7 +256,7 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         await SeedChaptersAsync(5);
         await CreateArcAsync(_storyId, "Interlude", 3, 3);
 
-        await MoveAsync(_storyId, 3, 5);
+        await MoveAsync(3, 5);
 
         (await GetArcsAsync(_storyId)).Should().BeEmpty(
             "an arc whose only chapter was moved away is empty (Start > End) — auto-deleted");
@@ -210,6 +273,17 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
 
         (await TitlesInOrderAsync()).Should().ContainInOrder("Ch A", "Ch C", "Ch D");
         await AssertContiguousNumberingAsync(3);
+    }
+
+    [Fact]
+    public async Task Delete_DuringAConcurrentRenumbering_WaitsForIt_AndKeepsItsOrder()
+    {
+        List<int> ids = await SeedChaptersAsync(3);
+
+        await DuringAConcurrentSwapAsync(ids[1], ids[2], svc => svc.DeleteChapterAsync(ids[0]));
+
+        (await TitlesInOrderAsync()).Should().Equal("Ch C", "Ch B");
+        await AssertContiguousNumberingAsync(2);
     }
 
     [Fact]
@@ -309,20 +383,48 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         return ids;
     }
 
-    private async Task MoveAsync(int storyId, int from, int to)
+    /// <summary>Moves the chapter at <paramref name="from"/> onto the one at <paramref name="to"/>, as a list
+    /// just loaded would.</summary>
+    private async Task MoveAsync(int from, int to)
     {
+        List<int> ids = await CurrentChapterIdsAsync();
         using IServiceScope scope = Factory.Services.CreateScope();
         IChapterWriteService svc = scope.ServiceProvider.GetRequiredService<IChapterWriteService>();
-        await svc.MoveChapterAsync(storyId, from, to);
+        await svc.MoveChapterAsync(ids[from - 1], from, ids[to - 1], to);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="write"/> while another session's move, its lock taken as the service takes it,
+    /// has swapped the two chapters' numbers but not committed; that move commits once the write waits on it.
+    /// </summary>
+    private async Task DuringAConcurrentSwapAsync(int chapterId, int otherChapterId, Func<IChapterWriteService, Task> write)
+    {
+        await using NpgsqlConnection competing = new(ConnectionString);
+        await competing.OpenAsync();
+        await using NpgsqlTransaction tx = await competing.BeginTransactionAsync();
+        await using (NpgsqlCommand swap = new($"""
+            SELECT 1 FROM stories WHERE story_id = {_storyId} FOR NO KEY UPDATE;
+            UPDATE chapters SET chapter_number = -chapter_number WHERE chapter_id IN ({chapterId}, {otherChapterId});
+            UPDATE chapters c SET chapter_number = -o.chapter_number FROM chapters o
+            WHERE (c.chapter_id, o.chapter_id) IN (({chapterId}, {otherChapterId}), ({otherChapterId}, {chapterId}));
+            """, competing, tx))
+            await swap.ExecuteNonQueryAsync();
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        Task running = write(scope.ServiceProvider.GetRequiredService<IChapterWriteService>());
+        (await WaitUntilAsync(AnyLockWaitAsync)).Should().BeTrue("the write reached what the other move holds");
+        await tx.CommitAsync();
+        await running;
     }
 
     private async Task MoveThroughAsync(IInterceptor interceptor, int from, int to)
     {
+        List<int> ids = await CurrentChapterIdsAsync();
         using IServiceScope scope = Factory.Services.CreateScope();
         (ServerChapterWriteService svc, ApplicationDbContext writeDb) =
             InterleavingCommandInterceptor.CreateService<ServerChapterWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
-            await svc.MoveChapterAsync(_storyId, from, to);
+            await svc.MoveChapterAsync(ids[from - 1], from, ids[to - 1], to);
     }
 
     private async Task PublishAsync(int chapterId)

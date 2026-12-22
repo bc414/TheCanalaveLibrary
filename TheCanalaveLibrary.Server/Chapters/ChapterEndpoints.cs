@@ -109,9 +109,10 @@ public static class ChapterEndpoints
                     EndpointHelpers.NoContentAsync(() => chapters.SetPublishedAsync(chapterId, isPublished)))
             .RequireAuthorization();
 
-        group.MapPut("/{storyId:int}/move",
-                (IChapterWriteService chapters, int storyId, int fromNumber, int toNumber) =>
-                    EndpointHelpers.NoContentAsync(() => chapters.MoveChapterAsync(storyId, fromNumber, toNumber)))
+        group.MapPut("/{chapterId:int}/move",
+                (IChapterWriteService chapters, int chapterId, int fromNumber, int toChapterId, int toNumber) =>
+                    EndpointHelpers.NoContentAsync(() =>
+                        chapters.MoveChapterAsync(chapterId, fromNumber, toChapterId, toNumber)))
             .RequireAuthorization();
 
         group.MapDelete("/{chapterId:int}",

@@ -52,10 +52,11 @@ public sealed class ClientChapterWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task MoveChapterAsync(int storyId, int fromNumber, int toNumber)
+    public async Task MoveChapterAsync(int chapterId, int fromNumber, int toChapterId, int toNumber)
     {
         HttpResponseMessage response = await Http.PutAsync(
-            $"api/chapters/{storyId}/move?fromNumber={fromNumber}&toNumber={toNumber}", content: null);
+            $"api/chapters/{chapterId}/move?fromNumber={fromNumber}&toChapterId={toChapterId}&toNumber={toNumber}",
+            content: null);
         await ThrowIfWriteFailedAsync(response);
     }
 

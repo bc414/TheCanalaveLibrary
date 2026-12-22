@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0172
+next id: TA-0174
 
 ## Entries
 
@@ -377,14 +377,8 @@ next id: TA-0172
 - code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor
 - added: 2026-12-21
 
-### TA-0162 · bug · Dragging a chapter in a list another tab has renumbered moves a different chapter
-- do: a chapter move names the dragged chapter by its id and never moves another one: when that chapter no longer holds the number the list showed, the move is refused with a message and changes nothing, and the chapter manager reloads as it does for a number that is gone
-- why: DropOnAsync sends only the two listed numbers and MoveChapterAsync moves whichever chapter now holds the first, so a stale list whose numbers are both still in range answers success on the wrong chapter with no message; seen by TA-0154's correctness review on WASM (dragging the draft listed as 3 onto 2 moved Chapter 2) and confirmed by its finisher's reading on 2026-12-21
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.Core/Chapters/IChapterWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Chapters/ChapterEndpoints.cs, TheCanalaveLibrary.Client/Chapters/ClientChapterWriteService.cs
-- added: 2026-12-21
-
 ### TA-0163 · bug · Saving or deleting a story arc another tab already removed leaves its row listed
-- do: when saving or deleting an arc is refused because the arc is gone, the arcs panel keeps the refusal's message and reloads its arcs and its chapter preview, so the gone arc's row stops offering Save and Delete; any other refusal keeps the author's unsaved rows
+- do: when saving or deleting an arc is refused because the arc is gone, the arcs panel keeps the refusal's message and reloads its arcs and its chapter preview, so the gone arc's row stops offering Save and Delete; a refusal of what the row holds, or for an expired session, keeps the author's unsaved rows
 - why: SaveRowAsync and DeleteRowAsync only show the KeyNotFoundException's message, against error-handling.md's reload-after-refusal rule; another tab's arc delete removes the arc, and so does a chapter move or delete that empties it, which renumbers the chapters too; found by TA-0154's fidelity review and confirmed by its finisher's reading on 2026-12-21, not observed
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs
 - added: 2026-12-21
@@ -435,4 +429,16 @@ next id: TA-0172
 - do: a mart rebuild whose swap landed but whose reply was lost counts as done, and a mart whose rebuild fails does not stop the marts after it from being rebuilt in the same run
 - why: RebuildAllAsync runs the three in a row and the first exception ends the run until the next day; a swap is raw SQL with its own COMMIT that nothing asks about afterwards; seen by TA-0161's correctness review on 2026-12-22, the reply cut on the tree-search swap: a 500, that table replaced, the two after it not rebuilt; the live tables stay valid, only older
 - code: TheCanalaveLibrary.Server/Discovery/DiscoveryMartRebuilder.cs, TheCanalaveLibrary.Server/Discovery/DiscoveryMartWorker.cs
+- added: 2026-12-22
+
+### TA-0172 · bug · Saving a story arc from a chapter list another tab has renumbered covers different chapters
+- do: an arc save never stores a range over other chapters than the arcs panel's preview showed for it: when the story's chapters were renumbered since the panel loaded, the save is refused with a message and changes nothing, and the panel reloads its arcs and its preview, dropping unsaved rows as it does after a chapter move made on its own page; an edit of the arc itself made elsewhere is still overwritten, as DF-0012 says
+- why: the panel sends only the two numbers and nothing says which chapters they named, so the save puts back the range another tab's move or delete had shifted, though nobody edited the arc; seen by TA-0162's builder on WASM on 2026-12-22: an arc over chapter Two, saved unchanged after another tab moved the chapters, covered chapter One with no message; an arc may end past the last chapter, so its range cannot simply name two chapters, and only the story's row lock (DF-0028) keeps the numbers still while the save checks them
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.Core/Stories/IStoryArcWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryArcWriteService.cs
+- added: 2026-12-22
+
+### TA-0173 · bug · A chapter editor whose chapter another tab renumbered hides the version it added and opens another chapter
+- do: after adding a version, importing one, making one primary or saving the text, the chapter editor shows or returns to the chapter it edited, its new version included, whatever number that chapter holds now, and its version and back links open that chapter
+- why: the write names the chapter by its id, but the editor then reads the versions back, returns to the reading page and builds its links by the number in its address, which another chapter may hold; seen by TA-0162's builder on 2026-12-22: Add alternate version saved the version and the page showed neither it nor a message, so a second click adds another; the rest by reading, not observed: an import loads the other chapter into the editor, and a save ends on the other chapter's reading page
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-22

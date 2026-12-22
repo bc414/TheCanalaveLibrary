@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0028
+next id: DF-0029
 
 ## Entries
 
@@ -165,3 +165,9 @@ next id: DF-0028
 - why: `LocalRedirect` throws on an address its local check refuses and Kestrel on a `Location` outside ASCII, so a hand-made address answers 500; nothing fails when a new endpoint redirects to a raw return address, as the consent routes and sign-out each did
 - code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
 - taken: 2026-12-21
+
+### DF-0028 · convention · Which writes lock the story before they change its chapter numbers
+- default: every transaction that reads a story's chapter numbers and then writes some locks the story's row (`FOR NO KEY UPDATE`) before that read, as the chapter create, move and delete do through `LockChapterNumbersAsync`
+- why: a write that read its numbers before another's renumbering committed puts the old order back, which the unique index does not refuse, and nothing fails when a new writer forgets the lock
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs
+- taken: 2026-12-22

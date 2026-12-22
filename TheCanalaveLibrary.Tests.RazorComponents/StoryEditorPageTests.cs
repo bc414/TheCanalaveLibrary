@@ -69,7 +69,11 @@ public class StoryEditorPageTests : BunitContext
             .On(nameof(IChapterWriteService.DeleteChapterAsync),
                 _ => _chapterDeleteFailure is null ? ApplyChapterWrite() : Task.FromException(_chapterDeleteFailure))
             .On(nameof(IChapterWriteService.MoveChapterAsync),
-                _ => _chapterMoveFailure is null ? ApplyChapterWrite() : Task.FromException(_chapterMoveFailure));
+                args =>
+                {
+                    _chapterMove = args;
+                    return _chapterMoveFailure is null ? ApplyChapterWrite() : Task.FromException(_chapterMoveFailure);
+                });
         Services.AddSingleton(chapters);
         Services.AddSingleton<IChapterReadService>(chapters);
         IStoryArcWriteService arcs = ScriptedProxy.Create<IStoryArcWriteService>(out ScriptedProxy arcScript);
@@ -82,6 +86,7 @@ public class StoryEditorPageTests : BunitContext
     private IReadOnlyList<StoryArcDto> _arcs = [];
     private (IReadOnlyList<ChapterListEntryDto> Chapters, IReadOnlyList<StoryArcDto> Arcs) _afterChapterWrite;
     private Exception? _chapterDeleteFailure;
+    private object?[]? _chapterMove;
     private Exception? _chapterMoveFailure;
     private Exception? _chapterListFailure;
 
@@ -743,12 +748,13 @@ public class StoryEditorPageTests : BunitContext
         cut.WaitForAssertion(() => PreviewRows(cut).Should().Equal("1. Three", "2. One", "3. Two"));
         ArcRange(cut).Should().Equal("3", "3");
         ManagerTitles(cut).Should().Equal("Three", "One", "Two");
+        _chapterMove.Should().Equal([13, 3, 11, 1], "the move names both chapters and the number listed for each");
     }
 
     public static TheoryData<Exception, string> StaleMoveRefusals => new()
     {
-        { new KeyNotFoundException("Story 7 has no chapter 3."), ExceptionPresenter.NotFoundMessage },
-        { new ChapterValidationException(["Target position must be between 1 and 2."]), "Target position must be between 1 and 2." },
+        { new KeyNotFoundException("Chapter 13 not found."), ExceptionPresenter.NotFoundMessage },
+        { new ChapterValidationException(["The chapters were renumbered."]), "The chapters were renumbered." },
     };
 
     [Theory]

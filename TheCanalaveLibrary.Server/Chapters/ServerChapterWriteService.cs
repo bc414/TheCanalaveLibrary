@@ -46,12 +46,7 @@ public class ServerChapterWriteService(
         // validation stay outside the delegate, so an execution-strategy retry never charges twice.
         int chapterId = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // At Read Committed the transaction alone does not serialize the MAX + 1 read below, so two
-            // concurrent creates read the same number and the unique (story_id, chapter_number) index
-            // refuses the loser as a 500. Locking the story row first makes the next create wait here
-            // until this one commits, then read the number after it. The index stays the guarantee.
-            await writeDb.Database.ExecuteSqlAsync(
-                $"SELECT 1 FROM stories WHERE story_id = {dto.StoryId} FOR NO KEY UPDATE");
+            await LockChapterNumbersAsync(dto.StoryId);
 
             // Assign the next chapter number (max + 1, or 1 if the story has no chapters yet).
             int nextChapterNumber = await writeDb.Chapters
@@ -328,31 +323,36 @@ public class ServerChapterWriteService(
         }
     }
 
-    public async Task MoveChapterAsync(int storyId, int fromNumber, int toNumber)
+    public async Task MoveChapterAsync(int chapterId, int fromNumber, int toChapterId, int toNumber)
     {
         int userId = ActiveUser.RequireUserId();
         if (fromNumber == toNumber) return;
 
-        Story? story = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == storyId);
-        if (story is null) throw new KeyNotFoundException($"Story {storyId} not found.");
-        if (story.AuthorId != userId)
+        var gate = await writeDb.Chapters
+            .Where(c => c.ChapterId == chapterId)
+            .Select(c => new { c.StoryId, c.Story.AuthorId })
+            .FirstOrDefaultAsync();
+        if (gate is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
+        if (gate.AuthorId != userId)
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
-        int chapterCount = await writeDb.Chapters.CountAsync(c => c.StoryId == storyId);
-        if (toNumber < 1 || toNumber > chapterCount)
-            throw new ChapterValidationException(
-                [$"Target position must be between 1 and {chapterCount}."]);
+        int storyId = gate.StoryId; // stable: a chapter never changes story
 
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
+            await LockChapterNumbersAsync(storyId);
+
             int lo = Math.Min(fromNumber, toNumber);
             int hi = Math.Max(fromNumber, toNumber);
             List<Chapter> affected = await writeDb.Chapters
                 .Where(c => c.StoryId == storyId && c.ChapterNumber >= lo && c.ChapterNumber <= hi)
                 .ToListAsync();
-            Chapter? moved = affected.FirstOrDefault(c => c.ChapterNumber == fromNumber);
-            if (moved is null) throw new KeyNotFoundException(
-                $"Story {storyId} has no chapter {fromNumber}.");
+            // Both chapters were picked from an order that no longer holds, so the author picks again. This
+            // also bounds toNumber: a number outside the story is held by no chapter.
+            bool Holds(int id, int number) => affected.Any(c => c.ChapterId == id && c.ChapterNumber == number);
+            if (!Holds(chapterId, fromNumber) || !Holds(toChapterId, toNumber))
+                throw new ChapterValidationException(
+                    ["The chapters were renumbered after this list loaded, so nothing was moved. Drag the chapter again from the updated list."]);
 
             // Compute final numbers, then land them via a negative pass. The unique
             // (story_id, chapter_number) index is checked per-row inside a single UPDATE too, so
@@ -391,6 +391,8 @@ public class ServerChapterWriteService(
 
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
+            await LockChapterNumbersAsync(storyId);
+
             // The chapter's comments go first, through their base rows (owner ruling): no cascade
             // from chapters can reach base_comments, and chapter_comments.chapter_id is RESTRICT, so
             // the chapter delete below would fail while any comment remains. One set-based statement;
@@ -440,6 +442,16 @@ public class ServerChapterWriteService(
 
         await RefreshStoryWordCountAsync(storyId);
     }
+
+    /// <summary>
+    /// First in every transaction that reads the story's chapter numbers and then writes some. At Read
+    /// Committed the transaction alone does not keep another create, move or delete from changing them in
+    /// between: the later writes would undo its renumbering, or meet the unique (story_id, chapter_number)
+    /// index as a 500. Locking the story row makes the next one wait here until this one commits, then
+    /// read the numbers it left. The index stays the guarantee.
+    /// </summary>
+    private Task LockChapterNumbersAsync(int storyId) =>
+        writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM stories WHERE story_id = {storyId} FOR NO KEY UPDATE");
 
     /// <summary>
     /// Applies a P→Q move to every arc of the story as the remove-at-P + insert-at-Q composition

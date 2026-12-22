@@ -8,10 +8,9 @@ namespace TheCanalaveLibrary.Server;
 /// however often a transient failure makes the strategy retry it.
 /// <para>
 /// A commit can land and still fail for the caller, when the connection drops before its acknowledgement
-/// arrives. Replaying it would add the row again, act on numbers it already moved, or be refused by the
-/// change it made. So before a retry the strategy asks Postgres how that very transaction ended, by its id,
-/// rather than infer it from rows: another tab may have changed those since, and they cannot show a commit
-/// that is still running.
+/// arrives. Replaying it would add the row again, or be refused by the change it made. So before a retry the
+/// strategy asks Postgres how that very transaction ended, by its id, rather than infer it from rows: another
+/// tab may have changed those since, and they cannot show a commit that is still running.
 /// </para>
 /// </summary>
 internal static class WriteTransaction

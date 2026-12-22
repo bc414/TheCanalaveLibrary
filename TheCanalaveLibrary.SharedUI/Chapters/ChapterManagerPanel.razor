@@ -35,11 +35,11 @@
                 <div draggable="true"
                      class="@RowClasses(chapter.ChapterNumber)"
                      @key="chapter.ChapterId"
-                     @ondragstart="() => _dragFromNumber = chapter.ChapterNumber"
-                     @ondragend="() => { _dragFromNumber = null; _dragOverNumber = null; }"
+                     @ondragstart="() => _dragged = chapter"
+                     @ondragend="() => { _dragged = null; _dragOverNumber = null; }"
                      @ondragenter="() => _dragOverNumber = chapter.ChapterNumber"
                      @ondragover:preventDefault
-                     @ondrop="() => DropOnAsync(chapter.ChapterNumber)"
+                     @ondrop="() => DropOnAsync(chapter)"
                      @ondrop:preventDefault>
                     <span class="cursor-grab select-none text-(--color-text-muted)" title="Drag to reorder"
                           aria-label="Drag to reorder">&#8942;&#8942;</span>
@@ -94,7 +94,7 @@
     private bool _isLoading = true;
     private string? _errorMessage;
     private bool _errorMessageIsSessionExpired;
-    private int? _dragFromNumber;
+    private ChapterListEntryDto? _dragged;
     private int? _dragOverNumber;
     private ChapterListEntryDto? _deleteTarget;
 
@@ -131,16 +131,16 @@
     }
 
     private string RowClasses(int chapterNumber) =>
-        (_dragOverNumber == chapterNumber && _dragFromNumber is not null && _dragFromNumber != chapterNumber
+        (_dragOverNumber == chapterNumber && _dragged is not null && _dragged.ChapterNumber != chapterNumber
             ? "bg-(--color-surface-hover) "
             : string.Empty) +
         "flex items-center gap-2 border-b border-(--color-border) px-3 py-2 last:border-b-0";
 
-    private async Task DropOnAsync(int targetNumber)
+    private async Task DropOnAsync(ChapterListEntryDto target)
     {
-        if (_dragFromNumber is not int from || from == targetNumber)
+        if (_dragged is not { } dragged || dragged.ChapterNumber == target.ChapterNumber)
         {
-            _dragFromNumber = null;
+            _dragged = null;
             _dragOverNumber = null;
             return;
         }
@@ -148,24 +148,25 @@
         {
             _errorMessage = null;
             _errorMessageIsSessionExpired = false;
-            await ChapterWriteService.MoveChapterAsync(StoryId, from, targetNumber);
+            await ChapterWriteService.MoveChapterAsync(
+                dragged.ChapterId, dragged.ChapterNumber, target.ChapterId, target.ChapterNumber);
             await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
         }
         catch (Exception ex) when (ex is KeyNotFoundException or ChapterValidationException)
         {
-            // Both numbers came from the listed rows, so a number the server lacks means the list is stale.
+            // Both chapters and their numbers came from the listed rows, so a refusal means the list is stale.
             await ReloadAfterRefusalAsync(ex);
         }
         catch (Exception ex)
         {
-            _errorMessage = Logger.UserMessageFor(ex, "Moving chapter {From} to {To} in story {StoryId} failed unexpectedly",
-                from, targetNumber, StoryId);
+            _errorMessage = Logger.UserMessageFor(ex, "Moving chapter {ChapterId} from {From} to {To} failed unexpectedly",
+                dragged.ChapterId, dragged.ChapterNumber, target.ChapterNumber);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {
-            _dragFromNumber = null;
+            _dragged = null;
             _dragOverNumber = null;
         }
     }
@@ -198,8 +199,8 @@
         }
     }
 
-    // Another tab or session already deleted a chapter, renumbering the rest: keep the refusal and reload
-    // here and in the page's other panels, so the stale rows stop offering Edit, Delete and the drag.
+    // Another tab or session already moved or deleted a chapter, renumbering others: keep the refusal and
+    // reload here and in the page's other panels, so the stale rows stop offering Edit, Delete and the drag.
     private async Task ReloadAfterRefusalAsync(Exception refusal)
     {
         _errorMessage = ExceptionPresenter.GetUserMessage(refusal);
