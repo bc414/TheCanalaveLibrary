@@ -8,15 +8,21 @@ description: The Canalave Library's expansion pass, for the agents of the TCL ru
 The plugin's `Kinds of work`, `TODO-AGENT.md` and `Doing a piece of work` hold how an entry is
 built; this file adds how TCL runs the pass.
 
-- **The queue:** the next entry is chosen after each one is done, so an entry added while the
-  pass runs joins it in its place. The pass starts with a triage that groups the entries sharing
-  one root cause and orders the groups foundations first. The corrective work comes first: the
-  groups, then the remaining bugs. A use pass then checks the fixed site before the rulings,
-  features and polish follow in the plugin's kind order, and another ends the pass; a use pass
-  that adds entries sends the queue back to the triage.
-- **A defect is fixed at its root cause, once:** the fix goes in the code every path sharing the
-  defect goes through, and its commit removes every entry the fix settles; a path whose defect
-  only looks like the others', by the same one-decision test as reuse below, keeps its own entry.
+- **The queue:** the corrective work comes first, in rounds. A triage groups the open bugs by root
+  cause, orders the groups foundations first and finds the same mistake's other places; the round
+  works those groups. A bug found meanwhile is written down and waits for the next round's triage,
+  unless it can lose or corrupt stored data or expose private content: that one is worked next. When
+  a round leaves no bug, a use pass checks the fixed site before the rulings, features and polish
+  follow in the plugin's kind order; the bugs found while they are built make a last round, and
+  another use pass ends the pass.
+- **A defect is fixed at its root cause, once, everywhere:** the fix goes in the code every path
+  sharing the defect goes through. Before fixing, search the codebase for every other place with the
+  same mistake, one the same correction settles, and fix them all in the item; its commit names the
+  search and removes every entry the fix settles. Where they are too many for one item, the rest go
+  in one entry that lists them all. A place whose defect only looks like the others', by the same
+  one-decision test as reuse below, is a different defect and gets its own entry.
+- **A mistake an earlier commit already fixed elsewhere** gets an automated check in the same item, as
+  the plugin's `Mechanize a rule after its second failure` says, wherever a test or a gate can see it.
 - **A value with a fixed domain** (an enum, a range, a length) is refused at the API boundary with
   a 400 and enforced by the database as well; while the site holds no real data, the migration
   that adds such a constraint needs no backfill.

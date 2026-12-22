@@ -145,6 +145,56 @@ test('a use pass that adds entries sends them to the triage; a lone pass on an e
   assert.deepEqual(finds.labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')), ['use:expand:fixed', 'build:TA-0011', 'use:expand']);
 });
 
+test('bugs are worked in rounds: one found meanwhile waits for the next triage, an urgent one goes first, and a hold stops before the rulings', async () => {
+  const bug = (id) => ({ id, kind: 'bug', title: 'b', blocked: false });
+  const start = () => [{ id: 'TA-0002', kind: 'ruling', title: 'r', blocked: false }, bug('TA-0004'), bug('TA-0005'), bug('TA-0006')];
+  const stub = () => {
+    let entries = start(), triages = 0;
+    return (label) => {
+      if (label === 'triage') return { groups: ++triages === 1 ? [{ cause: 'One cause.', ids: ['TA-0006', 'TA-0002'], sites: ['B.cs Save'] }] : [], skipped: '' };
+      if (label === 'queue') return { entries, skipped: '' };
+      if (label.startsWith('finish:')) {
+        entries = entries.filter((e) => !label.endsWith(e.id));
+        if (label === 'finish:TA-0006') { entries = [...entries, bug('TA-0007'), bug('TA-0008')]; return { ...healthy(label), urgent: ['TA-0008'] }; }
+      }
+      return healthy(label);
+    };
+  };
+  const work = (labels) => labels.filter((l) => /^(build:|use:|triage)/.test(l));
+  const runAll = async (args) => {
+    const labels = [], answer = stub();
+    let next = args, l;
+    do { l = await launch(next, answer); labels.push(...l.labels); next = { ...l.result.next }; if (l.prompt('build:TA-0006')) assert.match(l.prompt('build:TA-0006'), /no entry names; the item fixes them too: B\.cs Save/); }
+    while (l.result.status === 'checkpoint' && next.phase === 'expand');
+    return { labels: work(labels), result: l.result, answer };
+  };
+  const round = ['triage', 'build:TA-0006', 'build:TA-0008', 'build:TA-0004', 'build:TA-0005', 'triage', 'build:TA-0007', 'use:expand:fixed'];
+
+  const held = await runAll({ phase: 'expand', hold: true });
+  assert.deepEqual(held.labels, round, 'the ruling is not built, not even from a group');
+  assert.equal(held.result.status, 'stopped');
+  assert.match(held.result.reason, /the rulings are held/);
+  const freed = await launch({ ...held.result.next, hold: false }, held.answer);
+  assert.deepEqual(work(freed.labels), ['build:TA-0002', 'use:expand']);
+
+  const free = await runAll({ phase: 'expand' });
+  assert.deepEqual(free.labels, [...round.slice(0, 3), 'build:TA-0002', ...round.slice(3)]);
+  assert.equal(free.result.next.phase, 'consolidate-2');
+});
+
+test('a bug found while the rulings are built waits for one last round at the end', async () => {
+  let entries = [{ id: 'TA-0002', kind: 'ruling', title: 'r', blocked: false }, { id: 'TA-0003', kind: 'feature', title: 'f', blocked: false }];
+  const answer = (label) => {
+    if (label === 'queue') return { entries, skipped: '' };
+    if (label.startsWith('finish:')) entries = entries.filter((e) => !label.endsWith(e.id));
+    if (label === 'finish:TA-0002') entries = [...entries, { id: 'TA-0009', kind: 'bug', title: 'b', blocked: false }];
+    return healthy(label);
+  };
+  const { labels, result } = await untilPhaseEnds({ phase: 'expand', priority: [], batch: [], fixedPassDone: true }, answer);
+  assert.deepEqual(labels.filter((l) => /^(build:|use:|triage)/.test(l)), ['build:TA-0002', 'build:TA-0003', 'triage', 'build:TA-0009', 'use:expand']);
+  assert.equal(result.next.phase, 'consolidate-2');
+});
+
 test('a fault a finisher saw outside its item with no entry is flagged in the steps', async () => {
   const queue = [{ ...finding('x'), slice: 'core', id: 'C1R1-01' }];
   const answer = (label) => (label.startsWith('finish:')
