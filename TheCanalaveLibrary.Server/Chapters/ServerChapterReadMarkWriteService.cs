@@ -182,13 +182,13 @@ public class ServerChapterReadMarkWriteService(
     /// two concurrent marks of one story lock its rows in one order and never deadlock.
     /// </summary>
     private Task MarkReadAsync(int userId, List<int> chapterIds) =>
-        writeDb.Database.ExecuteSqlAsync($"""
+        WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date)
             SELECT {userId}, x.chapter_id, TRUE, 1, {DateTime.UtcNow}
             FROM unnest({chapterIds.Order().ToArray()}) AS x(chapter_id)
             ON CONFLICT (user_id, chapter_id) DO UPDATE SET
                 is_read = TRUE, read_progress = 1, last_interaction_date = EXCLUDED.last_interaction_date
-            """);
+            """));
 
     /// <summary>Published chapters only — drafts are invisible to readers and stay untouched.</summary>
     private Task<List<int>> GetPublishedChapterIdsAsync(int storyId) =>

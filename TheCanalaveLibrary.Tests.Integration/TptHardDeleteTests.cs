@@ -404,6 +404,11 @@ public class TptHardDeleteTests(PostgresFixture postgres) : IntegrationTestBase(
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_blog_posts WHERE blog_post_id = {postId}")).Should().Be(0);
         (await CountAsync($"SELECT blog_posts_written AS \"Value\" FROM user_stats WHERE user_id = {_authorId}"))
             .Should().Be(0, "the committed delete moves the author's counter once");
+
+        // testing.md "Counter convergence": the wired count equals the recompute.
+        using IServiceScope verify = Factory.Services.CreateScope();
+        (await verify.ServiceProvider.GetRequiredService<UserStatRecalculator>().RecalculateAllAsync())
+            .CountersCorrected.Should().Be(0);
     }
 
     // ── Assertion helpers ────────────────────────────────────────────────────────

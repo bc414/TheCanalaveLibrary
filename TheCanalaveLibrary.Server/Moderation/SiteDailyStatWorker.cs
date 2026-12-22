@@ -7,13 +7,13 @@ namespace TheCanalaveLibrary.Server;
 /// layer8-data-marts.md). Unlike <see cref="DiscoveryMartWorker"/>, this does not swap staging
 /// tables — it upserts one row per completed UTC day via <see cref="SiteDailyStatAggregator"/>.
 ///
-/// At startup, backfills any missing days between the latest existing row (or a bounded lookback
-/// if the table is empty) and yesterday — "bounded" so a long-empty table or a fresh deploy
-/// doesn't try to reconstruct years of history it has no data for. Then runs once per day at the
-/// configured off-hours hour, aggregating the previous completed UTC day.
+/// At startup, backfills every day up to yesterday that has no row, over a bounded lookback —
+/// "bounded" so a long-empty table or a fresh deploy doesn't try to reconstruct years of history it
+/// has no data for. Then runs once per day at the configured off-hours hour, aggregating the
+/// previous completed UTC day.
 ///
-/// A failed upsert is logged as Error and the loop continues — the previous day's rows (which are
-/// never touched by a later day's run) keep serving; the next scheduled pass retries today's day.
+/// A failed upsert is logged as Error and the days after it are still written; the next startup's
+/// backfill fills the day it left out.
 /// TestAppFactory removes this worker so integration tests upsert deterministically via
 /// <see cref="SiteDailyStatAggregator"/> directly (same treatment as the discovery-mart worker).
 /// </summary>
@@ -67,8 +67,7 @@ public sealed class SiteDailyStatWorker(
             }
             catch (Exception ex)
             {
-                // Previous days' rows are untouched; the next scheduled pass retries today's day.
-                logger.LogError(ex, "Daily site_daily_stats upsert failed; will retry next scheduled run");
+                logger.LogError(ex, "Daily site_daily_stats upsert failed; the next startup's backfill fills the day");
             }
         }
     }
@@ -76,22 +75,17 @@ public sealed class SiteDailyStatWorker(
     private async Task BackfillMissingDaysAsync(AsyncServiceScope scope, CancellationToken ct)
     {
         ApplicationDbContext context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        DateOnly? latestExisting = await context.SiteDailyStats
-            .OrderByDescending(s => s.StatDate)
-            .Select(s => (DateOnly?)s.StatDate)
-            .FirstOrDefaultAsync(ct);
-
         DateTime now = DateTime.UtcNow;
         DateOnly target = PreviousCompletedUtcDay(now);
-        List<DateOnly> missingDays = MissingDays(latestExisting, target, MaxBackfillDays);
+        List<DateOnly> existing = await context.SiteDailyStats.Select(s => s.StatDate).ToListAsync(ct);
+        List<DateOnly> missingDays = MissingDays(existing, target, MaxBackfillDays);
         if (missingDays.Count == 0) return;
 
         logger.LogInformation(
             "site_daily_stats backfilling {Count} missing day(s) up to {Target}", missingDays.Count, target);
 
         SiteDailyStatAggregator aggregator = scope.ServiceProvider.GetRequiredService<SiteDailyStatAggregator>();
-        foreach (DateOnly day in missingDays)
-            await aggregator.UpsertDayAsync(day, now, ct);
+        await aggregator.UpsertDaysAsync(missingDays, now, ct);
     }
 
     /// <summary>The most recent UTC day that has fully elapsed as of <paramref name="nowUtc"/> —
@@ -101,22 +95,11 @@ public sealed class SiteDailyStatWorker(
         DateOnly.FromDateTime(nowUtc.Date.AddDays(-1));
 
     /// <summary>
-    /// Days strictly after <paramref name="latestExisting"/> (or the bounded lookback window if
-    /// the table is empty) up to and including <paramref name="target"/>, capped at
-    /// <paramref name="maxBackfillDays"/> entries (the most recent days win — an empty table
-    /// backfills only the last <paramref name="maxBackfillDays"/> days, not all of history).
+    /// The days with no row in <paramref name="existing"/> among the last <paramref name="maxBackfillDays"/>
+    /// up to and including <paramref name="target"/>, oldest first. Gaps before the latest row count: a day
+    /// whose upsert failed is followed by days that were written.
     /// Public test seam — the repo deliberately has no InternalsVisibleTo.
     /// </summary>
-    public static List<DateOnly> MissingDays(DateOnly? latestExisting, DateOnly target, int maxBackfillDays)
-    {
-        DateOnly earliestAllowed = target.AddDays(-(maxBackfillDays - 1));
-        DateOnly start = latestExisting is { } existing && existing.AddDays(1) > earliestAllowed
-            ? existing.AddDays(1)
-            : earliestAllowed;
-
-        var days = new List<DateOnly>();
-        for (DateOnly day = start; day <= target; day = day.AddDays(1))
-            days.Add(day);
-        return days;
-    }
+    public static List<DateOnly> MissingDays(IEnumerable<DateOnly> existing, DateOnly target, int maxBackfillDays) =>
+        Enumerable.Range(1 - maxBackfillDays, maxBackfillDays).Select(target.AddDays).Except(existing).ToList();
 }

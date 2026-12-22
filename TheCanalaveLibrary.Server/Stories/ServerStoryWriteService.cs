@@ -215,26 +215,25 @@ public class ServerStoryWriteService(
         IQueryable<Story> guarded = writeDb.Stories
             .Where(s => s.StoryId == storyId && s.StoryStatusId == current && !s.IsTakenDown);
 
-        int affected;
-        if (StoryLifecycle.IsPublished(result))
+        int affected = await WriteTransaction.RunAsync(writeDb, () =>
         {
-            // Owner ruling: stamp on first publication only — COALESCE keeps an earlier stamp, so a
-            // republished story keeps its original date (republication is not a publication event).
-            affected = await guarded.ExecuteUpdateAsync(u => u
-                .SetProperty(s => s.StoryStatusId, result)
-                .SetProperty(s => s.PublishedDate, s => s.PublishedDate ?? now));
-        }
-        else if (result == StoryStatusEnum.PendingApproval)
-        {
-            affected = await guarded.ExecuteUpdateAsync(u => u
-                .SetProperty(s => s.StoryStatusId, result)
-                .SetProperty(s => s.SubmittedDate, now));
-        }
-        else
-        {
-            affected = await guarded.ExecuteUpdateAsync(u => u
+            if (StoryLifecycle.IsPublished(result))
+            {
+                // Owner ruling: stamp on first publication only — COALESCE keeps an earlier stamp, so a
+                // republished story keeps its original date (republication is not a publication event).
+                return guarded.ExecuteUpdateAsync(u => u
+                    .SetProperty(s => s.StoryStatusId, result)
+                    .SetProperty(s => s.PublishedDate, s => s.PublishedDate ?? now));
+            }
+            if (result == StoryStatusEnum.PendingApproval)
+            {
+                return guarded.ExecuteUpdateAsync(u => u
+                    .SetProperty(s => s.StoryStatusId, result)
+                    .SetProperty(s => s.SubmittedDate, now));
+            }
+            return guarded.ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.StoryStatusId, result));
-        }
+        });
 
         if (affected == 0)
             throw new StoryValidationException(

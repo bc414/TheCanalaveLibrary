@@ -191,14 +191,14 @@ public class ServerExternalVerificationWriteService(
             ?? throw new KeyNotFoundException($"Verification request {userExternalIdentityId} was not found.");
 
         DateTime now = DateTime.UtcNow;
-        int affected = await writeDb.UserExternalIdentities
+        int affected = await WriteTransaction.RunAsync(writeDb, () => writeDb.UserExternalIdentities
             .Where(i => i.UserExternalIdentityId == userExternalIdentityId
                         && i.VerificationStatus == VerificationStatusEnum.Unverified)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(i => i.VerificationStatus, outcome)
                 .SetProperty(i => i.DateReviewed, now)
                 .SetProperty(i => i.ReviewedByModeratorUserId, modId)
-                .SetProperty(i => i.RejectionReason, reason));
+                .SetProperty(i => i.RejectionReason, reason)));
         if (affected == 0)
             throw new ExternalVerificationValidationException(["This account verification was already handled."]);
 
@@ -251,13 +251,13 @@ public class ServerExternalVerificationWriteService(
             .SingleOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Story link {storyExternalLinkId} was not found.");
 
-        int affected = await writeDb.StoryExternalLinks
+        int affected = await WriteTransaction.RunAsync(writeDb, () => writeDb.StoryExternalLinks
             .Where(l => l.StoryExternalLinkId == storyExternalLinkId
                         && l.VerificationStatus == VerificationStatusEnum.Unverified
                         && l.DateVerificationRequested != null)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(l => l.VerificationStatus, outcome)
-                .SetProperty(l => l.RejectionReason, reason));
+                .SetProperty(l => l.RejectionReason, reason)));
         if (affected == 0)
             throw new ExternalVerificationValidationException(["This link verification was already handled."]);
 

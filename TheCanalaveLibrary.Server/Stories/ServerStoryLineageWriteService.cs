@@ -155,10 +155,10 @@ public class ServerStoryLineageWriteService(
         // (a double click, or two tabs) incremented AcknowledgedAsInspirationCount twice and sent a
         // second StoryLineageApproved — and approving an already-Approved self-owned link did the same.
         // The loser of a race finds no Pending row and is refused like a sequential re-approve.
-        int approved = await writeDb.StoryLineages
+        int approved = await WriteTransaction.RunAsync(writeDb, () => writeDb.StoryLineages
             .Where(l => l.SourceStoryId == sourceStoryId && l.TargetStoryId == targetStoryId
                         && l.RelationshipTypeId == typeId && l.StatusId == StoryLineageStatus.Pending)
-            .ExecuteUpdateAsync(s => s.SetProperty(l => l.StatusId, StoryLineageStatus.Approved));
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.StatusId, StoryLineageStatus.Approved)));
 
         if (approved == 0)
             throw new StoryLineageValidationException(["This lineage request is no longer pending."]);
@@ -229,11 +229,11 @@ public class ServerStoryLineageWriteService(
         // Transition-delta — same reasoning as RejectLineageAsync: the status is the one the delete
         // removed, returned by the delete itself, so a concurrent delete's loser removes nothing and
         // moves no counter.
-        List<bool> wasApproved = await writeDb.Database.SqlQuery<bool>($"""
+        List<bool> wasApproved = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.SqlQuery<bool>($"""
             DELETE FROM story_lineages
             WHERE source_story_id = {sourceStoryId} AND target_story_id = {targetStoryId} AND relationship_type_id = {typeId}
             RETURNING status_id = {(short)StoryLineageStatus.Approved} AS "Value"
-            """).ToListAsync();
+            """).ToListAsync());
 
         if (wasApproved is [true])
         {

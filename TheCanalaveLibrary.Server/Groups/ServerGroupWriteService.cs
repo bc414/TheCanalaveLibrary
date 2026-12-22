@@ -183,11 +183,11 @@ public class ServerGroupWriteService(
             Role       = GroupRole.Member,
             DateJoined = DateTime.UtcNow
         };
-        int inserted = await writeDb.Database.ExecuteSqlAsync($"""
+        int inserted = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO group_members (user_id, group_id, role, notify_for_new_story, notify_for_new_blog_post, date_joined)
             VALUES ({member.UserId}, {member.GroupId}, {(short)member.Role}, {member.NotifyForNewStory}, {member.NotifyForNewBlogPost}, {member.DateJoined})
             ON CONFLICT (user_id, group_id) DO NOTHING
-            """);
+            """));
 
         // The counter moves only for the insert that landed a row, so a concurrent double join
         // counts once (layer2-services.md §"UserStats Updates").
@@ -202,9 +202,9 @@ public class ServerGroupWriteService(
 
         // Idempotent — no-op if not a member. Set-based, so a concurrent double leave's loser deletes
         // 0 rows instead of a 500, and only the delete that landed moves the counter.
-        int deleted = await writeDb.GroupMembers
+        int deleted = await WriteTransaction.RunAsync(writeDb, () => writeDb.GroupMembers
             .Where(m => m.GroupId == groupId && m.UserId == userId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync());
         if (deleted == 0) return;
 
         // Decrement GroupsJoined counter (layer2-services.md §"UserStats Updates").

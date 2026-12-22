@@ -7,6 +7,10 @@ namespace TheCanalaveLibrary.Server;
 /// Runs a write in one transaction the execution strategy owns, never applied twice however often a
 /// transient failure makes the strategy retry it. A write of several statements calls <see cref="RunAsync{T}"/>;
 /// a save outside one already runs this way, in <see cref="ApplicationDbContext.SaveChangesAsync(bool, CancellationToken)"/>.
+/// A write of one statement calls it too, since on its own the statement commits itself and a lost reply loses
+/// what follows it: every <c>ExecuteSql</c>, which EF never retries, so the call fails though the change landed;
+/// and an <c>ExecuteUpdate</c>, an <c>ExecuteDelete</c> or a returned row that decides what follows, which the
+/// strategy runs again to find its change already made, so it answers 0 rows.
 /// <para>
 /// A commit can land and still fail for the caller, when the connection drops before its acknowledgement
 /// arrives. Replaying it would add the row again, or be refused by the change it made. So before a retry the
@@ -42,8 +46,9 @@ internal static class WriteTransaction
         });
 
     /// <summary>
-    /// <see cref="RunAsync{T}"/> without emptying the change tracker, for the context's own save: what it
-    /// tracks is the write. Everything else calls <see cref="RunAsync{T}"/>.
+    /// <see cref="RunAsync{T}"/> without emptying the change tracker, for the context's own save, whose write is
+    /// what it tracks, and for a statement run while a caller's tracked changes still wait for theirs. Everything
+    /// else calls <see cref="RunAsync{T}"/>.
     /// </summary>
     internal static async Task<T> CommitOnceAsync<T>(
         ApplicationDbContext writeDb, Func<CancellationToken, Task<T>> write, CancellationToken cancellationToken)

@@ -237,14 +237,14 @@ public class ServerBlogPostWriteService(
         // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
         // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
         bool nowLiked = !alreadyLiked;
-        int delta = nowLiked
+        int delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
             ? await writeDb.Database.ExecuteSqlAsync($"""
                 INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({blogPostId}, {userId})
                 ON CONFLICT (blog_post_id, user_id) DO NOTHING
                 """)
             : -await writeDb.BlogPostLikes
                 .Where(l => l.BlogPostId == blogPostId && l.UserId == userId)
-                .ExecuteDeleteAsync();
+                .ExecuteDeleteAsync());
 
         // LikeCount stays on the base table — updated via base DbSet as an atomic ±1 delta
         // (layer2-services.md counter rule — a C#-computed absolute is a read-then-write with a

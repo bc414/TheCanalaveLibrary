@@ -11,8 +11,8 @@ namespace TheCanalaveLibrary.Server;
 ///
 /// Batch mechanics: <c>unnest(array...)</c> feeding <c>INSERT … ON CONFLICT DO UPDATE</c> — the
 /// PostgreSQL replacement for SQL-Server-era TVP+MERGE (<c>MERGE</c> would demand PG 15+; this
-/// needs nothing). The upsert is <b>idempotent</b> (GREATEST / OR merge semantics), so the
-/// EnableRetryOnFailure execution strategy can safely replay it.
+/// needs nothing). The upsert is <b>idempotent</b> (GREATEST / OR merge semantics), so a batch that
+/// landed but lost its reply, restored to the buffer as failed, is safely written again.
 ///
 /// Normally invoked by <see cref="SignalFlushWorker{TFlusher}"/> on its cadence; tests call
 /// <see cref="SignalFlusher{TEntry}.FlushAsync"/> directly for deterministic flushes (testing.md — the

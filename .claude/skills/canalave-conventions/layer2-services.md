@@ -215,8 +215,10 @@ Use `ReadOnlyApplicationDbContext` (`NoTracking`) and project straight to DTOs w
 Use `ApplicationDbContext` with tracked entities. Load → mutate → save.
 
 A write that needs several statements to commit together runs through `WriteTransaction.RunAsync`
-(`Server/Data/WriteTransaction.cs`, whose doc comment says why). A lone `SaveChangesAsync` needs no
-wrapping: the write context runs it the same way.
+(`Server/Data/WriteTransaction.cs`, whose doc comment says why), and so does a write of one statement: every
+raw `ExecuteSqlAsync`, and an `ExecuteUpdateAsync`, `ExecuteDeleteAsync` or returned row that decides what
+follows, a refusal, a counter or a notification (`LoneStatementTests` holds this). A lone `SaveChangesAsync`
+needs no wrapping: the write context runs it the same way.
 
 Durable user intent — including Favorite/Follow/Ignore toggles — always takes this direct path
 (the old "Redis write-behind for interactions" plan was a SQL-Server-era artifact: its
@@ -332,8 +334,9 @@ within the loss window (one flush interval; hard crash loses at most that).
    `unnest(@arrays…) … ON CONFLICT DO UPDATE` — the Postgres replacement for SQL-Server TVP+MERGE
    (`MERGE` itself would demand PG 15+; `unnest`+`ON CONFLICT` needs nothing). Guard each batch
    with `WHERE EXISTS` on FK parents so one mid-window-deleted row can't fail the batch. Prefer
-   idempotent merge functions (`GREATEST`, `OR`) so `EnableRetryOnFailure` replays are safe;
-   an additive `+=` (view counts) accepts a rare replay over-count — say so in a comment.
+   idempotent merge functions (`GREATEST`, `OR`) so a batch that landed but lost its reply is safely
+   written again once restored; an additive `+=` (view counts) accepts a rare over-count there — say so in
+   a comment.
 3. **Worker** — the one generic `SignalFlushWorker<TFlusher>` (`Server/SignalBuffering/`),
    registered once per flusher, which implements `ISignalFlusher`: `PeriodicTimer` (5 s), delegating
    to the flusher; catches and logs so the loop survives a failed cycle; **drains once more after
@@ -2114,9 +2117,9 @@ second, separately committed `ExecuteUpdateAsync` *after* the primary write's `S
 - The moderation resolve paths move `ActiveReportCount` *inside* their lock transaction, committed
   together with the status flip and never ahead of it (§"Resolve paths — lock, guard, then
   transition"). That satisfies the order rule; it is not an exception to it.
-- **A retried `INSERT … ON CONFLICT DO NOTHING` whose first attempt committed returns 0 rows**, so the
-  `+1` gated on it is skipped (§"Check-then-act posture"). That is the same transient drift, and it
-  heals the same way.
+- **The counter's own `ExecuteUpdateAsync` stays outside a `WriteTransaction`**, unlike the statement it is
+  gated on (§"Command Path (Writes)"). One run again after a lost reply counts twice: the same transient
+  drift, and it heals the same way.
 - `User.ApprovedStorySubmissions` is a record of a decision rather than a counter, outside this
   contract (§"Records of a decision are not counters").
 

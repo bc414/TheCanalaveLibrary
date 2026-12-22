@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -299,7 +300,40 @@ public class SiteDailyStatAggregatorTests(PostgresFixture postgres) : Integratio
         (await LoadRowAsync(older))!.ActiveUsers.Should().Be(7);
     }
 
+    // ── The backfill's days: one that fails, or whose reply is lost, stops no day after it ─────
+
+    [Fact]
+    public async Task UpsertDaysAsync_ADayWhoseReplyIsLost_CountsAsDone()
+    {
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+        await UpsertTwoDaysAsync(lostAck);
+
+        lostAck.Commits.Should().Be(2, "one commit for each day, the first one's acknowledgement lost");
+        (await LoadRowAsync(Day.AddDays(-1))).Should().NotBeNull();
+        (await LoadRowAsync()).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task UpsertDaysAsync_ADayThatFails_IsReported_AndTheDayAfterItIsWritten()
+    {
+        InterleavingCommandInterceptor firstDayFails = new(ConnectionString, "INSERT INTO site_daily_stats",
+            failWith: new InvalidOperationException("injected: the day fails"));
+        await FluentActions.Awaiting(() => UpsertTwoDaysAsync(firstDayFails))
+            .Should().ThrowAsync<AggregateException>().WithMessage("*the day fails*", "the worker still logs the failure");
+
+        (await LoadRowAsync(Day.AddDays(-1))).Should().BeNull();
+        (await LoadRowAsync())!.ActiveUsers.Should().Be(1, "yesterday's active users can be counted only that day");
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────────────
+
+    private async Task UpsertTwoDaysAsync(IInterceptor interceptor)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (SiteDailyStatAggregator aggregator, ApplicationDbContext db) =
+            InterleavingCommandInterceptor.CreateService<SiteDailyStatAggregator>(scope, ConnectionString, interceptor);
+        await using (db) await aggregator.UpsertDaysAsync([Day.AddDays(-1), Day], _now);
+    }
 
     private async Task UpsertAsync(DateOnly? day = null)
     {

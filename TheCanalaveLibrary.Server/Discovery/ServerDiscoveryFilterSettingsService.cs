@@ -117,12 +117,12 @@ public class ServerDiscoveryFilterSettingsService(
         // tracked" (WU-SchemaHardening review fixes, 2026-10-13 — the key was a surrogate before that
         // WU). Nothing here tracks the entity, and two concurrent toggles cannot collide on the key.
         // Rule: layer2-services.md §"Read-Context Concurrency: Factory Per Method".
-        await writeDb.Database.ExecuteSqlAsync($"""
+        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO user_story_interaction_filter_settings
                 (user_id, search_mode_key, user_story_interaction_filter_key, is_enabled)
             VALUES ({userId}, {searchModeKey}, {filterKey}, {isEnabled})
             ON CONFLICT (user_id, search_mode_key, user_story_interaction_filter_key)
             DO UPDATE SET is_enabled = EXCLUDED.is_enabled
-            """);
+            """));
     }
 }

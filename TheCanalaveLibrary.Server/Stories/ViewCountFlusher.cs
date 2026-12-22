@@ -12,9 +12,9 @@ namespace TheCanalaveLibrary.Server;
 /// an <b>accumulated stat table (ground truth, not a rebuildable mart)</b>; today's row per story
 /// gains the window's coalesced views, and lifetime total = SUM over the story's rows.
 ///
-/// Unlike the reading-progress flush's GREATEST/OR merge, the additive <c>+=</c> upsert is <b>not</b> idempotent under an
-/// execution-strategy replay after a lost commit-ack — an accepted rare over-count on a metric that
-/// is lossy/approximate by contract (and never a sort key).
+/// Unlike the reading-progress flush's GREATEST/OR merge, the additive <c>+=</c> upsert is <b>not</b> idempotent when a
+/// batch that landed but lost its reply is restored and written again — an accepted rare over-count on a
+/// metric that is lossy/approximate by contract (and never a sort key).
 /// </summary>
 public sealed class ViewCountFlusher(
     ViewCountBuffer buffer,

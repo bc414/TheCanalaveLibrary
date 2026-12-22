@@ -298,14 +298,14 @@ public class ServerRecommendationWriteService(
         // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
         // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
         bool nowLiked = existing is null;
-        int delta = nowLiked
+        int delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
             ? await writeDb.Database.ExecuteSqlAsync($"""
                 INSERT INTO recommendation_likes (user_id, recommendation_id) VALUES ({userId}, {recommendationId})
                 ON CONFLICT (user_id, recommendation_id) DO NOTHING
                 """)
             : -await writeDb.RecommendationLikes
                 .Where(l => l.RecommendationId == recommendationId && l.UserId == userId)
-                .ExecuteDeleteAsync();
+                .ExecuteDeleteAsync());
         // No notification — anti-addictive design (§6.11).
 
         // Atomic counter update — see layer2-services.md §"Counter mutation rule" for why
@@ -510,7 +510,7 @@ public class ServerRecommendationWriteService(
         // Record + consume in one statement (owner ruling — the answered prompt never reappears). The
         // record exists only if this call consumed the attribution, so a concurrent Yes waits on the
         // row, finds it gone and records nothing; it then answers as it would after the winner.
-        int recorded = await writeDb.Database.ExecuteSqlAsync($"""
+        int recorded = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             WITH consumed AS (
                 DELETE FROM user_story_recommendation_sources
                 WHERE user_id = {userId} AND story_id = {rec.StoryId} AND source_recommendation_id = {recommendationId}
@@ -518,7 +518,7 @@ public class ServerRecommendationWriteService(
             INSERT INTO recommendation_successes (user_id, recommendation_id)
             SELECT {userId}, {recommendationId} WHERE EXISTS (SELECT 1 FROM consumed)
             ON CONFLICT (user_id, recommendation_id) DO NOTHING
-            """);
+            """));
         if (recorded == 0)
         {
             if (!await AlreadyRecordedAsync())

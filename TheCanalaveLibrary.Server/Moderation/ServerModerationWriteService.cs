@@ -654,13 +654,13 @@ public class ServerModerationWriteService(
         // itself, so a race with an approve, a withdraw or a takedown can't reject a row it no longer
         // applies to. No live-author guard here: a moderator must always be able to clear the queue.
         DateTime now = DateTime.UtcNow;
-        int affected = await writeDb.Stories
+        int affected = await WriteTransaction.RunAsync(writeDb, () => writeDb.Stories
             .Where(s => s.StoryId == storyId && s.StoryStatusId == StoryStatusEnum.PendingApproval
                         && !s.IsTakenDown)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.StoryStatusId, StoryStatusEnum.Rejected)
                 .SetProperty(s => s.TakedownReason, reason)
-                .SetProperty(s => s.TakedownDate, now));
+                .SetProperty(s => s.TakedownDate, now)));
         if (affected == 0)
             throw new ModerationValidationException([SubmissionAlreadyHandled]);
 

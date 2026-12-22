@@ -267,13 +267,13 @@ public class ServerUserStoryInteractionWriteService(
         // flag columns have no DB default, so every one is listed — a new NOT NULL column without a
         // default fails loudly (23502) instead of silently.
         UserStoryInteraction fresh = new() { UserId = userId, StoryId = storyId };
-        await writeDb.Database.ExecuteSqlAsync($"""
+        await WriteTransaction.CommitOnceAsync(writeDb, ct => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO user_story_interactions (user_id, story_id, has_started, is_completed, is_favorite,
                 is_hidden_favorite, is_followed, is_read_it_later, is_ignored)
             VALUES ({fresh.UserId}, {fresh.StoryId}, {fresh.HasStarted}, {fresh.IsCompleted}, {fresh.IsFavorite},
                 {fresh.IsHiddenFavorite}, {fresh.IsFollowed}, {fresh.IsReadItLater}, {fresh.IsIgnored})
             ON CONFLICT (user_id, story_id) DO NOTHING
-            """);
+            """, ct), CancellationToken.None);
 
         return await include(writeDb.UserStoryInteractions)
                    .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId)
@@ -290,11 +290,11 @@ public class ServerUserStoryInteractionWriteService(
     {
         if (row.InteractionDatePartition is not null) return;
 
-        await writeDb.Database.ExecuteSqlAsync($"""
+        await WriteTransaction.CommitOnceAsync(writeDb, ct => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO user_story_interaction_dates (user_id, story_id)
             VALUES ({row.UserId}, {row.StoryId})
             ON CONFLICT (user_id, story_id) DO NOTHING
-            """);
+            """, ct), CancellationToken.None);
         // A tracked query rather than Reference(...).LoadAsync(): the row's Include already marked the
         // (then null) navigation as loaded, and LoadAsync is a no-op on a loaded navigation. Tracking
         // fixes the result up onto the row.

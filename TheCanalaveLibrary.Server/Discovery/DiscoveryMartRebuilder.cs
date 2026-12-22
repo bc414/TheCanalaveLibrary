@@ -23,29 +23,39 @@ public sealed class DiscoveryMartRebuilder(ApplicationDbContext context)
 
     public Task<long> RebuildTreeSearchAsync(CancellationToken ct = default) => RebuildAsync(
         "TreeSearchRebuild", DiscoveryMartSchema.TreeSearchTable,
-        DiscoveryMartSchema.TreeSearchEnsureLive, DiscoveryMartSchema.TreeSearchCreateStaging,
-        DiscoveryMartSchema.TreeSearchBuild, DiscoveryMartSchema.TreeSearchIndexStaging,
-        DiscoveryMartSchema.TreeSearchSwap, ct);
+        DiscoveryMartSchema.TreeSearchCreateStaging, DiscoveryMartSchema.TreeSearchBuild,
+        DiscoveryMartSchema.TreeSearchIndexStaging, DiscoveryMartSchema.TreeSearchSwap, ct);
 
     public Task<long> RebuildAlsoFavoritedAsync(CancellationToken ct = default) => RebuildAsync(
         "AlsoFavoritedRebuild", DiscoveryMartSchema.AlsoFavoritedTable,
-        DiscoveryMartSchema.AlsoFavoritedEnsureLive, DiscoveryMartSchema.AlsoFavoritedCreateStaging,
-        DiscoveryMartSchema.AlsoFavoritedBuild, DiscoveryMartSchema.AlsoFavoritedIndexStaging,
-        DiscoveryMartSchema.AlsoFavoritedSwap, ct);
+        DiscoveryMartSchema.AlsoFavoritedCreateStaging, DiscoveryMartSchema.AlsoFavoritedBuild,
+        DiscoveryMartSchema.AlsoFavoritedIndexStaging, DiscoveryMartSchema.AlsoFavoritedSwap, ct);
 
     public Task<long> RebuildAlsoRecommendedAsync(CancellationToken ct = default) => RebuildAsync(
         "AlsoRecommendedRebuild", DiscoveryMartSchema.AlsoRecommendedTable,
-        DiscoveryMartSchema.AlsoRecommendedEnsureLive, DiscoveryMartSchema.AlsoRecommendedCreateStaging,
-        DiscoveryMartSchema.AlsoRecommendedBuild, DiscoveryMartSchema.AlsoRecommendedIndexStaging,
-        DiscoveryMartSchema.AlsoRecommendedSwap, ct);
+        DiscoveryMartSchema.AlsoRecommendedCreateStaging, DiscoveryMartSchema.AlsoRecommendedBuild,
+        DiscoveryMartSchema.AlsoRecommendedIndexStaging, DiscoveryMartSchema.AlsoRecommendedSwap, ct);
 
-    /// <summary>Rebuilds all three marts sequentially (one daily pass; no concurrent DDL races).</summary>
+    /// <summary>Rebuilds all three marts sequentially (one daily pass; no concurrent DDL races). One that
+    /// fails does not stop the ones after it: the failures are thrown together once all three have run.</summary>
     public async Task<(long TreeEdges, long AlsoFavorited, long AlsoRecommended)> RebuildAllAsync(
         CancellationToken ct = default)
     {
-        long tree = await RebuildTreeSearchAsync(ct);
-        long fav = await RebuildAlsoFavoritedAsync(ct);
-        long rec = await RebuildAlsoRecommendedAsync(ct);
+        List<Exception> failures = [];
+        async Task<long> TryAsync(Func<CancellationToken, Task<long>> rebuild)
+        {
+            try { return await rebuild(ct); }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                failures.Add(ex);
+                return 0;
+            }
+        }
+
+        long tree = await TryAsync(RebuildTreeSearchAsync);
+        long fav = await TryAsync(RebuildAlsoFavoritedAsync);
+        long rec = await TryAsync(RebuildAlsoRecommendedAsync);
+        if (failures.Count > 0) throw new AggregateException(failures);
         return (tree, fav, rec);
     }
 
@@ -54,14 +64,17 @@ public sealed class DiscoveryMartRebuilder(ApplicationDbContext context)
     public async Task EnsureLiveTablesAsync(CancellationToken ct = default)
     {
         context.Database.SetCommandTimeout(CommandTimeout);
-        await context.Database.ExecuteSqlRawAsync(DiscoveryMartSchema.TreeSearchEnsureLive, ct);
-        await context.Database.ExecuteSqlRawAsync(DiscoveryMartSchema.AlsoFavoritedEnsureLive, ct);
-        await context.Database.ExecuteSqlRawAsync(DiscoveryMartSchema.AlsoRecommendedEnsureLive, ct);
+        await WriteTransaction.RunAsync(context, async () =>
+        {
+            await context.Database.ExecuteSqlRawAsync(DiscoveryMartSchema.TreeSearchEnsureLive, ct);
+            await context.Database.ExecuteSqlRawAsync(DiscoveryMartSchema.AlsoFavoritedEnsureLive, ct);
+            await context.Database.ExecuteSqlRawAsync(DiscoveryMartSchema.AlsoRecommendedEnsureLive, ct);
+        });
     }
 
     private async Task<long> RebuildAsync(
         string operation, string martName,
-        string ensureLive, string createStaging, string build, string indexStaging, string swap,
+        string createStaging, string build, string indexStaging, string swap,
         CancellationToken ct)
     {
         using Activity? activity = CanalaveTelemetry.Marts.Source.StartActivity($"Marts.{operation}");
@@ -71,20 +84,25 @@ public sealed class DiscoveryMartRebuilder(ApplicationDbContext context)
         context.Database.SetCommandTimeout(CommandTimeout);
         try
         {
-            await context.Database.ExecuteSqlRawAsync(ensureLive, ct);
-            await context.Database.ExecuteSqlRawAsync(createStaging, ct);
-            await context.Database.ExecuteSqlRawAsync(build, ct);
+            // One transaction: a connection dropped at any step does not cost the mart its day, and a swap that
+            // landed but lost its reply does not read as a failed rebuild.
+            long rows = await WriteTransaction.RunAsync(context, async () =>
+            {
+                await context.Database.ExecuteSqlRawAsync(createStaging, ct);
+                await context.Database.ExecuteSqlRawAsync(build, ct);
 
-            // martName is one of the DiscoveryMartSchema compile-time table constants, never
-            // user input — the interpolation cannot inject.
+                // martName is one of the DiscoveryMartSchema compile-time table constants, never
+                // user input — the interpolation cannot inject.
 #pragma warning disable EF1002
-            long rows = (await context.Database
-                .SqlQueryRaw<long>($"SELECT COUNT(*) AS \"Value\" FROM {martName}_staging")
-                .ToListAsync(ct)).Single();
+                long built = (await context.Database
+                    .SqlQueryRaw<long>($"SELECT COUNT(*) AS \"Value\" FROM {martName}_staging")
+                    .ToListAsync(ct)).Single();
 #pragma warning restore EF1002
 
-            await context.Database.ExecuteSqlRawAsync(indexStaging, ct);
-            await context.Database.ExecuteSqlRawAsync(swap, ct);
+                await context.Database.ExecuteSqlRawAsync(indexStaging, ct);
+                await context.Database.ExecuteSqlRawAsync(swap, ct);
+                return built;
+            });
 
             double durationMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
             CanalaveTelemetry.Marts.RecordRebuild(martName, durationMs, rows, success: true);

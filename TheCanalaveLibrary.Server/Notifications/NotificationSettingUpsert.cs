@@ -62,13 +62,13 @@ public static class NotificationSettingUpsert
         bool? storedEmail = emailEnabled is bool email ? StoredValue(email, type.DefaultEmailEnabled) : null;
         bool? storedCollapsed = collapsed is bool fold ? StoredValue(fold, type.DefaultCollapsed) : null;
 
-        await writeDb.Database.ExecuteSqlAsync($"""
+        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO user_notification_settings AS stored (user_id, notification_type_id, email_enabled, collapsed)
             VALUES ({userId}, {(short)notifType}, {storedEmail}, {storedCollapsed})
             ON CONFLICT (user_id, notification_type_id)
             DO UPDATE SET email_enabled = CASE WHEN {emailEnabled.HasValue} THEN EXCLUDED.email_enabled ELSE stored.email_enabled END,
                           collapsed = CASE WHEN {collapsed.HasValue} THEN EXCLUDED.collapsed ELSE stored.collapsed END
-            """, cancellationToken);
+            """, cancellationToken));
         await DeleteIfBothDefaultAsync(writeDb, userId, notifType, cancellationToken);
     }
 
@@ -109,13 +109,13 @@ public static class NotificationSettingUpsert
             // Insert with collapsed NULL (tracks the default), or update email_enabled alone. The
             // SELECT … WHERE EXISTS yields no row for a deleted account, so nothing is written (and
             // the FK is never reached); an existing row of a live account is updated by ON CONFLICT.
-            int written = await writeDb.Database.ExecuteSqlAsync($"""
+            int written = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
                 INSERT INTO user_notification_settings (user_id, notification_type_id, email_enabled, collapsed)
                 SELECT {userId}, {(short)notifType}, {off}, NULL::boolean
                 WHERE EXISTS (SELECT 1 FROM "AspNetUsers" u WHERE u.id = {userId})
                 ON CONFLICT (user_id, notification_type_id)
                 DO UPDATE SET email_enabled = EXCLUDED.email_enabled
-                """, cancellationToken);
+                """, cancellationToken));
             return written > 0 ? UnsubscribeResult.Applied : UnsubscribeResult.UserGone;
         }
 

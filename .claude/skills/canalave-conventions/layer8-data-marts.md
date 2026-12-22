@@ -26,15 +26,17 @@ The discovery marts rebuild sequentially (no concurrent DDL).
 The hosted worker/scoped rebuilder split is deliberate: integration tests and the dev probe
 trigger rebuilds deterministically via the rebuilder; `TestAppFactory` removes the hosted worker
 (same treatment as the signal-buffer flush workers).
-A failed rebuild logs Error and the loop continues — the previous live table keeps serving.
+A failed rebuild logs Error and the loop continues — the failed mart's previous live table keeps serving,
+and the marts after it are still rebuilt.
 Worker queries use **raw SQL via `_context.Database.ExecuteSqlRawAsync()`**, not EF Core LINQ.
 Every rebuild is instrumented via `CanalaveTelemetry.Marts` (see `logging.md` §"Custom
 instrumentation").
 
 ## Zero-Downtime Cache Refresh (Table Swap)
 
-Populate a staging table via raw SQL `INSERT INTO ... SELECT ...`, then atomically swap via
-`ALTER TABLE ... RENAME` within a PostgreSQL transaction. The pattern is `DiscoveryMartSchema`.
+Populate a staging table via raw SQL `INSERT INTO ... SELECT ...`, then swap via `ALTER TABLE ... RENAME`,
+all in one `WriteTransaction` (`layer2-services.md` §"Command Path (Writes)"). The pattern is
+`DiscoveryMartSchema`.
 
 ## Data Mart Tables
 

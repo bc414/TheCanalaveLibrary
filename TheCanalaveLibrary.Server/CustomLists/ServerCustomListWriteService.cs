@@ -102,10 +102,10 @@ public class ServerCustomListWriteService(
 
         // Idempotent on the composite PK (ListId, StoryId), in the statement: a concurrent double add's
         // loser lands 0 rows instead of a 500.
-        await writeDb.Database.ExecuteSqlAsync($"""
+        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO custom_list_entries (list_id, story_id, date_added) VALUES ({listId}, {storyId}, {DateTime.UtcNow})
             ON CONFLICT (list_id, story_id) DO NOTHING
-            """);
+            """));
     }
 
     public async Task RemoveStoryAsync(int listId, int storyId)

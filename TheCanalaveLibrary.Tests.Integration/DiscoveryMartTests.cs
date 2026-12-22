@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TheCanalaveLibrary.Core;
@@ -144,6 +145,54 @@ public sealed class DiscoveryMartTests(PostgresFixture postgres) : IntegrationTe
         List<(int UserId, int StoryId, short EdgeType)> edges = await ReadTreeEdgesAsync();
         edges.Should().HaveCount(3);
         edges.Should().Contain((secondReader, story, (short)TreeSearchEdgeType.Favorite));
+    }
+
+    [Fact]
+    public async Task ARebuildWhoseCommitLandedButWhoseAcknowledgementIsLost_CountsAsDone()
+    {
+        int author = await SeedUserAsync("author");
+        int story = await SeedStoryAsync(author);
+
+        // The swap used to commit itself, so losing its reply read as a failed rebuild.
+        StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
+        (await RebuildAsync(lostAck, rebuilder => rebuilder.RebuildTreeSearchAsync())).Should().Be(1);
+
+        lostAck.Commits.Should().Be(1, "the commit landed, its acknowledgement was lost, and nothing was replayed");
+        (await ReadTreeEdgesAsync()).Should().Equal((author, story, (short)TreeSearchEdgeType.AuthoredBy));
+    }
+
+    [Fact]
+    public async Task AMartWhoseRebuildFails_KeepsItsData_AndTheMartsAfterItAreRebuilt()
+    {
+        int author = await SeedUserAsync("author");
+        int story = await SeedStoryAsync(author);
+        int other = await SeedStoryAsync(author);
+        await RebuildMartsAsync();
+        List<(int UserId, int StoryId, short EdgeType)> before = await ReadTreeEdgesAsync();
+
+        int reader = await SeedUserAsync("reader");
+        foreach (int storyId in new[] { story, other })
+        {
+            await FavoriteAsync(reader, storyId);
+            await SeedRecommendationAsync(reader, storyId);
+        }
+
+        InterleavingCommandInterceptor treeSwapFails = new(ConnectionString, "DROP TABLE IF EXISTS user_story_tree_search_entries;",
+            failWith: new InvalidOperationException("injected: the tree-search swap fails"));
+        await FluentActions.Awaiting(() => RebuildAsync(treeSwapFails, rebuilder => rebuilder.RebuildAllAsync()))
+            .Should().ThrowAsync<AggregateException>().WithMessage("*tree-search swap fails*", "the worker still logs the failure");
+
+        (await ReadTreeEdgesAsync()).Should().Equal(before);
+        (await CountAsync($"""SELECT COUNT(*)::int AS "Value" FROM also_favorited_scores""")).Should().Be(2, "one pair, both ways");
+        (await CountAsync($"""SELECT COUNT(*)::int AS "Value" FROM also_recommended_scores""")).Should().Be(2);
+    }
+
+    private async Task<T> RebuildAsync<T>(IInterceptor interceptor, Func<DiscoveryMartRebuilder, Task<T>> rebuild)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (DiscoveryMartRebuilder rebuilder, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<DiscoveryMartRebuilder>(scope, ConnectionString, interceptor);
+        await using (writeDb) return await rebuild(rebuilder);
     }
 
     // ── F61: co-occurrence reads ─────────────────────────────────────────────────────────────

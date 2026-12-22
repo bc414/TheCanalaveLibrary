@@ -62,11 +62,11 @@ public class ServerFollowingWriteService(
         int inserted;
         try
         {
-            inserted = await writeDb.Database.ExecuteSqlAsync($"""
+            inserted = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
                 INSERT INTO followed_users (user_id, followed_user_id, receive_alerts, date_followed)
                 VALUES ({follow.UserId}, {follow.FollowedUserId}, {follow.ReceiveAlerts}, {follow.DateFollowed})
                 ON CONFLICT (user_id, followed_user_id) DO NOTHING
-                """);
+                """));
         }
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_followed_users_asp_net_users_followed_user_id"))
         {
@@ -97,9 +97,9 @@ public class ServerFollowingWriteService(
         int actorId = ActiveUser.RequireUserId();
 
         // Set-based, so a concurrent double unfollow's loser deletes 0 rows instead of a 500.
-        int deleted = await writeDb.FollowedUsers
+        int deleted = await WriteTransaction.RunAsync(writeDb, () => writeDb.FollowedUsers
             .Where(f => f.UserId == actorId && f.FollowedUserId == targetUserId)
-            .ExecuteDeleteAsync();
+            .ExecuteDeleteAsync());
         if (deleted == 0) return; // idempotent
 
         // Decrement UserStats counters for both sides (layer2-services.md §"UserStats Updates").
@@ -170,11 +170,11 @@ public class ServerFollowingWriteService(
         int inserted;
         try
         {
-            inserted = await writeDb.Database.ExecuteSqlAsync($"""
+            inserted = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
                 INSERT INTO vouches (vouching_user_id, vouched_user_id, vouch_text, date_vouched)
                 VALUES ({vouch.VouchingUserId}, {vouch.VouchedUserId}, {vouch.VouchText}, {vouch.DateVouched})
                 ON CONFLICT (vouching_user_id, vouched_user_id) DO NOTHING
-                """);
+                """));
         }
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_vouches_asp_net_users_vouched_user_id"))
         {

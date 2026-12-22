@@ -177,11 +177,11 @@ public class ServerStoryAcknowledgmentWriteService(
         // Decline, which stays a row for a future re-credit). One statement returns the status it
         // deleted, so a concurrent revoke's loser deletes nothing and moves no counter, and an
         // absent credit is the owner's idempotent no-op.
-        List<bool> wasAccepted = await writeDb.Database.SqlQuery<bool>($"""
+        List<bool> wasAccepted = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.SqlQuery<bool>($"""
             DELETE FROM story_acknowledgments
             WHERE story_id = {storyId} AND acknowledged_user_id = {acknowledgedUserId} AND acknowledgment_role_id = {roleId}
             RETURNING status_id = {(short)StoryAcknowledgmentStatus.Accepted} AS "Value"
-            """).ToListAsync();
+            """).ToListAsync());
 
         if (wasAccepted is not [true] || roleId != BetaReaderRoleId) return;
 

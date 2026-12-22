@@ -5,9 +5,10 @@ namespace TheCanalaveLibrary.Server;
 /// model, DbSet, or migration — they are created and rebuilt here, by the L8 workers, only.
 ///
 /// <para><b>Rebuild pattern (fresh-staging swap):</b> each rebuild drops and recreates the
-/// staging table, bulk-INSERTs the build query, indexes it, then atomically (one transaction)
-/// drops the live table, renames staging→live, and renames the PK + indexes to their canonical
-/// live names. The rename step is load-bearing: PostgreSQL index/constraint-backing-index names
+/// staging table, bulk-INSERTs the build query, indexes it, then drops the live table, renames
+/// staging→live, and renames the PK + indexes to their canonical live names, all in the one
+/// transaction <see cref="DiscoveryMartRebuilder"/> runs these in (no script here opens its own).
+/// The rename step is load-bearing: PostgreSQL index/constraint-backing-index names
 /// are schema-wide and do NOT rename when their table is renamed, so without it the next
 /// rebuild's <c>CREATE INDEX …_staging</c> would collide with the index now living on the live
 /// table. Readers never observe a missing table (DDL is transactional; they briefly queue on
@@ -106,13 +107,11 @@ public static class DiscoveryMartSchema
         """;
 
     public const string TreeSearchSwap = $"""
-        BEGIN;
         DROP TABLE IF EXISTS {TreeSearchTable};
         ALTER TABLE {TreeSearchTable}_staging RENAME TO {TreeSearchTable};
         ALTER TABLE {TreeSearchTable} RENAME CONSTRAINT pk_{TreeSearchTable}_staging TO pk_{TreeSearchTable};
         ALTER INDEX ix_tree_search_user_edge_staging RENAME TO ix_tree_search_user_edge;
         ALTER INDEX ix_tree_search_story_edge_staging RENAME TO ix_tree_search_story_edge;
-        COMMIT;
         """;
 
     // ── Co-occurrence score marts (story→story results, a different shape from the edge list) ─
@@ -164,12 +163,10 @@ public static class DiscoveryMartSchema
         """;
 
     public const string AlsoFavoritedSwap = $"""
-        BEGIN;
         DROP TABLE IF EXISTS {AlsoFavoritedTable};
         ALTER TABLE {AlsoFavoritedTable}_staging RENAME TO {AlsoFavoritedTable};
         ALTER TABLE {AlsoFavoritedTable} RENAME CONSTRAINT pk_{AlsoFavoritedTable}_staging TO pk_{AlsoFavoritedTable};
         ALTER INDEX ix_also_favorited_scores_story_score_staging RENAME TO ix_also_favorited_scores_story_score;
-        COMMIT;
         """;
 
     public const string AlsoRecommendedEnsureLive = $"""
@@ -212,11 +209,9 @@ public static class DiscoveryMartSchema
         """;
 
     public const string AlsoRecommendedSwap = $"""
-        BEGIN;
         DROP TABLE IF EXISTS {AlsoRecommendedTable};
         ALTER TABLE {AlsoRecommendedTable}_staging RENAME TO {AlsoRecommendedTable};
         ALTER TABLE {AlsoRecommendedTable} RENAME CONSTRAINT pk_{AlsoRecommendedTable}_staging TO pk_{AlsoRecommendedTable};
         ALTER INDEX ix_also_recommended_scores_story_score_staging RENAME TO ix_also_recommended_scores_story_score;
-        COMMIT;
         """;
 }

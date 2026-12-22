@@ -60,7 +60,7 @@ public class SiteDailyStatWorkerTests
     {
         var target = new DateOnly(2026, 7, 10);
 
-        List<DateOnly> days = SiteDailyStatWorker.MissingDays(latestExisting: null, target, maxBackfillDays: 5);
+        List<DateOnly> days = SiteDailyStatWorker.MissingDays(existing: [], target, maxBackfillDays: 5);
 
         days.Should().HaveCount(5);
         days.First().Should().Be(new DateOnly(2026, 7, 6));
@@ -68,14 +68,15 @@ public class SiteDailyStatWorkerTests
     }
 
     [Fact]
-    public void MissingDays_ExistingRow_OnlyFillsAfterIt()
+    public void MissingDays_FillsWhatHasNoRow_TheDaysAfterTheLatestRow_AndAGapBeforeIt()
     {
-        var latest = new DateOnly(2026, 7, 8);
+        // The 7th failed while the 8th was written; it used to count as done for good.
+        DateOnly[] existing = [new(2026, 7, 6), new(2026, 7, 8)];
         var target = new DateOnly(2026, 7, 10);
 
-        List<DateOnly> days = SiteDailyStatWorker.MissingDays(latest, target, maxBackfillDays: 30);
+        List<DateOnly> days = SiteDailyStatWorker.MissingDays(existing, target, maxBackfillDays: 5);
 
-        days.Should().Equal(new DateOnly(2026, 7, 9), new DateOnly(2026, 7, 10));
+        days.Should().Equal(new DateOnly(2026, 7, 7), new DateOnly(2026, 7, 9), new DateOnly(2026, 7, 10));
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public class SiteDailyStatWorkerTests
     {
         var target = new DateOnly(2026, 7, 10);
 
-        List<DateOnly> days = SiteDailyStatWorker.MissingDays(target, target, maxBackfillDays: 30);
+        List<DateOnly> days = SiteDailyStatWorker.MissingDays([target.AddDays(-1), target], target, maxBackfillDays: 2);
 
         days.Should().BeEmpty();
     }
@@ -94,7 +95,7 @@ public class SiteDailyStatWorkerTests
         var latest = new DateOnly(2020, 1, 1); // long-empty table scenario
         var target = new DateOnly(2026, 7, 10);
 
-        List<DateOnly> days = SiteDailyStatWorker.MissingDays(latest, target, maxBackfillDays: 30);
+        List<DateOnly> days = SiteDailyStatWorker.MissingDays([latest], target, maxBackfillDays: 30);
 
         days.Should().HaveCount(30, "an ancient last row must not trigger a years-long backfill");
         days.Last().Should().Be(target);

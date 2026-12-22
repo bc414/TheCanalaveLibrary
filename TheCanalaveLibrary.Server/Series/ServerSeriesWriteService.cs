@@ -113,10 +113,10 @@ public class ServerSeriesWriteService(
 
         // Idempotent on the composite PK, in the statement: re-adding a member, or the loser of a
         // concurrent double add, lands 0 rows instead of a 500.
-        await writeDb.Database.ExecuteSqlAsync($"""
+        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO series_entries (series_id, story_id, order_index) VALUES ({seriesId}, {storyId}, {nextIndex})
             ON CONFLICT (series_id, story_id) DO NOTHING
-            """);
+            """));
     }
 
     public async Task RemoveStoryAsync(int seriesId, int storyId)

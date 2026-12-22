@@ -138,6 +138,21 @@ public sealed class SiteDailyStatAggregator(ApplicationDbContext context)
         UpsertDayAsync(statDate, DateTime.UtcNow, ct);
 
     /// <summary>
+    /// <see cref="UpsertDayAsync(DateOnly, DateTime, CancellationToken)"/> for each of <paramref name="days"/>.
+    /// One that fails does not stop the ones after it: the failures are thrown together once all have run.
+    /// </summary>
+    public async Task UpsertDaysAsync(IEnumerable<DateOnly> days, DateTime nowUtc, CancellationToken ct = default)
+    {
+        List<Exception> failures = [];
+        foreach (DateOnly day in days)
+        {
+            try { await UpsertDayAsync(day, nowUtc, ct); }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { failures.Add(ex); }
+        }
+        if (failures.Count > 0) throw new AggregateException(failures);
+    }
+
+    /// <summary>
     /// Upserts the row for <paramref name="statDate"/> (a completed UTC day). Idempotent — safe to
     /// call more than once for the same day (e.g. a retry, or the worker's bounded gap-fill). Whether
     /// <c>active_users</c> is counted is decided against <paramref name="nowUtc"/>
@@ -159,7 +174,7 @@ public sealed class SiteDailyStatAggregator(ApplicationDbContext context)
 
         try
         {
-            await context.Database.ExecuteSqlRawAsync(
+            await WriteTransaction.RunAsync(context, () => context.Database.ExecuteSqlRawAsync(
                 UpsertSql,
                 [
                     new NpgsqlParameter("stat_date", NpgsqlDbType.Date) { Value = statDate },
@@ -168,7 +183,7 @@ public sealed class SiteDailyStatAggregator(ApplicationDbContext context)
                     new NpgsqlParameter("measure_active", NpgsqlDbType.Boolean)
                         { Value = IsActiveUsersMeasurable(statDate, nowUtc) },
                 ],
-                ct);
+                ct));
 
             double durationMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
             CanalaveTelemetry.Marts.RecordRebuild("site_daily_stats", durationMs, rows: 1, success: true);

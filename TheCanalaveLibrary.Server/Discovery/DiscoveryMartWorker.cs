@@ -61,8 +61,8 @@ public sealed class DiscoveryMartWorker(
             }
             catch (Exception ex)
             {
-                // Previous live tables keep serving; retry at the next scheduled hour.
-                logger.LogError(ex, "Daily discovery-mart rebuild failed; previous mart data remains live");
+                // A failed mart's previous live table keeps serving; retry at the next scheduled hour.
+                logger.LogError(ex, "Daily discovery-mart rebuild failed; each mart that failed keeps its previous data");
             }
         }
     }
