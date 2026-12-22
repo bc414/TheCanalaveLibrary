@@ -241,10 +241,10 @@ async function workItem(item, mode) {
   if (next.pending[id]) return settle()
 
   phase('Build')
-  // Medium (owner's pick, 2026-12-20): its one-launch trial found no more problems per item than the xhigh launches
-  // before it, at well under half the builder's tokens; back to xhigh or high once must-fix findings or failed second
-  // looks rise above those launches.
-  const b = await call(`build:${id}`, buildPrompt(item, mode, attempt), { phase: 'Build', schema: BUILD, effort: 'medium' })
+  // Xhigh (owner ruling, 2026-12-21): usage is no bottleneck until 2027-01-03, and reviewers find fewer problems in an
+  // xhigh builder's work. After that date he rules again; medium, at about 37% less usage per ordinary bug, is the
+  // other setting that has been measured (on Opus 5.5).
+  const b = await call(`build:${id}`, buildPrompt(item, mode, attempt), { phase: 'Build', schema: BUILD, effort: 'xhigh' })
   steps.push(`build ${id}#${attempt}: ${b ? b.outcome : 'no result'}`)
   if (!b) return died('the builder', [])
   if (b.outcome === 'stop-requested') return end('stopped', 'a stop request')
