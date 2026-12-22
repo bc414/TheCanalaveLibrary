@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// Authenticates every request as whatever <see cref="FakeActiveUserContext"/> currently holds —
 /// lets HTTP-boundary tests (<c>Factory.CreateClient()</c>) exercise real
 /// <c>.RequireAuthorization()</c> gates via <see cref="IntegrationTestBase.SetActiveUser(int)"/>
-/// instead of a real Identity cookie sign-in flow (which no test in this suite performs). Registered
+/// instead of a real Identity cookie sign-in flow. Registered
 /// in <see cref="TestAppFactory"/> as the default authentication scheme, replacing
 /// <c>IdentityConstants.ApplicationScheme</c> for the test host only — <see cref="FakeActiveUserContext"/>
 /// itself (the app-level "who is the current user" service) is unaffected and still the single source

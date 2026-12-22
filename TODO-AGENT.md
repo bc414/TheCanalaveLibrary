@@ -284,7 +284,7 @@ next id: TA-0183
 
 ### TA-0063 · ruling · Two-factor sign-in and passkeys work end to end
 - do: a member can turn on two-factor sign-in with an authenticator app, sign in with its code and with a recovery code, reset and turn it off, and add, rename and remove a passkey and sign in with it, each flow driven end to end on the running site
-- why: the identity ruling keeps these flows because Brian intends to support them, yet no test tier or browser pass has ever driven one, so keeping them rests on the code looking intact; neither needs an outside provider (was tracker H9, MA-610)
+- why: the identity ruling keeps these flows because Brian intends to support them, yet the recovery-code sign-in is the only one a test runs to its end, so keeping the rest rests on the code looking intact; neither needs an outside provider (was tracker H9, MA-610)
 - code: TheCanalaveLibrary.Server/Identity/Pages, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
 - source: .claude/rules/features/identity.md
 - added: 2026-12-01
@@ -364,12 +364,6 @@ next id: TA-0183
 - why: it says the method throws InvalidOperationException, which answers 401, while the server throws ExternalVerificationValidationException (400); seen by TA-0110's finisher on 2026-12-20 beside the request doc that item corrected
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
-
-### TA-0159 · bug · Signing in with a hand-made return address outside the site may answer 500
-- do: the sign-in pages (login, register, external login, the two second-factor pages) send home every query ReturnUrl their redirect would refuse, such as an absolute address on another host, so a finished sign-in never answers 500, and still return a real ReturnUrl to its page
-- why: IdentityRedirectManager.RedirectTo hands an address that is not a well-formed relative URI to NavigationManager.ToBaseRelativePath, which throws ArgumentException for one outside the site's base; a different mechanism from LocalRedirect's, so TA-0147's fix does not reach it; found by reading in TA-0147's fidelity review on 2026-12-21 and confirmed by its finisher's reading, not observed
-- code: TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWith2fa.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWithRecoveryCode.razor
-- added: 2026-12-21
 
 ### TA-0163 · bug · Saving or deleting a story arc another tab already removed leaves its row listed
 - do: when saving or deleting an arc is refused because the arc is gone, the arcs panel keeps the refusal's message and reloads its arcs and its chapter preview, so the gone arc's row stops offering Save and Delete; a refusal of what the row holds, or for an expired session, keeps the author's unsaved rows

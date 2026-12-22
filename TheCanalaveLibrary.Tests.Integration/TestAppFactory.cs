@@ -97,11 +97,10 @@ public sealed class TestAppFactory(string connectionString) : WebApplicationFact
             services.AddScoped<IActiveUserContext>(sp => sp.GetRequiredService<FakeActiveUserContext>());
 
             // Redirect the default authentication scheme to TestAuthenticationHandler, which
-            // authenticates every request as whatever FakeActiveUserContext currently holds — no
-            // test in this suite performs a real Identity cookie sign-in, so without this,
-            // .RequireAuthorization()-gated endpoints hit via Factory.CreateClient() always 401
-            // regardless of SetActiveUser. IdentityConstants.ApplicationScheme stays registered
-            // (harmless, unused) — this only repoints which scheme is the default.
+            // authenticates every request as whatever FakeActiveUserContext currently holds — SetActiveUser
+            // sets no Identity cookie, so without this, .RequireAuthorization()-gated endpoints hit via
+            // Factory.CreateClient() always 401 regardless of it. IdentityConstants.ApplicationScheme stays
+            // registered for the sign-in pages — this only repoints which scheme is the default.
             services.AddAuthentication(o =>
             {
                 o.DefaultScheme = TestAuthenticationHandler.SchemeName;

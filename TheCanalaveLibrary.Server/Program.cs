@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics;
@@ -186,6 +187,12 @@ builder.Services.ConfigureApplicationCookie(options =>
         return Task.CompletedTask;
     };
 });
+
+// The sign-in pages and sign-out redirect by themselves. A cookie handler's own redirect puts the query's
+// ReturnUrl in the Location header as it came, and Kestrel throws on one outside ASCII. Every cookie, since
+// sign-out also clears the external sign-in's.
+builder.Services.ConfigureAll<CookieAuthenticationOptions>(options =>
+    options.Events.OnRedirectToReturnUrl = _ => Task.CompletedTask);
 
 builder.Services.AddIdentityCore<User>(options =>
     {

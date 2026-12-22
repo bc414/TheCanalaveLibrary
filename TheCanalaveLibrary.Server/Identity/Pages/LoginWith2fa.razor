@@ -37,7 +37,7 @@
     </EditForm>
     <p>
         Don't have access to your authenticator device? You can
-        <a href="Account/LoginWithRecoveryCode?ReturnUrl=@ReturnUrl" class="text-(--color-action-ink) hover:underline">log in with a recovery code</a>.
+        <a href="@($"Account/LoginWithRecoveryCode?ReturnUrl={Uri.EscapeDataString(ReturnUrl ?? "")}")" class="text-(--color-action-ink) hover:underline">log in with a recovery code</a>.
     </p>
 </div>
 
