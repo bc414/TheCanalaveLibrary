@@ -419,12 +419,6 @@ next id: TA-0217
 - code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/Pages/Login.razor
 - added: 2026-12-22
 
-### TA-0182 · bug · An outside sign-in that already has an account can make a second one nobody can sign in to
-- do: the outside sign-in page keeps a new account only when the sign-in was attached to it; when it was not, the page says why and stores no account
-- why: the page creates the account, then attaches the sign-in, and does nothing when the second step is refused; seen by TA-0177's finisher on 2026-12-22 in a throwaway test that sent the form again with another username and address, as going back to correct a mistyped address does: the page came back with no message, and the second account had no sign-in, no password and no confirmation mail, its username and address taken; nothing reaches it until a provider is configured
-- code: TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor
-- added: 2026-12-22
-
 ### TA-0183 · bug · A web address that names only an invisible text-direction mark answers the error page
 - do: a story's external link and an outside account's profile address made of `\\`, `//` or `file://` and a text-direction mark such as U+202E are refused with the message any other bad address gets; the story form stays open while one is typed; a story whose text links to one exports to Word with the link's text kept and the link dropped
 - why: `Uri.TryCreate` throws IndexOutOfRangeException for these where it should answer false, and only IdentityRedirectManager catches it; found by TA-0159's correctness reviewer and confirmed by its finisher on 2026-12-22 in throwaway tests: `POST /api/stories` and `POST /api/external-verification/accounts` answered 500, and DocxWriter threw on a link the sanitizer had let through while the other five writers did not; the story form by reading

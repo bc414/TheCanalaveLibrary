@@ -97,6 +97,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<IdentityRedirectManager>();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
 builder.Services.AddScoped<UserDeletionService>();
+builder.Services.AddScoped<ExternalLoginRegistrationService>();
 
 // Scoped "who is the current viewer" companion to User — settled WU12. Must be registered before the
 // DbContexts below resolve it as a constructor dependency for the content-rating query filter.

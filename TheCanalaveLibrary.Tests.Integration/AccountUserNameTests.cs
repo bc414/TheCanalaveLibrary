@@ -50,31 +50,19 @@ public sealed class AccountUserNameTests(PostgresFixture postgres) : Integration
     public async Task AnOutsideSignIn_TakesAChosenUsername_NeverTheAddress()
     {
         const string email = "outside@test.invalid";
-        CookieContainerHandler cookies = new();
-        cookies.Container.Add(new Uri("https://localhost"), ExternalSignInCookie(email));
-        using HttpClient client = Factory.CreateDefaultClient(new Uri("https://localhost"), cookies);
-        string form = await client.GetStringAsync("/Account/ExternalLogin?Action=LoginCallback");
-        string token = Regex.Match(form, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+        using HttpClient client = OutsideSignInClient(Factory, email);
+        string token = await OpenOutsideFormAsync(client);
 
-        using HttpResponseMessage refused = await RegisterAsync(email);
+        using HttpResponseMessage refused = await SendOutsideFormAsync(client, token, email, email);
         refused.StatusCode.Should().Be(HttpStatusCode.OK);
         (await refused.Content.ReadAsStringAsync()).Should().Contain("The Username must be 3 to 32 characters long");
 
-        using HttpResponseMessage registered = await RegisterAsync("Outside_Reader-1");
+        using HttpResponseMessage registered = await SendOutsideFormAsync(client, token, "Outside_Reader-1", email);
         registered.StatusCode.Should().Be(HttpStatusCode.Redirect);
         registered.Headers.Location!.ToString().Should().Contain("Account/RegisterConfirmation");
         User user = await FindUserAsync(email);
         user.UserName.Should().Be("Outside_Reader-1");
         user.ThemeId.Should().Be(1, "the default theme registration gives");
-
-        Task<HttpResponseMessage> RegisterAsync(string userName) => client.PostAsync("/Account/ExternalLogin",
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["_handler"] = "confirmation",
-                ["__RequestVerificationToken"] = token,
-                ["Input.UserName"] = userName,
-                ["Input.Email"] = email,
-            }));
     }
 
     /// <summary>The check on every page to come: Identity itself refuses an address as a username.</summary>
@@ -90,16 +78,32 @@ public sealed class AccountUserNameTests(PostgresFixture postgres) : Integration
             .Which.Code.Should().Be(nameof(IdentityErrorDescriber.InvalidUserName));
     }
 
-    /// <summary>The cookie an outside provider's callback leaves; no provider is configured to drive.</summary>
-    private Cookie ExternalSignInCookie(string email)
+    /// <summary>A browser holding the cookie an outside provider's callback leaves; no provider is configured to drive.</summary>
+    internal static HttpClient OutsideSignInClient(TestAppFactory factory, string email)
     {
-        CookieAuthenticationOptions options = Factory.Services
+        CookieAuthenticationOptions options = factory.Services
             .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ExternalScheme);
         ClaimsIdentity identity = new([new(ClaimTypes.NameIdentifier, "outside-key"), new(ClaimTypes.Email, email)], "Outside");
         AuthenticationProperties properties = new() { Items = { ["LoginProvider"] = "Outside" } };
-        return new Cookie(options.Cookie.Name!, options.TicketDataFormat.Protect(
-            new AuthenticationTicket(new ClaimsPrincipal(identity), properties, IdentityConstants.ExternalScheme)));
+        CookieContainerHandler cookies = new();
+        cookies.Container.Add(new Uri("https://localhost"), new Cookie(options.Cookie.Name!, options.TicketDataFormat.Protect(
+            new AuthenticationTicket(new ClaimsPrincipal(identity), properties, IdentityConstants.ExternalScheme))));
+        return factory.CreateDefaultClient(new Uri("https://localhost"), cookies);
     }
+
+    /// <summary>Opens the outside sign-in's registration form and returns the antiforgery token its sends carry.</summary>
+    internal static async Task<string> OpenOutsideFormAsync(HttpClient client) =>
+        Regex.Match(await client.GetStringAsync("/Account/ExternalLogin?Action=LoginCallback"),
+            "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+
+    internal static Task<HttpResponseMessage> SendOutsideFormAsync(HttpClient client, string token, string userName, string email) =>
+        client.PostAsync("/Account/ExternalLogin", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["_handler"] = "confirmation",
+            ["__RequestVerificationToken"] = token,
+            ["Input.UserName"] = userName,
+            ["Input.Email"] = email,
+        }));
 
     private async Task<User> FindUserAsync(string email)
     {
