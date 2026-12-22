@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0197
+next id: TA-0201
 
 ## Entries
 
@@ -519,4 +519,28 @@ next id: TA-0197
 - do: when saving a saved tag selection's new nickname or note is refused, the rename box stays open with both fields as they were typed and the refusal's message shows; it closes when the save is accepted, or when the selection is gone
 - why: SaveRenameAsync closes the box after UpdatePreservingTagsAsync, which catches the refusal itself, so it closes either way; seen by TA-0075's correctness reviewer in the browser on 2026-12-22 with a nickname another selection had, and confirmed by its finisher's reading
 - code: TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
+- added: 2026-12-22
+
+### TA-0197 · bug · A story button's saved change is taken back, and can be erased, when the next one is refused
+- do: when a story's interaction panel saves one change while the reader has already made the next, and the next is then refused, the panel goes back to the saved change, the page showing the panel has been told of it, and no later click writes it away
+- why: a save accepted after a newer click is neither kept as the panel's confirmed state nor reported through OnStateSaved, on the ground that the newer save will replace it, so a refusal of that one goes back to before both; the next click then sends all six bits from there, and the server clears the saved favorite and its date; the panel's half was seen by TA-0166's builder in a throwaway component test and by its correctness reviewer in the browser on 2026-12-22, the erasing by its fidelity reviewer's and its finisher's reading
+- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor
+- added: 2026-12-22
+
+### TA-0198 · bug · A refused like's message stays after the like is saved
+- do: clicking Like on a comment or a recommendation clears the section's earlier message, so an accepted like leaves no refusal on the page, as a blog post's like does
+- why: HandleLike sets the section's error and never clears it, unlike the sections' other actions; seen by TA-0166's builder in the browser on 2026-12-22, `Your session has expired` still showing after signing in again and a like the server saved
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+- added: 2026-12-22
+
+### TA-0199 · bug · Two quick clicks on a list in a story card's menu replace the card with an error
+- do: after an accepted write, a story card's list menu and a recommendation's Hidden Gem toggle find the changed row by its id in the list as it then is: two quick clicks on one list leave the card standing with the list's tick as the server has it, and a list reloaded during the write is changed at that row or not at all
+- why: the menu looks the clicked row up by value after the write, so once the first click has replaced it the second gets index -1, and the exception reaches the card's error boundary; the Hidden Gem toggle takes its row's index before the write and uses it after, so a reload between the two can mark another card or report an accepted change as failed; the menu was seen by TA-0166's correctness reviewer on /discover on 2026-12-22, the toggle found by its finisher's reading, not driven
+- code: TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+- added: 2026-12-22
+
+### TA-0200 · bug · A blog post's like answered after the reader moved to another post changes the other post's like
+- do: a like on a blog post whose answer comes after the reader has gone on to another post, from a notification for instance, changes nothing on the other post's page, whether it was accepted or refused
+- why: the page is reused from one post to the next, and HandleLikeAsync writes the answer, or its rollback and message, to whichever post is showing; found by TA-0166's finisher's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor
 - added: 2026-12-22
