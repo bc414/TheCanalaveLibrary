@@ -14,11 +14,11 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// Render tests for <see cref="SavedTagSelectionLoadFlyout"/> (WU43). Covers: hidden for
 /// anonymous viewers (the wrapper's bare <c>&lt;AuthorizeView&gt;</c> gate — see
 /// <c>layer3-logic.md</c> "Deferring DI Behind AuthorizeView"), list rendering + nickname text-filter
-/// + sort, Apply raising <see cref="SavedTagSelectionLoadFlyout.OnApply"/> with hydrated detail, and
-/// the row ⋯ menu's Delete action (via the nested <c>ConfirmDialog</c>).
+/// + sort, Apply raising <see cref="SavedTagSelectionLoadFlyout.OnApply"/> with hydrated detail, what
+/// the row ⋯ menu's Rename, Make-public and Overwrite each send, and its Delete action (via the nested
+/// <c>ConfirmDialog</c>).
 ///
-/// <b>Not tested here:</b> Overwrite/Rename/Make-public row actions (thin wrappers over
-/// <c>ISavedTagSelectionWriteService.UpdateAsync</c>, exercised at the Integration tier by
+/// <b>Not tested here:</b> what the server stores of a row action (Integration,
 /// <c>SavedTagSelectionServiceTests</c>); live visual rendering (sign-off).
 /// Tier: RazorComponents (bUnit, no host or DB).
 /// </summary>
@@ -133,6 +133,40 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
 
         // Flyout closes after Apply.
         cut.Markup.Should().NotContain("Saved tag selections");
+    }
+
+    [Fact]
+    public async Task ARowAction_SendsWhatItChanges_AndNothingElse()
+    {
+        // The rest, sent along, once undid the action clicked before it.
+        _auth.SetAuthorized("user");
+        _readService.MySelections = [new SavedTagSelectionSummaryDto(1, "Temp", "note", false, DateTime.UtcNow, 1, 0)];
+        IRenderedComponent<SavedTagSelectionLoadFlyout> cut = Render<SavedTagSelectionLoadFlyout>(p => p
+            .Add(c => c.CurrentIncludedTagIds, [10])
+            .Add(c => c.CurrentExcludedTagIds, [20]));
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
+        async Task chooseAsync(string action)
+        {
+            await cut.Find("button[aria-label='More actions']").ClickAsync(new MouseEventArgs());
+            await cut.FindButton(action).ClickAsync(new MouseEventArgs());
+        }
+
+        await chooseAsync("Make public");
+        _writeService.LastUpdate.Should().Be(new SavedTagSelectionUpdate(IsPublic: true));
+
+        await chooseAsync("Overwrite tags with current");
+        _writeService.LastUpdate.Should().BeEquivalentTo(new SavedTagSelectionUpdate(IncludedTagIds: [10], ExcludedTagIds: [20]));
+
+        await chooseAsync("Rename / edit note");
+        await cut.Find("input[type=text]").InputAsync(new ChangeEventArgs { Value = "Kept" });
+        await cut.Find("input[type=text]").InputAsync(new ChangeEventArgs { Value = "Temp" });
+        await cut.FindButton("Save").ClickAsync(new MouseEventArgs());
+        _writeService.LastUpdate.Should().Be(new SavedTagSelectionUpdate(Nickname: "Temp"), "a name typed back is still a change");
+
+        await chooseAsync("Rename / edit note");
+        await cut.Find("textarea").InputAsync(new ChangeEventArgs { Value = "" });
+        await cut.FindButton("Save").ClickAsync(new MouseEventArgs());
+        _writeService.LastUpdate.Should().Be(new SavedTagSelectionUpdate(Description: ""));
     }
 
     [Fact]

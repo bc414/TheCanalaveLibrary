@@ -320,7 +320,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "blog_post_comments.comment_id", "chapter_comments.comment_id", "group_comments.comment_id", "user_profile_comments.comment_id",
         "group_blog_posts.blog_post_id", "profile_blog_posts.blog_post_id", "site_blog_posts.blog_post_id",
         "blog_post_polls.poll_id", "site_polls.poll_id", "chapter_contents.chapter_id", "recommendation_details.recommendation_id",
-        "story_details.story_id", "story_listings.story_id",
+        "story_details.story_id", "story_listings.story_id", "saved_tag_selection_entries.saved_tag_selection_id",
 
         // The insert takes the caller's attribution, which goes with the recommendation.
         "recommendation_successes.recommendation_id",
@@ -333,7 +333,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "poll_votes.poll_id+allow_multiple", "poll_votes.poll_id+poll_option_id",
 
         // Part of one record's own save. An edit whose record is deleted mid-save still answers an internal error.
-        "chapters.primary_content_id", "poll_options.poll_id", "saved_tag_selection_entries.saved_tag_selection_id",
+        "chapters.primary_content_id", "poll_options.poll_id",
         "story_character_pairing_members.story_character_id", "story_character_pairing_members.story_character_pairing_id",
         "story_character_pairings.story_id", "story_characters.story_id", "story_external_links.story_id",
 

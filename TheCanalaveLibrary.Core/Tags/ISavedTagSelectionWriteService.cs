@@ -15,14 +15,13 @@ public interface ISavedTagSelectionWriteService
     Task<int> CreateAsync(SavedTagSelectionInput input);
 
     /// <summary>
-    /// Overwrites an existing selection's nickname, description, public flag, and tag entries
-    /// (replaces the entry set wholesale — not a merge). Owner-only — another user's selection throws
-    /// the same <see cref="KeyNotFoundException"/> as a missing one. Backs all four Load-flyout ⋯ actions
-    /// (overwrite tags / rename / edit note / make public-private) — the caller assembles the full
-    /// <see cref="SavedTagSelectionInput"/> reflecting the single field it changed plus the rest
-    /// unchanged.
+    /// Changes what <paramref name="update"/> names of an existing selection and leaves the rest as it is
+    /// stored; a tag list it names replaces the stored one wholesale, not a merge. Owner-only — another
+    /// user's selection throws the same <see cref="KeyNotFoundException"/> as a missing one. Refused as
+    /// <see cref="CreateAsync"/> refuses if the selection would end up invalid. Backs all four Load-flyout
+    /// ⋯ actions (overwrite tags / rename / edit note / make public-private).
     /// </summary>
-    Task UpdateAsync(int id, SavedTagSelectionInput input);
+    Task UpdateAsync(int id, SavedTagSelectionUpdate update);
 
     /// <summary>Deletes a selection. Owner-only, refused as <see cref="UpdateAsync"/> refuses.</summary>
     Task DeleteAsync(int id);

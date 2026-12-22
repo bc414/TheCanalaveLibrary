@@ -39,28 +39,46 @@ public class ServerSavedTagSelectionWriteService(
         return selection.SavedTagSelectionId;
     }
 
-    public async Task UpdateAsync(int id, SavedTagSelectionInput input)
+    public async Task UpdateAsync(int id, SavedTagSelectionUpdate update)
     {
         int userId = ActiveUser.RequireUserId();
 
-        SavedTagSelection selection = await writeDb.SavedTagSelections
-            .Include(s => s.Entries)
-            .FirstOrDefaultAsync(s => s.SavedTagSelectionId == id && s.UserId == userId)
-            ?? throw NotFound(id);
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            // Two changes of one selection at once: the later waits here, then builds on what the first stored.
+            // Unlocked, two overwrites delete the same entries, and the later fails on finding them gone.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM saved_tag_selections WHERE saved_tag_selection_id = {id} FOR NO KEY UPDATE");
 
-        bool nicknameExists = await NicknameExistsAsync(userId, input.Nickname, excludeId: id);
-        List<string> errors = input.CanSave(nicknameExists);
-        if (errors.Count > 0) throw new SavedTagSelectionValidationException(errors);
+            SavedTagSelection selection = await writeDb.SavedTagSelections
+                .Include(s => s.Entries)
+                .FirstOrDefaultAsync(s => s.SavedTagSelectionId == id && s.UserId == userId)
+                ?? throw NotFound(id);
 
-        selection.Nickname = input.Nickname.Trim();
-        selection.Description = NormalizeDescription(input.Description);
-        selection.IsPublic = input.IsPublic;
+            // The selection as this change leaves it, for the same check a create passes.
+            SavedTagSelectionInput changed = new(
+                update.Nickname ?? selection.Nickname,
+                update.Description ?? selection.Description,
+                update.IsPublic ?? selection.IsPublic,
+                update.IncludedTagIds ?? [.. selection.Entries.Where(e => !e.IsExcluded).Select(e => e.TagId)],
+                update.ExcludedTagIds ?? [.. selection.Entries.Where(e => e.IsExcluded).Select(e => e.TagId)]);
 
-        // Replace entries wholesale, not a merge — see ISavedTagSelectionWriteService.UpdateAsync doc.
-        writeDb.SavedTagSelectionEntries.RemoveRange(selection.Entries);
-        selection.Entries = BuildEntries(input);
+            bool nicknameExists = await NicknameExistsAsync(userId, changed.Nickname, excludeId: id);
+            List<string> errors = changed.CanSave(nicknameExists);
+            if (errors.Count > 0) throw new SavedTagSelectionValidationException(errors);
 
-        await writeDb.SaveChangesAsync();
+            selection.Nickname = changed.Nickname.Trim();
+            selection.Description = NormalizeDescription(changed.Description);
+            selection.IsPublic = changed.IsPublic;
+
+            if (update.IncludedTagIds is not null || update.ExcludedTagIds is not null)
+            {
+                writeDb.SavedTagSelectionEntries.RemoveRange(selection.Entries);
+                selection.Entries = BuildEntries(changed);
+            }
+
+            await writeDb.SaveChangesAsync();
+        });
     }
 
     public async Task DeleteAsync(int id)

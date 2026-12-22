@@ -23,9 +23,9 @@ public sealed class ClientSavedTagSelectionWriteService(HttpClient http)
         return await response.Content.ReadFromJsonAsync<int>();
     }
 
-    public async Task UpdateAsync(int id, SavedTagSelectionInput input)
+    public async Task UpdateAsync(int id, SavedTagSelectionUpdate update)
     {
-        HttpResponseMessage response = await Http.PutAsJsonAsync($"api/saved-tag-selections/{id}", input);
+        HttpResponseMessage response = await Http.PutAsJsonAsync($"api/saved-tag-selections/{id}", update);
         await ThrowIfWriteFailedAsync(response);
     }
 

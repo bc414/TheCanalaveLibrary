@@ -265,7 +265,7 @@ public class LateAnswerTests
             cut.Find("input[type=text]").Input(name);
         }
         type(0, "first");
-        desk.HoldNext(nameof(ISavedTagSelectionReadService.GetSelectionDetailAsync));
+        desk.HoldNext(nameof(ISavedTagSelectionWriteService.UpdateAsync));
         Press("Save")(cut);
         type(1, "second");
 

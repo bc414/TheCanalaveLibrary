@@ -62,8 +62,8 @@ public static class SavedTagSelectionEndpoints
                     Results.Ok(await selections.CreateAsync(input))))
             .RequireAuthorization();
 
-        group.MapPut("/{id:int}", (ISavedTagSelectionWriteService selections, int id, SavedTagSelectionInput input) =>
-                EndpointHelpers.NoContentAsync(() => selections.UpdateAsync(id, input)))
+        group.MapPut("/{id:int}", (ISavedTagSelectionWriteService selections, int id, SavedTagSelectionUpdate update) =>
+                EndpointHelpers.NoContentAsync(() => selections.UpdateAsync(id, update)))
             .RequireAuthorization();
 
         group.MapDelete("/{id:int}", (ISavedTagSelectionWriteService selections, int id) =>

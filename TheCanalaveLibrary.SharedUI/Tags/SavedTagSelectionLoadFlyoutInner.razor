@@ -111,10 +111,10 @@
                                         <div class="mt-2 flex flex-col gap-2 border-t border-(--color-border) pt-2">
                                             <input type="text" maxlength="@SavedTagSelectionValidations.MaxNicknameLength"
                                                    class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                                                   @bind="_renameNickname" @bind:event="oninput" />
+                                                   @bind="_renameNickname" @bind:event="oninput" @bind:after="() => _renameNicknameTyped = true" />
                                             <textarea rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
                                                       class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                                                      @bind="_renameDescription" @bind:event="oninput"></textarea>
+                                                      @bind="_renameDescription" @bind:event="oninput" @bind:after="() => _renameDescriptionTyped = true"></textarea>
                                             <div class="flex justify-end gap-2">
                                                 <button type="button" class="rounded-md border border-(--color-border) px-2 py-1 text-xs transition-colors hover:bg-(--color-surface-hover)" @onclick="CancelRename">Cancel</button>
                                                 <button type="button" class="rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover)" @onclick="() => SaveRenameAsync(row.Id)">Save</button>
@@ -169,6 +169,8 @@
     private int? _renamingId;
     private string _renameNickname = string.Empty;
     private string _renameDescription = string.Empty;
+    private bool _renameNicknameTyped;
+    private bool _renameDescriptionTyped;
     private int? _confirmDeleteId;
 
     private IReadOnlyList<SavedTagSelectionSummaryDto> FilteredSelections =>
@@ -260,11 +262,6 @@
         _errors = [.. refusal, .. _errors];
     }
 
-    // The read answers null for a selection that is gone.
-    private async Task<SavedTagSelectionDetailDto> LoadDetailAsync(int id) =>
-        await ReadService.GetSelectionDetailAsync(id)
-        ?? throw new KeyNotFoundException($"Saved tag selection {id} not found.");
-
     private void ClearErrors()
     {
         _errors = [];
@@ -291,7 +288,9 @@
         SavedTagSelectionDetailDto detail;
         try
         {
-            detail = await LoadDetailAsync(id);
+            // The read answers null for a selection that is gone.
+            detail = await ReadService.GetSelectionDetailAsync(id)
+                ?? throw new KeyNotFoundException($"Saved tag selection {id} not found.");
         }
         catch (Exception ex) when (apply != _applies)
         {
@@ -314,30 +313,30 @@
         _renamingId = row.Id;
         _renameNickname = row.Nickname;
         _renameDescription = row.Description ?? string.Empty;
+        _renameNicknameTyped = _renameDescriptionTyped = false;
     }
 
     private void CancelRename() => _renamingId = null;
 
     private async Task SaveRenameAsync(int id)
     {
-        // Taken at the click: by the time the selection has been read, another row's box may be open.
-        (string nickname, string description) = (_renameNickname, _renameDescription);
-        await UpdatePreservingTagsAsync(id, input => input with { Nickname = nickname, Description = description });
+        // What was typed, not what differs from the row: a name typed back undoes a save not answered yet.
+        await UpdateAsync(id, new(
+            Nickname: _renameNicknameTyped ? _renameNickname : null,
+            Description: _renameDescriptionTyped ? _renameDescription : null));
         if (_renamingId == id) _renamingId = null;
     }
 
     private async Task OverwriteTagsAsync(SavedTagSelectionSummaryDto row)
     {
         _menuOpenId = null;
-        // Taken at the click, as the rename's values are: the flyout can be closed and the filter changed meanwhile.
-        (IReadOnlyList<int> included, IReadOnlyList<int> excluded) = (CurrentIncludedTagIds, CurrentExcludedTagIds);
-        await UpdatePreservingTagsAsync(row.Id, input => input with { IncludedTagIds = included, ExcludedTagIds = excluded });
+        await UpdateAsync(row.Id, new(IncludedTagIds: CurrentIncludedTagIds, ExcludedTagIds: CurrentExcludedTagIds));
     }
 
     private async Task TogglePublicAsync(SavedTagSelectionSummaryDto row)
     {
         _menuOpenId = null;
-        await UpdatePreservingTagsAsync(row.Id, input => input with { IsPublic = !row.IsPublic });
+        await UpdateAsync(row.Id, new(IsPublic: !row.IsPublic));
     }
 
     private void BeginDelete(int id)
@@ -363,27 +362,14 @@
         await RefreshAsync();
     }
 
-    /// <summary>
-    /// Loads the current full detail for <paramref name="id"/>, applies <paramref name="mutate"/> to
-    /// build the new input, then calls UpdateAsync — which replaces entries wholesale — so a
-    /// single-field row action (rename, publish toggle, overwrite tags) never silently drops the rest
-    /// of the selection.
-    /// </summary>
-    private async Task UpdatePreservingTagsAsync(int id, Func<SavedTagSelectionInput, SavedTagSelectionInput> mutate)
+    // A row action names only what it changes: the next can be clicked before this one is answered, and
+    // whatever else it sent would undo it.
+    private async Task UpdateAsync(int id, SavedTagSelectionUpdate update)
     {
         ClearErrors();
         try
         {
-            SavedTagSelectionDetailDto detail = await LoadDetailAsync(id);
-
-            SavedTagSelectionInput current = new(
-                detail.Nickname,
-                detail.Description,
-                detail.IsPublic,
-                [.. detail.IncludedTags.Select(t => t.TagId)],
-                [.. detail.ExcludedTags.Select(t => t.TagId)]);
-
-            await WriteService.UpdateAsync(id, mutate(current));
+            await WriteService.UpdateAsync(id, update);
             await RefreshAsync();
         }
         catch (Exception ex)

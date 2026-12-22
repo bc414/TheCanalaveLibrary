@@ -53,7 +53,13 @@ internal sealed class FakeSavedTagSelectionWriteService : ISavedTagSelectionWrit
         return Task.FromResult(NextId);
     }
 
-    public Task UpdateAsync(int id, SavedTagSelectionInput input) => Task.CompletedTask;
+    public SavedTagSelectionUpdate? LastUpdate { get; private set; }
+
+    public Task UpdateAsync(int id, SavedTagSelectionUpdate update)
+    {
+        LastUpdate = update;
+        return Task.CompletedTask;
+    }
 
     public Task DeleteAsync(int id)
     {

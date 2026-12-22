@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -101,7 +103,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
         SetActiveUser(_ownerId);
         int id = await CreateAsync(new SavedTagSelectionInput("Original", null, false, [tagA], []));
 
-        await UpdateAsync(id, new SavedTagSelectionInput("Renamed", "new note", true, [tagB], []));
+        await UpdateAsync(id, new SavedTagSelectionUpdate("Renamed", "new note", true, [tagB], []));
 
         SavedTagSelectionDetailDto? detail = await GetDetailAsync(id);
         detail!.Nickname.Should().Be("Renamed");
@@ -119,8 +121,60 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
         int id = await CreateAsync(new SavedTagSelectionInput("Locked", null, false, [tagId], []));
 
         SetActiveUser(_otherUserId);
-        Func<Task> act = () => UpdateAsync(id, new SavedTagSelectionInput("Hacked", null, false, [tagId], []));
+        Func<Task> act = () => UpdateAsync(id, new SavedTagSelectionUpdate("Hacked"));
         await act.Should().ThrowAsync<KeyNotFoundException>(); // a private selection's existence stays unobservable
+    }
+
+    [Fact]
+    public async Task UpdateAsync_OverHttp_ChangesOnlyWhatItNames()
+    {
+        int tagA = await SeedTagAsync();
+        int tagB = await SeedTagAsync();
+        int tagC = await SeedTagAsync();
+        SetActiveUser(_ownerId);
+        int id = await CreateAsync(new SavedTagSelectionInput("Before", "old note", false, [tagA], [tagB]));
+        ClientSavedTagSelectionWriteService client = new(Factory.CreateClient());
+
+        await client.UpdateAsync(id, new SavedTagSelectionUpdate(Nickname: "After", Description: "new note"));
+        await client.UpdateAsync(id, new SavedTagSelectionUpdate(IsPublic: true));
+        SavedTagSelectionDetailDto detail = (await GetDetailAsync(id))!;
+        detail.Should().BeEquivalentTo(new { Nickname = "After", Description = "new note", IsPublic = true });
+        detail.IncludedTags.Should().ContainSingle(t => t.TagId == tagA);
+        detail.ExcludedTags.Should().ContainSingle(t => t.TagId == tagB);
+
+        // An empty value is a change, where a missing one is none.
+        await client.UpdateAsync(id, new SavedTagSelectionUpdate(IncludedTagIds: [tagC], ExcludedTagIds: []));
+        await client.UpdateAsync(id, new SavedTagSelectionUpdate(Description: ""));
+        detail = (await GetDetailAsync(id))!;
+        detail.Should().BeEquivalentTo(new { Nickname = "After", Description = (string?)null, IsPublic = true });
+        detail.IncludedTags.Should().ContainSingle(t => t.TagId == tagC);
+        detail.ExcludedTags.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_DuringAnotherOverwriteOfItsTags_WaitsForIt_ThenReplacesWhatItStored()
+    {
+        int tagA = await SeedTagAsync();
+        int tagB = await SeedTagAsync();
+        int tagC = await SeedTagAsync();
+        SetActiveUser(_ownerId);
+        int id = await CreateAsync(new SavedTagSelectionInput("Mine", null, false, [tagA], []));
+        await using NpgsqlConnection competing = new(ConnectionString);
+        await competing.OpenAsync();
+        await using NpgsqlTransaction tx = await competing.BeginTransactionAsync();
+        await using (NpgsqlCommand overwrite = new($"""
+            SELECT 1 FROM saved_tag_selections WHERE saved_tag_selection_id = {id} FOR NO KEY UPDATE;
+            DELETE FROM saved_tag_selection_entries WHERE saved_tag_selection_id = {id};
+            INSERT INTO saved_tag_selection_entries (saved_tag_selection_id, tag_id, is_excluded) VALUES ({id}, {tagB}, false);
+            """, competing, tx))
+            await overwrite.ExecuteNonQueryAsync();
+
+        Task update = UpdateAsync(id, new SavedTagSelectionUpdate(IncludedTagIds: [tagC], ExcludedTagIds: []));
+        (await WaitUntilAsync(AnyLockWaitAsync)).Should().BeTrue("the update reached the row the other overwrite holds");
+        await tx.CommitAsync();
+        await update;
+
+        (await GetDetailAsync(id))!.IncludedTags.Should().ContainSingle().Which.TagId.Should().Be(tagC);
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -346,7 +400,7 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_otherUserId);
         int copyId = await CopyAsync(sourceId);
-        await UpdateAsync(copyId, new SavedTagSelectionInput("Edited Copy", null, false, [tag2], []));
+        await UpdateAsync(copyId, new SavedTagSelectionUpdate("Edited Copy", null, false, [tag2], []));
 
         SetActiveUser(_ownerId);
         SavedTagSelectionDetailDto? source = await GetDetailAsync(sourceId);
@@ -593,11 +647,11 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
         return await svc.CreateAsync(input);
     }
 
-    private async Task UpdateAsync(int id, SavedTagSelectionInput input)
+    private async Task UpdateAsync(int id, SavedTagSelectionUpdate update)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ISavedTagSelectionWriteService svc = scope.ServiceProvider.GetRequiredService<ISavedTagSelectionWriteService>();
-        await svc.UpdateAsync(id, input);
+        await svc.UpdateAsync(id, update);
     }
 
     private async Task DeleteAsync(int id)

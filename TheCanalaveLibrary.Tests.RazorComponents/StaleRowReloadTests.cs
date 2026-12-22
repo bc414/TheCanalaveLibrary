@@ -140,6 +140,7 @@ public class StaleRowReloadTests : BunitContext
         Services.AddSingleton(reads);
         Services.AddSingleton<IUserSettingsService>(new FakeUserSettingsService());
         Script<ISavedTagSelectionWriteService>()
+            .On(nameof(ISavedTagSelectionWriteService.UpdateAsync), Refuse(new KeyNotFoundException()))
             .On(nameof(ISavedTagSelectionWriteService.DeleteAsync), Refuse(new KeyNotFoundException()));
         IRenderedComponent<SavedTagSelectionLoadFlyout> cut = Render<SavedTagSelectionLoadFlyout>();
         await cut.Find("button").ClickAsync(new());
