@@ -42,8 +42,19 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         "ck_story_lineages_no_self",
         "ck_story_tags_priority",
         "ck_user_chapter_interactions_read_progress",
+        "ck_users_allow_private_messages",
+        "ck_users_allow_profile_comments",
         "ck_users_default_pagination_size",
+        "ck_users_default_search_sort",
+        "ck_users_default_story_rating",
+        "ck_users_font_name",
+        "ck_users_font_size",
+        "ck_users_line_height",
+        "ck_users_profile_visibility",
+        "ck_users_reading_background",
+        "ck_users_saved_tag_selection_sort",
         "ck_users_suspension",
+        "ck_users_text_width",
         "ck_vouches_no_self",
     ];
 
@@ -243,6 +254,43 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         foreach (int size in new[] { 0, Paging.MaxSize + 1 })
             await ExpectViolationAsync(Update(size), PostgresErrorCodes.CheckViolation, "ck_users_default_pagination_size");
         await ExecuteAsync(Update(Paging.MaxSize));
+    }
+
+    [Theory]
+    [InlineData("reader_settings", "FontSize", "ck_users_font_size", new[] { "11", "33" }, new[] { "12", "32" })]
+    [InlineData("reader_settings", "LineHeight", "ck_users_line_height", new[] { "0.9", "3.1" }, new[] { "1", "3" })]
+    [InlineData("reader_settings", "TextWidth", "ck_users_text_width", new[] { "399", "1401" }, new[] { "400", "1400" })]
+    [InlineData("reader_settings", "DefaultSearchSort", "ck_users_default_search_sort", new[] { "-1", "5" }, new[] { "0", "4" })]
+    [InlineData("reader_settings", "ReadingBackground", "ck_users_reading_background", new[] { "-1", "4" }, new[] { "0", "3" })]
+    [InlineData("reader_settings", "SavedTagSelectionSort", "ck_users_saved_tag_selection_sort", new[] { "-1", "4" }, new[] { "0", "3" })]
+    [InlineData("privacy_settings", "ProfileVisibility", "ck_users_profile_visibility", new[] { "-1", "3" }, new[] { "0", "2" })]
+    [InlineData("privacy_settings", "AllowProfileComments", "ck_users_allow_profile_comments", new[] { "-1", "4" }, new[] { "0", "3" })]
+    [InlineData("privacy_settings", "AllowPrivateMessages", "ck_users_allow_private_messages", new[] { "-1", "4" }, new[] { "0", "3" })]
+    [InlineData("author_settings", "DefaultStoryRating", "ck_users_default_story_rating", new[] { "-1", "3" }, new[] { "0", "2" })]
+    public async Task Users_ASettingOutsideItsDomain_IsRefused(
+        string column, string field, string check, string[] refused, string[] accepted)
+    {
+        int userId = await SeedUserAsync("Settings");
+        // create_missing is false: a field the JSON does not hold would leave the accepted updates proving nothing.
+        string Update(string value) =>
+            $"UPDATE \"AspNetUsers\" SET {column} = jsonb_set({column}, '{{{field}}}', '{value}', false) WHERE id = {userId}";
+
+        foreach (string value in refused)
+            await ExpectViolationAsync(Update(value), PostgresErrorCodes.CheckViolation, check);
+        foreach (string value in accepted)
+            await ExecuteAsync(Update(value));
+    }
+
+    [Fact]
+    public async Task Users_FontNamePastItsLength_IsRefused()
+    {
+        int userId = await SeedUserAsync("Font");
+        string Update(int length) =>
+            $"UPDATE \"AspNetUsers\" SET reader_settings = jsonb_set(reader_settings, '{{FontName}}', to_jsonb(repeat('a', {length}))) WHERE id = {userId}";
+
+        await ExpectViolationAsync(Update(UserSettingsValidations.MaxFontNameLength + 1),
+            PostgresErrorCodes.CheckViolation, "ck_users_font_name");
+        await ExecuteAsync(Update(UserSettingsValidations.MaxFontNameLength));
     }
 
     [Fact]

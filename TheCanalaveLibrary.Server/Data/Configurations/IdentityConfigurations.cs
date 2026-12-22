@@ -41,6 +41,33 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             "ck_users_default_pagination_size",
             $"(reader_settings->>'DefaultPaginationSize')::int BETWEEN 1 AND {Paging.MaxSize}"));
 
+        // The settings groups' other fixed domains, the ones UserSettingsValidations refuses.
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_users_font_name",
+                $"length(reader_settings->>'FontName') <= {UserSettingsValidations.MaxFontNameLength}");
+            t.HasCheckConstraint("ck_users_font_size",
+                $"(reader_settings->>'FontSize')::int BETWEEN {UserSettingsValidations.MinFontSize} AND {UserSettingsValidations.MaxFontSize}");
+            t.HasCheckConstraint("ck_users_line_height",
+                $"(reader_settings->>'LineHeight')::real BETWEEN {UserSettingsValidations.MinLineHeight} AND {UserSettingsValidations.MaxLineHeight}");
+            t.HasCheckConstraint("ck_users_text_width",
+                $"(reader_settings->>'TextWidth')::int BETWEEN {UserSettingsValidations.MinTextWidth} AND {UserSettingsValidations.MaxTextWidth}");
+            t.HasCheckConstraint("ck_users_default_search_sort",
+                DefinedEnum.In<DefaultSortOrder>("(reader_settings->>'DefaultSearchSort')::int"));
+            t.HasCheckConstraint("ck_users_reading_background",
+                DefinedEnum.In<ReadingBackgroundEnum>("(reader_settings->>'ReadingBackground')::int"));
+            t.HasCheckConstraint("ck_users_saved_tag_selection_sort",
+                DefinedEnum.In<SavedTagSelectionSortEnum>("(reader_settings->>'SavedTagSelectionSort')::int"));
+            t.HasCheckConstraint("ck_users_profile_visibility",
+                DefinedEnum.In<ProfileVisibility>("(privacy_settings->>'ProfileVisibility')::int"));
+            t.HasCheckConstraint("ck_users_allow_profile_comments",
+                DefinedEnum.In<SocialInteractionPermission>("(privacy_settings->>'AllowProfileComments')::int"));
+            t.HasCheckConstraint("ck_users_allow_private_messages",
+                DefinedEnum.In<SocialInteractionPermission>("(privacy_settings->>'AllowPrivateMessages')::int"));
+            t.HasCheckConstraint("ck_users_default_story_rating",
+                DefinedEnum.In<Rating>("(author_settings->>'DefaultStoryRating')::int"));
+        });
+
         // 1-to-1 Cascade (Personal data that MUST be deleted with the user)
         builder.HasOne(u => u.UserStat)
             .WithOne(s => s.User)

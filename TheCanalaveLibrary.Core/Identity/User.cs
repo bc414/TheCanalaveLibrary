@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.Core;
 public class ReaderSettings
 {
     // Font and Layout
-    [MaxLength(100)]
+    [MaxLength(UserSettingsValidations.MaxFontNameLength)]
     public string FontName { get; set; } = "Georgia";
     public int FontSize { get; set; } = 16; // Stored in px
     public float LineHeight { get; set; } = 1.5f; // Stored as an 'em' multiplier
@@ -28,9 +28,8 @@ public class ReaderSettings
     public DefaultSortOrder DefaultSearchSort { get; set; } = DefaultSortOrder.DatePublished;
 
     /// <summary>
-    /// Default sort for the <c>SavedTagSelectionLoadFlyout</c> list (WU43) — stored in the
-    /// existing warm-settings JSON blob, no migration. Seeds the flyout's initial sort; the user can
-    /// still change it per-open without persisting.
+    /// Default sort for the <c>SavedTagSelectionLoadFlyout</c> list (WU43). Seeds the flyout's
+    /// initial sort; the user can still change it per-open without persisting.
     /// </summary>
     public SavedTagSelectionSortEnum SavedTagSelectionSort { get; set; } = SavedTagSelectionSortEnum.DateCreatedDesc;
 }

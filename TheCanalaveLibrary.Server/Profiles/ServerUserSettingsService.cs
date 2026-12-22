@@ -132,10 +132,11 @@ public class ServerUserSettingsService(
     {
         int userId = RequireCurrentUserId();
 
+        List<string> errors = dto.CanSave();
         // Past Paging's ceiling the pager would count pages the server never serves; ck_users_default_pagination_size holds it too.
         if (dto.DefaultPaginationSize is < 1 or > Paging.MaxSize)
-            throw new UserSettingsValidationException(
-                [$"The default page size must be between 1 and {Paging.MaxSize}."]);
+            errors.Add($"The default page size must be between 1 and {Paging.MaxSize}.");
+        if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
         User user = await writeDb.Users.FindAsync(userId)
             ?? throw new InvalidOperationException($"User {userId} not found.");
@@ -162,6 +163,9 @@ public class ServerUserSettingsService(
     {
         int userId = RequireCurrentUserId();
 
+        List<string> errors = dto.CanSave();
+        if (errors.Count > 0) throw new UserSettingsValidationException(errors);
+
         User user = await writeDb.Users.FindAsync(userId)
             ?? throw new InvalidOperationException($"User {userId} not found.");
 
@@ -186,6 +190,9 @@ public class ServerUserSettingsService(
     public async Task UpdateAuthorSettingsAsync(AuthorSettingsDto dto)
     {
         int userId = RequireCurrentUserId();
+
+        List<string> errors = dto.CanSave();
+        if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
         User user = await writeDb.Users.FindAsync(userId)
             ?? throw new InvalidOperationException($"User {userId} not found.");

@@ -34,6 +34,7 @@ public interface IUserSettingsService
     /// Replaces the current user's <see cref="ReaderSettings"/> JSON group in full.
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
+    /// <exception cref="UserSettingsValidationException">A value is outside its range or enum.</exception>
     Task UpdateReaderSettingsAsync(ReaderSettingsDto dto);
 
     /// <summary>
@@ -42,6 +43,7 @@ public interface IUserSettingsService
     /// the effective mature-content preference changed (the hot column is outside the JSON blob).
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
+    /// <exception cref="UserSettingsValidationException">A value is outside its enum.</exception>
     Task UpdatePrivacySettingsAsync(PrivacySettingsDto dto);
 
     /// <summary>
@@ -51,8 +53,8 @@ public interface IUserSettingsService
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     /// <exception cref="UserSettingsValidationException">
-    /// The requested pinned story is not the caller's own, published, visible story
-    /// (a business-rule rejection → 400, distinct from the unauthenticated → 401 case).
+    /// The default rating is outside its enum, or the requested pinned story is not the caller's own,
+    /// published, visible story (a business-rule rejection → 400, distinct from the unauthenticated → 401 case).
     /// </exception>
     Task UpdateAuthorSettingsAsync(AuthorSettingsDto dto);
 

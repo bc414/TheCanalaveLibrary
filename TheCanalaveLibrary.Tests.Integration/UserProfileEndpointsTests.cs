@@ -151,6 +151,28 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
+    public async Task UpdateSettings_AValueOutsideItsDomain_IsRefusedWithA400NamingTheField()
+    {
+        SetActiveUser(await SeedUserAsync());
+        HttpClient client = Factory.CreateClient();
+
+        // One field per route: which fields each refuses is UserSettingsValidationsTests' (Unit).
+        await ExpectRefusalAsync("reader",
+            new ReaderSettingsDto("Georgia", 5, 1.5f, 800, false, true, 20, DefaultSortOrder.DatePublished), "font size");
+        await ExpectRefusalAsync("privacy",
+            new PrivacySettingsDto((ProfileVisibility)99, true, SocialInteractionPermission.Public,
+                SocialInteractionPermission.UsersOnly, true, false, false), "profile visibility");
+        await ExpectRefusalAsync("author", new AuthorSettingsDto((Rating)99), "story rating");
+
+        async Task ExpectRefusalAsync<TDto>(string route, TDto dto, string field)
+        {
+            HttpResponseMessage response = await client.PutAsJsonAsync($"/api/user-settings/{route}", dto);
+            response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain(field);
+        }
+    }
+
+    [Fact]
     public async Task GetProfile_HiddenLastSeen_OtherUserWithIncludePrivateTrue_StaysNull()
     {
         int ownerId = await SeedUserAsync();

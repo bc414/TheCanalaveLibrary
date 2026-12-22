@@ -4047,9 +4047,31 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     b.ToTable("AspNetUsers", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_allow_private_messages", "(privacy_settings->>'AllowPrivateMessages')::int IN (0, 1, 2, 3)");
+
+                            t.HasCheckConstraint("ck_users_allow_profile_comments", "(privacy_settings->>'AllowProfileComments')::int IN (0, 1, 2, 3)");
+
                             t.HasCheckConstraint("ck_users_default_pagination_size", "(reader_settings->>'DefaultPaginationSize')::int BETWEEN 1 AND 100");
 
+                            t.HasCheckConstraint("ck_users_default_search_sort", "(reader_settings->>'DefaultSearchSort')::int IN (0, 1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("ck_users_default_story_rating", "(author_settings->>'DefaultStoryRating')::int IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("ck_users_font_name", "length(reader_settings->>'FontName') <= 100");
+
+                            t.HasCheckConstraint("ck_users_font_size", "(reader_settings->>'FontSize')::int BETWEEN 12 AND 32");
+
+                            t.HasCheckConstraint("ck_users_line_height", "(reader_settings->>'LineHeight')::real BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("ck_users_profile_visibility", "(privacy_settings->>'ProfileVisibility')::int IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("ck_users_reading_background", "(reader_settings->>'ReadingBackground')::int IN (0, 1, 2, 3)");
+
+                            t.HasCheckConstraint("ck_users_saved_tag_selection_sort", "(reader_settings->>'SavedTagSelectionSort')::int IN (0, 1, 2, 3)");
+
                             t.HasCheckConstraint("ck_users_suspension", "account_status = 2 OR suspended_until_utc IS NULL");
+
+                            t.HasCheckConstraint("ck_users_text_width", "(reader_settings->>'TextWidth')::int BETWEEN 400 AND 1400");
                         });
                 });
 

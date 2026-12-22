@@ -210,7 +210,9 @@ standing rule for new JSON columns (the pattern is `User`'s `ComplexProperty(...
 - EF is aware of the JSON structure — LINQ queries against nested properties translate to SQL.
 - Type-safe C# access (no `JsonSerializer.Deserialize` at the call site).
 - Proper change tracking — EF detects mutations inside the JSON.
-- New settings still don't require migrations (add properties with defaults to the C# type).
+- A new setting needs no migration (add a property with a default to the C# type), unless its value has
+  a fixed domain (an enum, a range, a length): that one carries a CHECK over the JSON value, like the
+  `ck_users_*` settings checks in the same file.
 
 **Limitation:** Enums inside JSON complex types still need `.HasConversion<short>()` configured
 on the containing entity's Fluent API.
