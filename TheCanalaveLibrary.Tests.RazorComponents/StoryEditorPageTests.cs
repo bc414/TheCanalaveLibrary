@@ -68,7 +68,8 @@ public class StoryEditorPageTests : BunitContext
                 _ => _chapterListFailure is null ? Task.FromResult(_chapters) : Task.FromException<IReadOnlyList<ChapterListEntryDto>>(_chapterListFailure))
             .On(nameof(IChapterWriteService.DeleteChapterAsync),
                 _ => _chapterDeleteFailure is null ? ApplyChapterWrite() : Task.FromException(_chapterDeleteFailure))
-            .On(nameof(IChapterWriteService.MoveChapterAsync), _ => ApplyChapterWrite());
+            .On(nameof(IChapterWriteService.MoveChapterAsync),
+                _ => _chapterMoveFailure is null ? ApplyChapterWrite() : Task.FromException(_chapterMoveFailure));
         Services.AddSingleton(chapters);
         Services.AddSingleton<IChapterReadService>(chapters);
         IStoryArcWriteService arcs = ScriptedProxy.Create<IStoryArcWriteService>(out ScriptedProxy arcScript);
@@ -81,6 +82,7 @@ public class StoryEditorPageTests : BunitContext
     private IReadOnlyList<StoryArcDto> _arcs = [];
     private (IReadOnlyList<ChapterListEntryDto> Chapters, IReadOnlyList<StoryArcDto> Arcs) _afterChapterWrite;
     private Exception? _chapterDeleteFailure;
+    private Exception? _chapterMoveFailure;
     private Exception? _chapterListFailure;
 
     private Task ApplyChapterWrite()
@@ -741,6 +743,33 @@ public class StoryEditorPageTests : BunitContext
         cut.WaitForAssertion(() => PreviewRows(cut).Should().Equal("1. Three", "2. One", "3. Two"));
         ArcRange(cut).Should().Equal("3", "3");
         ManagerTitles(cut).Should().Equal("Three", "One", "Two");
+    }
+
+    public static TheoryData<Exception, string> StaleMoveRefusals => new()
+    {
+        { new KeyNotFoundException("Story 7 has no chapter 3."), ExceptionPresenter.NotFoundMessage },
+        { new ChapterValidationException(["Target position must be between 1 and 2."]), "Target position must be between 1 and 2." },
+    };
+
+    [Theory]
+    [MemberData(nameof(StaleMoveRefusals))]
+    public void MovingAChapterAfterAnotherTabRenumbered_KeepsTheRefusal_AndEveryPanelReloads(
+        Exception refusal, string message)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 3)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        // Another tab deleted chapter One after this page loaded.
+        (_chapters, _arcs) = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(5, "Book", 1, 2)]);
+        _chapterMoveFailure = refusal;
+
+        ManagerRows(cut)[2].DragStart();
+        ManagerRows(cut)[0].Drop();
+
+        cut.WaitForAssertion(() => ManagerTitles(cut).Should().Equal("Two", "Three"));
+        cut.FindComponent<ChapterManagerPanel>().Markup.Should().Contain(message);
+        PreviewRows(cut).Should().Equal("1. Two", "2. Three");
+        ArcRange(cut).Should().Equal("1", "2");
     }
 
     [Fact]

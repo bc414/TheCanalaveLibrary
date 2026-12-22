@@ -365,12 +365,6 @@ next id: TA-0162
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
 - added: 2026-12-20
 
-### TA-0154 · bug · A chapter move refused because another tab already renumbered the chapters leaves the stale rows listed
-- do: when a chapter move is refused because the chapter list changed under the manager (the dragged number no longer exists, or the drop target is past the new count), the chapter manager keeps the refusal's message, reloads its list and tells the page, so the other panels reload too, as a refused delete of a chapter already gone does
-- why: DropOnAsync's catch shows the message but never reloads, against error-handling.md's reload-after-refusal rule; MoveChapterAsync answers KeyNotFoundException for a gone number and ChapterValidationException for a target past the count; found by TA-0137's reviewers and confirmed by its finisher's reading on 2026-12-21, not observed
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs
-- added: 2026-12-21
-
 ### TA-0155 · bug · A refused discovery-default toggle on /settings stays in its new state
 - do: when a discovery filter-override write on /settings is refused (any error, such as an expired session or a 400), the toggled row goes back to the value it had before the click and the refusal's message shows, as a refused notification-setting toggle does
 - why: SettingsPage.HandleToggleDiscoveryFilterAsync updates DiscoveryMatrix optimistically and never restores it on error, while NotificationSettingsPage.HandleToggleAsync puts the row back; seen by TA-0138's correctness review on WASM with a rewritten request and confirmed by its finisher's reading on 2026-12-21

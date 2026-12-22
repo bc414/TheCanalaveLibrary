@@ -73,8 +73,8 @@
     [Parameter, EditorRequired] public int StoryId { get; set; }
 
     /// <summary>
-    /// Raised once the chapters were renumbered: after a move or a delete the server accepted, or a delete
-    /// refused because another tab or session had already deleted the chapter.
+    /// Raised once the chapters were renumbered: after a move or a delete the server accepted, or one
+    /// refused because another tab or session had already changed the chapters.
     /// </summary>
     [Parameter] public EventCallback OnChaptersChanged { get; set; }
 
@@ -152,6 +152,11 @@
             await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
         }
+        catch (Exception ex) when (ex is KeyNotFoundException or ChapterValidationException)
+        {
+            // Both numbers came from the listed rows, so a number the server lacks means the list is stale.
+            await ReloadAfterRefusalAsync(ex);
+        }
         catch (Exception ex)
         {
             _errorMessage = Logger.UserMessageFor(ex, "Moving chapter {From} to {To} in story {StoryId} failed unexpectedly",
@@ -180,11 +185,7 @@
         }
         catch (KeyNotFoundException ex)
         {
-            // Another tab or session already deleted the chapter, renumbering the rest: keep the refusal
-            // and reload here and in the page's other panels, so the stale row stops offering Edit and Delete.
-            _errorMessage = ExceptionPresenter.GetUserMessage(ex);
-            await OnChaptersChanged.InvokeAsync();
-            await ReloadAsync();
+            await ReloadAfterRefusalAsync(ex);
         }
         catch (Exception ex)
         {
@@ -195,5 +196,14 @@
         {
             _deleteTarget = null;
         }
+    }
+
+    // Another tab or session already deleted a chapter, renumbering the rest: keep the refusal and reload
+    // here and in the page's other panels, so the stale rows stop offering Edit, Delete and the drag.
+    private async Task ReloadAfterRefusalAsync(Exception refusal)
+    {
+        _errorMessage = ExceptionPresenter.GetUserMessage(refusal);
+        await OnChaptersChanged.InvokeAsync();
+        await ReloadAsync();
     }
 }
