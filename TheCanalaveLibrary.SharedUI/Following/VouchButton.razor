@@ -9,8 +9,9 @@
    already vouched, the button renders disabled with an explanatory tooltip (settled UX, WU21).
    ConfirmDialog is reused (WU9) with ChildContent holding the EditorView for the note.
    A refused write (the profile went Private after the page loaded, the vouch limit was reached in
-   another tab, a throttle / expired session) shows inline and leaves the button as it was, except that
-   the limit's refusal shows the limit; it never escapes the handler (WU-AccessGateSweep2 browser pass). *@
+   another tab, a throttle / expired session) shows inline, a vouch's in its dialog, which stays open with
+   the note, or in a notice once that was cancelled, and leaves the button as it was, except that the
+   limit's refusal shows the limit; it never escapes the handler (WU-AccessGateSweep2 browser pass). *@
 
 @if (IsFollowing)
 {
@@ -39,32 +40,40 @@
         {
             <button type="button"
                     class="rounded-lg border border-(--color-mission) px-3 py-1.5 text-sm font-medium text-(--color-mission) hover:bg-(--color-mission)/10 disabled:opacity-50"
-                    @onclick="() => _dialogOpen = true"
+                    @onclick="OpenDialog"
                     disabled="@_busy">
                 Vouch
             </button>
         }
-        <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
+        @if (!_dialogOpen)
+        {
+            <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
+        }
     </div>
 }
 
-@* The dialog closes on every answer but the one that its note could not be read, which the editor says under itself. *@
-<ConfirmDialog IsOpen="_dialogOpen" IsOpenChanged="@(open => _dialogOpen &= open || _noteUnread)"
+@* ConfirmDialog closes itself after either button. The callback, empty as it is, has it drawn again as _dialogOpen says. *@
+<ConfirmDialog IsOpen="_dialogOpen" IsOpenChanged="@((bool _) => { })"
                Title="Vouch for this user"
                ConfirmText="Submit vouch"
                CancelText="Cancel"
                OnConfirm="HandleSubmitVouch"
-               OnCancel="() => (_editorRef, _noteUnread) = (null, false)">
+               OnCancel="CancelDialog">
     <p class="mb-2 text-sm text-(--color-text-muted)">
         Vouch to publicly endorse this user. Your vouch will appear on their profile.
-        You have @(FollowingConstants.MaxVouchesPerUser - OutgoingVouchCount) vouch
-        @(FollowingConstants.MaxVouchesPerUser - OutgoingVouchCount == 1 ? "slot" : "slots") remaining.
+        You have @VouchesLeft vouch @(VouchesLeft == 1 ? "slot" : "slots") remaining.
     </p>
     <p class="mb-2 text-sm text-(--color-text-muted)">Add an optional note (rich text supported):</p>
     <ContentSurface Variant="ContentSurfaceVariant.Input">
         <EditorView @ref="_editorRef" Placeholder="Why are you vouching for this user? (optional)" />
     </ContentSurface>
+    @if (_error is not null)
+    {
+        <div class="mt-2"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
+    }
 </ConfirmDialog>
+
+<NoticeDialog @ref="_notice" Title="Vouch not saved" />
 
 @code {
     [Parameter, EditorRequired] public int TargetUserId { get; set; }
@@ -78,9 +87,11 @@
     private bool _busy;
     private bool _dialogOpen;
     private EditorView? _editorRef;
-    private bool _noteUnread;
+    private NoticeDialog _notice = null!;
     private string? _error;
     private bool _errorIsSessionExpired;
+
+    private int VouchesLeft => _atVouchLimit ? 0 : FollowingConstants.MaxVouchesPerUser - OutgoingVouchCount;
 
     protected override void OnParametersSet()
     {
@@ -88,12 +99,24 @@
         _atVouchLimit = AtVouchLimit;
     }
 
+    private void OpenDialog()
+    {
+        ClearError();
+        _dialogOpen = true;
+    }
+
+    private void CancelDialog()
+    {
+        ClearError();
+        _dialogOpen = false;
+        _editorRef = null;
+    }
+
     private async Task HandleSubmitVouch()
     {
-        string? note = _editorRef is not null ? await _editorRef.TryGetHtmlAsync() : null;
-        _noteUnread = note is null;
-        if (note is null || _busy) return;
-        _dialogOpen = false;
+        if (_editorRef is not { } editor) return;
+        string? note = await editor.TryGetHtmlAsync(); // null when unread, which the editor says under itself
+        if (note is null || _busy || _editorRef != editor) return; // another editor, or none: this note was cancelled
         _busy = true;
         ClearError();
         try
@@ -101,10 +124,13 @@
             // VouchAsync stores a blank note as no note.
             await FollowingService.VouchAsync(TargetUserId, note);
             _isVouched = true;
+            _dialogOpen = false;
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Vouch");
+            if (_dialogOpen) ShowError(ex, "Vouch");
+            else _notice.Show($"Your vouch was not saved. {Logger.UserMessageFor(ex, "Vouch for user {TargetUserId} failed unexpectedly after its dialog was closed", TargetUserId)}",
+                ex is SessionExpiredException);
             if (ex is VouchLimitException) _atVouchLimit = true;
         }
         finally

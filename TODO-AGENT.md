@@ -455,12 +455,6 @@ next id: TA-0320
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
-### TA-0231 · bug · A refused vouch throws away the note typed for it
-- do: when a vouch is refused, its dialog stays open with the note as it was typed and the refusal's message; it closes when the vouch is accepted or cancelled
-- why: HandleSubmitVouch closes the dialog before it sends the vouch, and ConfirmDialog closes itself after OnConfirm whatever came of it, so the note's editor is gone when the message shows and Vouch opens an empty one; found by TA-0188's builder's reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor
-- added: 2026-12-22
-
 ### TA-0232 · bug · A moderator without a mouse cannot edit or delete a tag
 - do: each tag's Edit and Delete buttons on /tags are reached and used from the keyboard and on a touch screen, not only while a mouse is over the row
 - why: both are `display: none` until the row is hovered, in a style that applies only where the device can hover, so the Tab key skips them and a touch never shows them; TA-0188's builder found the buttons not visible without the mouse in the browser on 2026-12-22, the keyboard and touch by reading

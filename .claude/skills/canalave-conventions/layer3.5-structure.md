@@ -133,6 +133,12 @@ refusal, naming what was not saved, to a `NoticeDialog` beside it, outside whate
 the page has been left. An inline panel follows the same rule (`ModSubmissionsPage` keeps its one panel where
 it is). `ClosedDialogTests` of the unit tests finds a `Modal` that does neither, not a panel.
 
+**An editor closes once its save is accepted, never before,** so a refused save leaves what was typed for it:
+`RefusedTextTests` of the unit tests finds a handler that closes or empties one on the way. `ConfirmDialog`
+closes itself after either button, which that scan does not see, so one that holds an editor (`VouchButton`)
+wires an `IsOpenChanged` that changes nothing, which has it drawn again as its host's own flag says; the flag
+goes when the save is accepted or the dialog cancelled, and the refusal is said in the dialog while it is open.
+
 **Escape-key dismissal is deferred, not blocking.** `Modal` carries an ARIA `role="dialog"` and an
 accessible name, but deliberately **no focus trap, no `aria-modal`, and no Escape handling** — that
 is WU-A11y-Keyboard's scope. Do not add `aria-modal="true"` to a
