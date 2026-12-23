@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0297
+next id: TA-0299
 
 ## Entries
 
@@ -806,4 +806,16 @@ next id: TA-0297
 - do: an editor offers as an unsaved draft only a text that someone typed there and did not submit, also where the browser's first answer came late or was lost on the visit that backed it up and the content has been changed from another tab or device since
 - why: after a late first answer the backup cannot tell what was typed from what was loaded, so all of it counts as typed and is stored, and the next visit drops it only while it is what is loaded; offered over a newer text, `Restore it` puts the older one in the form, where the next save stores it; the untouched backup seen on the device by TA-0289's correctness reviewer on 2026-12-23 in server mode, the offer after a change elsewhere by reading
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftEnvelope.cs, TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
+- added: 2026-12-23
+
+### TA-0297 · bug · A name made of nothing but invisible characters is accepted
+- do: a required name, title, reason or other plain text with nothing visible in it, such as one of zero-width spaces (U+200B) or of right-to-left marks (U+200F) alone, is refused as an empty one is, on the circuit and over HTTP alike
+- why: the checks for an empty text ask only whether it is white space, which .NET does not count these characters as, so a group, a story or a tag is stored with a name nobody sees and a link nobody can find; the null character and the marks TA-0227 leaves out are refused already; found by TA-0227's builder on 2026-12-23, by reading
+- code: TheCanalaveLibrary.Server/Data/PlainText.cs, TheCanalaveLibrary.Core/Groups/CreateGroupDto.cs, TheCanalaveLibrary.Core/Groups/GroupFolderValidations.cs, TheCanalaveLibrary.Core/Series/CreateSeriesDto.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Core/CustomLists/CustomListValidations.cs, TheCanalaveLibrary.Core/BlogPosts/BlogPostValidations.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Core/Messaging/MessagingValidations.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
+- added: 2026-12-23
+
+### TA-0298 · bug · A name pasted with an invisible direction mark finds nobody and nothing
+- do: a username typed as a message's recipient, and the term of the search for a member, a story's title, a tag or a custom name, find what they would without the marks TA-0227 leaves out of stored text (U+202A to U+202E, U+2066 to U+2069)
+- why: such a mark comes along unseen with a copied name, and no stored name holds one, so the lookup matches nothing and the page says there is no such member or result; the null character is left out of a lookup already; found by TA-0227's finisher on 2026-12-23, by reading
+- code: TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Tags/ServerTagReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
 - added: 2026-12-23
