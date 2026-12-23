@@ -11,7 +11,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// Render tests for <see cref="CustomListPage"/>: the page hydrates its cards Personal-plane for the
 /// list's owner only, so a mature-off owner sees their own list's M entries as cards while any
-/// other viewer's cards stay rating-filtered; and moving in place to another list titles it.
+/// other viewer's cards stay rating-filtered; moving in place to another list titles it; and sorting one that
+/// is gone says so.
 /// </summary>
 public class CustomListPageTests : BunitContext
 {
@@ -82,6 +83,23 @@ public class CustomListPageTests : BunitContext
         cut.Find("h1").TextContent.Should().Be("Other");
         cut.Markup.Should().NotContain("Kept");
         _stories.LastByIdsPersonalScope.Should().NotBeNull();
+    }
+
+    // A list that is gone has no ids, so the sort showed it as empty, with the owner's actions still on it.
+    [Fact]
+    public void SortingAListThatIsGone_SaysSoInPlace_AndOffersNothingOnIt()
+    {
+        _auth.SignInAs(OwnerId);
+        IRenderedComponent<CustomListPage> cut = Render<CustomListPage>(p => p.Add(c => c.ListId, 1));
+        bool notFound = false;
+        Services.GetRequiredService<NavigationManager>().OnNotFound += (_, _) => notFound = true;
+        _lists.Detail = null;
+
+        cut.Find("#list-sort").Change("TitleAsc");
+
+        cut.Markup.Should().Contain("This list doesn't exist or isn't visible to you.");
+        cut.FindAll("button, select, input").Should().BeEmpty();
+        notFound.Should().BeFalse("it would replace the page");
     }
 
     private static RenderFragment ListPage(int listId) => builder =>

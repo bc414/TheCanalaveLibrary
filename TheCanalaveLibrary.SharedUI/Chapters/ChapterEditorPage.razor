@@ -143,7 +143,7 @@ else
         @* ── Main form ───────────────────────────────────────────────────────── *@
         <ChapterPropertiesForm @ref="_form"
                                ViewModel="_viewModel"
-                               StoryRating="@(StoryRating ?? Rating.E)"
+                               StoryRating="@(EditSource?.StoryRating ?? StoryRating ?? Rating.E)"
                                IsPrimary="@(_currentVersion?.IsPrimary ?? true)"
                                VersionCount="@_versionCount"
                                SubmitLabel="@(_isNew ? "Create Chapter" : "Save Changes")"
@@ -403,6 +403,7 @@ else
         {
             Logger.LogUnexpected(ex, "Saving chapter failed unexpectedly for story {StoryId}, content {ChapterContentId}", StoryId, _contentId);
             _viewModel.ShowServerError(ex);
+            await ReloadVersionsAfterRefusalAsync(ex);
         }
         finally
         {
@@ -592,6 +593,7 @@ else
         {
             Logger.LogUnexpected(ex, "Setting primary version failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
+            await ReloadVersionsAfterRefusalAsync(ex);
         }
         finally
         {
@@ -624,6 +626,7 @@ else
         {
             Logger.LogUnexpected(ex, "Adding an alternate version failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
+            await ReloadVersionsAfterRefusalAsync(ex);
         }
         finally
         {
@@ -634,10 +637,18 @@ else
     // Counts the reloads below: the page stays open to a click during one, so what a later one overtook is dropped.
     private int _versionReads;
 
-    // Shows the chapter's number and versions as an accepted change left them, the editor and what is typed in it
-    // staying as they are. A failure is the reload's, never the refusal of the change before it. True when the page
-    // may go on from what was read: it was read, and neither the page nor a later action has moved on meanwhile.
-    private async Task<bool> ReloadVersionsAfterActionAsync()
+    // A version's rating is judged by the story's, and by whether the version is the default: either may have changed
+    // since the page read it, so both are read again for the next press.
+    private async Task ReloadVersionsAfterRefusalAsync(Exception refusal)
+    {
+        if (refusal is ChapterValidationException && !_isNew) await ReloadVersionsAfterActionAsync(refused: true);
+    }
+
+    // Shows the chapter's number and versions as a change left them, the editor and what is typed in it staying as
+    // they are, but for a rating the version may no longer have. A failure is the reload's, never the refusal of an
+    // accepted change, and follows that of a refused one. True when the page may go on from what was read: it was
+    // read, and neither the page nor a later action has moved on meanwhile.
+    private async Task<bool> ReloadVersionsAfterActionAsync(bool refused = false)
     {
         int read = ++_versionReads;
         try
@@ -652,6 +663,8 @@ else
             EditSource = source;
             Versions = versions;
             _versionCount = versions.Length;
+            if (current.IsPrimary ? _viewModel.Rating != source.StoryRating : _viewModel.Rating < source.StoryRating)
+                _viewModel.Rating = null; // inherits the story's
             return !_reloading;
         }
         catch (Exception ex) when (read != _versionReads)
@@ -661,8 +674,10 @@ else
         }
         catch (Exception ex)
         {
-            _viewModel.ShowServerError(ex, "Your action went through, but the chapter number and versions shown on this page are out of date. "
+            List<string> refusal = refused ? _viewModel.ServerValidationErrors : [];
+            _viewModel.ShowServerError(ex, (refused ? "The" : "Your action went through, but the") + " chapter number and versions shown on this page are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading the versions of chapter {ChapterId} after an action failed unexpectedly", _chapterId));
+            _viewModel.ServerValidationErrors.InsertRange(0, refusal);
             return false;
         }
     }

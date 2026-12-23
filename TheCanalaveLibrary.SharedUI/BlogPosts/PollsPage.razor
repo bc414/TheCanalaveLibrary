@@ -226,13 +226,17 @@
         }
     }
 
-    // Another moderator may have closed or deleted the poll: reload the list below the editor, which keeps what
-    // was typed. A failed reload is added after the refusal, never instead of it.
+    // Another moderator may have closed, edited or deleted the poll, or a member voted on it: reload the list below the
+    // editor, which keeps what was typed but for what the poll no longer takes. A failed reload is added after the
+    // refusal, never instead of it.
     private async Task ReloadAfterRefusalAsync()
     {
         try
         {
             await LoadAsync();
+            if (_editing is null || Polls?.FirstOrDefault(p => p.PollId == _editingPollId) is not { } stored) return;
+            PollEditorForm.DropRefused(_editing, stored);
+            _editingConfigLocked = stored.ConfigLocked;
         }
         catch (Exception ex)
         {

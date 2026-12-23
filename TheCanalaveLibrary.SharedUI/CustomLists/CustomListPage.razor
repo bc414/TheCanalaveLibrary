@@ -30,9 +30,10 @@
 else if (Detail is null)
 {
     <PageTitle>Not Found</PageTitle>
-    <p class="mx-auto w-full max-w-5xl px-4 py-6 text-(--color-text-muted) md:px-6">
-        This list doesn't exist or isn't visible to you.
-    </p>
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 md:px-6">
+        <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
+        <p class="text-(--color-text-muted)">This list doesn't exist or isn't visible to you.</p>
+    </div>
 }
 else
 {
@@ -163,7 +164,7 @@ else
     [PersistentState] public StoryListingDto[]? Items { get; set; }
 
     private IReadOnlyList<int> _storyIds = [];
-    private bool _changed; // the header and the ids are to be read again: a story was added or removed, or the page has moved
+    private bool _changed; // the header and the ids are to be read again: a story was added or removed, or the page has moved or is sorted
     // Saved since the last read began, which may answer with what they were before.
     private string? _savedName;
     private bool? _savedVisibility;
@@ -219,8 +220,8 @@ else
 
     private PageLoader Loader => field ??= new(Logger, "list {ListId}", () => [ListId]);
 
-    // A sort or a page turn reads only what it changes, but the first one after a story was added or removed reads the
-    // header and the ids again too. A write's own answer asks whether the page still shows the list it was made on.
+    // A page turn reads only its page, but the first one after a story was added or removed reads the header and the ids
+    // again too, as a sort always does. A write's own answer asks whether the page still shows the list it was made on.
     private async Task<Action> ReadListAsync()
     {
         int listId = _loadedListId = ListId;
@@ -232,13 +233,18 @@ else
 
         // Real 404 instead of an inline soft-404 (WU-AccessGate Phase 1). Missing and
         // private-to-this-viewer stay deliberately indistinguishable (a list's existence is not
-        // otherwise observable) — but as a genuine 404 status, not an indexable 200.
-        if (detail is null) return () => { (Detail, _shown) = (null, (listId, sort, 1)); Nav.NotFound(); };
+        // otherwise observable) — but as a genuine 404 status, not an indexable 200. A list that goes while it is
+        // shown is said to be gone in place, beside the refusal that found it so, if one did.
+        if (detail is null) return () =>
+        {
+            (Detail, _shown) = (null, (listId, sort, 1));
+            if (another) Nav.NotFound();
+        };
 
         // Mature count-line disclosure (WU-AccessGate): server returns [] for the owner
         // (Personal-plane reads already include their M entries) and for mature-on viewers.
         IReadOnlyList<GatedMetadataDto> gatedItems = another ? await CustomListService.GetListHiddenMatureAsync(listId) : _gatedItems;
-        IReadOnlyList<int> storyIds = another || _changed || sort != _shown.Sort
+        IReadOnlyList<int> storyIds = another || _changed
             ? await CustomListService.GetListStoryIdsAsync(listId, sort)
             : _storyIds;
         int lastPage = Math.Max(1, (int)Math.Ceiling(storyIds.Count / (double)PageSize));
@@ -264,6 +270,7 @@ else
         if (!Enum.TryParse(e.Value?.ToString(), out CustomListSortEnum parsed)) return;
         _sort = parsed;
         _page = 1;
+        _changed = true; // a list that is gone answers with no ids, as an empty one does: only its header tells
         await ShowPageAsync(byPager: false);
     }
 
@@ -300,8 +307,9 @@ else
 
     private void StartRename()
     {
+        if (Detail is null) return; // another action has just found the list gone
         CancelRename(); // offered while the box is open, too: what was typed there goes, and its message with it
-        _renameValue = Detail!.ListName;
+        _renameValue = Detail.ListName;
         _renaming = true;
     }
 
@@ -321,9 +329,9 @@ else
         try
         {
             await CustomListService.RenameListAsync(listId, name);
-            if (listId != ListId) return;
+            if (listId != ListId || Detail is null) return;
             _savedName = name.Trim();
-            Detail = Detail! with { ListName = _savedName };
+            Detail = Detail with { ListName = _savedName };
             _renaming = false;
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
@@ -331,6 +339,7 @@ else
         {
             ShowFailure(ex, "Renaming list {ListId} failed unexpectedly", listId);
             _errorsAreRenames = true;
+            await ReloadAfterRefusalAsync(ex);
         }
         finally { _inFlight.Remove((listId, "rename")); }
     }
@@ -338,19 +347,23 @@ else
     private async Task ToggleVisibilityAsync()
     {
         int listId = ListId;
-        if (!_inFlight.Add((listId, "visibility"))) return;
+        if (Detail is null || !_inFlight.Add((listId, "visibility"))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
-            bool newValue = !Detail!.IsPublic;
+            bool newValue = !Detail.IsPublic;
             await CustomListService.SetListVisibilityAsync(listId, newValue);
-            if (listId != ListId) return;
+            if (listId != ListId || Detail is null) return;
             _savedVisibility = newValue;
             Detail = Detail with { IsPublic = newValue };
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) { ShowFailure(ex, "Changing who sees list {ListId} failed unexpectedly", listId); }
+        catch (Exception ex)
+        {
+            ShowFailure(ex, "Changing who sees list {ListId} failed unexpectedly", listId);
+            await ReloadAfterRefusalAsync(ex);
+        }
         finally { _inFlight.Remove((listId, "visibility")); }
     }
 
@@ -363,7 +376,11 @@ else
             if (listId == ListId) Nav.NavigateTo("/my-lists");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) { ShowFailure(ex, "Deleting list {ListId} failed unexpectedly", listId); }
+        catch (Exception ex)
+        {
+            ShowFailure(ex, "Deleting list {ListId} failed unexpectedly", listId);
+            await ReloadAfterRefusalAsync(ex);
+        }
     }
 
     private async Task AddPickedStoryAsync(StoryTitleSearchDto story)
@@ -379,7 +396,11 @@ else
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) { ShowFailure(ex, "Adding story {StoryId} to list {ListId} failed unexpectedly", story.StoryId, listId); }
+        catch (Exception ex)
+        {
+            ShowFailure(ex, "Adding story {StoryId} to list {ListId} failed unexpectedly", story.StoryId, listId);
+            await ReloadAfterRefusalAsync(ex);
+        }
         finally { _inFlight.Remove((listId, action)); }
     }
 
@@ -396,7 +417,11 @@ else
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) { ShowFailure(ex, "Removing story {StoryId} from list {ListId} failed unexpectedly", storyId, listId); }
+        catch (Exception ex)
+        {
+            ShowFailure(ex, "Removing story {StoryId} from list {ListId} failed unexpectedly", storyId, listId);
+            await ReloadAfterRefusalAsync(ex);
+        }
         finally { _inFlight.Remove((listId, action)); }
     }
 
@@ -410,6 +435,15 @@ else
         _errors = ExceptionPresenter.GetUserMessages(ex);
         _errorsIsSessionExpired = ex is SessionExpiredException;
         _errorsAreRenames = false;
+    }
+
+    // The list may be gone since it was read, or no longer the viewer's to see: read again, the page then offers nothing
+    // on it. A copy's refusal says so with a validation message, as it does that the viewer has too many lists.
+    private async Task ReloadAfterRefusalAsync(Exception refusal)
+    {
+        if (refusal is not (KeyNotFoundException or CustomListValidationException)) return;
+        _changed = true;
+        await Loader.ReloadAsync(ReadListAsync, refused: true);
     }
 
     private async Task RefreshAfterEntryChangeAsync(int listId)
@@ -434,7 +468,11 @@ else
             if (listId == ListId) Nav.NavigateTo($"/lists/{newListId}");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) { ShowFailure(ex, "Cloning list {ListId} failed unexpectedly", listId); }
+        catch (Exception ex)
+        {
+            ShowFailure(ex, "Cloning list {ListId} failed unexpectedly", listId);
+            await ReloadAfterRefusalAsync(ex);
+        }
         finally { _inFlight.Remove((listId, "clone")); }
     }
 

@@ -275,7 +275,11 @@
             await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Creating a folder"); }
-        catch (GroupValidationException ex) { _errors.AddRange(ex.Errors); }
+        catch (GroupValidationException ex)
+        {
+            _errors.AddRange(ex.Errors);
+            await ReloadAfterRefusalAsync(); // the group may allow a lower rating than when it was read
+        }
         catch (UnauthorizedAccessException) { _forbidden = true; }
         catch (KeyNotFoundException)
         {

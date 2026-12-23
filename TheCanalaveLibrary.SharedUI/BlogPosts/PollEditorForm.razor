@@ -153,6 +153,16 @@
             .ToList(),
     };
 
+    /// <summary>Takes out of <paramref name="model"/> what the poll no longer takes, as <paramref name="poll"/> was read
+    /// after a refused save: an option since removed and, once it has votes, another choice of a voting setting.</summary>
+    public static void DropRefused(PollEditDto model, PollDto poll)
+    {
+        model.Options.RemoveAll(o => o.PollOptionId is int id && poll.Options.All(stored => stored.PollOptionId != id));
+        if (!poll.ConfigLocked) return;
+        (model.DateOpened, model.AllowMultiple, model.ResultsVisibility, model.AnonymityMode) =
+            (poll.DateOpened, poll.AllowMultiple, poll.ResultsVisibility, poll.AnonymityMode);
+    }
+
     private Task SubmitAsync()
     {
         // datetime-local yields Kind=Unspecified; entered values are UTC by contract

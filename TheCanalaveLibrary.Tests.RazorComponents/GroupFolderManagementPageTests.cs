@@ -382,6 +382,27 @@ public class GroupFolderManagementPageTests : BunitContext
         _fakeService.CreateFolderCalls.Should().ContainSingle().Which.ParentFolderId.Should().Be(kept);
     }
 
+    [Fact]
+    public void Create_RefusedForARatingTheGroupNoLongerAllows_OffersThoseItAllows_AndKeepsTheName()
+    {
+        _fakeService.Role = GroupRole.Admin;
+        _fakeService.GroupDetail = NewGroupDetail([]);
+        IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
+            .Add(c => c.GroupId, TestGroupId));
+        cut.Find("#new-folder-name").Input("Mild");
+        _fakeService.GroupDetail = _fakeService.GroupDetail with { MaxContentRating = Rating.T };
+        _fakeService.CreateFolderException = new GroupValidationException(["Too high"]);
+
+        cut.FindButton("Create Folder").Click();
+
+        cut.Markup.Should().Contain("Too high");
+        cut.FindAll("#new-folder-rating option").Select(o => o.GetAttribute("value")).Should().Equal("E", "T");
+        _fakeService.CreateFolderException = null;
+        cut.FindButton("Create Folder").Click();
+        CreateFolderDto dto = _fakeService.CreateFolderCalls.Last();
+        (dto.Name, dto.MaxRating).Should().Be(("Mild", Rating.T));
+    }
+
     // ── Reorder ──────────────────────────────────────────────────────────────────
 
     [Theory]

@@ -476,12 +476,6 @@ next id: TA-0323
 - blocked: settled page by page as the shared loader reaches its pages, by TA-0318, 2026-12-23
 - added: 2026-12-22
 
-### TA-0238 · bug · A list's page keeps offering actions on a list that is gone
-- do: when an action on a list's page is refused because the list was deleted, or made private by its owner, after the page loaded, the page stops offering the actions that need the list and keeps the refusal's message; a copy refused because the viewer already has the most lists allowed stays on offer
-- why: every handler of the page only shows the message, so Clone, and for the owner Rename, Make public and Delete, stay and are refused on every click, and a copy's two refusals share one exception type, so the page cannot tell them apart; seen for Clone by TA-0190's correctness reviewer in the browser on 2026-12-22, the owner's actions by its finisher's reading
-- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs
-- added: 2026-12-22
-
 ### TA-0239 · bug · Saving a chapter that another tab unpublished ends on Page not found
 - do: a chapter's save, and the editor's back link after an action in it, lead to the story's editor when the chapter is a draft by then, wherever it was unpublished, and to the chapter's reading page when it is published
 - why: the chapter editor reads whether the chapter is published once, when it opens, and only its own Publish and Unpublish change that afterwards, while the reading page answers not found for a draft, even to its author; the save itself is stored; seen by TA-0173's correctness reviewer in the browser on 2026-12-22
@@ -549,12 +543,6 @@ next id: TA-0323
 - do: a page of /discover holds the number of stories the reader's settings give, a filter applied before those settings are read included, since the filter panel offers no choice of it
 - why: the page size is left out along with the choices an early Apply makes, so that visit shows the default number; found by TA-0202's second look's reading on 2026-12-22, not driven
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
-- added: 2026-12-22
-
-### TA-0256 · bug · Add alternate version stays refused after another tab raised the story's rating
-- do: in the chapter editor, once the story's rating was raised after the page loaded, a refusal that says a version is rated below the story's reads the story's rating again, so that Add alternate version goes through on the next click, its copy taking the story's rating, and the form's rating choices start at that rating; what is typed in the form stays
-- why: the copy's rating is judged against the story's as read when the page loaded, so a version with a rating of its own is sent below the raised one and refused on every click until the page is reloaded; seen by TA-0190's builder in the browser on 2026-12-22, the form's rating choices by reading
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
 - added: 2026-12-22
 
 ### TA-0257 · bug · The alerts bell shows as on after Follow when another tab had followed and muted the member
@@ -813,7 +801,7 @@ next id: TA-0323
 ### TA-0310 · bug · After a refused action, a failed reload tells the user to try the action again
 - do: where an action is refused and the reload after it fails unexpectedly, the word added to the refusal says to reload the page, by `ReloadMessageFor`, as the comments and the recommendations do, never `Please try again`; and a unit test finds a reload's failure that is said by `UserMessageFor`
 - why: the second sentence does not say that it is about the page, so `This account is already active. Something went wrong on our end. Please try again.` reads as advice to repeat what was just refused; seen by TA-0247's second look in WebAssembly on /mod/users/5 on 2026-12-23, the other places by a search for `after a refus` in SharedUI
-- code: TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- code: TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
 - added: 2026-12-23
 
 ### TA-0311 · polish · An empty Archived tab does not say so while the Inbox is out of date

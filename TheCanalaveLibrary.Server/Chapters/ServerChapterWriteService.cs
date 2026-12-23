@@ -258,7 +258,7 @@ public class ServerChapterWriteService(
         Rating effectiveRating = targetContent.Rating ?? storyRating;
         if (effectiveRating != storyRating)
             throw new ChapterValidationException(
-                [$"To make this the default version, the story must be rated {effectiveRating} first, or change the version's rating to inherit/match the story's rating ({storyRating})."]);
+                [$"To make this the default version, the story must be rated {effectiveRating} first, or change the version's rating to inherit/match the story's rating ({storyRating}) and save it."]);
 
         // Deliberately touches NO date (owner ruling): promoting a version is an update, never a
         // publish event. The chapter's publish anchor is Chapter.FirstPublishedDate, which the read

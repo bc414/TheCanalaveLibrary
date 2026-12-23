@@ -105,6 +105,56 @@ public class StaleRowReloadTests : BunitContext
         cut.FindAll("[aria-label='Delete list Comfort']").Should().HaveCount(reloadFails ? 1 : 0);
     }
 
+    // The page is the list's own: once it is gone, or private again, nothing on it can be acted on.
+    [Theory]
+    [InlineData("Clone to my lists", true, false)]
+    [InlineData("Clone to my lists", true, true)]
+    [InlineData("Clone to my lists", false, false)] // the viewer has as many lists as a member may
+    [InlineData("Rename", true, false)]
+    [InlineData("Make private", true, false)]
+    [InlineData("Delete", true, false)]
+    [InlineData("Delete", true, true)]
+    [InlineData("Add", true, false)]
+    [InlineData("Add", false, false)] // the picked story is what is gone
+    [InlineData("✕ Remove", true, false)]
+    public async Task AListGone_OnItsOwnPage(string action, bool gone, bool reloadFails)
+    {
+        bool clone = action == "Clone to my lists";
+        CustomListDetailDto? list = new(7, "Shelf", true, DateTime.UtcNow, clone ? 4 : 3, "owner", 1);
+        Exception refusal = clone ? new CustomListValidationException([Refused]) : new KeyNotFoundException();
+        Script<ICustomListWriteService>()
+            .On(nameof(ICustomListReadService.GetListDetailAsync), Read(() => list))
+            .On(nameof(ICustomListReadService.GetListHiddenMatureAsync), _ => Task.FromResult<IReadOnlyList<GatedMetadataDto>>([]))
+            .On(nameof(ICustomListReadService.GetListStoryIdsAsync), _ => Task.FromResult<IReadOnlyList<int>>([1]))
+            .On(nameof(ICustomListWriteService.RenameListAsync), Refuse(refusal))
+            .On(nameof(ICustomListWriteService.SetListVisibilityAsync), Refuse(refusal))
+            .On(nameof(ICustomListWriteService.DeleteListAsync), Refuse(refusal))
+            .On(nameof(ICustomListWriteService.AddStoryAsync), Refuse(refusal))
+            .On(nameof(ICustomListWriteService.RemoveStoryAsync), Refuse(refusal))
+            .On(nameof(ICustomListWriteService.CloneListAsync), _ => Task.FromException<int>(refusal));
+        Script<IStoryReadService>().On(nameof(IStoryReadService.GetListingsByIdsAsync), args => Task.FromResult(
+            ((IReadOnlyList<int>)args[0]!).Select(id => StoryListingTestSupport.MakeStory(id)).ToArray()));
+        Services.AddSingleton<IUserStoryInteractionReadService>(new FakeInteractionReadService());
+        Services.AddSingleton<IUserStoryInteractionWriteService>(new FakeUserStoryInteractionWriteService());
+        IRenderedComponent<CustomListPage> cut = Render<CustomListPage>(p => p.Add(c => c.ListId, 7));
+        bool notFound = false;
+        Services.GetRequiredService<NavigationManager>().OnNotFound += (_, _) => notFound = true;
+        if (gone) list = null;
+        FailReloads(reloadFails);
+
+        if (action == "Add")
+            await cut.InvokeAsync(() => cut.FindComponent<StoryTitlePicker>().Instance.OnStorySelected.InvokeAsync(new(9, "Picked", "author")));
+        else await ClickAsync(cut, action);
+        if (action == "Rename") await ClickAsync(cut, "Save");
+        if (action == "Delete") await cut.FindComponent<ConfirmDialog>().FindAll("button")[1].ClickAsync(new());
+
+        AssertShown(cut, clone ? Refused : Gone, reloadFails);
+        notFound.Should().BeFalse("it would take the refusal away");
+        cut.FindAll("h1").Should().HaveCount(gone && !reloadFails ? 0 : 1);
+        if (gone && !reloadFails) cut.FindAll("button, select, input").Should().BeEmpty("nothing is offered on a list that is gone");
+        else cut.FindAll("button").Should().Contain(b => b.TextContent.Trim() == (clone ? action : "Rename"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -605,5 +655,46 @@ public class StaleRowReloadTests : BunitContext
             cut.FindComponent<PollEditorForm>().Should().NotBeNull("the editor keeps what was typed");
             cut.FindAll("button").Count(b => b.TextContent.Trim() == "Edit").Should().Be(reloadFails ? 1 : 0);
         }
+    }
+
+    // The editor went on sending the setting that a vote had locked, or the option that was gone, and was refused each time.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task APollVotedOn_OrLackingAnOption_WhileItWasEdited(bool inABlogPost, bool votedOn)
+    {
+        PollOptionResultDto[] options = [new(70, "Sinnoh", 0, 0, []), new(71, "Johto", 1, 0, []), new(72, "Kanto", 2, 0, [])];
+        PollDto stored = Poll(PollStatus.Open) with { Options = options };
+        List<PollEditDto> sent = [];
+        Script<IPollWriteService>()
+            .On(nameof(IPollReadService.GetSitePollsAsync), Read<PollDto[]>(() => [stored]))
+            .On(nameof(IPollReadService.GetPollsForBlogPostAsync), Read<PollDto[]>(() => [stored]))
+            .On(nameof(IPollWriteService.UpdatePollAsync), args =>
+            {
+                sent.Add((PollEditDto)args[1]!);
+                return sent.Count == 1 ? Task.FromException(new PollValidationException(Refused)) : Task.CompletedTask;
+            });
+        Script<IBlogPostWriteService>().On(nameof(IBlogPostWriteService.GetForEditAsync), _ => Task.FromResult<BlogPostEditDto?>(
+            new BlogPostEditDto(9, 3, "A post", "<p>Body.</p>", Rating.E, HasSpoilers: false, StoryId: null, IsPublished: true)));
+        Services.AddScoped<DeviceStore>();
+        IRenderedComponent<DynamicComponent> cut = Render<DynamicComponent>(p => p
+            .Add(c => c.Type, inABlogPost ? typeof(BlogPostEditorPage) : typeof(PollsPage))
+            .Add(c => c.Parameters, inABlogPost ? new Dictionary<string, object> { ["BlogPostId"] = 9 } : null));
+        await ClickAsync(cut, "Edit");
+        IRenderedComponent<PollEditorForm> form = cut.FindComponent<PollEditorForm>();
+        await form.Find("input[maxlength='256']").ChangeAsync(new() { Value = "Typed" });
+        await form.FindAll("select")[1].ChangeAsync(new() { Value = "AfterClose" });
+        stored = votedOn ? stored with { ConfigLocked = true } : stored with { Options = options[..2] };
+
+        await ClickAsync(form, "Save Changes");
+
+        AssertShown(cut, Refused, reloadFails: false);
+        form.FindAll("select")[1].HasAttribute("disabled").Should().Be(votedOn);
+        await ClickAsync(form, "Save Changes");
+        sent.Should().HaveCount(2);
+        sent[1].PollName.Should().Be("Typed");
+        sent[1].ResultsVisibility.Should().Be(votedOn ? PollResultsVisibility.Always : PollResultsVisibility.AfterClose, "only a vote locks it");
+        sent[1].Options.Select(o => o.PollOptionId).Should().Equal(votedOn ? [70, 71, 72] : [70, 71]);
     }
 }

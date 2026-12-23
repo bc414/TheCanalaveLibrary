@@ -25,6 +25,12 @@ Boundaries are the last resort for the *unexpected*, never the channel for an ex
 refusal whose row moved under a list page, and one raised in a child panel whose visibility the host
 page decides, each have their own handling (see `.claude/rules/layers/error-handling.md`).
 
+A refusal that says something else the page read is no longer so has that read again too, or the page
+offers and is refused the same thing on every click (`ChapterEditorPage`, whose version's rating is
+judged by the story's). What the page itself is about is gone: it says so in place, with the refusal,
+never by `NotFound()`, which takes the refusal away (`CustomListPage`). What such a reload does with what
+is typed: `DEFAULTS.md` DF-0039.
+
 Boundaries do NOT catch background-`Task` continuations or exceptions thrown outside their subtree;
 the `#blazor-error-ui` bar remains the true last resort (see `.claude/rules/layers/error-handling.md`).
 

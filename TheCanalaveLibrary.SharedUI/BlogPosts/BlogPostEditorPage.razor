@@ -302,13 +302,17 @@
         }
     }
 
-    // Another tab may have closed or deleted the poll: reload the list above the editor, which keeps what was
-    // typed. A failed reload is added after the refusal, never instead of it.
+    // Another tab may have closed, edited or deleted the poll, or a reader voted on it: reload the list above the
+    // editor, which keeps what was typed but for what the poll no longer takes. A failed reload is added after the
+    // refusal, never instead of it.
     private async Task ReloadPollsAfterRefusalAsync(int blogPostId)
     {
         try
         {
             _polls = await PollService.GetPollsForBlogPostAsync(blogPostId);
+            if (_pollEditing is null || _polls.FirstOrDefault(p => p.PollId == _pollEditingId) is not { } stored) return;
+            PollEditorForm.DropRefused(_pollEditing, stored);
+            _pollEditingConfigLocked = stored.ConfigLocked;
         }
         catch (Exception ex)
         {

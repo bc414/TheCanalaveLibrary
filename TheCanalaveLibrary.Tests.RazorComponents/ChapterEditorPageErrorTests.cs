@@ -17,6 +17,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// renders the forbidden state or the refusal in place of the editor. And where a save lands: the reading
 /// page answers not found for an unpublished chapter, so a draft's save returns to the story's editor. And a
 /// chapter another tab renumbered, or whose default version it changed: each action stays with the version edited.
+/// And a story rated anew meanwhile: what was refused for it goes through on the next press.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
 public class ChapterEditorPageErrorTests : BunitContext
@@ -38,6 +39,7 @@ public class ChapterEditorPageErrorTests : BunitContext
     private bool _published;
     private readonly List<(int ChapterId, bool Publish)> _publishCalls = [];
     private CreateChapterDto? _addedVersion;
+    private UpdateChapterContentDto? _saved;
     private Rating _storyRating = Rating.E;
     private Rating? _rawRating;
     private int _number = 1; // the number the chapter holds; any other is another chapter's
@@ -58,7 +60,9 @@ public class ChapterEditorPageErrorTests : BunitContext
                     : Versions()))
             .On(nameof(IChapterWriteService.AddAlternateVersionAsync), args =>
             {
-                _addedVersion = (CreateChapterDto)args[1]!;
+                CreateChapterDto dto = (CreateChapterDto)args[1]!;
+                if (dto.CanSave(_storyRating) is { Count: > 0 } errors) return Task.FromException<long>(new ChapterValidationException(errors));
+                _addedVersion = dto;
                 return Task.FromResult(ContentId + 1);
             })
             .On(nameof(IChapterWriteService.GetChapterForEditAsync), _ => _chapterReadFailure is not null
@@ -78,7 +82,15 @@ public class ChapterEditorPageErrorTests : BunitContext
                 _default = (long)args[1]!;
                 return Task.CompletedTask;
             })
-            .On(nameof(IChapterWriteService.UpdateChapterContentAsync), _ => Task.CompletedTask)
+            .On(nameof(IChapterWriteService.UpdateChapterContentAsync), args =>
+            {
+                UpdateChapterContentDto dto = (UpdateChapterContentDto)args[0]!;
+                dto.ChapterText = "<p>Text.</p>"; // no browser holds the editor's here
+                if (dto.CanSave(_storyRating, _default == ContentId) is { Count: > 0 } errors)
+                    return Task.FromException(new ChapterValidationException(errors));
+                _saved = dto;
+                return Task.CompletedTask;
+            })
             .On(nameof(IChapterWriteService.SetPublishedAsync), args =>
             {
                 _publishCalls.Add(((int)args[0]!, (bool)args[1]!));
@@ -198,6 +210,67 @@ public class ChapterEditorPageErrorTests : BunitContext
         _addedVersion!.ChapterText.Should().Be("<p>Text.</p>");
         _addedVersion.Rating.Should().Be(expected);
         Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/story/7/chapter/1/2/edit");
+    }
+
+    // Another tab gave the story another rating while this editor was open. The page went on judging by the one it had
+    // read, so the same press was refused until a reload.
+
+    private IRenderedComponent<ChapterEditorPage> OpenThenRateTheStory(Rating from, Rating versions, Rating to)
+    {
+        _storyRating = _reads.EditDto!.Rating = from;
+        _rawRating = versions;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+        cut.Find("#chapter-title").Change("Typed");
+        _storyRating = to;
+        return cut;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddAlternateVersion_RefusedForARaisedStory_GoesThroughNext_UnlessTheRereadFails(bool rereadFails)
+    {
+        _default = ContentId + 1; // the one opened is an alternate, whose rating can be picked
+        _addedVersion = new CreateChapterDto();
+        IRenderedComponent<ChapterEditorPage> cut = OpenThenRateTheStory(Rating.E, versions: Rating.T, to: Rating.M);
+        if (rereadFails) _chapterReadFailure = new SessionExpiredException();
+
+        await cut.FindButton("+ Add alternate version").ClickAsync(new MouseEventArgs());
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("below the story's rating (M)");
+        cut.Find("#chapter-title").GetAttribute("value").Should().Be("Typed");
+        cut.SignInLinks().Should().Be(rereadFails ? 1 : 0);
+        cut.FindAll("select[aria-label='Version Rating'] option").Select(o => o.GetAttribute("value")).Should().Equal(rereadFails ? ["", "E", "T", "M"] : ["", "M"]);
+        if (rereadFails) return;
+
+        await cut.FindButton("+ Add alternate version").ClickAsync(new MouseEventArgs());
+
+        _addedVersion.ChapterText.Should().Be("<p>Text.</p>");
+        _addedVersion.Rating.Should().BeNull("it inherits the story's");
+    }
+
+    [Theory]
+    [InlineData(false, Rating.T, Rating.M)]
+    [InlineData(true, Rating.T, Rating.M)]
+    [InlineData(true, Rating.M, Rating.T)] // the default version takes no other rating than the story's, a higher one neither
+    public async Task ASave_RefusedForTheStorysNewRating_GoesThroughNext_WithIt(bool isDefault, Rating versions, Rating story)
+    {
+        if (!isDefault)
+        {
+            _default = ContentId + 1;
+            _addedVersion = new CreateChapterDto();
+        }
+        IRenderedComponent<ChapterEditorPage> cut = OpenThenRateTheStory(versions, versions, story);
+
+        await cut.Find("form").SubmitAsync();
+        _saved.Should().BeNull();
+        await cut.Find("form").SubmitAsync();
+
+        _saved!.Rating.Should().BeNull();
+        _saved.Title.Should().Be("Typed");
     }
 
     [Fact]
