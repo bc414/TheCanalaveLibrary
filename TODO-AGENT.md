@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0251
+next id: TA-0256
 
 ## Entries
 
@@ -546,9 +546,9 @@ next id: TA-0251
 - added: 2026-12-22
 
 ### TA-0224 · bug · A typed text-direction mark reverses the message that quotes the text
-- do: a message that quotes a text or name someone typed keeps its own words in reading order whatever direction marks the quoted text holds, the mark that closes an isolate (U+2069) among them: the refusals and the confirmations alike
-- why: no message sets the quoted text apart, so an override such as U+202E runs on to the end of the sentence; TA-0183's correctness reviewer saw it on 2026-12-22 on the running app, where the refusal of the external link `nope` with U+2069 and U+202E before it read backwards, and `\\` with U+202E read in order while that message had isolate marks around the address, which TA-0183 did not keep; the other messages by reading
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Import/ArchiveGuard.cs, TheCanalaveLibrary.Server/Import/ServerContentImportService.cs, TheCanalaveLibrary.Core/Groups/GroupFolderValidations.cs, TheCanalaveLibrary.Core/CustomLists/CustomListValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.SharedUI/Import/ChapterFileImport.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
+- do: the marks that force a direction or close an isolate (U+202A to U+202E, U+2066 to U+2069) are refused by name, or left out of what is stored, in every name, title and other plain text a member types, on the circuit and over HTTP alike, so that no page or message that shows a stored text is turned around by it; the plain marks U+200E and U+200F, which right-to-left writing uses, stay, and rich text is left as it is; the control is the one that TA-0227's null character needs
+- why: an override such as U+202E runs on to the end of the sentence that quotes it, and a member's name or a title that holds one garbles what others read; setting the quoted text apart in each message instead would change some two dozen files and bind every later message, and the texts a refusal quotes without storing them garble only what their own sender reads; TA-0183's correctness reviewer saw it on 2026-12-22 on the running app, where the refusal of the external link `nope` with U+2069 and U+202E before it read backwards; the names and titles by reading
+- code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs
 - added: 2026-12-22
 
 ### TA-0225 · bug · A web address whose site name is only an invisible text-direction mark is stored as a link
@@ -705,4 +705,34 @@ next id: TA-0251
 - do: every `aria-expanded` and `aria-pressed` reads `true` or `false`, never nothing or an empty value, and `scripts/check-a11y.ps1` refuses one bound to a bare bool
 - why: Blazor drops an attribute whose value is `false` and writes `true` as an empty one, as layer4-style.md says, yet the bell, the user and create menus, the card menus, the chapter list's arcs, the import, Add to list, Follow, the likes and the story buttons bind a bool; found by TA-0203's finisher on 2026-12-22, whose test of the closed bell met no `aria-expanded`, the others by a search
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor
+- added: 2026-12-22
+
+### TA-0251 · bug · A published chapter's save that another action overtakes never says it was saved
+- do: when another action in the chapter editor reads the versions again before a published chapter's save has read them, the page says that the chapter was saved, or goes on to the chapter as a save otherwise does
+- why: the save goes on only when its own read of the versions was the last, so one overtaken by Set as default or an added version is stored while the page stays and says nothing; found by TA-0173's second look's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-22
+
+### TA-0252 · bug · New story opened from a refused cover's message shows that message again
+- do: a link to /story/new followed while the message of a refused cover stands in place of the create form opens an empty create form
+- why: the page takes the same address for nothing having changed and keeps what it shows, so a second story needs a page reload; it happens only where the browser could not keep the message for the story's editor; found by TA-0193's second look's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- added: 2026-12-22
+
+### TA-0253 · bug · The report queue can keep the action panel of a report that has left the queue
+- do: after an action on a report is refused, the panel is closed or kept by what the queue holds once it has been read again, whichever load read it, and the refusal then shows over the queue
+- why: when a later load overtakes the reload that follows the refusal, the check for a still-open report reads the old queue and leaves the panel open; seen by TA-0196's second look on 2026-12-22 on the circuit, with No action on a report resolved elsewhere and Claim on another clicked at once; older than TA-0196
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
+- added: 2026-12-22
+
+### TA-0254 · bug · A filter applied on /discover before the reader's settings are read loses their page size
+- do: a page of /discover holds the number of stories the reader's settings give, a filter applied before those settings are read included, since the filter panel offers no choice of it
+- why: the page size is left out along with the choices an early Apply makes, so that visit shows the default number; found by TA-0202's second look's reading on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- added: 2026-12-22
+
+### TA-0255 · bug · Three pages show one message where two are due, or two where one is
+- do: on /messages, a failed refresh of the list leaves the word that the sent reply's text is still in the box; on /settings, a verification request whose re-read fails is confirmed once, not by a banner and an alert; on a group's page, a new admin assignment clears the refusal of the one before it when it starts
+- why: each is a message slot written or left without asking what it already says; found by the second looks of TA-0193, TA-0185 and TA-0196 on 2026-12-22, the group's and the messages page's by reading
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor
 - added: 2026-12-22
