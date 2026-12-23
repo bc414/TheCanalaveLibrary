@@ -86,7 +86,7 @@ public static class NotificationSettingUpsert
     ///
     /// <para><b>The account may be gone.</b> The signed token lives 365 days and account deletion is
     /// a hard delete, so a re-POST of an old message's link can name a user who no longer exists. The
-    /// insert is conditional on the user existing (the <c>ReadingProgressFlusher</c> deleted-user
+    /// insert selects the user's row and locks it (the <c>ReadingProgressFlusher</c> deleted-user
     /// shape), so it never trips the <c>user_id</c> foreign key into a 500, and the caller answers
     /// <see cref="UnsubscribeResult.UserGone"/> as an invalid link (WU-NotificationCorrectness review
     /// fixes, 2026-10-13).</para>
@@ -107,12 +107,12 @@ public static class NotificationSettingUpsert
         if (storedEmail is bool off)
         {
             // Insert with collapsed NULL (tracks the default), or update email_enabled alone. The
-            // SELECT … WHERE EXISTS yields no row for a deleted account, so nothing is written (and
-            // the FK is never reached); an existing row of a live account is updated by ON CONFLICT.
+            // SELECT yields no row for a deleted account, one whose deletion is under way included, so nothing
+            // is written (and the FK is never reached); an existing row of a live account is updated by ON CONFLICT.
             int written = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
                 INSERT INTO user_notification_settings (user_id, notification_type_id, email_enabled, collapsed)
-                SELECT {userId}, {(short)notifType}, {off}, NULL::boolean
-                WHERE EXISTS (SELECT 1 FROM "AspNetUsers" u WHERE u.id = {userId})
+                SELECT u.id, {(short)notifType}, {off}, NULL::boolean
+                FROM "AspNetUsers" u WHERE u.id = {userId} FOR KEY SHARE
                 ON CONFLICT (user_id, notification_type_id)
                 DO UPDATE SET email_enabled = EXCLUDED.email_enabled
                 """, cancellationToken));

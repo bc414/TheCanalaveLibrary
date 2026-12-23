@@ -332,8 +332,9 @@ within the loss window (one flush interval; hard crash loses at most that).
    the buffer's `Drain`/`Restore`, its telemetry and `IServiceScopeFactory` (fresh scope per flush —
    never capture a scoped DbContext in a singleton); it writes only its batch. One batched raw-SQL upsert:
    `unnest(@arrays…) … ON CONFLICT DO UPDATE` — the Postgres replacement for SQL-Server TVP+MERGE
-   (`MERGE` itself would demand PG 15+; `unnest`+`ON CONFLICT` needs nothing). Guard each batch
-   with `WHERE EXISTS` on FK parents so one mid-window-deleted row can't fail the batch. Prefer
+   (`MERGE` itself would demand PG 15+; `unnest`+`ON CONFLICT` needs nothing). Join each batch to its
+   FK parents and lock them (`FOR KEY SHARE OF`, by id), so a parent deleted before the flush or during
+   it can't fail the batch; a `WHERE EXISTS` misses a delete not yet committed. Prefer
    idempotent merge functions (`GREATEST`, `OR`) so a batch that landed but lost its reply is safely
    written again once restored; an additive `+=` (view counts) accepts a rare over-count there — say so in
    a comment.
@@ -827,8 +828,10 @@ notifications (drop-self, the guardrail, the two nulls).
 - **Display of the two nulls:** actor-free types compose actor-free text ("Your account has been
   suspended"), and the presenter's `?? "Someone"` fallback survives only for types that genuinely had
   an actor since deleted.
-- **A deleted actor is passed as null, never as a sentinel id.** `source_user_id` carries an FK to the users table, so a stand-in like `0` fails the
-  insert. A producer that reads its actor from a `SET NULL` column (`CommunitySpotlight.SponsoringUserId`,
+- **A deleted actor is passed as null, never as a sentinel id.** The create-core stores an id with no
+  account as a null source, but dedup compares the id as it was passed, so a stand-in like `0` never
+  matches the unread row already stored and a repeated call notifies again. A producer that reads its
+  actor from a `SET NULL` column (`CommunitySpotlight.SponsoringUserId`,
   a poll's owner) passes that `int?` straight through, which is also what keeps drop-self honest:
   a deleted actor has no self to drop.
 
@@ -1014,7 +1017,7 @@ visible footer link. Unsubscribing turns email off for one type through the same
 both NULL ⇒ delete the row" rule. It writes only `email_enabled` and leaves `collapsed` alone
 (§"Filtering semantics"), and it is idempotent: mail clients and link scanners both re-POST. The
 signed token outlives the account it names (365 days; account deletion is a hard delete), so the
-insert is conditional on the user still existing (`INSERT … SELECT … WHERE EXISTS`, the
+insert is conditional on the user still existing (`INSERT … SELECT … FOR KEY SHARE`, the
 `ReadingProgressFlusher` deleted-user shape) and a link for a deleted account answers the "link no
 longer valid" page (400), never a foreign-key 500.
 

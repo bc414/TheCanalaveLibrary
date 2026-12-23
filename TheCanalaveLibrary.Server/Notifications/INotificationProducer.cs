@@ -272,8 +272,8 @@ public interface INotificationProducer
     /// <c>RelatedEntityId = storyId</c>. Drop-self covers a sponsor spotlighting their own story,
     /// which the service already refuses, so this always delivers. <paramref name="sponsorUserId"/>
     /// is null when the sponsor's account was deleted before go-live (<c>SponsoringUserId</c> is
-    /// SET NULL) — the null-source ruling's "actor since deleted" null, never a stand-in id, which the source FK would
-    /// refuse (WU-NotificationCorrectness, 2026-10-12).
+    /// SET NULL) — the null-source ruling's "actor since deleted" null, never a stand-in id, which dedup would
+    /// not match to the null-sourced row already stored (WU-NotificationCorrectness, 2026-10-12).
     /// </summary>
     Task NotifyStorySpotlightedAsync(int storyAuthorUserId, int? sponsorUserId, int storyId);
 

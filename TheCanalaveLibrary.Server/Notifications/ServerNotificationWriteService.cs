@@ -463,6 +463,8 @@ public class ServerNotificationWriteService(
     ///   an owner ruling's classification test — no reader is wrong (each row is a real event, the count counts
     ///   rows, mark-read and the 60-day cleanup absorb it), only the anti-flood intent is
     ///   disappointed (<c>layer2-services.md</c> §"Notification Generation" → "Dedup").</item>
+    ///   <item><b>Deleted accounts:</b> a recipient whose account is gone by the insert is left out, and an
+    ///   actor whose account is gone leaves the source null, as their deletion leaves the rows already stored.</item>
     /// </list>
     /// All remaining rows are bulk-inserted in a single <c>SaveChangesAsync</c>. No-ops when
     /// every target is filtered out.
@@ -516,23 +518,37 @@ public class ServerNotificationWriteService(
             alreadyNotified = existingPairs.Select(x => (x.RecipientUserId, x.RelatedEntityId)).ToHashSet();
         }
 
-        List<Notification> rows = deduped
+        Dictionary<int, long> fresh = deduped
             .Where(kv => !alreadyNotified.Contains((kv.Key, kv.Value)))
-            .Select(kv => new Notification
-            {
-                RecipientUserId = kv.Key,
-                NotificationTypeId = type,
-                SourceUserId = sourceUserId,
-                RelatedEntityId = kv.Value,
-                IsRead = false,
-                DateCreated = DateTime.UtcNow
-            })
-            .ToList();
+            .ToDictionary();
 
-        if (rows.Count == 0) return;
+        if (fresh.Count == 0) return;
 
-        writeDb.Notifications.AddRange(rows);
-        await writeDb.SaveChangesAsync();
+        List<Notification> rows = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            // Only the accounts still there, locked until the commit as the rows' own FK checks lock them:
+            // one deleted meanwhile would otherwise fail every recipient's row.
+            int?[] accountIds = [.. fresh.Keys, sourceUserId];
+            HashSet<int> present = [.. await writeDb.Database.SqlQuery<int>($"""
+                SELECT id AS "Value" FROM "AspNetUsers" WHERE id = ANY({accountIds}) ORDER BY id FOR KEY SHARE
+                """).ToListAsync()];
+
+            List<Notification> stored = fresh
+                .Where(kv => present.Contains(kv.Key))
+                .Select(kv => new Notification
+                {
+                    RecipientUserId = kv.Key,
+                    NotificationTypeId = type,
+                    SourceUserId = sourceUserId is int source && present.Contains(source) ? source : null,
+                    RelatedEntityId = kv.Value,
+                    IsRead = false,
+                    DateCreated = DateTime.UtcNow
+                })
+                .ToList();
+            writeDb.Notifications.AddRange(stored);
+            await writeDb.SaveChangesAsync();
+            return stored;
+        });
 
         // Email fan-out hand-off. After the commit, so every queued id references a durable row
         // (identity values are populated by SaveChangesAsync). Enqueue is an in-memory append and

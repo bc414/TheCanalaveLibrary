@@ -12,9 +12,11 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// Each answers as it does after the delete, never with a 500. That was fixed for a few writes while the
 /// others still held the mistake, so every foreign key the model maps to a row the site deletes is in one of
 /// two tables here: <see cref="Writes"/> drives the writes that can lose their parent, the delete interleaved
-/// on its own connection just before the insert, and <see cref="NotDriven"/> holds the keys no case drives,
-/// each group with its reason, some of them still answered with a 500. A new foreign key fails the inventory
-/// until it is placed; a new write through a key already here does not. Tier: Integration.
+/// on its own connection just before the insert, or still uncommitted when the write starts, and
+/// <see cref="NotDriven"/> holds the keys no case drives, each group with its reason, some of them still answered
+/// with a 500. A new foreign key fails the inventory until it is placed; a new write through a key already here
+/// does not, and the flush of views is in <see cref="ViewCountFlushTests"/>, its table having no model.
+/// Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
 public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
@@ -288,6 +290,73 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         ["reports.reported_user_id · SetCanAutoApprove"] = t => t.RefusesAsync<ServerModerationWriteService, KeyNotFoundException>(
             "INSERT INTO reports", t.DeleteTarget,
             s => s.SetCanAutoApproveAsync(t._targetId, false, 1, "spam"), $"User {t._targetId} was not found."),
+
+        ["notifications.recipient_user_id · NotifyNewSiteAnnouncement"] = async t =>
+        {
+            int memberId = await t.SeedUserAsync();
+            await t.LeavesOutAsync<INotificationProducer>(t.DeleteTarget, s => s.NotifyNewSiteAnnouncementAsync(t._ownPostId, t._actorId));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM notifications WHERE recipient_user_id = {memberId}"))
+                .Should().Be(1, "one deleted member does not cost the others the announcement");
+        },
+        ["notifications.source_user_id · NotifyPollUpdated"] = async t =>
+        {
+            await t.LeavesOutAsync<INotificationProducer>(t.DeleteTarget, s => s.NotifyPollUpdatedAsync(t._targetId, [t._actorId], t._postId));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM notifications WHERE recipient_user_id = {t._actorId} AND source_user_id IS NULL"))
+                .Should().Be(1, "a deleted poll owner leaves the voters' notifications without a source");
+        },
+        ["tag_adoption_states.user_id · NotifyNewAuthors"] = async t =>
+        {
+            int baseTagId;
+            using (IServiceScope scope = t.Factory.Services.CreateScope())
+            {
+                ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                Tag baseTag = new() { TagName = "Region", TagTypeId = TagTypeEnum.Setting, AllowCustomName = true };
+                db.AddRange(
+                    new FanonLink
+                    {
+                        NormalizedName = "orre", BaseTag = baseTag, TargetTag = new() { TagName = "Orre", TagTypeId = TagTypeEnum.Setting },
+                        DateLinked = DateTime.UtcNow,
+                    },
+                    new StoryTag { StoryId = t._ownStoryId, Tag = baseTag, CustomName = "Orre" },
+                    new StoryTag { StoryId = t._storyId, Tag = baseTag, CustomName = "Orre" });
+                await db.SaveChangesAsync();
+                baseTagId = baseTag.TagId;
+            }
+            await t.LeavesOutAsync<IFanonWriteService>(t.DeleteTarget,
+                async s => (await s.NotifyNewAuthorsAsync("Orre", baseTagId)).Should().Be(1, "the other author is invited"));
+            (await t.CountAsync($"SELECT user_id AS \"Value\" FROM tag_adoption_states")).Should().Be(t._actorId);
+        },
+        ["user_notification_settings.user_id · Unsubscribe"] = async t =>
+        {
+            using IServiceScope scope = t.Factory.Services.CreateScope();
+            await using ReadOnlyApplicationDbContext readDb = await scope.ServiceProvider
+                .GetRequiredService<IDbContextFactory<ReadOnlyApplicationDbContext>>().CreateDbContextAsync();
+            await t.LeavesOutAsync<ApplicationDbContext>(t.DeleteTarget, async writeDb =>
+                (await NotificationSettingUpsert.UnsubscribeAsync(writeDb, readDb, t._targetId, NotificationTypeEnum.NewStoryComment))
+                    .Should().Be(NotificationSettingUpsert.UnsubscribeResult.UserGone, "the link of a deleted account is no longer valid"));
+        },
+        ["user_stats.user_id · RecalculateAll"] = async t =>
+        {
+            await t.LeavesOutAsync<UserStatRecalculator>(t.DeleteTarget, s => s.RecalculateAllAsync());
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_stats WHERE user_id = {t._actorId}")).Should().Be(1);
+        },
+        ["user_chapter_interactions.chapter_id · ReadingProgressFlush"] = async t =>
+        {
+            int secondId = await t.SeedChapterAsync(t._storyId, chapterNumber: 2);
+            ReadingProgressBuffer buffer = t.Factory.Services.GetRequiredService<ReadingProgressBuffer>();
+            buffer.Record(t._actorId, t._chapterId, 0.5f);
+            buffer.Record(t._actorId, secondId, 0.5f);
+            await t.LeavesOutAsync<ReadingProgressFlusher>(t.DeleteChapter, s => s.FlushAsync());
+            (await t.CountAsync($"SELECT chapter_id AS \"Value\" FROM user_chapter_interactions")).Should().Be(secondId);
+        },
+        ["user_chapter_interactions.user_id · ReadingProgressFlush"] = async t =>
+        {
+            ReadingProgressBuffer buffer = t.Factory.Services.GetRequiredService<ReadingProgressBuffer>();
+            buffer.Record(t._actorId, t._chapterId, 0.5f);
+            buffer.Record(t._targetId, t._chapterId, 0.5f);
+            await t.LeavesOutAsync<ReadingProgressFlusher>(t.DeleteTarget, s => s.FlushAsync());
+            (await t.CountAsync($"SELECT user_id AS \"Value\" FROM user_chapter_interactions")).Should().Be(t._actorId);
+        },
     };
 
     /// <summary>Lookup rows, and rows nothing on the site deletes.</summary>
@@ -308,13 +377,13 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "group_stories.added_by_user_id", "groups.creator_id", "poll_votes.user_id", "private_messages.sender_user_id",
         "recommendation_likes.user_id", "recommendation_successes.user_id", "recommendations.recommender_id",
         "reports.moderator_user_id", "reports.reporter_user_id", "saved_tag_selections.user_id", "series.author_id",
-        "spotlight_slots.granted_by_user_id", "stories.author_id", "user_chapter_interactions.user_id", "user_content_reveals.user_id",
+        "spotlight_slots.granted_by_user_id", "stories.author_id", "user_content_reveals.user_id",
         "user_external_identities.reviewed_by_moderator_user_id", "user_external_identities.user_id",
-        "user_notification_settings.user_id", "user_profiles.user_id", "user_stats.user_id",
+        "user_profiles.user_id",
         "user_story_interaction_filter_settings.user_id", "user_story_interactions.user_id", "vouches.vouching_user_id",
 
         // Best effort: the caller logs the failure and answers as if it had landed.
-        "notifications.recipient_user_id", "notifications.source_user_id", "user_badges.user_id",
+        "user_badges.user_id",
 
         // Inserted with its parent, or under a lock on it.
         "blog_post_comments.comment_id", "chapter_comments.comment_id", "group_comments.comment_id", "user_profile_comments.comment_id",
@@ -340,9 +409,6 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         // A tag nothing uses, which a moderator can delete: still answered with an internal error.
         "fanon_links.base_tag_id", "fanon_links.target_tag_id", "saved_tag_selection_entries.tag_id", "story_characters.character_tag_id",
         "story_tags.tag_id", "tag_adoption_states.target_tag_id", "tags.parent_tag_id",
-
-        // An author's account, deleted while a fanon link's invitation is written: still answered with an internal error.
-        "tag_adoption_states.user_id",
 
         // No write stores one yet.
         "beta_readers.beta_reader_user_id", "beta_readers.story_id", "co_authors.co_author_user_id", "co_authors.story_id",
@@ -404,6 +470,13 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         await InterleaveAsync<TService>(marker, deleteSql, async s =>
             (await FluentActions.Awaiting(() => write(s)).Should().ThrowAsync<TException>("the refused insert is answered like a missing parent"))
                 .WithMessage(message));
+
+    /// <summary>A write that leaves a missing parent's row out, run while <paramref name="deleteSql"/> takes that parent.</summary>
+    private async Task LeavesOutAsync<TService>(string deleteSql, Func<TService, Task> write) where TService : notnull
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await WhileDeletingAsync(deleteSql, () => write(scope.ServiceProvider.GetRequiredService<TService>()));
+    }
 
     private async Task RefusesABookingAsync(int? recommendationId, string deleteSql, string message)
     {

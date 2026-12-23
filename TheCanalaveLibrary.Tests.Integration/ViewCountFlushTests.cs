@@ -107,6 +107,19 @@ public class ViewCountFlushTests(PostgresFixture postgres) : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ViewsOfAStoryBeingDeleted_AreDropped_AndTheRestAreStored()
+    {
+        int doomedStoryId = await SeedStoryAsync();
+        await RecordViewAsync(doomedStoryId);
+        await RecordViewAsync(_storyId);
+
+        await WhileDeletingAsync($"DELETE FROM stories WHERE story_id = {doomedStoryId}", FlushAsync);
+
+        (await LoadTodayViewsAsync(_storyId)).Should().Be(1);
+        (await CountRowsAsync(doomedStoryId)).Should().Be(0);
+    }
+
+    [Fact]
     public async Task FailedFlush_RestoresTheBatch_AndRethrows()
     {
         await RecordViewAsync(_storyId);

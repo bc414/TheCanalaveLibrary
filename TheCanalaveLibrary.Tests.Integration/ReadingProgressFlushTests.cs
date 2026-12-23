@@ -157,7 +157,7 @@ public class ReadingProgressFlushTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task PingForDeletedChapter_IsDropped_WithoutPoisoningTheBatch()
     {
-        // Buffer a ping, then delete the chapter before the flush — the EXISTS guard must drop
+        // Buffer a ping, then delete the chapter before the flush — the join must drop
         // that entry while the healthy entry still lands.
         int doomedChapterId = await SeedChapterAsync(_storyId, chapterNumber: 2);
         await RecordAsync(doomedChapterId, 0.5f);

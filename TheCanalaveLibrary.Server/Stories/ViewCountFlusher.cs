@@ -28,13 +28,14 @@ public sealed class ViewCountFlusher(
         CanalaveTelemetry.ViewCount.FlushBatchSize, CanalaveTelemetry.ViewCount.FlushDuration,
         failureTemplate: "View-count flush failed; {BatchSize} story entries restored to the buffer for retry.")
 {
-    // EXISTS guard drops views of stories deleted mid-window (mirrors the daily_story_stats FK,
-    // which exists for CASCADE cleanup — the guard keeps one stale ping from failing the batch).
+    // The join drops views of stories deleted mid-window (mirrors the daily_story_stats FK, which
+    // exists for CASCADE cleanup), so one stale ping cannot fail the batch. It locks each story as that
+    // FK's check does, so a delete under way is waited for and none can start before the commit.
     //
     // It also carries the kind-(g) parent check (WU-ParentVisibility, settled 2026-07-26:
     // "validate at drain time"). RecordViewAsync is anonymous-reachable and buffer-only by design —
     // a per-request guard would add a database round-trip to the hottest endpoint on the site and
-    // negate the buffer's whole reason for existing. Validating here costs nothing extra: the EXISTS
+    // negate the buffer's whole reason for existing. Validating here costs nothing extra: the join
     // was already in the statement, so this is one more predicate on a query that had to run anyway.
     //
     // Only the CONFIDENTIALITY axis is meaningful at drain time. Flushes run in a background scope
@@ -47,9 +48,9 @@ public sealed class ViewCountFlusher(
         INSERT INTO daily_story_stats (story_id, stat_date, view_count)
         SELECT x.story_id, @stat_date, x.view_count
         FROM unnest(@story_ids, @view_counts) AS x(story_id, view_count)
-        WHERE EXISTS (
-            SELECT 1 FROM stories s
-            WHERE s.story_id = x.story_id AND {DiscoveryMartSchema.VisibleStory})
+        JOIN stories s ON s.story_id = x.story_id
+        WHERE {DiscoveryMartSchema.VisibleStory}
+        ORDER BY s.story_id FOR KEY SHARE OF s
         ON CONFLICT (story_id, stat_date) DO UPDATE SET
             view_count = daily_story_stats.view_count + EXCLUDED.view_count
         """;

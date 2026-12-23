@@ -24,7 +24,7 @@ public sealed class UserActivityFlusher(
         CanalaveTelemetry.UserActivity.FlushBatchSize, CanalaveTelemetry.UserActivity.FlushDuration,
         failureTemplate: "User-activity flush failed; {BatchSize} entries restored to the buffer for retry.")
 {
-    // No EXISTS guard needed (unlike the INSERT-based flushers): this is an UPDATE ... FROM, which
+    // No locked join needed (unlike the INSERT-based flushers): this is an UPDATE ... FROM, which
     // naturally no-ops for a user_id that no longer exists (mid-window account deletion) rather
     // than failing the batch.
     private const string UpsertSql =

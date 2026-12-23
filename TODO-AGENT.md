@@ -426,8 +426,8 @@ next id: TA-0271
 - added: 2026-12-22
 
 ### TA-0214 · bug · Saving with a tag deleted at that moment, or one that never existed, answers an internal error
-- do: a write that names a tag no longer there answers as its own check answers a missing tag: a story's save with the error naming the tags that do not exist, a fanon link's with the not-found, a tag's with the refusal of its missing parent; a saved tag selection and the dismissal of a tag's adoption, which check nothing today, refuse the tag too; the invitation of a linked name's authors goes on without an author whose account was deleted meanwhile; each key leaves the groups still answered with an internal error in `ParentDeletedMidWriteTests` for a case of its own
-- why: nothing translates the tag's foreign key (23503), the mistake TA-0195 fixed for stories, chapters, posts, comments, recommendations, lists, series, folders and accounts, and left here since a moderator deletes a tag only while nothing uses it; seen by TA-0195's builder on 2026-12-22 in throwaway tests of a story's create, a tag's create under a deleted parent, and a saved selection and a dismissal of a tag that never existed; the fanon link and the invitation are by reading
+- do: a write that names a tag no longer there answers as its own check answers a missing tag: a story's save with the error naming the tags that do not exist, a fanon link's with the not-found, a tag's with the refusal of its missing parent; a saved tag selection and the dismissal of a tag's adoption, which check nothing today, refuse the tag too; each key leaves the group still answered with an internal error in `ParentDeletedMidWriteTests` for a case of its own
+- why: nothing translates the tag's foreign key (23503), the mistake TA-0195 fixed for stories, chapters, posts, comments, recommendations, lists, series, folders and accounts, and left here since a moderator deletes a tag only while nothing uses it; seen by TA-0195's builder on 2026-12-22 in throwaway tests of a story's create, a tag's create under a deleted parent, and a saved selection and a dismissal of a tag that never existed; the fanon link is by reading
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs
 - added: 2026-12-22
 
@@ -435,12 +435,6 @@ next id: TA-0271
 - do: a moderator's delete of a tag that a fanon link has as its base or its target is refused with the message that names what still uses the tag, as a story, a saved selection or a child tag refuses it
 - why: the delete counts every other use of the tag before it runs but not the fanon links, whose foreign keys refuse it (23001), so the moderator gets a 500; seen by TA-0195's builder on 2026-12-22 in a throwaway test with a link's target tag
 - code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs
-- added: 2026-12-22
-
-### TA-0216 · bug · One account, story or chapter deleted at that moment fails every row written with it
-- do: a notification fan-out, and a flush of buffered story views or reading progress, leave out the row whose account, story or chapter is deleted while they write, and store the rest
-- why: each writes its rows in one save or statement, so one foreign-key failure (23503) refuses them all: a fan-out's notifications are lost for every recipient, those of a site announcement among them, and a flush's batch waits for the next flush, or is lost when it was the last before the server stops; seen on 2026-12-22 by TA-0195's finisher in throwaway tests of an announcement, where no member was notified, and of a reading-progress flush, and by its correctness reviewer in the running app's log for the views
-- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ViewCountFlusher.cs, TheCanalaveLibrary.Server/Chapters/ReadingProgressFlusher.cs
 - added: 2026-12-22
 
 ### TA-0217 · bug · An outside sign-in whose account cannot sign in yet is asked to register again

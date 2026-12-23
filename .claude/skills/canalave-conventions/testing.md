@@ -353,6 +353,10 @@ When the command to interleave before has the same text as an earlier one (the e
 repeats the initial load's `SELECT`), pass `fireOnMatch: 2` so the interceptor fires on the second
 match. Precedent: `CounterSymmetryTests.SetState_TheEnsuredRowDeletedBeforeItsReRead_*`.
 
+A parent looked up in the same statement as the insert (a flush's join) leaves no command to interleave
+before: `WhileDeletingAsync` holds the delete uncommitted while the write starts, and commits it once the
+write waits on it. Precedent: `ViewCountFlushTests.ViewsOfAStoryBeingDeleted_*`.
+
 **A service with a second dependency on the write context can't use `CreateService` as is.** It resolves
 every dependency but the context from the scope, so a scoped collaborator that takes
 `ApplicationDbContext` (e.g. `SpotlightPlacementRelease` under `ServerStoryWriteService`) gets the

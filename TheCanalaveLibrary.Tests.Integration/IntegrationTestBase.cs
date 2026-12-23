@@ -429,6 +429,25 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         return (bool)(await command.ExecuteScalarAsync())!;
     }
 
+    /// <summary>
+    /// Runs <paramref name="write"/> while <paramref name="deleteSql"/> is still uncommitted on another connection,
+    /// and commits the delete once the write waits on it: the write's reads still see the row its foreign keys refuse.
+    /// </summary>
+    protected async Task WhileDeletingAsync(string deleteSql, Func<Task> write)
+    {
+        await using NpgsqlConnection deleter = new(ConnectionString);
+        await deleter.OpenAsync();
+        await using NpgsqlTransaction delete = await deleter.BeginTransactionAsync();
+        await using NpgsqlCommand command = new(deleteSql, deleter, delete);
+        await command.ExecuteNonQueryAsync();
+
+        Task writing = write();
+        (await WaitUntilAsync(async () => writing.IsCompleted || await AnyLockWaitAsync())).Should().BeTrue();
+        writing.IsCompleted.Should().BeFalse("the write waits for the delete it met");
+        await delete.CommitAsync();
+        await writing;
+    }
+
     /// <summary>Polls <paramref name="condition"/> every 50 ms for up to 10 s; false on timeout.</summary>
     protected static async Task<bool> WaitUntilAsync(Func<Task<bool>> condition)
     {

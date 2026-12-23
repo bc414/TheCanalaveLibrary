@@ -168,20 +168,29 @@ public class ServerFanonWriteService(
         if (fresh.Count == 0) return 0;
 
         DateTime now = DateTime.UtcNow;
-        Dictionary<int, TagAdoptionState> existing = await writeDb.TagAdoptionStates
-            .Where(s => s.TargetTagId == link.TargetTagId && fresh.Contains(s.UserId))
-            .ToDictionaryAsync(s => s.UserId);
-        foreach (int authorId in fresh)
+        List<int> invited = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            if (existing.TryGetValue(authorId, out TagAdoptionState? state))
-                state.DateNotified = now;
-            else
-                writeDb.TagAdoptionStates.Add(new TagAdoptionState
-                {
-                    UserId = authorId, TargetTagId = link.TargetTagId, DateNotified = now
-                });
-        }
-        await writeDb.SaveChangesAsync();
+            // Only the authors still there, locked until the commit as the rows' own FK check locks them: one
+            // whose account is deleted meanwhile is left out instead of failing every author's invitation.
+            List<int> present = await writeDb.Database.SqlQuery<int>($"""
+                SELECT id AS "Value" FROM "AspNetUsers" WHERE id = ANY({fresh.ToArray()}) ORDER BY id FOR KEY SHARE
+                """).ToListAsync();
+            Dictionary<int, TagAdoptionState> existing = await writeDb.TagAdoptionStates
+                .Where(s => s.TargetTagId == link.TargetTagId && present.Contains(s.UserId))
+                .ToDictionaryAsync(s => s.UserId);
+            foreach (int authorId in present)
+            {
+                if (existing.TryGetValue(authorId, out TagAdoptionState? state))
+                    state.DateNotified = now;
+                else
+                    writeDb.TagAdoptionStates.Add(new TagAdoptionState
+                    {
+                        UserId = authorId, TargetTagId = link.TargetTagId, DateNotified = now
+                    });
+            }
+            await writeDb.SaveChangesAsync();
+            return present;
+        });
 
         // Best-effort post-commit (layer2-services.md §"Notification Generation").
         try
@@ -191,7 +200,7 @@ public class ServerFanonWriteService(
             // is left out explicitly: no invitation about their own act (layer2-services.md, the owner-ruled
             // guardrail's general rule). Their adoption state is still stamped above, as before the
             // de-identification ruling.
-            List<int> recipients = fresh.Where(a => a != ActiveUser.UserId).ToList();
+            List<int> recipients = invited.Where(a => a != ActiveUser.UserId).ToList();
             if (recipients.Count > 0)
                 await notifications.NotifyTagAdoptionSuggestedAsync(recipients, link.TargetTagId);
         }
@@ -202,7 +211,7 @@ public class ServerFanonWriteService(
                 link.FanonLinkId, link.TargetTagId);
         }
 
-        return fresh.Count;
+        return invited.Count;
     }
 
     /// <summary>

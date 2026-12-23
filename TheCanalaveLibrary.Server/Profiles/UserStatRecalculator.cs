@@ -64,7 +64,8 @@ public sealed class UserStatRecalculator(ApplicationDbContext context)
 
     // Every non-PK column is NOT NULL with no SQL-level default (checked: InitialSchema's
     // CreateTable has no HasDefaultValue on any UserStat counter) — the insert must list every
-    // column explicitly as 0, not rely on the database to fill them in.
+    // column explicitly as 0, not rely on the database to fill them in. The lock is the one the row's
+    // own FK check takes: an account whose deletion is under way is left out instead of failing the pass.
     // language=sql
     private const string InsertMissingRowsSql =
         """
@@ -80,6 +81,7 @@ public sealed class UserStatRecalculator(ApplicationDbContext context)
         FROM "AspNetUsers" u
         LEFT JOIN user_stats us ON us.user_id = u.id
         WHERE us.user_id IS NULL
+        ORDER BY u.id FOR KEY SHARE OF u
         """;
 
     // ── 14 already-wired counters — mirror the wired formula exactly ────────────────────────────

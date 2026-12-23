@@ -59,7 +59,8 @@ public class UserDeletionService(
             // Every row that names this user through a foreign key checks it with FOR KEY SHARE, which
             // FOR UPDATE blocks. A wall comment, follow, vouch or notification posted mid-deletion would
             // otherwise land after steps 1–4 cleared its RESTRICT edge and fail the user delete (23001);
-            // now it waits, then fails its own FK check once the user is gone.
+            // now it waits, then finds the user gone: a notification leaves them out, the others fail
+            // their own FK check.
             await writeDb.Database.ExecuteSqlAsync(
                 $"""SELECT 1 FROM "AspNetUsers" WHERE id = {userId} FOR UPDATE""");
 
