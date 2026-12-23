@@ -146,13 +146,20 @@
         if (firstRender && !_initialized)
         {
             _initialized = true;
-            BuildRoot();
-            if (_root is not null)
-                (_root, _prunedCount) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, _root, _displays);
+            ManualTreeNode? root = BuildRoot();
+            int pruned = 0;
+            if (root is not null)
+                (root, pruned) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, root, _displays);
+            if (_root is not null) return; // Reset meanwhile: the tree begun with it stands
+            (_root, _prunedCount) = (root, pruned);
             // Auto-open the root so the tree isn't a single lonely node on arrival.
             if (_root is not null && _root.Children.Count == 0)
+            {
                 await OpenNodeAsync(_root);
+                return;
+            }
             StateHasChanged();
+            if (pruned > 0) await SaveTreeAsync();
             return;
         }
 
@@ -169,11 +176,13 @@
         }
     }
 
-    private void BuildRoot()
+    private ManualTreeNode? BuildRoot()
     {
-        _root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
         if (RootStory is { } s) _listingByStoryId[s.StoryId] = s;
+        return ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
     }
+
+    private Task SaveTreeAsync() => DeviceStore.SaveAsync(TreeKey, _root!.ToPersisted());
 
     private async Task HandleNodeClickedAsync(ManualTreeNode node)
     {
@@ -293,8 +302,8 @@
                 _lastSkippedNote = $"Not walked (toggled off): {string.Join(" · ", skipped)}.";
             await LoadPanelStatesAsync(node);
         }
-        await DeviceStore.SaveAsync(TreeKey, _root!.ToPersisted());
-        StateHasChanged();
+        StateHasChanged(); // what was added shows without waiting for the device
+        await SaveTreeAsync();
     }
 
     // The open story's state (its StoryCard panel) and the open rec's story's (its card's "Saved for
@@ -344,13 +353,14 @@
 
     private async Task ResetTreeAsync()
     {
-        await DeviceStore.ClearAsync(TreeKey);
+        Task cleared = DeviceStore.ClearAsync(TreeKey);
         _prunedCount = 0;
         _openNode = null;
         _recByNodeId.Clear();
         _displays.Clear();
-        BuildRoot();
+        _root = BuildRoot();
         if (_root is not null)
             await OpenNodeAsync(_root);
+        await cleared;
     }
 }

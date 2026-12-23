@@ -210,6 +210,11 @@ time on the renderer's dispatcher, and can hold one back to give it out last. `O
 every page with a route parameter itself; a page that reads a text value from its route, such as a tab,
 adds its values to `TextValues`. A write, or a load a click starts, adds a line to `LateAnswerTests`.
 
+**A call to the browser that is lost is tested over `CircuitJSRuntime`**, which never answers it, as the
+browser does. Never by having bUnit's stand-in throw a cancellation: a call given a `CancellationToken`
+never ends so on a circuit, and a test that told it to passed over a page that waited for good, while a call
+that is made again until it is answered never comes to an end under one.
+
 **Does not belong here:** full auth flows, real service calls, or anything requiring a real
 server circuit (SignalR). Keep components thin (push pure logic down to Core so Unit covers it).
 

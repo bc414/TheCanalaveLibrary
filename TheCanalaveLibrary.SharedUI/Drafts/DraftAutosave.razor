@@ -1,6 +1,7 @@
 @namespace TheCanalaveLibrary.SharedUI
+@using System.Diagnostics
 @using Microsoft.Extensions.Logging
-@implements IAsyncDisposable
+@implements IDisposable
 @inject DeviceStore Store
 @inject IToastService Toasts
 @inject ILogger<DraftAutosave> Logger
@@ -10,28 +11,37 @@
    previous session/teardown, and (2) autosaves the in-progress draft every 10 seconds while
    the user edits. The hosting editor supplies Capture (pull current field values — same
    pull-don't-push contract as EditorView) and OnRestore (apply a draft back onto the form), and
-   calls ClearAsync via @ref after a successful submit. A no-edit session never writes a draft
-   (current == baseline is skipped), so the banner only ever offers genuinely unsaved work. *@
+   calls ClearAsync via @ref after a successful submit. A form nobody typed in is not backed up
+   (current == baseline is skipped), except where the browser's first answer came late or was lost,
+   since what was typed by then cannot be told from what was loaded: if the content is changed
+   elsewhere before the next visit, that visit offers the untouched copy as a draft.
+   A stored draft leaves the device only once it is restored or discarded: until then every backup
+   keeps it beside the form's own, and a later visit offers each of them. *@
 
-@if (_pendingRestore is not null)
-{
-    <div role="alert" class="flex flex-wrap items-center gap-3 rounded-md border border-(--color-warning)/40 bg-(--color-warning)/10 px-3 py-2 text-sm text-(--color-text)">
-        <span>
-            You have an unsaved draft from <span class="font-semibold">@RelativeTime(_pendingRestore.SavedAtUtc)</span>
-            that was never submitted.
-        </span>
-        <span class="flex gap-3">
-            <button type="button" class="font-semibold text-(--color-action-ink) underline hover:no-underline"
-                    @onclick="RestoreAsync">
-                Restore it
-            </button>
-            <button type="button" class="text-(--color-text-muted) underline hover:no-underline"
-                    @onclick="DiscardAsync">
-                Discard
-            </button>
-        </span>
-    </div>
-}
+<div class="flex flex-col gap-2">
+    @foreach (DraftEnvelope draft in _offers)
+    {
+        <div @key="draft" role="alert" class="flex flex-wrap items-center gap-3 rounded-md border border-(--color-warning)/40 bg-(--color-warning)/10 px-3 py-2 text-sm text-(--color-text)">
+            <span>
+                You have an unsaved draft from <span class="font-semibold">@RelativeTime(draft.SavedAtUtc)</span>
+                that was never submitted.
+            </span>
+            <span class="flex gap-3">
+                <button type="button" class="font-semibold text-(--color-action-ink) underline hover:no-underline disabled:opacity-50"
+                        disabled="@_restoring"
+                        @onclick="() => RestoreAsync(draft)">
+                    Restore it
+                </button>
+                <button type="button" class="text-(--color-text-muted) underline hover:no-underline disabled:opacity-50"
+                        disabled="@_restoring"
+                        @onclick="() => DiscardAsync(draft)">
+                    Discard
+                </button>
+            </span>
+        </div>
+    }
+    <ErrorAlert Message="@_restoreError" />
+</div>
 
 @code {
     /// <summary>Stable per-target key, e.g. "draft:chapter:123" or "draft:story:new".</summary>
@@ -46,41 +56,27 @@
     /// <summary>Applies a restored draft's fields back onto the form (including Quill content).</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> OnRestore { get; set; }
 
-    private DraftEnvelope? _pendingRestore;
+    /// <summary>The time between two backups. Tests shorten it.</summary>
+    [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
+
+    private readonly List<DraftEnvelope> _offers = []; // what the device held, neither restored nor discarded yet
+    private bool _storedRead;        // until the device has answered, nothing is saved over what it may hold
+    private bool _restoring;         // meanwhile the form is half filled, and nothing of it is backed up
+    private string? _restoreError;
+    private int _presses;            // counts restores, discards and submits: a round begun before one is dropped
     private string? _baselineJson;   // the loaded (already-persisted) content — never worth saving
-    private string? _lastSavedJson;
+    private DraftEnvelope? _own;     // what the device holds of the form itself
     private bool _saveFailureLogged;
     private bool _tickFailureLogged;
-    private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
         if (!firstRender) return;
 
         // JS interop is unavailable during prerender; first render after interactivity is the
         // earliest safe moment for both the localStorage read and the autosave loop.
-        DraftEnvelope? existing = await Store.LoadAsync<DraftEnvelope>(DraftKey);
-        _baselineJson = await TryCaptureJsonAsync();
-
-        if (existing is not null)
-        {
-            string existingJson = FieldsJson(existing.Fields);
-            if (_baselineJson is not null && existingJson == _baselineJson)
-            {
-                // Leftover backup identical to what's already loaded (e.g. a save landed but the
-                // clear never ran) — nothing unsaved to offer.
-                await Store.ClearAsync(DraftKey);
-            }
-            else
-            {
-                _pendingRestore = existing;
-                StateHasChanged();
-            }
-        }
-
         _cts = new CancellationTokenSource();
-        _timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
         _ = RunAutosaveLoopAsync(_cts.Token);
     }
 
@@ -88,40 +84,19 @@
     {
         try
         {
-            while (await _timer!.WaitForNextTickAsync(ct))
+            using PeriodicTimer timer = new(Interval);
+            do
             {
                 // Catch-log-continue per tick: the loop is launched fire-and-forget, so an
-                // unexpected exception here (e.g. a JS-interop failure inside Store.SaveAsync
-                // during a transient disconnect) would otherwise silently kill the draft-safety
+                // unexpected exception here would otherwise silently kill the draft-safety
                 // loop for the rest of the session — the exact failure class this component
                 // exists to prevent.
                 try
                 {
-                    Dictionary<string, string?>? fields = await TryCaptureAsync();
-                    if (fields is null) continue;
-
-                    string json = FieldsJson(fields);
-                    _baselineJson ??= json; // first successful capture IS the loaded content
-                    if (json == _baselineJson || json == _lastSavedJson) continue;
-
-                    bool saved = await Store.SaveAsync(DraftKey, new DraftEnvelope(DateTime.UtcNow, fields));
-                    if (saved)
-                    {
-                        _lastSavedJson = json;
-                    }
-                    else if (!_saveFailureLogged)
-                    {
-                        // Once per component instance — the draft-safety net is quietly absent on
-                        // this device (private mode/quota); the user's normal submit path still works.
-                        Logger.LogWarning("Draft autosave to localStorage failed for {DraftKey} — device refused the write", DraftKey);
-                        _saveFailureLogged = true;
-                    }
+                    if (_storedRead) await BackUpAsync();
+                    else await OfferStoredAsync();
                 }
-                catch (OperationCanceledException)
-                {
-                    throw; // disposal — handled by the outer catch
-                }
-                catch (Exception ex) when (!_tickFailureLogged)
+                catch (Exception ex) when (!_tickFailureLogged && !ct.IsCancellationRequested)
                 {
                     // Once per component instance (a persisting condition would repeat every tick).
                     Logger.LogWarning(ex, "Draft autosave tick failed for {DraftKey} — loop continues", DraftKey);
@@ -129,14 +104,70 @@
                 }
                 catch (Exception)
                 {
-                    // Already logged once this instance — keep the loop alive.
+                    // Already logged once this instance, or the editor is gone — keep the loop alive.
                 }
             }
+            while (await timer.WaitForNextTickAsync(ct));
         }
         catch (OperationCanceledException)
         {
             // Disposal — expected.
         }
+    }
+
+    private async Task OfferStoredAsync()
+    {
+        int presses = _presses;
+        long asked = Stopwatch.GetTimestamp();
+        DraftEnvelope? stored = await Store.LoadAsync<DraftEnvelope>(DraftKey);
+        string? current = await TryCaptureJsonAsync();
+        // The form as first read is the loaded content. After a lost call it may hold a minute's typing, so then all of
+        // it counts as typed: the backup of an untouched one is cleared on the next visit if it is still what is loaded.
+        if (presses == _presses)
+            _baselineJson = current is not null && Stopwatch.GetElapsedTime(asked) < Interval ? current : string.Empty;
+        _storedRead = true;
+        if (stored is null) return;
+
+        // One identical to what's already in the form is a leftover (e.g. a save landed but the clear never ran) —
+        // nothing unsaved to offer.
+        _offers.AddRange([.. new[] { stored with { Others = null } }.Concat(stored.Others ?? [])
+            .Where(d => FieldsJson(d.Fields) != current)]);
+        if (_offers.Count == 0) await Store.ClearAsync(DraftKey);
+        else StateHasChanged();
+    }
+
+    private async Task BackUpAsync()
+    {
+        if (_restoring) return;
+        int presses = _presses;
+        Dictionary<string, string?>? fields = await TryCaptureAsync();
+        if (fields is null || presses != _presses) return;
+
+        string json = FieldsJson(fields);
+        _baselineJson ??= json; // after a submit, the next capture is the content just saved
+        if (json == _baselineJson || (_own is not null && json == FieldsJson(_own.Fields))) return;
+
+        DraftEnvelope form = new(DateTime.UtcNow, fields);
+        if (await StoreAsync(form))
+        {
+            if (presses == _presses) _own = form;
+        }
+        else if (!_saveFailureLogged)
+        {
+            // Once per component instance — the draft-safety net is quietly absent on
+            // this device (private mode/quota); the user's normal submit path still works.
+            Logger.LogWarning("Draft autosave to localStorage failed for {DraftKey} — device refused the write", DraftKey);
+            _saveFailureLogged = true;
+        }
+    }
+
+    // Leaves the device with the form's own backup, where it has one, and every draft still on offer.
+    private async Task<bool> StoreAsync(DraftEnvelope? form)
+    {
+        List<DraftEnvelope> drafts = form is null ? [.. _offers] : [form, .. _offers];
+        if (drafts.Count > 0) return await Store.SaveAsync(DraftKey, drafts[0] with { Others = drafts[1..] });
+        await Store.ClearAsync(DraftKey);
+        return true;
     }
 
     private async Task<Dictionary<string, string?>?> TryCaptureAsync()
@@ -161,34 +192,54 @@
         return fields is null ? null : FieldsJson(fields);
     }
 
-    private async Task RestoreAsync()
+    private async Task RestoreAsync(DraftEnvelope draft)
     {
-        if (_pendingRestore is null) return;
-        await OnRestore.InvokeAsync(_pendingRestore.Fields);
-        // Restored content is now unsaved editor state again — keep the backup until submit
-        // clears it, so a second teardown before submit still finds it.
-        _lastSavedJson = FieldsJson(_pendingRestore.Fields);
-        _pendingRestore = null;
-        Toasts.Show("Draft restored.", ToastLevel.Success);
-    }
-
-    private async Task DiscardAsync()
-    {
-        _pendingRestore = null;
-        await Store.ClearAsync(DraftKey);
-    }
-
-    /// <summary>Call via @ref after a successful submit — the persisted save supersedes the backup. A failure is
-    /// logged and goes no further: read as the submit's, it would keep the user on a form whose content is stored,
-    /// to create it again.</summary>
-    public async Task ClearAsync()
-    {
-        _pendingRestore = null;
-        _lastSavedJson = null;
-        _baselineJson = null; // next capture re-baselines to the just-saved content
+        if (_restoring) return;
+        _restoring = true;
+        _restoreError = null;
+        _presses++;
         try
         {
-            await Store.ClearAsync(DraftKey);
+            await OnRestore.InvokeAsync(draft.Fields);
+            // Restored content is now unsaved editor state again — the device keeps it until submit
+            // clears it, so a second teardown before submit still finds it.
+            _own = draft;
+            _offers.Remove(draft);
+            Toasts.Show("Draft restored.", ToastLevel.Success);
+        }
+        catch (Exception ex)
+        {
+            _restoreError = Logger.UserMessageFor(ex, "Restoring the draft {DraftKey} failed unexpectedly", DraftKey);
+        }
+        finally
+        {
+            _restoring = false;
+        }
+    }
+
+    private async Task DiscardAsync(DraftEnvelope draft)
+    {
+        if (_restoring) return;
+        _restoreError = null;
+        _presses++; // this write takes the place of a backup still on its way, which the next round makes again
+        _offers.Remove(draft);
+        await StoreAsync(_own);
+    }
+
+    /// <summary>Call via @ref after a successful submit — the persisted save supersedes the form's backup, and leaves
+    /// a draft still on offer where it is, unless <paramref name="offersToo"/>, for content that is gone. A failure is
+    /// logged and goes no further: read as the submit's, it would keep the user on a form whose content is stored, to
+    /// create it again.</summary>
+    public async Task ClearAsync(bool offersToo = false)
+    {
+        _presses++;
+        _own = null;
+        _baselineJson = null; // next capture re-baselines to the just-saved content
+        if (offersToo) _offers.Clear();
+        else if (!_storedRead) return; // nothing of this visit is on the device, and what is there has not been offered
+        try
+        {
+            await StoreAsync(null);
         }
         catch (Exception ex)
         {
@@ -209,13 +260,9 @@
             : $"{(int)age.TotalDays} day{((int)age.TotalDays == 1 ? "" : "s")} ago";
     }
 
-    public async ValueTask DisposeAsync()
+    public void Dispose()
     {
-        if (_cts is not null)
-        {
-            await _cts.CancelAsync();
-            _cts.Dispose();
-        }
-        _timer?.Dispose();
+        _cts?.Cancel();
+        _cts?.Dispose();
     }
 }

@@ -1,6 +1,6 @@
 // Reading-progress scroll tracker. Registers a throttled scroll listener that computes what
 // fraction of the chapter body element has been scrolled past and invokes a .NET callback.
-// One instance per page; dispose() cleans up before the next page registers.
+// One registration at a time: the next one drops the last, and dispose() ends it when the page is left.
 window.readingProgress = (function () {
     let _scrollHandler = null;
     let _resizeHandler = null;
@@ -8,6 +8,7 @@ window.readingProgress = (function () {
 
     return {
         register(dotnetRef, elementId) {
+            this.dispose(); // the last chapter's, or this one's where a circuit lost the answer to it
             const report = () => {
                 const el = document.getElementById(elementId);
                 if (!el) return;
@@ -28,8 +29,8 @@ window.readingProgress = (function () {
             _resizeHandler = throttled;
             window.addEventListener('scroll', _scrollHandler, { passive: true });
             window.addEventListener('resize', _resizeHandler, { passive: true });
-            // Initial check after the element is fully painted. dispose() cancels it like any other, so it never
-            // reports to a chapter the reader has left.
+            // Initial check after the element is fully painted. The next registration cancels it like any other; one
+            // that comes before that, for a chapter just left, the page itself drops (OnScrollProgress).
             _pendingTimer = setTimeout(() => { _pendingTimer = null; report(); }, 400);
         },
 

@@ -2,6 +2,7 @@
 paths:
   - TheCanalaveLibrary.Core/Errors/**
   - TheCanalaveLibrary.SharedUI/Errors/**
+  - TheCanalaveLibrary.SharedUI/BrowserCalls/**
   - TheCanalaveLibrary.SharedUI/Drafts/**
   - TheCanalaveLibrary.SharedUI/DeviceStorage/**
   - TheCanalaveLibrary.SharedUI/Toasts/**

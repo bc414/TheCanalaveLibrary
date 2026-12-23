@@ -1,0 +1,419 @@
+using System.Text.Json;
+using Bunit;
+using FluentAssertions;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.LateAnswerTests;
+using static TheCanalaveLibrary.Tests.RazorComponents.ManualTreeTestSupport;
+using static TheCanalaveLibrary.Tests.RazorComponents.StoryListingTestSupport;
+using Route = System.Collections.Generic.Dictionary<string, object?>;
+
+namespace TheCanalaveLibrary.Tests.RazorComponents;
+
+/// <summary>
+/// What a page does when a circuit loses a call to the browser (<see cref="BrowserCalls"/>), over
+/// <see cref="CircuitJSRuntime"/>: a press says that it failed and keeps the text, what the device holds is read again
+/// before anything is saved over it, and what a page starts in the browser is started again. The draft backups are
+/// <see cref="DraftAutosaveTests"/>'. Tier: RazorComponents (bUnit).
+/// </summary>
+public class LostBrowserCallTests : BunitContext
+{
+    private static readonly TimeSpan Soon = TimeSpan.FromSeconds(10);
+
+    private readonly CircuitJSRuntime _browser = new();
+
+    private const string Typed = "<p>typed</p>";
+
+    [Fact]
+    public async Task ACallMadeOnce_AndLost_IsAFailure_NotACancellation()
+    {
+        _browser.Lose("canalaveEditor.getHtml");
+
+        Func<Task> read = () => _browser.InvokeOnceAsync<string>("canalaveEditor.getHtml");
+
+        await read.Should().ThrowAsync<TimeoutException>("Blazor drops a cancelled press without a word");
+    }
+
+    // ── Presses that read an editor ───────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(typeof(CommentEditor), "Save")]
+    [InlineData(typeof(MessageComposer), "Send")]
+    [InlineData(typeof(ProfileSettingsForm), "Save Profile")]
+    public void APressWhoseReadOfTheEditorIsLost_SaysSo_AndSendsTheTextOnTheNext(Type form, string button)
+    {
+        Services.AddSingleton<IJSRuntime>(_browser);
+        _browser.Html = Typed;
+        List<object?> sent = [];
+        IRenderedComponent<DynamicComponent> cut = Render<DynamicComponent>(p => p.Add(c => c.Type, form).Add(c => c.Parameters,
+            new Dictionary<string, object>
+            {
+                [form == typeof(CommentEditor) ? "OnSave" : form == typeof(MessageComposer) ? "OnSend" : "OnSaveProfile"] =
+                    form == typeof(ProfileSettingsForm)
+                        ? EventCallback.Factory.Create<UpdateProfileDto>(this, dto => sent.Add(dto.ProfileTextHtml))
+                        : EventCallback.Factory.Create<string>(this, sent.Add),
+            }));
+
+        _browser.Lose("canalaveEditor.getHtml");
+        cut.FindButton(button).Click();
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        sent.Should().BeEmpty();
+
+        cut.FindButton(button).Click();
+        cut.WaitForAssertion(() => sent.Should().Equal([Typed]), Soon);
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ARecommendationWhoseTextIsLostOnTheWay_SaysSo_AndItsMeterGoesOn()
+    {
+        Services.AddSingleton<IJSRuntime>(_browser);
+        _browser.Lose("canalaveEditor.getHtml"); // the meter's first read
+        List<string> sent = [];
+        IRenderedComponent<RecommendationEditor> cut = Render<RecommendationEditor>(p => p.Add(c => c.OnSave, sent.Add));
+        _browser.Html = $"<p>{new string('a', RecommendationConstants.MinLength)}</p>";
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("minimum met"), Soon);
+
+        _browser.Lose("canalaveEditor.getHtml", times: 2); // the press's, and the meter's beside it
+        cut.FindButton("Submit Recommendation").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void APreviewWhoseReadIsLost_SaysSo_AndOpensOnTheNextPress()
+    {
+        Services.AddSingleton<IJSRuntime>(_browser);
+        _browser.Html = Typed;
+        IRenderedComponent<EditorView> cut = Render<EditorView>();
+
+        _browser.Lose("canalaveEditor.getHtml");
+        cut.FindButton("Preview").Click();
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+
+        cut.FindButton("Preview").Click();
+        cut.WaitForAssertion(() => cut.Find("[role=dialog]").InnerHtml.Should().Contain(Typed), Soon);
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AVouchWhoseNoteIsLostOnTheWay_KeepsTheDialogWithIt_AndGoesOutOnTheNextPress()
+    {
+        Services.AddSingleton<IJSRuntime>(_browser);
+        Services.AddScoped<IFollowingWriteService>(_ => new FakeFollowingWriteService());
+        IRenderedComponent<VouchButton> cut = Render<VouchButton>(p => p.Add(c => c.TargetUserId, 42).Add(c => c.IsFollowing, true));
+        cut.FindButton("Vouch").Click();
+        EditorView editor = cut.FindComponent<EditorView>().Instance;
+
+        _browser.Lose("canalaveEditor.getHtml");
+        cut.FindButton("Submit vouch").Click();
+        cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.FindComponent<EditorView>().Instance.Should().BeSameAs(editor, "a new one would have lost the note");
+
+        cut.FindButton("Submit vouch").Click();
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("✓ Vouched"), Soon);
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AVouchWhoseNoteIsLostOnTheWay_CanStillBeCancelled()
+    {
+        Services.AddSingleton<IJSRuntime>(_browser);
+        Services.AddScoped<IFollowingWriteService>(_ => new FakeFollowingWriteService());
+        IRenderedComponent<VouchButton> cut = Render<VouchButton>(p => p.Add(c => c.TargetUserId, 42).Add(c => c.IsFollowing, true));
+        cut.FindButton("Vouch").Click();
+        _browser.Lose("canalaveEditor.getHtml");
+        cut.FindButton("Submit vouch").Click();
+        cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]"), Soon);
+
+        cut.FindButton("Cancel").Click();
+
+        cut.WaitForAssertion(() => cut.FindAll("[role=dialog]").Count.Should().Be(0), Soon);
+    }
+
+    [Fact]
+    public async Task ASaveWhoseReadOfTheEditorIsLost_SaysSo_AndTheFormCanBeSavedAgain()
+    {
+        await using AnswerDesk desk = Desk();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterEditorPage), new Route { ["StoryId"] = 7, ["ChapterNumber"] = 1, ["VersionOrder"] = 1 });
+        await desk.SettleAsync();
+
+        _browser.Lose("canalaveEditor.getHtml", times: 1000);
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => cut.Find("form [role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.FindButton("Save Changes").HasAttribute("disabled").Should().BeFalse();
+        desk.Calls.Should().NotContain(c => c.StartsWith(nameof(IChapterWriteService.UpdateChapterContentAsync)));
+
+        _browser.Lose("canalaveEditor.getHtml", times: 0);
+        cut.Find("form").Submit();
+        await EventuallyAsync(desk, () => desk.Calls.Any(c => c.StartsWith(nameof(IChapterWriteService.UpdateChapterContentAsync))));
+    }
+
+    [Fact]
+    public async Task AnImportThatDidNotReachTheEditor_SaysSo_AndIsStillOnOffer()
+    {
+        await using AnswerDesk desk = Desk();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterEditorPage), new Route { ["StoryId"] = 7, ["ChapterNumber"] = 1, ["VersionOrder"] = 1 });
+        await desk.SettleAsync();
+        Raise<ChapterFileImport>(i => i.OnImported.InvokeAsync(new(null, "<p>Imported</p>", 1, [])))(cut);
+
+        _browser.Lose("canalaveEditor.loadHtml");
+        Press("Replace editor content")(cut);
+        cut.WaitForAssertion(() => cut.Find("form [role=alert]").TextContent.Should().Contain("The imported text was not put in the editor."), Soon);
+
+        Press("Replace editor content")(cut);
+        cut.WaitForAssertion(() => cut.Markup.Should().NotContain("Replace editor content"), Soon);
+        _browser.Html.Should().Be("<p>Imported</p>");
+        cut.FindAll("form [role=alert]").Should().BeEmpty();
+    }
+
+    // ── What a page starts in the browser ─────────────────────────────────────────
+
+    [Fact]
+    public void AnEditorWhoseStartIsLost_IsStartedAgain()
+    {
+        Services.AddSingleton<IJSRuntime>(_browser);
+        _browser.Lose("canalaveEditor.start", times: 2);
+
+        Render<EditorView>();
+
+        SpinWait.SpinUntil(() => _browser.Calls("canalaveEditor.start") >= 3, Soon).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AMapWhoseGesturesAreLostOnTheWay_GetsThemAgain()
+    {
+        await using AnswerDesk desk = Desk();
+        _browser.Lose("canalaveManualTree.attachZoom");
+        _browser.Lose("canalaveManualTree.attachPanelDrag");
+
+        desk.Open(typeof(DeepDiveTab), new Route { ["RootStory"] = MakeStory(1) });
+
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveManualTree.attachZoom") == 2
+                                          && _browser.Calls("canalaveManualTree.attachPanelDrag") == 2);
+    }
+
+    [Fact]
+    public async Task AChaptersTracking_LostOnTheWay_IsRegisteredAgain_ButNotOnceTheReaderHasLeft()
+    {
+        await using AnswerDesk desk = Desk();
+        _browser.Lose("readingProgress.register", times: 3);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterReadingPage), new Route { ["StoryId"] = 7, ["ChapterNumber"] = 11 });
+        await EventuallyAsync(desk, () => _browser.Calls("readingProgress.register") == 2);
+
+        await cut.InvokeAsync(async () => await cut.FindComponent<ChapterReadingPage>().Instance.DisposeAsync());
+        int registered = _browser.Calls("readingProgress.register");
+        await Task.Delay(400);
+
+        _browser.Calls("readingProgress.register").Should().Be(registered);
+        await desk.SettleAsync(); // throws what the page left unhandled
+    }
+
+    [Fact]
+    public async Task AMoveToAnotherChapter_WaitsOnNoCallToTheBrowser_AndCountsNoReportOfTheLastOne()
+    {
+        await using AnswerDesk desk = Desk();
+        Route chapter(int number) => new() { ["StoryId"] = 7, ["ChapterNumber"] = number };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterReadingPage), chapter(11));
+        await EventuallyAsync(desk, () => _browser.Calls("readingProgress.register") == 1);
+        ChapterReadingPage page = cut.FindComponent<ChapterReadingPage>().Instance;
+        int left = page.Chapter!.ChapterId;
+
+        _browser.Lose("readingProgress.dispose", times: 1000);
+        _browser.Lose("readingProgress.register", times: 1000);
+        AnswerDesk.Move(cut, chapter(12));
+        await desk.SettleAsync();
+        page.Chapter!.ChapterId.Should().NotBe(left);
+        cut.FindAll("#chapter-body").Should().ContainSingle("the chapter is shown, not only read");
+
+        _ = cut.InvokeAsync(() => page.OnScrollProgress(1f)); // sent from the last chapter's end
+        await desk.SettleAsync();
+        desk.Calls.Should().NotContain(c => c.StartsWith("RecordProgressAsync"));
+
+        _browser.Lose("readingProgress.register", times: 0);
+        await EventuallyAsync(desk, () =>
+        {
+            _ = page.OnScrollProgress(1f);
+            return desk.Calls.Any(c => c.StartsWith($"RecordProgressAsync({page.Chapter!.ChapterId},"));
+        });
+    }
+
+    [Fact]
+    public async Task AStorysViewPing_LostOnTheWay_IsRegisteredAgain()
+    {
+        await using AnswerDesk desk = Desk();
+        _browser.Lose("viewPing.register", times: 2);
+
+        desk.Open(typeof(StoryPage), new Route { ["StoryId"] = 7 });
+
+        await EventuallyAsync(desk, () => _browser.Calls("viewPing.register") == 3);
+    }
+
+    [Fact]
+    public async Task AStorysViewPing_ThatHasCome_IsNotRegisteredAgain_ThoughItsAnswerWasLost()
+    {
+        await using AnswerDesk desk = Desk();
+        _browser.Lose("viewPing.register", times: 9, answerAlone: true);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryPage), new Route { ["StoryId"] = 7 });
+        await desk.SettleAsync();
+
+        _ = cut.InvokeAsync(cut.FindComponent<StoryPage>().Instance.OnViewPing);
+        await Task.Delay(400);
+        await desk.SettleAsync();
+
+        _browser.Calls("viewPing.register").Should().Be(1, "a second registration counts a second view");
+    }
+
+    // ── What the device keeps ─────────────────────────────────────────────────────
+
+    public static TheoryData<Type, string> Maps() => new() { { typeof(ExploreTab), "explore" }, { typeof(DeepDiveTab), "deepdive" } };
+
+    private const int Kept = 20;
+
+    private string KeepAMap(string mode)
+    {
+        ManualTreeNode root = new() { EntityId = 1, IsStory = true };
+        root.AddChild(false, Kept, ManualTreeEdge.StoryFavoriter, ghost: false);
+        root.AddChild(false, 21, ManualTreeEdge.StoryFavoriter, ghost: false); // gone since, so the map is pruned
+        string key = ManualTreeStore.TreeKey(mode, rootIsStory: true, 1);
+        _browser.Device[key] = JsonSerializer.Serialize(root.ToPersisted(), JsonSerializerOptions.Web);
+        return key;
+    }
+
+    [Theory]
+    [MemberData(nameof(Maps))]
+    public async Task AMapKeptOnTheDevice_WhoseReadIsLost_IsReadAgain_AndNotSavedOver(Type tab, string mode)
+    {
+        await using AnswerDesk desk = Desk(new() { Displays = new([new(1, "Root", null)], [new(Kept, "Kept", null)]) });
+        string key = KeepAMap(mode), kept = _browser.Device[key];
+        _browser.Lose("canalaveDeviceStore.load", times: 1000);
+
+        IRenderedComponent<DynamicComponent> cut = desk.Open(tab, new Route { ["RootStory"] = MakeStory(1) });
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveDeviceStore.load") > 1);
+        cut.Render();
+        cut.FindAll("[data-tree-node]").Count.Should().Be(0, "a click on a node would save the map as it is here over the kept one");
+        _browser.Device[key].Should().Be(kept);
+
+        _browser.Lose("canalaveDeviceStore.load", times: 0);
+        await EventuallyAsync(desk, () => cut.FindAll("[data-tree-node]").Count == 2);
+        await EventuallyAsync(desk, () => !_browser.Device[key].Contains("21"), "a pruned map is saved back");
+        _browser.Device[key].Should().Contain("20");
+    }
+
+    [Theory]
+    [MemberData(nameof(Maps))]
+    public async Task AMapWhoseSaveIsLost_ShowsWhatThePressBrought_AndIsSavedAgain(Type tab, string mode)
+    {
+        await using AnswerDesk desk = Desk(new()
+        {
+            Displays = new([new(1, "Root", null)], [new(Kept, "Kept", null)]),
+            UserResult = new() { Authored = new([MakeStory(33, "Brought")], 1), PinnedStoryId = 33 },
+        });
+        string key = KeepAMap(mode);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(tab, new Route { ["RootStory"] = MakeStory(1) });
+        await EventuallyAsync(desk, () => cut.FindAll("[data-tree-node]").Count == 2);
+        string before = _browser.Device[key];
+
+        _browser.Lose("canalaveDeviceStore.save", times: 1000);
+        cut.FindAll("[data-tree-node]")[1].Click();
+        await EventuallyAsync(desk, () => cut.Markup.Contains("Brought"));
+        if (tab == typeof(ExploreTab)) cut.FindButton("+ Add to tree").Click();
+        _browser.Device[key].Should().Be(before, "the browser has not had the save yet, and the page did not wait for it");
+
+        _browser.Lose("canalaveDeviceStore.save", times: 0);
+        await EventuallyAsync(desk, () => _browser.Device[key].Contains("33"));
+    }
+
+    [Theory]
+    [MemberData(nameof(Maps))]
+    public async Task AMapReset_WhileTheKeptOneIsBeingRestored_StaysReset(Type tab, string mode)
+    {
+        await using AnswerDesk desk = new(services => services.AddSingleton<IJSRuntime>(_browser));
+        KeepAMap(mode);
+        desk.HoldNext(nameof(IManualTreeSearchReadService.GetNodeDisplaysAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(tab, new Route { ["RootStory"] = MakeStory(1) });
+        await EventuallyAsync(desk, () => desk.Held is not null);
+
+        cut.FindButton("Reset").Click();
+        await EventuallyAsync(desk, () => cut.FindAll("[data-tree-node]").Count > 0);
+        string reset = AnswerDesk.Shows(cut);
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(reset);
+    }
+
+    [Fact]
+    public async Task AMapReset_WhileTheDefaultFilterIsBeingRead_ShowsConnectionsUnderIt()
+    {
+        FakeManualTreeSearchReadService map = new();
+        await using AnswerDesk desk = Desk(map);
+        desk.HoldNext(nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ExploreTab),
+            new Route { ["RootUser"] = MakeUser(10), ["CurrentUserId"] = AnswerDesk.Viewer });
+
+        cut.FindButton("Reset").Click();
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        await EventuallyAsync(desk, () => map.LastUserRequest?.Filter is not null);
+    }
+
+    private static readonly DiscoveryFilterSnapshot KeptFilter =
+        new("kept", [], [], TagIncludeMode.And, [], [], [], DefaultSortOrder.Random);
+
+    private static string? Searched(IRenderedComponent<DynamicComponent> cut) =>
+        cut.FindComponent<ResultsFilterPanel>().Instance.InitialFilter?.TextQuery;
+
+    [Fact]
+    public async Task AFilterKeptOnTheDevice_WhoseReadIsLost_IsReadAgain()
+    {
+        await using AnswerDesk desk = Desk();
+        _browser.Device[SearchPage.FilterKey(AnswerDesk.Viewer)] = JsonSerializer.Serialize(KeptFilter, JsonSerializerOptions.Web);
+        _browser.Lose("canalaveDeviceStore.load");
+
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SearchPage), new Route());
+
+        await EventuallyAsync(desk, () => Searched(cut) == "kept");
+    }
+
+    [Fact]
+    public async Task AFilterWhoseSaveIsLost_ShowsItsStories_AndIsKeptOnceTheBrowserAnswers()
+    {
+        await using AnswerDesk desk = Desk();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SearchPage), new Route());
+        await desk.SettleAsync();
+        string key = SearchPage.FilterKey(AnswerDesk.Viewer);
+
+        _browser.Lose("canalaveDeviceStore.save", times: 5);
+        Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(new StoryFilterDto { TextQuery = "applied" }))(cut);
+        await desk.SettleAsync();
+        cut.FindComponents<StoryCard>().Should().NotBeEmpty("the stories do not wait for the device");
+        _browser.Device.Should().NotContainKey(key);
+
+        _browser.Lose("canalaveDeviceStore.save", times: 0);
+        await EventuallyAsync(desk, () => _browser.Device.GetValueOrDefault(key)?.Contains("applied") == true);
+    }
+
+    /// <summary>A desk whose browser is this test's.</summary>
+    private AnswerDesk Desk(FakeManualTreeSearchReadService? map = null) => new(services =>
+    {
+        services.AddSingleton<IManualTreeSearchReadService>(map ?? new());
+        services.AddSingleton<IJSRuntime>(_browser);
+    });
+
+    /// <summary>Gives out the desk's answers until the condition holds, as a lost call's time limit runs out meanwhile.</summary>
+    private static async Task EventuallyAsync(AnswerDesk desk, Func<bool> condition, string because = "")
+    {
+        for (DateTime until = DateTime.UtcNow + Soon; DateTime.UtcNow < until; await Task.Delay(20))
+        {
+            await desk.SettleAsync();
+            if (await desk.Renderer.Dispatcher.InvokeAsync(condition)) return;
+        }
+        (await desk.Renderer.Dispatcher.InvokeAsync(condition)).Should().BeTrue(because);
+    }
+}

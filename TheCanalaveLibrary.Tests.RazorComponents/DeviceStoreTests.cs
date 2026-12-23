@@ -22,4 +22,34 @@ public class DeviceStoreTests : BunitContext
 
         saved.Should().BeNull();
     }
+
+    [Fact]
+    public async Task ACallLostOnTheWay_IsMadeAgain()
+    {
+        CircuitJSRuntime browser = new();
+        DeviceStore store = new(browser);
+
+        browser.Lose("canalaveDeviceStore.save", times: 2);
+        (await store.SaveAsync("key", "kept")).Should().BeTrue();
+        browser.Lose("canalaveDeviceStore.load");
+        (await store.LoadAsync<string>("key")).Should().Be("kept");
+        browser.Lose("canalaveDeviceStore.clear");
+        await store.ClearAsync("key");
+
+        browser.Device.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ALostSave_IsNotMadeAgainOverALaterOne()
+    {
+        CircuitJSRuntime browser = new();
+        DeviceStore store = new(browser);
+        browser.Lose("canalaveDeviceStore.save");
+
+        Task<bool> first = store.SaveAsync("key", "older");
+        (await store.SaveAsync("key", "newer")).Should().BeTrue();
+
+        (await first).Should().BeTrue("the device refused nothing");
+        browser.Device["key"].Should().Contain("newer");
+    }
 }

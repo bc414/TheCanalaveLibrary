@@ -94,7 +94,8 @@
         crossorigin="anonymous"></script>
 <script src="_content/Blazored.TextEditor/quill-blot-formatter.min.js"></script>
 <script src="_content/Blazored.TextEditor/Blazored-BlazorQuill.js"></script>
-<!-- EditorView.SetHtmlAsync's load through Quill's own HTML conversion (SharedUI/RichText/) -->
+<!-- EditorView's own calls to its editor (SharedUI/RichText/). Must load after Blazored-BlazorQuill.js, whose
+     createQuill it wraps as it loads. -->
 <script src="_content/TheCanalaveLibrary.SharedUI/js/rich-text-editor.js"></script>
 
 <!-- CanalaveTypeahead's delegated Enter-suppression (SharedUI/Controls/ — Global Flip wave) -->

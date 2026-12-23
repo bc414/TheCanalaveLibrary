@@ -494,9 +494,22 @@ else
 
     private async Task ApplyImportToEditorAsync()
     {
-        if (_importedDraft is null) return;
-        await ApplyDraftAsync(_importedDraft);
-        _importedDraft = null;
+        if (_importedDraft is null || !_inFlight.Add("replace")) return;
+        _viewModel.ClearServerErrors();
+        try
+        {
+            await ApplyDraftAsync(_importedDraft);
+            _importedDraft = null;
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ShowServerError(ex, "The imported text was not put in the editor. "
+                + Logger.UserMessageFor(ex, "Putting an import in the editor of chapter {ChapterId} failed unexpectedly", _chapterId));
+        }
+        finally
+        {
+            _inFlight.Remove("replace");
+        }
     }
 
     // What the buttons outside the form have sent and the page has not finished showing. A second press of one is

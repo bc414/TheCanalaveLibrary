@@ -77,7 +77,6 @@ public class SecondPressTests
         "CommentSection.razor HandleDeleteConfirmAsync",
         "CustomListPage.razor DeleteConfirmedAsync",
         "MyListsPage.razor DeleteConfirmedAsync",
-        "VouchButton.razor HandleSubmitVouch",
         "GroupFolderManagementPage.razor HandleDeleteConfirmedAsync",
         "GroupPage.razor HandleStoryRemovedAsync",
         "RecommendationSection.razor HandleDeleteConfirmAsync",

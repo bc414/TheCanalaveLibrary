@@ -1,6 +1,6 @@
 @namespace TheCanalaveLibrary.SharedUI
 
-@* Leaf — message compose box wrapping EditorView (pull-on-submit via @ref + GetHtmlAsync()).
+@* Leaf — message compose box wrapping EditorView (pull-on-submit via @ref + TryGetHtmlAsync()).
    No service injection; the owning page/composite sanitizes and persists via the write service.
    The Send button carries a distinct aria-label because this component wraps EditorView (whose
    own toolbar also renders buttons in the same subtree) — required for bUnit selector collision-
@@ -53,8 +53,7 @@
 
     private async Task HandleSendAsync()
     {
-        if (_editor is null) return;
-        string html = await _editor.GetHtmlAsync();
+        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
         await OnSend.InvokeAsync(html);
     }
 

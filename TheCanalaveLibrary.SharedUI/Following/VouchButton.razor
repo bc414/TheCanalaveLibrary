@@ -48,12 +48,13 @@
     </div>
 }
 
-<ConfirmDialog @bind-IsOpen="_dialogOpen"
+@* The dialog closes on every answer but the one that its note could not be read, which the editor says under itself. *@
+<ConfirmDialog IsOpen="_dialogOpen" IsOpenChanged="@(open => _dialogOpen &= open || _noteUnread)"
                Title="Vouch for this user"
                ConfirmText="Submit vouch"
                CancelText="Cancel"
                OnConfirm="HandleSubmitVouch"
-               OnCancel="() => _editorRef = null!">
+               OnCancel="() => (_editorRef, _noteUnread) = (null, false)">
     <p class="mb-2 text-sm text-(--color-text-muted)">
         Vouch to publicly endorse this user. Your vouch will appear on their profile.
         You have @(FollowingConstants.MaxVouchesPerUser - OutgoingVouchCount) vouch
@@ -77,6 +78,7 @@
     private bool _busy;
     private bool _dialogOpen;
     private EditorView? _editorRef;
+    private bool _noteUnread;
     private string? _error;
     private bool _errorIsSessionExpired;
 
@@ -88,14 +90,16 @@
 
     private async Task HandleSubmitVouch()
     {
+        string? note = _editorRef is not null ? await _editorRef.TryGetHtmlAsync() : null;
+        _noteUnread = note is null;
+        if (note is null || _busy) return;
         _dialogOpen = false;
         _busy = true;
         ClearError();
         try
         {
             // VouchAsync stores a blank note as no note.
-            string? html = _editorRef is not null ? await _editorRef.GetHtmlAsync() : null;
-            await FollowingService.VouchAsync(TargetUserId, html);
+            await FollowingService.VouchAsync(TargetUserId, note);
             _isVouched = true;
         }
         catch (Exception ex)

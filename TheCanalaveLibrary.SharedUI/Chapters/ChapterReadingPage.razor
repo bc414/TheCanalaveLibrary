@@ -3,6 +3,7 @@
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.Extensions.Logging
 @using Microsoft.JSInterop
+@using Microsoft.JSInterop.Infrastructure
 @implements IAsyncDisposable
 @inject ILogger<ChapterReadingPage> Logger
 @inject IChapterReadService ChapterReadService
@@ -236,6 +237,7 @@ else
 
     private DotNetObjectReference<ChapterReadingPage>? _dotnetRef;
     private bool _jsRegistered;
+    private bool _tracked; // the browser has answered the registration of the chapter shown
 
     private bool _initialized;
     private int _loadedStoryId      = int.MinValue; // sentinel; no real StoryId equals this
@@ -273,11 +275,9 @@ else
         // router-intercepted, same instance, OnInitializedAsync does NOT re-run).
         if (!_initialized) return;
         if (StoryId == _loadedStoryId && ChapterNumber == _loadedChapterNumber && VersionOrder == _loadedVersionOrder) return;
-        _loads++; // the chapter is left here, before the dispose below is awaited
 
-        // Dispose the existing JS scroll-progress registration before loading the new chapter
-        // so readingProgress.register binds to the new chapter body, not the old one.
-        await DisposeJsRegistrationAsync();
+        // The new chapter's registration drops this one in the browser, so the chapter waits on no call for it.
+        _jsRegistered = _tracked = false;
         await LoadChapterAsync(initialLoad: false).UnlessOvertaken(() => _loads, Logger);
     }
 
@@ -378,10 +378,13 @@ else
     {
         if (_jsRegistered || _isLoading || Chapter is null) return;
         _jsRegistered = true;
-        _dotnetRef = DotNetObjectReference.Create(this);
+        _dotnetRef ??= DotNetObjectReference.Create(this);
+        int load = _loads;
         try
         {
-            await JS.InvokeVoidAsync("readingProgress.register", _dotnetRef, "chapter-body");
+            await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => load == _loads && _dotnetRef is not null,
+                "readingProgress.register", _dotnetRef, "chapter-body");
+            if (load == _loads) _tracked = true;
         }
         catch (JSException)
         {
@@ -392,7 +395,8 @@ else
     [JSInvokable]
     public async Task OnScrollProgress(float progress)
     {
-        if (_isLoading || Chapter is null) return;
+        // One that comes before this chapter's registration is answered may tell of the chapter just left.
+        if (!_tracked || Chapter is null) return;
         // The reader may move on during any of these writes. All of them are sent, each for the story scrolled here;
         // only the prompt and the address wait on the page still showing this chapter.
         int load = _loads;
@@ -496,26 +500,17 @@ else
     }
 
     // Disposes the JS scroll-progress registration and the DotNetObjectReference.
-    // Called on both component dispose and in-place chapter change (OnParametersSetAsync).
-    private async Task DisposeJsRegistrationAsync()
-    {
-        if (_jsRegistered)
-        {
-            // Typed teardown states only (circuit gone / JS gone / teardown cancellation) —
-            // anything else propagates and surfaces (logging.md §"No silent catches").
-            try { await JS.InvokeVoidAsync("readingProgress.dispose"); }
-            catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or ObjectDisposedException)
-            {
-                // Expected during page teardown — the JS side is already gone.
-            }
-            _jsRegistered = false;
-        }
-        _dotnetRef?.Dispose();
-        _dotnetRef = null;
-    }
-
     public async ValueTask DisposeAsync()
     {
-        await DisposeJsRegistrationAsync();
+        if (_dotnetRef is not { } dotnetRef) return;
+        _dotnetRef = null; // first, so that a registration lost on its way is not made again after the dispose
+        // Typed teardown states only (circuit gone / JS gone / teardown cancellation) —
+        // anything else propagates and surfaces (logging.md §"No silent catches").
+        try { await JS.InvokeVoidAsync("readingProgress.dispose"); }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or ObjectDisposedException)
+        {
+            // Expected during page teardown — the JS side is already gone.
+        }
+        dotnetRef.Dispose();
     }
 }

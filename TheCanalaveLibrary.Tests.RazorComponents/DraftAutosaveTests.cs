@@ -2,6 +2,8 @@ using System.Text.Json;
 using Bunit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
@@ -11,9 +13,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// safety") over bUnit's JSInterop stand-in for device-store.js:
 /// a leftover localStorage draft that differs from the loaded content offers a restore banner;
 /// Restore hands the fields back to the editor; Discard clears the device copy; a backup
-/// identical to the loaded content is silently cleared (nothing unsaved to offer). The 10s
-/// autosave tick itself is deliberately not simulated (wall-clock flake); capture/save wiring
-/// is covered by the restore path exercising the same serialization.
+/// identical to the loaded content is silently cleared (nothing unsaved to offer). The backups
+/// themselves are <see cref="DraftBackupTests"/>'.
 /// </summary>
 public class DraftAutosaveTests : BunitContext
 {
@@ -97,10 +98,10 @@ public class DraftAutosaveTests : BunitContext
     public async Task ClearAfterASubmit_WhoseCallFails_IsNoRefusalOfTheSubmit()
     {
         JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(null);
-        JSInterop.SetupVoid("canalaveDeviceStore.clear", Key).SetException(new TaskCanceledException());
+        JSInterop.SetupVoid("canalaveDeviceStore.clear", Key).SetException(new InvalidOperationException("A fault."));
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "stored" });
 
-        await cut.InvokeAsync(cut.Instance.ClearAsync);
+        await cut.InvokeAsync(() => cut.Instance.ClearAsync());
 
         JSInterop.VerifyInvoke("canalaveDeviceStore.clear");
     }
@@ -116,5 +117,192 @@ public class DraftAutosaveTests : BunitContext
 
         cut.WaitForAssertion(() => JSInterop.VerifyInvoke("canalaveDeviceStore.clear"));
         cut.Markup.Should().NotContain("unsaved draft");
+    }
+
+    [Fact]
+    public async Task APress_WhileADraftIsBeingPutInTheForm_ChangesNothing()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(new() { ["Title"] = "recovered" }));
+        TaskCompletionSource filled = new();
+        int fills = 0;
+        IRenderedComponent<DraftAutosave> cut = Render<DraftAutosave>(p => p
+            .Add(a => a.DraftKey, Key)
+            .Add(a => a.Capture, () => Task.FromResult<Dictionary<string, string?>?>(new() { ["Title"] = "old" }))
+            .Add(a => a.OnRestore, _ => { fills++; return filled.Task; }));
+
+        // The buttons are disabled, but on a circuit a second press may already be on its way.
+        Task[] presses = [.. new[] { "Restore it", "Restore it", "Discard" }.Select(text => cut.FindButton(text).ClickAsync(new()))];
+        filled.SetResult();
+        await Task.WhenAll(presses);
+
+        fills.Should().Be(1);
+        cut.FindAll("button").Should().BeEmpty();
+        JSInterop.Invocations.Should().NotContain(i => i.Identifier == "canalaveDeviceStore.clear", "the restored text is not submitted yet");
+    }
+}
+
+/// <summary>
+/// <see cref="DraftAutosave"/>'s backups over visits to one editor, on a circuit that loses calls
+/// (<see cref="CircuitJSRuntime"/>): the rounds go on after any lost call, and a stored draft leaves the device only once
+/// it is restored or discarded. Every wait is on what the device or the page holds, never on a time. Tier: RazorComponents (bUnit).
+/// </summary>
+public class DraftBackupTests : BunitContext
+{
+    private const string Key = "draft:test:1";
+    private const string Loaded = "loaded";
+
+    private readonly CircuitJSRuntime _browser = new();
+
+    public DraftBackupTests()
+    {
+        Services.AddSingleton<IJSRuntime>(_browser);
+        Services.AddScoped<DeviceStore>();
+        Services.AddSingleton<IToastService>(new ToastService());
+    }
+
+    /// <summary>Opens the editor afresh, as after the last visit was left, with the stored text in it.</summary>
+    private async Task<IRenderedComponent<DraftAutosave>> VisitAsync()
+    {
+        await DisposeComponentsAsync();
+        _browser.Html = Loaded;
+        return Render<DraftAutosave>(p => p
+            .Add(a => a.DraftKey, Key)
+            .Add(a => a.Interval, TimeSpan.FromMilliseconds(150))
+            .Add(a => a.Capture, async () => new() { ["Text"] = await _browser.InvokeOnceAsync<string>("canalaveEditor.getHtml") })
+            .Add(a => a.OnRestore, fields => _browser.InvokeOnceAsync<object?>("canalaveEditor.loadHtml", null, fields["Text"])));
+    }
+
+    /// <summary>The drafts on the device but for untouched copies of the stored text, which the next visit drops.</summary>
+    private IEnumerable<string?> Kept()
+    {
+        if (!_browser.Device.TryGetValue(Key, out string? json)) return [];
+        DraftEnvelope draft = JsonSerializer.Deserialize<DraftEnvelope>(json, JsonSerializerOptions.Web)!;
+        return new[] { draft }.Concat(draft.Others ?? []).Select(d => d.Fields["Text"]).Where(text => text != Loaded);
+    }
+
+    private static async Task EventuallyAsync(Action assertion)
+    {
+        for (DateTime until = DateTime.UtcNow.AddSeconds(10); DateTime.UtcNow < until; await Task.Delay(20))
+        {
+            try { assertion(); return; }
+            catch (Exception) { /* not yet */ }
+        }
+        assertion();
+    }
+
+    /// <summary>Leaves a draft on the device, as a visit does that types and never submits.</summary>
+    private async Task LeaveADraftAsync(string text)
+    {
+        await VisitAsync();
+        await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BePositive());
+        _browser.Html = text;
+        await EventuallyAsync(() => Kept().Should().Contain(text));
+    }
+
+    private static int Offers(IRenderedComponent<DraftAutosave> cut) => cut.FindAll("button").Count(b => b.TextContent.Trim() == "Restore it");
+
+    [Theory]
+    [InlineData("canalaveEditor.getHtml")]
+    [InlineData("canalaveDeviceStore.save")]
+    public async Task ALostCall_CostsARound_AndTheBackupsGoOn(string function)
+    {
+        await LeaveADraftAsync("first");
+
+        _browser.Lose(function);
+        _browser.Html = "second";
+
+        await EventuallyAsync(() => Kept().Should().Equal("second"));
+    }
+
+    [Fact]
+    public async Task AStoredDraft_WhoseReadIsLost_IsNotSavedOver_AndIsOfferedOnceItIsRead()
+    {
+        await LeaveADraftAsync("draft");
+        int loads = _browser.Calls("canalaveDeviceStore.load"), saves = _browser.Calls("canalaveDeviceStore.save");
+        _browser.Lose("canalaveDeviceStore.load", times: 1000);
+
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        _browser.Html = "typed meanwhile";
+        await EventuallyAsync(() => _browser.Calls("canalaveDeviceStore.load").Should().BeGreaterThan(loads + 2));
+        _browser.Calls("canalaveDeviceStore.save").Should().Be(saves, "the device may hold what has not been read");
+
+        _browser.Lose("canalaveDeviceStore.load", times: 0);
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        await EventuallyAsync(() => Kept().Should().Equal("typed meanwhile", "draft"));
+    }
+
+    [Fact]
+    public async Task ADraftOnOffer_StaysOnTheDevice_BesideWhatIsTypedMeanwhile_AndBothAreOfferedNext()
+    {
+        await LeaveADraftAsync("older");
+
+        await LeaveADraftAsync("newer");
+
+        Kept().Should().Equal("newer", "older");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => Offers(cut).Should().Be(2));
+
+        await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Discard").ClickAsync(new());
+        Offers(cut).Should().Be(1);
+        await EventuallyAsync(() => Kept().Should().Equal("newer"));
+
+        await cut.FindButton("Restore it").ClickAsync(new());
+        await EventuallyAsync(() => _browser.Html.Should().Be("newer"));
+        Offers(cut).Should().Be(0);
+        Kept().Should().Equal(["newer"], "it is not submitted yet");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the story was deleted
+    public async Task ASubmit_TakesTheFormsOwnBackup_AndLeavesADraftStillOnOffer_UnlessTheContentIsGone(bool gone)
+    {
+        await LeaveADraftAsync("unanswered");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        _browser.Html = "submitted";
+        await EventuallyAsync(() => Kept().Should().Equal("submitted", "unanswered"));
+
+        await cut.InvokeAsync(() => cut.Instance.ClearAsync(offersToo: gone));
+
+        Kept().Should().Equal(gone ? [] : ["unanswered"]);
+    }
+
+    [Fact]
+    public async Task ARestoreThatIsLost_SaysSo_AndTheDraftStaysOnOffer()
+    {
+        await LeaveADraftAsync("draft");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+
+        _browser.Lose("canalaveEditor.loadHtml");
+        await cut.FindButton("Restore it").ClickAsync(new());
+        cut.FindAll("[role=alert]").Select(a => a.TextContent).Should().Contain(text => text.Contains(ExceptionPresenter.GenericMessage));
+        Offers(cut).Should().Be(1);
+        Kept().Should().Contain("draft");
+
+        await cut.FindButton("Restore it").ClickAsync(new());
+        _browser.Html.Should().Be("draft");
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ADiscard_WhileABackupIsOnItsWay_TakesTheDraft_AndTheBackupIsMadeAgain()
+    {
+        await LeaveADraftAsync("draft");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        int saves = _browser.Calls("canalaveDeviceStore.save");
+        _browser.Lose("canalaveDeviceStore.save", times: 1000);
+        _browser.Html = "typed";
+        await EventuallyAsync(() => _browser.Calls("canalaveDeviceStore.save").Should().BeGreaterThan(saves));
+
+        await cut.FindButton("Discard").ClickAsync(new());
+        Offers(cut).Should().Be(0);
+        Kept().Should().BeEmpty();
+
+        _browser.Lose("canalaveDeviceStore.save", times: 0);
+        await EventuallyAsync(() => Kept().Should().Equal("typed"));
     }
 }

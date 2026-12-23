@@ -3,7 +3,7 @@
 
 @* Leaf — rich-text editing shell for recommendations. Separate from CommentEditor: recs forbid
    spoilers, enforce a 500-char minimum, and have a char-meter that drives the submit gate.
-   Pull-on-submit via @ref + GetHtmlAsync() — EditorView has no change event. Meter is sampled
+   Pull-on-submit via @ref + TryGetHtmlAsync() — EditorView has no change event. Meter is sampled
    every 500 ms via PeriodicTimer; accurate enough for a "high-effort" UX signal without a live
    binding. No service injection; the owning RecommendationSection sanitizes and persists. *@
 
@@ -113,8 +113,7 @@
 
     private async Task HandleSaveAsync()
     {
-        if (_editor is null) return;
-        string html = await _editor.GetHtmlAsync();
+        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
         await OnSave.InvokeAsync(html);
     }
 

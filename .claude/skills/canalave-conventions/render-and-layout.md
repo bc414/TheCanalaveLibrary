@@ -85,18 +85,11 @@ Replaces manual navigation to error pages or returning empty state with a loadin
 
 ## JS Interop Improvements (.NET 10)
 
-**Direct property access** — read and write JS object properties from C# without wrapper functions:
-
-```csharp
-var width = await JS.GetValueAsync<int>("window.innerWidth");
-```
-
-**`InvokeConstructorAsync`** — instantiate JS objects directly from C#.
-
-**`CancellationToken` support** — all async JS interop methods accept cancellation tokens for
-timeout control.
-
-Relevant for: Quill.js editor integration, scroll tracking.
+.NET 10 can read and write a JS property (`GetValueAsync`, `SetValueAsync`) and construct a JS object
+(`InvokeConstructorAsync`) straight from `IJSRuntime`. The site uses none of them: every call to the browser
+goes through `BrowserCalls` to a function of a script in `SharedUI/wwwroot/js/`, since a circuit can lose one
+(`error-handling.md` §"A call the browser never answers"). Nor does a call take a `CancellationToken`, which
+would replace the circuit's own time limit.
 
 ## Responsive Layout Architecture
 

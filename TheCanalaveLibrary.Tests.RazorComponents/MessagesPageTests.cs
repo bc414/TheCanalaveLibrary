@@ -281,7 +281,7 @@ public class MessagesPageTests : BunitContext
     {
         _fakeService.SetConversations(NewConversation(1, "Ash"));
         _fakeService.SetThread(NewThread(1, isArchived: false));
-        JSInterop.Setup<string>("QuillFunctions.getQuillHTML", _ => true).SetResult("<p>See you there.</p>");
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>See you there.</p>");
 
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p
             .Add(c => c.ConversationId, 1));
@@ -301,7 +301,7 @@ public class MessagesPageTests : BunitContext
         // It read as the send's refusal, "Please try again", and the next click sent the reply twice.
         _fakeService.SetConversations(NewConversation(1, "Ash"));
         _fakeService.SetThread(NewThread(1, isArchived: false));
-        JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new TaskCanceledException());
+        JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new InvalidOperationException("A fault."));
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p
             .Add(c => c.ConversationId, 1));
 
@@ -317,7 +317,7 @@ public class MessagesPageTests : BunitContext
         _fakeService.SetConversations(NewConversation(1, "Ash"));
         _fakeService.SetThread(NewThread(1, isArchived: false));
         _fakeService.SendMessageException = new MessagingValidationException(["Message is too long."]);
-        JSInterop.Setup<string>("QuillFunctions.getQuillHTML", _ => true).SetResult("<p>Too long.</p>");
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Too long.</p>");
 
         IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p
             .Add(c => c.ConversationId, 1));

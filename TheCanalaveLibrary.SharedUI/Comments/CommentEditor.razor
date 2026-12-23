@@ -1,7 +1,7 @@
 @namespace TheCanalaveLibrary.SharedUI
 
 @* Leaf — shared editing surface for all comment contexts (edit-in-place, reply, new comment).
-   Wraps EditorView (pull-on-submit via @ref + GetHtmlAsync()) plus a Save/Cancel row and an
+   Wraps EditorView (pull-on-submit via @ref + TryGetHtmlAsync()) plus a Save/Cancel row and an
    optional spoiler checkbox. No service injection; the owning composite (CommentSection) sanitizes
    and persists via its write service. SaveLabel drives the primary button label: "Save" for edits,
    "Reply" for replies, "Post Comment" for the persistent new-comment composer.
@@ -78,8 +78,7 @@
 
     private async Task HandleSaveAsync()
     {
-        if (_editor is null) return;
-        string html = await _editor.GetHtmlAsync();
+        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
         await OnSave.InvokeAsync(html);
     }
 

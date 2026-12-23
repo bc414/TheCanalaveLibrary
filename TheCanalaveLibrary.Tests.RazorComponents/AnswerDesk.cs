@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
 using System.Security.Claims;
@@ -25,7 +26,7 @@ internal sealed class AnswerDesk : BunitContext
 {
     public const int Viewer = 3;
 
-    private readonly Queue<Answer> _waiting = new();
+    private readonly ConcurrentQueue<Answer> _waiting = new(); // a call made after a lost one's time limit comes from the dispatcher's own thread
     private int _callsUntilHeld = int.MaxValue;
     private string? _heldMethod;
     private Exception? _heldRefusal;
@@ -34,9 +35,11 @@ internal sealed class AnswerDesk : BunitContext
 
     private sealed record Answer(string Method, Action Give);
 
-    public AnswerDesk()
+    /// <param name="services">Registers what the desk does not stand in for, such as a <see cref="CircuitJSRuntime"/>.</param>
+    public AnswerDesk(Action<IServiceCollection>? services = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        services?.Invoke(Services);
         Services.AddLogging(logging => logging.AddProvider(Log));
         Services.AddScoped<DeviceStore>();
         Services.AddScoped<ManualTreeStore>();

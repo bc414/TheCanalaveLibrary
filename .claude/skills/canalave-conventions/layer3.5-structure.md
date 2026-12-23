@@ -149,10 +149,9 @@ Blazored TextEditor has no `@bind-Value`. `<ToolbarContent>` is a `RenderFragmen
 markup (Quill reads the classes, not Blazor bindings); `<EditorContent>` is a `RenderFragment` that
 seeds the **initial** DOM only — Quill parses it once at construction (`OnAfterRenderAsync(firstRender)`
 inside the package), it is not a live two-way binding. Reading the edited HTML back out is
-`Task<string> GetHTML()` via `@ref`; setting it after construction is `EditorView.SetHtmlAsync`,
-never Blazored's `LoadHTMLContent` (its summary says why). There's no change event, so `EditorView` exposes a public
-`GetHtmlAsync()` that the consuming form's `@ref` calls at submit time — pull-on-submit, not
-push-on-change.
+`EditorView.GetHtmlAsync()` and setting it after construction is `EditorView.SetHtmlAsync`, never
+Blazored's `GetHTML` and `LoadHTMLContent` (their summaries say why). There's no change event, so the
+consuming form's `@ref` calls the read at submit time — pull-on-submit, not push-on-change.
 
 A boolean `Compact` toolbar parameter was tried and discarded: Quill binds toolbar-button
 listeners once, at construction, so changing the `ToolbarContent` RenderFragment later doesn't
@@ -286,7 +285,9 @@ checkbox vs. char meter) are the whole reason the shells exist. If a third shell
 messaging, profile bio) proves identical to one of these, extract then — not now.
 
 **Pull-on-submit** is the correct interaction across all shells: hold an `@ref` to the nested
-`EditorView` and call `await _editor.GetHtmlAsync()` in the submit handler. Never bind two-way.
+`EditorView` and call `await _editor.TryGetHtmlAsync()` in the submit handler, sending nothing when it answers
+null, since the editor then says itself that its text could not be read; a page whose handler already shows a
+failure calls `GetHtmlAsync()`, which throws it. Never bind two-way.
 The owning composite (never the shell leaf) sanitizes and persists.
 
 ## Chapter Versioning — Progressive Disclosure

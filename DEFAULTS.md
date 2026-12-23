@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0045
+next id: DF-0046
 
 ## Entries
 
@@ -266,4 +266,10 @@ next id: DF-0045
 - default: as the same call does once that row is gone, never with an internal error nor as if it had saved: an edit or a delete of the record itself is refused as not found, by the write context for a tracked save (`RowDeletedException`) and by its row count for an `ExecuteUpdate`, unless the call accepts work already done; a write that changes other rows beside its record goes on with those still there or gives a refusal of its own; and an edit that rebuilds the rows its record owns locks the record before it reads them, while one that only adds a row answers as DF-0033 says
 - why: a write that reads such rows outside its transaction refuses, as not found, work it could still do; an edit that rebuilds them without the lock meets their foreign key or a unique index with a 500 when another edit or a delete lands first; and an `ExecuteUpdate` answers that it saved when nothing was there; no test sees a new write that does any of these
 - code: TheCanalaveLibrary.Server/Data/RowDeletedException.cs, TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, TheCanalaveLibrary.Server/Data/WriteTransaction.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-23
+
+### DF-0045 · convention · How a component calls the browser, which a circuit may never answer
+- default: a read or a load that a press asks for is tried once, and its failure is said where the press was made, with what was typed kept; what a page starts in the browser, and what `DeviceStore` reads or keeps, is made again until the browser answers, so its script does no harm when it runs twice, and a page shows what it has before it awaits one; a call that would do harm made twice, as a map's zoom would, or that only ends what is being left, is let go when lost; no call takes a `CancellationToken`
+- why: a circuit loses a call when the connection drops with it on its way and ends it after a minute as a cancellation, which Blazor drops without a word, and one given a token never; `BrowserCallTests` of the unit tests finds a call made straight through `IJSRuntime`, not a press whose call is made again in silence, a script that cannot run twice, or a page that shows nothing until a call is answered, and use shows these only where a circuit loses one
+- code: TheCanalaveLibrary.SharedUI/BrowserCalls/BrowserCalls.cs, TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Tests.Unit/BrowserCallTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LostBrowserCallTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-23

@@ -283,14 +283,19 @@
                 await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.TreeSearch);
             _seedExcludedInteractions = _excludedInteractions;
             _filter = BuildFilter();
+            if (_root is not null) await ApplyFiltersAsync(); // Reset meanwhile, which read its connections unfiltered
         }
 
-        _root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
-        if (_root is not null)
-            (_root, _prunedCount) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, _root, _displays);
+        ManualTreeNode? root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
+        int pruned = 0;
+        if (root is not null)
+            (root, pruned) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, root, _displays);
+        if (_root is not null) return; // Reset meanwhile: the map begun with it stands
+        (_root, _prunedCount) = (root, pruned);
         _selected = _root;
         await LoadPivotAsync();
         StateHasChanged();
+        if (pruned > 0) await PersistTreeAsync();
     }
 
     private async Task SelectNodeAsync(ManualTreeNode node)
@@ -298,8 +303,9 @@
         node.Ghost = false; // selecting solidifies the frontier
         _selected = node;
         ResetPages();
-        await PersistTreeAsync();
+        Task saved = PersistTreeAsync(); // the connections do not wait for the device
         await LoadPivotAsync();
+        await saved;
     }
 
     // Counts the times the results start over (another node, a toggle, a filter), so that connections asked for
@@ -510,13 +516,14 @@
 
     private async Task ResetTreeAsync()
     {
-        await DeviceStore.ClearAsync(TreeKey);
+        Task cleared = DeviceStore.ClearAsync(TreeKey);
         _prunedCount = 0;
         _displays.Clear();
         _root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
         _selected = _root;
         ResetPages();
         await LoadPivotAsync();
+        await cleared;
     }
 
     private async Task PersistTreeAsync()

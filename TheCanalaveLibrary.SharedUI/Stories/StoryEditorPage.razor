@@ -589,9 +589,9 @@ else
     {
         if (!firstRender || StoryId is not int storyId) return;
         if (await DeviceStore.LoadAsync<string>(CoverRefusalKey(storyId)) is not { } refusal) return;
-        await DeviceStore.ClearAsync(CoverRefusalKey(storyId));
         _viewModel.ShowServerError(new ImageUploadValidationException(refusal));
         StateHasChanged();
+        await DeviceStore.ClearAsync(CoverRefusalKey(storyId));
     }
 
     /// <summary>Uploads a picked cover, which the service persists itself (owner ruling), and returns its path. One
@@ -707,7 +707,7 @@ else
             return;
         }
 
-        if (_autosave is not null) await _autosave.ClearAsync();
+        if (_autosave is not null) await _autosave.ClearAsync(offersToo: true);
         NavigationManager.NavigateTo(await AfterDeleteTargetAsync(), forceLoad: true);
     }
 

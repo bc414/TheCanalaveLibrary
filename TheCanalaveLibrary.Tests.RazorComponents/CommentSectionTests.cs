@@ -229,7 +229,7 @@ public class CommentSectionTests : BunitContext
     {
         // It read as the post's refusal, "Please try again", and the next click stored the comment twice.
         _fakeService.SetGetResult(new CommentPageDto([], 0));
-        JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new TaskCanceledException());
+        JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new InvalidOperationException("A fault."));
         IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
             .Add(c => c.ChapterId, 5)
             .Add(c => c.CurrentUserId, 99));

@@ -264,7 +264,7 @@ public class StoryEditorPageTests : BunitContext
         // model bound to EditorView.Html, and the server refuses. The re-render then changed the markup
         // Quill had already taken over — TypeError removeChild of null, circuit dead. EditorView now
         // freezes its rendered content at the first render, so the edited HTML must not reach it.
-        JSInterop.Setup<string>("QuillFunctions.getQuillHTML", _ => true).SetResult("<p>edited summary</p>");
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>edited summary</p>");
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(
             StoryStatusEnum.Draft, longDescription: "<p>original summary</p>");
         _writes.SaveFailure = new StoryValidationException(["Your story must have at least one Setting tag selected."]);
@@ -495,7 +495,7 @@ public class StoryEditorPageTests : BunitContext
         // The page stayed on the create form with the refusal, and every further Create stored another story.
         JSRuntimeInvocationHandler<bool> save = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true);
         if (deviceKeeps is bool keeps) save.SetResult(keeps);
-        else save.SetException(new TaskCanceledException());
+        else save.SetException(new InvalidOperationException("A fault."));
         _writes.CoverFailure = new ImageUploadValidationException("Images must be JPEG, PNG or WebP files.");
         string told = "Your story was created, but its cover was not saved. "
             + (tooLarge ? "Images can be at most 10 MB." : "Images must be JPEG, PNG or WebP files.");

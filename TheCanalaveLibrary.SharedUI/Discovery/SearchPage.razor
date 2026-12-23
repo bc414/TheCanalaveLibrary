@@ -426,10 +426,14 @@ else if (_selectionUnavailable)
         await ResolveSeedDisplayAsync(load);
 
         // Remember it for the next visit on this device. Ids only, per-viewer key; a refused write
-        // (private mode, quota) costs nothing but the restore, so it isn't surfaced.
-        if (remember && load == _loads)
-            await DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter));
+        // (private mode, quota) costs nothing but the restore, so it isn't surfaced, and the stories do not wait
+        // for the device.
+        Task remembered = remember && load == _loads
+            ? DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter))
+            : Task.CompletedTask;
         if (load == _loads) await LoadFirstPageAsync(load);
+        StateHasChanged();
+        await remembered;
     }
 
     private Task LoadFirstPageAsync(int load) =>

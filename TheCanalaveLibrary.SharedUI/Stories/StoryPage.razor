@@ -1,6 +1,7 @@
 @page "/story/{StoryId:int}/{*StorySlug}"
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.JSInterop
+@using Microsoft.JSInterop.Infrastructure
 @inject IStoryReadService StoryReadService
 @inject IChapterReadService ChapterReadService
 @inject IUserStoryInteractionReadService UsiReadService
@@ -366,8 +367,9 @@ else
         _isAuthor = _currentUserId.HasValue && Story.AuthorId == _currentUserId;
         _isLoading = false;
 
-        // In-place story change: re-arm the view ping so the new story gets its own view.
-        if (!restore) await DisposeViewPingAsync();
+        // In-place story change: re-arm the view ping so the new story gets its own view. The script drops the last
+        // registration itself, so the story does not wait on a call for it.
+        if (!restore) _pingRegistered = false;
     }
 
     // After a recommendation card's Read It Later: hand the panel the server's view of the six bits
@@ -455,6 +457,7 @@ else
 
     private DotNetObjectReference<StoryPage>? _dotnetRef;
     private bool _pingRegistered;
+    private int _ping; // counts the registrations, and what ends one: its ping, or the page going
 
     // _pingRegistered is the sole gate (no firstRender check) so re-registration works after an
     // in-place story change where firstRender is always false (same idiom as ChapterReadingPage).
@@ -463,9 +466,11 @@ else
         if (_pingRegistered || Story is null || _notFound) return;
         _pingRegistered = true;
         _dotnetRef ??= DotNetObjectReference.Create(this);
+        int ping = ++_ping;
         try
         {
-            await JS.InvokeVoidAsync("viewPing.register", _dotnetRef);
+            // A ping that has come was registered, though the answer was lost: made again, it would count a second view.
+            await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => ping == _ping, "viewPing.register", _dotnetRef);
         }
         catch (JSException)
         {
@@ -476,12 +481,14 @@ else
     [JSInvokable]
     public async Task OnViewPing()
     {
+        _ping++;
         if (Story is null) return;
         await ViewCountWriteService.RecordViewAsync(Story.StoryId);
     }
 
-    private async Task DisposeViewPingAsync()
+    public async ValueTask DisposeAsync()
     {
+        _ping++;
         if (_pingRegistered)
         {
             // Typed teardown states only (circuit gone / JS gone / teardown cancellation) —
@@ -491,13 +498,7 @@ else
             {
                 // Expected during page teardown — the JS side is already gone.
             }
-            _pingRegistered = false;
         }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await DisposeViewPingAsync();
         _dotnetRef?.Dispose();
         _dotnetRef = null;
     }

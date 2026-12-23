@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Microsoft.JSInterop.Infrastructure;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.SharedUI;
@@ -38,7 +39,8 @@ public sealed class ManualTreeStore(IJSRuntime js)
     /// The tree saved under <paramref name="key"/> when its root matches <paramref name="root"/>,
     /// else <paramref name="root"/> itself with nothing pruned. An adopted tree has its chip
     /// displays rehydrated into <paramref name="displays"/> and loses what the viewer can no longer
-    /// see; a pruned tree is saved back.
+    /// see; the caller saves a pruned tree back once it shows it. On a circuit the device may take minutes to answer,
+    /// and a tree shown before that would be saved over the kept one.
     /// </summary>
     public static async Task<(ManualTreeNode Root, int PrunedCount)> RestoreAsync(
         DeviceStore deviceStore, IManualTreeSearchReadService manualTree, string key, ManualTreeNode root,
@@ -61,12 +63,17 @@ public sealed class ManualTreeStore(IJSRuntime js)
         int pruned = restored.PruneMissing(
             new HashSet<int>(fetched.Stories.Select(d => d.EntityId)),
             new HashSet<int>(fetched.Users.Select(d => d.EntityId)));
-        if (pruned > 0) await deviceStore.SaveAsync(key, restored.ToPersisted());
         return (restored, pruned);
     }
 
-    public async Task AttachZoomAsync(ElementReference wrap, ElementReference canvas, double startX, double startY) =>
-        await js.InvokeVoidAsync("canalaveManualTree.attachZoom", wrap, canvas, startX, startY);
+    public Task AttachZoomAsync(ElementReference wrap, ElementReference canvas, double startX, double startY) =>
+        js.InvokeUntilAnsweredAsync<IJSVoidResult>(() => true, "canalaveManualTree.attachZoom", wrap, canvas, startX, startY);
+
+    public Task AttachPanelDragAsync(ElementReference panel, ElementReference handle) =>
+        js.InvokeUntilAnsweredAsync<IJSVoidResult>(() => true, "canalaveManualTree.attachPanelDrag", panel, handle);
+
+    // The three that move the view are let go when lost: it stays where it was and another press or drag moves it, while
+    // one made again would move it twice where only the answer was lost.
 
     public async Task ZoomByAsync(ElementReference wrap, double factor) =>
         await js.InvokeVoidAsync("canalaveManualTree.zoomBy", wrap, factor);
@@ -76,7 +83,4 @@ public sealed class ManualTreeStore(IJSRuntime js)
 
     public async Task FitAsync(ElementReference wrap, ElementReference canvas) =>
         await js.InvokeVoidAsync("canalaveManualTree.fit", wrap, canvas);
-
-    public async Task AttachPanelDragAsync(ElementReference panel, ElementReference handle) =>
-        await js.InvokeVoidAsync("canalaveManualTree.attachPanelDrag", panel, handle);
 }

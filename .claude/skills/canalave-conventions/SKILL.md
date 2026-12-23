@@ -100,6 +100,7 @@ Cross-cutting clusters and their scope:
 - **`Toasts/`** — `IToastService`/`ToastHost` (SharedUI) transient non-blocking system-event channel; deliberately minimal — never for validation errors.
 - **`Drafts/`** — `DraftAutosave` (SharedUI) device-local editor draft safety over `DeviceStore`; consumed by the long-form edit pages.
 - **`DeviceStorage/`** (SharedUI) — `DeviceStore`, the one guarded localStorage seam (`device-store.js`): save, load, clear, a corrupt payload read as null. Mechanism only: each consumer keeps its own key, when it saves and what a refused save means; no feature's option goes into it.
+- **`BrowserCalls/`** (SharedUI) — how a component calls the browser, so that a call a circuit loses fails or is made again (see `error-handling.md` §"A call the browser never answers").
 - **`Messaging/`** — Messaging feature cluster; `EditorView` and `UserCard` remain in their own cross-cutting clusters.
 - **`ContentGate/`** — the Feature-66 viewer-permission machinery consumed by every M-rated page-backing feature; see `content-safety.md` and `identity-and-authorization.md` §"Viewer Consent State".
 - **`Controls/`** (SharedUI) — universal input atoms with no owning feature, such as `CanalaveTypeahead` (in-house, replaced Blazored.Typeahead — see `layer5-wasm.md`).
