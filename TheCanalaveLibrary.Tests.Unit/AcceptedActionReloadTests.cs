@@ -20,6 +20,13 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// sees neither a second create, nor one repeated in a loop, as an import's is, nor a nearer catch that leaves the
 /// create on offer.
 /// </para>
+/// <para>
+/// The re-read also leaves an action's refusal where it is: two actions can be on their way at once, and a list that
+/// cleared the page's messages before it was read again took the other one's refusal with it. That was fixed on the
+/// group and message pages while five more did it (2026-12-22). The scan goes by the names of the messages: one that
+/// says Error or Refusal is an action's, unless it is named for a load, as <c>_reloadError</c> and <c>_listError</c> are,
+/// which a load clears for itself. It does not see a refusal that goes with a panel the action closes.
+/// </para>
 /// Tier: Unit.
 /// </summary>
 public class AcceptedActionReloadTests
@@ -76,7 +83,30 @@ public class AcceptedActionReloadTests
     public void TheScanSeesASecondWriteInTheCreatesCatch(string body, bool found) =>
         HandlersOfferingTheCreateAgain(ComponentWith(body)).Any().Should().Be(found);
 
-    private static string ComponentWith(string body) => $$"""
+    [Fact]
+    public void NoReloadTakesAnActionsRefusalAway() =>
+        string.Join(", ", UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
+                .SelectMany(f => ReloadsClearingARefusal(f.Text).Select(load => $"{f.Name} {load}")))
+            .Should().BeEmpty("a refusal shown while an action is on its way outlasts the reload after it");
+
+    [Theory]
+    [InlineData("_error = null;", true)]
+    [InlineData("(_error, _errorIsSessionExpired) = (null, false);", true)]
+    [InlineData("_errors = [];", true)]
+    [InlineData("_errors.Clear();", true)]
+    [InlineData("_rescueRefusal = null;", true)]
+    [InlineData("ClearErrors();", true)]
+    [InlineData("_reloadError = null;", false)]
+    [InlineData("(_loadError, _loadErrorIsSessionExpired) = (null, false);", false)]
+    [InlineData("_loading = true;", false)]
+    public void TheScanSeesARefusalAReloadClears(string first, bool found)
+    {
+        ReloadsClearingARefusal(ComponentWith("await DeleteAndLoadAsync();", first)).Any().Should().Be(found);
+        ReloadsClearingARefusal(ComponentWith("await LoadAsync();", first).Replace("Things.DeleteAsync(1)", "Task.Yield()"))
+            .Should().BeEmpty("a load no write leads to is a click's own");
+    }
+
+    private static string ComponentWith(string body, string load = "") => $$"""
             @inject IThings Things
             <button @onclick="Handle">Go</button>
             @code {
@@ -110,7 +140,13 @@ public class AcceptedActionReloadTests
 
                 private async Task LoadAsync()
                 {
+                    {{load}}
                     _all = await Things.GetAllAsync();
+                }
+
+                private void ClearErrors()
+                {
+                    _error = null;
                 }
             }
             """;
@@ -121,6 +157,30 @@ public class AcceptedActionReloadTests
     private static IEnumerable<string> HandlersOfferingTheCreateAgain(string source) =>
         // A call to the device's store or to a component can fail as well as a service's; DraftAutosave catches its own.
         HandlersCatchingBoth(source, $@"(?:{Creates})\w*Async", $@"(?!Get|Search|Find|Invoke|{Creates})\w+Async", @"|DeviceStore|_(?!autosave\b)\w+");
+
+    /// <summary>The methods of a component that read a service, clear an action's message, themselves or through a
+    /// method that only does that, and are run, directly or not, by a method that writes.</summary>
+    private static IEnumerable<string> ReloadsClearingARefusal(string source)
+    {
+        (_, string services, List<(string Name, string Body)> methods) = UncaughtRefusalTests.Component(source);
+        Regex clear = new(@"\b_(?!(?:re)?load|list)\w*(?:[Ee]rror|[Rr]efusal)\w*(?:\.Clear\(\)| = (?:null|\[\]);|, \w+\) = \(null\b)");
+        string clearing = string.Join('|', methods.Where(m => clear.IsMatch(m.Body) && !m.Body.Contains("await ")).Select(m => m.Name).Append("(?!)"));
+        Regex write = new($@"\b(?:{services})\.(?!Get|Search|Find|Invoke)\w+Async\(");
+
+        List<string> bodies = [.. methods.Where(m => write.IsMatch(m.Body)).Select(PastItsName)];
+        HashSet<string> run = [];
+        while (methods.FirstOrDefault(m => !run.Contains(m.Name) && bodies.Any(b => Regex.IsMatch(b, $@"\b{m.Name}\b"))) is { Name: { } name } next)
+        {
+            run.Add(name);
+            bodies.Add(PastItsName(next));
+        }
+
+        return methods.Where(m => run.Contains(m.Name) && Regex.IsMatch(m.Body, $@"\b(?:{services})\.Get\w+\(")
+                && (clear.IsMatch(m.Body) || Regex.IsMatch(m.Body, $@"\b(?:{clearing})\(\)")))
+            .Select(m => m.Name);
+
+        static string PastItsName((string Name, string Body) method) => method.Body[(method.Body.IndexOf(method.Name) + method.Name.Length)..];
+    }
 
     /// <summary>The methods of a component whose <c>try</c> makes a service call named <paramref name="first"/> and
     /// then one named <paramref name="then"/>, a service's or one of <paramref name="others"/>, with no nearer

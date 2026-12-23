@@ -297,6 +297,87 @@ public class LateAnswerTests
         cut.Find("input[type=text]").GetAttribute("value").Should().Be("second");
     }
 
+    // The other action is clicked while the rename is on its way, and accepted once the rename has been refused.
+    [Theory]
+    [InlineData(0, "Make public", false)]
+    [InlineData(1, "Make public", false)]
+    [InlineData(1, "Make public", true)]
+    [InlineData(1, "Apply", false)]
+    public async Task ARefusedRename_KeepsItsBoxAndItsMessage_WhenAnotherActionIsAcceptedAfterIt(int row, string action, bool reloadFails)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenARenameAsync(desk);
+        desk.RefuseNext(nameof(ISavedTagSelectionWriteService.UpdateAsync), new SavedTagSelectionValidationException(["Refused."]));
+        Press("Save")(cut);
+        desk.HoldNext(action == "Apply" ? nameof(ISavedTagSelectionReadService.GetSelectionDetailAsync) : nameof(ISavedTagSelectionWriteService.UpdateAsync));
+        if (action != "Apply") cut.FindAll("button[aria-label='More actions']")[row].Click();
+        PressNth(action, action == "Apply" ? row : 0)(cut);
+        await desk.SettleAsync();
+        if (reloadFails) desk.RefuseNext(nameof(ISavedTagSelectionReadService.GetMySelectionsAsync), new SessionExpiredException());
+
+        await desk.ReleaseAsync();
+
+        string alert = cut.Find("[role=alert]").TextContent;
+        alert.Should().Contain("Refused.");
+        alert.Contains("Your action went through").Should().Be(reloadFails);
+        cut.Find("input[type=text]").GetAttribute("value").Should().Be("typed name");
+        cut.Find("textarea").GetAttribute("value").Should().Be("typed note");
+    }
+
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Make public")]
+    public async Task ASelectionsAction_RefusedAndThenSavedByTheNextClick_LeavesNoMessage(string action)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenARenameAsync(desk);
+        void click()
+        {
+            if (action != "Save") cut.Find("button[aria-label='More actions']").Click();
+            Press(action)(cut);
+        }
+        desk.RefuseNext(nameof(ISavedTagSelectionWriteService.UpdateAsync), new InvalidOperationException("A fault."));
+        click();
+        desk.HoldNext(nameof(ISavedTagSelectionWriteService.UpdateAsync));
+        click();
+        await desk.SettleAsync();
+        cut.FindAll("[role=alert]").Should().ContainSingle("the first click was refused");
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+        cut.FindAll("textarea").Should().HaveCount(action == "Save" ? 0 : 1, "only a saved rename closes its box");
+    }
+
+    [Fact]
+    public async Task ADeletedSelection_TakesItsRenameBoxWithIt_ThoughTheListCannotBeReadAgain()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenARenameAsync(desk);
+        cut.Find("button[aria-label='More actions']").Click();
+        Press("Delete")(cut);
+        desk.RefuseNext(nameof(ISavedTagSelectionReadService.GetMySelectionsAsync), new SessionExpiredException());
+
+        Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())(cut);
+        await desk.SettleAsync();
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("Your action went through");
+        cut.FindAll("textarea").Should().BeEmpty();
+    }
+
+    /// <summary>Opens the saved selections and types a name and a note in the first one's rename box.</summary>
+    private static async Task<IRenderedComponent<DynamicComponent>> OpenARenameAsync(AnswerDesk desk)
+    {
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SavedTagSelectionLoadFlyout), new Route());
+        Press("Load saved")(cut);
+        await desk.SettleAsync();
+        cut.FindAll("button[aria-label='More actions']")[0].Click();
+        Press("Rename / edit note")(cut);
+        cut.Find("input[type=text]").Input("typed name");
+        cut.Find("textarea").Input("typed note");
+        return cut;
+    }
+
     [Theory]
     [InlineData(nameof(ICommentWriteService.PostGroupCommentAsync))]
     [InlineData(nameof(ICommentWriteService.EditCommentAsync))]
@@ -508,13 +589,15 @@ public class LateAnswerTests
     internal static Action<IRenderedComponent<DynamicComponent>> Press(string text) => cut =>
         cut.FindAll("button").First(b => b.TextContent.Trim() == text || (text.Length == 1 && b.TextContent.Trim().StartsWith(text))).Click();
 
-    private static Action<IRenderedComponent<DynamicComponent>> PressNth(string text, int nth) => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> PressNth(string text, int nth) => cut =>
         cut.FindAll("button").Where(b => b.TextContent.Trim() == text).ElementAt(nth).Click();
 
     /// <summary>Raises a child's callback as the child would, without waiting for its answer.</summary>
-    internal static Action<IRenderedComponent<DynamicComponent>> Raise<T>(Func<T, Task> callback) where T : IComponent => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> Raise<T>(Func<T, Task> callback) where T : IComponent => RaiseNth(0, callback);
+
+    internal static Action<IRenderedComponent<DynamicComponent>> RaiseNth<T>(int nth, Func<T, Task> callback) where T : IComponent => cut =>
     {
-        T child = cut.FindComponent<T>().Instance;
+        T child = cut.FindComponents<T>()[nth].Instance;
         Task raised = cut.InvokeAsync(() => callback(child));
         if (raised.IsFaulted) raised.GetAwaiter().GetResult();
     };

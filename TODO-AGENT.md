@@ -413,12 +413,6 @@ next id: TA-0245
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
 - added: 2026-12-22
 
-### TA-0196 · bug · A refused rename of a saved tag selection throws away the name and note typed
-- do: when saving a saved tag selection's new nickname or note is refused, the rename box stays open with both fields as they were typed and the refusal's message shows, and stays when another row's or the same row's action clicked meanwhile is accepted after it; the box closes when the save is accepted, or when the selection is gone
-- why: SaveRenameAsync closes the box after the flyout's UpdateAsync, which catches the refusal itself, so it closes either way; seen by TA-0075's correctness reviewer in the browser on 2026-12-22 with a nickname another selection had, and confirmed by its finisher's reading; an accepted action's RefreshAsync clears the messages, so it also takes an earlier refusal's away, found by TA-0211's builder's reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
-- added: 2026-12-22
-
 ### TA-0198 · bug · A refused like's message stays after the like is saved
 - do: clicking Like on a comment or a recommendation clears the section's earlier message, so an accepted like leaves no refusal on the page, as a blog post's like does
 - why: HandleLike sets the section's error and never clears it, unlike the sections' other actions; seen by TA-0166's builder in the browser on 2026-12-22, `Your session has expired` still showing after signing in again and a like the server saved

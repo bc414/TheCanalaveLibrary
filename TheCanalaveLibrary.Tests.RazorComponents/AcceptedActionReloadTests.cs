@@ -17,9 +17,9 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class AcceptedActionReloadTests
 {
-    public sealed record Case(string Action, Type Component, Route Parameters, string Read, params Action<IRenderedComponent<DynamicComponent>>[] Act)
+    public sealed record Case(string Action, Type Component, Route Parameters, string Held, params Action<IRenderedComponent<DynamicComponent>>[] Act)
     {
-        public override string ToString() => $"{Component.Name} {Action} {Read}";
+        public override string ToString() => $"{Component.Name} {Action} {Held}";
     }
 
     public static TheoryData<Case> Cases()
@@ -164,10 +164,10 @@ public class AcceptedActionReloadTests
         }
         int rows = cut.FindAll("h1, li, tr").Count;
 
-        desk.HoldNext(@case.Read, failure);
+        desk.HoldNext(@case.Held, failure);
         @case.Act[^1](cut);
         await desk.SettleAsync();
-        desk.Held.Should().Be(@case.Read, "the page reloads after the action");
+        desk.Held.Should().Be(@case.Held, "the page reloads after the action");
         await desk.ReleaseAsync();
 
         cut.FindAll("[role='alert']").Where(a => a.TextContent.Contains("out of date")).Should().ContainSingle()
@@ -266,6 +266,224 @@ public class AcceptedActionReloadTests
         LeavesTheLaterRefusalAsync(typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "GetConversationsAsync", "GetConversationThreadAsync",
             first: Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>")),
             second: Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync()));
+
+    public sealed record Overlap(Type Component, Route Parameters, string Refused, string Accepted, string Read, string Typed,
+        Action<IRenderedComponent<DynamicComponent>>[] Before, Action<IRenderedComponent<DynamicComponent>> First,
+        Action<IRenderedComponent<DynamicComponent>> Second, Action<IRenderedComponent<DynamicComponent>> Third)
+    {
+        public override string ToString() => $"{Component.Name} {Refused} {Accepted}";
+    }
+
+    public static TheoryData<Overlap> Overlaps()
+    {
+        Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Route recs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Action<IRenderedComponent<DynamicComponent>> highlight(int nth) =>
+            RaiseNth<RecommendationCard>(nth, c => c.OnToggleHighlight.InvokeAsync(c.Rec.RecommendationId));
+        Action<IRenderedComponent<DynamicComponent>> delete(int nth) => cut =>
+        {
+            RaiseNth<CommentItem>(nth, c => c.OnDelete.InvokeAsync(c.Comment.CommentId))(cut);
+            Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())(cut);
+        };
+        Action<IRenderedComponent<DynamicComponent>> share(int nth) => cut =>
+        {
+            cut.FindAll("[aria-label='More actions']")[nth].Click();
+            Press("Make public")(cut);
+        };
+        Action<IRenderedComponent<DynamicComponent>>[] act = [TwoToClaim, Press("Act"), cut => cut.Find("#action-notes").Change("typed")];
+        const string notes = "#action-notes";
+
+        return
+        [
+            new(typeof(RecommendationSection), recs, "RequestRevisionAsync", "SetHighlightedByAuthorAsync", "GetForStoryAsync", "textarea",
+                [Cards(RecommendationStatusEnum.Approved), Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId)),
+                    cut => cut.Find("textarea").Input("typed")],
+                Press("Send revision request"), highlight(0), highlight(1)),
+            new(typeof(CommentSection), comments, "EditCommentAsync", "DeleteCommentAsync", "GetGroupCommentsAsync", "[aria-label='Cancel']",
+                [Raise<CommentItem>(c => c.OnEdit.InvokeAsync(c.Comment.CommentId))],
+                Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>typed</p>")), delete(0), delete(1)),
+            new(typeof(ModReportsPage), [], "ResolveNoActionAsync", "ClaimReportAsync", "GetReportQueueAsync", notes,
+                act, Press("No action"), PressNth("Claim", 0), PressNth("Claim", 1)),
+            new(typeof(ModReportsPage), [], "ClaimReportAsync", "ResolveNoActionAsync", "GetReportQueueAsync", "table",
+                act, PressNth("Claim", 0), PressNth("Claim", 1), Press("No action")),
+            new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", "UpdateAsync", "GetMySelectionsAsync", "textarea",
+                [Press("Load saved"), cut => cut.Find("[aria-label='More actions']").Click(), Press("Rename / edit note"),
+                    cut => cut.Find("textarea").Input("typed")],
+                Press("Save"), share(1), share(0)),
+        ];
+    }
+
+    // All three are clicked before any is answered. The first is refused, the second accepted while its reload fails,
+    // and the third is accepted and read again.
+    [Theory]
+    [MemberData(nameof(Overlaps), DisableDiscoveryEnumeration = true)]
+    public async Task ARefusal_OutlastsTheReloadsOfTheActionsAcceptedAfterIt(Overlap overlap)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(overlap.Component, overlap.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in overlap.Before)
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+        string alerts() => string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+
+        desk.RefuseNext(overlap.Refused, new InvalidOperationException("A fault."));
+        overlap.First(cut);
+        desk.RefuseNext(overlap.Read, new SessionExpiredException());
+        overlap.Second(cut);
+        desk.HoldNext(overlap.Accepted);
+        overlap.Third(cut);
+        await desk.SettleAsync();
+        desk.Held.Should().Be(overlap.Accepted);
+        alerts().Should().Contain(ExceptionPresenter.GenericMessage).And.Contain("out of date");
+        cut.SignInLinks().Should().Be(1, "the reload's session had expired, not the action's");
+
+        await desk.ReleaseAsync();
+
+        alerts().Should().Contain(ExceptionPresenter.GenericMessage).And.NotContain("out of date", "it has been read again");
+        cut.SignInLinks().Should().Be(0);
+        cut.FindAll(overlap.Typed).Should().ContainSingle("what was refused is still open")
+            .Which.GetAttribute("value").Should().BeOneOf("typed", null);
+    }
+
+    [Fact]
+    public async Task ARefusedAdminAssignment_KeepsItsMessage_WhenALeaveIsAcceptedAfterIt()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        GroupPage page = cut.FindComponent<GroupPage>().Instance;
+        page.Group = page.Group! with { AdminCount = 0 };
+        cut.FindComponent<GroupPage>().Render();
+        await desk.SettleAsync();
+        cut.Find("select[id^='group-rescue-member']").Change(cut.Find("select[id^='group-rescue-member'] option:last-child").GetAttribute("value"));
+        cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail");
+        desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
+        Press("Assign as admin")(cut);
+        desk.HoldNext(nameof(IGroupWriteService.LeaveAsync));
+        Press("Leave")(cut);
+        await desk.SettleAsync();
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+
+        await desk.ReleaseAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        AnswerDesk.Move(cut, new Route { ["GroupId"] = 8 });
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().BeEmpty("it was the other group's");
+    }
+
+    [Fact]
+    public async Task AStoryRefusedByAGroup_LeavesThePickerOpen()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        Press("+ Add Story")(cut);
+        Action<IRenderedComponent<DynamicComponent>> pick = Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author")));
+
+        desk.RefuseNext(nameof(IGroupWriteService.AddStoryAsync), new UnauthorizedAccessException());
+        pick(cut);
+        await desk.SettleAsync();
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
+        cut.FindComponents<StoryTitlePicker>().Should().ContainSingle();
+
+        pick(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+        cut.FindComponents<StoryTitlePicker>().Should().BeEmpty();
+    }
+
+    public static TheoryData<Case> Repeated()
+    {
+        Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Route recs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Route readersRecs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = 99, ["CurrentUserId"] = AnswerDesk.Viewer };
+        return
+        [
+            new("press", typeof(RecommendationSection), recs, "SetHighlightedByAuthorAsync", Cards(RecommendationStatusEnum.Approved),
+                Raise<RecommendationCard>(c => c.OnToggleHighlight.InvokeAsync(c.Rec.RecommendationId))),
+            new("press", typeof(RecommendationSection), recs, "UnblockAsync", Cards(RecommendationStatusEnum.Rejected),
+                Raise<RecommendationCard>(c => c.OnUnblock.InvokeAsync(c.Rec.RecommendationId))),
+            new("press", typeof(RecommendationSection), recs, "RequestRevisionAsync",
+                Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId)), cut => cut.Find("textarea").Input("A note"),
+                cut => cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Trim() == "Send revision request").Click())),
+            new("press", typeof(RecommendationSection), readersRecs, "SubmitAsync", Press("Recommend this story"),
+                Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Read it</p>"))),
+            new("press", typeof(ModReportsPage), [], "ClaimReportAsync", TwoToClaim, Press("Claim")),
+            new("press", typeof(CommentSection), comments, "EditCommentAsync",
+                Raise<CommentItem>(c => c.OnEdit.InvokeAsync(c.Comment.CommentId)), Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>Edited</p>"))),
+            new("press", typeof(CommentSection), comments, "PostGroupCommentAsync",
+                Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Posted</p>"))),
+        ];
+    }
+
+    // Sent twice, the first could be refused and the second stored, and the first one's refusal would stay over it.
+    [Theory]
+    [MemberData(nameof(Repeated), DisableDiscoveryEnumeration = true)]
+    public async Task APressRepeatedBeforeItsAnswer_IsSentOnce_AndGoesOutAgainOnceRefused(Case @case)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act[..^1])
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+        int sent() => desk.Calls.Count(c => c.StartsWith(@case.Held + "("));
+
+        desk.HoldNext(@case.Held, new InvalidOperationException("A fault."));
+        @case.Act[^1](cut);
+        @case.Act[^1](cut);
+        await desk.SettleAsync();
+        sent().Should().Be(1);
+        await desk.ReleaseAsync();
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.GenericMessage);
+
+        @case.Act[^1](cut);
+        await desk.SettleAsync();
+        sent().Should().Be(2);
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    // The text left in the box would otherwise be posted again: the only message shown would be another action's refusal.
+    [Fact]
+    public async Task APostedComment_WhoseBoxCannotBeEmptied_SaysItWasPosted_BesideALikeRefusedMeanwhile()
+    {
+        await using AnswerDesk desk = new();
+        desk.JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new InvalidOperationException("A fault."));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), new Route { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(ICommentWriteService.PostGroupCommentAsync));
+        Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Posted</p>"))(cut);
+        desk.RefuseNext(nameof(ICommentWriteService.ToggleLikeAsync), new UnauthorizedAccessException());
+        Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync(c.Comment.CommentId))(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage).And.Contain("Your comment was posted");
+    }
+
+    /// <summary>Gives every recommendation shown the status named.</summary>
+    private static Action<IRenderedComponent<DynamicComponent>> Cards(RecommendationStatusEnum status) => cut =>
+    {
+        RecommendationSection section = cut.FindComponent<RecommendationSection>().Instance;
+        section.Recs = [.. section.Recs!.Select(r => r with { Status = status })];
+        cut.FindComponent<RecommendationSection>().Render();
+    };
+
+    /// <summary>Puts two reports nobody has claimed under the one the moderator is on.</summary>
+    private static void TwoToClaim(IRenderedComponent<DynamicComponent> cut)
+    {
+        ModReportsPage page = cut.FindComponent<ModReportsPage>().Instance;
+        ReportQueueItemDto open = page.Reports![1] with { Status = ReportStatusEnum.Open };
+        page.Reports = [page.Reports[0], open, open with { ReportId = open.ReportId + 1 }];
+        cut.FindComponent<ModReportsPage>().Render();
+    }
 
     private static async Task LeavesTheLaterRefusalAsync(Type page, Route parameters, string reload, string refused,
         Action<IRenderedComponent<DynamicComponent>> first, Action<IRenderedComponent<DynamicComponent>> second,

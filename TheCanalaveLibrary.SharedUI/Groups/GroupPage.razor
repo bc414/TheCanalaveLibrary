@@ -313,8 +313,8 @@ else
     // admin-less rescue panel (owner ruling) to site moderators.
     private bool _viewerIsModerator;
 
-    // The rescue panel's last refusal ("moved under the panel"), shown after the reload it triggered.
-    // Any later load clears it (LoadGroupAsync), so it describes only the refusal just made.
+    // The rescue panel's last refusal ("moved under the panel"), shown after the reload it triggered. It goes with
+    // Join and Leave's message beside it, and once an admin is assigned.
     private string? _rescueRefusal;
 
     // Inline refusals, each beside its controls (error-handling.md: a refusal is never a toast). The
@@ -452,7 +452,6 @@ else
         _isLoading = true;
         _loadedGroupId = GroupId;
         _gate = null;
-        _rescueRefusal = null;
 
         // Nothing is stored before every read has answered: a reload that fails leaves the group as it was shown.
         GroupDetailDto? group = await GroupService.GetByIdAsync(GroupId);
@@ -538,7 +537,9 @@ else
     // The rescue panel could not show a failed reload itself: the page's loading state takes it down.
     private async Task HandleAdminAssignedAsync(int groupId)
     {
-        if (groupId == GroupId) await ReloadAfterActionAsync(ShowMembershipError);
+        if (groupId != GroupId) return;
+        _rescueRefusal = null;
+        await ReloadAfterActionAsync(ShowMembershipError);
     }
 
     /// <summary>
@@ -617,16 +618,12 @@ else
 
     private void ToggleAddStory() => _showAddStory = !_showAddStory;
 
-    private async Task HandleAddStoryAsync(StoryTitleSearchDto story)
-    {
-        int groupId = Group!.GroupId;
-        await HandleStoryAddedAsync(new AddGroupStoryDto
+    private Task HandleAddStoryAsync(StoryTitleSearchDto story) =>
+        HandleStoryAddedAsync(new AddGroupStoryDto
         {
-            GroupId = groupId,
+            GroupId = Group!.GroupId,
             StoryId = story.StoryId
         });
-        if (groupId == GroupId) _showAddStory = false;
-    }
 
     // ── Folder tree (recursive render — Razor template, not RenderTreeBuilder: this method
     // gained real interactive children (the per-story unassign button) — the declarative
@@ -833,7 +830,9 @@ else
         try
         {
             await GroupService.AddStoryAsync(dto);
-            if (dto.GroupId == GroupId) await ReloadAfterActionAsync(ShowStoryError);
+            if (dto.GroupId != GroupId) return;
+            _showAddStory = false; // a refused story leaves the picker open for another
+            await ReloadAfterActionAsync(ShowStoryError);
         }
         catch (Exception ex) when (dto.GroupId != GroupId) { LogLeftBehind(ex, "Adding a story"); }
         catch (Exception ex)
@@ -865,6 +864,7 @@ else
     {
         _membershipError = null;
         _membershipErrorIsSessionExpired = false;
+        _rescueRefusal = null;
     }
 
     private void ClearStoryError()

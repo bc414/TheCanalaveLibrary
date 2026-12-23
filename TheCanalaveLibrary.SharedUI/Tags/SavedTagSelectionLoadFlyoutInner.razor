@@ -30,9 +30,11 @@
     <Modal IsOpen="_open" IsOpenChanged="(bool open) => { if (!open) Close(); }"
            Title="Saved tag selections" PanelClass="flex max-h-[80vh] w-full max-w-md flex-col">
         <ChildContent>
-                @if (_errors.Count > 0)
+                @if (_errors.Count + _loadErrors.Count > 0)
                 {
-                    <div class="mb-3"><ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" /></div>
+                    <div class="mb-3">
+                        <ErrorAlert Messages="@([.. _errors, .. _loadErrors])" ShowSignIn="@(_errorsIsSessionExpired || _loadErrorsIsSessionExpired)" />
+                    </div>
                 }
 
                 <div class="mb-3 flex flex-col gap-2 sm:flex-row">
@@ -163,8 +165,11 @@
     private string _nicknameFilter = string.Empty;
     private SavedTagSelectionSortEnum _sort = SavedTagSelectionSortEnum.DateCreatedDesc;
     private List<SavedTagSelectionSummaryDto> _selections = [];
-    private List<string> _errors = [];
+    private List<string> _errors = []; // the last action's: no reload takes it away
     private bool _errorsIsSessionExpired;
+    private (string Operation, int SelectionId)? _refused; // what _errors is about
+    private List<string> _loadErrors = []; // a failed load's own, which the next one takes away
+    private bool _loadErrorsIsSessionExpired;
     private int? _menuOpenId;
     private int? _renamingId;
     private string _renameNickname = string.Empty;
@@ -204,6 +209,7 @@
     {
         if (_open) { Close(); return; }
         _open = true;
+        ClearErrors();
         await RefreshAsync();
     }
 
@@ -223,7 +229,7 @@
     {
         int load = ++_loads;
         _loading = true;
-        ClearErrors();
+        ClearLoadErrors();
         try
         {
             List<SavedTagSelectionSummaryDto> selections = await ReadService.GetMySelectionsAsync(_sort);
@@ -233,15 +239,13 @@
         {
             Logger.LogUnshown(ex, "Loading saved tag selections failed after a later load began");
         }
-        catch (Exception ex) when (afterAction)
-        {
-            _errors = ["Your action went through, but the selections below are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading saved tag selections after an action failed unexpectedly")];
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
         catch (Exception ex)
         {
-            ShowError(ex, "Loading saved tag selections");
+            _loadErrors = [afterAction
+                ? "Your action went through, but the selections below are out of date. "
+                    + Logger.ReloadMessageFor(ex, "Reloading saved tag selections after an action failed unexpectedly")
+                : Logger.UserMessageFor(ex, "Loading saved tag selections failed unexpectedly")];
+            _loadErrorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {
@@ -249,36 +253,39 @@
         }
     }
 
-    // Every handler's refusal shows here in the flyout, never through the page's error boundary.
-    private void ShowError(Exception ex, string operation, int? selectionId = null)
+    // A row's refusal shows here in the flyout, never through the page's error boundary. Another tab may have
+    // deleted the selection: its rename box closes, and the reload drops its row.
+    private async Task ShowRowErrorAsync(Exception ex, string operation, int selectionId)
     {
         Logger.LogUnexpected(ex, "{Operation} (selection {SelectionId}) failed unexpectedly", operation, selectionId);
         _errors = [.. ExceptionPresenter.GetUserMessages(ex)];
         _errorsIsSessionExpired = ex is SessionExpiredException;
-    }
-
-    // A row's refusal: another tab may have deleted the selection, and the reload then drops its row. A failed
-    // reload is added after the refusal, never instead of it.
-    private async Task ShowRowErrorAsync(Exception ex, string operation, int selectionId)
-    {
-        ShowError(ex, operation, selectionId);
+        _refused = (operation, selectionId);
         if (ex is not KeyNotFoundException) return;
 
-        List<string> refusal = _errors; // RefreshAsync replaces the messages
+        CloseRename(selectionId);
         await RefreshAsync();
-        _errors = [.. refusal, .. _errors];
     }
 
     private void ClearErrors()
     {
         _errors = [];
         _errorsIsSessionExpired = false;
+        _refused = null;
+        ClearLoadErrors();
+    }
+
+    private void ClearLoadErrors()
+    {
+        _loadErrors = [];
+        _loadErrorsIsSessionExpired = false;
     }
 
     private async Task OnSortChangedAsync(ChangeEventArgs e)
     {
         if (short.TryParse(e.Value?.ToString(), out short v))
             _sort = (SavedTagSelectionSortEnum)v;
+        ClearErrors();
         await RefreshAsync();
     }
 
@@ -311,7 +318,7 @@
         }
         if (apply != _applies) return;
         await OnApply.InvokeAsync(detail);
-        Close();
+        if (_errors.Count == 0) Close(); // otherwise something was refused since the click: its message stays, and a rename's box
     }
 
     private void BeginRename(SavedTagSelectionSummaryDto row)
@@ -325,25 +332,31 @@
 
     private void CancelRename() => _renamingId = null;
 
+    // Another row's box may have been opened by the time this row's save is answered.
+    private void CloseRename(int id)
+    {
+        if (_renamingId == id) _renamingId = null;
+    }
+
     private async Task SaveRenameAsync(int id)
     {
         // What was typed, not what differs from the row: a name typed back undoes a save not answered yet.
         await UpdateAsync(id, new(
             Nickname: _renameNicknameTyped ? _renameNickname : null,
-            Description: _renameDescriptionTyped ? _renameDescription : null));
-        if (_renamingId == id) _renamingId = null;
+            Description: _renameDescriptionTyped ? _renameDescription : null), "Renaming a saved tag selection", () => CloseRename(id));
     }
 
     private async Task OverwriteTagsAsync(SavedTagSelectionSummaryDto row)
     {
         _menuOpenId = null;
-        await UpdateAsync(row.Id, new(IncludedTagIds: CurrentIncludedTagIds, ExcludedTagIds: CurrentExcludedTagIds));
+        await UpdateAsync(row.Id, new(IncludedTagIds: CurrentIncludedTagIds, ExcludedTagIds: CurrentExcludedTagIds),
+            "Overwriting a saved tag selection's tags");
     }
 
     private async Task TogglePublicAsync(SavedTagSelectionSummaryDto row)
     {
         _menuOpenId = null;
-        await UpdateAsync(row.Id, new(IsPublic: !row.IsPublic));
+        await UpdateAsync(row.Id, new(IsPublic: !row.IsPublic), "Changing who sees a saved tag selection");
     }
 
     private void BeginDelete(int id)
@@ -366,22 +379,26 @@
             await ShowRowErrorAsync(ex, "Deleting a saved tag selection", id);
             return;
         }
+        CloseRename(id);
         await RefreshAsync(afterAction: true);
     }
 
     // A row action names only what it changes: the next can be clicked before this one is answered, and
     // whatever else it sent would undo it.
-    private async Task UpdateAsync(int id, SavedTagSelectionUpdate update)
+    private async Task UpdateAsync(int id, SavedTagSelectionUpdate update, string operation, Action? accepted = null)
     {
         ClearErrors();
         try
         {
             await WriteService.UpdateAsync(id, update);
-            await RefreshAsync(afterAction: true);
         }
         catch (Exception ex)
         {
-            await ShowRowErrorAsync(ex, "Updating a saved tag selection", id);
+            await ShowRowErrorAsync(ex, operation, id);
+            return;
         }
+        accepted?.Invoke();
+        if (_refused == (operation, id)) ClearErrors(); // clicked twice: this one stored what the first was refused
+        await RefreshAsync(afterAction: true);
     }
 }

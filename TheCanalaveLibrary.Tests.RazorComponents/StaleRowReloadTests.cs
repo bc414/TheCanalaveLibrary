@@ -128,6 +128,7 @@ public class StaleRowReloadTests : BunitContext
     [Theory]
     [InlineData("Apply", false)]
     [InlineData("Make public", false)]
+    [InlineData("Save", true)]
     [InlineData("Delete", false)]
     [InlineData("Delete", true)]
     public async Task ASavedSelectionAnotherTabDeleted(string action, bool reloadFails)
@@ -146,6 +147,7 @@ public class StaleRowReloadTests : BunitContext
         await cut.Find("button").ClickAsync(new());
         if (action != "Apply") await cut.Find("[aria-label='More actions']").ClickAsync(new());
         if (action == "Delete") await ClickAsync(cut, "Delete");
+        if (action == "Save") await ClickAsync(cut, "Rename / edit note");
         selections = [];
         FailReloads(reloadFails);
 
@@ -153,6 +155,7 @@ public class StaleRowReloadTests : BunitContext
 
         AssertShown(cut, Gone, reloadFails);
         cut.FindAll("[aria-label='More actions']").Should().HaveCount(reloadFails ? 1 : 0);
+        cut.FindAll("textarea").Should().BeEmpty("the rename box closes with its selection");
     }
 
     [Theory]

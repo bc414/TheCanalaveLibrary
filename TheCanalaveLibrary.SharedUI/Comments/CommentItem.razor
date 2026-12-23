@@ -53,6 +53,7 @@
                        Spoiler="EditSpoiler"
                        SpoilerChanged="EditSpoilerChanged"
                        SaveLabel="Save"
+                       Busy="@EditBusy"
                        OnSave="OnEditSave"
                        OnCancel="OnEditCancel" />
     }
@@ -182,6 +183,9 @@
 
     /// <summary>Section-owned edit flag (_editingId == Comment.CommentId). Swaps body to CommentEditor.</summary>
     [Parameter] public bool IsEditing { get; set; }
+
+    /// <summary>Disables the edit's buttons while the section is performing a write.</summary>
+    [Parameter] public bool EditBusy { get; set; }
 
     /// <summary>
     /// Shows the spoiler toggle in edit mode. The section sets it for chapter-context roots only —

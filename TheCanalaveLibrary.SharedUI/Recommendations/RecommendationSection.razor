@@ -155,9 +155,12 @@ else
 <ReportDialog @ref="_reportDialog" />
 
 @* ── Inline error feedback ────────────────────────────────────────────────────── *@
-@if (_error is not null)
+@if (_error is not null || _reloadError is not null)
 {
-    <div class="mt-2"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
+    <div class="mt-2">
+        <ErrorAlert Message="@_error" Messages="@(_reloadError is null ? null : [_reloadError])"
+                    ShowSignIn="@(_errorIsSessionExpired || _reloadErrorIsSessionExpired)" />
+    </div>
 }
 
 @code {
@@ -200,11 +203,18 @@ else
     private int? _editingId;
     private bool _showDeleteConfirm;
     private int _pendingDeleteId;
+    // The editors' and the revision panel's buttons wait while it is set. A second press that came before they did is
+    // ignored: accepted after the first was refused, it would leave that refusal over what was stored.
     private bool _busy;
     // Recommendations whose like is being written; a further click on one is ignored, so a refusal has one state to go back to.
     private readonly HashSet<int> _likesInFlight = [];
-    private string? _error;
+    // Recommendations whose Author's Picks mark or unblock is being written. Their buttons stay live, so a second press
+    // is ignored too.
+    private readonly HashSet<int> _marksInFlight = [];
+    private string? _error; // the last action's: no reload takes it away
     private bool _errorIsSessionExpired;
+    private string? _reloadError; // a failed reload's own, which the next one takes away
+    private bool _reloadErrorIsSessionExpired;
     private ReportDialog _reportDialog = default!;
 
     // WU-RecLifecycle author-action state
@@ -232,8 +242,7 @@ else
     private async Task LoadAsync()
     {
         _loading = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         Recs = await Recommendations.GetForStoryAsync(StoryId);
         _alreadyRecommended = CurrentUserId is not null
             && Recs.Any(r => r.IsOwnRecommendation);
@@ -243,9 +252,9 @@ else
     // ── Submit new ────────────────────────────────────────────────────────────────
     private async Task HandleSubmitAsync(string html)
     {
+        if (_busy) return;
         _busy = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Recommendations.SubmitAsync(new RecommendationSubmitDto(StoryId, html));
@@ -272,8 +281,7 @@ else
     private void HandleComposeCancel()
     {
         _composing = false;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     // ── Like (optimistic) ─────────────────────────────────────────────────────────
@@ -325,18 +333,16 @@ else
     {
         _editingId = id;
         _composing = false;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private void HandleEditCancel() => _editingId = null;
 
     private async Task HandleEditSaveAsync(string html)
     {
-        if (_editingId is not int editId) return;
+        if (_busy || _editingId is not int editId) return;
         _busy = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html));
@@ -365,15 +371,13 @@ else
     {
         _pendingDeleteId = id;
         _showDeleteConfirm = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private async Task HandleDeleteConfirmAsync()
     {
         _busy = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Recommendations.DeleteAsync(_pendingDeleteId);
@@ -398,8 +402,7 @@ else
     // ── Hidden Gem toggle ─────────────────────────────────────────────────────────
     private async Task HandleToggleHiddenGem(int id)
     {
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
         if (idx < 0) return;
@@ -426,11 +429,10 @@ else
     // ── Author spotlight ──────────────────────────────────────────────────────────
     private async Task HandleToggleHighlight(int id)
     {
-        _error = null;
-        _errorIsSessionExpired = false;
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
-        if (idx < 0) return;
+        if (idx < 0 || !_marksInFlight.Add(id)) return;
+        ClearErrors();
         bool target = !Recs[idx].IsHighlightedByAuthor;
         try
         {
@@ -448,6 +450,10 @@ else
             _errorIsSessionExpired = ex is SessionExpiredException;
             StateHasChanged();
         }
+        finally
+        {
+            _marksInFlight.Remove(id);
+        }
     }
 
     // ── Author lifecycle actions (WU-RecLifecycle) ────────────────────────────────
@@ -456,8 +462,7 @@ else
         _revisionRequestId = id;
         _revisionNote = string.Empty;
         _editingId = null;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private void HandleRequestRevisionCancel()
@@ -468,10 +473,9 @@ else
 
     private async Task HandleRequestRevisionConfirmAsync()
     {
-        if (_revisionRequestId is not int recId || string.IsNullOrWhiteSpace(_revisionNote)) return;
+        if (_busy || _revisionRequestId is not int recId || string.IsNullOrWhiteSpace(_revisionNote)) return;
         _busy = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Recommendations.RequestRevisionAsync(recId, _revisionNote);
@@ -501,15 +505,13 @@ else
     {
         _pendingRemoveId = id;
         _showRemoveConfirm = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private async Task HandleRemoveConfirmAsync()
     {
         _busy = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Recommendations.RemoveAsync(_pendingRemoveId);
@@ -533,8 +535,8 @@ else
 
     private async Task HandleUnblockAsync(int id)
     {
-        _error = null;
-        _errorIsSessionExpired = false;
+        if (!_marksInFlight.Add(id)) return;
+        ClearErrors();
         try
         {
             await Recommendations.UnblockAsync(id);
@@ -550,6 +552,10 @@ else
             _error = Logger.UserMessageFor(ex, "Unblocking recommendation {RecommendationId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
             StateHasChanged();
+        }
+        finally
+        {
+            _marksInFlight.Remove(id);
         }
     }
 
@@ -575,28 +581,32 @@ else
         }
         catch (Exception ex)
         {
-            _error = "Your action went through, but the recommendations above are out of date. "
+            _reloadError = "Your action went through, but the recommendations above are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading recommendations for story {StoryId} after an action failed unexpectedly", StoryId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
             _loading = false;
         }
+    }
+
+    private void ClearErrors()
+    {
+        (_error, _errorIsSessionExpired) = (null, false);
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
     }
 
     // Keep the refusal's message and reload, so the section stops offering the refused action
     // (the list pages' shape). A failed reload is reported after the refusal, never instead of it.
     private async Task ReloadAfterRefusalAsync()
     {
-        string? refusal = _error; // LoadAsync clears the message
+        _errorIsSessionExpired = false; // no such refusal reloads; an earlier one's flag may still be set
         try
         {
             await LoadAsync();
-            _error = refusal;
         }
         catch (Exception ex)
         {
-            string reloadError = Logger.UserMessageFor(ex, "Reloading recommendations for story {StoryId} after a refusal failed unexpectedly", StoryId);
-            _error = $"{refusal} {reloadError}";
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            _reloadError = Logger.UserMessageFor(ex, "Reloading recommendations for story {StoryId} after a refusal failed unexpectedly", StoryId);
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
             _loading = false;
         }
     }
@@ -612,8 +622,7 @@ else
             return;
         }
 
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Interactions.SetReadItLaterFromRecommendationAsync(recommendationId);
@@ -636,9 +645,10 @@ else
         }
         catch (Exception ex)
         {
-            _error = "The story was saved to Read It Later, but its buttons on this page are out of date. "
+            // After a refusal shown meanwhile, never instead of it.
+            _error = $"{_error} The story was saved to Read It Later, but its buttons on this page are out of date. ".TrimStart()
                 + Logger.ReloadMessageFor(ex, "Reloading the marks of story {StoryId} after a Read It Later failed unexpectedly", StoryId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            _errorIsSessionExpired |= ex is SessionExpiredException;
         }
     }
 }

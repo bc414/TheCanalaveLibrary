@@ -35,6 +35,7 @@ else
                          IsOwnComment="@(root.AuthorId is not null && root.AuthorId == CurrentUserId)"
                          ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
                          IsEditing="@(_editingId == root.CommentId)"
+                         EditBusy="@_busy"
                          AllowSpoilerEdit="@(_target == CommentTarget.Chapter)"
                          @bind-EditSpoiler="_editSpoiler"
                          UserHasCompletedStory="@UserHasCompletedStory"
@@ -56,6 +57,7 @@ else
                                  IsOwnComment="@(reply.AuthorId is not null && reply.AuthorId == CurrentUserId)"
                                  ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
                                  IsEditing="@(_editingId == reply.CommentId)"
+                                 EditBusy="@_busy"
                                  UserHasCompletedStory="@UserHasCompletedStory"
                                  OnToggleLike="@LikeCallback"
                                  OnEdit="HandleEditClick"
@@ -115,10 +117,11 @@ else
 <ReportDialog @ref="_reportDialog" />
 
 @* ── Inline error feedback ───────────────────────────────────────────────────── *@
-@if (_error is not null)
+@if (_error is not null || _reloadError is not null)
 {
     <div class="mt-2">
-        <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
+        <ErrorAlert Message="@_error" Messages="@(_reloadError is null ? null : [_reloadError])"
+                    ShowSignIn="@(_errorIsSessionExpired || _reloadErrorIsSessionExpired)" />
     </div>
 }
 
@@ -206,11 +209,15 @@ else
     private bool _editSpoiler;
     private bool _showDeleteConfirm;
     private long _pendingDeleteId;
+    // The editors' buttons wait while it is set. A second press that came before they did is ignored: accepted after the
+    // first was refused, it would leave that refusal over a comment that was stored.
     private bool _busy;
     // Comments whose like is being written; a further click on one is ignored, so a refusal has one state to go back to.
     private readonly HashSet<long> _likesInFlight = [];
-    private string? _error;
+    private string? _error; // the last action's: no reload takes it away
     private bool _errorIsSessionExpired;
+    private string? _reloadError; // a failed reload's own, which the next one takes away
+    private bool _reloadErrorIsSessionExpired;
     private CommentEditor? _composer; // persistent "Leave a comment" composer — cleared after post
 
     // ── Tree helpers ──────────────────────────────────────────────────────────────
@@ -252,8 +259,7 @@ else
     private async Task ReadPageAsync()
     {
         int load = ++_loads;
-        _error = null;
-        _errorIsSessionExpired = false;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         CommentPageDto page = _target switch
         {
             CommentTarget.Chapter     => await Comments.GetChapterCommentsAsync(ChapterId!.Value, _currentPage, PageSize),
@@ -272,16 +278,14 @@ else
     // row stops offering what was refused. A failed reload is added after the refusal, never instead of it.
     private async Task ReloadAfterRefusalAsync()
     {
-        string? refusal = _error; // LoadAsync clears the message
         try
         {
             await LoadAsync();
-            _error = refusal;
         }
         catch (Exception ex)
         {
-            _error = $"{refusal} {Logger.UserMessageFor(ex, "Reloading the comments of {Target} {TargetId} after a refusal failed unexpectedly", _target, TargetId())}";
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            _reloadError = Logger.UserMessageFor(ex, "Reloading the comments of {Target} {TargetId} after a refusal failed unexpectedly", _target, TargetId());
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 
@@ -296,17 +300,24 @@ else
         }
         catch (Exception ex)
         {
-            _error = "Your action went through, but the comments above are out of date. "
+            _reloadError = "Your action went through, but the comments above are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading the comments of {Target} {TargetId} after an action failed unexpectedly", _target, TargetId());
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
             return false;
         }
+    }
+
+    private void ClearErrors()
+    {
+        (_error, _errorIsSessionExpired) = (null, false);
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
     }
 
     // ── Pagination ────────────────────────────────────────────────────────────────
     private async Task HandlePageChanged(int page)
     {
         _currentPage = page;
+        ClearErrors();
         await LoadAsync();
     }
 
@@ -365,17 +376,16 @@ else
     {
         _replyingToId = id;
         _editingId = null; // close any open edit
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private void HandleReplyCancel() => _replyingToId = null;
 
     private async Task HandleReplySaveAsync(long parentId, string html)
     {
+        if (_busy) return;
         _busy = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             switch (_target)
@@ -431,8 +441,7 @@ else
         _editingId    = id;
         _editSpoiler  = _comments.FirstOrDefault(c => c.CommentId == id)?.IsSpoiler ?? false;
         _replyingToId = null; // close any open reply composer
-        _error        = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private void HandleEditCancel() => _editingId = null;
@@ -444,10 +453,9 @@ else
 
     private async Task HandleEditSaveAsync(string html)
     {
-        if (_editingId is not long id) return; // another comment's may be open by the time this one is answered
+        if (_busy || _editingId is not long id) return; // another comment's may be open by the time this one is answered
         _busy  = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Comments.EditCommentAsync(new UpdateCommentDto
@@ -482,15 +490,13 @@ else
     {
         _pendingDeleteId     = id;
         _showDeleteConfirm   = true;
-        _error               = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
     }
 
     private async Task HandleDeleteConfirmAsync()
     {
         _busy  = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             await Comments.DeleteCommentAsync(_pendingDeleteId);
@@ -511,9 +517,9 @@ else
     // ── Post new comment ──────────────────────────────────────────────────────────
     private async Task HandlePostAsync(string html)
     {
+        if (_busy) return;
         _busy  = true;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearErrors();
         try
         {
             switch (_target)
@@ -572,7 +578,7 @@ else
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Emptying the comment box after a post failed unexpectedly (target {TargetId})", TargetId());
-            _error ??= "Your comment was posted, but its text is still in the box."; // a failed reload has said it was posted
+            _error = $"{_error} Your comment was posted, but its text is still in the box.".TrimStart(); // after a refusal shown meanwhile
         }
     }
 
