@@ -31,7 +31,7 @@ public class ServerFanonReadService(
     protected IActiveUserContext ActiveUser { get; } = activeUser;
 
     /// <summary>Normalization shared by grouping, links, and the editor nudge (6.3).</summary>
-    public static string Normalize(string name) => name.Trim().ToLowerInvariant();
+    public static string Normalize(string name) => PlainText.Clean(name).Trim().ToLowerInvariant();
 
     public async Task<IReadOnlyList<FanonGroupDto>> GetGroupsAsync(TagTypeEnum axis, string? search, int page, int pageSize)
     {

@@ -37,7 +37,7 @@ public class ServerStoryArcWriteService(
             if (!await writeDb.Stories.AnyAsync(s => s.StoryId == dto.StoryId))
                 throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
 
-            string title = dto.Title?.Trim() ?? string.Empty;
+            string title = PlainText.Clean(dto.Title)?.Trim() ?? string.Empty;
             List<string> errors = await ValidateAsync(
                 dto.StoryId, excludeArcId: null, title, dto.StartChapterNumber, dto.EndChapterNumber, dto.ChapterIds);
             if (errors.Count > 0) throw new StoryArcValidationException(errors);
@@ -75,7 +75,7 @@ public class ServerStoryArcWriteService(
             StoryArc arc = await writeDb.StoryArcs.FirstOrDefaultAsync(a => a.StoryArcId == dto.StoryArcId)
                 ?? throw new KeyNotFoundException($"Story arc {dto.StoryArcId} not found.");
 
-            string title = dto.Title?.Trim() ?? string.Empty;
+            string title = PlainText.Clean(dto.Title)?.Trim() ?? string.Empty;
             List<string> errors = await ValidateAsync(
                 arc.StoryId, excludeArcId: arc.StoryArcId, title, dto.StartChapterNumber, dto.EndChapterNumber, dto.ChapterIds);
             if (errors.Count > 0) throw new StoryArcValidationException(errors);

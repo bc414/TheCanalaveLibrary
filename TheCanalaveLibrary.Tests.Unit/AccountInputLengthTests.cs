@@ -9,7 +9,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// <summary>
 /// An account page that stores an address or a phone number refuses one past its Identity column's 256
 /// characters in its form, where the save would answer with a 500; one that creates an account refuses a
-/// username outside 3 to 32 characters, which the save would store. Tier: Unit.
+/// username outside 3 to 32 characters, which the save would store; and one that takes an address refuses an
+/// invisible character in it. Tier: Unit.
 /// </summary>
 public class AccountInputLengthTests
 {
@@ -43,6 +44,22 @@ public class AccountInputLengthTests
 
         Validator.TryValidateProperty(address, new ValidationContext(input) { MemberName = property }, validationResults: [])
             .Should().BeFalse();
+    }
+
+    /// <summary>The page mails or looks up the address as typed, and the stored one lacks the character. Asked of
+    /// every page's address field, so of a new page's too.</summary>
+    [Fact]
+    public void AnAddressWithAnInvisibleCharacter_IsRefused_OnEveryPage()
+    {
+        PropertyInfo[] addresses = [.. typeof(Register).Assembly.GetTypes().SelectMany(type => type.GetProperties())
+            .Where(property => property.IsDefined(typeof(EmailAddressAttribute)))];
+
+        addresses.Should().Contain(property => property.DeclaringType!.DeclaringType == typeof(Register));
+        addresses.Where(property => !Accepts(property, "a@b.test")).Should().BeEmpty();
+        addresses.Where(property => Accepts(property, "\u202Aa@b.test\u202C")).Should().BeEmpty();
+
+        static bool Accepts(PropertyInfo property, string address) => Validator.TryValidateProperty(address,
+            new ValidationContext(Activator.CreateInstance(property.DeclaringType!)!) { MemberName = property.Name }, validationResults: []);
     }
 
     [Theory]

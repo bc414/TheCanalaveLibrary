@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0046
+next id: DF-0047
 
 ## Entries
 
@@ -272,4 +272,10 @@ next id: DF-0046
 - default: a read or a load that a press asks for is tried once, and its failure is said where the press was made, with what was typed kept; what a page starts in the browser, and what `DeviceStore` reads or keeps, is made again until the browser answers, so its script does no harm when it runs twice, and a page shows what it has before it awaits one; a call that would do harm made twice, as a map's zoom would, or that only ends what is being left, is let go when lost; no call takes a `CancellationToken`
 - why: a circuit loses a call when the connection drops with it on its way and ends it after a minute as a cancellation, which Blazor drops without a word, and one given a token never; `BrowserCallTests` of the unit tests finds a call made straight through `IJSRuntime`, not a press whose call is made again in silence, a script that cannot run twice, or a page that shows nothing until a call is answered, and use shows these only where a circuit loses one
 - code: TheCanalaveLibrary.SharedUI/BrowserCalls/BrowserCalls.cs, TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Tests.Unit/BrowserCallTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LostBrowserCallTests.cs, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-23
+
+### DF-0046 · convention · Who cleans a typed plain text that the write context's save does not see as it is stored
+- default: the code that handles it: a write that stores typed text without a tracked save calls `PlainText.Stored` on it before it validates it; a check that compares typed text with what is stored, by a rule no unique index holds, compares what `PlainText.Clean` makes of it; and a new column that holds rich text, which keeps its direction marks, is named in `PlainText`
+- why: the write context cleans every tracked save, and nothing fails when a new set-based write stores a mark that turns a sentence around, when a new comparison takes a repeated name for a new one, or when a new rich column loses its marks
+- code: TheCanalaveLibrary.Server/Data/PlainText.cs, TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, TheCanalaveLibrary.Tests.Integration/PlainTextStorageTests.cs, .claude/skills/canalave-conventions/layer2-services.md
 - taken: 2026-12-23

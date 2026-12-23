@@ -24,6 +24,7 @@ public class ServerSeriesWriteService(
         int creatorId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, creatorId);
 
+        dto.Name = PlainText.Clean(dto.Name); // no index refuses a name that repeats another but for its case
         List<string> errors = dto.CanSave();
 
         string trimmedName = dto.Name.Trim();
@@ -56,6 +57,7 @@ public class ServerSeriesWriteService(
         if (series is null) throw new KeyNotFoundException($"Series {dto.SeriesId} not found.");
         RequireOwner(series, userId);
 
+        dto.Name = PlainText.Clean(dto.Name); // no index refuses a name that repeats another but for its case
         List<string> errors = dto.CanSave();
 
         string trimmedName = dto.Name.Trim();

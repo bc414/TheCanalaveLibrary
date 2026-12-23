@@ -22,6 +22,7 @@ public class ServerStoryWriteService(
             throw new InvalidOperationException("Creating a story requires an authenticated user.");
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
+        CleanTyped(newStoryDTO, newStoryDTO.ExternalLinks);
         List<string> validationErrors = newStoryDTO.CanSave();
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
@@ -91,6 +92,7 @@ public class ServerStoryWriteService(
 
     public async Task UpdateStoryAsync(StoryUpdateDTO dto)
     {
+        CleanTyped(dto, dto.ExternalLinks);
         List<string> validationErrors = dto.CanSave();
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
@@ -411,6 +413,14 @@ public class ServerStoryWriteService(
         }
     }
 
+    /// <summary>Cleans what a save compares or derives from before the context cleans it: a link's address, matched with
+    /// the stored one, which keeps its verification, and the title, which makes the slug.</summary>
+    private static void CleanTyped(IEditableStoryProperties story, List<StoryExternalLinkEditDto> links)
+    {
+        story.Title = PlainText.Clean(story.Title);
+        foreach (StoryExternalLinkEditDto link in links) link.Url = PlainText.Clean(link.Url);
+    }
+
     /// <summary>
     /// "Also posted on" link validation: every row needs an absolute http/https URL within its column's
     /// length, on a platform the site lists (a missing platform id reached the database as a raw FK 500).
@@ -575,7 +585,7 @@ public class ServerStoryWriteService(
         // them at write time is the root fix; AdoptCoreAsync additionally skips any story that
         // already carries such a pair from before this rule existed.
         bool duplicateCharacters = dto.StoryCharacters
-            .GroupBy(sc => (sc.CharacterTagId, Name: sc.CustomName?.Trim().ToLowerInvariant()))
+            .GroupBy(sc => (sc.CharacterTagId, Name: PlainText.Clean(sc.CustomName)?.Trim().ToLowerInvariant()))
             .Any(g => g.Count() > 1);
         if (duplicateCharacters)
             errors.Add("Two characters on the same tag need distinct custom names.");
