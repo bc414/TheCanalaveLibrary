@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0285
+next id: TA-0287
 
 ## Entries
 
@@ -788,4 +788,16 @@ next id: TA-0285
 - do: the text-direction marks (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are left out of what is checked and stored in a story's external link, an outside account's profile address and the address a link in rich text leads to, so that an address copied with one leads where it reads; this holds for an address whichever way TA-0224 treats the marks in other text
 - why: an address copied from another program can carry such a mark unseen, and the framework's parse drops one beside a site's name while the browser does not; seen by TA-0225's builder on 2026-12-23 on the running app, where `PUT /api/stories/1` with `https://` then U+202E then `example.com/a` answered 204 and the row was stored, an address Chrome refuses to parse, as it does with U+200E after the site's name; one at the end of a path is sent to the other site as part of the path, and one before `https://` has the save refused with a message that says the address must start with that; in rich text the sanitizer reads only the address's scheme, so TA-0225's correctness reviewer saw the same address stored in a long description and its link on /story/1 lead nowhere, and one before `https://` has the link's address removed by the save without a word, seen by TA-0225's finisher in a throwaway program
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs
+- added: 2026-12-23
+
+### TA-0285 · bug · What comes in after a page was read is stored as read though the page never showed it
+- do: Mark all read, in the notification bell, on the notifications page and in a story's chapter list, marks only what was there when the list it stands on was last read, and opening a conversation or replying in it marks only the messages the thread has shown: a notification, a chapter or a message that came in since stays unread, is counted as unread, and for a message can still be mailed
+- why: none of these names what the page has shown: the server marks every unread notification, or every published chapter, there is by then, and moves a conversation's read mark to the moment of the call, so what the member has never been shown is stored as read and nothing tells them of it; seen on 2026-12-23 on the running app, by TA-0204's builder with the bell, where a notification stored after its panel was opened was stored as read and the bell counted none, and by its correctness reviewer with a reply, where a message sent since the conversation was opened stopped being counted and never showed in the thread, which its finisher saw at the service in a throwaway test too; the notifications page, the chapter list and a message that comes in between the read of the thread and its mark by reading
+- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Core/Chapters/IChapterReadMarkWriteService.cs, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Core/Messaging/IMessagingWriteService.cs, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.Server/Messaging/PrivateMessageEmailComposer.cs
+- added: 2026-12-23
+
+### TA-0286 · bug · Adding an option to a poll that another edit adds one to at that moment answers an internal error
+- do: two edits of one poll that each add an option at the same moment answer as if one had come first: the options of both are in the poll, and the second is refused, with the message it gets today when the other came first, only where it gives an option a text the other has just added
+- why: the edit reads the poll's options before it writes them and takes no lock on the poll, so an option stored in between meets the index of the options' places or of their texts (23505, `ix_poll_options_poll_id_sort_order` and `ix_poll_options_poll_id_text`), which nothing translates: a 500 and an Error line, and nothing of the edit is stored; seen by TA-0204's finisher on 2026-12-23 in throwaway interleaving tests of both; the mistake TA-0283 names for tags
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Tests.Integration/PollServiceTests.cs
 - added: 2026-12-23
