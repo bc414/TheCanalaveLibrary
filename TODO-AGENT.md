@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0258
+next id: TA-0259
 
 ## Entries
 
@@ -654,9 +654,9 @@ next id: TA-0258
 - added: 2026-12-22
 
 ### TA-0244 · bug · A page still says it is out of date after a later action has read it again
-- do: on a group's page, the acknowledgments page and the story lineages page, the message that an action went through while what the page shows is out of date goes once a later action has read the page again, whichever section either was taken in; a refusal shown meanwhile stays
-- why: each section clears only its own message and every action reads the whole page again, so after a failed reload in one section an accepted action in another leaves the first one's message over a page that is up to date; on a group's page the moderators' admin assignment, whose failed reload shows beside Join and Leave, never clears that message; found by TA-0198's finisher's reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
+- do: on a group's page, the acknowledgments page and the story lineages page, the message that an action went through while what the page shows is out of date goes once a later action has read the page again, whichever section either was taken in; on a list's page it goes once a change of sort or page has read the list again, and that read also brings the count in the list's header up to date; a refusal shown meanwhile stays
+- why: each section clears only its own message and every action reads the whole page again, so after a failed reload in one section an accepted action in another leaves the first one's message over a page that is up to date; on a group's page the moderators' admin assignment, whose failed reload shows beside Join and Leave, never clears that message; found by TA-0198's finisher's reading on 2026-12-22, not driven; the list's page seen by its correctness reviewer in WebAssembly on 2026-12-22, a removed story gone after a change of sort and the message still there
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-22
 
 ### TA-0245 · bug · Saving or deleting one story arc throws away what was typed for the others
@@ -735,4 +735,10 @@ next id: TA-0258
 - do: after Follow is accepted on a member's profile, the bell shows the alerts setting that is stored, off when another tab had already followed the member and switched the alerts off
 - why: the button takes every accepted follow for a new one with alerts on, while the write leaves a follow that is already there as it is, so the bell says alerts are on, none come, and the next click switches off what is off; seen by TA-0190's correctness reviewer in WebAssembly on 2026-12-22, the other tab's follow put in through the database
 - code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs
+- added: 2026-12-22
+
+### TA-0258 · bug · A refused action takes away the word that the page is out of date
+- do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation; the list of reported users says so too when its reports could not be read again
+- why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; the list of reported users only shows the message on a user's own page; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven; it shares its cause with TA-0246, one place for two kinds of message
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
 - added: 2026-12-22
