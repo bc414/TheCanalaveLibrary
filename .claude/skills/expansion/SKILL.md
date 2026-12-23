@@ -20,7 +20,16 @@ built; this file adds how TCL runs the pass.
   every other place with the same mistake and correct them all in the item; its commit names the
   search and removes every entry the fix settles. An item changes at most about 20 product files, since
   one agent's context holds no more: where the places need more than that, correct those where the
-  mistake costs a user most, and the rest go in one entry that lists them all.
+  mistake costs a user most, and the rest go in one entry that lists them all. Places the reviews find
+  missed are corrected in up to about five product files more, and beyond that all go in that entry:
+  the three reviewers have read by then, and one second look alone reads what the finisher adds.
+- **A bug is left unfixed only where all three hold:** only someone deliberately doing something odd
+  can cause it, never an ordinary person, however rarely (two tabs, a slow connection, a double
+  click, a delete at that moment, an ordinary copy and paste); only they are affected, and nothing is
+  saved wrongly, lost, what was typed included, or shown to another; and the fix costs the site more
+  than the fault, by many places changed or a rule that every later page must follow. Rare or small
+  is never a reason. Its entry stays, or is written, with `blocked: won't fix: <who causes it and why the fix costs more>, <date>`, so that
+  Brian can overrule it; one an ordinary person meets is a bug again.
 - **The search finds places to correct, never code to merge:** each place is corrected where it
   stands, in its own terms, and keeps its own rule, message and shape. New shared code is written for
   them only where the reuse test below holds: they carry one decision, and would have to change

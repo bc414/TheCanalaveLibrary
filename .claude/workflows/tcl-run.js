@@ -116,7 +116,7 @@ const BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'queu
 const REVIEW = report({ findings: { type: 'array', items: obj({ severity: oneOf('must-fix', 'should-fix', 'note'), file: S, finding: S, evidence: S }) } })
 const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S, outside: FAULTS,
   urgent: { type: 'array', items: S, description: 'of the entries you wrote, the ids of the bugs that can lose or corrupt stored data or show private content to someone who may not see it' } })
-const SECOND = report({ pass: B, mustFix: { type: 'array', items: obj({ file: S, finding: S, evidence: S }) }, notes: L })
+const SECOND = report({ pass: B, mustFix: { type: 'array', items: obj({ file: S, finding: S, evidence: S }) }, outside: FAULTS })
 const PAIR = report({ stop: B, beside: { type: 'string', description: 'the id of the item to work beside it, or empty' }, why: S })
 const LANE_BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'alone', 'failed'), note: S,
   tree: TREE })
@@ -186,6 +186,9 @@ A candidate qualifies when all of these hold:
 Of those that qualify take one of about the same size as ${item.id}, since the quicker of the two waits for the slower, and otherwise the earliest. Return its id as \`beside\`; empty when none qualifies or you cannot tell.`
 
 const draftLists = item => `TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md stay as they are in your copy, since both copies would take the same next id. What the item changes in them is drafted in ${STATE}/scratch/${item.id}/lists.md, for the lander: the ids of the entries it removes; each line to add or change, whole; a new entry's or line's id written NEW-1, NEW-2 and so on.`
+// Three of launch 41's four pairs ended in a conflict (2026-12-22): each fix had spread, as the skill has it, into files
+// that the other had changed by then.
+const apart = (item, w, mate) => `Change nothing that is its to change. Before you change a source or test file that ${item.id}'s entry does not name and your change does not hold yet, run \`git -C ${LANES.find(l => l.lane !== w.lane).dir} diff --name-only master\`, which lists what the other copy has changed: a file it lists, or one ${mate.id}'s entry names, is the other item's in this step. A place there with ${item.id}'s mistake is a fault outside this item, and one drafted entry lists them all. The conventions under .claude/skills/ are open to both.`
 const toMaster = w => `Bring your copy to master: if \`git -C ${w.dir} status --short\` lists anything, set it aside with \`git -C ${w.dir} stash push -u -m "tcl-run copy ${w.lane} found changed, ${D}"\`; then \`git -C ${w.dir} switch --detach master\`.`
 
 // The full check runs once per item or pair, before the commit (owner ruling, 2026-12-22): it takes 5 to 6 minutes, and
@@ -196,9 +199,9 @@ const buildPrompt = (item, mode, attempt, w = MAIN, mate) => `You are the builde
 ${describe(item, mode)}${mate ? `
 ## The item beside it
 ${describe(mate, mode)}
-It is being built at the same time in the other copy, and the two land together. Change nothing that is its to change. ${draftLists(item)} Start that file afresh. The full check and the list check are the lander's, on both items together.` : ''}${(next.earlier[item.id] ?? []).length ? `
+It is being built at the same time in the other copy, and the two land together. ${apart(item, w, mate)} ${draftLists(item)} Start that file afresh. The full check and the list check are the lander's, on both items together.` : ''}${(next.earlier[item.id] ?? []).length ? `
 ## What an earlier attempt or launch on this item met
-Start from the tree as it is: none of the earlier change is in it. Take these findings as guidance; a must-fix from a second look is a fault the earlier change still had after its fixes.
+Start from the tree as it is: none of the earlier change is in it, and where a finding names a commit that holds it, that finding says how to bring it in. Take the findings as guidance; a must-fix from a second look is a fault the earlier change still had after its fixes.
 ${JSON.stringify(next.earlier[item.id], null, 1)}` : ''}
 ## Do
 1. ${mate ? toMaster(w) : `If ${STATE}/stop exists, return outcome stop-requested at once, doing nothing else.`}${mode === 'consolidation' ? `
@@ -206,15 +209,15 @@ ${JSON.stringify(next.earlier[item.id], null, 1)}` : ''}
 3. Read ${skill(mode)} whole and follow it.
 4. Smoke test first: the app builds and starts (start it, load /, stop it).
 5. Build the item's change, with tests where it adds behaviour; build the solution, and run the tests that cover what you changed, in every tier that has them, picked by class: a whole Integration or Smoke tier takes 4 to 5 minutes and is the full check's. ${mate ? '' : `Leave the full check (\`node scripts/check.mjs\`) to the finisher, which runs it before the commit, unless the change touches packages or project files, the app's startup (Program.cs) or set-up that tests share: then run it too. `}Leave the change uncommitted, since the reviewers read the tree and the finisher commits: stage all of it with \`git -C ${w.dir} add -A\`, then return as \`tree\` the id that \`git -C ${w.dir} stash create\` prints, the tree the reviewers will read.
-6. Your outcome: built, the change in the tree, the solution building and those tests passing; ${mate ? `not-real or already-done, nothing changed, the note giving the evidence, for the lander to remove the entry; alone, when the item cannot share a step after all: it needs a file, a convention or a decision that ${mate.id} also changes, a move, rename or formatting commit of its own, or parking on a TODO-OWNER.md entry; failed, no change passing them after real effort. For alone and failed, set your changes aside with \`git -C ${w.dir} stash push -u -m "tcl-run ${item.id} builder, ${D}"\`. Your copy is clean when you return anything but built.` : `not-real or already-done, nothing changed or, for an entry whose work the code already does, the entry removed in a commit saying so; queued, a consolidation finding that changes behaviour, its TODO-AGENT.md entry committed; parked, an entry blocked on a TODO-OWNER.md entry, committed; failed, no change passing them after real effort: set your changes aside with \`git -C ${w.dir} stash push -u -m "tcl-run ${item.id} builder, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return anything but built.`}`
+6. Your outcome: built, the change in the tree, the solution building and those tests passing; ${mate ? `not-real or already-done, nothing changed, the note giving the evidence, for the lander to remove the entry; alone, when the item cannot share a step after all: it needs a file, a convention or a decision that ${mate.id} also changes, a move, rename or formatting commit of its own, or parking, on a TODO-OWNER.md entry or as one the skill's test leaves unfixed; failed, no change passing them after real effort. For alone and failed, set your changes aside with \`git -C ${w.dir} stash push -u -m "tcl-run ${item.id} builder, ${D}"\`. Your copy is clean when you return anything but built.` : `not-real or already-done, nothing changed or, for an entry whose work the code already does, the entry removed in a commit saying so; queued, a consolidation finding that changes behaviour, its TODO-AGENT.md entry committed; parked, an entry blocked on a TODO-OWNER.md entry, or as one the skill's test leaves unfixed, committed; failed, no change passing them after real effort: set your changes aside with \`git -C ${w.dir} stash push -u -m "tcl-run ${item.id} builder, ${D}"\`${lastTry(mode, attempt)}. The tree is clean when you return anything but built.`}`
 
 const reviewBrief = (item, mode, w, mate) => `${common(w)}
 ## The change under review
-The builder of ${item.id} left it uncommitted: \`git -C ${w.dir} status --short\` and \`git -C ${w.dir} diff HEAD\`, and any untracked file the status lists.${mate ? ` What it would change in TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md is drafted in ${STATE}/scratch/${item.id}/lists.md, a new id written NEW-1 and so on, and is under review too. ${mate.id} is being built in the other copy and lands with it: a change here to what is that item's is a must-fix.` : ''} Edit nothing and commit nothing. The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}. Its builder ran the tests that cover it; the full check comes later, before the commit, so one not yet run is no finding.
+The builder of ${item.id} left it uncommitted: \`git -C ${w.dir} status --short\` and \`git -C ${w.dir} diff HEAD\`, and any untracked file the status lists.${mate ? ` What it would change in TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md is drafted in ${STATE}/scratch/${item.id}/lists.md, a new id written NEW-1 and so on, and is under review too. ${mate.id} is being built in the other copy and lands with it: a change here to what is that item's is a must-fix, and a place left out because its file is that item's is no finding once lists.md drafts an entry for it.` : ''} Edit nothing and commit nothing. The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}. Its builder ran the tests that cover it; the full check comes later, before the commit, so one not yet run is no finding.
 Each finding is must-fix (wrong behaviour, an assertion lost or loosened, a failing check, the item not done, a rule broken), should-fix or note; its evidence is what you ran or read and saw.`
 const REVIEWERS = [
   { key: 'correctness', prompt: (item, mode, w, mate) => `You are the read-only CORRECTNESS reviewer of ${item.id}, in a fresh context. ${reviewBrief(item, mode, w, mate)}
-Does the change work on the running app? Run the tests that cover it, picked by class; then start the app, drive the surfaces the change touches with your own browsers as the users they serve (signed out, and signed in through /dev/wu12/login-as/<user>), in server and WebAssembly mode as the run-server skill says, try the edge cases a user would hit, and stop the app.${mode === 'consolidation' ? ' The change must keep every behaviour: compare against the code before it.' : ' If the item is a defect, search the codebase yourself for other places with the same mistake, where the same correction applies: each one the change missed is a must-fix of this item, never a fault outside it, unless the item is at the limit of files the skill sets and an entry it adds lists the place. Ask for the correction in its own place, never for the places to be merged; one you doubt is the same mistake is a fault outside the item.'}` },
+Does the change work on the running app? Run the tests that cover it, picked by class; then start the app, drive the surfaces the change touches with your own browsers as the users they serve (signed out, and signed in through /dev/wu12/login-as/<user>), in server and WebAssembly mode as the run-server skill says, try the edge cases a user would hit, and stop the app.${mode === 'consolidation' ? ' The change must keep every behaviour: compare against the code before it.' : ' If the item is a defect, search the codebase yourself for other places with the same mistake, where the same correction applies: each one the change missed is a must-fix of this item, never a fault outside it, unless an entry it adds lists the place because the item is at the limit of files the skill sets, the file belongs to the other item of its pair, or the skill leaves such a place unfixed. Ask for the correction in its own place, never for the places to be merged; one you doubt is the same mistake is a fault outside the item.'}` },
   { key: 'fidelity', prompt: (item, mode, w, mate) => `You are the read-only FIDELITY reviewer of ${item.id}, in a fresh context; run no build, test or app, which the correctness reviewer runs beside you. ${reviewBrief(item, mode, w, mate)}
 Does the change contradict a ruling of Brian's (.claude/rules/ and the commits that recorded them) or a DEFAULTS.md line (read it whole)? ${mode === 'expansion' ? 'Does every new choice meeting a DEFAULTS.md condition get its line, does every line added or changed meet a condition and state a decision rather than the code, and is the entry removed?' : "Does it change behaviour, write a DEFAULTS.md line, or change a convention of Brian's?"} Are the members' grammar and the source forms right?${mate ? ` The builder may not have been given every rule file that governs its files: list the \`paths:\` of ${R}/.claude/rules/*/*.md, and read each file whose paths cover a changed one.` : ''}` },
   { key: 'lean', prompt: (item, mode, w, mate) => `You are the read-only LEAN reviewer of ${item.id}, in a fresh context; run no build, test or app, which the correctness reviewer runs beside you. ${reviewBrief(item, mode, w, mate)}
@@ -223,7 +226,7 @@ Is every line of the change needed, and is it the smallest change that does the 
 
 const finishPrompt = (item, mode, attempt, findings, earlier, w = MAIN, mate) => `You are the finisher of ${item.id}, attempt ${attempt} of 2. ${common(w)}
 ## Your item
-${describe(item, mode)}. Its builder left the change uncommitted in the tree. The mode's rules: ${skill(mode)}.${mate ? ` ${mate.id} is being finished in the other copy, and the two land together: change nothing that is its to change, and where it has this item's mistake too, that is a fault outside this one. ${draftLists(item)} The builder began that file.` : ''}
+${describe(item, mode)}. Its builder left the change uncommitted in the tree. The mode's rules: ${skill(mode)}.${mate ? ` ${mate.id} is being finished in the other copy, and the two land together. ${apart(item, w, mate)} ${draftLists(item)} The builder began that file.` : ''}
 ## The reviewers' findings
 ${JSON.stringify(findings, null, 1)}${earlier.length ? `
 ## Findings from an earlier attempt or launch on this item, which the change may since have fixed
@@ -243,10 +246,10 @@ ${parts.map(p => p.removed ? `- ${p.item.id} needs no change (${p.removed}): ${p
 ## Do
 To set the tree aside, here and below: \`git -C ${R} add -A\`, without which a stash is refused after a conflict, then \`git -C ${R} stash push -m "tcl-run lander ${parts.map(p => p.item.id).join('+')}, ${D}"\`.
 1. \`git -C ${R} status --short\` is empty. Anything there strayed from a copy, or is an earlier lander's half: set it aside and say so in your note. If \`git -C ${R} log --oneline -12\` already shows an item's commit, an earlier lander made it: leave that item out of steps 2 to 5, but report it committed, and do step 6 for it unless its follow-up is there too.
-2. Bring each change into the tree without committing it, in the order above: \`git -C ${R} cherry-pick --no-commit <its commit>\`. After the first, keep the id that \`git -C ${R} write-tree\` prints: that tree holds the first item's change alone. Then read both diffs together. Where both changed a conventions file under .claude/skills/, keep both. Where they changed one source or test file, give two answers to one question, or one relies on what the other changed, they cannot share a step: the first lands and the second's outcome is conflict.
+2. Bring each change into the tree without committing it, in the order above: \`git -C ${R} cherry-pick --no-commit <its commit>\`. After the first, keep the id that \`git -C ${R} write-tree\` prints: that tree holds the first item's change alone. Then read both diffs together. Where both changed a conventions file under .claude/skills/, keep both. Where both changed one source or test file and git merged them, read that file's two changes together: both land when neither undoes the other nor relies on what it changed. Where git stopped on one, where they give two answers to one question, or where one relies on what the other changed, they cannot share a step: the first lands and the second's outcome is conflict.
 3. Run the full check once on what the tree now holds: \`node scripts/check.mjs\`. A failure may be either change's, or come only of the two together: read it before calling it random. ${RANDOM} Mend a small fault yourself, for the item it belongs to, say so in that item's message, and run the full check again. Where an item's change is at fault beyond that, its outcome is failed.
 4. To leave an item out, set the tree aside, bring back the item that stays as in 2, its mends with it, and run the full check on that alone.
-5. Commit the items one after the other, in the order above. For the first of two, \`git -C ${R} read-tree <the id from 2>\`, or \`git -C ${R} read-tree HEAD\` when that item needs no change, makes the index hold its change alone and leaves the files as they are; then stage by path what you mended for it. For the last, or the only one, stage everything with \`git -C ${R} add -A\`. Before each commit make that item's own changes to TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md, with real ids from each file's \`next id:\`, stage those files, and run the list check. Each commit is from the item's message file, to whose verification you add that the full check passed on ${parts.length > 1 ? 'both items together, naming the other, or on it alone if the other was left out' : 'it'}. An item that needs no change has no message file: write its message afresh, saying why its entry goes.
+5. Commit the items one after the other, in the order above. For the first of two, \`git -C ${R} read-tree <the id from 2>\`, or \`git -C ${R} read-tree HEAD\` when that item needs no change, makes the index hold its change alone and leaves the files as they are; then stage what you mended for it: by path a file that it alone changed, and in one that both changed the mend alone, its \`git diff -- <file>\` saved to a patch before the read-tree and brought in with \`git apply --cached\`, since by path that file would take the other item's lines along. For the last, or the only one, stage everything with \`git -C ${R} add -A\`. Before each commit make that item's own changes to TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md, with real ids from each file's \`next id:\`, stage those files, and run the list check. Each commit is from the item's message file, to whose verification you add that the full check passed on ${parts.length > 1 ? 'both items together, naming the other, or on it alone if the other was left out' : 'it'}. An item that needs no change has no message file: write its message afresh, saying why its entry goes.
 6. Commit the new TODO-AGENT.md entries that lists.md drafts for faults outside the item, each item's in one commit, its subject starting "<the item's id> follow-up:". Leave out one that an entry already covers, and report that entry's id as the draft's.
 Return every item: committed, with its commit on master; or conflict or failed, with why. In \`added\`, give the id each draft got; in \`outside\`, each fault you saw yourself that is neither item's, with the entry that covers it. The tree is clean when you return.`
 
@@ -258,9 +261,9 @@ ${JSON.stringify(p.findings, null, 1)}
 ## Do
 ${w.lane ? `First: ${toMaster(w)}
 ` : ''}Look only at what changed after the review: \`git -C ${R} diff ${p.tree} ${p.fixed ?? p.commit}\`${p.fixed ? `, the finisher's; and what the lander made of it, its mends and the lines in the lists: \`cd "${R}" && git diff ${p.fixed} ${p.commit} -- $(git diff --name-only --no-renames ${p.fixed}^ ${p.fixed}; git diff --name-only --no-renames ${p.commit}^ ${p.commit})\`. A line there that neither \`git -C ${R} show ${p.commit}\` nor \`git -C ${R} show ${p.fixed}\` has is another item's` : ''}.
-1. Read the diff against the findings: does each fix do what its finding asked, does any change break behaviour, a check, a ruling of Brian's (.claude/rules/) or a DEFAULTS.md line, and was any must-fix refuted wrongly?${p.fixed ? ' Is the item whole on master, its entry gone and its lines in the lists there?' : ''}
+1. Read the diff against the findings: does each fix do what its finding asked, does any change break behaviour, a check, a ruling of Brian's (.claude/rules/) or a DEFAULTS.md line, and was any must-fix refuted wrongly?${p.fixed ? ' A place left in a file of the item it landed with, an entry listing it, was rightly left. Is the item whole on master, its entry gone and its lines in the lists there?' : ''}
 2. Run the tests that cover the changed code. If the diff changes what the app does, start the app, drive the surfaces it touches with your own browsers as the users they serve, in server and WebAssembly mode as the run-server skill says, and stop the app.
-3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. Anything smaller goes in notes, never as a must-fix.`
+3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. Every other fault you saw, however small, goes in \`outside\` with the id of the TODO-AGENT.md entry that covers it, or none; the item's own among them when you pass it, since a failed one is undone.`
 
 const revertPrompt = (item, mode, attempt, p) => `You are the reverter of ${item.id}, attempt ${attempt} of 2. ${COMMON}
 ${describe(item, mode)}. Its commit \`${p.commit}\` failed its second look:
@@ -291,6 +294,7 @@ const tracker = item => {
   const died = (who, findings) => { next.deaths[id] = (next.deaths[id] ?? 0) + 1; carry(findings); return end('halted', `dead agent: ${who}, on ${id}`) }
   const failed = (note, findings) => {
     next.attempts[id] = attempt
+    if (next.earlier[id]) next.earlier[id] = next.earlier[id].filter(e => e.reviewer !== LANDER)
     carry(findings)
     if (attempt < 2) { accounted.push({ id, outcome: 'failed, tried again', note }); return null }
     account('blocked', note)
@@ -306,6 +310,7 @@ async function look(item, mode, w = MAIN) {
   const s = await call(`second:${id}`, secondPrompt(item, mode, p, w), { phase: 'Review', schema: SECOND, effort: 'xhigh', agentType: w.type })
   steps.push(`second ${id}#${attempt}: ${s ? (s.pass ? 'pass' : `${s.mustFix.length} must-fix`) : 'no result'}`)
   if (!s) return
+  flagLoose(id, (s.outside ?? []).filter(o => !hasEntry(o)))
   if (s.pass) p.passed = true
   else p.mustFix = s.mustFix.map(m => ({ ...m, severity: 'must-fix', reviewer: 'second look' }))
 }
@@ -362,7 +367,7 @@ async function workItem(item, mode) {
     if (dead) return died('a reviewer, which returned nothing', findings)
 
     phase('Finish')
-    const f = await call(`finish:${id}`, finishPrompt(item, mode, attempt, findings, next.earlier[id] ?? []),
+    const f = await call(`finish:${id}`, finishPrompt(item, mode, attempt, findings, (next.earlier[id] ?? []).filter(e => e.reviewer !== LANDER)),
       { phase: 'Finish', schema: FINISH, effort: 'xhigh' })
     steps.push(`finish ${id}#${attempt}: ${f ? f.outcome : 'no result'}`)
     if (!f) return died('the finisher', findings)
@@ -397,6 +402,11 @@ async function prepare(item, w, mate) {
   return { ready: { item, tree: b.tree || `${f.commit}^`, fixed: f.commit, note: f.note, findings, outside: f.outside ?? [], urgent: f.urgent ?? [] } }
 }
 
+const LANDER = 'the lander'
+const finished = (id, commit, why) => ({ severity: 'note', reviewer: LANDER, file: 'the whole change',
+  finding: `This item's change is finished, reviewed and corrected, and waits as the commit ${commit}: it only could not land beside another item's. Do not build it again. After the smoke test bring it in with \`git cherry-pick --no-commit ${commit}\`, settle what conflicts, and fit it to the code as it now is; then build, test and stage it as any change. Its message and the list changes it drafted are in ${STATE}/scratch/${id}/; the entries drafted there for faults outside it are on master already.`,
+  evidence: why })
+
 // Takes what the copies made ready to master, then gives each commit its second look. `next.landing` holds it until it
 // is there, so a lander that dies is followed by another that lands the copies' commits, and nothing is built again.
 async function land() {
@@ -420,7 +430,7 @@ async function land() {
     const idOf = ref => /\bTA-\d{4}\b/.exec(ref ?? '')?.[0] ?? l.added.find(a => a.item === id && a.draft === /\bNEW-\d+\b/.exec(ref ?? '')?.[0])?.id
     flagLoose(id, (p.outside ?? []).filter(o => !idOf(o.entry)))
     queueUrgent((p.urgent ?? []).map(idOf).filter(Boolean))
-    if (x.outcome === 'conflict') setApart(x.note, p.findings ?? [])
+    if (x.outcome === 'conflict') setApart(x.note, [...(p.findings ?? []), ...(p.fixed ? [finished(id, p.fixed, x.note)] : [])])
     else if (x.outcome === 'failed') failed(x.note, p.findings ?? [])
     else if (p.removed) account(p.removed, x.note || p.note, x.commit)
     else {

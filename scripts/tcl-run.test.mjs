@@ -39,7 +39,7 @@ const healthy = (label) => {
   if (label.startsWith('build:')) return { outcome: 'built', note: '', commit: '', tree: 't1', skipped: '' };
   if (label.startsWith('review:')) return { findings: [], skipped: '' };
   if (label.startsWith('finish:')) return { outcome: 'committed', note: '', commit: 'c1', skipped: '' };
-  if (label.startsWith('second:')) return { pass: true, mustFix: [], notes: [], skipped: '' };
+  if (label.startsWith('second:')) return { pass: true, mustFix: [], outside: [], skipped: '' };
   if (label.startsWith('revert:')) return { outcome: 'reverted', note: '', commit: 'r1', skipped: '' };
   if (label.startsWith('pair:')) return { stop: false, beside: '', why: '', skipped: '' };
   if (label.startsWith('use:')) return { entries: [], commit: '', skipped: '' };
@@ -320,7 +320,7 @@ test('a dead agent halts the pair and loses nothing made: the other item lands, 
 });
 
 test('a failed look undoes that item alone; a conflict is worked alone; an urgent draft is worked next under the id it got', async () => {
-  const fail = once('second:TA-0001', { pass: false, mustFix: [{ file: 'A.cs', finding: 'still broken', evidence: 'e' }], notes: [], skipped: '' });
+  const fail = once('second:TA-0001', { pass: false, mustFix: [{ file: 'A.cs', finding: 'still broken', evidence: 'e' }], outside: [], skipped: '' });
   const undone = await launch(ROUND, pairs((l, { add }) => { if (l === 'revert:TA-0001') add('TA-0001'); return fail(l); }));
   assert.deepEqual(undone.labels.filter((l) => l.startsWith('revert:')), ['revert:TA-0001']);
   assert.equal(undone.result.next.outcomes['TA-0002'], 'committed');
@@ -338,7 +338,20 @@ test('a failed look undoes that item alone; a conflict is worked alone; an urgen
     }));
     assert.match(nth(l, 'build:TA-0002', 1), new RegExp(`attempt ${outcome === 'conflict' ? 1 : 2} of 2[\\s\\S]*a stale comment`), 'it starts from what its reviewers found');
     assert.doesNotMatch(nth(l, 'build:TA-0002', 1), /lanes\//);
+    assert.equal(/cherry-pick --no-commit c-TA-0002\b/.test(nth(l, 'build:TA-0002', 1)), outcome === 'conflict', 'a conflict leaves out finished work, which the next builder takes up; a failed change is built afresh');
   }
+
+  // The finished commit is the next builder's to bring in: its finisher has it in the tree, and a failed look ends its use.
+  let landings = 0;
+  const again = await launch(ROUND, pairs((x, { remove, add }) => {
+    if (x === PAIR_A && !landings++) { remove('TA-0001'); return landed(['TA-0001', 'TA-0002'], { 'TA-0002': 'conflict' }); }
+    if (x === 'revert:TA-0002') add('TA-0002');
+    return x === 'second:TA-0002' ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'still broken', evidence: 'e' }], outside: [], skipped: '' } : undefined;
+  }));
+  assert.match(nth(again, 'build:TA-0002', 1), /cherry-pick --no-commit/);
+  assert.doesNotMatch(nth(again, 'finish:TA-0002', 1), /cherry-pick --no-commit/);
+  assert.match(nth(again, 'build:TA-0002', 2), /attempt 2 of 2[\s\S]*still broken/);
+  assert.doesNotMatch(nth(again, 'build:TA-0002', 2), /cherry-pick --no-commit/, 'the commit its look failed is not taken up again');
 
   const urgent = await launch(ROUND, pairs((l, { remove, add }) => {
     if (l === 'finish:TA-0002') return { outcome: 'committed', note: '', commit: 'c2', outside: [{ finding: 'it leaks', entry: 'NEW-1' }, { finding: 'lost', entry: 'NEW-2' }], urgent: ['NEW-1'], skipped: '' };
@@ -351,6 +364,19 @@ test('a failed look undoes that item alone; a conflict is worked alone; an urgen
   assert.ok(urgent.result.steps.includes('finish TA-0002: outside the item, not queued: lost'), 'a draft that got no entry is flagged');
   assert.ok(urgent.result.steps.includes('finish TA-0001: outside the item, not queued: a test failed at random'), "so is a fault the lander saw");
   assert.ok(urgent.result.steps.includes('land: a stray file, set aside'));
+});
+
+test('each of a pair is sent to look at what the other copy has changed', async () => {
+  const l = await launch(ROUND, pairs(() => undefined));
+  for (const [id, other] of [['TA-0001', 'b'], ['TA-0002', 'a']])
+    for (const role of ['build', 'finish']) assert.match(l.prompt(`${role}:${id}`), new RegExp(`git -C \\S+lanes/${other} diff --name-only master`), `${role}:${id}`);
+  assert.doesNotMatch((await launch({ ...ROUND, pairs: false }, pairs(() => undefined))).prompt('build:TA-0001'), /diff --name-only master/);
+});
+
+test('a fault a second look saw with no entry is flagged in the steps, one with an entry is not', async () => {
+  const outside = [{ finding: 'a stale message', entry: '' }, { finding: 'known', entry: 'TA-0007' }];
+  const l = await launch(ROUND, pairs((x) => x === 'second:TA-0001' ? { pass: true, mustFix: [], outside, skipped: '' } : undefined));
+  assert.deepEqual(l.result.steps.filter((x) => /not queued/.test(x)), ['finish TA-0001: outside the item, not queued: a stale message']);
 });
 
 test('the pairing sees a stop request, and a dead pairing halts', async () => {
@@ -403,7 +429,7 @@ test("a second look reads the finisher's changes alone; a failed one is reverted
 
   let looks = 0;
   const failsOnce = (label) => (label.startsWith('second:') && ++looks === 1
-    ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'the fix left the title empty', evidence: 'e' }], notes: [], skipped: '' }
+    ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'the fix left the title empty', evidence: 'e' }], outside: [], skipped: '' }
     : reviewed(label));
   const retried = await launch({ queue, base: 'h0' }, failsOnce);
   assert.deepEqual(ofItem(retried.labels),
@@ -415,7 +441,7 @@ test("a second look reads the finisher's changes alone; a failed one is reverted
   assert.equal(retried.result.next.pending['C1R1-01'], undefined);
 
   const neverPasses = await launch({ queue, base: 'h0' }, (l) => (l.startsWith('second:')
-    ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'still broken', evidence: 'e' }], notes: [], skipped: '' }
+    ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'still broken', evidence: 'e' }], outside: [], skipped: '' }
     : reviewed(l)));
   assert.equal(ofItem(neverPasses.labels).filter((l) => l.startsWith('revert:')).length, 2, 'every failed look is reverted');
   assert.equal(neverPasses.result.next.outcomes['C1R1-01'], 'blocked');
@@ -458,7 +484,7 @@ test('a builder that dies in three launches blocks its item; a launch works ten 
   assert.deepEqual([l.result.next.outcomes['C1R1-01'], l.result.next.pending], ['blocked', {}]);
   assert.match(l.result.accounted[0].note, /c1 stays on master with no second look/);
   args = { queue, base: 'h0' };
-  do { l = await launch(args, (x) => (x.startsWith('revert:') ? null : x.startsWith('second:C1R1') ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'it drops a line', evidence: 'e' }], notes: [], skipped: '' } : healthy(x))); args = { ...l.result.next }; } while (l.result.status === 'halted');
+  do { l = await launch(args, (x) => (x.startsWith('revert:') ? null : x.startsWith('second:C1R1') ? { pass: false, mustFix: [{ file: 'A.cs', finding: 'it drops a line', evidence: 'e' }], outside: [], skipped: '' } : healthy(x))); args = { ...l.result.next }; } while (l.result.status === 'halted');
   assert.ok(l.result.steps.includes('finish C1R1-01: outside the item, not queued: it drops a line'), 'a known fault left on master is not forgotten');
 
   const eleven = Array.from({ length: 11 }, (_, i) => ({ ...finding(`f${i}`), slice: 'core', id: `C1R1-${String(i + 1).padStart(2, '0')}` }));

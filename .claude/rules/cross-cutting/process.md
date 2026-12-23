@@ -24,6 +24,13 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   and the first commit rests on a check that also held the second. Two independent lanes, each landing
   by itself, were put to him and not taken (typed 2026-12-22: "What about if it's still single threaded
   workflow but the agents are duplicated and the full check is shared and two commits back to back?").
+- **The site is made as sound as agents alone can make it before people try it:** the bug rounds go on
+  until no bug that can be worked is left but those the next line lets stand, and no date is set by
+  which the site must be shown. Ending the rounds once one finds nothing serious was put to him and not
+  taken, since in hands-on use "all the hidden bugs will arise" (typed 2026-12-22: "I want as much done
+  autonomously as possible before humans spend their precious volunteer time using it").
+- **A bug may be left unfixed for who causes it and whom it harms, never for being rare or small:** the
+  three conditions are the expansion skill's (chosen 2026-12-22).
 - **The run's skills and workflow are TCL's own:** expansion, consolidation and the run's workflow
   live in this repo and nowhere in the plugin, since StoryPlanner 3, the plugin's other user, has no
   use for them and plugin edits go live in its sessions (typed 2026-11-28: "Go with A, only in
