@@ -11,7 +11,8 @@ public sealed class IdentityRedirectManager(NavigationManager navigationManager)
 
     private static readonly CookieBuilder StatusCookieBuilder = new()
     {
-        SameSite = SameSiteMode.Strict,
+        // A Strict cookie is not sent on a visit that began on another site, as the return from an outside sign-in does.
+        SameSite = SameSiteMode.Lax,
         HttpOnly = true,
         IsEssential = true,
         MaxAge = TimeSpan.FromSeconds(5),
@@ -40,6 +41,7 @@ public sealed class IdentityRedirectManager(NavigationManager navigationManager)
         RedirectTo(newUri);
     }
 
+    /// <summary>The message repeats nothing the request's address carries: a link on another site would choose it.</summary>
     public void RedirectToWithStatus(string uri, string message, HttpContext context)
     {
         context.Response.Cookies.Append(StatusCookieName, message, StatusCookieBuilder.Build(context));

@@ -78,13 +78,15 @@ public sealed class AccountUserNameTests(PostgresFixture postgres) : Integration
             .Which.Code.Should().Be(nameof(IdentityErrorDescriber.InvalidUserName));
     }
 
-    /// <summary>A browser holding the cookie an outside provider's callback leaves; no provider is configured to drive.</summary>
-    internal static HttpClient OutsideSignInClient(TestAppFactory factory, string email)
+    /// <summary>A browser holding the cookie an outside provider's callback leaves, begun by the member
+    /// <paramref name="linkingUserId"/> to add the outside account to their own; no provider is configured to drive.</summary>
+    internal static HttpClient OutsideSignInClient(TestAppFactory factory, string email, int? linkingUserId = null)
     {
         CookieAuthenticationOptions options = factory.Services
             .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ExternalScheme);
         ClaimsIdentity identity = new([new(ClaimTypes.NameIdentifier, "outside-key"), new(ClaimTypes.Email, email)], "Outside");
         AuthenticationProperties properties = new() { Items = { ["LoginProvider"] = "Outside" } };
+        if (linkingUserId is not null) properties.Items["XsrfId"] = linkingUserId.ToString();
         CookieContainerHandler cookies = new();
         cookies.Container.Add(new Uri("https://localhost"), new Cookie(options.Cookie.Name!, options.TicketDataFormat.Protect(
             new AuthenticationTicket(new ClaimsPrincipal(identity), properties, IdentityConstants.ExternalScheme))));

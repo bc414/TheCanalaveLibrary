@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0052
+next id: DF-0053
 
 ## Entries
 
@@ -302,4 +302,10 @@ next id: DF-0052
 - default: what the refusal contradicts is read again beside the refusal, whatever it is, a story's rating or a group's as much as a row of a list; and a page whose own subject turns out to be gone, or no longer the viewer's to see, says so in place, with the refusal, and offers nothing that needs it, while `NotFound()` answers only a page opened on, or moved to, what is not there
 - why: left as it was read, the page offers and refuses the same action on every click, and `NotFound()` puts the Not Found page in place of the refusal, so the member never learns what became of the action; `StaleRowRefusalTests` of the unit tests finds a handler that reads again after an accepted write and not after a refused one, not one that never reads again, as a list's new name, nor a `NotFound()` after a refusal
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.Tests.Unit/StaleRowRefusalTests.cs, TheCanalaveLibrary.Tests.RazorComponents/StaleRowReloadTests.cs, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-23
+
+### DF-0052 · convention · What a message that an account page passes to the next one may say
+- default: a message passed on by a redirect (`RedirectToWithStatus`) never repeats text the request's address carried
+- why: its cookie is sent on a visit that began on another site, as the return from an outside sign-in does, so a link anywhere could have the sign-in page show a stranger's words as the site's; nothing fails when a new message repeats a query value
+- code: TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor
 - taken: 2026-12-23

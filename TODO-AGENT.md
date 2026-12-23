@@ -411,12 +411,6 @@ next id: TA-0329
 - code: TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Data/DbErrors.cs
 - added: 2026-12-22
 
-### TA-0221 · bug · A message an account page passes to the next one is lost when the visit came from another site
-- do: when a visitor comes back from an outside sign-in and an account page sends them on with a message, the next page shows it: the sign-in page says the outside sign-in failed, and the account page says whether the outside account was added; a link on another site still cannot choose the text such a message shows
-- why: the message travels in a cookie set `SameSite=Strict`, which the browser does not send after a visit that began on another site; seen by TA-0180's correctness reviewer on the running app on 2026-12-22 on the email change page, which no longer passes a message on; the outside sign-in pages by reading, their redirects confirmed to set the same cookie in a throwaway test; the outside sign-in page repeats the `remoteError` its address carries, which today only the strict cookie keeps another site's link from showing; no provider is configured, so no member meets it yet
-- code: TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor
-- added: 2026-12-22
-
 ### TA-0223 · bug · A link with no scheme leads somewhere else from an exported file
 - do: a link in a story's text written `//example.com/page` or `/story/1` leads, from every exported format that keeps links, to the page it leads to on the site
 - why: the sanitizer keeps both forms and every writer copies the address as it stands, but a file opened from disk has no site to resolve it against, so the first names a network share and the second nothing; seen by TA-0183's builder on 2026-12-22 in the running app's exports of one story: the Word file's link target was `//example.com/page` and its `/story/1` had lost its link, and the HTML and Markdown files held both addresses unchanged; the EPUB and PDF files by reading, and no exported file was opened in its program

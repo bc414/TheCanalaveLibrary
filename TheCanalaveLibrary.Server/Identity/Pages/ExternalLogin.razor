@@ -81,7 +81,7 @@
 
         if (RemoteError is not null)
         {
-            RedirectManager.RedirectToWithStatus("Account/Login", $"Error from external provider: {RemoteError}", HttpContext);
+            RedirectManager.RedirectToWithStatus("Account/Login", "Error: The external login failed. Try again, or log in another way.", HttpContext);
             return;
         }
 
