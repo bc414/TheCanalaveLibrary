@@ -22,7 +22,7 @@
     <ItemGroup>
         <!-- Version tracks the transitive Npgsql version of the Server's EF provider
              (Npgsql.EntityFrameworkCore.PostgreSQL 10.0.2 → Npgsql 10.0.x). -->
-        <PackageReference Include="Npgsql" Version="10.0.3" />
+        <PackageReference Include="Npgsql" Version="11.0.0" />
     </ItemGroup>
 
     <ItemGroup>
