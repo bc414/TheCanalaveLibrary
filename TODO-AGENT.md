@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0329
+next id: TA-0331
 
 ## Entries
 
@@ -893,4 +893,16 @@ next id: TA-0329
 - do: a person who registered with a password and mistyped the address can have the confirmation sent to the right one, once they have proved the account is theirs, as a member of an outside sign-in can, and signs in with the username they chose
 - why: the confirmation goes only to the address as stored, which the page after registering does not show; nothing removes an account that is never confirmed, so registering again with the right address is refused for the username; the sign-in and reset pages know the account only by the mistyped address, which its owner may not know was mistyped; found by TA-0217's fidelity reviewer on 2026-12-23, by reading
 - code: TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/RegisterConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/ExternalLoginRegistrationService.cs
+- added: 2026-12-23
+
+### TA-0329 · bug · A form open in one tab is refused once the site is opened from another site in a second tab
+- do: a form a visitor has open, on an account page, at a mature-content gate or to log out, is still accepted after a link on another site has opened the site in another tab
+- why: the antiforgery cookie is `SameSite=Strict` by the framework's default, so a visit that began on another site arrives without it and is given a new one, which the open form's token no longer matches: the mistake TA-0221 corrected for the account pages' message, in Program.cs, which another item held; seen by TA-0221's builder on the running app on 2026-12-23: the forgotten-password form, sent after a link from another site had opened the login page in a second tab, answered 400 with a bare text page, `A valid antiforgery token was not provided with the request`; seen the same day by its correctness reviewer on a signed-in member's `Remove` button on the external logins page, which worked again after a reload; the other forms that carry the token by reading
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/ContentGate/ContentGateInterstitial.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/Layout/LoginDisplay.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor
+- added: 2026-12-23
+
+### TA-0330 · bug · The header's Log in and Log out on a refused page lead to the error page's own address
+- do: on a page answered with an error page (one that needs signing in, one the reader may not open, one that does not exist), the header's `Log in`, and the return address that `Log out` carries in the header's menu and in the account standing banner, lead back to the address the reader asked for, as the `Sign in` link in the middle of the sign-in-required page does
+- why: the error page is made at `/status-code/<code>` inside the same request, so the address the header reads is that one; a visitor who opened `/settings` signed out and signed in from the header landed on `/status-code/401`, which told them, signed in, to sign in to continue; seen by TA-0221's correctness reviewer on the running app on 2026-12-23 on `/settings` and `/Account/Manage/ExternalLogins`; the pages answered 403 and 404, and `Log out`, by reading
+- code: TheCanalaveLibrary.Server/ContentGate/StatusCodePage.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/Identity/SignInLink.cs
 - added: 2026-12-23
