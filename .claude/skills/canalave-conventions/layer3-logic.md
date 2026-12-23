@@ -77,7 +77,8 @@ Legitimate non-page injection:
 
 ### Persisting Service State Across the Handoff
 
-For state held in a scoped DI service (not a component), annotate the service property and register:
+For state held in a DI service (not a component), annotate the service property and register it, scoped on
+the server and a singleton in the browser project, whose persistence manager is one:
 
 ```csharp
 public class CounterTracker
@@ -86,9 +87,13 @@ public class CounterTracker
     public int CurrentCount { get; set; }
 }
 
+// Server/Program.cs
 builder.Services.AddScoped<CounterTracker>();
 builder.Services.AddRazorComponents()
     .RegisterPersistentService<CounterTracker>(RenderMode.InteractiveAuto);
+
+// Client/Program.cs
+builder.Services.AddSingleton<CounterTracker>();
 ```
 
 ## The Component @code IS the ViewModel

@@ -343,8 +343,9 @@ Rules (official .NET 10 doc, learn.microsoft.com "Blazor prerendered state persi
   refresh read-only cached data; `RestoreBehavior.SkipInitialValue` / `SkipLastSnapshot` skip
   restore at prerender / at circuit reconnection respectively. Default (no options) is correct for
   this app's pages.
-- **Scoped DI services can persist too** — `[PersistentState]` on the service's public property +
-  `RegisterPersistentService<T>(RenderMode.InteractiveAuto)` at registration. Only scoped services.
+- **DI services can persist too** — `[PersistentState]` on the service's public property +
+  `RegisterPersistentService<T>(RenderMode.InteractiveAuto)` at registration, scoped on the server and a
+  singleton in the browser project (`layer3-logic.md` §"State Persistence").
 - **Components that ALSO render on static-SSR pages cannot use `[PersistentState]`.** A
   `[PersistentState]` property registers a persistence callback whose render mode is inferred from
   the component — on a fully static render (the Identity pages, where App.razor's

@@ -86,10 +86,10 @@ Replaces manual navigation to error pages or returning empty state with a loadin
 ## JS Interop Improvements (.NET 10)
 
 .NET 10 can read and write a JS property (`GetValueAsync`, `SetValueAsync`) and construct a JS object
-(`InvokeConstructorAsync`) straight from `IJSRuntime`. The site uses none of them: every call to the browser
-goes through `BrowserCalls` to a function of a script in `SharedUI/wwwroot/js/`, since a circuit can lose one
-(`error-handling.md` §"A call the browser never answers"). Nor does a call take a `CancellationToken`, which
-would replace the circuit's own time limit.
+(`InvokeConstructorAsync`) straight from `IJSRuntime`. The site uses none of them: a call to the browser is
+to a function of a script in `SharedUI/wwwroot/js/`, and goes through `BrowserCalls`, since a circuit can lose
+one, unless it may be let go when lost (`error-handling.md` §"A call the browser never answers"). Nor does a
+call take a `CancellationToken`, which would replace the circuit's own time limit.
 
 ## Responsive Layout Architecture
 

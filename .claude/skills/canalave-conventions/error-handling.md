@@ -55,13 +55,14 @@ concern until submit (sanitize-on-save unchanged).
 ## A call the browser never answers
 
 On a circuit a call to the browser can be lost, and Blazor drops the cancellation it then ends as (why, and
-why no such call takes a `CancellationToken`: `BrowserCalls`, `SharedUI/BrowserCalls/`). So a component never
-calls `IJSRuntime` straight; `BrowserCallTests` of the unit tests finds one that does. A read or a load a
-press asks for is one try, `InvokeOnceAsync`, whose `TimeoutException` the press says like any other failure,
-an editor's through `EditorView.TryGetHtmlAsync` where the handler catches nothing itself. What a page starts
-in the browser, and what `DeviceStore` reads and keeps, is made again until it is answered,
-`InvokeUntilAnsweredAsync`, so its script has to stand being called twice, and the page shows what it has
-before it awaits one.
+why no such call takes a `CancellationToken`: `BrowserCalls`, `SharedUI/BrowserCalls/`). So a component
+calls `IJSRuntime` straight only for what may be let go when lost, a call that would do harm made twice or
+that only ends what is being left; `BrowserCallTests` of the unit tests lists those as `LetGoWhenLost` and
+finds any other. A read or a load a press asks for is one try, `InvokeOnceAsync`, whose `TimeoutException`
+the press says like any other failure, an editor's through `EditorView.TryGetHtmlAsync` where the handler
+catches nothing itself. What a page starts in the browser, and what `DeviceStore` reads and keeps, is made
+again until it is answered, `InvokeUntilAnsweredAsync`, so its script has to stand being called twice, and
+the page shows what it has before it awaits one.
 
 ## The API error envelope
 
