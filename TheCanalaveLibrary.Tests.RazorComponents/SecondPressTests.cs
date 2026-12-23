@@ -24,7 +24,7 @@ public class SecondPressTests
         public override string ToString() => $"{Component.Name} {Write}";
     }
 
-    private static readonly RecommendationDto Rec = new(8, 5, new(42, "Writer", null, null, []), "<p>Read this.</p>", 0, false, false, 0,
+    internal static readonly RecommendationDto Rec = new(8, 5, new(42, "Writer", null, null, []), "<p>Read this.</p>", 0, false, false, 0,
         new(2026, 1, 1), IsLikedByCurrentUser: false, IsOwnRecommendation: true);
 
     private static Route Chapters => new()
@@ -274,7 +274,7 @@ public class SecondPressTests
     internal static Action<IRenderedComponent<DynamicComponent>> Type(string css, string text) => cut => cut.Find(css).Input(text);
 
     /// <summary>Puts the component in a state the desk's made-up data does not hold.</summary>
-    private static Action<IRenderedComponent<DynamicComponent>> Change<T>(Action<T> to) where T : IComponent => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> Change<T>(Action<T> to) where T : IComponent => cut =>
     {
         to(cut.FindComponent<T>().Instance);
         cut.FindComponent<T>().Render();

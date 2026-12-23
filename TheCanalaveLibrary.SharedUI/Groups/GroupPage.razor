@@ -175,6 +175,7 @@ else
 
                     @* Add/remove/file refusals for the stories below. *@
                     @Alert(Place.Stories, _storyError, _storyErrorIsSessionExpired)
+                    <ErrorAlert Message="@_pickError" ShowSignIn="@_pickErrorIsSessionExpired" />
 
                     @* ── Inline add-story form (members only) — WU42: title typeahead replaces the
                        old raw numeric Story ID input. *@
@@ -185,7 +186,7 @@ else
                             <StoryTitlePicker OnStorySelected="HandleAddStoryAsync"
                                               Placeholder="Type to search for a story..." />
                             <div class="flex gap-2">
-                                <button type="button" @onclick="() => _showAddStory = false"
+                                <button type="button" @onclick="ToggleAddStory"
                                         class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text) hover:bg-(--color-surface-hover)">
                                     Cancel
                                 </button>
@@ -326,6 +327,8 @@ else
     private bool _membershipErrorIsSessionExpired;
     private string? _storyError;
     private bool _storyErrorIsSessionExpired;
+    private string? _pickError; // a picked story's, which the picker's Cancel, or opening it anew, takes away
+    private bool _pickErrorIsSessionExpired;
     private string? _folderError;
     private bool _folderErrorIsSessionExpired;
 
@@ -599,14 +602,18 @@ else
 
     // ── Add-story UI (from the former GroupDesktop composite) ─────────────────────
 
-    private void ToggleAddStory() => _showAddStory = !_showAddStory;
+    private void ToggleAddStory()
+    {
+        _showAddStory = !_showAddStory;
+        ClearPickError();
+    }
 
     private Task HandleAddStoryAsync(StoryTitleSearchDto story) =>
         HandleStoryAddedAsync(new AddGroupStoryDto
         {
             GroupId = Group!.GroupId,
             StoryId = story.StoryId
-        });
+        }, story.Title);
 
     // ── Folder tree (recursive render — Razor template, not RenderTreeBuilder: this method
     // gained real interactive children (the per-story unassign button) — the declarative
@@ -817,7 +824,7 @@ else
 
     // ── Story management callbacks ────────────────────────────────────────────────
 
-    private async Task HandleStoryAddedAsync(AddGroupStoryDto dto)
+    private async Task HandleStoryAddedAsync(AddGroupStoryDto dto, string title)
     {
         string action = $"add {dto.StoryId}";
         if (!_inFlight.Add((dto.GroupId, action))) return;
@@ -834,9 +841,11 @@ else
         {
             // ContentRatingExceededException (the group's rating cap) is user-facing like the rest. Only a membership
             // that has ended changes what this page offers; the other refusals are about the picked story.
-            (_storyError, _storyErrorIsSessionExpired) = ex is UnauthorizedAccessException
+            (string? reason, bool isSessionExpired) = ex is UnauthorizedAccessException
                 ? await PresentAfterReloadAsync(ex, "Adding a story", Place.Stories)
                 : Present(ex, "Adding a story");
+            if (dto.GroupId != GroupId) return;
+            (_pickError, _pickErrorIsSessionExpired) = ($"\"{title}\" was not added. {reason}", isSessionExpired);
         }
         finally { _inFlight.Remove((dto.GroupId, action)); }
     }
@@ -870,7 +879,10 @@ else
     {
         _storyError = null;
         _storyErrorIsSessionExpired = false;
+        ClearPickError();
     }
+
+    private void ClearPickError() => (_pickError, _pickErrorIsSessionExpired) = (null, false);
 
     private void ClearFolderError()
     {

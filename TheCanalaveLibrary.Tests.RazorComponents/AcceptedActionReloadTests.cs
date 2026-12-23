@@ -971,7 +971,7 @@ public class AcceptedActionReloadTests
     };
 
     /// <summary>Puts two reports nobody has claimed under the one the moderator is on.</summary>
-    private static void TwoToClaim(IRenderedComponent<DynamicComponent> cut)
+    internal static void TwoToClaim(IRenderedComponent<DynamicComponent> cut)
     {
         ModReportsPage page = cut.FindComponent<ModReportsPage>().Instance;
         ReportQueueItemDto open = page.Reports![1] with { Status = ReportStatusEnum.Open };

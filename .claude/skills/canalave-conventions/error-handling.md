@@ -132,6 +132,12 @@ keep its Sign-in link honest:
 - **A refusal is never a toast.** A page's own operations (join, leave, add or remove a story)
   show their refusal in an `ErrorAlert` beside the controls that caused it, and log an unexpected
   failure at `Error` like any other catch site (`GroupPage`).
+- **An editor's Cancel takes the message of its own refused save away, and no other action's.** Opening
+  the editor anew takes it away too, also one that came after the Cancel. Where the message shows
+  outside the editor, the component therefore tells it from the others: in a place of its own
+  (`CommentSection`) or by what was refused (`SavedTagSelectionLoadFlyoutInner`). `CancelledEditorTests`
+  of the unit tests finds a Cancel that clears no message, not one that clears another's, nor an editor
+  opened under an old one.
 
 **Logging note:** `ServerFaultException` is deliberately **not** user-facing
 (`ExceptionPresenter.IsUserFacing` excludes it — it's the generic-message path) but must not be

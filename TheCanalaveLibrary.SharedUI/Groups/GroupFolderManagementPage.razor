@@ -45,10 +45,7 @@
                     <a href="/group/@GroupId" class="shrink-0 text-sm text-(--color-action-ink) hover:underline">Back to group</a>
                 </div>
 
-                @if (_errors.Count > 0)
-                {
-                    <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
-                }
+                <ErrorAlert Messages="@([.. _errors, .. _renameErrors])" ShowSignIn="@(_errorsIsSessionExpired || _renameErrorsIsSessionExpired)" />
 
                 @* ── Create folder ────────────────────────────────────────── *@
                 <div class="flex flex-col gap-4 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
@@ -147,6 +144,8 @@
     // Inline-rename state — transient.
     private int? _editingFolderId;
     private string _editName = string.Empty;
+    private IReadOnlyList<string> _renameErrors = []; // the open rename's own, which its Cancel takes away
+    private bool _renameErrorsIsSessionExpired;
 
     // Delete-confirm state — transient.
     private bool _confirmOpen;
@@ -341,18 +340,27 @@
     {
         _errors.Clear();
         _errorsIsSessionExpired = false;
+        ClearRenameErrors();
     }
 
+    private void ClearRenameErrors() => (_renameErrors, _renameErrorsIsSessionExpired) = ([], false);
+
+    // Neither a rename nor its Cancel is taken during a save, so that a refusal finds the rename it is about still open;
+    // `disabled` reaches a circuit's browser a round trip after the click.
     private void BeginRename(GroupFolderDto folder)
     {
+        if (_busy) return;
         _editingFolderId = folder.GroupFolderId;
         _editName = folder.Name;
+        ClearRenameErrors();
     }
 
     private void CancelRename()
     {
+        if (_busy) return;
         _editingFolderId = null;
         _editName = string.Empty;
+        ClearRenameErrors();
     }
 
     private async Task HandleRenameAsync(int folderId)
@@ -370,7 +378,7 @@
             await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Renaming a folder"); }
-        catch (GroupValidationException ex) { _errors.AddRange(ex.Errors); }
+        catch (GroupValidationException ex) { _renameErrors = ex.Errors; }
         catch (UnauthorizedAccessException) { _forbidden = true; }
         catch (KeyNotFoundException)
         {
@@ -378,7 +386,11 @@
             _editingFolderId = null;
             await ReloadAfterRefusalAsync();
         }
-        catch (Exception ex) { ShowFailure(ex, "Renaming a folder", folderId); }
+        catch (Exception ex)
+        {
+            _renameErrors = [Logger.UserMessageFor(ex, "Renaming folder {FolderId} in group {GroupId} failed unexpectedly", folderId, GroupId)];
+            _renameErrorsIsSessionExpired = ex is SessionExpiredException;
+        }
         finally { if (load == _loads) _busy = false; }
     }
 

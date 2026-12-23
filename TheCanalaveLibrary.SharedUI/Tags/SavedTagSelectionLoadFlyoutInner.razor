@@ -280,10 +280,15 @@
 
     private void ClearErrors()
     {
+        ClearRefusal();
+        ClearLoadErrors();
+    }
+
+    private void ClearRefusal()
+    {
         _errors = [];
         _errorsIsSessionExpired = false;
         _refused = null;
-        ClearLoadErrors();
     }
 
     private void ClearLoadErrors()
@@ -334,6 +339,8 @@
 
     private void BeginRename(SavedTagSelectionSummaryDto row)
     {
+        CancelRename(); // what was typed in the box open so far goes, and its message with it
+        ClearRefusedRename(row.Id); // one given up before it was refused
         _menuOpenId = null;
         _renamingId = row.Id;
         _renameNickname = row.Nickname;
@@ -341,7 +348,18 @@
         _renameNicknameTyped = _renameDescriptionTyped = false;
     }
 
-    private void CancelRename() => _renamingId = null;
+    private const string RenameOperation = "Renaming a saved tag selection";
+
+    private void CancelRename()
+    {
+        ClearRefusedRename(_renamingId);
+        _renamingId = null;
+    }
+
+    private void ClearRefusedRename(int? id)
+    {
+        if (_refused == (RenameOperation, id)) ClearRefusal();
+    }
 
     // Another row's box may have been opened by the time this row's save is answered.
     private void CloseRename(int id)
@@ -354,7 +372,7 @@
         // What was typed, not what differs from the row: a name typed back undoes a save not answered yet.
         await UpdateAsync(id, new(
             Nickname: _renameNicknameTyped ? _renameNickname : null,
-            Description: _renameDescriptionTyped ? _renameDescription : null), "Renaming a saved tag selection", () => CloseRename(id));
+            Description: _renameDescriptionTyped ? _renameDescription : null), RenameOperation, () => CloseRename(id));
     }
 
     private async Task OverwriteTagsAsync(SavedTagSelectionSummaryDto row)

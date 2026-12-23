@@ -391,11 +391,12 @@
         ClearErrors();
     }
 
-    /// <summary>Backs out of the account-action panel to the content-action panel, same report.</summary>
+    /// <summary>Backs out of the account-action panel to the content-action panel, same report. Its own message goes
+    /// with it, never one over the queue.</summary>
     private void CancelAccountAction()
     {
         _pendingAccountAction = null;
-        ClearErrors();
+        (_actionError, _actionErrorIsSessionExpired) = (null, false);
     }
 
     private async Task ConfirmAccountActionAsync(AccountActionPanel.Submission submission)

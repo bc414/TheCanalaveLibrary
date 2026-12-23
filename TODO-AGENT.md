@@ -526,12 +526,6 @@ next id: TA-0320
 - blocked: settled page by page as the shared loader reaches its pages, by TA-0315, TA-0316, TA-0318 and TA-0319, 2026-12-23
 - added: 2026-12-22
 
-### TA-0248 · bug · Cancelling an editor leaves the message its refused save was given
-- do: Cancel on a comment's reply or edit, a recommendation's edit or revision request, a saved tag selection's rename, a group folder's rename and a list's rename takes away the message of that editor's refused save, as Cancel does in the site's other editors, and no other action's message
-- why: each of these closes the editor alone, so the page goes on refusing a text that has been given up until the next action; found by the reading of TA-0196's reviewers for the saved selections, and of its finisher for the others, on 2026-12-22, not driven
-- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
-- added: 2026-12-22
-
 ### TA-0249 · bug · A quick second click on a button that only `disabled` stops is saved too
 - do: a control whose handler relies on `disabled` alone takes no second press while its first is on its way, by a check in the handler, as Follow, a poll's buttons and the comment and recommendation editors have, so nothing is posted, created or sent twice and no refusal stays over what another press saved; in the saved tag selections' flyout, where nothing stops the second press, no refusal answered late stays over what the other press saved, the rename's included, whose text can change between two presses; a discovery default ticked and unticked quickly ends as last clicked, without the first click's refusal once the second is saved
 - why: on a circuit `disabled` reaches the browser a round trip after the click, so the second of two quick clicks is sent and its handler runs: a second message, folder, series or set of imported chapters, or the message of the press that was refused over what the other saved; found by TA-0203's reviewer and finisher by reading on 2026-12-22, not driven; `SecondPressTests` of the unit tests lists the handlers, each to leave the list with its check; the confirm dialogs are TA-0243's

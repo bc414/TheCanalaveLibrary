@@ -115,7 +115,7 @@ else
             <button type="button"
                     class="flex items-center gap-2 rounded-md border border-(--color-mission) px-4 py-2 text-sm text-(--color-mission) transition-colors hover:bg-(--color-mission)/10"
                     aria-label="Write a recommendation for this story"
-                    @onclick="() => _composing = true">
+                    @onclick="HandleComposeClick">
                 <svg viewBox="0 0 24 24" class="size-4" aria-hidden="true" fill="var(--color-rec)">
                     <path d="@RecommendationIcons.RecommendationIconPath" />
                 </svg>
@@ -155,11 +155,11 @@ else
 <ReportDialog @ref="_reportDialog" />
 
 @* ── Inline error feedback ────────────────────────────────────────────────────── *@
-@if (_error is not null || _readItLaterError is not null || _reloadError is not null)
+@if (_error is not null || _editorError is not null || _readItLaterError is not null || _reloadError is not null)
 {
     <div class="mt-2">
-        <ErrorAlert Message="@_error" Messages="@([_readItLaterError ?? "", _reloadError ?? ""])"
-                    ShowSignIn="@(_errorIsSessionExpired || _readItLaterErrorIsSessionExpired || _reloadErrorIsSessionExpired)" />
+        <ErrorAlert Message="@_error" Messages="@([_editorError ?? "", _readItLaterError ?? "", _reloadError ?? ""])"
+                    ShowSignIn="@(_errorIsSessionExpired || _editorErrorIsSessionExpired || _readItLaterErrorIsSessionExpired || _reloadErrorIsSessionExpired)" />
     </div>
 }
 
@@ -214,6 +214,8 @@ else
     private bool _savingForLater; // the same for Read It Later, one for every card, since each saves the story's one mark
     private string? _error; // the last action's: no reload takes it away
     private bool _errorIsSessionExpired;
+    private string? _editorError; // the open editor's or revision panel's refused save's, which its Cancel takes away
+    private bool _editorErrorIsSessionExpired;
     private string? _readItLaterError; // Read It Later's own, since the page's buttons save the same mark
     private bool _readItLaterErrorIsSessionExpired;
     private string? _reloadError; // a failed reload's own, which the next one takes away
@@ -273,14 +275,16 @@ else
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
-            _error = ExceptionPresenter.GetUserMessage(ex);
+            ShowSaveRefusal("Your recommendation was not submitted.", ExceptionPresenter.GetUserMessage(ex),
+                isSessionExpired: false, editorOpen: _composing);
             await ReloadAfterRefusalAsync();
             if (_alreadyRecommended) _composing = false;
         }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Submitting a recommendation for story {StoryId} failed unexpectedly", StoryId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            ShowSaveRefusal("Your recommendation was not submitted.",
+                Logger.UserMessageFor(ex, "Submitting a recommendation for story {StoryId} failed unexpectedly", StoryId),
+                ex is SessionExpiredException, editorOpen: _composing);
         }
         finally
         {
@@ -288,10 +292,16 @@ else
         }
     }
 
+    private void HandleComposeClick()
+    {
+        _composing = true;
+        (_error, _errorIsSessionExpired) = (null, false); // the last one's may have been refused after its Cancel
+    }
+
     private void HandleComposeCancel()
     {
         _composing = false;
-        ClearErrors();
+        ClearEditorError();
     }
 
     // ── Like (optimistic) ─────────────────────────────────────────────────────────
@@ -347,7 +357,11 @@ else
         ClearErrors();
     }
 
-    private void HandleEditCancel() => _editingId = null;
+    private void HandleEditCancel()
+    {
+        _editingId = null;
+        ClearEditorError();
+    }
 
     private async Task HandleEditSaveAsync(string html)
     {
@@ -363,13 +377,14 @@ else
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
             _editingId = null;
-            _error = ExceptionPresenter.GetUserMessage(ex);
+            ShowSaveRefusal("Your edit was not saved.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, editorOpen: false);
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Editing recommendation {RecommendationId} failed unexpectedly", editId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            ShowSaveRefusal("Your edit was not saved.",
+                Logger.UserMessageFor(ex, "Editing recommendation {RecommendationId} failed unexpectedly", editId),
+                ex is SessionExpiredException, editorOpen: _editingId == editId);
         }
         finally
         {
@@ -485,6 +500,7 @@ else
     {
         _revisionRequestId = null;
         _revisionNote = string.Empty;
+        ClearEditorError();
     }
 
     private async Task HandleRequestRevisionConfirmAsync()
@@ -503,13 +519,14 @@ else
         {
             _revisionRequestId = null;
             _revisionNote = string.Empty;
-            _error = ExceptionPresenter.GetUserMessage(ex);
+            ShowSaveRefusal("Your revision request was not sent.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, editorOpen: false);
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Requesting a revision on recommendation {RecommendationId} failed unexpectedly", recId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            ShowSaveRefusal("Your revision request was not sent.",
+                Logger.UserMessageFor(ex, "Requesting a revision on recommendation {RecommendationId} failed unexpectedly", recId),
+                ex is SessionExpiredException, editorOpen: _revisionRequestId == recId);
         }
         finally
         {
@@ -609,6 +626,17 @@ else
     {
         (_error, _errorIsSessionExpired) = (null, false);
         (_readItLaterError, _readItLaterErrorIsSessionExpired) = (null, false);
+        ClearEditorError();
+    }
+
+    private void ClearEditorError() => (_editorError, _editorErrorIsSessionExpired) = (null, false);
+
+    // The open editor's own, or the last action's once that editor is closed or another is open, which then says what
+    // was not saved.
+    private void ShowSaveRefusal(string notSaved, string message, bool isSessionExpired, bool editorOpen)
+    {
+        if (editorOpen) (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired);
+        else (_error, _errorIsSessionExpired) = ($"{notSaved} {message}", isSessionExpired);
     }
 
     // Keep the refusal's message and reload, so the section stops offering the refused action

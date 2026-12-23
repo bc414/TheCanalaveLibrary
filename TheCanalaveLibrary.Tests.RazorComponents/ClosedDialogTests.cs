@@ -315,6 +315,8 @@ public class ClosedDialogTests
             new(typeof(PollsPage), [], "UpdatePollAsync", "input[type=text]", [editPoll(0), submitPoll], pressAnyway("Cancel"), editPoll(1)),
             new(typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "UpdatePollAsync", "input[type=text]", [editPoll(0), submitPoll],
                 pressAnyway("Cancel"), editPoll(1)),
+            new(typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "RenameFolderAsync", "[aria-label^='Rename ']", [Press("Rename"), Press("Save")],
+                pressAnyway("Cancel"), pressAnyway("Rename")),
         ];
     }
 

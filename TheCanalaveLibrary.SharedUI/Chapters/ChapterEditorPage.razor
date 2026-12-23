@@ -135,7 +135,7 @@ else
                     <button type="button" class="text-(--color-action-ink) hover:underline"
                             @onclick="AddImportAsVersionAsync">Add as new version</button>
                     <button type="button" class="text-(--color-text-muted) hover:underline"
-                            @onclick="() => _importedDraft = null">Cancel</button>
+                            @onclick="CancelImport">Cancel</button>
                 </div>
             }
         </div>
@@ -477,8 +477,18 @@ else
         }
         else
         {
+            CancelImport(); // one on offer already
             _importedDraft = draft; // existing chapter — author picks replace vs new version
         }
+    }
+
+    // The form's messages as an import's refusal left them: each later one is a list of its own.
+    private List<string>? _importRefusal;
+
+    private void CancelImport()
+    {
+        _importedDraft = null;
+        if (_viewModel.ServerValidationErrors == _importRefusal) _viewModel.ClearServerErrors();
     }
 
     private async Task ApplyDraftAsync(ImportedChapterDraft draft)
@@ -505,6 +515,7 @@ else
         {
             _viewModel.ShowServerError(ex, "The imported text was not put in the editor. "
                 + Logger.UserMessageFor(ex, "Putting an import in the editor of chapter {ChapterId} failed unexpectedly", _chapterId));
+            _importRefusal = _viewModel.ServerValidationErrors;
         }
         finally
         {
@@ -537,6 +548,7 @@ else
         {
             Logger.LogUnexpected(ex, "Import-as-version failed for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
+            _importRefusal = _viewModel.ServerValidationErrors;
         }
         finally
         {

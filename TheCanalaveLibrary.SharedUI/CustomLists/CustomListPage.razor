@@ -54,7 +54,7 @@ else
                             @onclick="SaveRenameAsync">Save</button>
                     <button type="button"
                             class="shrink-0 rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
-                            aria-label="Cancel rename" @onclick="() => _renaming = false">Cancel</button>
+                            aria-label="Cancel rename" @onclick="CancelRename">Cancel</button>
                 </div>
             }
             else
@@ -179,6 +179,7 @@ else
     private int? _currentUserId;
     private IReadOnlyList<string>? _errors;
     private bool _errorsIsSessionExpired;
+    private bool _errorsAreRenames; // Cancel takes a refused rename's away, never another action's
     private string? _loadError; // a failed sort or page turn's own, which only the next page read takes away
     private bool _loadErrorIsSessionExpired;
     private bool _loadErrorIsPagers; // shown at the pager, a full page of cards below the sort menu
@@ -299,8 +300,15 @@ else
 
     private void StartRename()
     {
+        CancelRename(); // offered while the box is open, too: what was typed there goes, and its message with it
         _renameValue = Detail!.ListName;
         _renaming = true;
+    }
+
+    private void CancelRename()
+    {
+        _renaming = false;
+        if (_errorsAreRenames) (_errors, _errorsIsSessionExpired) = (null, false);
     }
 
     private async Task SaveRenameAsync()
@@ -319,7 +327,11 @@ else
             _renaming = false;
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) { ShowFailure(ex, "Renaming list {ListId} failed unexpectedly", listId); }
+        catch (Exception ex)
+        {
+            ShowFailure(ex, "Renaming list {ListId} failed unexpectedly", listId);
+            _errorsAreRenames = true;
+        }
         finally { _inFlight.Remove((listId, "rename")); }
     }
 
@@ -397,6 +409,7 @@ else
         Logger.LogUnexpected(ex, unexpectedTemplate, args);
         _errors = ExceptionPresenter.GetUserMessages(ex);
         _errorsIsSessionExpired = ex is SessionExpiredException;
+        _errorsAreRenames = false;
     }
 
     private async Task RefreshAfterEntryChangeAsync(int listId)
