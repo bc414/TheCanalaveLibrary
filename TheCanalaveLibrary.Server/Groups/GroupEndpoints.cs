@@ -25,7 +25,7 @@ namespace TheCanalaveLibrary.Server;
 /// The finer-grained member/admin distinction rides through the service's own
 /// <see cref="UnauthorizedAccessException"/> throws (translated to 403 by
 /// <see cref="EndpointHelpers.ExecuteAsync"/>) — folder CRUD and <c>RemoveStoryAsync</c> are
-/// admin-only, <c>AddStoryAsync</c> is member-only, <c>JoinAsync</c>/<c>LeaveAsync</c>/
+/// admin-only, <c>AddStoryAsync</c> is member-only (admin-only with a folder named), <c>JoinAsync</c>/<c>LeaveAsync</c>/
 /// <c>CreateGroupAsync</c> require only authentication. No <c>RequireRateLimiting(...)</c> at the
 /// edge — <c>CreateGroupAsync</c> throttles at the service layer via the transport-agnostic
 /// <c>IWriteRateLimitService</c> token bucket (<c>WriteActionKind.ContentCreate</c>), which covers circuit traffic this middleware never sees.

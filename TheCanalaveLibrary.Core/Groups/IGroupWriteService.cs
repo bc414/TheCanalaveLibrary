@@ -60,7 +60,8 @@ public interface IGroupWriteService : IGroupReadService
     // ── Story management ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Adds a story to the group (member action). Enforces the content-rating waterfall:
+    /// Adds a story to the group (member action; admin-only when <c>dto.GroupFolderId</c> is set, since
+    /// that files the story too). Enforces the content-rating waterfall:
     /// tier 2 (<c>story.Rating &gt; group.MaxContentRating</c>) and optionally tier 3
     /// (<c>story.Rating &gt; folder.MaxRating</c>) when <c>dto.GroupFolderId</c> is set. Idempotent: a
     /// group's stories are a set (unique <c>(GroupId, StoryId)</c>, owner ruling), so adding a story
@@ -69,7 +70,8 @@ public interface IGroupWriteService : IGroupReadService
     /// </summary>
     /// <exception cref="ContentRatingExceededException">Story rating exceeds group or folder ceiling.</exception>
     /// <exception cref="KeyNotFoundException">Group, story, or folder not found.</exception>
-    /// <exception cref="UnauthorizedAccessException">Caller is not a member of this group.</exception>
+    /// <exception cref="UnauthorizedAccessException">Caller is not a member of this group or, with a
+    /// folder named, not an Admin of it.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task AddStoryAsync(AddGroupStoryDto dto);
 

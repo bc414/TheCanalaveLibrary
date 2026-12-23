@@ -201,7 +201,11 @@ public class ServerGroupWriteService(
     public async Task AddStoryAsync(AddGroupStoryDto dto)
     {
         int userId = ActiveUser.RequireUserId();
-        await RequireMemberAsync(dto.GroupId, userId);
+        // Naming a folder files the story, which is an admin's action as in AssignStoryToFolderAsync.
+        if (dto.GroupFolderId is null)
+            await RequireMemberAsync(dto.GroupId, userId);
+        else
+            await RequireAdminAsync(dto.GroupId, userId);
 
         // Write context is unfiltered — loads the group and story regardless of audience rating or
         // content rating, so a member can always act on their group and any story. The tier-2 check

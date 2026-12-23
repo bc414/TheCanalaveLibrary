@@ -420,6 +420,23 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
+    [Fact]
+    public async Task AddStory_NamingAFolder_NonAdminMember_ThrowsUnauthorizedAccess_AndStoresNothing()
+    {
+        SetActiveUser(_userId);
+        int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Group" });
+        int folderId = await CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Folder" });
+        int storyId = await SeedStoryAsync();
+
+        SetActiveUser(_otherUserId);
+        await JoinGroupAsync(groupId); // member, not admin
+
+        Func<Task> act = () => AddStoryAsync(new AddGroupStoryDto
+            { GroupId = groupId, StoryId = storyId, GroupFolderId = folderId });
+        await act.Should().ThrowAsync<UnauthorizedAccessException>("filing a story is an admin's action");
+        (await GetGroupAsync(groupId))!.Stories.Should().BeEmpty("a refused add leaves the story out of the group too");
+    }
+
     // ─────────────────────────────────────────────────────────────────────────────
     // Folder management — admin-only
     // ─────────────────────────────────────────────────────────────────────────────

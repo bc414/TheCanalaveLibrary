@@ -747,7 +747,8 @@ Groups are **not gated communities.** The membership and role model is deliberat
   - `GroupRole.Member` — can browse the group, add stories (subject to content-rating waterfall),
     post comments.
   - `GroupRole.Admin` — additionally can remove stories, manage folders (create/rename/delete/reorder,
-    set `MaxRating ≤ group.MaxContentRating`), and edit the group's name/description/audience type.
+    set `MaxRating ≤ group.MaxContentRating`), file stories into them (an add that names a folder
+    included), and edit the group's name/description/audience type.
   - The group creator is automatically inserted as Admin on group creation. The one way a member
     becomes an admin after creation is the moderator rescue below (member-to-member transfer:
     `.claude/rules/features/groups.md`, User-deletion survival set ratification).

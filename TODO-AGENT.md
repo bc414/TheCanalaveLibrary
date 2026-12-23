@@ -401,12 +401,6 @@ next id: TA-0263
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-22
 
-### TA-0194 · bug · A member who is not an admin can file a story into a group's folder while adding it
-- do: adding a story to a group with a folder named files it only for an admin of the group; from any other member the request is refused and nothing is stored
-- why: filing a story is an admin's action (`.claude/rules/features/groups.md`, Story↔folder membership) and AssignStoryToFolderAsync holds to it, while AddStoryAsync asks only for membership before it files the story into the folder the request names; no page sends a folder with an add, so only a direct call to the API reaches it; confirmed by TA-0186's finisher on 2026-12-22 with a throwaway integration test
-- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
-- added: 2026-12-22
-
 ### TA-0199 · bug · Changing a Hidden Gem while the recommendations reload can mark another card
 - do: after an accepted write, a recommendation's Hidden Gem toggle finds the changed card by its id in the list as it then is: a list reloaded during the write is changed at that card or not at all
 - why: the toggle takes its card's index before the write and uses it after, so a reload between the two can mark another card or report an accepted change as failed; found by TA-0166's finisher's reading on 2026-12-22, not driven

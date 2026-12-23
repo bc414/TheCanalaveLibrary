@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Data required to add a story to a group (member action, subject to the content-rating waterfall).
-/// <see cref="GroupFolderId"/> is optional: when set, the story is also assigned to that folder
+/// <see cref="GroupFolderId"/> is optional and an admin's to set: the story is also assigned to that folder
 /// (the write service validates folder membership in the same group and the folder-level MaxRating).
 /// </summary>
 public class AddGroupStoryDto
