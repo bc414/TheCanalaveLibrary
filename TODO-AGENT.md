@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0302
+next id: TA-0303
 
 ## Entries
 
@@ -819,4 +819,10 @@ next id: TA-0302
 - do: on /notifications a page turn that fails says so at the pager, and a notification whose mark as read fails says so at its row; on a list's page a story's Remove that fails says so at its card; each in view from what was pressed
 - why: each page has one message place above its rows, up to 20 of them, so from the lower rows down a failed press looks like nothing happened, as TA-0165 says of /settings; by reading, by TA-0259's finisher on 2026-12-23, after its correctness reviewer saw the same of a list's page turn, whose message was 4,300 pixels above the pager
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
+- added: 2026-12-23
+
+### TA-0302 · feature · A moderator cannot take back the link of a custom name to a tag
+- do: a moderator removes the link of a custom name on the fanon page where it was made; from then on no author is offered that tag for that name, the name can be linked to another tag, and the link no longer keeps its two tags from being deleted or given another type; what authors have already adopted stays as it is; an adoption running at that moment still finds the tag at its type, which today only the stored link assures (DF-0042)
+- why: a link made to the wrong tag stands for good, since nothing on the site removes one: its authors go on being offered the wrong tag, and the delete and the change of type of both tags are refused over a use the moderator cannot clear; found by TA-0215's correctness and fidelity reviewers on 2026-12-23 and confirmed by its finisher, both by reading
+- code: TheCanalaveLibrary.Core/Tags/IFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/FanonEndpoints.cs, TheCanalaveLibrary.Client/Tags/ClientFanonWriteService.cs, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
 - added: 2026-12-23
