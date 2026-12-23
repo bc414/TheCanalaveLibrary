@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using TheCanalaveLibrary.Core;
@@ -71,11 +72,11 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         if (Database.CurrentTransaction is not null || !ChangeTracker.HasChanges())
-            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            return await SaveTrackedAsync(acceptAllChangesOnSuccess, cancellationToken);
 
         // Accepted only once committed: a retry after a rollback still has every change to write.
         int written = await WriteTransaction.CommitOnceAsync(
-            this, ct => base.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct), cancellationToken);
+            this, ct => SaveTrackedAsync(acceptAllChangesOnSuccess: false, ct), cancellationToken);
         if (acceptAllChangesOnSuccess) ChangeTracker.AcceptAllChanges();
         return written;
     }
@@ -86,6 +87,25 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     /// </summary>
     public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
         Task.Run(() => SaveChangesAsync(acceptAllChangesOnSuccess)).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// EF refuses to save an account whose concurrency stamp changed since it was read. That check is Identity's own
+    /// (<see cref="CanalaveUserStore.UpdateAsync"/>, which sets a new stamp): any other save, a setting or a
+    /// moderator's, stores only the columns it changed, so it locks the account and takes the stamp as it is now.
+    /// </summary>
+    private async Task<int> SaveTrackedAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+    {
+        foreach (EntityEntry<User> account in ChangeTracker.Entries<User>().Where(e => e.State == EntityState.Modified))
+        {
+            PropertyEntry<User, string?> stamp = account.Property(u => u.ConcurrencyStamp);
+            if (stamp.IsModified) continue;
+            List<string?> stored = await Database.SqlQuery<string?>(
+                $"""SELECT concurrency_stamp AS "Value" FROM "AspNetUsers" WHERE id = {account.Entity.Id} FOR NO KEY UPDATE""").ToListAsync(cancellationToken);
+            stamp.CurrentValue = stamp.OriginalValue = stored.SingleOrDefault();
+            stamp.IsModified = false; // a retry of this save takes it again
+        }
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     #region DbSets
 

@@ -106,12 +106,9 @@ public class User : IdentityUser<int>
     public PrivacySettings PrivacySettings { get; set; } = new PrivacySettings();
 
     // --- New-message email preference (owner ruling, WU-PrivateMessageEmail) ---
-    // Messaging-owned (owner ruling); its only deliberate writers are
+    // Messaging-owned (owner ruling); its only writers are
     // IMessagingWriteService.SetMyNewMessageEmailEnabledAsync and the messaging unsubscribe endpoint
-    // (/unsubscribe/messages/{token}), both set-based. Identity's full-row UserManager updates also
-    // rewrite it with whatever their User instance holds, so a caller loads that instance in the
-    // same call (layer2-services.md "Set-based writes leave a call's tracked copies stale";
-    // ServerModerationWriteService.LoadTargetUserAsync). A
+    // (/unsubscribe/messages/{token}), both set-based. A
     // scalar column, not a field inside the PrivacySettings JSON beside AllowPrivateMessages:
     // UpdatePrivacySettingsAsync replaces that JSON group wholesale from the privacy form, which
     // would reset this on every privacy save. Default on (a derived default);

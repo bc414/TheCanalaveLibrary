@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0040
+next id: DF-0041
 
 ## Entries
 
@@ -237,3 +237,9 @@ next id: DF-0040
 - why: a page's one read brings the stored value of everything it shows, so storing all of it drops an edit without a word or has another value saved in its place, as the story editor's links and arcs, the spotlight settings, a new folder's rating and a poll's ticks each did; `AcceptedActionReloadTests` of the unit tests finds a field the component itself binds to a control, not a property bound through another object, as an arc's row and a poll's ticks are, nor what a child component edits
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
 - taken: 2026-12-22
+
+### DF-0040 · convention · Which writes lock an account before they decide on its status or its auto-approve standing
+- default: every transaction that reads an account's status, suspension end or auto-approve standing and then writes one of them locks the account's row (`FOR NO KEY UPDATE`) before that read, as the moderator's actions do through `LockTargetUserAsync`
+- why: a warning decided before another moderator's ban committed would lift the ban, and nothing fails when a new writer forgets the lock
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- taken: 2026-12-23

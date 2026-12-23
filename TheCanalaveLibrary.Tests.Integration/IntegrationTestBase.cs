@@ -430,21 +430,21 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     }
 
     /// <summary>
-    /// Runs <paramref name="write"/> while <paramref name="deleteSql"/> is still uncommitted on another connection,
-    /// and commits the delete once the write waits on it: the write's reads still see the row its foreign keys refuse.
+    /// Runs <paramref name="write"/> while the change <paramref name="sql"/> makes is still uncommitted on another
+    /// connection, and commits it once the write waits on it: what the write read first is still the row as it was.
     /// </summary>
-    protected async Task WhileDeletingAsync(string deleteSql, Func<Task> write)
+    protected async Task WhileUncommittedAsync(string sql, Func<Task> write)
     {
-        await using NpgsqlConnection deleter = new(ConnectionString);
-        await deleter.OpenAsync();
-        await using NpgsqlTransaction delete = await deleter.BeginTransactionAsync();
-        await using NpgsqlCommand command = new(deleteSql, deleter, delete);
+        await using NpgsqlConnection other = new(ConnectionString);
+        await other.OpenAsync();
+        await using NpgsqlTransaction change = await other.BeginTransactionAsync();
+        await using NpgsqlCommand command = new(sql, other, change);
         await command.ExecuteNonQueryAsync();
 
         Task writing = write();
         (await WaitUntilAsync(async () => writing.IsCompleted || await AnyLockWaitAsync())).Should().BeTrue();
-        writing.IsCompleted.Should().BeFalse("the write waits for the delete it met");
-        await delete.CommitAsync();
+        writing.IsCompleted.Should().BeFalse("the write waits for the change it met");
+        await change.CommitAsync();
         await writing;
     }
 

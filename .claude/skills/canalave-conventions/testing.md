@@ -354,8 +354,8 @@ repeats the initial load's `SELECT`), pass `fireOnMatch: 2` so the interceptor f
 match. Precedent: `CounterSymmetryTests.SetState_TheEnsuredRowDeletedBeforeItsReRead_*`.
 
 A parent looked up in the same statement as the insert (a flush's join) leaves no command to interleave
-before: `WhileDeletingAsync` holds the delete uncommitted while the write starts, and commits it once the
-write waits on it. Precedent: `ViewCountFlushTests.ViewsOfAStoryBeingDeleted_*`.
+before: `WhileUncommittedAsync` holds the delete, or any other change, uncommitted while the write starts,
+and commits it once the write waits on it. Precedent: `ViewCountFlushTests.ViewsOfAStoryBeingDeleted_*`.
 
 **A service with a second dependency on the write context can't use `CreateService` as is.** It resolves
 every dependency but the context from the scope, so a scoped collaborator that takes

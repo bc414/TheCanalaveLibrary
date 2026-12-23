@@ -156,7 +156,7 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
             new() { ["enable"] = "true", ["returnUrl"] = "/" }, sendTo: "/content-gate/mature"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await users.UpdateAsync(readBefore)).Succeeded.Should().BeFalse("it would put the old setting back");
+        (await users.UpdateAsync(readBefore)).Succeeded.Should().Be(!changedMeanwhile, "the choice alone refuses no other change");
         (await StoredAsync(userId)).Mature.Should().BeTrue();
         CookieAuthenticationOptions cookie = Factory.Services
             .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);

@@ -133,14 +133,9 @@ Mechanics:
   what the set-based write touched, or never track it; the gate's clear ends the staleness with the call.
   A write from **another** scope (an HTTP request, another user's circuit) between a call's load and its
   save is not seen at all. That is harmless while the copy only feeds a tracked save, which writes the
-  columns it changed, but a **full-row writer** turns it into a silent revert. Identity's `UserManager`
-  update family (`UpdateAsync`, `UpdateSecurityStampAsync`, …) marks every column modified, and no
-  other `User` write but the consent endpoint's (`ContentGateEndpoints`) touches `concurrency_stamp`, so
-  Identity's concurrency check passes and every column changed since the load goes back to the old value:
-  a counter, a member's message-email unsubscribe. So a method that hands a `User` to `UserManager`, or
-  decides on its current values, loads it in the same call (`ServerModerationWriteService.LoadTargetUserAsync`;
-  the report-driven account action inside its `WriteTransaction`); what remains is the milliseconds
-  between that load and the save, Identity's own design, accepted.
+  columns it changed; a full-row write (`DbContext.Update`) silently undoes the other one, so never make
+  one (`FullRowWriteTests`). Which writes lock an account before they decide on its status or its
+  auto-approve standing: `DEFAULTS.md`.
   **A gate that only reads another entity's values projects them; it never tracks the entity**
   (`.claude/rules/layers/services.md`, Gates project what they read).
 - **Non-circuit consumers may still inject `ReadOnlyApplicationDbContext` directly**
@@ -1671,11 +1666,8 @@ transport and the outbound pipeline (§"Outbound email pipeline" → "Feature-ow
   `PrivacySettings` JSON beside
   `AllowPrivateMessages`: `ServerUserSettingsService.UpdatePrivacySettingsAsync` replaces that JSON
   group wholesale from the privacy form's DTO, so a field inside it would reset on every privacy
-  save. Its only deliberate writers are `IMessagingWriteService.SetMyNewMessageEmailEnabledAsync` and
-  the messaging unsubscribe endpoint, both set-based. Identity's full-row `UserManager` updates also
-  rewrite it, with whatever value their `User` instance holds, so the moderator's account actions load
-  that instance in the same call (§"Read-Context Concurrency: Factory Per Method" → "Set-based writes
-  leave a call's tracked copies stale"); otherwise one could undo an unsubscribe.
+  save. Its only writers are `IMessagingWriteService.SetMyNewMessageEmailEnabledAsync` and
+  the messaging unsubscribe endpoint, both set-based.
 - **The suppression watermark, `ConversationParticipant.LastNotifiedTimestamp`** (nullable).
   Written only by the composer's after-send hook, set-based. No other code assigns it.
 
@@ -2023,9 +2015,7 @@ consequences bind all new work:
    `.claude/rules/features/moderation.md`.
 
 **The report-driven account action is a resolve path** (the lock and guard above; it tells a member
-reporter the outcome — spec §5.21 "reporters always learn the outcome"). Inside the transaction the
-counter step runs after the security-stamp bump: `UserManager` writes every column of the tracked
-user, so a `User`-target decrement made before it would be overwritten with the loaded value.
+reporter the outcome — spec §5.21 "reporters always learn the outcome").
 
 **The account-status transition table.** Enforced in both `ApplyAccountAction*`
 entry points before any mutation. A *live* suspension is `Suspended` with `SuspendedUntilUtc > now`.

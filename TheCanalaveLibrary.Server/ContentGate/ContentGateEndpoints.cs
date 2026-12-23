@@ -77,13 +77,9 @@ public static class ContentGateEndpoints
                 User? user = await userManager.GetUserAsync(http.User);
                 if (user is not null)
                 {
-                    // Not by UserManager, which would refuse the choice when another of its writes came first. The
-                    // new stamp makes it refuse the reverse: a write that read the account before the choice, and
-                    // would put the old setting back with the rest of the row.
+                    // Not by UserManager, which would refuse the choice when another of its writes came first.
                     await writeDb.Users.Where(u => u.Id == user.Id)
-                        .ExecuteUpdateAsync(set => set
-                            .SetProperty(u => u.ShowMatureContent, enable)
-                            .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()));
+                        .ExecuteUpdateAsync(set => set.SetProperty(u => u.ShowMatureContent, enable));
                     user.ShowMatureContent = enable; // what the claim is made from
                     await signInManager.RefreshSignInAsync(user);
                 }

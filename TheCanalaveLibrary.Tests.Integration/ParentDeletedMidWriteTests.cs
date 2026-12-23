@@ -279,16 +279,16 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 .Should().Be(1, "the founder's deletion does not stop the assignment");
         },
         ["reports.reported_user_id · ApplyAccountActionToUser"] = t => t.RefusesAsync<ServerModerationWriteService, KeyNotFoundException>(
-            "INSERT INTO reports", t.DeleteTarget,
+            "FOR NO KEY UPDATE", t.DeleteTarget,
             s => s.ApplyAccountActionToUserAsync(t._targetId, 1, ModeratorActionType.WarnUser, "spam"), $"User {t._targetId} was not found."),
         ["reports.reported_user_id · ReinstateUser"] = async t =>
         {
             await t.ExecuteAsync($"UPDATE \"AspNetUsers\" SET account_status = {(short)AccountStatusEnum.Banned} WHERE id = {t._targetId};");
-            await t.RefusesAsync<ServerModerationWriteService, KeyNotFoundException>("INSERT INTO reports", t.DeleteTarget,
+            await t.RefusesAsync<ServerModerationWriteService, KeyNotFoundException>("FOR NO KEY UPDATE", t.DeleteTarget,
                 s => s.ReinstateUserAsync(t._targetId, "appealed"), $"User {t._targetId} was not found.");
         },
         ["reports.reported_user_id · SetCanAutoApprove"] = t => t.RefusesAsync<ServerModerationWriteService, KeyNotFoundException>(
-            "INSERT INTO reports", t.DeleteTarget,
+            "FOR NO KEY UPDATE", t.DeleteTarget,
             s => s.SetCanAutoApproveAsync(t._targetId, false, 1, "spam"), $"User {t._targetId} was not found."),
 
         ["notifications.recipient_user_id · NotifyNewSiteAnnouncement"] = async t =>
@@ -475,7 +475,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
     private async Task LeavesOutAsync<TService>(string deleteSql, Func<TService, Task> write) where TService : notnull
     {
         using IServiceScope scope = Factory.Services.CreateScope();
-        await WhileDeletingAsync(deleteSql, () => write(scope.ServiceProvider.GetRequiredService<TService>()));
+        await WhileUncommittedAsync(deleteSql, () => write(scope.ServiceProvider.GetRequiredService<TService>()));
     }
 
     private async Task RefusesABookingAsync(int? recommendationId, string deleteSql, string message)

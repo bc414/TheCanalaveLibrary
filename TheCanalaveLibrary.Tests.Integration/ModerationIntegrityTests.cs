@@ -741,7 +741,7 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
         User user = await LoadUserAsync(target);
         user.AccountStatus.Should().Be(AccountStatusEnum.Suspended);
         user.EmailOnNewMessage.Should().BeFalse(
-            "the stamp bump writes every column of the User it is given; a stale copy undid the unsubscribe");
+            "a stamp bump that wrote every column of a stale copy undid the unsubscribe");
         user.ActiveReportCount.Should().Be(1, "the same stale copy put the counter back to its old value");
     }
 
@@ -808,8 +808,8 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     [InlineData(ModeratorActionType.BanUser)]
     public async Task AReportDrivenEjection_OfAReportedUser_KeepsTheDecrement_PastTheStampBump(ModeratorActionType action)
     {
-        // UserManager.UpdateSecurityStampAsync writes every column of the tracked user, so a decrement of
-        // the user's own ActiveReportCount made before the bump was overwritten with the loaded value.
+        // Identity's base store writes the whole row back as it was loaded, so a decrement of the user's
+        // own ActiveReportCount made before it was lost.
         int target = await SeedUserAsync("Target");
         long report = await SubmitAsAsync(await SeedUserAsync("R1"), ReportedEntityType.User, target);
         await SubmitAsAsync(await SeedUserAsync("R2"), ReportedEntityType.User, target);

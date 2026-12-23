@@ -113,7 +113,7 @@ public class ViewCountFlushTests(PostgresFixture postgres) : IntegrationTestBase
         await RecordViewAsync(doomedStoryId);
         await RecordViewAsync(_storyId);
 
-        await WhileDeletingAsync($"DELETE FROM stories WHERE story_id = {doomedStoryId}", FlushAsync);
+        await WhileUncommittedAsync($"DELETE FROM stories WHERE story_id = {doomedStoryId}", FlushAsync);
 
         (await LoadTodayViewsAsync(_storyId)).Should().Be(1);
         (await CountRowsAsync(doomedStoryId)).Should().Be(0);

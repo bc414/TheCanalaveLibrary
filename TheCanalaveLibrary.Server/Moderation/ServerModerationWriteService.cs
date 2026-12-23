@@ -374,7 +374,7 @@ public class ServerModerationWriteService(
             // a reported story means warning that story's author — see layer2-services.md §"Account
             // actions — target resolution and the report-as-audit-record rule".
             int targetId = await ResolveActionTargetUserIdAsync(report.ReportedEntityType, report.ReportedEntityId);
-            User targetUser = await writeDb.Users.SingleOrDefaultAsync(u => u.Id == targetId)
+            User targetUser = await LockTargetUserAsync(targetId)
                 ?? throw new ModerationValidationException([NoAccountToActOn]);
 
             // A standing ban answers this report (derived, refined by the
@@ -403,9 +403,7 @@ public class ServerModerationWriteService(
             if (!alreadyBanned)
                 await BumpSecurityStampIfEjectingAsync(targetUser, newStatus);
 
-            // This IS a resolve path, so it decrements like its two siblings do. It runs after the stamp
-            // bump on purpose: UserManager writes every column of the tracked user, so a User-target
-            // decrement made before it would be overwritten with the loaded value.
+            // This IS a resolve path, so it decrements like its two siblings do.
             await AdjustActiveReportCountAsync(report.ReportedEntityType, report.ReportedEntityId, -1);
 
             return (targetId, report.ReporterUserId, alreadyBanned);
@@ -431,31 +429,34 @@ public class ServerModerationWriteService(
         if (targetUserId == modId)
             throw new ModerationValidationException(["You can't apply an account action to yourself."]);
 
-        User targetUser = await LoadTargetUserAsync(targetUserId)
-            ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            User targetUser = await LockTargetUserAsync(targetUserId)
+                ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
 
-        if (!await writeDb.ReportReasons.AnyAsync(rr => rr.ReportReasonId == reasonId))
-            throw new ModerationValidationException(["Choose a reason for this action."]);
+            if (!await writeDb.ReportReasons.AnyAsync(rr => rr.ReportReasonId == reasonId))
+                throw new ModerationValidationException(["Choose a reason for this action."]);
 
-        DateTime now = DateTime.UtcNow;
-        EnsureLegalAccountTransition(targetUser, action, suspendedUntilUtc, now);
+            DateTime now = DateTime.UtcNow;
+            EnsureLegalAccountTransition(targetUser, action, suspendedUntilUtc, now);
 
-        // The Report row IS the audit record — there is no separate moderation-action table. A
-        // moderator acting without a member report files one.
-        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, reason, reason,
-            modId, now);
+            // The Report row IS the audit record — there is no separate moderation-action table. A
+            // moderator acting without a member report files one.
+            AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, reason, reason,
+                modId, now);
 
-        // No AdjustActiveReportCountAsync call: the row opens and resolves in one step, so the
-        // +1/-1 pair every other path makes would cancel out.
-        ApplyStatus(targetUser, newStatus, suspendedUntilUtc);
-        await SaveAccountChangeAsync(targetUserId);
-        await BumpSecurityStampIfEjectingAsync(targetUser, newStatus);
+            // No AdjustActiveReportCountAsync call: the row opens and resolves in one step, so the
+            // +1/-1 pair every other path makes would cancel out.
+            ApplyStatus(targetUser, newStatus, suspendedUntilUtc);
+            await writeDb.SaveChangesAsync();
+            await BumpSecurityStampIfEjectingAsync(targetUser, newStatus);
+        });
 
         // Guardrail (owner ruling): this report is moderator-filed (ReporterUserId == modId), so it
         // must NOT send ReportReceived (80) or ReportResolved (81). Those are null-sourced now, so
         // drop-self no longer protects this path — wiring them here would mail the moderator receipts
         // for their own action. Only the target's account notification (72/73/74) is sent.
-        await NotifyAccountActionAsync(targetUser.Id, action, modId);
+        await NotifyAccountActionAsync(targetUserId, action, modId);
     }
 
     public async Task ReinstateUserAsync(int targetUserId, string reason)
@@ -465,28 +466,31 @@ public class ServerModerationWriteService(
         if (targetUserId == modId)
             throw new ModerationValidationException(["You can't apply an account action to yourself."]);
 
-        User targetUser = await LoadTargetUserAsync(targetUserId)
-            ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            User targetUser = await LockTargetUserAsync(targetUserId)
+                ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
 
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new ModerationValidationException(["A reason is required."]);
-        string trimmed = reason.Trim();
-        // Report.ActionTaken's existing column cap — refused as a 400 rather than a 500. Picks no new number.
-        if (trimmed.Length > ModerationConstants.MaxReasonLength)
-            throw new ModerationValidationException(["That reason is too long."]);
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ModerationValidationException(["A reason is required."]);
+            string trimmed = reason.Trim();
+            // Report.ActionTaken's existing column cap — refused as a 400 rather than a 500. Picks no new number.
+            if (trimmed.Length > ModerationConstants.MaxReasonLength)
+                throw new ModerationValidationException(["That reason is too long."]);
 
-        if (targetUser.AccountStatus == AccountStatusEnum.Active)
-            throw new ModerationValidationException(["This account is already active."]);
+            if (targetUser.AccountStatus == AccountStatusEnum.Active)
+                throw new ModerationValidationException(["This account is already active."]);
 
-        // The only writer of Active, and the only way out of Banned. The audit row is
-        // the moderator-initiated shape (layer2-services.md §"Account actions"), reason "Other" — the
-        // administrative-row precedent — and opened and resolved together, so ActiveReportCount is
-        // untouched. No stamp bump (nothing to eject) and no notification (no type exists).
-        ApplyStatus(targetUser, AccountStatusEnum.Active, suspendedUntilUtc: null);
-        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, OtherReportReasonId,
-            trimmed, trimmed, modId, DateTime.UtcNow);
+            // The only writer of Active, and the only way out of Banned. The audit row is
+            // the moderator-initiated shape (layer2-services.md §"Account actions"), reason "Other" — the
+            // administrative-row precedent — and opened and resolved together, so ActiveReportCount is
+            // untouched. No stamp bump (nothing to eject) and no notification (no type exists).
+            ApplyStatus(targetUser, AccountStatusEnum.Active, suspendedUntilUtc: null);
+            AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, OtherReportReasonId,
+                trimmed, trimmed, modId, DateTime.UtcNow);
 
-        await SaveAccountChangeAsync(targetUserId);
+            await writeDb.SaveChangesAsync();
+        });
     }
 
     // ── Group rescue (owner ruling, WU-UserDeletion 2026-10-13) ──────
@@ -698,34 +702,37 @@ public class ServerModerationWriteService(
         if (targetUserId == modId)
             throw new ModerationValidationException(["You can't change your own auto-approve standing."]);
 
-        User targetUser = await LoadTargetUserAsync(targetUserId)
-            ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            User targetUser = await LockTargetUserAsync(targetUserId)
+                ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
 
-        if (!await writeDb.ReportReasons.AnyAsync(rr => rr.ReportReasonId == reasonId))
-            throw new ModerationValidationException(["Choose a reason for this action."]);
+            if (!await writeDb.ReportReasons.AnyAsync(rr => rr.ReportReasonId == reasonId))
+                throw new ModerationValidationException(["Choose a reason for this action."]);
 
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new ModerationValidationException(["A reason is required."]);
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ModerationValidationException(["A reason is required."]);
 
-        // Unchanged value → no-op, no audit row (nothing happened to record).
-        if (targetUser.CanAutoApprove == canAutoApprove) return;
+            // Unchanged value → no-op, no audit row (nothing happened to record).
+            if (targetUser.CanAutoApprove == canAutoApprove) return;
 
-        // Report.ActionTaken's existing column cap — refused as a 400 rather than letting
-        // the insert fail as a 500. Picks no new number. The trimmed reason, being shorter, fits Notes too.
-        string trimmed = reason.Trim();
-        string actionTaken = $"Auto-approve {(canAutoApprove ? "restored" : "revoked")}: {trimmed}";
-        if (actionTaken.Length > ModerationConstants.MaxReasonLength)
-            throw new ModerationValidationException(["That reason is too long."]);
+            // Report.ActionTaken's existing column cap — refused as a 400 rather than letting
+            // the insert fail as a 500. Picks no new number. The trimmed reason, being shorter, fits Notes too.
+            string trimmed = reason.Trim();
+            string actionTaken = $"Auto-approve {(canAutoApprove ? "restored" : "revoked")}: {trimmed}";
+            if (actionTaken.Length > ModerationConstants.MaxReasonLength)
+                throw new ModerationValidationException(["That reason is too long."]);
 
-        targetUser.CanAutoApprove = canAutoApprove;
+            targetUser.CanAutoApprove = canAutoApprove;
 
-        // The Report row IS the audit record (layer2-services.md §"Account actions") — same
-        // moderator-initiated shape as ApplyAccountActionToUserAsync; opened and resolved together,
-        // so ActiveReportCount is untouched. No notification (owner silent).
-        AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, trimmed, actionTaken,
-            modId, DateTime.UtcNow);
+            // The Report row IS the audit record (layer2-services.md §"Account actions") — same
+            // moderator-initiated shape as ApplyAccountActionToUserAsync; opened and resolved together,
+            // so ActiveReportCount is untouched. No notification (owner silent).
+            AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, trimmed, actionTaken,
+                modId, DateTime.UtcNow);
 
-        await SaveAccountChangeAsync(targetUserId);
+            await writeDb.SaveChangesAsync();
+        });
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────
@@ -856,30 +863,14 @@ public class ServerModerationWriteService(
     }
 
     /// <summary>
-    /// Loads the target of a moderator-initiated account path as the database holds it now, tracked. Fresh
-    /// because it is each caller's first load of the user, on a context the <see cref="WriteGate"/> leaves
-    /// empty between a circuit's calls (a request's scope is new): the transition checks decide on the current status, and
-    /// <see cref="BumpSecurityStampIfEjectingAsync"/>'s full-row <c>UserManager</c> write puts back every
-    /// column a stale copy held (a member's message-email unsubscribe, <c>ActiveReportCount</c>,
-    /// <c>ApprovedStorySubmissions</c>). The report-driven path's <see cref="WriteTransaction"/> clears the
-    /// tracker before its own load.
+    /// Locks the account a moderator acts on, to the end of the caller's transaction, and returns it tracked. What the
+    /// caller decides on it (a warning never lifts a ban) then still holds when it saves, the status and the security
+    /// stamp land together, and the account cannot be deleted under the report row that names it.
     /// </summary>
-    private Task<User?> LoadTargetUserAsync(int userId) =>
-        writeDb.Users.SingleOrDefaultAsync(u => u.Id == userId);
-
-    /// <summary>Saves a moderator-initiated account change with its audit row. An account deleted since
-    /// <see cref="LoadTargetUserAsync"/> is answered as that load's caller answers a missing one.</summary>
-    private async Task SaveAccountChangeAsync(int targetUserId)
-    {
-        try
-        {
-            await writeDb.SaveChangesAsync();
-        }
-        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, ReportedUserForeignKey))
-        {
-            throw new KeyNotFoundException($"User {targetUserId} was not found.");
-        }
-    }
+    private async Task<User?> LockTargetUserAsync(int userId) =>
+        (await writeDb.Users
+            .FromSql($"""SELECT * FROM "AspNetUsers" WHERE id = {userId} FOR NO KEY UPDATE""")
+            .ToListAsync()).SingleOrDefault();
 
     /// <summary>
     /// Writes the status. <c>SuspendedUntilUtc</c> is set only when the resulting status is
@@ -896,9 +887,8 @@ public class ServerModerationWriteService(
     /// Kill any already-open session for Suspend/Ban (not Warn — a warning must not log the user out) —
     /// WU38a. IdentityRevalidatingAuthenticationStateProvider re-checks the security stamp every 30
     /// minutes; a mismatch ends the live circuit, and the next sign-in attempt is blocked by
-    /// CanalaveSignInManager.CanSignInAsync. <c>UserManager</c> writes every column of
-    /// <paramref name="targetUser"/>, so the caller must have loaded it fresh
-    /// (<see cref="LoadTargetUserAsync"/>, or after <see cref="WriteTransaction"/>'s clear).
+    /// CanalaveSignInManager.CanSignInAsync. The caller holds the account locked
+    /// (<see cref="LockTargetUserAsync"/>), so no other change to it can have this one refused.
     /// </summary>
     private async Task BumpSecurityStampIfEjectingAsync(User targetUser, AccountStatusEnum newStatus)
     {
