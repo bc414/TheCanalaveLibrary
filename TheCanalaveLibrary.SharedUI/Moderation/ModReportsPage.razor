@@ -29,12 +29,16 @@
 
     @* Queue-level feedback for a failed Claim or reload: the action panel's error slot shows only
        inside an open panel, which may be absent or belong to another report. *@
-    <ErrorAlert Message="@_queueError" Messages="@(_reloadError is null ? null : [_reloadError])"
-                ShowSignIn="@(_queueErrorIsSessionExpired || _reloadErrorIsSessionExpired)" />
+    <ErrorAlert Message="@_queueError" Messages="@([.. _readError, .. Loader.OutOfDate ?? []])"
+                ShowSignIn="@(_queueErrorIsSessionExpired || _readErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
 
-    @if (_loading || Reports is null)
+    @if (Reports is null || _showResolved != _queueHasResolved)
     {
-        <p class="text-sm text-(--color-text-muted)">Loading…</p>
+        @* The box can be ticked before the queue is first read: once its own read has failed, none is on its way. *@
+        @if (_readError.Count == 0)
+        {
+            <p class="text-sm text-(--color-text-muted)">Loading…</p>
+        }
     }
     else if (Reports.Length == 0)
     {
@@ -193,13 +197,11 @@
 </div>
 
 @code {
-    // Persisted across the prerender→interactive handoff — restored via ??= in OnInitializedAsync.
-    // Toggle/post-action reloads go through LoadAsync (plain assignment; persistence only reads
-    // at hydration, later writes are harmless).
+    // Persisted across the prerender→interactive handoff (persistence only reads at hydration, later
+    // writes are harmless).
     [PersistentState]
     public ReportQueueItemDto[]? Reports { get; set; }
 
-    private bool _loading = true;
     private bool _showResolved;
     private bool _queueHasResolved; // what the shown queue was loaded with
 
@@ -217,39 +219,26 @@
     private bool _actionErrorIsSessionExpired;
     private string? _queueError; // a refusal whose report has no panel open: no reload takes it away
     private bool _queueErrorIsSessionExpired;
-    private string? _reloadError; // a failed reload's own, which the next one takes away
-    private bool _reloadErrorIsSessionExpired;
+    private IReadOnlyList<string> _readError = []; // the Show resolved box's failed read, which the next read takes away
+    private bool _readErrorIsSessionExpired;
+
+    private PageLoader Loader => field ??= new(Logger, "the report queue", () => []);
 
     protected override async Task OnInitializedAsync()
     {
-        // ??= — skip the fetch when [PersistentState] restored the prerendered queue.
-        Reports ??= await ModerationService.GetReportQueueAsync(_showResolved);
-        _loading = false;
+        // Skip the fetch when [PersistentState] restored the prerendered queue.
+        if (Reports is null) await Loader.ShowAsync(ReadQueueAsync);
     }
 
-    // Counts the loads: the Show resolved box stays open to a click during one, so an answer a later load overtook
-    // is dropped.
-    private int _loads;
-
-    private Task LoadAsync() => ReadQueueAsync().UnlessOvertaken(() => _loads, Logger);
-
-    private async Task ReadQueueAsync()
+    private async Task<Action> ReadQueueAsync()
     {
-        int load = ++_loads;
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
-        _loading = true;
-        try
+        bool withResolved = _showResolved;
+        ReportQueueItemDto[] reports = await ModerationService.GetReportQueueAsync(withResolved);
+        return () =>
         {
-            bool withResolved = _showResolved;
-            ReportQueueItemDto[] reports = await ModerationService.GetReportQueueAsync(withResolved);
-            if (load != _loads) return;
-            Reports = reports;
-            _queueHasResolved = withResolved;
-        }
-        finally
-        {
-            if (load == _loads) _loading = false; // a refused reload leaves the queue it had on screen
-        }
+            (Reports, _queueHasResolved) = (reports, withResolved);
+            (_readError, _readErrorIsSessionExpired) = ([], false);
+        };
     }
 
     private async Task HandleShowResolvedChangedAsync()
@@ -257,48 +246,24 @@
         ClearErrors();
         try
         {
-            await LoadAsync();
+            await Loader.ShowAsync(ReadQueueAsync);
         }
         catch (Exception ex)
         {
-            _showResolved = _queueHasResolved;
-            _reloadError = Logger.UserMessageFor(ex, "Reloading the report queue failed unexpectedly");
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
+            _readError = [Logger.UserMessageFor(ex, "Reading the report queue failed unexpectedly")];
+            _readErrorIsSessionExpired = ex is SessionExpiredException;
         }
-    }
-
-    /// <summary>The reload after an accepted action. Its failure is the queue's, not the action's, whose
-    /// panel has closed: the queue still on screen lists the report as it was before.</summary>
-    private async Task ReloadAfterActionAsync()
-    {
-        try
-        {
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            _reloadError = "Your action went through, but the queue below is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the report queue after an action failed unexpectedly");
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
-        }
+        _showResolved = _queueHasResolved; // where the last read failed, an action's reload included
     }
 
     /// <summary>The reload after a refused action, since another moderator may have resolved the report first. The
     /// refusal stays in the panel while its report is still open; once it is not, the panel closes and the
-    /// refusal shows over the queue. A failed reload's message is the queue's, beside the refusal, never instead of it.</summary>
+    /// refusal shows over the queue.</summary>
     private async Task ReloadAfterRefusalAsync(long reportId, Exception refusal)
     {
-        try
-        {
-            await LoadAsync();
-            if (Reports?.Any(r => r.ReportId == reportId && r.Status is ReportStatusEnum.Open or ReportStatusEnum.UnderReview) != true)
-                CloseActionPanelOf(reportId);
-        }
-        catch (Exception ex)
-        {
-            _reloadError = Logger.UserMessageFor(ex, "Reloading the report queue after a refusal failed unexpectedly");
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
-        }
+        await Loader.ReloadAsync(ReadQueueAsync, refused: true);
+        if (Reports?.Any(r => r.ReportId == reportId && r.Status is ReportStatusEnum.Open or ReportStatusEnum.UnderReview) != true)
+            CloseActionPanelOf(reportId);
         ShowRefusal(reportId, ExceptionPresenter.GetUserMessage(refusal), isSessionExpired: false);
     }
 
@@ -316,7 +281,7 @@
     {
         (_actionError, _actionErrorIsSessionExpired) = (null, false);
         (_queueError, _queueErrorIsSessionExpired) = (null, false);
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
+        (_readError, _readErrorIsSessionExpired) = ([], false);
     }
 
     private async Task ClaimAsync(long reportId)
@@ -326,7 +291,7 @@
         try
         {
             await ModerationService.ClaimReportAsync(reportId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex)
         {
@@ -371,7 +336,7 @@
         {
             await ModerationService.ResolveNoActionAsync(reportId, _actionNotes);
             CloseActionPanelOf(reportId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
@@ -399,7 +364,7 @@
         {
             await ModerationService.ResolveWithRemovalAsync(report.ReportId, _actionNotes);
             CloseActionPanelOf(report.ReportId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
@@ -444,7 +409,7 @@
             await ModerationService.ApplyAccountActionAsync(
                 reportId, action, submission.Reason, submission.SuspendedUntilUtc);
             CloseActionPanelOf(reportId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {

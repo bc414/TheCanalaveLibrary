@@ -41,9 +41,14 @@
     </div>
 
     @* Lists *@
+    <ErrorAlert Messages="@Loader.OutOfDate" ShowSignIn="@Loader.OutOfDateIsSessionExpired" />
     @if (MyLists is null)
     {
-        <p class="text-(--color-text-muted)"><em>Loading…</em></p>
+        @* A list can be made before the lists are first read: once the reload after it has failed, none are on their way. *@
+        @if (Loader.OutOfDate is null)
+        {
+            <p class="text-(--color-text-muted)"><em>Loading…</em></p>
+        }
     }
     else if (MyLists.Count == 0)
     {
@@ -99,9 +104,17 @@
     private bool _createErrorsIsSessionExpired;
     private CustomListSummaryDto? _pendingDelete;
 
+    private PageLoader Loader => field ??= new(Logger, "a member's lists", () => []);
+
     protected override async Task OnInitializedAsync()
     {
-        MyLists ??= await CustomListService.GetMyListsAsync(); // restore-or-fetch
+        if (MyLists is null) await Loader.ShowAsync(ReadListsAsync); // restore-or-fetch
+    }
+
+    private async Task<Action> ReadListsAsync()
+    {
+        List<CustomListSummaryDto> lists = await CustomListService.GetMyListsAsync();
+        return () => MyLists = lists;
     }
 
     private async Task CreateListAsync()
@@ -115,7 +128,7 @@
             await CustomListService.CreateListAsync(_newListName, _newListIsPublic);
             _newListName = "";
             _newListIsPublic = false;
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadListsAsync);
         }
         catch (Exception ex)
         {
@@ -137,46 +150,17 @@
         try
         {
             await CustomListService.DeleteListAsync(listId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadListsAsync);
         }
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Deleting list {ListId} failed unexpectedly", listId);
             _createErrors = ExceptionPresenter.GetUserMessages(ex);
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
-            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+            // Another tab deleted the list: its row stops offering Delete.
+            if (ex is KeyNotFoundException) await Loader.ReloadAsync(ReadListsAsync, refused: true);
         }
         _pendingDelete = null;
-    }
-
-    // The reload after an accepted action. Its failure is the lists', never the action's refusal.
-    private async Task ReloadAfterActionAsync()
-    {
-        try
-        {
-            MyLists = await CustomListService.GetMyListsAsync(); // plain assignment, never a restore site
-        }
-        catch (Exception ex)
-        {
-            _createErrors = ["Your action went through, but the lists below are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the lists after an action failed unexpectedly")];
-            _createErrorsIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
-
-    // Another tab deleted the list: reload, so its row stops offering Delete. A failed reload is added after
-    // the refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
-    {
-        try
-        {
-            MyLists = await CustomListService.GetMyListsAsync();
-        }
-        catch (Exception ex)
-        {
-            _createErrors = [.. _createErrors ?? [], Logger.UserMessageFor(ex, "Reloading the lists after a refusal failed unexpectedly")];
-            _createErrorsIsSessionExpired = ex is SessionExpiredException;
-        }
     }
 
     private static string VisibilityBadgeClasses(bool isPublic) => isPublic

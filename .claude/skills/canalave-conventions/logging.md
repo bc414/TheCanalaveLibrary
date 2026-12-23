@@ -158,7 +158,7 @@ double-log rule):
    about. Components gain `ILogger<T>` for this (consistent with "services gain loggers when
    they gain something worth logging"). The log goes through `CatchSiteLogging`
    (`UserMessageFor` for one message, `ReloadMessageFor` for that of a reload that failed after an
-   accepted action, which has a `catch` of its own, `LogUnexpected` where the site shows the messages
+   action, accepted or refused, which has a `catch` of its own, `LogUnexpected` where the site shows the messages
    itself, as beside a view model's `ShowServerError` or `GetUserMessages`), never a
    catch site's own `IsUserFacing` gate: it also skips a WASM `ServerFaultException`, which the
    server already logged.

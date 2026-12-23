@@ -3,6 +3,7 @@ paths:
   - TheCanalaveLibrary.SharedUI/**/*.razor
   - TheCanalaveLibrary.Server/**/*.razor
   - TheCanalaveLibrary.Client/**/*.razor
+  - TheCanalaveLibrary.SharedUI/Loading/**
   - TheCanalaveLibrary.Core/Sprites/**
   - TheCanalaveLibrary.SharedUI/wwwroot/js/**
   - TheCanalaveLibrary.Core/Http/**

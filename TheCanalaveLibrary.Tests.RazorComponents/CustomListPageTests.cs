@@ -61,6 +61,29 @@ public class CustomListPageTests : BunitContext
         host.WaitForAssertion(() => host.Find("title").TextContent.Should().Be("Other — Lists"));
     }
 
+    // The framework gives the first list's snapshot back once more with the move.
+    [Fact]
+    public async Task ARestoredList_ReadsNeitherItsHeaderNorItsStoriesAgain_AndTheNextListReadsBoth()
+    {
+        Services.AddScoped<IUserStoryInteractionWriteService>(_ => new FakeUserStoryInteractionWriteService());
+        Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
+        StoryListingDto kept = new(71, "Kept", null, null, 2, "Author", 1000, StoryStatusEnum.InProgress, Rating.T, DateTime.UtcNow, []);
+        await this.RestoreDeclarativeStateAsync<CustomListPage>((nameof(CustomListPage.Detail), _lists.Detail), (nameof(CustomListPage.Items), new[] { kept }));
+        _lists.Detail = new CustomListDetailDto(2, "Other", true, DateTime.UtcNow, OwnerId, "owner", 0);
+
+        IRenderedComponent<CustomListPage> cut = Render<CustomListPage>(p => p.Add(c => c.ListId, 1));
+
+        cut.Find("h1").TextContent.Should().Be("Shelf");
+        cut.Markup.Should().Contain("Kept");
+        _stories.LastByIdsPersonalScope.Should().BeNull();
+
+        cut.Render(p => p.Add(c => c.ListId, 2));
+
+        cut.Find("h1").TextContent.Should().Be("Other");
+        cut.Markup.Should().NotContain("Kept");
+        _stories.LastByIdsPersonalScope.Should().NotBeNull();
+    }
+
     private static RenderFragment ListPage(int listId) => builder =>
     {
         builder.OpenComponent<CustomListPage>(0);

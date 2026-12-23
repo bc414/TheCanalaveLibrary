@@ -22,7 +22,7 @@
    OnParametersSetAsync (WU-ComponentSoundness pattern). One responsive layout — simple stacked
    content, no desktop/mobile structural divergence. *@
 
-@if (_isLoading)
+@if (_shown.ListId != ListId)
 {
     <PageTitle>List</PageTitle>
     <p class="mx-auto w-full max-w-5xl px-4 py-6 text-(--color-text-muted) md:px-6"><em>Loading…</em></p>
@@ -98,6 +98,7 @@ else
                 }
             </div>
             <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
+            <ErrorAlert Messages="@Loader.OutOfDate" ShowSignIn="@Loader.OutOfDateIsSessionExpired" />
         </div>
 
         @* ── Owner: add stories ─────────────────────────────────────────────────── *@
@@ -162,7 +163,10 @@ else
     [PersistentState] public StoryListingDto[]? Items { get; set; }
 
     private IReadOnlyList<int> _storyIds = [];
-    private CustomListSortEnum? _storyIdsSort; // the sort _storyIds came in; null = to be fetched again
+    private bool _changed; // the header and the ids are to be read again: a story was added or removed, or the page has moved
+    // Saved since the last read began, which may answer with what they were before.
+    private string? _savedName;
+    private bool? _savedVisibility;
 
     // Mature count-line disclosure items (WU-AccessGate) — per-viewer deterministic, not persisted.
     private IReadOnlyList<GatedMetadataDto> _gatedItems = [];
@@ -170,8 +174,8 @@ else
         new Dictionary<int, UserStoryInteractionStateDto>();
     private CustomListSortEnum _sort = CustomListSortEnum.DateAddedDesc;
     private int _page = 1;
-    private (CustomListSortEnum Sort, int Page) _shown; // what Items came in, while _sort and _page are what was asked for
-    private bool _isLoading = true;
+    // What the page shows, while ListId, _sort and _page are what was asked for: no list until the first is read.
+    private (int ListId, CustomListSortEnum Sort, int Page) _shown = (int.MinValue, default, default);
     private int? _currentUserId;
     private IReadOnlyList<string>? _errors;
     private bool _errorsIsSessionExpired;
@@ -193,76 +197,65 @@ else
         _currentUserId = (await AuthState).User.GetUserId();
 
         _initialized = true; // before the load, so that a move during it starts its own
-        await LoadListAsync(restore: true).UnlessOvertaken(() => _loads, Logger);
+        await Loader.ShowAsync(ReadListAsync);
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        // Route-param dispatcher: /lists/{a} → /lists/{b} reuses this instance. Internal SPA
-        // navigations never prerender, so persisted values must not short-circuit the reload.
+        // Route-param dispatcher: /lists/{a} → /lists/{b} reuses this instance.
         if (!_initialized || ListId == _loadedListId) return;
-        // Detail stays until the plain fetch replaces it: a PageTitle render queued earlier in this
-        // batch still reads Detail.ListName after this method yields.
-        Items = null;
-        _storyIdsSort = null;
         _sort = CustomListSortEnum.DateAddedDesc;
         _page = 1;
         _renaming = false;
         _confirmingDelete = false;
         _errors = null;
         _errorsIsSessionExpired = false;
-        await LoadListAsync(restore: false).UnlessOvertaken(() => _loads, Logger);
+        // Also for a list gone back to before the next was read: the framework gives Detail its restored snapshot once more.
+        _shown.ListId = int.MinValue;
+        _changed = true;
+        await Loader.ShowAsync(ReadListAsync);
     }
 
-    // Counts the loads of a list, a page or a sort, so that an answer a later one overtook is dropped. A write's
-    // own answer asks instead whether the page still shows the list it was made on.
-    private int _loads;
+    private PageLoader Loader => field ??= new(Logger, "list {ListId}", () => [ListId]);
 
-    private async Task LoadListAsync(bool restore)
+    // A sort or a page turn reads only what it changes, but the first one after a story was added or removed reads the
+    // header and the ids again too. A write's own answer asks whether the page still shows the list it was made on.
+    private async Task<Action> ReadListAsync()
     {
-        int load = ++_loads;
-        _loadedListId = ListId;
-        _isLoading = true;
-        CustomListDetailDto? detail = (restore ? Detail : null) ?? await CustomListService.GetListDetailAsync(ListId);
-        if (load != _loads) return;
-        Detail = detail;
+        int listId = _loadedListId = ListId;
+        CustomListSortEnum sort = _sort;
+        (_savedName, _savedVisibility) = (null, null);
+        bool another = listId != _shown.ListId;
+        bool hasDetail = !_changed && Detail?.CustomListId == listId; // shown, or restored
+        CustomListDetailDto? detail = hasDetail ? Detail : await CustomListService.GetListDetailAsync(listId);
 
         // Real 404 instead of an inline soft-404 (WU-AccessGate Phase 1). Missing and
         // private-to-this-viewer stay deliberately indistinguishable (a list's existence is not
         // otherwise observable) — but as a genuine 404 status, not an indexable 200.
-        if (Detail is null) { Nav.NotFound(); _isLoading = false; return; }
+        if (detail is null) return () => { (Detail, _shown) = (null, (listId, sort, 1)); Nav.NotFound(); };
 
         // Mature count-line disclosure (WU-AccessGate): server returns [] for the owner
         // (Personal-plane reads already include their M entries) and for mature-on viewers.
-        IReadOnlyList<GatedMetadataDto> gatedItems = await CustomListService.GetListHiddenMatureAsync(ListId);
-        if (load != _loads) return;
-        _gatedItems = gatedItems;
-        await ReloadPageAsync(load, restored: Items);
-        if (load == _loads) _isLoading = false;
-    }
-
-    // Plain fetch — also the sort/page-change path, never short-circuited by persisted state: only the first
-    // load passes the listings it restored.
-    private async Task ReloadPageAsync(int load, StoryListingDto[]? restored = null)
-    {
-        CustomListSortEnum sort = _sort;
-        // Candidate ids always fetch on the first load (not persisted) so sort/page changes keep working.
-        IReadOnlyList<int> storyIds = _storyIdsSort == sort
-            ? _storyIds
-            : await CustomListService.GetListStoryIdsAsync(ListId, sort);
+        IReadOnlyList<GatedMetadataDto> gatedItems = another ? await CustomListService.GetListHiddenMatureAsync(listId) : _gatedItems;
+        IReadOnlyList<int> storyIds = another || _changed || sort != _shown.Sort
+            ? await CustomListService.GetListStoryIdsAsync(listId, sort)
+            : _storyIds;
         int lastPage = Math.Max(1, (int)Math.Ceiling(storyIds.Count / (double)PageSize));
         int page = Math.Min(_page, lastPage); // a removal may have emptied the last page
         int[] pageIds = [.. storyIds.Skip((page - 1) * PageSize).Take(PageSize)];
         // Order-preserving; the owner's own list hydrates Personal-plane, as its ids and count do.
-        StoryListingDto[] items = restored
-            ?? await StoryReadService.GetListingsByIdsAsync(pageIds, personalScope: IsOwner);
+        StoryListingDto[] items = (another && hasDetail ? Items : null) // restored
+            ?? await StoryReadService.GetListingsByIdsAsync(pageIds, personalScope: detail.OwnerUserId == _currentUserId);
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = items.Length > 0 && _currentUserId is not null
             ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. items.Select(i => i.StoryId)], Logger)
             : new Dictionary<int, UserStoryInteractionStateDto>();
-        if (load != _loads) return;
-        (_storyIds, _storyIdsSort, _page, Items, _states) = (storyIds, sort, page, items, states);
-        _shown = (sort, page);
-        (_loadError, _loadErrorIsSessionExpired) = (null, false);
+        return () =>
+        {
+            Detail = detail with { ListName = _savedName ?? detail.ListName, IsPublic = _savedVisibility ?? detail.IsPublic };
+            (_gatedItems, _storyIds, Items, _states) = (gatedItems, storyIds, items, states);
+            (_shown, _page, _changed) = ((listId, sort, page), page, false);
+            (_loadError, _loadErrorIsSessionExpired) = (null, false);
+        };
     }
 
     private async Task HandleSortChangedAsync(ChangeEventArgs e)
@@ -279,20 +272,21 @@ else
         await ShowPageAsync(byPager: true);
     }
 
-    // A sort or page that cannot be read leaves the stories shown, with the sort and page they came in.
+    // A sort or page that cannot be read leaves the stories shown, with the sort and page they came in, and so does the
+    // failed reload of a story added or removed meanwhile.
     private async Task ShowPageAsync(bool byPager)
     {
         try
         {
-            await ReloadPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+            await Loader.ShowAsync(ReadListAsync);
         }
         catch (Exception ex)
         {
             _loadError = Logger.UserMessageFor(ex, "Reading page {Page} of list {ListId} by {Sort} failed unexpectedly", _page, ListId, _sort);
             _loadErrorIsSessionExpired = ex is SessionExpiredException;
             _loadErrorIsPagers = byPager;
-            (_sort, _page) = _shown;
         }
+        (_, _sort, _page) = _shown;
     }
 
     private RenderFragment LoadErrorAlert => @<ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />;
@@ -320,7 +314,8 @@ else
         {
             await CustomListService.RenameListAsync(listId, name);
             if (listId != ListId) return;
-            Detail = Detail! with { ListName = name.Trim() };
+            _savedName = name.Trim();
+            Detail = Detail! with { ListName = _savedName };
             _renaming = false;
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
@@ -338,7 +333,9 @@ else
         {
             bool newValue = !Detail!.IsPublic;
             await CustomListService.SetListVisibilityAsync(listId, newValue);
-            if (listId == ListId) Detail = Detail with { IsPublic = newValue };
+            if (listId != ListId) return;
+            _savedVisibility = newValue;
+            Detail = Detail with { IsPublic = newValue };
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex) { ShowFailure(ex, "Changing who sees list {ListId} failed unexpectedly", listId); }
@@ -402,31 +399,11 @@ else
         _errorsIsSessionExpired = ex is SessionExpiredException;
     }
 
-    // Post-write refresh: header count, then re-derived ids and their page. Plain fetches —
-    // never a restore site. A failure is the list's, never the write's refusal.
     private async Task RefreshAfterEntryChangeAsync(int listId)
     {
         if (listId != ListId) return;
-        int load = ++_loads; // here, so that a page turn still waiting cannot put the old ids back
-        _storyIdsSort = null;
-        try
-        {
-            CustomListDetailDto? detail = await CustomListService.GetListDetailAsync(listId);
-            if (listId != ListId) return;
-            Detail = detail;
-            if (load == _loads) await ReloadPageAsync(load).UnlessOvertaken(() => _loads, Logger);
-        }
-        catch (Exception ex) when (listId != ListId)
-        {
-            Logger.LogUnshown(ex, "Reloading list {ListId} after a write failed after its page was left", listId);
-        }
-        catch (Exception ex)
-        {
-            _errors = ["Your action went through, but the list below is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading list {ListId} after a write failed unexpectedly", listId)];
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-            if (load == _loads) (_sort, _page) = _shown; // this load may have overtaken a sort or page turn
-        }
+        _changed = true;
+        await Loader.ReloadAsync(ReadListAsync);
     }
 
     // ── Viewer action ─────────────────────────────────────────────────────────────

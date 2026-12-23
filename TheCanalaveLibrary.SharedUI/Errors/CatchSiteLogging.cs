@@ -17,8 +17,8 @@ public static class CatchSiteLogging
     }
 
     /// <summary>
-    /// <see cref="UserMessageFor"/> for a reload that failed after an accepted action. The generic message says to try
-    /// again, which here would take the action a second time, so this one says to reload the page.
+    /// <see cref="UserMessageFor"/> for a reload that failed after an action, accepted or refused. The generic message
+    /// says to try again, which here would read as the action, so this one says to reload the page.
     /// </summary>
     public static string ReloadMessageFor(this ILogger logger, Exception ex, string unexpectedTemplate, params object?[] args) =>
         logger.UserMessageFor(ex, unexpectedTemplate, args).Replace(ExceptionPresenter.GenericMessage,
@@ -33,7 +33,7 @@ public static class CatchSiteLogging
     public static void LogUnexpected(this ILogger logger, Exception ex, string unexpectedTemplate, params object?[] args)
     {
         if (ExceptionPresenter.IsUserFacing(ex) || ex is ServerFaultException) return;
-#pragma warning disable CA2254 // every caller passes a literal template, or forwards its caller's literal
+#pragma warning disable CA2254 // every caller passes a literal template, forwards its caller's, or puts one into its own
         logger.LogError(ex, unexpectedTemplate, args);
 #pragma warning restore CA2254
     }

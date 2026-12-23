@@ -44,6 +44,8 @@ public class UncaughtRefusalTests
     [InlineData("try { await LoadAsync(); } catch (Exception ex) when (IsUserFacing(ex)) { }", true)]
     [InlineData("await RunAsync(async () => { await Things.GetMineAsync(); });", false)]
     [InlineData("await RunAsync(LoadAsync);", false)]
+    [InlineData("await Loader.ShowAsync(LoadAsync);", true)]
+    [InlineData("await Loader.ReloadAsync(LoadAsync);", false)]
     [InlineData("await Things.GetPublicAsync(); // unlike Things.GetMineAsync()", false)]
     public void TheScanSeesAnUncaughtCall(string body, bool found)
     {
@@ -56,6 +58,7 @@ public class UncaughtRefusalTests
             <button @onclick="Handle">Go</button>
             @code {
                 [Inject] private IThings Others { get; set; } = default!;
+                private PageLoader Loader => field ??= new(Logger, "things", () => []);
 
                 private async Task Handle()
                 {
@@ -139,8 +142,12 @@ public class UncaughtRefusalTests
         string code = WithoutComments(source[codeBlock.Index..]);
         // Fields and properties count too, so that none is read as the end of the method above it.
         MatchCollection heads = Regex.Matches(code, @"(?m)^(?:    \[JSInvokable\]\s*?\n)?    (?:private|public|protected|internal)[^\n;=]*?\b(\w+)\s*(?:[(=;{]|$)");
-        return (source[..codeBlock.Index], services, [.. heads.Select((head, i) =>
-            (head.Groups[1].Value, code[head.Index..(i + 1 < heads.Count ? heads[i + 1].Index : code.Length)]))]);
+        List<(string Name, string Body)> methods = [.. heads.Select((head, i) =>
+            (head.Groups[1].Value, code[head.Index..(i + 1 < heads.Count ? heads[i + 1].Index : code.Length)]))];
+        // A PageLoader's reload catches what the read handed to it throws; its ShowAsync hands it on.
+        if (code.Contains("PageLoader "))
+            methods.Add(("ReloadAsync", "    public async Task ReloadAsync(Func<Task<Action>> read) { try { await read(); } catch (Exception ex) { } }"));
+        return (source[..codeBlock.Index], services, methods);
     }
 
     /// <summary>Whether the call at <paramref name="at"/> sits in a <c>try</c> that catches a refusal, or is

@@ -64,6 +64,8 @@ public class AcceptedActionReloadTests
     [InlineData("await GuardAsync(async () => { await Things.DeleteAsync(1); await LoadAsync(); });", true)]
     [InlineData("await GuardAsync(\n    async () =>\n    { await Things.DeleteAsync(1); await LoadAsync(); });", true)]
     [InlineData("await GuardAsync(\"Deleting (for good)\", async () => { await Things.DeleteAsync(1); await LoadAsync(); });", true)]
+    [InlineData("try { await Things.DeleteAsync(1); await Loader.ShowAsync(LoadAsync); } catch (Exception ex) { Show(ex); }", true)]
+    [InlineData("try { await Things.DeleteAsync(1); await Loader.ReloadAsync(LoadAsync); } catch (Exception ex) { Show(ex); }", false)]
     [InlineData("await GuardAsync(async () => { await Things.DeleteAsync(1); await ReloadAsync(); });", false)]
     [InlineData("try { await Things.DeleteAsync(1); await ReloadAsync(); } catch (Exception ex) { Show(ex); }", false)]
     [InlineData("try { await Things.DeleteAsync(1); await GuardAsync(LoadAsync); } catch (Exception ex) { Show(ex); }", false)]
@@ -115,6 +117,7 @@ public class AcceptedActionReloadTests
     public void TheScanSeesARefusalAReloadClears(string first, bool found)
     {
         ReloadsClearingARefusal(ComponentWith("await DeleteAndLoadAsync();", first)).Any().Should().Be(found);
+        ReloadsClearingARefusal(ComponentWith(DeletesAndHandsTheLoadOn, first)).Any().Should().Be(found);
         ReloadsClearingARefusal(ComponentWith("await LoadAsync();", first).Replace("Things.DeleteAsync(1)", "Task.Yield()"))
             .Should().BeEmpty("a load no write leads to is a click's own");
     }
@@ -123,8 +126,7 @@ public class AcceptedActionReloadTests
     // its own place for the message, or adds it, leaves this list, and none joins it.
     private static readonly string[] ReplacingAnActionsMessage =
     [
-        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "CustomListPage.razor RefreshAfterEntryChangeAsync",
-        "MyListsPage.razor ReloadAfterActionAsync", "TagAdoptionDetailPage.razor ReloadAfterActionAsync",
+        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "TagAdoptionDetailPage.razor ReloadAfterActionAsync",
         "TagAdoptionsPage.razor ReloadAfterActionAsync", "ModSubmissionsPage.razor ReloadAfterActionAsync",
         "NotificationsPage.razor ReloadAfterMarkAllReadAsync", "ProfilePage.razor ReloadVouchesAfterRemovalAsync",
         "SettingsPage.razor ReloadExternalAccountsAsync", "StoryEditorPage.razor ReloadLinkStatusAfterRequestAsync",
@@ -180,15 +182,21 @@ public class AcceptedActionReloadTests
     public void TheScanSeesInputAReloadReplaces(string first, bool found)
     {
         ReloadsReplacingInput(ComponentWith("await DeleteAndLoadAsync();", first)).Any().Should().Be(found);
+        ReloadsReplacingInput(ComponentWith(DeletesAndHandsTheLoadOn, first)).Any().Should().Be(found);
         ReloadsReplacingInput(ComponentWith("await LoadAsync();", first).Replace("Things.DeleteAsync(1)", "Task.Yield()"))
             .Should().BeEmpty("a load no write leads to is the page's own");
     }
+
+    // To a PageLoader, which runs it.
+    private const string DeletesAndHandsTheLoadOn = "await Things.DeleteAsync(1); await Loader.ReloadAsync(LoadAsync);";
 
     private static string ComponentWith(string body, string load = "") => $$"""
             @inject IThings Things
             <input @bind="_typed" />
             <button @onclick="Handle">Go</button>
             @code {
+                private PageLoader Loader => field ??= new(Logger, "things", () => []);
+
                 private async Task Handle()
                 {
                     {{body}}

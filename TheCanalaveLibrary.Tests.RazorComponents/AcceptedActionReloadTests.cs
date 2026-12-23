@@ -431,8 +431,22 @@ public class AcceptedActionReloadTests
                 [Press("Load saved"), cut => cut.Find("[aria-label='More actions']").Click(), Press("Rename / edit note"),
                     cut => cut.Find("textarea").Input("typed")],
                 Press("Save"), share(1), share(0)),
+            new(typeof(MyListsPage), [], "CreateListAsync", "DeleteListAsync", "GetMyListsAsync", "[aria-label='New list name']",
+                [cut => cut.Find("[aria-label='New list name']").Input("typed")], Press("Create list"), DeleteAList(0), DeleteAList(1)),
+            new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "RenameListAsync", "RemoveStoryAsync", "GetListDetailAsync", "[aria-label='List name']",
+                [Press("Rename"), cut => cut.Find("[aria-label='List name']").Input("typed")],
+                Press("Save"), PressNth("✕ Remove", 0), PressNth("✕ Remove", 1)),
+            new(typeof(GroupPage), new() { ["GroupId"] = 7 }, "AddStoryAsync", "UnassignStoryFromFolderAsync", "GetByIdAsync", "[aria-labelledby='group-add-story-label']",
+                [Press("+ Add Story")], Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author"))),
+                Press("Leave"), Press("×")),
         ];
     }
+
+    private static Action<IRenderedComponent<DynamicComponent>> DeleteAList(int nth) => cut =>
+    {
+        cut.FindAll("[aria-label^='Delete list ']")[nth].Click();
+        Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())(cut);
+    };
 
     // All three are clicked before any is answered. The first is refused, the second accepted while its reload fails,
     // and the third is accepted and read again.
@@ -526,6 +540,243 @@ public class AcceptedActionReloadTests
         await desk.ReleaseAsync();
 
         cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+    }
+
+    // Neither the panel nor the comments are made again while the group is.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAdminAssignment_LeavesWhatIsTypedOnTheGroupsPage(bool refused)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        CommentSection comments = cut.FindComponent<CommentSection>().Instance;
+        if (refused) desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
+        desk.HoldNext(nameof(IGroupReadService.GetByIdAsync));
+        AssignAnAdmin(cut);
+        await desk.SettleAsync();
+        desk.Held.Should().NotBeNull();
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponent<CommentSection>().Instance.Should().BeSameAs(comments);
+        cut.Find("textarea[id^='group-rescue-notes']").GetAttribute("value").Should().Be(refused ? "Asked by mail" : "");
+        cut.Find("select[id^='group-rescue-member']").GetAttribute("value").Should().Be(
+            refused ? cut.Find("select[id^='group-rescue-member'] option:last-child").GetAttribute("value") : null);
+    }
+
+    [Fact]
+    public async Task AnAdminAssignment_RefusedBecauseTheMemberLeft_KeepsTheNotesAlone()
+    {
+        FakeGroupWriteService groups = new() { Members = [new(21, "Ash", null, GroupRole.Member, default), new(22, "Dawn", null, GroupRole.Member, default)] };
+        await using AnswerDesk desk = new(services => services.AddSingleton<IGroupReadService>(groups));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new ModerationValidationException(["Not a member."]));
+        AssignAnAdmin(cut);
+        groups.Members = [groups.Members[0]];
+
+        await desk.SettleAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("Not a member.");
+        cut.Find("textarea[id^='group-rescue-notes']").GetAttribute("value").Should().Be("Asked by mail");
+        cut.FindAll("select[id^='group-rescue-member'] option").Select(o => o.TextContent.Trim()).Should().Equal("Choose a member…", "Ash");
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Assign as admin").HasAttribute("disabled").Should().BeTrue("the one picked is gone");
+    }
+
+    [Fact]
+    public async Task ARefusedAdminAssignment_WhoseReloadFindsTheSessionEnded_OffersSignIn()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
+        desk.HoldNext(nameof(IGroupReadService.GetByIdAsync), new SessionExpiredException());
+        AssignAnAdmin(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent))
+            .Should().Contain(ExceptionPresenter.NotFoundMessage).And.Contain(new SessionExpiredException().Message)
+            .And.NotContain("Your action went through");
+        cut.SignInLinks().Should().Be(1);
+    }
+
+    public sealed record Left(Type Component, Route Parameters, string Read, string Refused, Action<IRenderedComponent<DynamicComponent>> Accept,
+        Action<IRenderedComponent<DynamicComponent>> Refuse, string ReadBy, Action<IRenderedComponent<DynamicComponent>> ReadAgain,
+        Action<IRenderedComponent<DynamicComponent>>? Before = null)
+    {
+        public override string ToString() => $"{Component.Name} {ReadBy}";
+    }
+
+    public static TheoryData<Left> LeftOutOfDate()
+    {
+        Route list = new() { ["ListId"] = 7 };
+        return
+        [
+            new(typeof(MyListsPage), [], "GetMyListsAsync", "DeleteListAsync", DeleteAList(0), DeleteAList(1), "a delete", DeleteAList(1)),
+            new(typeof(CustomListPage), list, "GetListStoryIdsAsync", "SetListVisibilityAsync", Press("✕ Remove"), Press("Make public"),
+                "a sort", cut => cut.Find("#list-sort").Change("TitleAsc")),
+            new(typeof(CustomListPage), list, "GetListStoryIdsAsync", "SetListVisibilityAsync", Press("✕ Remove"), Press("Make public"),
+                "a page turn", Raise<StoryDeck>(d => d.OnPageChanged.InvokeAsync(2))),
+            new(typeof(GroupPage), new() { ["GroupId"] = 7 }, "GetByIdAsync", "LeaveAsync", cut =>
+            {
+                Press("Remove from group")(cut);
+                Press("Remove")(cut);
+            }, Press("Leave"), "a leave", Press("Leave")),
+            new(typeof(ModReportsPage), [], "GetReportQueueAsync", "ResolveNoActionAsync", Press("Claim"), cut =>
+            {
+                Press("Act")(cut);
+                Press("No action")(cut);
+            }, "the resolved box", cut => cut.Find("input[type=checkbox]").Change(true), TwoToClaim),
+        ];
+    }
+
+    // An action refused for an expired session reads nothing again.
+    [Theory]
+    [MemberData(nameof(LeftOutOfDate), DisableDiscoveryEnumeration = true)]
+    public async Task APageLeftOutOfDate_SaysSo_WhateverIsRefusedAfterIt_UntilAnyReadOfItSucceeds(Left left)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(left.Component, left.Parameters);
+        await desk.SettleAsync();
+        left.Before?.Invoke(cut);
+        string alerts() => string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+
+        desk.RefuseNext(left.Read, new InvalidOperationException("A fault."));
+        left.Accept(cut);
+        await desk.SettleAsync();
+        alerts().Should().Contain("out of date");
+        desk.RefuseNext(left.Refused, new SessionExpiredException());
+        left.Refuse(cut);
+        await desk.SettleAsync();
+        alerts().Should().Contain("out of date", "nothing has been read again").And.Contain(new SessionExpiredException().Message);
+
+        left.ReadAgain(cut);
+        await desk.SettleAsync();
+        alerts().Should().NotContain("out of date");
+    }
+
+    // The header's count is of the stories the list held when it was last read.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AListsPageTurn_ReadsItsHeaderAgain_OnlyWhereARemovalsReloadHasNot(bool removed)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CustomListPage), new Route { ["ListId"] = 7 });
+        await desk.SettleAsync();
+        if (removed)
+        {
+            desk.RefuseNext(nameof(ICustomListReadService.GetListStoryIdsAsync), new InvalidOperationException("A fault."));
+            Press("✕ Remove")(cut);
+            await desk.SettleAsync();
+        }
+        int already = desk.Calls.Count;
+
+        Raise<StoryDeck>(d => d.OnPageChanged.InvokeAsync(2))(cut);
+        await desk.SettleAsync();
+
+        string[] header = [nameof(ICustomListReadService.GetListDetailAsync), nameof(ICustomListReadService.GetListStoryIdsAsync)];
+        desk.Calls.Skip(already).Select(c => c[..c.IndexOf('(')]).Should().Equal(
+            [.. removed ? header : [], nameof(IStoryReadService.GetListingsByIdsAsync), nameof(IUserStoryInteractionReadService.GetStatesByStoryIdsAsync)]);
+    }
+
+    // Claimed, and the claim's reload fails while the box's own read is still on its way.
+    [Fact]
+    public async Task TheResolvedBox_OvertakenByAClaimWhoseReloadFails_GoesBackToTheQueueShown()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModReportsPage), new Route());
+        await desk.SettleAsync();
+        TwoToClaim(cut);
+        Press("Claim")(cut);
+        desk.HoldNext(nameof(IModerationReadService.GetReportQueueAsync));
+        cut.Find("input[type=checkbox]").Change(true);
+        desk.RefuseNext(nameof(IModerationReadService.GetReportQueueAsync), new InvalidOperationException("A fault."));
+        await desk.SettleAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your action went through");
+        cut.Find("input[type=checkbox]").HasAttribute("checked").Should().BeFalse();
+        cut.FindAll("table").Should().ContainSingle("nothing more is on its way");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheResolvedBoxsFailedRead_StandsBesideAClaimsRefusal_AndGoesOnceAnAcceptedOnesReloadHasWorked(bool accepted)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModReportsPage), new Route());
+        await desk.SettleAsync();
+        TwoToClaim(cut);
+        desk.HoldNext(accepted ? nameof(IModerationWriteService.ClaimReportAsync) : nameof(IModerationReadService.GetReportQueueAsync),
+            accepted ? null : new SessionExpiredException());
+        desk.RefuseNext(accepted ? nameof(IModerationReadService.GetReportQueueAsync) : nameof(IModerationWriteService.ClaimReportAsync),
+            accepted ? new SessionExpiredException() : new KeyNotFoundException());
+        Press("Claim")(cut);
+        cut.Find("input[type=checkbox]").Change(true);
+        await desk.SettleAsync();
+        string alerts() => string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+        alerts().Should().Contain(accepted ? new SessionExpiredException().Message : ExceptionPresenter.NotFoundMessage);
+
+        await desk.ReleaseAsync();
+
+        if (accepted)
+            alerts().Should().BeEmpty("the queue has been read again");
+        else
+            alerts().Should().Contain(ExceptionPresenter.NotFoundMessage).And.Contain(new SessionExpiredException().Message);
+        cut.SignInLinks().Should().Be(accepted ? 0 : 1);
+    }
+
+    // The word on the accepted action would read as the refused one's.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AGroupLeftOutOfDate_SaysSoWhereTheActionWasAccepted_ThoughOneInAnotherSectionIsRefused(bool meanwhile)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(IGroupReadService.GetByIdAsync), new InvalidOperationException("A fault."));
+        Press("Remove from group")(cut);
+        Press("Remove")(cut);
+        await desk.SettleAsync();
+        if (!meanwhile) await desk.ReleaseAsync();
+
+        async Task refuseInFoldersAsync()
+        {
+            desk.HoldNext(nameof(IGroupWriteService.UnassignStoryFromFolderAsync), new KeyNotFoundException());
+            desk.RefuseNext(nameof(IGroupReadService.GetByIdAsync), new InvalidOperationException("A fault."));
+            Press("×")(cut);
+            await desk.ReleaseAsync();
+        }
+        await refuseInFoldersAsync();
+
+        cut.FindAll("[role='alert']").Should().HaveCount(2).And.ContainSingle(a => a.TextContent.Contains("Your action went through"));
+        cut.Find("aside [role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage).And.NotContain("out of date");
+
+        Press("Leave")(cut);
+        await desk.SettleAsync();
+        await refuseInFoldersAsync();
+        cut.Find("aside [role='alert']").TextContent.Should().Contain("What this page shows is out of date", "it has been read since the accepted ones");
+    }
+
+    [Fact]
+    public async Task AListMadeBeforeTheListsAreRead_WhoseReloadFails_LeavesNothingLoading()
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(nameof(ICustomListReadService.GetMyListsAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MyListsPage), new Route());
+        cut.Find("[aria-label='New list name']").Input("A list");
+        desk.RefuseNext(nameof(ICustomListReadService.GetMyListsAsync), new InvalidOperationException("A fault."));
+        Press("Create list")(cut);
+        await desk.SettleAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your action went through");
+        cut.Markup.Should().NotContain("Loading");
     }
 
     /// <summary>Sends an assignment from the group's rescue panel, still to be answered.</summary>

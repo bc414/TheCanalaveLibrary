@@ -77,6 +77,10 @@
     /// <summary>The admin-less group.</summary>
     [Parameter, EditorRequired] public int GroupId { get; set; }
 
+    /// <summary>The group as the host last read it. Given another one while <see cref="OnStale"/> is answered, the panel
+    /// still shows, and the member picked may have left.</summary>
+    [Parameter] public GroupDetailDto? Group { get; set; }
+
     /// <summary>Raised when an assignment is sent, so the host takes away the refusal it shows of the one before it
     /// (<see cref="OnStale"/>).</summary>
     [Parameter] public EventCallback OnAssigning { get; set; }
@@ -89,7 +93,7 @@
     /// Raised with the refusal's message when the service refused because the group moved under the
     /// panel (another moderator already assigned an admin, or the member left). The host reloads the
     /// group, which hides this panel once the group has an admin, and shows the message itself: the
-    /// reload can remove or recreate the panel, so a message kept here would be lost
+    /// reload can remove the panel, so a message kept here would be lost
     /// (<c>error-handling.md</c>, the child-panel case). Without a handler the panel keeps the message
     /// and reloads its own member list.
     /// </summary>
@@ -117,7 +121,6 @@
 
     private async Task LoadMembersAsync()
     {
-        _loading = true;
         (_members, _totalMembers) = await GroupReadService.GetMembersAsync(GroupId, page: 1, pageSize: MemberPageSize);
         if (_selectedUserId is int selected && _members.All(m => m.UserId != selected))
             _selectedUserId = null;
@@ -135,29 +138,33 @@
         {
             await OnAssigning.InvokeAsync();
             await ModerationService.AssignGroupAdminAsync(GroupId, targetUserId, _notes);
+            (_selectedUserId, _notes) = (null, ""); // sent: a host that cannot reload the group still shows this panel
             await OnAssigned.InvokeAsync(_members.FirstOrDefault(m => m.UserId == targetUserId)?.DisplayName ?? "The member");
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
             // The group moved under the panel (another moderator assigned an admin, or the member left).
             // The host decides whether this panel shows at all, so it reloads the group and keeps the
-            // message (OnStale). Standalone, keep the refusal and reload the member list so the stale
-            // choice stops being offered (error-handling.md — a failed reload is appended, never shown
-            // instead).
+            // message (OnStale). The panel, still shown after that or standalone, reloads the member list so
+            // the stale choice stops being offered (error-handling.md — a failed reload is appended, never
+            // shown instead).
             string refusal = ExceptionPresenter.GetUserMessage(ex);
             if (OnStale.HasDelegate)
             {
+                GroupDetailDto? before = Group;
                 await OnStale.InvokeAsync(refusal);
-                return;
+                if (ReferenceEquals(Group, before)) return; // gone, or the group could not be read again
+            }
+            else
+            {
+                _error = refusal;
             }
 
-            _error = refusal;
             try { await LoadMembersAsync(); }
             catch (Exception reloadEx)
             {
-                _error += " " + Logger.UserMessageFor(reloadEx,
-                    "Reloading group {GroupId}'s members after a refused assignment failed", GroupId);
-                _loading = false;
+                _error = $"{_error} {Logger.ReloadMessageFor(reloadEx,
+                    "Reloading group {GroupId}'s members after a refused assignment failed", GroupId)}".TrimStart();
             }
         }
         catch (Exception ex)

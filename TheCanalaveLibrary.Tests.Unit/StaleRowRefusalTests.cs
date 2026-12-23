@@ -49,6 +49,7 @@ public class StaleRowRefusalTests
     [InlineData("try { await Things.DeleteAsync(1); _all = await Things.GetAllAsync(); } catch (Exception ex) { Show(ex); }", true)]
     [InlineData("try { await Things.AddAsync(1); await LoadAsync(); } catch (Exception ex) { Show(ex); }", true)]
     [InlineData("try { await DeleteAndLoadAsync(); } catch (Exception ex) { Show(ex); }", true)]
+    [InlineData("try { await Things.DeleteAsync(1); await Loader.ReloadAsync(LoadAsync); } catch (Exception ex) { Show(ex); }", true)]
     [InlineData("try { await Things.DeleteAsync(1); await LoadAsync(); } catch (Exception ex) { Show(ex); } finally { await LoadAsync(); }", true)]
     [InlineData("try { await Things.DeleteAsync(1); await LoadAsync(); } catch (KeyNotFoundException) { await LoadAsync(); } catch (Exception ex) { Show(ex); }", false)]
     [InlineData("try { await Things.DeleteAsync(1); await LoadAsync(); } catch (Exception ex) { Show(ex); _all = await Things.GetAllAsync(); }", false)]

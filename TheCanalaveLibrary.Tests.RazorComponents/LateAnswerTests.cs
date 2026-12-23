@@ -429,6 +429,118 @@ public class LateAnswerTests
         cut.Markup.Contains(new SessionExpiredException().Message).Should().Be(refused, "a refusal shows over the queue");
     }
 
+    // The report has left the queue that the Show resolved box brings, and is still in the one the refusal reads again.
+    [Fact]
+    public async Task AReportsPanel_ClosesByTheQueueShown_WhicheverLoadReadIt()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModReportsPage), new Route());
+        await desk.SettleAsync();
+        Press("Act")(cut);
+        desk.RefuseNext(nameof(IModerationWriteService.ResolveNoActionAsync), new KeyNotFoundException());
+        desk.HoldNext(nameof(IModerationReadService.GetReportQueueAsync));
+        Press("No action")(cut);
+        await desk.SettleAsync();
+        cut.Find("input[type=checkbox]").Change(true);
+
+        await desk.ReleaseAsync(); // before the box's
+
+        cut.FindAll("#action-notes").Should().BeEmpty("its report is gone");
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheReportQueuesFirstLoad_AnsweredAfterTheResolvedBoxs_ChangesNothing(bool fails)
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(nameof(IModerationReadService.GetReportQueueAsync), fails ? new TimeoutException() : null);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModReportsPage), new Route());
+        cut.Find("input[type=checkbox]").Change(true);
+        await desk.SettleAsync();
+        string shown = AnswerDesk.Shows(cut);
+        shown.Should().Contain("<table");
+
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(shown);
+    }
+
+    [Fact]
+    public async Task AResolvedBoxsLoadThatFails_BeforeAnyQueueIsShown_SaysSo_AndCanBeAskedForAgain()
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(nameof(IModerationReadService.GetReportQueueAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModReportsPage), new Route());
+        desk.RefuseNext(nameof(IModerationReadService.GetReportQueueAsync), new TimeoutException());
+        cut.Find("input[type=checkbox]").Change(true);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role='alert']").Should().ContainSingle();
+        cut.Markup.Should().NotContain("Loading…", "nothing more is on its way");
+        cut.Find("input[type=checkbox]").HasAttribute("checked").Should().BeFalse();
+
+        cut.Find("input[type=checkbox]").Change(true);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+        cut.FindAll("table").Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AListRenamedAndMadePublicDuringARead_StaysSo_UntilTheNextOne(bool reload)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CustomListPage), new Route { ["ListId"] = Shown });
+        await desk.SettleAsync();
+        string stored = cut.Find("h1").TextContent;
+        // The header has been answered by then.
+        desk.HoldNext(reload ? nameof(ICustomListReadService.GetListStoryIdsAsync) : nameof(IStoryReadService.GetListingsByIdsAsync));
+        if (reload) Press("✕ Remove")(cut);
+        else Raise<StoryDeck>(d => d.OnPageChanged.InvokeAsync(2))(cut);
+        await desk.SettleAsync();
+        desk.Held.Should().NotBeNull();
+        Press("Rename")(cut);
+        cut.Find("[aria-label='List name']").Input("A new name");
+        Press("Save")(cut);
+        Press("Make public")(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.Find("h1").TextContent.Should().Be("A new name");
+        cut.FindAll("[aria-label='Make private']").Should().ContainSingle("it is public");
+
+        Press("✕ Remove")(cut);
+        await desk.SettleAsync();
+        cut.Find("h1").TextContent.Should().Be(stored, "it was read after the rename, so it is what the list is called by then");
+        cut.FindAll("[aria-label='Make public']").Should().ContainSingle();
+    }
+
+    // After a full load the framework gives the page its restored snapshot once more with the first move, so what it has
+    // at hand for the one it goes back to may be older than what it showed.
+    [Theory]
+    [InlineData(typeof(CustomListPage), "ListId", nameof(ICustomListReadService.GetListDetailAsync))]
+    [InlineData(typeof(GroupPage), "GroupId", nameof(IGroupReadService.GetByIdAsync))]
+    public async Task APageGoneBackTo_BeforeTheNextIsRead_IsReadAgainBeforeItIsShown(Type page, string id, string read)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, Id(id)(Shown));
+        await desk.SettleAsync();
+        string shown = AnswerDesk.Shows(cut);
+
+        AnswerDesk.Move(cut, Id(id)(LeftBehind));
+        AnswerDesk.Move(cut, Id(id)(Shown));
+        cut.Markup.Should().Contain("Loading…");
+        await desk.SettleAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(shown);
+        desk.Calls.Where(c => c.StartsWith($"{read}({Shown}")).Should().HaveCount(2);
+    }
+
     // ── A choice made while the viewer's defaults are being read ────────────────────
 
     [Theory]
