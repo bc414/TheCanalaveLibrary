@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0291
+next id: TA-0294
 
 ## Entries
 
@@ -384,8 +384,8 @@ next id: TA-0291
 - added: 2026-12-22
 
 ### TA-0207 · bug · A page whose first read times out in the browser says nothing and can stay on Loading for good
-- do: a read the browser's HttpClient gives up on reaches the page like any other failed read, by its message or its error boundary, never as a load that finished
-- why: a timed-out request throws TaskCanceledException, and the framework takes a cancelled OnInitializedAsync for a finished one, so no error boundary sees it and the page draws whatever it had read; seen by TA-0179's finisher on 2026-12-22 in a component test of /mod/spotlight, which now stays on `Loading…`; the other pages are by reading, and no timeout was driven in a browser
+- do: a read the browser's HttpClient gives up on reaches the page like any other failed read, by its message or its error boundary, never as a load that finished; the calls a circuit makes to the browser are TA-0289's
+- why: a timed-out request throws TaskCanceledException, and the framework takes a cancelled OnInitializedAsync for a finished one, so no error boundary sees it and the page draws whatever it had read; seen by TA-0179's finisher on 2026-12-22 in a component test of /mod/spotlight, which now stays on `Loading…`; the other pages are by reading, and seen by its first builder on 2026-12-23 in WebAssembly on /polls, given up on at 100 seconds and left on `Loading…`; that build's part in the client stood up to its reviews and is in commit db3f539, which was undone for its part on the circuit
 - code: TheCanalaveLibrary.Client/Program.cs, TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs
 - added: 2026-12-22
 
@@ -455,10 +455,10 @@ next id: TA-0291
 - code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs
 - added: 2026-12-22
 
-### TA-0226 · polish · A comment in the story write service says a series' description is sanitized
-- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule
-- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
+### TA-0226 · polish · Two comments say what the code no longer does
+- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs
 - added: 2026-12-22
 
 ### TA-0227 · bug · Text with a null character in it answers the error page
@@ -767,9 +767,9 @@ next id: TA-0291
 - added: 2026-12-23
 
 ### TA-0284 · bug · An invisible text-direction mark pasted with a web address makes the link lead nowhere
-- do: the text-direction marks (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are left out of what is checked and stored in a story's external link, an outside account's profile address and the address a link in rich text leads to, so that an address copied with one leads where it reads; this holds for an address whichever way TA-0224 treats the marks in other text
-- why: an address copied from another program can carry such a mark unseen, and the framework's parse drops one beside a site's name while the browser does not; seen by TA-0225's builder on 2026-12-23 on the running app, where `PUT /api/stories/1` with `https://` then U+202E then `example.com/a` answered 204 and the row was stored, an address Chrome refuses to parse, as it does with U+200E after the site's name; one at the end of a path is sent to the other site as part of the path, and one before `https://` has the save refused with a message that says the address must start with that; in rich text the sanitizer reads only the address's scheme, so TA-0225's correctness reviewer saw the same address stored in a long description and its link on /story/1 lead nowhere, and one before `https://` has the link's address removed by the save without a word, seen by TA-0225's finisher in a throwaway program
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs
+- do: the text-direction marks (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are left out of what is checked and stored in a story's external link, an outside account's profile address and the address a link in rich text leads to, so that an address copied with one leads where it reads, and so are the other invisible characters that come along with a copied address (U+200B, U+200C, U+200D, U+2060, U+FEFF), but for U+200C and U+200D inside a site's name of a script that uses them; an address whose site name has nothing visible before its ending, such as `https://.com/`, is refused; this holds for an address whichever way TA-0224 treats the marks in other text
+- why: an address copied from another program can carry such a mark unseen, and the framework's parse drops one beside a site's name while the browser does not; seen by TA-0225's builder on 2026-12-23 on the running app, where `PUT /api/stories/1` with `https://` then U+202E then `example.com/a` answered 204 and the row was stored, an address Chrome refuses to parse, as it does with U+200E after the site's name; one at the end of a path is sent to the other site as part of the path, and one before `https://` has the save refused with a message that says the address must start with that; in rich text the sanitizer reads only the address's scheme, so TA-0225's correctness reviewer saw the same address stored in a long description and its link on /story/1 lead nowhere, and one before `https://` has the link's address removed by the save without a word, seen by TA-0225's finisher in a throwaway program; the other characters seen by its second look on the running app, where `https://example.com` with U+200C after it was stored and the browser refuses it
+- code: TheCanalaveLibrary.Core/Http/SafeUri.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs
 - added: 2026-12-23
 
 ### TA-0285 · bug · What comes in after a page was read is stored as read though the page never showed it
@@ -790,14 +790,32 @@ next id: TA-0291
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
 - added: 2026-12-23
 
-### TA-0289 · bug · A page part whose start the browser never got stays off for the whole visit, without a word
-- do: a call to the browser that a circuit gives up on is made again or said, wherever a page still leaves it: a chapter's scroll tracking and a story's view ping come on once the browser answers, a map can be panned and zoomed, a map node's panel can be dragged, a text editor can be typed into, and `Replace editor content` in a chapter's editor says when the imported text was not put in
-- why: a circuit cancels a call the browser leaves unanswered for a minute, as when the connection drops with the call on its way, and Blazor drops the cancellation, so for the rest of the visit the chapter's progress and the story's started and completed marks are not recorded, the view is not counted, the map does not move and the editor's box stays dead, and the press does nothing; the places TA-0207's finisher left on 2026-12-23 when it corrected the draft backups, the stored maps, the kept filter and the reads of an editor on a press; seen in throwaway component tests of the map and of the editor, where nothing surfaced, the rest by reading; `readingProgress.register` adds its listeners without taking the last ones off, so registering again needs its `dispose` first, since the lost part may be the answer alone
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+### TA-0289 · bug · A call to the browser that is never answered leaves the page waiting, or a part of it off, without a word
+- do: a call a circuit makes to the browser that is lost, as when the connection drops with it on its way, ends as a failure within about a minute, the read of a text editor included, and is then made again or said: posting, sending, saving or previewing what an editor holds says that it failed and keeps the text; the draft backup skips that round and goes on, whichever of its calls was lost; a stored map, a kept filter and a stored draft are read again, and none is saved over on the device before it has been read and, for a draft, answered; a chapter's scroll tracking and a story's view ping come on once the browser answers, a map can be panned and zoomed, a map node's panel can be dragged, a text editor can be typed into, and `Replace editor content` in a chapter's editor says when the imported text was not put in; the tests lose a call as the browser does, by one that never completes
+- why: a circuit cancels most calls the browser leaves unanswered for a minute, and Blazor drops the cancellation; the read of an editor has no limit at all, since Blazored passes a token and that switches the circuit's limit off, so `Post Comment` says nothing for good and an editor page stays on `Saving…`; TA-0207's finisher corrected part of this and was undone (1e04a31), since its limit was never reached, the backups stopped with the first lost read of the editor, and a stored draft whose first read was lost was saved over while it was on offer; all three seen by its second look on 2026-12-23 in server mode; the map and the editor seen in throwaway component tests, the rest by reading; `readingProgress.register` adds its listeners without taking the last ones off, so registering again needs its `dispose` first, since the lost part may be the answer alone
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationEditor.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor
 - added: 2026-12-23
 
 ### TA-0290 · bug · An unsaved draft on offer is lost once something is typed before the offer is answered
 - do: while an editor offers an unsaved draft, the backup of what is typed meanwhile does not replace that draft on the device: a page left before `Restore it` or `Discard` is pressed offers it again, and what was typed meanwhile is backed up too
 - why: the backup every 10 seconds does not look at whether a draft is still on offer, and saves the open form over the only copy on the device, so from then on the draft lives in the open page's memory alone, and a reload, a crash or leaving the page loses it; seen by TA-0207's finisher on 2026-12-23 in a component test, where the backup follows the offer; not driven on the app
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
+- added: 2026-12-23
+
+### TA-0291 · bug · Saving the privacy settings can leave the session with a mature-content choice the account does not have
+- do: once the privacy form has been saved, the session shows mature content exactly when the account now does, also where the choice was changed elsewhere in the same browser after the settings page was opened
+- why: the page renews the session only when the form differs from what the page had loaded, so a choice made since on the consent page, which changed the account and the session, is put back in the account alone; seen by TA-0219's second look on 2026-12-23 in WebAssembly: the account said no and the session went on showing mature content
+- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
+- added: 2026-12-23
+
+### TA-0292 · bug · A vote sent while its poll is being deleted makes both wait a second
+- do: a vote and the delete of its poll at the same moment take their locks in one order, so that neither is given up on by the database and made again
+- why: the vote holds the poll's row for its foreign key and waits for the option, which the delete has taken before it wants the poll's row; nothing is stored wrongly, since the write that lost is made again; seen by TA-0213's second look on 2026-12-23 on the running app in 35 of 40 rounds; the lock the delete takes first lets the vote's stand beside it
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-23
+
+### TA-0293 · polish · The web address box of an Also posted on row has no name for a screen reader
+- do: the web address box of each `Also posted on` row in the story form has a label of its own, as the matching boxes on /settings have
+- why: it is named by its placeholder alone, `https://…`, while the select and the button beside it have names; seen by TA-0225's second look on 2026-12-23 in the accessibility tree of /story/1/edit
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
 - added: 2026-12-23
