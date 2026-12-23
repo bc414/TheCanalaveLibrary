@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Playwright;
 using TheCanalaveLibrary.Client;
@@ -87,7 +88,8 @@ public sealed class ServerRenderedPages(SmokeBrowser browser) : IClassFixture<Sm
         await login.GetByLabel("Email", new() { Exact = true }).FillAsync($"{SmokePages.TwoFactor.ToLowerInvariant()}@example.com");
         await login.GetByLabel("Password", new() { Exact = true }).FillAsync("Password123!");
         await login.GetByRole(AriaRole.Button, new() { Name = "Log in", Exact = true }).ClickAsync();
-        await login.WaitForURLAsync("**/Account/LoginWith2fa**");
+        // Not WaitForURLAsync, whose client-side wait can miss a load that ends as it starts listening.
+        await Assertions.Expect(login).ToHaveURLAsync(new Regex("/Account/LoginWith2fa"), new() { Timeout = 30_000 });
         await login.CloseAsync();
 
         await PageLoad.AssertLoadsAsync(context, browser.Host.Url(path), Mode.Static, 200);

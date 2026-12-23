@@ -371,12 +371,6 @@ next id: TA-0267
 - code: .claude/skills/canalave-conventions/security.md, TheCanalaveLibrary.Server/TheCanalaveLibrary.Server.csproj, TheCanalaveLibrary.Server/Images/ImageUploadProcessor.cs, TODO-OWNER.md
 - added: 2026-12-22
 
-### TA-0175 · bug · The smoke tier's two-factor sign-in now and then times out waiting for its page to finish loading
-- do: `ServerRenderedPages.TwoFactorSignInPageLoads` passes on every run for both of its paths, the cause of its timeout found and fixed in the page or the test; a longer timeout or a retry hides it
-- why: four full checks failed it from 2026-12-07 to 2026-12-09 (the builders of C1R1-69, C1R2-13 and C1R2-15 and C1R2-42's finisher), each after 30 s in the wait for the address of /Account/LoginWith2fa that follows the password sign-in, inside Playwright's WaitForLoadStateAsync, its log ending in `"NetworkIdle" event fired`; each passed when run again, and it has not been seen since
-- code: TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs, TheCanalaveLibrary.Tests.Smoke/PageLoad.cs
-- added: 2026-12-22
-
 ### TA-0176 · polish · A write that succeeds after its commit's answer was lost still writes an Error line
 - do: a commit whose connection dropped writes no `Error` line of EF's own: a write that then answers success leaves at most a `Warning`, and one that fails is logged at `Error` once, by whatever catches it
 - why: `OnConfiguring` lowers EF's failed-command and failed-save lines but not `RelationalEventId.TransactionError`, so logging.md's level table and its one-log rule are both broken; TA-0168's correctness reviewer saw 28 such lines for 27 writes that succeeded and one that failed, on 2026-12-22
@@ -738,6 +732,6 @@ next id: TA-0267
 
 ### TA-0266 · bug · Opening the login page and cancelling a passkey prompt use up the limit on sign-in tries
 - do: the login page's own requests for passkey options are counted apart from the account forms' posts, under a limit of their own, so that opening the page, or cancelling a passkey prompt a few times, never has a sign-in answered with `Too many requests`
-- why: each opening of the page asks for passkey options by a POST under /Account, and a cancelled prompt costs three more (the options, the form that shows the message, and the reopened page's own request), so three cancelled prompts within a minute spend the ten posts an address has, and the next press opens a bare text page; everyone behind one address shares the ten; seen by TA-0181's builder on the running app on 2026-12-22, the page's own request and then the sent form answered 429; the options still need a limit, since they show whether a typed email has an account with a passkey
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
+- why: each opening of the page asks for passkey options by a POST under /Account, and a cancelled prompt costs three more (the options, the form that shows the message, and the reopened page's own request), so three cancelled prompts within a minute spend the ten posts an address has, and the next press opens a bare text page; everyone behind one address shares the ten; seen by TA-0181's builder on the running app on 2026-12-22, the page's own request and then the sent form answered 429; the options still need a limit, since they show whether a typed email has an account with a passkey; the smoke tier's `ServerRenderedPages`, run alone on 2026-12-23, made twelve such posts in about 80 seconds, the last its second two-factor sign-in's, so a run that made them all within one of the limit's minutes would have that sign-in refused
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - added: 2026-12-22
