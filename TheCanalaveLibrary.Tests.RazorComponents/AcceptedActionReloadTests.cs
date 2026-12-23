@@ -100,7 +100,7 @@ public class AcceptedActionReloadTests
             new("remove", typeof(RecommendationSection), recs, "GetForStoryAsync", card(c => c.OnRemove), confirm),
             new("leave", typeof(GroupPage), group, "GetByIdAsync", Press("Leave")),
             new("leave", typeof(GroupPage), group, "GetByGroupAsync", Press("Leave")),
-            new("assign an admin", typeof(GroupPage), group, "GetByIdAsync", change<GroupPage>(p => p.Group = p.Group! with { AdminCount = 0 }),
+            new("assign an admin", typeof(GroupPage), group, "GetByIdAsync",
                 choose("select[id^='group-rescue-member']"), cut => cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail"),
                 Press("Assign as admin")),
             new("add a story", typeof(GroupPage), group, "GetListingsByIdsAsync", Press("+ Add Story"), pickStory),
@@ -476,7 +476,7 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
         await desk.SettleAsync();
         desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
-        await AssignAnAdminAsync(desk, cut);
+        AssignAnAdmin(cut);
         desk.HoldNext(nameof(IGroupWriteService.LeaveAsync));
         Press("Leave")(cut);
         await desk.SettleAsync();
@@ -497,12 +497,12 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
         await desk.SettleAsync();
         desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
-        await AssignAnAdminAsync(desk, cut);
+        AssignAnAdmin(cut);
         await desk.SettleAsync();
         cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
 
         desk.HoldNext(nameof(IModerationWriteService.AssignGroupAdminAsync));
-        await AssignAnAdminAsync(desk, cut);
+        AssignAnAdmin(cut);
         await desk.SettleAsync();
 
         desk.Held.Should().NotBeNull();
@@ -516,10 +516,10 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
         await desk.SettleAsync();
         desk.RefuseNext(nameof(IGroupReadService.GetByIdAsync), new InvalidOperationException("A fault."));
-        await AssignAnAdminAsync(desk, cut);
+        AssignAnAdmin(cut);
         await desk.SettleAsync();
         desk.HoldNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
-        await AssignAnAdminAsync(desk, cut);
+        AssignAnAdmin(cut);
         await desk.SettleAsync();
         cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain("out of date");
 
@@ -528,13 +528,9 @@ public class AcceptedActionReloadTests
         cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
     }
 
-    /// <summary>Sends an assignment from the rescue panel of a group left with no admin, still to be answered.</summary>
-    private static async Task AssignAnAdminAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut)
+    /// <summary>Sends an assignment from the group's rescue panel, still to be answered.</summary>
+    private static void AssignAnAdmin(IRenderedComponent<DynamicComponent> cut)
     {
-        GroupPage page = cut.FindComponent<GroupPage>().Instance;
-        page.Group = page.Group! with { AdminCount = 0 };
-        cut.FindComponent<GroupPage>().Render();
-        await desk.SettleAsync();
         cut.Find("select[id^='group-rescue-member']").Change(cut.Find("select[id^='group-rescue-member'] option:last-child").GetAttribute("value"));
         cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail");
         Press("Assign as admin")(cut);

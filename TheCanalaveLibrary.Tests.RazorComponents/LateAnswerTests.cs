@@ -457,6 +457,22 @@ public class LateAnswerTests
     }
 
     [Fact]
+    public async Task ATreeSearchsControlsAppliedWhileTheDefaultsAreRead_SearchWithThem()
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = null, ["StoryId"] = Shown });
+        await desk.SettleAsync();
+        Press("Apply")(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponent<ResultsFilterPanel>().Instance.InitialFilter!.ExcludedInteractions.Should().NotBeEmpty();
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("SearchAsync"), "the first load's is overtaken");
+    }
+
+    [Fact]
     public async Task ARelatedStoriesFilterChosenWhileTheDefaultsAreRead_Stands()
     {
         await using AnswerDesk desk = new();
@@ -525,6 +541,87 @@ public class LateAnswerTests
 
         rootOf().Should().NotBe(left).And.Be(cut.FindComponent<StoryCard>().Instance.Story.StoryId,
             "the tree is saved on the device under the root the page shows");
+    }
+
+    // The tab reads for itself, so the page cannot catch for it: its own boundary keeps the failure off the page.
+    [Theory]
+    [InlineData(TreeSearchTab.Explore, TreeSearchTab.Explore)]
+    [InlineData(TreeSearchTab.Explore, TreeSearchTab.Automatic)]
+    [InlineData(TreeSearchTab.Explore, TreeSearchTab.DeepDive)]
+    [InlineData(TreeSearchTab.Explore, TreeSearchTab.Explore, true)]
+    [InlineData(TreeSearchTab.DeepDive, TreeSearchTab.DeepDive)]
+    [InlineData(TreeSearchTab.DeepDive, TreeSearchTab.Automatic)]
+    [InlineData(TreeSearchTab.DeepDive, TreeSearchTab.Explore)]
+    [InlineData(TreeSearchTab.DeepDive, TreeSearchTab.DeepDive, true)]
+    public async Task AManualTreeTabsReadThatFails_ShowsInItsOwnTabAlone(TreeSearchTab tab, TreeSearchTab shown, bool anotherRoot = false)
+    {
+        await using AnswerDesk desk = new();
+        Route root(int userId) => new() { ["UserId"] = userId, ["StoryId"] = null };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), root(LeftBehind));
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(IManualTreeSearchReadService.GetUserNeighborsAsync), new TimeoutException());
+        Raise<TreeSearchTabStrip>(s => s.OnTabChanged.InvokeAsync(tab))(cut);
+        await desk.SettleAsync();
+        desk.Held.Should().NotBeNull("the tab reads its root's connections");
+        if (shown != tab) Raise<TreeSearchTabStrip>(s => s.OnTabChanged.InvokeAsync(shown))(cut);
+        if (anotherRoot) AnswerDesk.Move(cut, root(Shown));
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[data-error-boundary]").Should().HaveCount(shown == tab && !anotherRoot ? 1 : 0);
+        cut.FindComponents<TreeSearchTabStrip>().Should().ContainSingle("the page stays");
+        desk.Log.Entries.Should().ContainSingle(e => e.Exception is TimeoutException);
+    }
+
+    // The page makes the Automatic tab's search itself, so a tab's boundary does not keep its failure off the others.
+    [Theory]
+    [InlineData(nameof(ITreeSearchReadService.SearchAsync), TreeSearchTab.Automatic)]
+    [InlineData(nameof(ITreeSearchReadService.SearchAsync), TreeSearchTab.Explore)]
+    [InlineData(nameof(ITreeSearchReadService.SearchAsync), TreeSearchTab.DeepDive)]
+    [InlineData(nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync), TreeSearchTab.DeepDive)]
+    public async Task AnAutomaticSearchThatFails_ShowsInItsOwnTabAlone(string held, TreeSearchTab shown)
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(held, new TimeoutException());
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = null, ["StoryId"] = Shown });
+        await desk.SettleAsync();
+        (desk.Held, desk.HeldBy).Should().Be((held, typeof(TreeSearchPage)));
+        Raise<TreeSearchTabStrip>(s => s.OnTabChanged.InvokeAsync(shown))(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[data-error-boundary]").Should().BeEmpty();
+        cut.Markup.Contains(ExceptionPresenter.GenericMessage).Should().Be(shown == TreeSearchTab.Automatic);
+        cut.FindComponents<ManualTreeCanvas>().Should().HaveCount(shown == TreeSearchTab.Automatic ? 0 : 1);
+        desk.Log.Entries.Should().ContainSingle(e => e.Exception is TimeoutException);
+
+        Raise<TreeSearchTabStrip>(s => s.OnTabChanged.InvokeAsync(TreeSearchTab.Automatic))(cut);
+        cut.Markup.Should().Contain(ExceptionPresenter.GenericMessage);
+        cut.FindComponents<StoryDeck>().Should().BeEmpty("it would say that the search is still on its way");
+
+        Press("Apply")(cut);
+        await desk.SettleAsync();
+
+        cut.Markup.Should().NotContain(ExceptionPresenter.GenericMessage);
+        cut.FindComponent<StoryDeck>().Instance.Stories.Should().NotBeEmpty();
+        cut.FindComponent<ResultsFilterPanel>().Instance.InitialFilter!.ExcludedInteractions.Should().NotBeEmpty("a search goes with the viewer's defaults");
+    }
+
+    [Fact]
+    public async Task ATreeSearchsFailure_GoesWithItsRoot()
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(nameof(ITreeSearchReadService.SearchAsync), new TimeoutException());
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = null, ["StoryId"] = LeftBehind });
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+        cut.Markup.Should().Contain(ExceptionPresenter.GenericMessage);
+
+        AnswerDesk.Move(cut, new Route { ["UserId"] = null, ["StoryId"] = Shown });
+
+        cut.Markup.Should().NotContain(ExceptionPresenter.GenericMessage);
     }
 
     [Fact]

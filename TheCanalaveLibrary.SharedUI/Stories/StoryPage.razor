@@ -224,17 +224,23 @@ else
 
         @* ── Recommendations ──────────────────────────────────────────────────────── *@
         <section>
-            @* A card's Read It Later writes the same IsReadItLater bit the interaction panel above owns,
-               so the page re-reads the viewer's state afterwards and the panel adopts it (owner ruling). *@
-            <RecommendationSection StoryId="Story.StoryId"
-                                   StoryAuthorId="Story.AuthorId"
-                                   CurrentUserId="_currentUserId"
-                                   StoryIsReadItLater="@(_usiState?.IsReadItLater ?? false)"
-                                   OnReadItLaterSaved="ReloadInteractionStateAsync" />
+            @* A boundary of its own for each section that loads for itself: it goes with the section on a move to
+               another story, so a load that fails after that never replaces the story shown by then. *@
+            <CanalaveErrorBoundary Label="recommendations" Compact="true">
+                @* A card's Read It Later writes the same IsReadItLater bit the interaction panel above owns,
+                   so the page re-reads the viewer's state afterwards and the panel adopts it (owner ruling). *@
+                <RecommendationSection StoryId="Story.StoryId"
+                                       StoryAuthorId="Story.AuthorId"
+                                       CurrentUserId="_currentUserId"
+                                       StoryIsReadItLater="@(_usiState?.IsReadItLater ?? false)"
+                                       OnReadItLaterSaved="ReloadInteractionStateAsync" />
+            </CanalaveErrorBoundary>
         </section>
 
         @* ── Also Favorited / Also Recommended ───────────────────────── *@
-        <RelatedStoriesSection StoryId="Story.StoryId" CurrentUserId="_currentUserId" />
+        <CanalaveErrorBoundary Label="related-stories" Compact="true">
+            <RelatedStoriesSection StoryId="Story.StoryId" CurrentUserId="_currentUserId" />
+        </CanalaveErrorBoundary>
 
     </article>
 }

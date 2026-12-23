@@ -60,8 +60,10 @@
         </div>
         <article class="px-4 py-4">
             @* Page island — an unhandled page exception degrades this article, not the circuit;
-               auto-recovers on navigation. *@
-            <CanalaveErrorBoundary Label="page">
+               auto-recovers on navigation. One per page type: a failure that comes after its page was left for
+               another kind, as a read given up on does, reaches the boundary that left with it, and not the page
+               shown by then. A page moved on within its type answers for its own (UnlessOvertaken). *@
+            <CanalaveErrorBoundary @key="PageType?.Invoke()" Label="page">
                 @Body
             </CanalaveErrorBoundary>
         </article>
@@ -69,3 +71,8 @@
 
     <ToastHost />
 </div>
+
+@code {
+    /// <summary>The type of the page the router shows (<c>Routes.razor</c>).</summary>
+    [CascadingParameter] public Func<Type?>? PageType { get; set; }
+}

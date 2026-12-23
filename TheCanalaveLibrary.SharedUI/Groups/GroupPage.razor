@@ -132,12 +132,15 @@ else
             }
             @if (_viewerIsModerator && Group.AdminCount == 0)
             {
-                @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it. *@
+                @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it.
+                   Its boundary goes too, so its members' read that fails after that never replaces the page. *@
                 int groupId = Group.GroupId;
-                <GroupAdminRescuePanel GroupId="@groupId"
-                                       OnAssigning="@(() => _rescueRefusal = null)"
-                                       OnAssigned="@(name => HandleAdminAssignedAsync(name, groupId))"
-                                       OnStale="@(refusal => HandleRescueStaleAsync(refusal, groupId))" />
+                <CanalaveErrorBoundary Label="group-rescue" Compact="true">
+                    <GroupAdminRescuePanel GroupId="@groupId"
+                                           OnAssigning="@(() => _rescueRefusal = null)"
+                                           OnAssigned="@(name => HandleAdminAssignedAsync(name, groupId))"
+                                           OnStale="@(refusal => HandleRescueStaleAsync(refusal, groupId))" />
+                </CanalaveErrorBoundary>
             }
         </div>
 
