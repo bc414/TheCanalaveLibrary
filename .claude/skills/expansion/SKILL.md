@@ -21,8 +21,9 @@ built; this file adds how TCL runs the pass.
   search and removes every entry the fix settles. An item changes at most about 20 product files, since
   one agent's context holds no more: where the places need more than that, correct those where the
   mistake costs a user most, and the rest go in one entry that lists them all. Places the reviews find
-  missed are corrected in up to about five product files more, and beyond that all go in that entry:
-  the three reviewers have read by then, and one second look alone reads what the finisher adds.
+  missed are corrected only when they add no more than about five product files, and otherwise all go
+  in that entry, for a builder and three reviewers of their own: one second look alone reads what a
+  finisher adds (TA-0207's nine files brought a way to lose a draft, and the item was undone).
 - **A bug is left unfixed only where all three hold:** only someone deliberately doing something odd
   can cause it, never an ordinary person, however rarely (two tabs, a slow connection, a double
   click, a delete at that moment, an ordinary copy and paste); only they are affected, and nothing is

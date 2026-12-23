@@ -374,9 +374,9 @@ test('each of a pair is sent to look at what the other copy has changed', async 
 });
 
 test('a fault a second look saw with no entry is flagged in the steps, one with an entry is not', async () => {
-  const outside = [{ finding: 'a stale message', entry: '' }, { finding: 'known', entry: 'TA-0007' }];
+  const outside = [{ finding: 'a stale message', entry: '' }, { finding: 'known', entry: 'TA-0007' }, { finding: 'near', entry: 'none (TA-0007 is the nearest)' }];
   const l = await launch(ROUND, pairs((x) => x === 'second:TA-0001' ? { pass: true, mustFix: [], outside, skipped: '' } : undefined));
-  assert.deepEqual(l.result.steps.filter((x) => /not queued/.test(x)), ['finish TA-0001: outside the item, not queued: a stale message']);
+  assert.deepEqual(l.result.steps.filter((x) => /not queued/.test(x)), ['finish TA-0001: outside the item, not queued: a stale message | near']);
 });
 
 test('the pairing sees a stop request, and a dead pairing halts', async () => {
