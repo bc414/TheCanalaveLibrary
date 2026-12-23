@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0300
+next id: TA-0302
 
 ## Entries
 
@@ -819,4 +819,16 @@ next id: TA-0300
 - do: a moderator's grant with the donation source, which nothing pays for yet, is refused with a 400 that says so, and logs no error; the refusal stays in the allocator, where the payment pipeline will later take its place
 - why: the allocator throws NotSupportedException for it, which the endpoint answers with a 500 and an Error line, and nothing is stored; the grant form offers no source, so only a hand-made request meets it; seen by TA-0205's correctness reviewer on 2026-12-23 on the running app
 - code: TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Core/Spotlight/ISpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Http/EndpointHelpers.cs, TheCanalaveLibrary.Tests.Integration/SpotlightServiceTests.cs, .claude/skills/canalave-conventions/layer5-wasm.md
+- added: 2026-12-23
+
+### TA-0300 · bug · A page turn, filter or search whose read fails replaces the page
+- do: where a page turn, a filter, a search or another click reads something and the read fails, the message shows at the control that was used, a page turn's at the pager and never above the rows, as `AbovePager` of `StoryDeck` does it on a list's page, and the page stays, with what it showed, the filter and page that came in, and what was typed; this holds for Discover, the tree search and its two manual tabs, the bookshelves, a profile's stories and posts, the news, the groups, the comments, the related stories, the fanon axis pages, the story picked for a spotlight and a story's view count; and `UncaughtRefusalTests` of the unit tests counts every service call a handler makes, no longer only those behind a sign-in, but for a host's re-read that the child which asks for it catches
+- why: these handlers catch nothing, or only the failure of a read that a later one overtook, so a server fault or a lost connection goes on to the error boundary, which takes the page or the section away, a comment being typed with it; seen by TA-0259's builder on 2026-12-23 in WebAssembly on /discover, where a page turn answered 500 replaced the page and the text typed in the filter; the others by that test, run once over every service call; a list's page had the same fault and was corrected in TA-0259
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryViewStats.razor, TheCanalaveLibrary.Tests.Unit/UncaughtRefusalTests.cs
+- added: 2026-12-23
+
+### TA-0301 · polish · A failed page turn of the notifications, or a failed Remove on a list's page, says so out of sight above the rows
+- do: on /notifications a page turn that fails says so at the pager, and a notification whose mark as read fails says so at its row; on a list's page a story's Remove that fails says so at its card; each in view from what was pressed
+- why: each page has one message place above its rows, up to 20 of them, so from the lower rows down a failed press looks like nothing happened, as TA-0165 says of /settings; by reading, by TA-0259's finisher on 2026-12-23, after its correctness reviewer saw the same of a list's page turn, whose message was 4,300 pixels above the pager
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-23
