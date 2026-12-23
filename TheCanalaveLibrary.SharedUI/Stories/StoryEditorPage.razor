@@ -129,7 +129,9 @@ else
                 </div>
 
                 <div class="mt-8">
-                    <StoryChapterImport StoryId="@StoryId.Value" OnChaptersImported="HandleChaptersImportedAsync" />
+                    <StoryChapterImport StoryId="@StoryId.Value"
+                                        OnChaptersImporting="() => _chapterManager?.ClearRefusal()"
+                                        OnChaptersImported="HandleChaptersImportedAsync" />
                 </div>
 
                 @* Story Lineage management lives on its own owner-wide page (WU42 settled

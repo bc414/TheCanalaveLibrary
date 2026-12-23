@@ -355,6 +355,7 @@
     private async Task ApproveAsync(int storyId)
     {
         _actingStoryId = storyId;
+        _storyReject.SetError(null);
         _actionError = null;
         _actionErrorIsSessionExpired = false;
         try

@@ -181,6 +181,25 @@ public class RecommendationSectionTests : BunitContext
         if (shownAfter is not null) cut.FindAll($"[aria-label=\"{shownAfter}\"]").Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task RecommendationSection_AnAcceptedLike_LeavesNoEarlierRefusal()
+    {
+        _fakeService.SetGetForStoryResult([MakeRec(3)]);
+        _fakeService.LikeWrite = Task.FromException<LikeResultDto>(new SessionExpiredException());
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 77));
+        await cut.Find("[aria-label='Like recommendation']").ClickAsync(new());
+        cut.FindAll("[role=alert]").Should().ContainSingle();
+
+        _fakeService.LikeWrite = null;
+        _fakeService.SetLikeResult(new LikeResultDto(1, true));
+        await cut.Find("[aria-label='Like recommendation']").ClickAsync(new());
+
+        cut.FindAll("[aria-label='Unlike recommendation']").Should().ContainSingle();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
     // ── Delete flow ───────────────────────────────────────────────────────────────
 
     [Fact]
@@ -392,7 +411,7 @@ public class RecommendationSectionTests : BunitContext
 
         string alert = cut.Find("[role=alert]").TextContent;
         alert.Should().Contain("Only a removed recommendation can be unblocked.", "the refusal is never replaced");
-        alert.Should().Contain(ExceptionPresenter.GenericMessage, "the failed reload is reported after it");
+        alert.Should().Contain("The recommendations above are out of date.", "the failed reload is reported after it");
         cut.Markup.Should().NotContain("Loading recommendations", "a failed reload does not leave the section loading");
     }
 

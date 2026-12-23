@@ -284,7 +284,9 @@ else
         }
         catch (Exception ex)
         {
-            _reloadError = Logger.UserMessageFor(ex, "Reloading the comments of {Target} {TargetId} after a refusal failed unexpectedly", _target, TargetId());
+            // It outlasts the refusal, so it says what it is about.
+            _reloadError = "The comments above are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the comments of {Target} {TargetId} after a refusal failed unexpectedly", _target, TargetId());
             _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
@@ -307,11 +309,8 @@ else
         }
     }
 
-    private void ClearErrors()
-    {
-        (_error, _errorIsSessionExpired) = (null, false);
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
-    }
+    // The last action's alone: the word that the comments are out of date is true until they are read again.
+    private void ClearErrors() => (_error, _errorIsSessionExpired) = (null, false);
 
     // ── Pagination ────────────────────────────────────────────────────────────────
     private async Task HandlePageChanged(int page)
@@ -335,6 +334,7 @@ else
     {
         int idx = _comments.FindIndex(c => c.CommentId == id);
         if (idx < 0 || !_likesInFlight.Add(id)) return;
+        ClearErrors();
 
         List<CommentDto> loaded = _comments;
         CommentDto original = _comments[idx];

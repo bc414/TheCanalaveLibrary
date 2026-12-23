@@ -19,7 +19,8 @@
         Group chapters into volumes ("Book 1", "Book 2"). Chapters outside every arc are fine —
         prologues and interludes don't need one.
     </p>
-    <div class="mb-2"><ErrorAlert Messages="_errorMessages" ShowSignIn="_errorMessagesIsSessionExpired"/></div>
+    <div class="mb-2"><ErrorAlert Messages="@(_reloadError is null ? _errorMessages : [.. _errorMessages, _reloadError])"
+                                  ShowSignIn="@(_errorMessagesIsSessionExpired || _reloadErrorIsSessionExpired)"/></div>
 
     @if (_isLoading)
     {
@@ -109,8 +110,11 @@
     // persisted Arcs list on every pass, so unsaved edits are the only thing hydration discards
     // (and prerendered markup is never interactive, so there are none to discard).
     private readonly List<ArcRowModel> _rows = [];
-    private List<string> _errorMessages = [];
+    private List<string> _errorMessages = []; // the last action's: no reload takes it away
     private bool _errorMessagesIsSessionExpired;
+    private string? _reloadError; // a failed reload's own, which only the next one takes away
+    private bool _reloadErrorIsSessionExpired;
+    private bool _arcsOutOfDate; // set when a reload that was to read the arcs failed
     private bool _isLoading = true;
 
     // Persisted across the prerender→interactive handoff ([PersistentState]) — the panel's primary
@@ -120,38 +124,44 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // ??= — restore-or-fetch; post-write reloads (ReloadArcsAsync, ReloadChaptersAsync) plain-assign instead.
+        // ??= — restore-or-fetch; the post-write reload (ReloadAsync) plain-assigns instead.
         Chapters ??= await ChapterReadService.GetChapterListAsync(StoryId);
         Arcs ??= await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
         BuildRowsFromArcs();
         _isLoading = false;
     }
 
-    private async Task ReloadArcsAsync()
-    {
-        Arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
-        BuildRowsFromArcs();
-    }
-
     /// <summary>
     /// The page's call after chapters change outside this panel, and this panel's when an arc turns out to be
     /// gone. A move or a delete also shifted the
     /// arc ranges server-side, so the rows rebuild from the server's arcs, dropping any unsaved edit
-    /// made against the old numbers; an import only appends chapters, so unsaved edits stay.
+    /// made against the old numbers; an import only appends chapters, so unsaved edits stay, unless a failed
+    /// reload had left the rows on old numbers.
     /// </summary>
-    public async Task ReloadChaptersAsync(bool arcsShifted)
+    public Task ReloadChaptersAsync(bool arcsShifted) =>
+        // Alone, the failure would say nothing of the chapters having changed.
+        ReloadAsync(arcsShifted, "The chapters and arcs shown here are out of date. ");
+
+    // It takes an earlier failed reload's message away, so it also reads the arcs if that one left them old.
+    private async Task ReloadAsync(bool arcsToo, string outOfDate)
     {
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
+        arcsToo |= _arcsOutOfDate;
+        _arcsOutOfDate = false;
         try
         {
             Chapters = await ChapterReadService.GetChapterListAsync(StoryId);
-            if (arcsShifted) await ReloadArcsAsync();
+            if (arcsToo)
+            {
+                Arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
+                BuildRowsFromArcs();
+            }
         }
         catch (Exception ex)
         {
-            // Alone, the failure would say nothing of the chapters having changed.
-            _errorMessages = ["The chapters and arcs shown here are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId)];
-            _errorMessagesIsSessionExpired = ex is SessionExpiredException;
+            _arcsOutOfDate |= arcsToo;
+            _reloadError = outOfDate + Logger.ReloadMessageFor(ex, "Reloading the chapters and arcs of story {StoryId} failed unexpectedly", StoryId);
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
         StateHasChanged(); // the page's call renders nothing of this panel by itself
     }
@@ -223,19 +233,8 @@
     }
 
     // The reload after an accepted save or delete. Its failure is the arcs', never the action's refusal.
-    private async Task ReloadArcsAfterActionAsync()
-    {
-        try
-        {
-            await ReloadArcsAsync();
-        }
-        catch (Exception ex)
-        {
-            _errorMessages = ["Your action went through, but the arcs below are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the arcs of story {StoryId} after an action failed unexpectedly", StoryId)];
-            _errorMessagesIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
+    private Task ReloadArcsAfterActionAsync() =>
+        ReloadAsync(arcsToo: true, "Your action went through, but the chapters and arcs shown here are out of date. ");
 
     private async Task ShowErrorAsync(Exception ex, string operation, int? arcId)
     {
@@ -245,9 +244,6 @@
 
         // The arc is gone: another tab deleted it, or moved or deleted the chapters it covered, renumbering the rest.
         // A failed reload is added after the refusal, never instead of it.
-        if (arcId is null || ex is not KeyNotFoundException) return;
-        List<string> refusal = _errorMessages; // a failed reload replaces the list
-        await ReloadChaptersAsync(arcsShifted: true);
-        if (_errorMessages != refusal) _errorMessages = [.. refusal, .. _errorMessages];
+        if (arcId is not null && ex is KeyNotFoundException) await ReloadChaptersAsync(arcsShifted: true);
     }
 }

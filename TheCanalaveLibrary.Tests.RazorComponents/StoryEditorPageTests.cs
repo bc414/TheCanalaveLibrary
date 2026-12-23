@@ -897,15 +897,95 @@ public class StoryEditorPageTests : BunitContext
         _arcs = [new StoryArcDto(5, "Book", 1, 1)];
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
         cut.FindComponent<StoryArcManagerPanel>().Find("input[placeholder^='Arc title']").Input("Book, renamed");
+        _chapterListFailure = new SessionExpiredException();
+        await ImportAsync(cut);
+        cut.FindAll("[role=alert]").Should().HaveCount(2);
+        _chapterListFailure = null;
 
         _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Imported")];
-        await cut.InvokeAsync(() => cut.FindComponent<Stub<StoryChapterImport>>().Instance.Parameters
-            .Get(c => c.OnChaptersImported).InvokeAsync(1));
+        await ImportAsync(cut);
 
         cut.WaitForAssertion(() => ManagerTitles(cut).Should().Equal("One", "Imported"));
+        cut.FindAll("[role=alert]").Should().BeEmpty();
         PreviewRows(cut).Should().Equal("1. One", "2. Imported");
         cut.FindComponent<StoryArcManagerPanel>().Find("input[placeholder^='Arc title']").GetAttribute("value")
             .Should().Be("Book, renamed", "an import shifts no arc, so the rows are not rebuilt");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChaptersLeftOutOfDate_AreSaidToBe_UntilAnAcceptedDeleteOrImportHasReadThemAgain(bool import)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 3)];
+        _afterChapterWrite = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(5, "Book", 1, 2)]);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        void SaysItIsOutOfDate(string because)
+        {
+            cut.FindComponent<ChapterManagerPanel>().Markup.Should().Contain("out of date", because);
+            cut.FindComponent<StoryArcManagerPanel>().Markup.Should().Contain("out of date", because);
+        }
+        _chapterListFailure = new SessionExpiredException();
+        await DeleteFirstChapterAsync(cut);
+        SaysItIsOutOfDate("the reload failed");
+        _chapterListFailure = null;
+        _chapterDeleteFailure = new SessionExpiredException();
+        await DeleteFirstChapterAsync(cut);
+        SaysItIsOutOfDate("a refused delete reads nothing again");
+        _chapterDeleteFailure = null;
+
+        if (import)
+            await ImportAsync(cut, () =>
+            {
+                SaysItIsOutOfDate("the import may be refused");
+                return Task.CompletedTask;
+            });
+        else await DeleteFirstChapterAsync(cut);
+
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+        ManagerTitles(cut).Should().Equal("Two", "Three");
+        ArcRange(cut).Should().Equal(["1", "2"], "an arc saved from the old numbers would cover the wrong chapters");
+    }
+
+    [Fact]
+    public async Task AnImport_TakesOnlyTheChapterRefusalShownBeforeItAway()
+    {
+        _chapters = [Chapter(11, 1, "One")];
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        _arcRefusal = new StoryArcValidationException(["Arcs cannot overlap."]);
+        _chapterDeleteFailure = new SessionExpiredException();
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<ChapterManagerPanel> manager = cut.FindComponent<ChapterManagerPanel>();
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        arcs.FindButton("Save").Click();
+        await DeleteFirstChapterAsync(cut);
+        manager.FindAll("[role=alert]").Should().ContainSingle();
+
+        await ImportAsync(cut, () =>
+        {
+            manager.FindAll("[role=alert]").Should().BeEmpty("it would read as the import's");
+            return DeleteFirstChapterAsync(cut);
+        });
+
+        manager.FindAll("[role=alert]").Should().ContainSingle("a reload takes away no refusal shown meanwhile");
+        arcs.Markup.Should().Contain("Arcs cannot overlap.", "its row is still there, unsaved");
+    }
+
+    private static async Task DeleteFirstChapterAsync(IRenderedComponent<StoryEditorPage> cut)
+    {
+        await ManagerRows(cut)[0].QuerySelectorAll("button").Single(b => b.TextContent == "Delete").ClickAsync(new());
+        await cut.Find("[role=dialog]").QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Delete")
+            .ClickAsync(new());
+    }
+
+    // The import is a stub here: what the page is told as it is sent, what happens meanwhile, and its answer.
+    private static async Task ImportAsync(IRenderedComponent<StoryEditorPage> cut, Func<Task>? meanwhile = null)
+    {
+        var import = cut.FindComponent<Stub<StoryChapterImport>>().Instance.Parameters;
+        await cut.InvokeAsync(() => import.Get(c => c.OnChaptersImporting).InvokeAsync());
+        if (meanwhile is not null) await meanwhile();
+        await cut.InvokeAsync(() => import.Get(c => c.OnChaptersImported).InvokeAsync(1));
     }
 
     [Theory]

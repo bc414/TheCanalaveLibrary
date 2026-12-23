@@ -81,9 +81,33 @@ public class StoryChapterImportTests : BunitContext
         cut.Markup.Should().NotContain("Reading…");
     }
 
-    private IRenderedComponent<StoryChapterImport> RenderWithParsedDocument()
+    [Fact]
+    public void ACommit_TellsThePageBeforeItsFirstChapterIsSent_AndOnceTheLastIsStored()
     {
-        IRenderedComponent<StoryChapterImport> cut = Render<StoryChapterImport>(p => p.Add(c => c.StoryId, 13));
+        List<string> calls = [];
+        Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
+        script.On(nameof(IChapterWriteService.CreateChapterAsync), _ =>
+        {
+            calls.Add("create");
+            return Task.FromResult(1);
+        });
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument(p => p
+            .Add(c => c.OnChaptersImporting, () => calls.Add("importing"))
+            .Add(c => c.OnChaptersImported, count => calls.Add($"imported {count}")));
+
+        cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
+
+        calls.Should().Equal("importing", "create", "create", "imported 2");
+    }
+
+    private IRenderedComponent<StoryChapterImport> RenderWithParsedDocument(
+        Action<ComponentParameterCollectionBuilder<StoryChapterImport>>? parameters = null)
+    {
+        IRenderedComponent<StoryChapterImport> cut = Render<StoryChapterImport>(p =>
+        {
+            p.Add(c => c.StoryId, 13);
+            parameters?.Invoke(p);
+        });
         cut.FindAll("button").First(b => b.TextContent.Contains("Import chapters")).Click();
         cut.FindComponent<InputFile>().UploadFiles(
             InputFileContent.CreateFromText("# Part One\n\nChapter 1\n\nText.\n", "story.md"));

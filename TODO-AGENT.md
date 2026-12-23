@@ -407,12 +407,6 @@ next id: TA-0258
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
 - added: 2026-12-22
 
-### TA-0198 · bug · A refused like's message stays after the like is saved
-- do: clicking Like on a comment or a recommendation clears the section's earlier message, so an accepted like leaves no refusal on the page, as a blog post's like does
-- why: HandleLike sets the section's error and never clears it, unlike the sections' other actions; seen by TA-0166's builder in the browser on 2026-12-22, `Your session has expired` still showing after signing in again and a like the server saved
-- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
-- added: 2026-12-22
-
 ### TA-0199 · bug · Changing a Hidden Gem while the recommendations reload can mark another card
 - do: after an accepted write, a recommendation's Hidden Gem toggle finds the changed card by its id in the list as it then is: a list reloaded during the write is changed at that card or not at all
 - why: the toggle takes its card's index before the write and uses it after, so a reload between the two can mark another card or report an accepted change as failed; found by TA-0166's finisher's reading on 2026-12-22, not driven
@@ -674,7 +668,7 @@ next id: TA-0258
 ### TA-0246 · bug · An accepted action whose reload fails takes away the message of one refused meanwhile
 - do: when an action was accepted and the reload after it fails, a refusal another action was given meanwhile stays, with the word that the page is out of date beside it, as on a group's page, the comments, the recommendations and the report queue
 - why: each of these puts the reload's message in the place the refusal is shown, so the page says that an action went through where the last one the user took was refused; two actions can be on their way at once there, from two rows, two forms or two queues; found by TA-0196's finisher's reading on 2026-12-22 from its reviewer's note, not driven
-- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
 - added: 2026-12-22
 
 ### TA-0247 · bug · A save refused after its dialog was closed is never said to have failed

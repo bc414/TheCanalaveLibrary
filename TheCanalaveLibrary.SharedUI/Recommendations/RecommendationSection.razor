@@ -290,6 +290,7 @@ else
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
         if (idx < 0 || !_likesInFlight.Add(id)) return;
+        ClearErrors();
 
         List<RecommendationDto> loaded = Recs;
         RecommendationDto original = Recs[idx];
@@ -588,11 +589,8 @@ else
         }
     }
 
-    private void ClearErrors()
-    {
-        (_error, _errorIsSessionExpired) = (null, false);
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
-    }
+    // The last action's alone: the word that the cards are out of date is true until they are read again.
+    private void ClearErrors() => (_error, _errorIsSessionExpired) = (null, false);
 
     // Keep the refusal's message and reload, so the section stops offering the refused action
     // (the list pages' shape). A failed reload is reported after the refusal, never instead of it.
@@ -605,7 +603,9 @@ else
         }
         catch (Exception ex)
         {
-            _reloadError = Logger.UserMessageFor(ex, "Reloading recommendations for story {StoryId} after a refusal failed unexpectedly", StoryId);
+            // It outlasts the refusal, so it says what it is about.
+            _reloadError = "The recommendations above are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading recommendations for story {StoryId} after a refusal failed unexpectedly", StoryId);
             _reloadErrorIsSessionExpired = ex is SessionExpiredException;
             _loading = false;
         }

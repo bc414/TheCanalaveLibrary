@@ -183,6 +183,25 @@ public class CommentSectionTests : BunitContext
         cut.Markup.Contains("Edited.").Should().Be(reloaded);
     }
 
+    [Fact]
+    public async Task CommentSection_AnAcceptedLike_LeavesNoEarlierRefusal()
+    {
+        _fakeService.SetGetResult(new CommentPageDto([MakeComment(10)], 1));
+        _fakeService.LikeWrite = Task.FromException<LikeResultDto>(new SessionExpiredException());
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
+            .Add(c => c.ChapterId, 1)
+            .Add(c => c.CurrentUserId, 42));
+        await cut.Find("button[aria-label='Like comment']").ClickAsync(new());
+        cut.FindAll("[role=alert]").Should().ContainSingle();
+
+        _fakeService.LikeWrite = null;
+        _fakeService.SetLikeResult(new LikeResultDto(1, true));
+        await cut.Find("button[aria-label='Like comment']").ClickAsync(new());
+
+        cut.FindAll("button[aria-label='Unlike comment']").Should().ContainSingle();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
     // ── Post new comment ──────────────────────────────────────────────────────────
 
     [Fact]

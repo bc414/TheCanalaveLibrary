@@ -185,6 +185,23 @@ public class ModSubmissionsPageStoriesTests : BunitContext
     }
 
     [Fact]
+    public async Task ApprovingAnotherRow_LeavesNoEarlierRefusalInTheOpenRejectPanel()
+    {
+        _moderation.Queue = [Row(1, DateTime.UtcNow), Row(2, DateTime.UtcNow)];
+        _moderation.RejectBehavior = () => throw new SessionExpiredException();
+        IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
+        await cut.FindButton("Reject").ClickAsync(new());
+        cut.Find("textarea").Change("Spam.");
+        await cut.FindButton("Confirm reject").ClickAsync(new());
+        cut.FindAll("[role=alert]").Should().ContainSingle();
+
+        await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
+
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+        cut.Find("textarea").GetAttribute("value").Should().Be("Spam.", "the panel stays open on its own row");
+    }
+
+    [Fact]
     public async Task Reject_Cancel_ClosesThePanel_AndItReopensEmpty()
     {
         _moderation.Queue = [Row(1, DateTime.UtcNow)];

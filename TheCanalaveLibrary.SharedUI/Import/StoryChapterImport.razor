@@ -119,6 +119,9 @@
 @code {
     [Parameter, EditorRequired] public int StoryId { get; set; }
 
+    /// <summary>Raised as a commit is sent.</summary>
+    [Parameter] public EventCallback OnChaptersImporting { get; set; }
+
     /// <summary>Fires after a successful commit (chapter count) so the page can refresh anything chapter-derived.</summary>
     [Parameter] public EventCallback<int> OnChaptersImported { get; set; }
 
@@ -371,6 +374,7 @@
         _isCommitting = true;
         try
         {
+            await OnChaptersImporting.InvokeAsync();
             int created = 0;
             foreach (ImportedChapterDraft draft in finalDrafts)
             {

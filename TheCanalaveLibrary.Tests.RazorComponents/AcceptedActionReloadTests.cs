@@ -254,6 +254,91 @@ public class AcceptedActionReloadTests
         desk.JSInterop.Invocations["canalaveDeviceStore.clear"].Should().ContainSingle("the backup would offer the same text for a new chapter");
     }
 
+    [Fact]
+    public async Task AUsersPageLeftOutOfDate_SaysSoUntilAnAcceptedActionHasReadItAgain()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModUsersPage), new Route { ["UserId"] = 7 });
+        await desk.SettleAsync();
+        Press("Restore auto-approve")(cut);
+        cut.Find("#auto-approve-reason").Change("A reason");
+        desk.RefuseNext(nameof(IModerationReadService.GetUserModerationHistoryAsync), new SessionExpiredException());
+        Press("Confirm")(cut);
+        await desk.SettleAsync();
+        Action<IRenderedComponent<DynamicComponent>> warn = Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)));
+
+        Press("Warn")(cut);
+        desk.RefuseNext(nameof(IModerationWriteService.ApplyAccountActionToUserAsync), new SessionExpiredException());
+        warn(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().HaveCount(2, "nothing has been read again")
+            .And.ContainSingle(a => a.TextContent.Contains("out of date"));
+
+        warn(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    public static TheoryData<Case> Likes() =>
+    [
+        new("like", typeof(CommentSection), new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetGroupCommentsAsync",
+            Raise<CommentItem>(c => c.OnDelete.InvokeAsync(c.Comment.CommentId)), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync()),
+            Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync(c.Comment.CommentId))),
+        new("like", typeof(RecommendationSection), new() { ["StoryId"] = 7, ["StoryAuthorId"] = 99, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetForStoryAsync",
+            Cards(RecommendationStatusEnum.Approved), Raise<RecommendationCard>(c => c.OnDelete.InvokeAsync(c.Rec.RecommendationId)), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync()),
+            Raise<RecommendationCard>(c => c.OnLike.InvokeAsync(c.Rec.RecommendationId))),
+    ];
+
+    // A like reads nothing again. The delete before it is accepted or refused, and the reload after it fails.
+    [Theory]
+    [MemberData(nameof(Likes), DisableDiscoveryEnumeration = true)]
+    public async Task ALike_LeavesTheWordThatTheSectionIsOutOfDate(Case @case)
+    {
+        foreach (bool refused in new[] { false, true })
+        {
+            await using AnswerDesk desk = new();
+            IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
+            await desk.SettleAsync();
+            foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act[..^2]) step(cut);
+            if (refused) desk.RefuseNext(@case.Component == typeof(CommentSection) ? "DeleteCommentAsync" : "DeleteAsync", new KeyNotFoundException());
+            desk.HoldNext(@case.Held, new InvalidOperationException("A fault."));
+            @case.Act[^2](cut);
+            await desk.SettleAsync();
+            await desk.ReleaseAsync();
+
+            @case.Act[^1](cut);
+            await desk.SettleAsync();
+
+            desk.Calls.Should().Contain(c => c.StartsWith("ToggleLikeAsync("));
+            cut.Find("[role='alert']").TextContent.Should().Contain("out of date").And.NotContain(ExceptionPresenter.NotFoundMessage)
+                .And.NotContain("try again", "it would read as the like's own refusal");
+        }
+    }
+
+    [Fact]
+    public async Task AFanonGroupLinkedAgain_LeavesNoRefusalOfItsNotification()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(FanonAxisPage), new Route { ["AxisSlug"] = "characters" });
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IFanonWriteService.NotifyNewAuthorsAsync), new KeyNotFoundException());
+        Press("Notify 100 new authors")(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().ContainSingle();
+        // The link is gone, as the refusal says.
+        FanonAxisPage page = cut.FindComponent<FanonAxisPage>().Instance;
+        page.Groups = [page.Groups![0] with { LinkedTargetTag = null }];
+        cut.FindComponent<FanonAxisPage>().Render();
+
+        Press("Link to tag…")(cut);
+        cut.Find("[placeholder='New tag name']").Change("A name");
+        Press("Create “A name” and notify")(cut);
+        await desk.SettleAsync();
+
+        desk.Calls.Should().Contain(c => c.StartsWith(nameof(IFanonWriteService.LinkGroupAsync)));
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
     // The second action is answered while the first one's reload is still on its way, and its refusal shows in the same place.
     [Fact]
     public Task AReloadThatSucceeds_LeavesTheRefusalOfAStoryAddedMeanwhile() =>

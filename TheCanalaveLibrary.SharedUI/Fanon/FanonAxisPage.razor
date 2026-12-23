@@ -323,6 +323,7 @@
         string axisSlug = AxisSlug;
         _linkError = null;
         _linkErrorIsSessionExpired = false;
+        if (_notifyGroupKey == panel) _notifyGroupKey = null; // the unlinked group's leftover notify refusal
         try
         {
             await FanonWriteService.LinkGroupAsync(new FanonLinkCreateDto(group.Name, group.BaseTag.TagId,

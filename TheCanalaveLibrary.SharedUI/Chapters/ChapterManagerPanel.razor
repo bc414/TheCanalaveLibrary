@@ -17,7 +17,8 @@
 
 <section>
     <h2 class="mb-2 text-lg font-semibold text-(--color-text)">Chapters</h2>
-    <div class="mb-2"><ErrorAlert Message="@_errorMessage" ShowSignIn="@_errorMessageIsSessionExpired"/></div>
+    <div class="mb-2"><ErrorAlert Message="@_errorMessage" Messages="@(_reloadError is null ? null : [_reloadError])"
+                                  ShowSignIn="@(_errorMessageIsSessionExpired || _reloadErrorIsSessionExpired)"/></div>
 
     @if (_isLoading || Chapters is null)
     {
@@ -92,8 +93,10 @@
     [Inject] private IChapterReadService ChapterReadService { get; set; } = null!;
 
     private bool _isLoading = true;
-    private string? _errorMessage;
+    private string? _errorMessage; // the last action's: no reload takes it away
     private bool _errorMessageIsSessionExpired;
+    private string? _reloadError; // a failed reload's own, which only the next one takes away
+    private bool _reloadErrorIsSessionExpired;
     private ChapterListEntryDto? _dragged;
     private int? _dragOverNumber;
     private ChapterListEntryDto? _deleteTarget;
@@ -110,9 +113,21 @@
         _isLoading = false;
     }
 
+    /// <summary>
+    /// Takes the last action's refusal away as another is sent, the page's import included: left there, it reads as
+    /// the new one's. Not when that one is accepted, since a refusal may have been shown meanwhile.
+    /// </summary>
+    public void ClearRefusal()
+    {
+        _errorMessage = null;
+        _errorMessageIsSessionExpired = false;
+        StateHasChanged(); // the page's call renders nothing of this panel by itself
+    }
+
     public async Task ReloadAsync()
     {
         _isLoading = true;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         try
         {
             // Plain assignment — post-mutation refresh must show the server's renumbering, never a
@@ -121,10 +136,10 @@
         }
         catch (Exception ex)
         {
-            // Added after a refusal, never instead of it; with none, what led here was accepted, and is said so.
-            string failure = Logger.ReloadMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
-            _errorMessage = $"{_errorMessage ?? "Your action went through, but the chapters below are out of date."} {failure}";
-            _errorMessageIsSessionExpired |= ex is SessionExpiredException;
+            // Beside a refusal, never instead of it; with none, what led here was accepted, and is said so.
+            _reloadError = (_errorMessage is null ? "Your action went through, but the" : "The") + " chapters below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
         _isLoading = false;
         StateHasChanged(); // the page's call renders nothing of this panel by itself
@@ -146,8 +161,7 @@
         }
         try
         {
-            _errorMessage = null;
-            _errorMessageIsSessionExpired = false;
+            ClearRefusal();
             await ChapterWriteService.MoveChapterAsync(
                 dragged.ChapterId, dragged.ChapterNumber, target.ChapterId, target.ChapterNumber);
             await OnChaptersChanged.InvokeAsync();
@@ -178,8 +192,7 @@
         if (_deleteTarget is not { ChapterId: var chapterId }) return; // Cancel clears it while the delete is on its way
         try
         {
-            _errorMessage = null;
-            _errorMessageIsSessionExpired = false;
+            ClearRefusal();
             await ChapterWriteService.DeleteChapterAsync(chapterId);
             await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
