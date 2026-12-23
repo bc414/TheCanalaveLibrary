@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0312
+next id: TA-0313
 
 ## Entries
 
@@ -850,4 +850,10 @@ next id: TA-0312
 - do: on /messages, an Archived tab that was read and holds nothing says `No archived conversations.` also while the word that the conversation list is out of date stands above it
 - why: the line waits for `_listReloadError` to be empty, which TA-0255 set apart for the Inbox's list, so the tab shows an alert about another list and nothing of its own; seen by TA-0255's second look in both render modes on 2026-12-23
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
+- added: 2026-12-23
+
+### TA-0312 · bug · A first read that fails late replaces a page that is already being worked in
+- do: where a page can be used while a first read of it is still unanswered, a failure of that read replaces only the part it was read for, by an error boundary around that part or by a message in it, and the rest of the page stays, with what was typed or applied: the story editor's chapter panel and arc panel; the home page's spotlight, and its poll; on Discover the search defaults, once a filter was applied, and the look-up of the kept filter's tags; the polls page's list beside an open poll form; the report queue, once `Show resolved` was pressed; the reported users beside the look-up of a user; the lists on My Lists beside a new list's name; and the two Imports queues of the submissions page, beside the stories' queue; on the polls page, the report queue and My Lists the first read's answer is dropped too once a later read of the same has begun, as DF-0031 says; and the Section row of `error-handling.md` then names every part that loads for itself, not only one that its page takes away
+- why: nothing catches these first reads, so 100 seconds into a visit, or when a connection is lost, the failure reaches the page's error boundary with whatever was typed: in the story editor the tags, characters and pairings, which the draft backup leaves out; until TA-0207 a read given up on was dropped, and the page stayed as it was; the arc panel, the spotlight and Discover's defaults seen by TA-0207's correctness reviewer in WebAssembly on 2026-12-23, and all but the look-up of the kept filter's tags by its finisher the same day in throwaway component tests, where a list or a poll just made also went from the screen again when the first read was answered after it; My Lists and the report queue are two of the four pages of TA-0306's trial
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Home/HomePage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, .claude/skills/canalave-conventions/error-handling.md
 - added: 2026-12-23
