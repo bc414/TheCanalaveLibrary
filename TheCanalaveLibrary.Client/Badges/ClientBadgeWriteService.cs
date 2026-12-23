@@ -30,9 +30,9 @@ public sealed class ClientBadgeWriteService(HttpClient http) : ClientBadgeReadSe
             "server-side write services, in-process). BadgeEndpoints maps no HTTP surface for it, " +
             "so it must never be reachable from a WASM component.");
 
-    public async Task SetDisplayOrderAsync(IReadOnlyList<string> orderedVisibleKeys)
+    public async Task SetDisplayOrderAsync(BadgeDisplayDto display)
     {
-        HttpResponseMessage response = await Http.PutAsJsonAsync("api/badges/display-order", orderedVisibleKeys);
+        HttpResponseMessage response = await Http.PutAsJsonAsync("api/badges/display-order", display);
         await ClientHttpHelpers.ThrowIfWriteFailedAsync(
             response, errs => new BadgeValidationException([.. errs]));
     }

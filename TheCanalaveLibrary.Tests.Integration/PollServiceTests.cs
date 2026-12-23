@@ -361,11 +361,13 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     public async Task Update_BeforeVotes_ChangesConfig()
     {
         int pollId = await CreateSitePollAsync(NewDto(allowMultiple: false));
+        PollEditDto dto = NewDto(allowMultiple: true);
+        dto.Options = [.. (await GetPollAsync(pollId, _modId, asMod: true)).Options.Select(o => new PollOptionEditDto(o.PollOptionId, o.Text))];
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using IServiceScope scope = NewScope();
         IPollWriteService service = scope.ServiceProvider.GetRequiredService<IPollWriteService>();
-        await service.UpdatePollAsync(pollId, NewDto(allowMultiple: true));
+        await service.UpdatePollAsync(pollId, dto);
 
         PollDto poll = await GetPollAsync(pollId, _voterId);
         poll.AllowMultiple.Should().BeTrue();
@@ -465,6 +467,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
             new PollOptionEditDto(poll.Options[1].PollOptionId, "Chimchar"),
             new PollOptionEditDto(keepId, "Turtwig (the best)"),        // renamed, moved last
         ];
+        dto.RemovedOptionIds = [dropId];
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using (IServiceScope scope = NewScope())
@@ -480,6 +483,58 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         updated.Options.Single(o => o.PollOptionId == keepId).VoteCount.Should().Be(1); // vote survived rename+move
         updated.Options.Should().NotContain(o => o.PollOptionId == dropId);
         updated.TotalVoterCount.Should().Be(1);   // voter2's vote cascaded away with Piplup
+    }
+
+    [Fact]
+    public async Task Update_AnOptionAddedSinceTheEditorWasOpened_StaysWithItsVotes_AfterTheListedOnes()
+    {
+        int pollId = await CreateSitePollAsync();   // Turtwig, Chimchar, Piplup
+        int[] ids = (await GetPollAsync(pollId, _voterId)).Options.Select(o => o.PollOptionId).ToArray();
+        // Two editors opened on the same three options, and both take Piplup off.
+        PollEditDto stale = NewDto();
+        stale.Options = [new(ids[1], "Chimchar"), new(null, "Eevee"), new(ids[0], "Turtwig")];
+        stale.RemovedOptionIds = [ids[2]];
+        PollEditDto other = NewDto();
+        other.Options = [new(ids[0], "Turtwig"), new(null, "Buneary"), new(null, "Shinx"), new(ids[1], "Chimchar")];
+        other.RemovedOptionIds = [ids[2]];
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using (IServiceScope scope = NewScope())
+            await scope.ServiceProvider.GetRequiredService<IPollWriteService>().UpdatePollAsync(pollId, other);
+        int bunearyId = (await GetPollAsync(pollId, _voterId)).Options.Single(o => o.Text == "Buneary").PollOptionId;
+        await VoteAsync(pollId, _voterId, [bunearyId]);
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using (IServiceScope scope = NewScope())
+            await scope.ServiceProvider.GetRequiredService<IPollWriteService>().UpdatePollAsync(pollId, stale);
+
+        PollDto updated = await GetPollAsync(pollId, _modId, asMod: true);
+        updated.Options.OrderBy(o => o.SortOrder).Select(o => (o.Text, o.VoteCount)).Should()
+            .Equal(("Chimchar", 0), ("Eevee", 0), ("Turtwig", 0), ("Buneary", 1), ("Shinx", 0));
+        updated.Options.Single(o => o.Text == "Buneary").PollOptionId.Should().Be(bunearyId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Update_TheTextOfAnOptionAddedSinceTheEditorWasOpened_IsRefused_NotA500(bool renamed)
+    {
+        int pollId = await CreateSitePollAsync();   // Turtwig, Chimchar, Piplup
+        int[] ids = (await GetPollAsync(pollId, _voterId)).Options.Select(o => o.PollOptionId).ToArray();
+        // The editor never listed Piplup.
+        PollEditDto dto = NewDto();
+        dto.Options = renamed
+            ? [new(ids[0], "Turtwig"), new(ids[1], " Piplup ")]
+            : [new(ids[0], "Turtwig"), new(ids[1], "Chimchar"), new(null, "Piplup")];
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using (IServiceScope scope = NewScope())
+            (await scope.ServiceProvider.GetRequiredService<IPollWriteService>()
+                    .Awaiting(p => p.UpdatePollAsync(pollId, dto)).Should().ThrowAsync<PollValidationException>())
+                .Which.Errors.Should().ContainSingle(e => e.Contains("\"Piplup\" was added to this poll after you opened it"));
+
+        (await GetPollAsync(pollId, _modId, asMod: true)).Options.Select(o => (o.PollOptionId, o.Text)).Should()
+            .Equal((ids[0], "Turtwig"), (ids[1], "Chimchar"), (ids[2], "Piplup"));
     }
 
     [Theory]
@@ -509,8 +564,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
     [Fact]
     public async Task Update_ACommitWhoseAcknowledgementIsLost_IsAppliedOnce()
     {
-        // A replay would delete the option this edit added, with any vote already cast on it, and add it
-        // again: the poll reads the same, so the commits are what tells.
+        // A replay would find the option this edit added in the poll and refuse the edit it had just stored.
         StoryDeletionTests.LostCommitAcknowledgement lostAck = new();
         await RenameDropAndAddThroughAsync(lostAck);
         lostAck.Commits.Should().Be(1, "the commit landed, its acknowledgement was lost, and nothing was replayed");
@@ -541,6 +595,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
             new PollOptionEditDto(null, "Eevee"),
             new PollOptionEditDto(poll.Options[0].PollOptionId, "Turtwig (the best)"),
         ];
+        dto.RemovedOptionIds = [poll.Options[2].PollOptionId];
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using (IServiceScope scope = NewScope())

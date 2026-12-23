@@ -25,7 +25,8 @@ public interface IPollWriteService : IPollReadService
 
     /// <summary>
     /// Updates name/description/dates/options (and config fields while unvoted). Closed polls are
-    /// not editable. Options are reconciled by id: absent = deleted (votes cascade), null-id = new.
+    /// not editable. Options are reconciled by id: null-id = new, <see cref="PollEditDto.RemovedOptionIds"/> =
+    /// deleted (votes cascade), and a stored option the edit names in neither list stays, after those listed.
     /// </summary>
     Task UpdatePollAsync(int pollId, PollEditDto dto);
 

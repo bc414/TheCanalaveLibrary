@@ -31,6 +31,12 @@ public class PollEditDto
     public List<PollOptionEditDto> Options { get; set; } = [];
 
     /// <summary>
+    /// The stored options an update deletes, their votes with them. An option in neither list, one added since
+    /// the editor was opened, is kept. Unused on create.
+    /// </summary>
+    public List<int> RemovedOptionIds { get; set; } = [];
+
+    /// <summary>
     /// Refusal for a close date at or before the open date. <see cref="CanSave"/> can compare only when
     /// both dates are sent; <c>ServerPollWriteService</c> repeats the check against the effective open
     /// date (now on create, the stored date on update, when <see cref="DateOpened"/> is null), which

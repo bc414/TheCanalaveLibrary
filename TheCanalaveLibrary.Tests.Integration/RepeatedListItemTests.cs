@@ -54,6 +54,16 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
             (int pollId, int option) = await CreatePollAsync(s);
             await Get<IPollWriteService>(s).UpdatePollAsync(pollId, Poll(new(option, "Yes"), new(option, "Yes")));
         }),
+        ["IPollWriteService.CreateSitePollAsync.dto.RemovedOptionIds"] = (null, (_, s) =>
+            Get<IPollWriteService>(s).CreateSitePollAsync(PollWithout(1, new(null, "Yes"), new(null, "No")))),
+        ["IPollWriteService.CreateBlogPostPollAsync.dto.RemovedOptionIds"] = (null, async (t, s) =>
+            await Get<IPollWriteService>(s).CreateBlogPostPollAsync(
+                await t.SeedProfileBlogPostAsync(t._userId), PollWithout(1, new(null, "Yes"), new(null, "No")))),
+        ["IPollWriteService.UpdatePollAsync.dto.RemovedOptionIds"] = (null, async (_, s) =>
+        {
+            (int pollId, int option) = await CreatePollAsync(s);
+            await Get<IPollWriteService>(s).UpdatePollAsync(pollId, PollWithout(option, new(null, "Maybe"), new(null, "Later")));
+        }),
         ["IPollWriteService.VoteAsync.optionIds"] = (null, async (_, s) =>
         {
             (int pollId, int option) = await CreatePollAsync(s);
@@ -65,12 +75,10 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
             await t.CreateSelectionAsync(s, [t._genreTagId], []), new(IncludedTagIds: [t._settingTagId, t._settingTagId]))),
         ["ISavedTagSelectionWriteService.UpdateAsync.update.ExcludedTagIds"] = (null, async (t, s) => await Get<ISavedTagSelectionWriteService>(s).UpdateAsync(
             await t.CreateSelectionAsync(s, [t._genreTagId], []), new(ExcludedTagIds: [t._settingTagId, t._settingTagId]))),
-        ["IBadgeWriteService.SetDisplayOrderAsync.orderedVisibleKeys"] = (null, async (t, s) =>
-        {
-            IBadgeWriteService badges = Get<IBadgeWriteService>(s);
-            await badges.AwardAsync(t._userId, SiteBadges.BetaReader, 1);
-            await badges.SetDisplayOrderAsync([SiteBadges.BetaReader, SiteBadges.BetaReader]);
-        }),
+        ["IBadgeWriteService.SetDisplayOrderAsync.display.OrderedVisibleKeys"] = (null, (t, s) =>
+            t.SetBadgeDisplayAsync(s, new([SiteBadges.BetaReader, SiteBadges.BetaReader], []))),
+        ["IBadgeWriteService.SetDisplayOrderAsync.display.HiddenKeys"] = (null, (t, s) =>
+            t.SetBadgeDisplayAsync(s, new([], [SiteBadges.BetaReader, SiteBadges.BetaReader]))),
     };
 
     public static TheoryData<string> Lists => new(Writes.Keys);
@@ -138,6 +146,9 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
 
     private static PollEditDto Poll(params PollOptionEditDto[] options) => new() { PollName = "Poll", Options = [.. options] };
 
+    private static PollEditDto PollWithout(int removedTwice, params PollOptionEditDto[] options) =>
+        new() { PollName = "Poll", Options = [.. options], RemovedOptionIds = [removedTwice, removedTwice] };
+
     private static async Task<(int PollId, int OptionId)> CreatePollAsync(IServiceProvider services)
     {
         IPollWriteService polls = Get<IPollWriteService>(services);
@@ -149,6 +160,13 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
 
     private static StoryCharacterPairingDto Pair(params int[] members) =>
         new() { PairingType = CharacterPairingType.Romantic, MemberIndexes = [.. members] };
+
+    private async Task SetBadgeDisplayAsync(IServiceProvider services, BadgeDisplayDto display)
+    {
+        IBadgeWriteService badges = Get<IBadgeWriteService>(services);
+        await badges.AwardAsync(_userId, SiteBadges.BetaReader, 1);
+        await badges.SetDisplayOrderAsync(display);
+    }
 
     private Task<int> CreateSelectionAsync(IServiceProvider services, int[] included, int[] excluded) =>
         Get<ISavedTagSelectionWriteService>(services).CreateAsync(new("Selection", null, false, included, excluded));

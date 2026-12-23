@@ -66,4 +66,20 @@ public class PollEditorFormTests : BunitContext
         closedKind.Should().Be(DateTimeKind.Utc);
         model.DateOpened.Should().Be(new DateTime(2026, 12, 1, 9, 0, 0), "the stamp keeps the entered value");
     }
+
+    [Fact]
+    public void RemovingAnOption_NamesItAsRemoved_WhenItIsStored()
+    {
+        PollEditDto model = new()
+        {
+            Options = [new(70, "Sinnoh"), new(71, "Johto"), new(72, "Kanto"), new(null, "Hoenn")],
+        };
+        IRenderedComponent<PollEditorForm> cut = Render<PollEditorForm>(p => p.Add(c => c.Model, model));
+
+        cut.FindAll("button[title='Remove option']")[3].Click();
+        cut.FindAll("button[title='Remove option']")[1].Click();
+
+        model.Options.Select(o => o.PollOptionId).Should().Equal(70, 72);
+        model.RemovedOptionIds.Should().Equal(71);
+    }
 }

@@ -377,12 +377,6 @@ next id: TA-0285
 - code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, .claude/skills/canalave-conventions/logging.md
 - added: 2026-12-22
 
-### TA-0204 · bug · Saving the badge order hides a badge earned since the settings page was opened
-- do: saving the badges on the settings page hides only the badges the user hid there; one earned after the page loaded stays visible, after the ones the user ordered
-- why: the form sends the badges to show and the server hides every other badge the user holds, one the page never listed included, so a badge earned meanwhile disappears from the profile unseen; seen by TA-0201's correctness reviewer in the browser on 2026-12-22, `Badge display saved.` shown and the new badge stored as hidden
-- code: TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor
-- added: 2026-12-22
-
 ### TA-0205 · bug · A blog post, poll, chapter version, group folder or spotlight slot can be stored with a value its choice does not have
 - do: a write given an enum value its type does not define refuses it with a 400 naming the field and stores nothing, for a profile or group blog post's rating (create and update), a poll's results visibility and anonymity mode, a chapter version's rating, a group folder's maximum rating, a spotlight slot's source and a group's audience; the database holds each enum column a request sets to its enum's values, as the `ck_story_tags_priority` check does, and a test over the model fails for an enum column that has neither a check, a lookup row nor a stated reason
 - why: an enum binds from any integer and these writes store it as sent, the mistake TA-0105 and TA-0152 fixed for a story's overlays and the user settings; seen by TA-0179's builder on 2026-12-22 through the API: ratings of 7 on both kinds of post, a poll with both modes at 7, a folder at -1 and a slot with source 7 were all stored with a 200, and a group's audience of 7 answered a 400 with the framework's own text; the chapter version is by reading, its check only refusing a rating below the story's; no page broke, but an undefined value reads as something no form offers

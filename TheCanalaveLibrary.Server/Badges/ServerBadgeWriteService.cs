@@ -11,9 +11,8 @@ namespace TheCanalaveLibrary.Server;
 /// returns <c>false</c> if already earned. Callers do not need a prior existence check; they can
 /// call <c>AwardAsync</c> on every qualifying event without risk of duplicates.</para>
 ///
-/// <para><b>Default visibility:</b> Newly awarded badges receive
-/// <c>DisplayOrder = (max existing DisplayOrder) + 1</c>, so they appear in the profile badge bar
-/// without the user visiting Settings first.</para>
+/// <para><b>Default visibility:</b> Newly awarded badges receive a <c>DisplayOrder</c> past every
+/// other, so they appear in the profile badge bar without the user visiting Settings first.</para>
 ///
 /// <para><b>SetDisplayOrderAsync:</b> Loads all earned badges into the change tracker (small set —
 /// typically &lt;10 rows) and updates DisplayOrder in one <c>SaveChangesAsync</c>. Validates that
@@ -42,11 +41,13 @@ public class ServerBadgeWriteService(
             return false;
         }
 
-        // Visible-by-default: slot after the current highest DisplayOrder for this user.
-        int? maxOrder = await writeDb.UserBadges
+        // Visible-by-default: slot after the highest DisplayOrder stored for this user, and after the highest a
+        // SetDisplayOrderAsync running now can store, which numbers the badges held from 1.
+        List<int> orders = await writeDb.UserBadges
             .Where(ub => ub.UserId == userId)
-            .MaxAsync(ub => (int?)ub.DisplayOrder);
-        int newDisplayOrder = (maxOrder ?? 0) + 1;
+            .Select(ub => ub.DisplayOrder)
+            .ToListAsync();
+        int newDisplayOrder = orders.Append(orders.Count).Max() + 1;
 
         writeDb.UserBadges.Add(new UserBadge
         {
@@ -62,32 +63,35 @@ public class ServerBadgeWriteService(
     }
 
     /// <inheritdoc/>
-    public async Task SetDisplayOrderAsync(IReadOnlyList<string> orderedVisibleKeys)
+    public async Task SetDisplayOrderAsync(BadgeDisplayDto display)
     {
         int userId = ActiveUser.RequireUserId();
 
         // Load all earned badges into the change tracker (typically ≤10 rows; safe for SaveChanges).
         List<UserBadge> earned = await writeDb.UserBadges
             .Where(ub => ub.UserId == userId)
+            .OrderBy(ub => ub.DisplayOrder)
             .ToListAsync();
 
         // Validate: every requested key must be owned by this user.
         HashSet<string> earnedSet = [.. earned.Select(ub => ub.BadgeKey)];
-        foreach (string key in orderedVisibleKeys)
+        foreach (string key in display.OrderedVisibleKeys.Concat(display.HiddenKeys))
         {
             if (!earnedSet.Contains(key))
                 throw new BadgeValidationException(
-                    [$"Badge '{key}' has not been earned by user {userId} and cannot be shown."]);
+                    [$"Badge '{key}' has not been earned by user {userId} and cannot be shown or hidden."]);
         }
 
-        // Build key → desired DisplayOrder map (1-based for visible keys).
-        Dictionary<string, int> displayOrders = orderedVisibleKeys.Distinct()
-            .Select((key, idx) => (key, order: idx + 1))
-            .ToDictionary(x => x.key, x => x.order);
+        // A visible badge in neither list, one earned since the page was opened, follows the ones the user ordered.
+        List<string> visible =
+        [
+            .. display.OrderedVisibleKeys.Union(
+                earned.Where(ub => ub.DisplayOrder > 0).Select(ub => ub.BadgeKey).Except(display.HiddenKeys))
+        ];
 
-        // Apply: visible keys get 1..n; all other earned keys become hidden (0).
+        // Visible keys get 1..n; the rest, not found, get 0 (hidden).
         foreach (UserBadge ub in earned)
-            ub.DisplayOrder = displayOrders.TryGetValue(ub.BadgeKey, out int order) ? order : 0;
+            ub.DisplayOrder = visible.IndexOf(ub.BadgeKey) + 1;
 
         await writeDb.SaveChangesAsync();
     }

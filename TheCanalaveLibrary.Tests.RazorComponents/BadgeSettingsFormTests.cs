@@ -116,8 +116,8 @@ public class BadgeSettingsFormTests : BunitContext
         IReadOnlyList<string>? emittedKeys = null;
         IRenderedComponent<BadgeSettingsForm> cut = Render<BadgeSettingsForm>(p => p
             .Add(f => f.EarnedBadges, [MakeBadge("Recommender", displayOrder: 1)])
-            .Add(f => f.OnSave, EventCallback.Factory.Create<IReadOnlyList<string>>(
-                this, keys => { emittedKeys = keys; })));
+            .Add(f => f.OnSave, EventCallback.Factory.Create<BadgeDisplayDto>(
+                this, display => { emittedKeys = display.OrderedVisibleKeys; })));
 
         await cut.Find("button[type='button']").ClickAsync(new MouseEventArgs());
         // The save button is the last button in the card; find it explicitly by content.
@@ -131,21 +131,23 @@ public class BadgeSettingsFormTests : BunitContext
     }
 
     [Fact]
-    public async Task SaveButton_HiddenBadges_NotInEmittedKeys()
+    public async Task SaveButton_HiddenBadges_AreEmittedAsHidden_NotAsVisible()
     {
-        // Hidden badge — Save must emit an empty visible list.
-        IReadOnlyList<string>? emittedKeys = null;
+        // One badge hidden when the page was opened, and one the user hides on it.
+        BadgeDisplayDto? emitted = null;
         IRenderedComponent<BadgeSettingsForm> cut = Render<BadgeSettingsForm>(p => p
-            .Add(f => f.EarnedBadges, [MakeBadge("Recommender", displayOrder: 0)])
-            .Add(f => f.OnSave, EventCallback.Factory.Create<IReadOnlyList<string>>(
-                this, keys => { emittedKeys = keys; })));
+            .Add(f => f.EarnedBadges, [MakeBadge("Recommender", displayOrder: 1), MakeBadge("Reader", displayOrder: 0)])
+            .Add(f => f.OnSave, EventCallback.Factory.Create<BadgeDisplayDto>(
+                this, display => { emitted = display; })));
 
+        await cut.Find("button[title='Hide this badge']").ClickAsync(new MouseEventArgs());
         IElement saveBtn = cut.FindAll("button[type='button']")
             .First(b => b.TextContent.Trim() == "Save Badge Display");
         await saveBtn.ClickAsync(new MouseEventArgs());
 
-        emittedKeys.Should().NotBeNull();
-        emittedKeys!.Should().BeEmpty("hidden badges must not appear in the emitted visible-keys list");
+        emitted.Should().NotBeNull();
+        emitted!.OrderedVisibleKeys.Should().BeEmpty("hidden badges must not appear in the emitted visible-keys list");
+        emitted.HiddenKeys.Should().BeEquivalentTo(["Recommender", "Reader"]);
     }
 
     // ── Reorder ───────────────────────────────────────────────────────────────────
@@ -162,8 +164,8 @@ public class BadgeSettingsFormTests : BunitContext
                 MakeBadge("BadgeA", displayOrder: 1, sortOrder: 1),
                 MakeBadge("BadgeB", displayOrder: 2, sortOrder: 2)
             ])
-            .Add(f => f.OnSave, EventCallback.Factory.Create<IReadOnlyList<string>>(
-                this, keys => { emittedKeys = keys; })));
+            .Add(f => f.OnSave, EventCallback.Factory.Create<BadgeDisplayDto>(
+                this, display => { emittedKeys = display.OrderedVisibleKeys; })));
 
         // The ↑ buttons: first badge's ↑ is disabled; second badge's ↑ is enabled.
         IElement[] upButtons = [.. cut.FindAll("button[title='Move up']")];
@@ -187,8 +189,8 @@ public class BadgeSettingsFormTests : BunitContext
                 MakeBadge("BadgeA", displayOrder: 1, sortOrder: 1),
                 MakeBadge("BadgeB", displayOrder: 2, sortOrder: 2)
             ])
-            .Add(f => f.OnSave, EventCallback.Factory.Create<IReadOnlyList<string>>(
-                this, keys => { emittedKeys = keys; })));
+            .Add(f => f.OnSave, EventCallback.Factory.Create<BadgeDisplayDto>(
+                this, display => { emittedKeys = display.OrderedVisibleKeys; })));
 
         // The ↓ buttons: first badge's ↓ is enabled; second badge's ↓ is disabled.
         IElement[] downButtons = [.. cut.FindAll("button[title='Move down']")];

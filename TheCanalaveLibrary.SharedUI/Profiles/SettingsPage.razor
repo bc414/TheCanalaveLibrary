@@ -301,9 +301,9 @@ else
             v => _appearanceBusy = v,
             "Appearance saved.");
 
-    private async Task HandleSaveBadgesAsync(IReadOnlyList<string> orderedVisibleKeys) =>
+    private async Task HandleSaveBadgesAsync(BadgeDisplayDto display) =>
         await RunWithFeedbackAsync(
-            () => BadgeService.SetDisplayOrderAsync(orderedVisibleKeys),
+            () => BadgeService.SetDisplayOrderAsync(display),
             v => _badgesBusy = v,
             "Badge display saved.");
 

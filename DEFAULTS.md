@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0043
+next id: DF-0044
 
 ## Entries
 
@@ -254,4 +254,10 @@ next id: DF-0043
 - default: every transaction that stores a row resting on a tag's type or on its having no parent, such as a fanon link, a child tag or a story's character or other tag, locks the tag's row (`FOR KEY SHARE`) before it reads either, unless a fanon link already stored keeps the tag at its type, as one does for the rows an adoption changes; one that changes a tag's type or parent, or deletes the tag, locks that tag's row (`FOR UPDATE`) before it looks for the rows that name it, and the parent's only as a child being stored does (`FOR KEY SHARE`)
 - why: without its lock a row is checked against a type the tag has just lost, since the change that took it found no such row, and is then stored wrong, as a child tag would be, or refused by the foreign key's 500 where the database holds the type, as it does for a fanon link and a story's rows; a delete without its lock misses a use being stored, which its foreign key answers with a 500 or, for a child tag, by clearing the child's parent; a stronger lock on the parent deadlocks with a link or a story's save that names both tags; nothing fails when a new writer forgets the lock
 - code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
+- taken: 2026-12-23
+
+### DF-0043 · convention · What a saved form's list does with a stored item the page never listed
+- default: where someone or something other than the form's user can add to the stored list while the form is open, as the site awards a badge and another moderator adds a poll's option, the save names what the user took off, and an item it does not name stays as it is stored, after those it lists; a list only its owner adds to, such as a story's tags and links or a saved tag selection's tags, is replaced by what the form holds, as every other edit is
+- why: a save that takes off whatever it does not name takes off what its user never saw, a badge just earned or a poll's option with the votes members have cast on it, and nothing fails when a new form sends only what it keeps
+- code: TheCanalaveLibrary.Core/Badges/BadgeDisplayDto.cs, TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - taken: 2026-12-23

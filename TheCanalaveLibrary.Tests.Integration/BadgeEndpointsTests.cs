@@ -76,15 +76,18 @@ public class BadgeEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
     {
         int callerId = await SeedUserAsync("caller");
         int targetId = await SeedUserAsync("target");
+        await AwardDirectlyAsync(callerId, SiteBadges.Recommender);
         await AwardDirectlyAsync(targetId, SiteBadges.Recommender); // defaults to DisplayOrder = 1
         SetActiveUser(callerId);
 
         HttpClient client = Factory.CreateClient();
         // Attacker-controlled query string — pre-fix this hid targetId's badge (DisplayOrder = 0).
         HttpResponseMessage response = await client.PutAsJsonAsync(
-            $"/api/badges/display-order?userId={targetId}", new List<string>());
+            $"/api/badges/display-order?userId={targetId}", new BadgeDisplayDto([], [SiteBadges.Recommender]));
 
         response.EnsureSuccessStatusCode();
+        (await LoadUserBadgeAsync(callerId, SiteBadges.Recommender))!.DisplayOrder.Should().Be(0,
+            "the write hides the caller's own badge");
         UserBadge? targetBadge = await LoadUserBadgeAsync(targetId, SiteBadges.Recommender);
         targetBadge.Should().NotBeNull();
         targetBadge!.DisplayOrder.Should().Be(1,

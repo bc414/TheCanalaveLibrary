@@ -1,8 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 
 @* Badge curation sub-form (WU36). Parameter-driven leaf — no @inject, bUnit-testable
-   in isolation following the existing *SettingsForm pattern. Emits the ordered list of visible
-   badge keys when the user saves; the dispatcher calls IBadgeWriteService.SetDisplayOrderAsync.
+   in isolation following the existing *SettingsForm pattern. Emits the visible badge keys, in order,
+   and the hidden ones when the user saves; the dispatcher calls IBadgeWriteService.SetDisplayOrderAsync.
    Empty-state when no badges earned. Visible badges support move-up/move-down; hidden badges
    can be made visible (appended to the end of the visible list). *@
 
@@ -130,8 +130,8 @@
 
     [Parameter] public bool Busy { get; set; }
 
-    /// <summary>Raised with the ordered list of visible badge keys when the user clicks Save.</summary>
-    [Parameter] public EventCallback<IReadOnlyList<string>> OnSave { get; set; }
+    /// <summary>Raised with the visible badge keys, in order, and the hidden ones when the user clicks Save.</summary>
+    [Parameter] public EventCallback<BadgeDisplayDto> OnSave { get; set; }
 
     // Ordered list of badge keys the user has toggled visible (reflects desired DisplayOrder 1..n).
     private List<string> _visibleKeys = [];
@@ -174,5 +174,5 @@
     }
 
     private async Task HandleSave() =>
-        await OnSave.InvokeAsync(new List<string>(_visibleKeys));
+        await OnSave.InvokeAsync(new([.. _visibleKeys], [.. EarnedBadges.Select(b => b.BadgeKey).Except(_visibleKeys)]));
 }

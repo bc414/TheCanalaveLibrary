@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -50,10 +49,9 @@ public static class BadgeEndpoints
 
         // No /award route — AwardAsync is server-internal generation; see class doc.
 
-        // Curation reorder: the ordered keys ride the JSON body as a bare list, no wrapper DTO.
         group.MapPut("/display-order",
-                (IBadgeWriteService badges, [FromBody] List<string> orderedVisibleKeys) =>
-                    EndpointHelpers.NoContentAsync(() => badges.SetDisplayOrderAsync(orderedVisibleKeys)));
+                (IBadgeWriteService badges, BadgeDisplayDto display) =>
+                    EndpointHelpers.NoContentAsync(() => badges.SetDisplayOrderAsync(display)));
 
         return app;
     }

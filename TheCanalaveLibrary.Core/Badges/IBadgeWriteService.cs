@@ -10,7 +10,7 @@ public interface IBadgeWriteService : IBadgeReadService
     /// <summary>
     /// Idempotent award: inserts a <c>UserBadge</c> row for (<paramref name="userId"/>,
     /// <paramref name="badgeKey"/>) if it does not already exist. The new row is visible by
-    /// default (<c>DisplayOrder = max existing DisplayOrder + 1</c>).
+    /// default, after every badge the user already holds.
     /// <para>
     /// No-tiers model (WU-StatBadgeProducers): <paramref name="earnedCount"/> is the producing
     /// counter's current value, written to <c>UserBadge.EarnedCount</c> in the same call — on
@@ -27,15 +27,15 @@ public interface IBadgeWriteService : IBadgeReadService
     Task<bool> AwardAsync(int userId, string badgeKey, int earnedCount);
 
     /// <summary>
-    /// Owner curation: sets <c>DisplayOrder</c> for all earned badges belonging to
-    /// the active user. Keys in <paramref name="orderedVisibleKeys"/> receive
-    /// <c>DisplayOrder = 1, 2, … n</c> in list order; all other earned keys receive
-    /// <c>DisplayOrder = 0</c> (hidden from profile and UserCards).
+    /// Owner curation of the active user's earned badges. The visible keys of <paramref name="display"/>
+    /// receive <c>DisplayOrder = 1, 2, … n</c> in list order; its hidden keys receive
+    /// <c>DisplayOrder = 0</c> (hidden from profile and UserCards). An earned badge in neither list stays
+    /// visible or hidden as it is stored, a visible one after those listed.
     /// </summary>
     /// <exception cref="BadgeValidationException">
-    /// Thrown if any key in <paramref name="orderedVisibleKeys"/> has not been earned by this user
+    /// Thrown if any key in <paramref name="display"/> has not been earned by this user
     /// (a business-rule rejection → 400, distinct from the unauthenticated-caller
     /// <see cref="InvalidOperationException"/> → 401).
     /// </exception>
-    Task SetDisplayOrderAsync(IReadOnlyList<string> orderedVisibleKeys);
+    Task SetDisplayOrderAsync(BadgeDisplayDto display);
 }

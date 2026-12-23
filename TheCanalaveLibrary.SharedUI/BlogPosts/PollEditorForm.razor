@@ -171,7 +171,9 @@
 
     private void RemoveOption(int index)
     {
-        if (Model.Options.Count > 2) Model.Options.RemoveAt(index);
+        if (Model.Options.Count <= 2) return;
+        if (Model.Options[index].PollOptionId is int stored) Model.RemovedOptionIds.Add(stored);
+        Model.Options.RemoveAt(index);
     }
 
     private void SetOptionText(int index, string text) =>

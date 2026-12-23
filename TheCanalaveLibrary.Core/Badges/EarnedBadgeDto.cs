@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Core;
 /// <param name="SortOrder">Catalogue display order — used to sequence hidden badges in the settings form.</param>
 /// <param name="DisplayOrder">
 /// 0 = hidden (not shown on profile or UserCards); &gt; 0 = visible, ordered ascending.
-/// Newly awarded badges default to visible (<c>max existing DisplayOrder + 1</c>).
+/// Newly awarded badges default to visible, after every other.
 /// </param>
 /// <param name="EarnedCount">The producing counter's value at last award/drift-correction
 /// (no-tiers model, WU-StatBadgeProducers) — 0 for a manually-granted badge with no producer.</param>

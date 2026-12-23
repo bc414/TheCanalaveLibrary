@@ -119,13 +119,51 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await CallAwardAsync(_userId, SiteBadges.BetaReader, 1);
 
         // Put only BetaReader first, hide Recommender.
-        await CallSetDisplayOrderAsync([SiteBadges.BetaReader]);
+        await CallSetDisplayOrderAsync([SiteBadges.BetaReader], SiteBadges.Recommender);
 
         UserBadge? betaReader = await LoadUserBadgeAsync(_userId, SiteBadges.BetaReader);
         UserBadge? recommender = await LoadUserBadgeAsync(_userId, SiteBadges.Recommender);
 
         betaReader!.DisplayOrder.Should().Be(1, "the only visible key gets position 1");
-        recommender!.DisplayOrder.Should().Be(0, "a badge not in the visible list must be zeroed (hidden)");
+        recommender!.DisplayOrder.Should().Be(0, "a badge in the hidden list must be zeroed (hidden)");
+    }
+
+    [Fact]
+    public async Task SetDisplayOrderAsync_ABadgeThePageDidNotList_StaysAsItIs_AfterTheOrderedOnes()
+    {
+        await CallAwardAsync(_userId, SiteBadges.Recommender, 1);
+        await CallAwardAsync(_userId, SiteBadges.BetaReader, 1);
+        // Both earned after the page was opened, the second one hidden since from another tab.
+        await CallAwardAsync(_userId, SiteBadges.Artist, 0);
+        await CallAwardAsync(_userId, SiteBadges.Patron, 0);
+        await CallSetDisplayOrderAsync([], SiteBadges.Patron);
+
+        await CallSetDisplayOrderAsync([SiteBadges.BetaReader], SiteBadges.Recommender);
+
+        (await CallGetCurationAsync()).Where(b => b.DisplayOrder > 0).Select(b => b.BadgeKey)
+            .Should().Equal(SiteBadges.BetaReader, SiteBadges.Artist);
+    }
+
+    [Fact]
+    public async Task ABadgeEarnedWhileADisplayIsSaved_ComesAfterTheOrderedOnes()
+    {
+        await CallAwardAsync(_userId, SiteBadges.Recommender, 1);
+        await CallAwardAsync(_userId, SiteBadges.BetaReader, 1);
+        await CallSetDisplayOrderAsync([SiteBadges.Recommender], SiteBadges.BetaReader);
+        // A save that shows the hidden badge again, landing between the award's read and its insert.
+        InterleavingCommandInterceptor displaySaved = new(ConnectionString, "INSERT INTO user_badges",
+            $"UPDATE user_badges SET display_order = 2 WHERE user_id = {_userId} AND badge_key = '{SiteBadges.BetaReader}'",
+            interceptReaders: true);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerBadgeWriteService badges, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerBadgeWriteService>(scope, ConnectionString, displaySaved);
+            await using (writeDb)
+                await badges.AwardAsync(_userId, SiteBadges.Artist, 0);
+        }
+
+        displaySaved.Fired.Should().BeTrue();
+        (await LoadUserBadgeAsync(_userId, SiteBadges.Artist))!.DisplayOrder.Should().BeGreaterThan(2);
     }
 
     [Fact]
@@ -150,10 +188,12 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         // User only has Recommender, not BetaReader.
         await CallAwardAsync(_userId, SiteBadges.Recommender, 1);
 
-        Func<Task> act = async () =>
-            await CallSetDisplayOrderAsync([SiteBadges.BetaReader]);
+        Func<Task> show = () => CallSetDisplayOrderAsync([SiteBadges.BetaReader]);
+        Func<Task> hide = () => CallSetDisplayOrderAsync([], SiteBadges.BetaReader);
 
-        await act.Should().ThrowAsync<BadgeValidationException>(
+        await show.Should().ThrowAsync<BadgeValidationException>(
+            "SetDisplayOrderAsync must reject a key the user has not earned");
+        await hide.Should().ThrowAsync<BadgeValidationException>(
             "SetDisplayOrderAsync must reject a key the user has not earned");
     }
 
@@ -174,7 +214,7 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await CallAwardAsync(_userId, SiteBadges.Recommender, 1); // DisplayOrder 1
         await CallAwardAsync(_userId, SiteBadges.BetaReader, 1);  // DisplayOrder 2
         // Make BetaReader visible at 1, hide Recommender.
-        await CallSetDisplayOrderAsync([SiteBadges.BetaReader]);
+        await CallSetDisplayOrderAsync([SiteBadges.BetaReader], SiteBadges.Recommender);
 
         IReadOnlyList<EarnedBadgeDto> result = await CallGetCurationAsync();
 
@@ -196,11 +236,11 @@ public class BadgeServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
             .AwardAsync(userId, badgeKey, earnedCount);
     }
 
-    private async Task CallSetDisplayOrderAsync(IReadOnlyList<string> orderedVisibleKeys)
+    private async Task CallSetDisplayOrderAsync(string[] orderedVisibleKeys, params string[] hiddenKeys)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IBadgeWriteService>()
-            .SetDisplayOrderAsync(orderedVisibleKeys);
+            .SetDisplayOrderAsync(new(orderedVisibleKeys, hiddenKeys));
     }
 
     private async Task<IReadOnlyList<EarnedBadgeDto>> CallGetCurationAsync()

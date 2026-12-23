@@ -160,13 +160,23 @@ public class ServerPollWriteService(
             if (lockErrors.Count > 0) throw new PollValidationException(lockErrors);
         }
 
+        // An option the edit neither lists nor removes, one added since the editor was opened, stays with its votes.
+        List<PollOption> unretained = poll.PollOptions.Where(o => !retainedIds.Contains(o.PollOptionId)).ToList();
+        List<PollOption> removed = unretained.Where(o => dto.RemovedOptionIds.Contains(o.PollOptionId)).ToList();
+        List<PollOption> unlisted = unretained.Except(removed).OrderBy(o => o.SortOrder).ToList();
+        if (unlisted.Find(u => dto.Options.Any(o => o.Text.Trim() == u.Text)) is PollOption taken)
+            throw new PollValidationException(
+                $"The option \"{taken.Text}\" was added to this poll after you opened it. Rename or remove yours.");
+        List<PollOptionEditDto> options =
+            [.. dto.Options, .. unlisted.Select(o => new PollOptionEditDto(o.PollOptionId, o.Text))];
+
         // Material-change detection BEFORE mutating (name/description/option set — reorder alone
         // is not material; it doesn't change what anyone voted for).
         Dictionary<int, PollOption> byId = poll.PollOptions.ToDictionary(o => o.PollOptionId);
         bool materialChange =
             poll.PollName != dto.PollName.Trim()
             || (poll.Description ?? "") != (dto.Description?.Trim() ?? "")
-            || existingOptionIds.Except(retainedIds).Any()                       // deletions
+            || removed.Count > 0                                                 // deletions
             || dto.Options.Any(o => o.PollOptionId is null)                      // additions
             || dto.Options.Any(o => o.PollOptionId is int id
                                     && byId[id].Text != o.Text.Trim());          // renames
@@ -210,16 +220,15 @@ public class ServerPollWriteService(
         // temporary ones nothing collides with: a negative sort order (finals are >= 0) and a text
         // led by a space (finals are trimmed); 3) inserts + final texts and sort orders. Without the
         // temporary text, two options trading texts is a cycle that EF refuses to save.
-        List<PollOption> removed = poll.PollOptions.Where(o => !retainedIds.Contains(o.PollOptionId)).ToList();
         if (removed.Count > 0)
         {
             writeDb.PollOptions.RemoveRange(removed);   // votes cascade
             await writeDb.SaveChangesAsync();
         }
 
-        for (int i = 0; i < dto.Options.Count; i++)
+        for (int i = 0; i < options.Count; i++)
         {
-            if (dto.Options[i].PollOptionId is int id)
+            if (options[i].PollOptionId is int id)
             {
                 PollOption existing = byId[id];
                 existing.Text = $" {id}";
@@ -228,18 +237,18 @@ public class ServerPollWriteService(
         }
         await writeDb.SaveChangesAsync();
 
-        for (int i = 0; i < dto.Options.Count; i++)
+        for (int i = 0; i < options.Count; i++)
         {
-            if (dto.Options[i].PollOptionId is int id)
+            if (options[i].PollOptionId is int id)
             {
-                byId[id].Text = dto.Options[i].Text.Trim();
+                byId[id].Text = options[i].Text.Trim();
                 byId[id].SortOrder = i;
             }
             else
                 writeDb.PollOptions.Add(new PollOption
                 {
                     PollId = poll.PollId,
-                    Text = dto.Options[i].Text.Trim(),
+                    Text = options[i].Text.Trim(),
                     SortOrder = i,
                 });
         }
