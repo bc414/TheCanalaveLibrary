@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0265
+next id: TA-0267
 
 ## Entries
 
@@ -746,4 +746,16 @@ next id: TA-0265
 - do: when a reload of the arcs panel finds that the story's chapters are no longer the ones it held, after a refused save as after an accepted one, the page's Chapters panel reloads too, so that both show the same chapters under the same numbers and its Edit links open the chapters they name; should that reload fail, the Chapters panel says only that its chapters are out of date, never that an action went through
 - why: the arcs panel reloads itself alone, while the Chapters panel passes its own stale refusals on to it; seen by TA-0172's correctness reviewer on the circuit and in WebAssembly on 2026-12-22: after an arc save refused because another tab had renumbered the chapters, the arcs panel listed the new order and the Chapters panel above it the old one, in which the row of one chapter linked to the editor of another
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
+- added: 2026-12-22
+
+### TA-0265 · bug · A suspended or banned member who signs in with a passkey is not told why it is refused
+- do: when a member's own passkey is accepted and the sign-in is refused because the account is suspended or banned, the login page says so, with a suspension's end date, as it does after the right password
+- why: the page tells the reason only after checking the typed password, which a passkey sign-in has none of, so it says `Invalid login attempt.`, though the framework refuses for the account's status only once the passkey has proved whose account it is; seen by TA-0181's builder on the running app on 2026-12-22 with a suspended account
+- code: TheCanalaveLibrary.Server/Identity/Pages/Login.razor
+- added: 2026-12-22
+
+### TA-0266 · bug · Opening the login page and cancelling a passkey prompt use up the limit on sign-in tries
+- do: the login page's own requests for passkey options are counted apart from the account forms' posts, under a limit of their own, so that opening the page, or cancelling a passkey prompt a few times, never has a sign-in answered with `Too many requests`
+- why: each opening of the page asks for passkey options by a POST under /Account, and a cancelled prompt costs three more (the options, the form that shows the message, and the reopened page's own request), so three cancelled prompts within a minute spend the ten posts an address has, and the next press opens a bare text page; everyone behind one address shares the ten; seen by TA-0181's builder on the running app on 2026-12-22, the page's own request and then the sent form answered 429; the options still need a limit, since they show whether a typed email has an account with a passkey
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
 - added: 2026-12-22
