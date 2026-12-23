@@ -101,7 +101,7 @@
                                 <button type="button"
                                         class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                         disabled="@(_actingStoryId is not null)"
-                                        @onclick="() => OpenReject(_storyReject, sub.StoryId)">
+                                        @onclick="() => OpenReject(_storyReject, sub.StoryId, _actingStoryId)">
                                     Reject
                                 </button>
                             </div>
@@ -165,7 +165,7 @@
                                         <button type="button"
                                                 class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                                 disabled="@(_actingAccountId is not null)"
-                                                @onclick="() => OpenReject(_accountReject, acc.UserExternalIdentityId)">
+                                                @onclick="() => OpenReject(_accountReject, acc.UserExternalIdentityId, _actingAccountId)">
                                             Reject
                                         </button>
                                     </div>
@@ -228,7 +228,7 @@
                                         <button type="button"
                                                 class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                                 disabled="@(_actingLinkId is not null)"
-                                                @onclick="() => OpenReject(_linkReject, link.StoryExternalLinkId)">
+                                                @onclick="() => OpenReject(_linkReject, link.StoryExternalLinkId, _actingLinkId)">
                                             Reject
                                         </button>
                                     </div>
@@ -262,8 +262,11 @@
     }
 
     // The queue-level slot speaks for an earlier action; left beside this row's panel, an "already handled" reads as if this row was.
-    private void OpenReject(RejectReasonState reject, int rowId)
+    private void OpenReject(RejectReasonState reject, int rowId, int? actingId)
     {
+        // The queue has one panel: moved while a rejection is on its way, it would take that one's answer for this row's,
+        // and `disabled` reaches a circuit's browser a round trip late.
+        if (actingId is not null) return;
         reject.Open(rowId);
         _actionError = null;
         _actionErrorIsSessionExpired = false;

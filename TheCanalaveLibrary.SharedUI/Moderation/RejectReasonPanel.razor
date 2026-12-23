@@ -24,8 +24,9 @@
                 Confirm reject
             </button>
             <button type="button"
-                    class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text"
-                    @onclick="State.Cancel">
+                    class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text disabled:opacity-50"
+                    disabled="@Busy"
+                    @onclick="Cancel">
                 Cancel
             </button>
         </div>
@@ -42,8 +43,14 @@
     /// <summary>The reason column's length: a refusal closes the panel, which would lose a longer reason.</summary>
     [Parameter, EditorRequired] public int MaxLength { get; set; }
 
-    /// <summary>True while the queue's call is in flight — disables Confirm.</summary>
+    /// <summary>True while the queue's call is in flight — disables Confirm, and Cancel, since an unexpected
+    /// failure is said in here, where the reason still is.</summary>
     [Parameter] public bool Busy { get; set; }
 
     [Parameter, EditorRequired] public EventCallback OnConfirm { get; set; }
+
+    private void Cancel()
+    {
+        if (!Busy) State.Cancel(); // `disabled` reaches a circuit's browser a round trip after Confirm
+    }
 }

@@ -291,6 +291,8 @@
             </div>
         }
     }
+
+    <NoticeDialog @ref="_notice" Title="Action not taken" />
 </div>
 
 @code {
@@ -316,6 +318,11 @@
     private bool _acting;
     private string? _actionError;
     private bool _actionErrorIsSessionExpired;
+    private NoticeDialog _notice = null!;
+
+    // Counts the action panel's openings and closings: Cancel and the actions stay open to a click while one is being
+    // taken, so its answer may come once its panel is closed, or open for another.
+    private int _panels;
 
     // Auto-approve revoke/restore (WU-StoryLifecycle, owner ruling) — the direction is always "flip the
     // current value", read from _history at confirm time.
@@ -415,6 +422,7 @@
 
     private void OpenAccountAction(ModeratorActionType action)
     {
+        if (_pendingAction != action) _panels++; // pressed again it stays open as it was, its answer still to come
         _pendingAction = action;
         _actionError = null;
         _actionErrorIsSessionExpired = false;
@@ -422,6 +430,7 @@
 
     private void CancelAccountAction()
     {
+        _panels++;
         _pendingAction = null;
         _actionError = null;
         _actionErrorIsSessionExpired = false;
@@ -431,7 +440,8 @@
     {
         if (_history is null || _pendingAction is not { } action) return;
 
-        int userId = _history.UserId;
+        (int userId, string username) = (_history.UserId, _history.Username);
+        int panel = _panels;
         _acting = true;
         _actionError = null;
         _actionErrorIsSessionExpired = false;
@@ -449,7 +459,7 @@
                     submission.Reason,
                     submission.SuspendedUntilUtc);
 
-            if (userId == UserId) CancelAccountAction();
+            if (panel == _panels) CancelAccountAction();
             await ReloadAfterActionAsync(userId, reportsToo: true);
         }
         catch (Exception ex) when (userId != UserId)
@@ -458,30 +468,36 @@
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is ModerationValidationException or KeyNotFoundException) await ReloadAfterRefusalAsync();
+            (string message, bool isSessionExpired) = await RefusalAsync(ex);
+            if (panel == _panels) (_actionError, _actionErrorIsSessionExpired) = (message, isSessionExpired);
+            else _notice.Show($"Your earlier action on \"{username}\" did not go through. {message}", isSessionExpired);
         }
         finally { if (userId == UserId) _acting = false; }
     }
 
-    // Another moderator may have changed the account's status since the page loaded: reload it beside the open
-    // panel, which keeps the typed reason. A failed reload is added after the refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
+    /// <summary>What a refusal says. Another moderator may have changed the account's status since the page loaded: it is
+    /// read again beside the open panel, which keeps the typed reason, and a failed reload is added after the refusal,
+    /// never instead of it.</summary>
+    private async Task<(string Message, bool IsSessionExpired)> RefusalAsync(Exception ex)
     {
+        string message = Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly");
+        if (ex is not (ModerationValidationException or KeyNotFoundException)) return (message, ex is SessionExpiredException);
+
         int? userId = UserId;
         try
         {
             await LoadHistoryAsync();
+            return (message, false);
         }
-        catch (Exception ex) when (userId != UserId)
+        catch (Exception reloadEx) when (userId != UserId)
         {
-            Logger.LogUnshown(ex, "Reloading an account failed after its page was left");
+            Logger.LogUnshown(reloadEx, "Reloading an account failed after its page was left");
+            return (message, false);
         }
-        catch (Exception ex)
+        catch (Exception reloadEx)
         {
-            _actionError += " " + Logger.UserMessageFor(ex, "Reloading an account after a refused action failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            return ($"{message} {Logger.UserMessageFor(reloadEx, "Reloading an account after a refused action failed unexpectedly")}",
+                reloadEx is SessionExpiredException);
         }
     }
 
@@ -514,7 +530,7 @@
             return;
         }
 
-        int userId = _history.UserId;
+        (int userId, string username) = (_history.UserId, _history.Username);
         _acting = true;
         _autoApproveError = null;
         try
@@ -533,8 +549,9 @@
         }
         catch (Exception ex)
         {
-            _autoApproveError = Logger.UserMessageFor(ex, "Changing auto-approve failed unexpectedly");
-            _autoApproveErrorIsSessionExpired = ex is SessionExpiredException;
+            string message = Logger.UserMessageFor(ex, "Changing auto-approve failed unexpectedly");
+            if (_autoApprovePending) (_autoApproveError, _autoApproveErrorIsSessionExpired) = (message, ex is SessionExpiredException);
+            else _notice.Show($"Auto-approve was not changed for \"{username}\". {message}", ex is SessionExpiredException);
         }
         finally { if (userId == UserId) _acting = false; }
     }

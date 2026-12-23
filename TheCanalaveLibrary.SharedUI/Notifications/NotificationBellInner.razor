@@ -180,11 +180,15 @@
 
     private void Toggle()
     {
-        _open = !_open;
-        ClearError();
+        if (_open) Close();
+        else _open = true; // a refusal answered since it was closed is still to be read
     }
 
-    private void Close() => _open = false;
+    private void Close()
+    {
+        _open = false;
+        ClearError();
+    }
 
     private async Task ActivateAsync(NotificationDto n)
     {

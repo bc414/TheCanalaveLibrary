@@ -237,6 +237,7 @@
 
     private void StartPollEdit(PollDto poll)
     {
+        if (_pollSaving && _pollEditing is not null) return; // the editor stays the poll's being saved: a refusal is said in it
         _pollEditingId = poll.PollId;
         _pollEditingConfigLocked = poll.ConfigLocked;
         _pollErrors = null;

@@ -59,6 +59,8 @@
     </Footer>
 </Modal>
 
+<NoticeDialog @ref="_notice" Title="Tag selection not saved" />
+
 @code {
     /// <summary>Current on-screen included tag ids (from TagFilter's aggregate, across all types).</summary>
     [Parameter] public IReadOnlyList<int> IncludedTagIds { get; set; } = [];
@@ -73,12 +75,18 @@
     private bool _isPublic;
     private List<string> _errors = [];
     private bool _errorsIsSessionExpired;
+    private NoticeDialog _notice = null!;
+
+    // Counts the openings and closings: Cancel stays open to a click while a selection is being saved, so its answer
+    // may come once the dialog is closed, or open for another one.
+    private int _opens;
 
     private bool CanSave =>
         (IncludedTagIds.Count > 0 || ExcludedTagIds.Count > 0) && !string.IsNullOrWhiteSpace(_nickname);
 
     private void Open()
     {
+        _opens++;
         _nickname = string.Empty;
         _description = string.Empty;
         _isPublic = false;
@@ -87,18 +95,28 @@
         _open = true;
     }
 
-    private void Close() => _open = false;
+    private void Close()
+    {
+        _opens++;
+        _open = false;
+    }
 
     private async Task SaveAsync()
     {
+        int open = _opens;
+        SavedTagSelectionInput input = new(_nickname, _description, _isPublic, IncludedTagIds, ExcludedTagIds);
         _saving = true;
         _errors = [];
         _errorsIsSessionExpired = false;
         try
         {
-            SavedTagSelectionInput input = new(_nickname, _description, _isPublic, IncludedTagIds, ExcludedTagIds);
             await WriteService.CreateAsync(input);
-            _open = false;
+            if (open == _opens) Close();
+        }
+        catch (Exception ex) when (open != _opens)
+        {
+            _notice.Show($"\"{input.Nickname}\" was not saved. {Logger.UserMessageFor(ex, "Saving the current tag selection failed unexpectedly")}",
+                ex is SessionExpiredException);
         }
         catch (Exception ex)
         {

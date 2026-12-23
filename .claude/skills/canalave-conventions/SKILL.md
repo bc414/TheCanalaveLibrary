@@ -80,7 +80,8 @@ Cross-cutting clusters and their scope:
 - **`RichText/`** — `RichTextView`/`EditorView` universal render/edit atoms.
 - **`Dialogs/`** — the shared `Modal` primitive (shell + ARIA role + accessible name — see
   `layer3.5-structure.md` "Container Composite") plus `ConfirmDialog`, the universal confirm/cancel
-  modal built on it; no owning feature.
+  modal, and `NoticeDialog`, which says what is left to say once a dialog is gone, both built on it; no
+  owning feature.
 - **`Users/`** — `UserCardDto`/`UserCard` universal user-summary atom. Distinct from `Identity/` (which owns the `User` entity).
 - **`Images/`** — `IImageStorageService` universal user-upload-blob write path. Distinct from `Sprites/` (read-only git-managed static assets).
 - **`Identity/`** — `User` entity + `IActiveUserContext` + auth plumbing. Distinct from `Users/` (summary atom) and `Profiles/` (read/edit layer).

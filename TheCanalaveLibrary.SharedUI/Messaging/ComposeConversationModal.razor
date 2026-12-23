@@ -72,7 +72,7 @@
                 <MessageComposer @ref="_composer"
                                  SendLabel="Send"
                                  OnSend="HandleSendAsync"
-                                 OnCancel="OnCancel"
+                                 OnCancel="CancelAsync"
                                  Busy="@Busy" />
             </div>
 
@@ -100,7 +100,7 @@
     /// <summary>Raised when the user cancels or clicks the backdrop.</summary>
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    /// <summary>Disables inputs while the owning page is performing the write.</summary>
+    /// <summary>Disables inputs, and keeps the modal open, while the owning page is performing the write.</summary>
     [Parameter] public bool Busy { get; set; }
 
     /// <summary>Shown when submission fails (permission denied, user not found, etc.).</summary>
@@ -124,7 +124,10 @@
     {
         if (!value)
         {
-            await OnCancel.InvokeAsync();
+            await CancelAsync();
         }
     }
+
+    // Ignored from the press of Send until its answer: a refusal is said in here, where the text still is.
+    private Task CancelAsync() => Busy || _composer is { IsSending: true } ? Task.CompletedTask : OnCancel.InvokeAsync();
 }

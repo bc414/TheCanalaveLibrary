@@ -108,7 +108,7 @@
                 class="rounded-md bg-(--color-mission) px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50">
             @SubmitLabel
         </button>
-        <button type="button" disabled="@IsBusy" @onclick="() => OnCancel.InvokeAsync()"
+        <button type="button" disabled="@IsBusy" @onclick="CancelAsync"
                 class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50">
             Cancel
         </button>
@@ -163,6 +163,9 @@
             Model.DateClosed = DateTime.SpecifyKind(closed, DateTimeKind.Utc);
         return OnSubmit.InvokeAsync();
     }
+
+    // `disabled` reaches a circuit's browser a round trip after Save, whose refusal is said in this form.
+    private Task CancelAsync() => IsBusy ? Task.CompletedTask : OnCancel.InvokeAsync();
 
     private void HandleChoicesChanged(ChangeEventArgs e) =>
         Model.AllowMultiple = e.Value?.ToString() == "multiple";

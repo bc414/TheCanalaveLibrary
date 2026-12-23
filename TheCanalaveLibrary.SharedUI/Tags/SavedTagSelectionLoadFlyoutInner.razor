@@ -146,6 +146,8 @@
                IsDestructive="true"
                OnConfirm="DeleteConfirmedAsync" />
 
+<NoticeDialog @ref="_notice" Title="Saved tag selection" />
+
 @code {
     /// <summary>Current on-screen included tag ids — source for "Overwrite tags with current".</summary>
     [Parameter] public IReadOnlyList<int> CurrentIncludedTagIds { get; set; } = [];
@@ -170,6 +172,7 @@
     private (string Operation, int SelectionId)? _refused; // what _errors is about
     private List<string> _loadErrors = []; // a failed load's own, which the next one takes away
     private bool _loadErrorsIsSessionExpired;
+    private NoticeDialog _notice = null!;
     private int? _menuOpenId;
     private int? _renamingId;
     private string _renameNickname = string.Empty;
@@ -254,10 +257,18 @@
     }
 
     // A row's refusal shows here in the flyout, never through the page's error boundary. Another tab may have
-    // deleted the selection: its rename box closes, and the reload drops its row.
+    // deleted the selection: its rename box closes, and the reload drops its row. Close, a backdrop click and an Apply
+    // answered first can close the flyout before the answer, and opening it clears what it says.
     private async Task ShowRowErrorAsync(Exception ex, string operation, int selectionId)
     {
         Logger.LogUnexpected(ex, "{Operation} (selection {SelectionId}) failed unexpectedly", operation, selectionId);
+        if (!_open)
+        {
+            string name = _selections.Find(s => s.Id == selectionId) is { } row ? $" for \"{row.Nickname}\"" : "";
+            _notice.Show($"{operation} did not go through{name}. {ExceptionPresenter.GetUserMessage(ex)}", ex is SessionExpiredException);
+            return;
+        }
+
         _errors = [.. ExceptionPresenter.GetUserMessages(ex)];
         _errorsIsSessionExpired = ex is SessionExpiredException;
         _refused = (operation, selectionId);

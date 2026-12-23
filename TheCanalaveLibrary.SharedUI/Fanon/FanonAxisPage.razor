@@ -178,6 +178,8 @@
         <PaginationControls CurrentPage="@_page" PageSize="@PageSize" TotalCount="@(TotalCount ?? 0)"
                             OnPageChanged="HandlePageChangedAsync" />
     }
+
+    <NoticeDialog @ref="_notice" Title="@Title" />
 </div>
 
 @code {
@@ -199,6 +201,7 @@
     private string _newTagName = "";
     private string? _linkError;
     private bool _linkErrorIsSessionExpired;
+    private NoticeDialog _notice = null!; // a refusal's, once its panel is closed, another group's is open or its row is gone
     private string? _notifyGroupKey;
     private string? _notifyError;
     private bool _notifyErrorIsSessionExpired;
@@ -334,19 +337,17 @@
             if (_linkingGroupKey == panel) _linkingGroupKey = null;
             if (axisSlug == AxisSlug) await ReloadAfterActionAsync();
         }
-        catch (Exception ex) when (_linkingGroupKey != panel)
+        catch (Exception ex) when (axisSlug != AxisSlug)
         {
-            Logger.LogUnshown(ex, "Linking fanon group {Name} failed after its panel was left", group.Name);
-        }
-        catch (Exception ex) when (ex is TagValidationException or KeyNotFoundException)
-        {
-            (string message, bool isSessionExpired) = await ReloadAfterRefusalAsync(ex);
-            if (_linkingGroupKey == panel) (_linkError, _linkErrorIsSessionExpired) = (message, isSessionExpired);
+            Logger.LogUnshown(ex, "Linking fanon group {Name} failed after its page was left", group.Name);
         }
         catch (Exception ex)
         {
-            _linkError = Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name);
-            _linkErrorIsSessionExpired = ex is SessionExpiredException;
+            (string message, bool isSessionExpired) = ex is TagValidationException or KeyNotFoundException
+                ? await ReloadAfterRefusalAsync(ex)
+                : (Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name), ex is SessionExpiredException);
+            if (_linkingGroupKey == panel && IsListed(group)) (_linkError, _linkErrorIsSessionExpired) = (message, isSessionExpired);
+            else _notice.Show($"\"{group.Name}\" was not linked. {message}", isSessionExpired);
         }
         finally
         {
@@ -367,22 +368,27 @@
             await FanonWriteService.NotifyNewAuthorsAsync(group.Name, group.BaseTag.TagId);
             if (axisSlug == AxisSlug) await ReloadAfterActionAsync();
         }
-        catch (KeyNotFoundException ex)
+        catch (Exception ex) when (axisSlug != AxisSlug)
         {
-            _notifyGroupKey = groupKey;
-            (_notifyError, _notifyErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+            Logger.LogUnshown(ex, "Notify-new failed for fanon group {Name} after its page was left", group.Name);
         }
         catch (Exception ex)
         {
-            _notifyGroupKey = groupKey;
-            _notifyError = Logger.UserMessageFor(ex, "Notify-new failed for fanon group {Name}", group.Name);
-            _notifyErrorIsSessionExpired = ex is SessionExpiredException;
+            (string message, bool isSessionExpired) = ex is KeyNotFoundException
+                ? await ReloadAfterRefusalAsync(ex)
+                : (Logger.UserMessageFor(ex, "Notify-new failed for fanon group {Name}", group.Name), ex is SessionExpiredException);
+            if (IsListed(group)) (_notifyGroupKey, _notifyError, _notifyErrorIsSessionExpired) = (groupKey, message, isSessionExpired);
+            else _notice.Show($"The new authors of \"{group.Name}\" were not notified. {message}", isSessionExpired);
         }
         finally
         {
             _inFlight.Remove(groupKey);
         }
     }
+
+    // A page turn, a search or a reload may have taken the group's row away, and the place for its refusal with it.
+    private bool IsListed(FanonGroupDto group) =>
+        Groups?.Exists(g => (g.BaseTag.TagId, g.Name) == (group.BaseTag.TagId, group.Name)) is true;
 
     /// <summary>The reload after an accepted link or notification. Its failure is the list's, so it shows over the
     /// groups: the link panel has closed.</summary>

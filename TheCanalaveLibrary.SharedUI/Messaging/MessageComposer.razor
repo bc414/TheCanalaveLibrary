@@ -14,7 +14,7 @@
     <div class="flex items-center gap-2">
         <button type="button"
                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
-                disabled="@Busy"
+                disabled="@(Busy || IsSending)"
                 aria-label="@SendLabel"
                 @onclick="HandleSendAsync">
             @SendLabel
@@ -24,7 +24,7 @@
         {
             <button type="button"
                     class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50"
-                    disabled="@Busy"
+                    disabled="@(Busy || IsSending)"
                     aria-label="Cancel"
                     @onclick="() => OnCancel.InvokeAsync()">
                 Cancel
@@ -49,12 +49,25 @@
     /// <summary>Disables both buttons while the owning composite is performing a write.</summary>
     [Parameter] public bool Busy { get; set; }
 
+    /// <summary>True from the press of Send until it is answered. <see cref="Busy"/> starts only once the browser has
+    /// given the text.</summary>
+    public bool IsSending { get; private set; }
+
     private EditorView? _editor;
 
     private async Task HandleSendAsync()
     {
-        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
-        await OnSend.InvokeAsync(html);
+        if (IsSending) return;
+        IsSending = true;
+        try
+        {
+            if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
+            await OnSend.InvokeAsync(html);
+        }
+        finally
+        {
+            IsSending = false;
+        }
     }
 
     /// <summary>

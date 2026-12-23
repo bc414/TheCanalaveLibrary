@@ -122,6 +122,17 @@ that cannot work is replaced by a line saying why, never rendered dead: a taken-
 offers neither of its two outs, Unpublish instead and a download (`IsTakenDown`). Backdrop dismissal is a Cancel, as in `ConfirmDialog`, and the typed
 text is cleared whenever the dialog opens.
 
+**A dialog that saves has a place for a refusal that comes once it is closed.** Either nothing closes it
+while its save is on its way, a backdrop click included (`StoryDeleteDialog`, `ComposeConversationModal`;
+the closing handler asks `Busy` itself, since `disabled` reaches a circuit's browser a round trip late, and
+a form that first reads its editor is busy from the press, as `MessageComposer.IsSending` says), or the
+answer asks whether what it was saved from is still what is open: by its key where each has one
+(`FanonAxisPage`), by a count of openings and closings where the same one can be opened again
+(`ReportDialog`, `TagDirectoryPage`). If it is not, the answer leaves the one open by then alone and gives a
+refusal, naming what was not saved, to a `NoticeDialog` beside it, outside whatever closes, which logs it once
+the page has been left. An inline panel follows the same rule (`ModSubmissionsPage` keeps its one panel where
+it is). `ClosedDialogTests` of the unit tests finds a `Modal` that does neither, not a panel.
+
 **Escape-key dismissal is deferred, not blocking.** `Modal` carries an ARIA `role="dialog"` and an
 accessible name, but deliberately **no focus trap, no `aria-modal`, and no Escape handling** — that
 is WU-A11y-Keyboard's scope. Do not add `aria-modal="true"` to a

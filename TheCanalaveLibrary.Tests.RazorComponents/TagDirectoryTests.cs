@@ -195,7 +195,7 @@ public class TagDirectoryTests : BunitContext
         await deleting;
 
         cut.FindAll("[role='dialog']").Should().ContainSingle("the confirm dialog has closed");
-        cut.Find("[role='dialog'] [role='alert']").TextContent.Trim().Should().Be("Refused by the server.");
+        cut.Find("[role='dialog'] [role='alert']").TextContent.Trim().Should().Be("\"Bulbasaur\" was not deleted. Refused by the server.");
         cut.FindAll("form").Should().BeEmpty("there is no tag to edit");
 
         await cut.FindButton("Close").ClickAsync(new());

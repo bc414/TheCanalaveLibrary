@@ -93,6 +93,8 @@
     </Footer>
 </Modal>
 
+<NoticeDialog @ref="_notice" Title="Report not sent" />
+
 @code {
     private bool _isOpen;
     private ReportedEntityType _entityType;
@@ -104,6 +106,7 @@
     private bool _submitted;
     private string? _errorMessage;
     private bool _errorIsSessionExpired;
+    private NoticeDialog _notice = null!;
 
     // Counts the openings and closings: Cancel stays open to a click while a report is being sent, so its answer may
     // come once the dialog is closed, or open for something else.
@@ -168,7 +171,8 @@
         }
         catch (Exception ex) when (open != _opens)
         {
-            Logger.LogUnshown(ex, "Submitting a report failed after its dialog was closed");
+            _notice.Show($"Your earlier report was not sent. {Logger.UserMessageFor(ex, "Submitting a report failed unexpectedly after its dialog was closed")}",
+                ex is SessionExpiredException);
         }
         catch (Exception ex)
         {

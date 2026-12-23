@@ -1,0 +1,57 @@
+@namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.Extensions.Logging
+@inject ILogger<NoticeDialog> Logger
+@implements IDisposable
+
+@* What is said once the dialog or panel it belongs to is gone, such as a save refused after its dialog was closed, or
+   opened for something else. On what shows by then it would read as that one's own, so each message names what it is
+   about. Built on Modal; the host keeps it outside whatever closes.
+
+   Usage:
+     <NoticeDialog @ref="_notice" Title="Tag directory" />
+     ...
+     _notice.Show($"\"{name}\" was not saved. {why}", ex is SessionExpiredException);
+*@
+
+<Modal IsOpen="@(_messages.Count > 0)" IsOpenChanged="(bool _) => Close()" Title="@Title" PanelClass="max-w-lg w-full">
+    <ChildContent>
+        <ErrorAlert Messages="@_messages" ShowSignIn="@_isSessionExpired" />
+    </ChildContent>
+    <Footer>
+        <button type="button"
+                class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover)"
+                @onclick="Close">
+            Close
+        </button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    private readonly List<string> _messages = [];
+    private bool _isSessionExpired;
+    private bool _pageLeft;
+
+    /// <summary>Shows <paramref name="message"/>, beside any other not closed yet: neither has been read. Once the page
+    /// has been left it is shown to no one, and logged, as <c>LogUnshown</c> does a refusal.</summary>
+    public void Show(string message, bool isSessionExpired)
+    {
+        if (_pageLeft)
+        {
+            Logger.LogWarning("Not shown, since its page had been left: {Message}", message);
+            return;
+        }
+        _messages.Add(message);
+        _isSessionExpired |= isSessionExpired;
+        StateHasChanged();
+    }
+
+    private void Close()
+    {
+        _messages.Clear();
+        _isSessionExpired = false;
+    }
+
+    public void Dispose() => _pageLeft = true;
+}
