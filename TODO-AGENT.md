@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0256
+next id: TA-0258
 
 ## Entries
 
@@ -468,8 +468,8 @@ next id: TA-0256
 - added: 2026-12-22
 
 ### TA-0212 · bug · A profile's Follow and Vouch controls go back to what was true when it was opened
-- do: after following, unfollowing, vouching or removing a vouch on a member's profile, or a refusal that says the follow is gone or the vouches are used up, the banner's Follow and Vouch controls show the new state on every tab of that profile and after anything else redraws the page, the number of vouches the viewer has given included: a vouch removed at the limit offers Vouch again at once
-- why: the banner's relationship is read when the profile is opened and no click updates it, and a change of tab shows `Loading profile…` in place of the whole page, so the banner is built again from it; found by TA-0202's finisher's reading on 2026-12-22 and seen in the browser that day by TA-0190's builders and correctness reviewer: once a follow had ended, opening Report showed Vouch beside Follow and a change of tab brought back Following and the bell, a vouch removed at the limit left Vouch disabled saying all 5 are used, and after a vouch refused at the limit an unfollow and a new follow offered Vouch again beside that refusal
+- do: after following, unfollowing, vouching or removing a vouch on a member's profile, or a refusal that says the follow is gone or the vouches are used up, the banner's Follow and Vouch controls show the new state on every tab of that profile and after anything else redraws the page, the number of vouches the viewer has given included: a vouch removed at the limit offers Vouch again at once, and one removed in another tab lets the viewer vouch here without reloading the page
+- why: the banner's relationship is read when the profile is opened and no click updates it, and a change of tab shows `Loading profile…` in place of the whole page, so the banner is built again from it; found by TA-0202's finisher's reading on 2026-12-22 and seen in the browser that day by TA-0190's builders and correctness reviewer: once a follow had ended, opening Report showed Vouch beside Follow and a change of tab brought back Following and the bell, a vouch removed at the limit left Vouch disabled saying all 5 are used, and after a vouch refused at the limit an unfollow and a new follow offered Vouch again beside that refusal; the vouch removed in another tab, as the limit's refusal asks, is by TA-0190's lean reviewer's reading
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
 - added: 2026-12-22
 
@@ -729,4 +729,16 @@ next id: TA-0256
 - do: on /messages, a failed refresh of the list leaves the word that the sent reply's text is still in the box; on /settings, a verification request whose re-read fails is confirmed once, not by a banner and an alert; on a group's page, a new admin assignment clears the refusal of the one before it when it starts
 - why: each is a message slot written or left without asking what it already says; found by the second looks of TA-0193, TA-0185 and TA-0196 on 2026-12-22, the group's and the messages page's by reading
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor
+- added: 2026-12-22
+
+### TA-0256 · bug · Add alternate version stays refused after another tab raised the story's rating
+- do: in the chapter editor, once the story's rating was raised after the page loaded, a refusal that says a version is rated below the story's reads the story's rating again, so that Add alternate version goes through on the next click, its copy taking the story's rating, and the form's rating choices start at that rating; what is typed in the form stays
+- why: the copy's rating is judged against the story's as read when the page loaded, so a version with a rating of its own is sent below the raised one and refused on every click until the page is reloaded; seen by TA-0190's builder in the browser on 2026-12-22, the form's rating choices by reading
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
+- added: 2026-12-22
+
+### TA-0257 · bug · The alerts bell shows as on after Follow when another tab had followed and muted the member
+- do: after Follow is accepted on a member's profile, the bell shows the alerts setting that is stored, off when another tab had already followed the member and switched the alerts off
+- why: the button takes every accepted follow for a new one with alerts on, while the write leaves a follow that is already there as it is, so the bell says alerts are on, none come, and the next click switches off what is off; seen by TA-0190's correctness reviewer in WebAssembly on 2026-12-22, the other tab's follow put in through the database
+- code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs
 - added: 2026-12-22
