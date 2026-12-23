@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0279
+next id: TA-0282
 
 ## Entries
 
@@ -782,4 +782,22 @@ next id: TA-0279
 - do: the invitation of a linked name's authors, and an author's dismissal of a tag's adoption, land on the row another request has just stored for the same author and tag, two moderators inviting at once and a dismissal beside an invitation among them; every other author of the invitation is still invited, and nobody is notified twice
 - why: each looks for the row first and adds it when there is none, so the second to save fails on the key (23505), which nothing translates, and an invitation stores nothing for any author; seen by TA-0216's builder on 2026-12-23 in throwaway tests of both
 - code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
+- added: 2026-12-23
+
+### TA-0279 · bug · Adopting a tag fails when another adoption, or a save of one of the stories, lands at that moment
+- do: an adoption beside another adoption of the same tag, or beside any save of one of the author's stories, in another tab, answers as if the other had come first: a story already adopted has nothing left to adopt, one the save put the tag on is skipped and counted, one the save left as it was is adopted, and none of them stops the adoption of the author's other stories
+- why: the adoption reads the rows before it writes them and locks the stories only against a delete, so what lands in between answers a 500 and takes back the adoption of every story: a tag stored meanwhile, by the other adoption or by the save, meets the key of the row it adds (23505), and a story's save, which deletes its character rows and adds them again even when none changed, leaves the update no row (DbUpdateConcurrencyException, which TA-0213 names for a character an edit removed); seen on 2026-12-23 in throwaway interleaving tests by TA-0220's builder, for a save that puts the tag on, and by its finisher, for two adoptions of a setting and a save that changes no character, both of those also by its correctness reviewer on the running app; nothing is stored wrongly
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Tests.Integration/FanonPipelineTests.cs
+- added: 2026-12-23
+
+### TA-0280 · bug · A linked name's tag can be of another kind than the name's own
+- do: a fanon link's target is of its base tag's type: linking a name to a tag of another type is refused with a 400 that names the tag, and so is changing the type of a tag while a link names it as base or target
+- why: nothing compares the two types, so an author who adopts such a tag has their character's own name erased and a setting stored as the character, or the other way round, and the story's next save is refused for it; seen on 2026-12-23 in throwaway tests by TA-0220's builder, for a character's name linked to a setting, and by its finisher, for a linked tag whose type a moderator then changed as the tags page's form does, which refuses nothing; the page that links offers only tags of the name's own kind, so the first takes a hand-made request
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs
+- added: 2026-12-23
+
+### TA-0281 · bug · The list of tag adoptions counts a story once for each name in it
+- do: the number of stories that use a name, beside each tag on the tag adoptions page, counts a story once however many of its characters or tags would take that tag
+- why: the page writes `stories use this name` over a count of rows, so a story with two linked names counts twice; seen by TA-0220's builder on 2026-12-23 on the running app, where five rows of three stories showed `5 stories use this name`
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Core/Tags/FanonDtos.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor
 - added: 2026-12-23
