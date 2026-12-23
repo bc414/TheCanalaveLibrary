@@ -473,12 +473,6 @@ next id: TA-0282
 - code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs
 - added: 2026-12-22
 
-### TA-0225 · bug · A web address whose site name is only an invisible text-direction mark is stored as a link
-- do: a story's external link and an outside account's profile address that name no host, such as `https://` followed by U+202E alone, are refused with the message any other bad address gets
-- why: the framework parses such an address and gives it an empty host, and both checks look at the scheme only, so a link that leads nowhere is stored; seen by TA-0183's correctness reviewer on 2026-12-22 on the running app, where `PUT /api/stories/1` with it answered 204 and the story's edit data returned the row, and the empty host by its finisher in a throwaway program; the profile address by reading
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs
-- added: 2026-12-22
-
 ### TA-0226 · polish · A comment in the story write service says a series' description is sanitized
 - do: the comment above the long description's sanitizing in `CreateStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule
 - why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file

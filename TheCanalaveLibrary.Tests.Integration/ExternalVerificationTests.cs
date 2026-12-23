@@ -123,6 +123,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     [Theory]
     [InlineData("not a url")]
     [InlineData("\\\\\u202E")] // The framework's own parse throws for this one.
+    [InlineData("https://\u202E")] // The framework takes this one, though it names no host.
     public async Task SubmitAccountForVerificationAsync_InvalidProfileUrl_Throws(string url)
     {
         Func<Task> act = () => SubmitAccountAsync(_authorId, 1, "x", url);
