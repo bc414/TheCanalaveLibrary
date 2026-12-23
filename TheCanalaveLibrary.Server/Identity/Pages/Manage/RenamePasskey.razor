@@ -84,9 +84,11 @@
 
     private sealed class InputModel
     {
+        // Cleaned before it is validated: the save refuses a name of nothing but invisible marks, which this page
+        // would answer with the error page.
         [Required]
         [StringLength(200, ErrorMessage = "Passkey names must be no longer than {1} characters.")]
-        public string Name { get; set; } = "";
+        public string Name { get; set => field = PlainText.Clean(value); } = "";
     }
 
 }

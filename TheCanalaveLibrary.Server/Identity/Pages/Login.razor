@@ -160,7 +160,7 @@
 
     private sealed class InputModel
     {
-        [Required] [EmailAddress] public string Email { get; set; } = "";
+        [Required] [EmailAddress] [NoInvisibleCharacters] public string Email { get; set; } = "";
 
         [Required]
         [DataType(DataType.Password)]

@@ -35,6 +35,13 @@ public class ServerTagWriteService(
     public async Task<string?> UpdateTagAsync(UpdateTagDto dto)
     {
         activeUser.RequireModerator();
+        // Stored set-based below, which the context's cleaning does not see.
+        dto = dto with
+        {
+            TagName = PlainText.Stored(dto.TagName, "Tag name"),
+            Description = PlainText.Stored(dto.Description, "Description"),
+            SpriteIdentifier = PlainText.Stored(dto.SpriteIdentifier, "Sprite identifier"),
+        };
 
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
@@ -145,7 +152,7 @@ public class ServerTagWriteService(
         await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {dto.ParentTagId} FOR KEY SHARE");
 
         bool nameExists = await writeDb.Tags
-            .AnyAsync(t => t.TagName.ToLower() == dto.TagName.ToLower() && t.TagTypeId == dto.TagTypeId);
+            .AnyAsync(t => t.TagName.ToLower() == PlainText.Clean(dto.TagName).ToLower() && t.TagTypeId == dto.TagTypeId);
 
         Tag? parentTag = dto.ParentTagId is null
             ? null

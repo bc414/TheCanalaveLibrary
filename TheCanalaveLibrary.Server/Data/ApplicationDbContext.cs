@@ -63,6 +63,8 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
         optionsBuilder.ConfigureWarnings(w => w.Log(
             (RelationalEventId.CommandError, LogLevel.Debug),
             (CoreEventId.SaveChangesFailed, LogLevel.Debug)));
+
+        optionsBuilder.AddInterceptors(NullCharacterInterceptor.Instance);
     }
 
     /// <summary>
@@ -95,6 +97,7 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     /// </summary>
     private async Task<int> SaveTrackedAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken)
     {
+        PlainText.CleanTracked(ChangeTracker);
         foreach (EntityEntry<User> account in ChangeTracker.Entries<User>().Where(e => e.State == EntityState.Modified))
         {
             PropertyEntry<User, string?> stamp = account.Property(u => u.ConcurrencyStamp);

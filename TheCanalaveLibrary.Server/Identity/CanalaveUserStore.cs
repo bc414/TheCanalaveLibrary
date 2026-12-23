@@ -49,11 +49,13 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
     /// Saves a passkey whose authenticator reported no transports with an empty list instead of null. EF Core
     /// 10.0.16 writes a null list into the passkey's JSON column but throws `Invalid token type: 'Null'` reading it
     /// back, so one such passkey made its owner's passkey list and every lookup of it fail. Identity reads null and
-    /// empty alike (`Transports ?? []`).
+    /// empty alike (`Transports ?? []`). Each is cleaned here, the one list of texts the site stores, which the context
+    /// does not clean: Postgres refuses the null character that a forged registration can put in one.
     /// </summary>
     public override Task AddOrUpdatePasskeyAsync(User user, UserPasskeyInfo passkey, CancellationToken cancellationToken)
-        => base.AddOrUpdatePasskeyAsync(user, passkey.Transports is not null ? passkey : new UserPasskeyInfo(
-            passkey.CredentialId, passkey.PublicKey, passkey.CreatedAt, passkey.SignCount, [], passkey.IsUserVerified,
+        => base.AddOrUpdatePasskeyAsync(user, new UserPasskeyInfo(
+            passkey.CredentialId, passkey.PublicKey, passkey.CreatedAt, passkey.SignCount,
+            [.. (passkey.Transports ?? []).Select(transport => PlainText.Clean(transport))], passkey.IsUserVerified,
             passkey.IsBackupEligible, passkey.IsBackedUp, passkey.AttestationObject, passkey.ClientDataJson)
         { Name = passkey.Name }, cancellationToken);
 

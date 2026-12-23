@@ -439,8 +439,14 @@ public class ServerPollWriteService(
             && rows.All(r => picked.Contains(r.PollOptionId) && r.IsAnonymous == isAnonymous);
     }
 
+    /// <summary>Cleans the texts first, as the context would only at the save: the options must differ as they are
+    /// stored, and an edit compares each text with the stored one to tell whether its voters are told.</summary>
     private static void ValidateOrThrow(PollEditDto dto)
     {
+        dto.PollName = PlainText.Clean(dto.PollName);
+        dto.Description = PlainText.Stored(dto.Description, "Description"); // CanSave takes a blank one, stored as none
+        dto.Options = [.. dto.Options.Select(o => o with { Text = PlainText.Clean(o.Text) })];
+
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new PollValidationException(errors);
     }
