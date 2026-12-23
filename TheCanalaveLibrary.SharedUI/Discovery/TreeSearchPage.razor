@@ -74,21 +74,26 @@ else
         <TreeSearchTabStrip ActiveTab="_activeTab" OnTabChanged="HandleTabChangedAsync" />
 
         @* Both manual tabs grow their tree from the root they mount with and save it on the device under the
-           root they are given, so each mounts once its root has arrived, and anew for another root. *@
+           root they are given, so each mounts once its root has arrived, and anew for another root. Its boundary
+           goes with it, so a read that fails after that never replaces the tab or the root shown by then. *@
         @if (_activeTab == TreeSearchTab.Explore)
         {
             if (RootKey is not null)
             {
-                <ExploreTab @key="RootKey" RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
-                            OnReportUser="@ReportUserCallback" />
+                <CanalaveErrorBoundary @key="RootKey" Label="explore" Compact="true">
+                    <ExploreTab RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
+                                OnReportUser="@ReportUserCallback" />
+                </CanalaveErrorBoundary>
             }
         }
         else if (_activeTab == TreeSearchTab.DeepDive)
         {
             if (RootKey is not null)
             {
-                <DeepDiveTab @key="RootKey" RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
-                             OnReportUser="@ReportUserCallback" />
+                <CanalaveErrorBoundary @key="RootKey" Label="deep-dive" Compact="true">
+                    <DeepDiveTab RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
+                                 OnReportUser="@ReportUserCallback" />
+                </CanalaveErrorBoundary>
             }
         }
         else

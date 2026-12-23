@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0303
+next id: TA-0304
 
 ## Entries
 
@@ -375,12 +375,6 @@ next id: TA-0303
 - do: a commit whose connection dropped writes no `Error` line of EF's own: a write that then answers success leaves at most a `Warning`, and one that fails is logged at `Error` once, by whatever catches it
 - why: `OnConfiguring` lowers EF's failed-command and failed-save lines but not `RelationalEventId.TransactionError`, so logging.md's level table and its one-log rule are both broken; TA-0168's correctness reviewer saw 28 such lines for 27 writes that succeeded and one that failed, on 2026-12-22
 - code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, .claude/skills/canalave-conventions/logging.md
-- added: 2026-12-22
-
-### TA-0207 · bug · A page whose first read times out in the browser says nothing and can stay on Loading for good
-- do: a read the browser's HttpClient gives up on reaches the page like any other failed read, by its message or its error boundary, never as a load that finished
-- why: a timed-out request throws TaskCanceledException, and the framework takes a cancelled OnInitializedAsync for a finished one, so no error boundary sees it and the page draws whatever it had read; seen by TA-0179's finisher on 2026-12-22 in a component test of /mod/spotlight, which now stays on `Loading…`; the other pages are by reading, and seen by its first builder on 2026-12-23 in WebAssembly on /polls, given up on at 100 seconds and left on `Loading…`; that build's part in the client stood up to its reviews and is in commit db3f539, which was undone for its part on the circuit
-- code: TheCanalaveLibrary.Client/Program.cs, TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs
 - added: 2026-12-22
 
 ### TA-0208 · polish · The AppHost pulls in a YamlDotNet release with a known high-severity advisory

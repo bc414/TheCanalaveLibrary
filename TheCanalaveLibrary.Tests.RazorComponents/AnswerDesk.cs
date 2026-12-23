@@ -267,6 +267,7 @@ internal sealed class AnswerDesk : BunitContext
             name is "AuthorId" or "OwnerUserId" or "CreatorId" && depth <= 1 ? Viewer
             : name.EndsWith("Id") ? id
             : name.EndsWith("Size") ? 20
+            : name == "AdminCount" ? 0 // a group's page then shows its rescue panel, which reads for itself
             : name.Contains("Count") || name.StartsWith("Item") || name.StartsWith("Total") ? 100
             : 1;
     }
