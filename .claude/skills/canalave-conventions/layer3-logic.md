@@ -389,8 +389,7 @@ private async Task LoadDataAsync()
   Loading… until it unloads: a page hosting Quill, always, since an in-place diff around Quill's DOM kills the
   WASM renderer (`.claude/rules/layers/components.md`), and `SearchPage`, whose fields are too many to reset
   one by one.
-- A child that takes its entity once, when it mounts, is `@key`ed on it; one that also loads for itself sits in
-  an error boundary that carries the key (`TreeSearchPage`'s manual tabs; `error-handling.md`, the Section row).
+- A child that takes its entity once, when it mounts, is `@key`ed on it (`TreeSearchPage`'s manual tabs).
 - A component with a **create route and an edit route** (`/series/new` + `/series/{SeriesId:int}/edit`):
   see `.claude/rules/layers/components.md`.
 

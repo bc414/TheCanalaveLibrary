@@ -119,9 +119,8 @@ builder.Services.AddScoped<IAccountStatusReadService, ClientAccountStatusReadSer
 
 // Register HttpClient for dependency injection into services
 // The base address is configured to point to the server application; the handler turns every
-// server fault into ServerFaultException, every 401 into SessionExpiredException and every request
-// over its time limit into TimeoutException.
-builder.Services.AddScoped(sp => new ServerFaultHandler(new HttpClientHandler()).NewClient(new Uri(builder.HostEnvironment.BaseAddress)));
+// server fault into ServerFaultException and every 401 into SessionExpiredException.
+builder.Services.AddScoped(sp => new HttpClient(new ServerFaultHandler(new HttpClientHandler())) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
 WebAssemblyHost host = builder.Build();
 

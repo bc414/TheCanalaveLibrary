@@ -27,8 +27,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Add Client reference here if a tested component lives in TheCanalaveLibrary.Client. -->
     <ProjectReference Include="..\TheCanalaveLibrary.SharedUI\TheCanalaveLibrary.SharedUI.csproj" />
-    <ProjectReference Include="..\TheCanalaveLibrary.Client\TheCanalaveLibrary.Client.csproj" />
   </ItemGroup>
 
 </Project>

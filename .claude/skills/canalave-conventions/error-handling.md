@@ -15,11 +15,10 @@ A boundary is a `CanalaveErrorBoundary` (`SharedUI/Errors/`), placed per the lay
 
 | Boundary | Where |
 |---|---|
-| Page | `MainLayout` around `@Body`, one per page type, so a failure that comes after its page was left for one of another type never replaces the next page |
+| Page | `MainLayout` around `@Body` |
 | Chrome | around the layout's bell/messages/menu group |
 | Card | `StoryDeck`, per `<StoryCard>` |
 | Comments | each `<CommentSection>` consumer site |
-| Section | every other part that loads for itself and that its page can take away while the page stays, by a move to another entity, a tab or a reload (`StoryPage`'s two, `TreeSearchPage`'s manual tabs, `GroupPage`'s rescue panel). The boundary goes with the part, so it stands inside what is taken away, or carries the part's `@key`: outside it, the part's late failure replaces what the page shows by then |
 
 Boundaries are the last resort for the *unexpected*, never the channel for an expected refusal; a
 refusal whose row moved under a list page, and one raised in a child panel whose visibility the host
@@ -94,19 +93,18 @@ Contract" for the full table and the binary/asset exemption list (image/export d
 no JSON contract to protect).
 
 **Client side.** `ClientHttpHelpers` translates the 4xx answers: `ThrowIfWriteFailedAsync`
-covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. A 401,
-the 5xx envelope and a request over the time limit are translated once for every request, plain reads
-included, by `ServerFaultHandler` in the client's `HttpClient`, which has no time limit of its own
-(why: the handler's doc comment). A validation 400 also carries an **`errors`** extension — the
-exception's whole error list — and the client rebuilds the feature's exception from it, so a form
-shows the same bullets on WASM as on the circuit (`layer5-wasm.md` §"The Error-Translation Contract"
-has the tolerant read and the factory shape). These exception types complete the table:
+covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. A 401 and
+the 5xx envelope are translated once for every request, plain reads included, by `ServerFaultHandler`
+in the client's `HttpClient`. A
+validation 400 also carries an **`errors`** extension — the exception's whole error list — and the
+client rebuilds the feature's exception from it, so a form shows the same bullets on WASM as on the
+circuit (`layer5-wasm.md` §"The Error-Translation Contract" has the tolerant read and the factory
+shape). These Core exception types complete the table:
 
 | Status | Exception | Note |
 |---|---|---|
 | 401 | `SessionExpiredException` | The cookie handler's 401 *and* a service's `InvalidOperationException`→401 arm both reconstruct as this — a **session** signal, not an authorization denial (403 stays `UnauthorizedAccessException`; see `identity-and-authorization.md`). |
 | 5xx (unhandled) | `ServerFaultException(string? traceId)` | Thrown by `ServerFaultHandler` when the body carries the envelope's `traceId`; carries the **server's** trace id so the id a user reports is the id of the request that actually failed, correct under both InteractiveServer and the WASM hop (`Activity.Current` is null in WASM — the client has no OpenTelemetry). |
-| none in time | `TimeoutException` | Thrown by `ServerFaultHandler` when the answer, body included, is not in within its `Limit`. Unexpected like a lost connection: the generic message, logged at `Error`. |
 
 **Channel per failure kind** (extends "Feedback channels" above): validation → `InlineAlert`;
 permission (403) / not-found (404) → `InlineAlert`; session-expired (401) → `InlineAlert` +

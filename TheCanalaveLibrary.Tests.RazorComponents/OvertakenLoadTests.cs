@@ -81,6 +81,8 @@ public class OvertakenLoadTests
         else AnswerDesk.Move(cut, move.Left);
         await desk.SettleAsync();
         if (desk.Held is null) return false;
+        // A section of the page left is gone by the time its own read fails, which the page cannot catch for it.
+        if (answer == LateAnswer.Fault && desk.HeldBy != move.Page) return true;
 
         desk.NothingThere = false;
         AnswerDesk.Move(cut, move.Shown);

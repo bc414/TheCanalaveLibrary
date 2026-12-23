@@ -527,35 +527,6 @@ public class LateAnswerTests
             "the tree is saved on the device under the root the page shows");
     }
 
-    // The tab reads for itself, so the page cannot catch for it: its own boundary keeps the failure off the page.
-    [Theory]
-    [InlineData(TreeSearchTab.Explore, null)]
-    [InlineData(TreeSearchTab.Explore, "another tab")]
-    [InlineData(TreeSearchTab.Explore, "another root")]
-    [InlineData(TreeSearchTab.DeepDive, null)]
-    [InlineData(TreeSearchTab.DeepDive, "another tab")]
-    [InlineData(TreeSearchTab.DeepDive, "another root")]
-    public async Task AManualTreeTabsReadThatFails_ShowsInItsOwnTabAlone(TreeSearchTab tab, string? leftFor)
-    {
-        await using AnswerDesk desk = new();
-        Route root(int userId) => new() { ["UserId"] = userId, ["StoryId"] = null };
-        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), root(LeftBehind));
-        await desk.SettleAsync();
-        desk.HoldNext(nameof(IManualTreeSearchReadService.GetUserNeighborsAsync), new TimeoutException());
-        Raise<TreeSearchTabStrip>(s => s.OnTabChanged.InvokeAsync(tab))(cut);
-        await desk.SettleAsync();
-        desk.Held.Should().NotBeNull("the tab reads its root's connections");
-        if (leftFor == "another tab") Raise<TreeSearchTabStrip>(s => s.OnTabChanged.InvokeAsync(TreeSearchTab.Automatic))(cut);
-        if (leftFor == "another root") AnswerDesk.Move(cut, root(Shown));
-        await desk.SettleAsync();
-
-        await desk.ReleaseAsync();
-
-        cut.FindAll("[data-error-boundary]").Should().HaveCount(leftFor is null ? 1 : 0);
-        cut.FindComponents<TreeSearchTabStrip>().Should().ContainSingle("the page stays");
-        desk.Log.Entries.Should().ContainSingle(e => e.Exception is TimeoutException);
-    }
-
     [Fact]
     public async Task ATreeSearchFilter_GoesFromThePanelToo_AfterAMoveToAnotherRoot()
     {

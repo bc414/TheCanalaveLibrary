@@ -22,30 +22,20 @@
            without the role ran a role-gated page's reads on WASM before the denial replaced it. It also
            re-rendered every AuthorizeView on every move, so a component that reads the URL as it renders
            follows a move itself, as LoginDisplay does. *@
-            @{ _pageType = routeData.PageType; }
             <ThemeContextProvider>
                 <ReaderDisplayProvider>
                     <UserActivityTracker />
-                    @* MainLayout keys the page's error boundary on this. Fixed and asked for, never a value that
-                       changes: that would render the layout before AuthorizeRouteView has judged the new route,
-                       the same fault as the markup auth cascade's above. *@
-                    <CascadingValue Value="@((Func<Type?>)(() => _pageType))" IsFixed="true">
-                        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
-                            @* SPA-navigation denial (WU-AccessGate Phase 1): without this template the
-                               framework rendered bare "Not authorized" text. Full-document loads take
-                               the status-code re-execute path to the same component instead
-                               (Program.cs UseStatusCodePagesWithReExecute + explicit auth placement). *@
-                            <NotAuthorized>
-                                <SignInRequired />
-                            </NotAuthorized>
-                        </AuthorizeRouteView>
-                    </CascadingValue>
+                    <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+                        @* SPA-navigation denial (WU-AccessGate Phase 1): without this template the
+                           framework rendered bare "Not authorized" text. Full-document loads take
+                           the status-code re-execute path to the same component instead
+                           (Program.cs UseStatusCodePagesWithReExecute + explicit auth placement). *@
+                        <NotAuthorized>
+                            <SignInRequired />
+                        </NotAuthorized>
+                    </AuthorizeRouteView>
                 </ReaderDisplayProvider>
             </ThemeContextProvider>
         <FocusOnNavigate RouteData="routeData" Selector="h1"/>
     </Found>
 </Router>
-
-@code {
-    private Type? _pageType;
-}
