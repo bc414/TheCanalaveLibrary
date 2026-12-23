@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0328
+next id: TA-0329
 
 ## Entries
 
@@ -899,4 +899,10 @@ next id: TA-0328
 - do: a group's folder refused because its rating is above what the group allows says so in the words the folder form uses
 - why: it reads `Folder MaxRating (M) cannot exceed the group's MaxContentRating (T).`; seen by TA-0238's builder in WebAssembly on 2026-12-23, with a group whose rating was lowered while the page was open
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
+- added: 2026-12-23
+
+### TA-0328 · bug · A person who mistypes the address when registering with a password loses the username they chose
+- do: a person who registered with a password and mistyped the address can have the confirmation sent to the right one, once they have proved the account is theirs, as a member of an outside sign-in can, and signs in with the username they chose
+- why: the confirmation goes only to the address as stored, which the page after registering does not show; nothing removes an account that is never confirmed, so registering again with the right address is refused for the username; the sign-in and reset pages know the account only by the mistyped address, which its owner may not know was mistyped; found by TA-0217's fidelity reviewer on 2026-12-23, by reading
+- code: TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/RegisterConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/ExternalLoginRegistrationService.cs
 - added: 2026-12-23
