@@ -387,7 +387,9 @@ public class ServerGroupWriteService(
             .Where(g => g.GroupId == dto.GroupId)
             .Select(g => g.MaxContentRating)
             .FirstOrDefaultAsync();
-        if (dto.MaxRating > groupCap)
+        if (!Enum.IsDefined(dto.MaxRating))
+            errors.Add("Choose a valid max rating for the folder.");
+        else if (dto.MaxRating > groupCap)
             errors.Add($"Folder MaxRating ({dto.MaxRating}) cannot exceed the group's MaxContentRating ({groupCap}).");
 
         if (errors.Count > 0) throw new GroupValidationException(errors);

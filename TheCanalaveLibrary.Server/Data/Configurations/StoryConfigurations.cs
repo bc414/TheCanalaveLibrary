@@ -11,6 +11,7 @@ public sealed class StoryConfiguration : IEntityTypeConfiguration<Story>
     {
         builder.Property(e => e.Rating).HasConversion<short>();
         builder.Property(e => e.StoryStatusId).HasConversion<short>();
+        builder.ToTable(t => t.HasCheckConstraint("ck_stories_rating", DefinedEnum.In<Rating>("rating")));
 
         // A published status carries its publish stamp (owner ruling, WU-StoryLifecycle; routed here
         // to WU-SchemaHardening). The bounds are StoryLifecycle.IsPublished's set. One direction only: an
@@ -278,6 +279,8 @@ public sealed class StoryDetailConfiguration : IEntityTypeConfiguration<StoryDet
     public void Configure(EntityTypeBuilder<StoryDetail> builder)
     {
         builder.Property(e => e.PostApprovalStatus).HasConversion<short>();
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_story_details_post_approval_status", DefinedEnum.In<StoryStatusEnum>("post_approval_status")));
 
         // Configure the 1-to-1 relationship with Story
         builder.HasOne(d => d.Story)

@@ -108,4 +108,19 @@ public class GroupValidationsTests
         dto.CanSave().Should().ContainSingle()
             .Which.Should().Contain("name");
     }
+
+    // ── Both ──────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(7)]
+    public void UndefinedAudienceType_ReturnsError(int value)
+    {
+        GroupAudienceType audience = (GroupAudienceType)value;
+
+        new CreateGroupDto { GroupName = "Name", AudienceType = audience }
+            .CanSave().Should().Equal("Choose a valid audience type.");
+        new UpdateGroupDto { GroupId = 1, GroupName = "Name", AudienceType = audience }
+            .CanSave().Should().Equal("Choose a valid audience type.");
+    }
 }

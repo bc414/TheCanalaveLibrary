@@ -1,4 +1,7 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TheCanalaveLibrary.Core;
@@ -29,20 +32,34 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
     /// <summary>The documented CHECK set, its one list: layer1-data-model.md §"CHECK constraints" says to add each new CHECK here.</summary>
     private static readonly string[] DocumentedChecks =
     [
+        "ck_base_polls_anonymity_mode",
         "ck_base_polls_dates",
+        "ck_base_polls_results_visibility",
+        "ck_chapter_contents_rating",
         "ck_chapters_first_published_date",
         "ck_fanon_links_no_self",
         "ck_followed_users_no_self",
+        "ck_group_blog_posts_rating",
+        "ck_group_folders_max_rating",
         "ck_group_folders_no_self",
+        "ck_groups_audience_rating",
+        "ck_groups_max_content_rating",
+        "ck_profile_blog_posts_rating",
+        "ck_reports_reported_entity_type",
         "ck_site_settings_value",
+        "ck_spotlight_slots_max_story_rating",
+        "ck_spotlight_slots_source",
         "ck_stories_published_date",
+        "ck_stories_rating",
         "ck_story_arcs_bounds",
         "ck_story_character_pairings_pairing_type",
         "ck_story_character_pairings_priority",
         "ck_story_characters_priority",
+        "ck_story_details_post_approval_status",
         "ck_story_lineages_no_self",
         "ck_story_tags_priority",
         "ck_user_chapter_interactions_read_progress",
+        "ck_user_content_reveals_entity_type",
         "ck_users_allow_private_messages",
         "ck_users_allow_profile_comments",
         "ck_users_default_pagination_size",
@@ -75,6 +92,47 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
                 actual.Add(reader.GetString(0));
 
         actual.Should().BeEquivalentTo(DocumentedChecks);
+    }
+
+    /// <summary>The enum columns that need no check: no request sets one, and the server's code names each value it writes.</summary>
+    private static readonly string[] EnumColumnsOnlyTheServerSets =
+    [
+        "AspNetUsers.account_status",
+        "group_members.role",
+        "site_blog_posts.rating",
+        "spotlight_slots.status",
+        "story_acknowledgments.status_id",
+        "story_external_links.verification_status",
+        "story_lineages.status_id",
+        "user_external_identities.verification_status",
+    ];
+
+    /// <summary>
+    /// An enum binds from any integer, and its column stores it. That was fixed a few columns at a time (a story's
+    /// overlays, the user settings) while others still held the mistake, so a new enum column fails here until
+    /// its configuration declares a <c>DefinedEnum.In</c> check, it names a lookup row, or it is listed above.
+    /// </summary>
+    [Fact]
+    public void EveryEnumColumn_HasACheckALookupRowOrAReason()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IModel model = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().GetService<IDesignTimeModel>().Model;
+
+        IEnumerable<string> withoutCheck =
+            from entity in model.GetEntityTypes()
+            from property in entity.GetDeclaredProperties()
+                .Concat(entity.GetDeclaredComplexProperties().SelectMany(c => c.ComplexType.GetProperties()))
+            let type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType
+            where type.IsEnum && !property.IsForeignKey()
+                && !(entity.FindPrimaryKey()?.Properties is [var key] && key == property) // the lookup row itself
+            let column = property.DeclaringType is IComplexType json
+                ? $"({json.GetContainerColumnName()}->>'{property.Name}')::int"
+                : property.GetColumnName()
+            let check = $"{column} IN ({string.Join(", ", Enum.GetValuesAsUnderlyingType(type).Cast<object>())})"
+            where entity.GetCheckConstraints().All(c => c.Sql != check)
+            select $"{entity.GetTableName()}.{column}";
+
+        withoutCheck.Should().BeEquivalentTo(EnumColumnsOnlyTheServerSets);
     }
 
     // ── CHECK constraints (23514) ──────────────────────────────────────────────────
@@ -258,6 +316,44 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         await ExpectViolationAsync(
             $"INSERT INTO story_character_pairings (story_id, pairing_type, priority) VALUES ({storyId}, 7, 0)",
             PostgresErrorCodes.CheckViolation, "ck_story_character_pairings_pairing_type");
+    }
+
+    [Fact]
+    public async Task EnumColumnsARequestSets_OutsideTheirEnum_AreRefused()
+    {
+        int userId = await SeedUserAsync("Sender");
+        int storyId = await SeedStoryAsync(userId);
+        int chapterId = await SeedChapterAsync(storyId);
+        (int groupId, _) = await SeedGroupWithFolderAsync("Rated");
+        await SeedProfileBlogPostAsync(userId);
+        await SeedReportAsync(ReportedEntityType.Story, storyId, userId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(
+                new ChapterContent { ChapterId = chapterId, ChapterText = "<p>text</p>" },
+                new GroupBlogPost { GroupId = groupId, AuthorId = userId, Title = "Post", Content = "<p>body</p>" },
+                new SitePoll { OwnerId = userId, PollName = "Poll" },
+                new SpotlightSlot { GrantedToUserId = userId },
+                new UserContentReveal { UserId = userId, EntityType = RevealedEntityType.Story, EntityId = storyId, DateRevealed = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        // Each table holds a row by now: an update of an empty one would violate nothing, and fail here.
+        foreach ((string table, string column) in new[]
+        {
+            ("stories", "rating"), ("story_details", "post_approval_status"), ("chapter_contents", "rating"),
+            ("profile_blog_posts", "rating"), ("group_blog_posts", "rating"),
+            ("base_polls", "results_visibility"), ("base_polls", "anonymity_mode"),
+            ("groups", "audience_rating"), ("groups", "max_content_rating"), ("group_folders", "max_rating"),
+            ("spotlight_slots", "source"), ("spotlight_slots", "max_story_rating"),
+            ("reports", "reported_entity_type"), ("user_content_reveals", "entity_type"),
+        })
+        foreach (int value in new[] { -1, 99 })
+            await ExpectViolationAsync($"UPDATE {table} SET {column} = {value}",
+                PostgresErrorCodes.CheckViolation, $"ck_{table}_{column}");
+
+        await ExecuteAsync("UPDATE chapter_contents SET rating = NULL"); // the story's own rating
     }
 
     [Fact]

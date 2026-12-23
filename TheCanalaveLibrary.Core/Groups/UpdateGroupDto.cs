@@ -25,5 +25,5 @@ public static class UpdateGroupDtoValidations
 {
     /// <summary>Returns validation errors, or an empty list when valid.</summary>
     public static List<string> CanSave(this UpdateGroupDto dto) =>
-        CreateGroupDtoValidations.NameAndDescriptionErrors(dto.GroupName, dto.Description);
+        CreateGroupDtoValidations.GroupErrors(dto.GroupName, dto.Description, dto.AudienceType);
 }

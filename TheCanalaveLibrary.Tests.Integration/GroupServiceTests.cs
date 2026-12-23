@@ -458,6 +458,20 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         folder.MaxRating.Should().Be(Rating.M);
     }
 
+    [Theory]
+    [InlineData((Rating)(-1))] // below every group's ceiling, so the ceiling alone let it through
+    [InlineData((Rating)7)]
+    public async Task CreateFolder_UndefinedMaxRating_IsRefusedByName(Rating rating)
+    {
+        SetActiveUser(_userId);
+        int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Group" });
+
+        Func<Task> act = () => CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Folder", MaxRating = rating });
+
+        (await act.Should().ThrowAsync<GroupValidationException>())
+            .Which.Errors.Should().Equal("Choose a valid max rating for the folder.");
+    }
+
     [Fact]
     public async Task CreateFolder_NonAdmin_ThrowsUnauthorizedAccess()
     {

@@ -30,5 +30,5 @@ public static class CreateGroupBlogPostDtoValidations
 {
     /// <summary>Returns validation errors, or an empty list when valid.</summary>
     public static List<string> CanSave(this CreateGroupBlogPostDto dto) =>
-        BlogPostValidations.TitleAndContentErrors(dto.Title, dto.Content);
+        BlogPostValidations.RatedPostErrors(dto.Title, dto.Content, dto.Rating);
 }

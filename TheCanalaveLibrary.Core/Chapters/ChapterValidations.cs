@@ -53,7 +53,9 @@ public static class ChapterValidations
         if (versionName?.Length > MaxVersionNameLength)
             errors.Add($"Version name must be {MaxVersionNameLength} characters or fewer.");
 
-        if (storyRating.HasValue && rating.HasValue)
+        if (rating.HasValue && !Enum.IsDefined(rating.Value))
+            errors.Add("Choose a valid rating for the version.");
+        else if (storyRating.HasValue && rating.HasValue)
         {
             if (rating.Value < storyRating.Value)
                 errors.Add($"A version can't be rated below the story's rating ({storyRating.Value}).");

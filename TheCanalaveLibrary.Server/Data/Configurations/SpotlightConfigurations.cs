@@ -44,6 +44,11 @@ public sealed class SpotlightSlotConfiguration : IEntityTypeConfiguration<Spotli
         builder.Property(e => e.Source).HasConversion<short>();
         builder.Property(e => e.Status).HasConversion<short>();
         builder.Property(e => e.GrantedUtc).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_spotlight_slots_source", DefinedEnum.In<SpotlightSlotSource>("source"));
+            t.HasCheckConstraint("ck_spotlight_slots_max_story_rating", DefinedEnum.In<Rating>("max_story_rating"));
+        });
 
         // Both user FKs SetNull — matches CommunitySpotlight.SponsoringUserId's policy (the
         // grant/audit rows outlive the accounts; an orphaned Available slot is unredeemable dead

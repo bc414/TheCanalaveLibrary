@@ -25,7 +25,8 @@ public sealed class ProfileBlogPostConfiguration : IEntityTypeConfiguration<Prof
         builder.Property(e => e.Rating).HasConversion<short>();
         builder.Property(e => e.DateCreated).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-        builder.ToTable("profile_blog_posts");
+        builder.ToTable("profile_blog_posts", t => t.HasCheckConstraint(
+            "ck_profile_blog_posts_rating", DefinedEnum.In<Rating>("rating")));
     }
 }
 
@@ -36,7 +37,8 @@ public sealed class GroupBlogPostConfiguration : IEntityTypeConfiguration<GroupB
         builder.Property(e => e.Rating).HasConversion<short>();
         builder.Property(e => e.DateCreated).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-        builder.ToTable("group_blog_posts");
+        builder.ToTable("group_blog_posts", t => t.HasCheckConstraint(
+            "ck_group_blog_posts_rating", DefinedEnum.In<Rating>("rating")));
     }
 }
 
@@ -84,8 +86,12 @@ public sealed class BasePollConfiguration : IEntityTypeConfiguration<BasePoll>
         // the base table's ToTable: EF puts it on base_polls only (probed WU-SchemaHardening), not on
         // the child tables, which lack the columns. ServerPollWriteService checks the effective open
         // date first, so a bad pair is a PollValidationException, not this constraint's 500.
-        builder.ToTable("base_polls", t => t.HasCheckConstraint(
-            "ck_base_polls_dates", "date_closed IS NULL OR date_closed >= date_opened"));
+        builder.ToTable("base_polls", t =>
+        {
+            t.HasCheckConstraint("ck_base_polls_dates", "date_closed IS NULL OR date_closed >= date_opened");
+            t.HasCheckConstraint("ck_base_polls_results_visibility", DefinedEnum.In<PollResultsVisibility>("results_visibility"));
+            t.HasCheckConstraint("ck_base_polls_anonymity_mode", DefinedEnum.In<PollAnonymityMode>("anonymity_mode"));
+        });
     }
 }
 

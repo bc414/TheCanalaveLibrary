@@ -60,6 +60,11 @@ public class PollEditDto
         if (Description is { Length: > 2048 })
             errors.Add("Description must be 2048 characters or fewer.");
 
+        if (!Enum.IsDefined(ResultsVisibility))
+            errors.Add("Choose a valid setting for when results are visible.");
+        if (!Enum.IsDefined(AnonymityMode))
+            errors.Add("Choose a valid setting for voter names.");
+
         List<string> texts = Options
             .Select(o => o.Text?.Trim() ?? string.Empty)
             .ToList();

@@ -21,15 +21,20 @@ public class ServerSpotlightSlotAllocator(
 {
     public async Task<int> GrantSlotAsync(int toUserId, SpotlightSlotSource source, Rating maxStoryRating = Rating.E)
     {
-        // Slot rating class is binary (dedicated M / non-M pools, WU-AccessGate): normalize any
-        // non-M value to E so T never becomes a third pool by accident.
-        if (maxStoryRating != Rating.M) maxStoryRating = Rating.E;
-
         if (source == SpotlightSlotSource.Donation)
             throw new NotSupportedException(
                 "Donation-sourced slots are the deferred payment-pipeline seam — no grant path produces them yet.");
 
         int modId = activeUser.RequireModerator();
+
+        if (!Enum.IsDefined(source))
+            throw new SpotlightValidationException("Choose a valid source for the slot.");
+        if (!Enum.IsDefined(maxStoryRating))
+            throw new SpotlightValidationException("Choose a valid story rating for the slot.");
+
+        // Slot rating class is binary (dedicated M / non-M pools, WU-AccessGate): normalize any
+        // non-M value to E so T never becomes a third pool by accident.
+        if (maxStoryRating != Rating.M) maxStoryRating = Rating.E;
 
         bool userExists = await writeDb.Users.AnyAsync(u => u.Id == toUserId);
         if (!userExists)

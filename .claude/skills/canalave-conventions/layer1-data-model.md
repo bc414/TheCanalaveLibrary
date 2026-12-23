@@ -107,7 +107,9 @@ The service rule (callers, transaction order, per-subtype lifecycle methods) is 
 | **String key** (string PK) | Tiny table; key used directly in C# | `SearchMode.SearchModeKey`, `Badge.BadgeKey`, `UserStoryInteractionFilterType.UserStoryInteractionFilterKey`, `SiteSetting.SettingKey` (see `layer2-services.md` §"Site Settings") |
 
 **Magic enums:** stored as `smallint` via `.HasConversion<short>()`. Underlying type `: short`,
-0-indexed (the pattern is `Rating`, in `Core/Lookups/ModelEnums.cs`).
+0-indexed (the pattern is `Rating`, in `Core/Lookups/ModelEnums.cs`). An enum binds from any integer, so
+its column carries `ck_<table>_<column>`, its SQL from `DefinedEnum.In`; `SchemaConstraintTests` fails
+for an enum column with no such check, no lookup row and no reason listed there.
 
 **Exception — SiteRoles:** uses `: int` (matching Identity's int PK) and is 1-indexed.
 

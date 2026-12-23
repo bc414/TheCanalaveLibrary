@@ -25,10 +25,10 @@ public static class CreateGroupDtoValidations
 {
     /// <summary>Returns validation errors, or an empty list when valid.</summary>
     public static List<string> CanSave(this CreateGroupDto dto) =>
-        NameAndDescriptionErrors(dto.GroupName, dto.Description);
+        GroupErrors(dto.GroupName, dto.Description, dto.AudienceType);
 
-    /// <summary>The name and description checks both group DTOs' <c>CanSave</c> run.</summary>
-    internal static List<string> NameAndDescriptionErrors(string groupName, string? description)
+    /// <summary>The checks both group DTOs' <c>CanSave</c> run.</summary>
+    internal static List<string> GroupErrors(string groupName, string? description, GroupAudienceType audienceType)
     {
         var errors = new List<string>();
         if (string.IsNullOrWhiteSpace(groupName))
@@ -37,6 +37,8 @@ public static class CreateGroupDtoValidations
             errors.Add($"Group name must be {GroupConstants.MaxGroupNameLength} characters or fewer.");
         if (description is { Length: > GroupConstants.MaxDescriptionLength })
             errors.Add($"Description must be {GroupConstants.MaxDescriptionLength} characters or fewer.");
+        if (!Enum.IsDefined(audienceType))
+            errors.Add("Choose a valid audience type.");
         return errors;
     }
 }

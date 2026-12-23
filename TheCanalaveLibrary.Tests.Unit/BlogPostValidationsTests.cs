@@ -107,4 +107,21 @@ public class BlogPostValidationsTests
         };
         dto.CanSave().Should().BeEmpty();
     }
+
+    // --- Every post its author rates ---
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(7)]
+    public void UndefinedRating_ReturnsError(short value)
+    {
+        Rating rating = (Rating)value;
+
+        new CreateProfileBlogPostDto { Title = "T", Content = "<p>c</p>", Rating = rating }
+            .CanSave().Should().Equal("Choose a valid rating.");
+        new UpdateBlogPostDto { BlogPostId = 1, Title = "T", Content = "<p>c</p>", Rating = rating }
+            .CanSave().Should().Equal("Choose a valid rating.");
+        new CreateGroupBlogPostDto { GroupId = 1, Title = "T", Content = "<p>c</p>", Rating = rating }
+            .CanSave().Should().Equal("Choose a valid rating.");
+    }
 }

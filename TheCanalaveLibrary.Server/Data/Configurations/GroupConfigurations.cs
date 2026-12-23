@@ -13,6 +13,11 @@ public sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
         builder.Property(e => e.AudienceRating).HasConversion<short>().HasColumnName("audience_rating");
         builder.Property(e => e.MaxContentRating).HasConversion<short>();
         builder.Property(e => e.DateCreated).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_groups_audience_rating", DefinedEnum.In<Rating>("audience_rating"));
+            t.HasCheckConstraint("ck_groups_max_content_rating", DefinedEnum.In<Rating>("max_content_rating"));
+        });
 
         builder.HasMany(g => g.GroupMembers)
             .WithOne(m => m.Group)
@@ -84,6 +89,7 @@ public sealed class GroupFolderConfiguration : IEntityTypeConfiguration<GroupFol
     public void Configure(EntityTypeBuilder<GroupFolder> builder)
     {
         builder.Property(e => e.MaxRating).HasConversion<short>();
+        builder.ToTable(t => t.HasCheckConstraint("ck_group_folders_max_rating", DefinedEnum.In<Rating>("max_rating")));
 
         // Self-FK (spec §Group Tables): deleting a folder moves its sub-folders to the
         // top level. Before WU-SchemaHardening the column was a bare integer, so a deleted folder's

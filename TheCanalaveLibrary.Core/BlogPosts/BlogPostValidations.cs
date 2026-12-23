@@ -16,11 +16,20 @@ public static class BlogPostValidations
     /// is non-empty.
     /// </summary>
     public static List<string> CanSave(this CreateProfileBlogPostDto dto) =>
-        TitleAndContentErrors(dto.Title, dto.Content);
+        RatedPostErrors(dto.Title, dto.Content, dto.Rating);
 
     /// <inheritdoc cref="CanSave(CreateProfileBlogPostDto)"/>
     public static List<string> CanSave(this UpdateBlogPostDto dto) =>
-        TitleAndContentErrors(dto.Title, dto.Content);
+        RatedPostErrors(dto.Title, dto.Content, dto.Rating);
+
+    /// <summary>The checks of a post its author rates; a site announcement's DTOs send no rating.</summary>
+    internal static List<string> RatedPostErrors(string title, string content, Rating rating)
+    {
+        List<string> errors = TitleAndContentErrors(title, content);
+        if (!Enum.IsDefined(rating))
+            errors.Add("Choose a valid rating.");
+        return errors;
+    }
 
     /// <summary>The title and content checks every blog post kind's <c>CanSave</c> runs.</summary>
     internal static List<string> TitleAndContentErrors(string title, string content)

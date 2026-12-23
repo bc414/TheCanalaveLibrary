@@ -583,7 +583,11 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     b.ToTable("base_polls", null, t =>
                         {
+                            t.HasCheckConstraint("ck_base_polls_anonymity_mode", "anonymity_mode IN (0, 1, 2)");
+
                             t.HasCheckConstraint("ck_base_polls_dates", "date_closed IS NULL OR date_closed >= date_opened");
+
+                            t.HasCheckConstraint("ck_base_polls_results_visibility", "results_visibility IN (0, 1, 2)");
                         });
 
                     b.UseTptMappingStrategy();
@@ -753,7 +757,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_chapter_contents_chapter_id_sort_order");
 
-                    b.ToTable("chapter_contents", (string)null);
+                    b.ToTable("chapter_contents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_chapter_contents_rating", "rating IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.CoAuthor", b =>
@@ -1278,7 +1285,12 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_groups_group_name");
 
-                    b.ToTable("groups", (string)null);
+                    b.ToTable("groups", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_groups_audience_rating", "audience_rating IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("ck_groups_max_content_rating", "max_content_rating IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.GroupFolder", b =>
@@ -1326,6 +1338,8 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     b.ToTable("group_folders", null, t =>
                         {
+                            t.HasCheckConstraint("ck_group_folders_max_rating", "max_rating IN (0, 1, 2)");
+
                             t.HasCheckConstraint("ck_group_folders_no_self", "parent_folder_id IS NULL OR parent_folder_id <> group_folder_id");
                         });
                 });
@@ -2508,7 +2522,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex(new[] { "ReporterUserId" }, "ix_reports_reporter_user_id")
                         .HasDatabaseName("ix_reports_reporter_user_id");
 
-                    b.ToTable("reports", (string)null);
+                    b.ToTable("reports", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reports_reported_entity_type", "reported_entity_type IN (0, 1, 2, 3, 4, 5, 6)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.ReportReason", b =>
@@ -3038,7 +3055,12 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("GrantedToUserId", "Status")
                         .HasDatabaseName("ix_spotlight_slots_granted_to_status");
 
-                    b.ToTable("spotlight_slots", (string)null);
+                    b.ToTable("spotlight_slots", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_spotlight_slots_max_story_rating", "max_story_rating IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("ck_spotlight_slots_source", "source IN (0, 1)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.Story", b =>
@@ -3121,6 +3143,8 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.ToTable("stories", null, t =>
                         {
                             t.HasCheckConstraint("ck_stories_published_date", "story_status_id NOT BETWEEN 2 AND 7 OR published_date IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_stories_rating", "rating IN (0, 1, 2)");
                         });
                 });
 
@@ -3342,7 +3366,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasDatabaseName("ix_story_details_slug")
                         .HasFilter("\"slug\" IS NOT NULL");
 
-                    b.ToTable("story_details", (string)null);
+                    b.ToTable("story_details", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_story_details_post_approval_status", "post_approval_status IN (0, 1, 2, 3, 4, 5, 6, 7, 8)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.StoryExternalLink", b =>
@@ -4174,7 +4201,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasKey("UserId", "EntityType", "EntityId")
                         .HasName("pk_user_content_reveals");
 
-                    b.ToTable("user_content_reveals", (string)null);
+                    b.ToTable("user_content_reveals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_content_reveals_entity_type", "entity_type IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.UserExternalIdentity", b =>
@@ -4705,7 +4735,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("GroupId")
                         .HasDatabaseName("ix_group_blog_posts_group_id");
 
-                    b.ToTable("group_blog_posts", (string)null);
+                    b.ToTable("group_blog_posts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_group_blog_posts_rating", "rating IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.ProfileBlogPost", b =>
@@ -4741,7 +4774,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("StoryId")
                         .HasDatabaseName("ix_profile_blog_posts_story_id");
 
-                    b.ToTable("profile_blog_posts", (string)null);
+                    b.ToTable("profile_blog_posts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_profile_blog_posts_rating", "rating IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.SiteBlogPost", b =>
@@ -4874,7 +4910,11 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     b.ToTable("blog_post_polls", null, t =>
                         {
+                            t.HasCheckConstraint("ck_base_polls_anonymity_mode", "anonymity_mode IN (0, 1, 2)");
+
                             t.HasCheckConstraint("ck_base_polls_dates", "date_closed IS NULL OR date_closed >= date_opened");
+
+                            t.HasCheckConstraint("ck_base_polls_results_visibility", "results_visibility IN (0, 1, 2)");
                         });
                 });
 
@@ -4888,7 +4928,11 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     b.ToTable("site_polls", null, t =>
                         {
+                            t.HasCheckConstraint("ck_base_polls_anonymity_mode", "anonymity_mode IN (0, 1, 2)");
+
                             t.HasCheckConstraint("ck_base_polls_dates", "date_closed IS NULL OR date_closed >= date_opened");
+
+                            t.HasCheckConstraint("ck_base_polls_results_visibility", "results_visibility IN (0, 1, 2)");
                         });
                 });
 

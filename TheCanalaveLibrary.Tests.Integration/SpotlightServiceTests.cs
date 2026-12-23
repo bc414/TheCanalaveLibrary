@@ -85,6 +85,16 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
         await act.Should().ThrowAsync<NotSupportedException>("the donation pipeline is the deferred seam");
     }
 
+    [Theory]
+    [InlineData(7, Rating.E, "Choose a valid source for the slot.")]
+    [InlineData((short)SpotlightSlotSource.ModAward, (Rating)7, "Choose a valid story rating for the slot.")]
+    public async Task GrantSlot_UndefinedSourceOrRating_IsRefusedByName(short source, Rating rating, string error)
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        Func<Task> act = () => CallAllocatorAsync(a => a.GrantSlotAsync(_sponsorId, (SpotlightSlotSource)source, rating));
+        (await act.Should().ThrowAsync<SpotlightValidationException>()).Which.Errors.Should().Equal(error);
+    }
+
     [Fact]
     public async Task GrantSlot_AtMonthlyCap_Rejects_AndRevokeFreesCapacity()
     {

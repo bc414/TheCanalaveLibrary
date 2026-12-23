@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0049
+next id: DF-0050
 
 ## Entries
 
@@ -284,4 +284,10 @@ next id: DF-0049
 - default: only those that hold rich text, each named in `PlainText`; a text column that is not named there is plain, and its marks are left out as it is saved
 - why: right-to-left writing in rich text sets a foreign word apart with them, the context cannot tell a rich column from a plain one, and nothing fails when a new rich column loses its marks
 - code: TheCanalaveLibrary.Server/Data/PlainText.cs, TheCanalaveLibrary.Tests.Integration/PlainTextStorageTests.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-23
+
+### DF-0049 · convention · How a write answers an enum value its type does not define
+- default: a write that stores an enum a request sent refuses a value its type does not define with the feature's validation exception (400) naming the field, before it stores anything; a content reveal, a form post that sends the browser on to a page, skips the value and sends it on
+- why: an enum binds from any integer, and where the write lets it through, the column's check or lookup key answers with a 500 and an Error line; `SchemaConstraintTests` fails for a new enum column that has neither, but nothing fails for a new write that skips the refusal
+- code: TheCanalaveLibrary.Core/BlogPosts/BlogPostValidations.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Core/Chapters/ChapterValidations.cs, TheCanalaveLibrary.Core/Groups/CreateGroupDto.cs, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.Server/ContentGate/ContentRevealRecorder.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Notifications/NotificationSettingUpsert.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Tests.Integration/SchemaConstraintTests.cs
 - taken: 2026-12-23

@@ -67,6 +67,18 @@ public class PollEditDtoTests
         dto.CanSave().Should().Contain(e => e.Contains("close date"));
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(7)]
+    public void CanSave_UndefinedModes_NamesEach(short value)
+    {
+        PollEditDto dto = Valid();
+        dto.ResultsVisibility = (PollResultsVisibility)value;
+        dto.AnonymityMode = (PollAnonymityMode)value;
+        dto.CanSave().Should().Equal(
+            "Choose a valid setting for when results are visible.", "Choose a valid setting for voter names.");
+    }
+
     [Fact]
     public void CanSave_NullDates_IsValid()
     {

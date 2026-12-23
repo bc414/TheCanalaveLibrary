@@ -15,6 +15,8 @@ public sealed class UserContentRevealConfiguration : IEntityTypeConfiguration<Us
     public void Configure(EntityTypeBuilder<UserContentReveal> builder)
     {
         builder.HasKey(r => new { r.UserId, r.EntityType, r.EntityId });
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_user_content_reveals_entity_type", DefinedEnum.In<RevealedEntityType>("entity_type")));
 
         builder.HasOne(r => r.User)
             .WithMany()

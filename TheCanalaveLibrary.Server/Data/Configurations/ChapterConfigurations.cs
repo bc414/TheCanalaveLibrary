@@ -56,6 +56,8 @@ public sealed class ChapterContentConfiguration : IEntityTypeConfiguration<Chapt
     public void Configure(EntityTypeBuilder<ChapterContent> builder)
     {
         builder.Property(e => e.Rating).HasConversion<short?>();
+        // NULL, the story's own rating, passes: a CHECK refuses only what is false.
+        builder.ToTable(t => t.HasCheckConstraint("ck_chapter_contents_rating", DefinedEnum.In<Rating>("rating")));
 
         //sort order can't be duplicated for a chapter
         builder.HasIndex(e => new { e.ChapterId, e.SortOrder }).IsUnique();
