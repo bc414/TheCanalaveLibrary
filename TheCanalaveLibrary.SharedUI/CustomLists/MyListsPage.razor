@@ -117,8 +117,9 @@
             _newListIsPublic = false;
             await ReloadAfterActionAsync();
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
+        catch (Exception ex)
         {
+            Logger.LogUnexpected(ex, "Creating a list failed unexpectedly");
             _createErrors = ExceptionPresenter.GetUserMessages(ex);
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
         }
@@ -130,16 +131,17 @@
 
     private async Task DeleteConfirmedAsync()
     {
-        if (_pendingDelete is null) return;
+        if (_pendingDelete is not { CustomListId: int listId }) return;
         _createErrors = null;
         _createErrorsIsSessionExpired = false;
         try
         {
-            await CustomListService.DeleteListAsync(_pendingDelete.CustomListId);
+            await CustomListService.DeleteListAsync(listId);
             await ReloadAfterActionAsync();
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
+        catch (Exception ex)
         {
+            Logger.LogUnexpected(ex, "Deleting list {ListId} failed unexpectedly", listId);
             _createErrors = ExceptionPresenter.GetUserMessages(ex);
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();

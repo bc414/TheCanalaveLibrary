@@ -269,9 +269,9 @@ public class SecondPressTests
         menu.Change(menu.QuerySelectorAll("option").Last().GetAttribute("value"));
     }
 
-    private static Action<IRenderedComponent<DynamicComponent>> Click(string css) => cut => cut.Find(css).Click();
+    internal static Action<IRenderedComponent<DynamicComponent>> Click(string css) => cut => cut.Find(css).Click();
 
-    private static Action<IRenderedComponent<DynamicComponent>> Type(string css, string text) => cut => cut.Find(css).Input(text);
+    internal static Action<IRenderedComponent<DynamicComponent>> Type(string css, string text) => cut => cut.Find(css).Input(text);
 
     /// <summary>Puts the component in a state the desk's made-up data does not hold.</summary>
     private static Action<IRenderedComponent<DynamicComponent>> Change<T>(Action<T> to) where T : IComponent => cut =>

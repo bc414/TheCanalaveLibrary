@@ -121,6 +121,10 @@ else
                 <option value="@CustomListSortEnum.TitleDesc">Title Z–A</option>
             </select>
         </div>
+        @if (!_loadErrorIsPagers)
+        {
+            @LoadErrorAlert
+        }
 
         <MatureDisclosureLine Items="@_gatedItems" />
 
@@ -132,6 +136,7 @@ else
                    PageSize="@PageSize"
                    TotalCount="@_storyIds.Count"
                    OnPageChanged="HandlePageChangedAsync"
+                   AbovePager="@(_loadErrorIsPagers ? LoadErrorAlert : null)"
                    CardOverlay="@OwnerRemoveOverlay" />
 
         <ConfirmDialog IsOpen="@_confirmingDelete"
@@ -165,10 +170,14 @@ else
         new Dictionary<int, UserStoryInteractionStateDto>();
     private CustomListSortEnum _sort = CustomListSortEnum.DateAddedDesc;
     private int _page = 1;
+    private (CustomListSortEnum Sort, int Page) _shown; // what Items came in, while _sort and _page are what was asked for
     private bool _isLoading = true;
     private int? _currentUserId;
     private IReadOnlyList<string>? _errors;
     private bool _errorsIsSessionExpired;
+    private string? _loadError; // a failed sort or page turn's own, which only the next page read takes away
+    private bool _loadErrorIsSessionExpired;
+    private bool _loadErrorIsPagers; // shown at the pager, a full page of cards below the sort menu
 
     private bool _renaming;
     private string _renameValue = "";
@@ -252,6 +261,8 @@ else
             : new Dictionary<int, UserStoryInteractionStateDto>();
         if (load != _loads) return;
         (_storyIds, _storyIdsSort, _page, Items, _states) = (storyIds, sort, page, items, states);
+        _shown = (sort, page);
+        (_loadError, _loadErrorIsSessionExpired) = (null, false);
     }
 
     private async Task HandleSortChangedAsync(ChangeEventArgs e)
@@ -259,14 +270,32 @@ else
         if (!Enum.TryParse(e.Value?.ToString(), out CustomListSortEnum parsed)) return;
         _sort = parsed;
         _page = 1;
-        await ReloadPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        await ShowPageAsync(byPager: false);
     }
 
     private async Task HandlePageChangedAsync(int page)
     {
         _page = page;
-        await ReloadPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        await ShowPageAsync(byPager: true);
     }
+
+    // A sort or page that cannot be read leaves the stories shown, with the sort and page they came in.
+    private async Task ShowPageAsync(bool byPager)
+    {
+        try
+        {
+            await ReloadPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _loadError = Logger.UserMessageFor(ex, "Reading page {Page} of list {ListId} by {Sort} failed unexpectedly", _page, ListId, _sort);
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
+            _loadErrorIsPagers = byPager;
+            (_sort, _page) = _shown;
+        }
+    }
+
+    private RenderFragment LoadErrorAlert => @<ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />;
 
     // The writes still on their way, by the list they were made on, but for the delete, which its dialog sends. A second
     // press of one is ignored, so no list is cloned twice and no refusal answered late stays over what the other saved.
@@ -295,7 +324,7 @@ else
             _renaming = false;
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        catch (Exception ex) { ShowFailure(ex, "Renaming list {ListId} failed unexpectedly", listId); }
         finally { _inFlight.Remove((listId, "rename")); }
     }
 
@@ -312,7 +341,7 @@ else
             if (listId == ListId) Detail = Detail with { IsPublic = newValue };
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        catch (Exception ex) { ShowFailure(ex, "Changing who sees list {ListId} failed unexpectedly", listId); }
         finally { _inFlight.Remove((listId, "visibility")); }
     }
 
@@ -325,7 +354,7 @@ else
             if (listId == ListId) Nav.NavigateTo("/my-lists");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        catch (Exception ex) { ShowFailure(ex, "Deleting list {ListId} failed unexpectedly", listId); }
     }
 
     private async Task AddPickedStoryAsync(StoryTitleSearchDto story)
@@ -341,7 +370,7 @@ else
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        catch (Exception ex) { ShowFailure(ex, "Adding story {StoryId} to list {ListId} failed unexpectedly", story.StoryId, listId); }
         finally { _inFlight.Remove((listId, action)); }
     }
 
@@ -358,7 +387,7 @@ else
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        catch (Exception ex) { ShowFailure(ex, "Removing story {StoryId} from list {ListId} failed unexpectedly", storyId, listId); }
         finally { _inFlight.Remove((listId, action)); }
     }
 
@@ -366,8 +395,9 @@ else
     private void LogLeftBehind(Exception ex, int listId) =>
         Logger.LogUnshown(ex, "A write on list {ListId} failed after its page was left", listId);
 
-    private void ShowRefusal(Exception ex)
+    private void ShowFailure(Exception ex, string unexpectedTemplate, params object?[] args)
     {
+        Logger.LogUnexpected(ex, unexpectedTemplate, args);
         _errors = ExceptionPresenter.GetUserMessages(ex);
         _errorsIsSessionExpired = ex is SessionExpiredException;
     }
@@ -395,6 +425,7 @@ else
             _errors = ["Your action went through, but the list below is out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading list {ListId} after a write failed unexpectedly", listId)];
             _errorsIsSessionExpired = ex is SessionExpiredException;
+            if (load == _loads) (_sort, _page) = _shown; // this load may have overtaken a sort or page turn
         }
     }
 
@@ -413,7 +444,7 @@ else
             if (listId == ListId) Nav.NavigateTo($"/lists/{newListId}");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        catch (Exception ex) { ShowFailure(ex, "Cloning list {ListId} failed unexpectedly", listId); }
         finally { _inFlight.Remove((listId, "clone")); }
     }
 

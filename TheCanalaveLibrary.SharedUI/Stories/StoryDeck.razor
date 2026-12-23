@@ -45,6 +45,7 @@ else
                 </CanalaveErrorBoundary>
             }
         </div>
+        @AbovePager
         @* PaginationControls self-hides when TotalPages <= 1 — always safe to embed *@
         <PaginationControls CurrentPage="CurrentPage"
                             PageSize="PageSize"
@@ -84,6 +85,9 @@ else
     [Parameter] public int PageSize { get; set; }
     [Parameter] public int TotalCount { get; set; }
     [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+
+    /// <summary>Shown between the cards and the pager: a failed page turn's message, out of sight anywhere above a full page of cards.</summary>
+    [Parameter] public RenderFragment? AbovePager { get; set; }
 
     // ── Optional caret actions (forwarded to each StoryCard, hidden unless wired) ─────────────
 

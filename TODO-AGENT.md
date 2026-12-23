@@ -624,12 +624,6 @@ next id: TA-0299
 - blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
-### TA-0259 · bug · A custom list action that fails unexpectedly replaces the whole page
-- do: on the lists page, a list's page and the story cards' Add to list, a read or save that fails for a reason the site has no message for says so where a refusal of it shows, and the page stays; the test that looks for uncaught refusals no longer takes a catch of the known refusals alone as enough
-- why: these handlers catch only the failures that have a message of their own, so any other, such as a server fault, goes on to the error boundary, which takes the page away with what was typed; seen by TA-0203's correctness reviewer in WebAssembly on 2026-12-22 on /my-lists with the create answered 500, the other handlers by reading; no other component catches so narrowly
-- code: TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.Tests.Unit/UncaughtRefusalTests.cs
-- added: 2026-12-22
-
 ### TA-0260 · bug · The bell and a list's page do not notice what another control on the page has saved
 - do: what is marked read on the notifications page is read in the header's bell too, its count included, and the other way round; a story taken off a list, or put on it, through a card's Add to list on that list's page leaves or joins the list shown and its count; a refusal either side still shows about the same thing goes
 - why: the bell reads its notifications again only when the page is left, and Add to list tells no one what it saved, so the bell keeps counting what has been read, the list keeps showing the story, and a refused `Remove` stays over a story that is off the list; found by TA-0203's finisher on 2026-12-22 by reading, not driven

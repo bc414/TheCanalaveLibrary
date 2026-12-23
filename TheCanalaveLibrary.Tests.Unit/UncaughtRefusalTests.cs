@@ -5,8 +5,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// Every handler of a SharedUI component catches what a service call behind a sign-in throws. An expired
-/// session refuses such a call, and a refusal nothing catches reaches the page's error boundary, which
+/// Every handler of a SharedUI component catches whatever a service call behind a sign-in throws. An expired
+/// session refuses such a call, and a refusal or a fault nothing catches reaches the page's error boundary, which
 /// replaces the page. That was fixed one component at a time (the interaction panel, the follow button, the
 /// report dialog, the tag-selection flyout) while seven more still did it. The gated service methods are read
 /// off the server's endpoint files, so a new endpoint is covered without a list here. The scan reads text: it
@@ -15,10 +15,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// </summary>
 public class UncaughtRefusalTests
 {
-    // A filter that names types lets an expired session through; IsUserFacing takes it, whichever call met the
-    // 401 (ServerFaultHandler).
-    private static readonly Regex CatchesARefusal =
-        new(@"catch\s*\(Exception(?: \w+)?\)(?:\s*when\s*\((?:ExceptionPresenter\.)?IsUserFacing\(\w+\)\))?\s*\{");
+    // A filter lets the rest through: one that names types an expired session, and IsUserFacing a server fault.
+    private static readonly Regex CatchesARefusal = new(@"catch\s*\(Exception(?: \w+)?\)\s*\{");
 
     [Fact]
     public void NoHandlerCallsAServiceBehindASignInUncaught()
@@ -43,7 +41,7 @@ public class UncaughtRefusalTests
     [InlineData("try { await LoadAsync(); } finally { }", true)]
     [InlineData("try { } catch (Exception) { await LoadAsync(); }", true)]
     [InlineData("try { await LoadAsync(); } catch (ImportException) { } catch (Exception ex) { }", false)]
-    [InlineData("try { await LoadAsync(); } catch (Exception ex) when (IsUserFacing(ex)) { }", false)]
+    [InlineData("try { await LoadAsync(); } catch (Exception ex) when (IsUserFacing(ex)) { }", true)]
     [InlineData("await RunAsync(async () => { await Things.GetMineAsync(); });", false)]
     [InlineData("await RunAsync(LoadAsync);", false)]
     [InlineData("await Things.GetPublicAsync(); // unlike Things.GetMineAsync()", false)]

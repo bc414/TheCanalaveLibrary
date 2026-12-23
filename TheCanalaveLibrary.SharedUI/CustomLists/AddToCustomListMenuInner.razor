@@ -89,11 +89,17 @@
         {
             _memberships = await CustomListService.GetMyListMembershipsAsync(StoryId);
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
+        catch (Exception ex)
         {
-            _errors = ExceptionPresenter.GetUserMessages(ex); // the next open tries again
-            _errorsIsSessionExpired = ex is SessionExpiredException;
+            ShowFailure(ex, "Reading the lists for story {StoryId} failed unexpectedly", StoryId); // the next open tries again
         }
+    }
+
+    private void ShowFailure(Exception ex, string unexpectedTemplate, params object?[] args)
+    {
+        Logger.LogUnexpected(ex, unexpectedTemplate, args);
+        _errors = ExceptionPresenter.GetUserMessages(ex);
+        _errorsIsSessionExpired = ex is SessionExpiredException;
     }
 
     private async Task ToggleMembershipAsync(CustomListMembershipDto list)
@@ -114,10 +120,9 @@
             int i = _memberships!.FindIndex(l => l.CustomListId == list.CustomListId);
             if (i >= 0) _memberships[i] = _memberships[i] with { ContainsStory = !list.ContainsStory };
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
+        catch (Exception ex)
         {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
+            ShowFailure(ex, "Putting story {StoryId} on list {ListId}, or taking it off, failed unexpectedly", StoryId, list.CustomListId);
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         finally
@@ -154,10 +159,9 @@
             int listId = await CustomListService.CreateListAsync(_newListName, isPublic: false);
             created = new(listId, _newListName.Trim(), false);
         }
-        catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex))
+        catch (Exception ex)
         {
-            _errors = ExceptionPresenter.GetUserMessages(ex);
-            _errorsIsSessionExpired = ex is SessionExpiredException;
+            ShowFailure(ex, "Creating a list for story {StoryId} failed unexpectedly", StoryId);
             return;
         }
         finally
