@@ -172,7 +172,8 @@
         }
     }
 
-    /// <summary>Post-grant/revoke refresh — plain assignments (persistence only reads at hydration).</summary>
+    /// <summary>Post-grant/revoke refresh — plain assignments (persistence only reads at hydration). Never the settings,
+    /// whose fields may hold values not yet saved.</summary>
     private async Task LoadAsync()
     {
         _loading = true;
@@ -180,7 +181,6 @@
         {
             RemainingCapacity = await Allocator.GetRemainingMonthlyGrantCapacityAsync();
             RecentGrants = (await Allocator.GetRecentGrantsAsync()).ToList();
-            await LoadSettingsAsync();
         }
         finally
         {

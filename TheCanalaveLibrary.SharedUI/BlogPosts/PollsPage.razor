@@ -61,6 +61,7 @@
                 {
                     <PollView @key="poll.PollId"
                               Poll="poll"
+                              Picked="PicksOn(poll.PollId)"
                               CurrentUserId="_currentUserId"
                               CanManage="_isManager"
                               ShowArchiveToggle="_isManager"
@@ -81,6 +82,7 @@
                     {
                         <PollView @key="poll.PollId"
                                   Poll="poll"
+                                  Picked="PicksOn(poll.PollId)"
                                   CurrentUserId="_currentUserId"
                                   CanManage="_isManager"
                                   ShowArchiveToggle="_isManager"
@@ -121,6 +123,12 @@
 
     private PollDto[] ActivePolls => (Polls ?? []).Where(p => !p.IsArchived).ToArray();
     private PollDto[] ArchivedPolls => (Polls ?? []).Where(p => p.IsArchived).ToArray();
+
+    // Kept here by poll, so that a tick not yet sent outlasts the poll's move between the two lists and a reload.
+    private readonly Dictionary<int, PollView.Picks> _picks = [];
+
+    private PollView.Picks PicksOn(int pollId) =>
+        _picks.TryGetValue(pollId, out PollView.Picks? picks) ? picks : _picks[pollId] = new();
 
     protected override async Task OnInitializedAsync()
     {

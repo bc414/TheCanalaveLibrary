@@ -191,6 +191,7 @@
             Nav.NotFound();
             return;
         }
+        _newMaxRating = group.MaxContentRating;
         _forbidden = role != GroupRole.Admin;
         _isLoading = false;
     }
@@ -207,8 +208,10 @@
         Group = group;
         if (Group is not null)
         {
-            _newMaxRating = Group.MaxContentRating;
+            // What is picked for a new folder stays, but not a rating the group no longer allows nor a parent that is gone.
+            if (_newMaxRating > Group.MaxContentRating) _newMaxRating = Group.MaxContentRating;
             RefreshParentOptions();
+            if (_parentOptions.All(o => o.Id != _newParentFolderId)) _newParentFolderId = null;
         }
     }
 
@@ -268,6 +271,7 @@
             if (load != _loads) return;
 
             _newName = string.Empty;
+            _newMaxRating = Group.MaxContentRating;
             _newParentFolderId = null;
             await ReloadAfterActionAsync();
         }

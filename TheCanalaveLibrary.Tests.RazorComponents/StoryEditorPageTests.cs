@@ -80,9 +80,9 @@ public class StoryEditorPageTests : BunitContext
         arcScript
             .On(nameof(IStoryArcReadService.GetArcsForStoryAsync),
                 _ => _arcListFailure is null ? Task.FromResult(_arcs) : Task.FromException<IReadOnlyList<StoryArcDto>>(_arcListFailure))
-            .On(nameof(IStoryArcWriteService.CreateArcAsync), args => RefuseArc(((CreateStoryArcDto)args[0]!).ChapterIds))
-            .On(nameof(IStoryArcWriteService.UpdateArcAsync), args => RefuseArc(((UpdateStoryArcDto)args[0]!).ChapterIds))
-            .On(nameof(IStoryArcWriteService.DeleteArcAsync), _ => Task.FromException(_arcRefusal!));
+            .On(nameof(IStoryArcWriteService.CreateArcAsync), args => AnswerArc(((CreateStoryArcDto)args[0]!).ChapterIds))
+            .On(nameof(IStoryArcWriteService.UpdateArcAsync), args => AnswerArc(((UpdateStoryArcDto)args[0]!).ChapterIds))
+            .On(nameof(IStoryArcWriteService.DeleteArcAsync), _ => _arcRefusal is null ? Task.CompletedTask : Task.FromException(_arcRefusal));
         Services.AddSingleton(arcs);
         ComponentFactories.AddStub<StoryChapterImport>();
     }
@@ -96,12 +96,14 @@ public class StoryEditorPageTests : BunitContext
     private Exception? _chapterListFailure;
     private Exception? _arcListFailure;
     private Exception? _arcRefusal;
+    private TaskCompletionSource? _arcGate; // when set, an arc's save waits on it
     private IReadOnlyList<int>? _arcSavedFrom; // the chapters the last arc save said it was picked from
 
-    private Task<int> RefuseArc(IReadOnlyList<int> chapterIds)
+    private async Task<int> AnswerArc(IReadOnlyList<int> chapterIds)
     {
         _arcSavedFrom = chapterIds;
-        return Task.FromException<int>(_arcRefusal!);
+        if (_arcGate is not null) await _arcGate.Task;
+        return _arcRefusal is null ? 9 : throw _arcRefusal;
     }
 
     private Task ApplyChapterWrite()
@@ -1098,6 +1100,52 @@ public class StoryEditorPageTests : BunitContext
         arcs.Find("input[placeholder^='Arc title']").GetAttribute("value").Should().Be("Book, renamed");
     }
 
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Delete")]
+    public void AnAcceptedArcAction_KeepsWhatIsTypedInTheOtherRows(string button)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 1, 1), new StoryArcDto(6, "Next", 2, 2), new StoryArcDto(7, "Last", 3, 3)];
+        IRenderedComponent<StoryArcManagerPanel> arcs = RenderEditor(StoryStatusEnum.InProgress).FindComponent<StoryArcManagerPanel>();
+        ArcTitles(arcs)[1].Input("Book");
+        _arcRefusal = new StoryArcValidationException(["An arc with that title already exists."]);
+        arcs.FindAll("button").Where(b => b.TextContent == "Save").ElementAt(1).Click();
+        arcs.FindButton("+ Add arc").Click();
+        ArcTitles(arcs)[3].Input("New");
+        ArcTitles(arcs)[0].Input("Book One");
+        _arcRefusal = null;
+        // The last arc was renamed in another tab.
+        _arcs = [new StoryArcDto(5, "Book One", 1, 1), new StoryArcDto(6, "Next", 2, 2), new StoryArcDto(7, "Finale", 3, 3)];
+        if (button == "Delete") _arcs = [.. _arcs.Skip(1)];
+
+        arcs.FindButton(button).Click();
+
+        string[] others = ["Book", "Finale", "New"];
+        ArcTitles(arcs).Select(t => t.GetAttribute("value")).Should().Equal(button == "Save" ? ["Book One", .. others] : others);
+        arcs.FindAll("button").Should().ContainSingle(b => b.TextContent == "Add", "the new arc is still to be added");
+    }
+
+    [Fact]
+    public async Task WhatIsTypedInAnArcWhileItIsSaved_Stays()
+    {
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        IRenderedComponent<StoryArcManagerPanel> arcs = RenderEditor(StoryStatusEnum.InProgress).FindComponent<StoryArcManagerPanel>();
+        ArcTitles(arcs)[0].Input("Book One");
+        _arcGate = new TaskCompletionSource();
+        Task saving = arcs.FindButton("Save").ClickAsync(new());
+        ArcTitles(arcs)[0].Input("Book One, again");
+        _arcs = [new StoryArcDto(5, "Book One", 1, 1)];
+
+        _arcGate.SetResult();
+        await saving;
+
+        ArcTitles(arcs)[0].GetAttribute("value").Should().Be("Book One, again");
+    }
+
+    private static IReadOnlyList<IElement> ArcTitles(IRenderedComponent<StoryArcManagerPanel> arcs) =>
+        arcs.FindAll("input[placeholder^='Arc title']");
+
     [Fact]
     public void AnArcSaveRefused_WhoseReloadFails_KeepsTheRefusal_AndSaysOnlyThatTheListMayBeOld()
     {
@@ -1110,6 +1158,56 @@ public class StoryEditorPageTests : BunitContext
         arcs.FindButton("Save").Click();
 
         arcs.Markup.Should().Contain("Arc title is required.").And.Contain("may be out of date");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the link is changed while its request is on its way, and changed back after it
+    public async Task AnAcceptedVerificationRequest_ShowsThatLinksNewStatus_AndKeepsTheUnsavedLinkEdits(bool changedMeanwhile)
+    {
+        TaskCompletionSource request = new();
+        IExternalVerificationWriteService verification =
+            ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync),
+                _ => Task.FromResult<IReadOnlyList<ExternalAccountDto>>([]))
+            .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync), _ => request.Task);
+        Services.AddSingleton<IExternalVerificationReadService>(verification);
+        Services.AddSingleton(verification);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        StoryPropertiesForm form = cut.FindComponent<StoryPropertiesForm>().Instance;
+        form.ViewModel.ExternalLinks =
+        [
+            new StoryExternalLinkEditDto { Url = "https://a.test/changed" },
+            new StoryExternalLinkEditDto
+            {
+                StoryExternalLinkId = 12, ExternalPlatformId = 7, Url = "https://a.test/asked",
+                VerificationStatus = VerificationStatusEnum.Rejected, RejectionReason = "Not yours.",
+            },
+            new StoryExternalLinkEditDto { Url = "https://a.test/unsaved" },
+        ];
+        _reads.EditDto!.ExternalLinks =
+        [
+            new StoryExternalLinkEditDto { StoryExternalLinkId = 10, Url = "https://a.test/removed" },
+            new StoryExternalLinkEditDto { StoryExternalLinkId = 11, Url = "https://a.test/as-saved" },
+            new StoryExternalLinkEditDto { StoryExternalLinkId = 12, ExternalPlatformId = 7, Url = "https://a.test/asked", VerificationRequested = true },
+        ];
+
+        Task asking = cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+        if (changedMeanwhile) cut.FindAll("input[placeholder='https://…']")[1].Change("https://a.test/other");
+        request.SetResult();
+        await asking;
+        if (changedMeanwhile)
+        {
+            cut.Markup.Should().NotContain("Pending moderator review");
+            cut.FindAll("input[placeholder='https://…']")[1].Change("https://a.test/asked");
+        }
+
+        form.ViewModel.ExternalLinks.Select(l => (l.Url, l.VerificationStatus, l.VerificationRequested, l.RejectionReason)).Should().Equal(
+            ("https://a.test/changed", VerificationStatusEnum.Unverified, false, null),
+            ("https://a.test/asked", VerificationStatusEnum.Unverified, true, null),
+            ("https://a.test/unsaved", VerificationStatusEnum.Unverified, false, null));
+        cut.Markup.Should().Contain("Pending moderator review").And.NotContain("Not yours.");
     }
 
     [Fact]

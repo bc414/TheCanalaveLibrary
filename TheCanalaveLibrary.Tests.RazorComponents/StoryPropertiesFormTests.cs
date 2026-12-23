@@ -441,6 +441,25 @@ public class StoryPropertiesFormTests : BunitContext
         cut.FindAll("button[aria-label='Request verification']").Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("input[placeholder='https://…']", "https://archiveofourown.org/works/456", "https://archiveofourown.org/works/123 ")]
+    [InlineData("select[aria-label='Platform']", "2", "1")]
+    public void AChangedLink_ShowsNoStatusAndOffersNoRequest_UntilItIsAsSavedAgain(string control, string changed, string back)
+    {
+        IRenderedComponent<StoryPropertiesForm> cut = RenderWithSavedLink(
+            VerificationStatusEnum.Unverified, requested: true, verifiedPlatformIds: new HashSet<short> { 1 });
+
+        cut.Find(control).Change(changed);
+
+        cut.Markup.Should().NotContain("Pending moderator review");
+        cut.FindAll("button[aria-label='Request verification']").Should().BeEmpty();
+
+        cut.Find(control).Change(back);
+
+        cut.Markup.Should().Contain("Pending moderator review", "the save keeps the link");
+        cut.FindAll("button[aria-label='Request verification']").Should().ContainSingle();
+    }
+
     [Fact]
     public void TypingAnAddressTheFrameworksParseThrowsOn_KeepsTheFormAndTheText()
     {

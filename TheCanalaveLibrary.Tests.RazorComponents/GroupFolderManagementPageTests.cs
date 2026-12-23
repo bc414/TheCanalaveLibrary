@@ -340,6 +340,48 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.FindAll("[aria-label='Move First down']").Should().BeEmpty("the stale row is gone after the reload");
     }
 
+    [Theory]
+    [InlineData(Rating.M, Rating.T)]
+    [InlineData(Rating.E, Rating.E)] // lowered in another tab, below what was picked
+    public void TheRatingPickedForANewFolder_OutlastsAnotherFoldersRename_WhereTheGroupStillAllowsIt(Rating groupMax, Rating kept)
+    {
+        _fakeService.Role = GroupRole.Admin;
+        _fakeService.GroupDetail = NewGroupDetail([NewFolder(1, "Old Name", 0)]);
+        IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
+            .Add(c => c.GroupId, TestGroupId));
+        cut.Find("#new-folder-name").Input("Mild");
+        cut.Find("#new-folder-rating").Change("T");
+
+        _fakeService.GroupDetail = _fakeService.GroupDetail with { MaxContentRating = groupMax };
+        cut.FindButton("Rename").Click();
+        cut.FindButton("Save").Click();
+        cut.FindButton("Create Folder").Click();
+
+        _fakeService.CreateFolderCalls.Should().ContainSingle().Which.MaxRating.Should().Be(kept);
+        cut.Find("#new-folder-rating").GetAttribute("value").Should().Be(groupMax.ToString(), "the next new folder starts at the group's");
+    }
+
+    [Theory]
+    [InlineData(1, null)]
+    [InlineData(2, 1)]
+    public void TheParentPickedForANewFolder_OutlastsAnotherFoldersDelete_AndGoesWithItsOwn(int deleted, int? kept)
+    {
+        _fakeService.Role = GroupRole.Admin;
+        GroupFolderDto[] folders = [NewFolder(1, "Mild", 0), NewFolder(2, "Other", 1)];
+        _fakeService.GroupDetail = NewGroupDetail(folders);
+        IRenderedComponent<GroupFolderManagementPage> cut = Render<GroupFolderManagementPage>(p => p
+            .Add(c => c.GroupId, TestGroupId));
+        cut.Find("#new-folder-name").Input("Second");
+        cut.Find("#new-folder-parent").Change("1");
+
+        _fakeService.GroupDetail = NewGroupDetail([.. folders.Where(f => f.GroupFolderId != deleted)]);
+        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Delete").ElementAt(deleted - 1).Click();
+        cut.FindButton("Delete folder").Click();
+        cut.FindButton("Create Folder").Click();
+
+        _fakeService.CreateFolderCalls.Should().ContainSingle().Which.ParentFolderId.Should().Be(kept);
+    }
+
     // ── Reorder ──────────────────────────────────────────────────────────────────
 
     [Theory]

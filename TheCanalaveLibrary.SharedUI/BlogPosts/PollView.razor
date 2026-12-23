@@ -78,7 +78,7 @@
                         <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-(--color-text)">
                             <input type="@(Poll.AllowMultiple ? "checkbox" : "radio")"
                                    name="poll-@Poll.PollId"
-                                   checked="@_selected.Contains(option.PollOptionId)"
+                                   checked="@Picked.Options.Contains(option.PollOptionId)"
                                    @onchange="() => ToggleOption(option.PollOptionId)" />
                             <span class="min-w-0 truncate">@option.Text</span>
                         </label>
@@ -171,7 +171,7 @@
             @if (Poll.AnonymityMode == PollAnonymityMode.VoterChoice)
             {
                 <label class="flex cursor-pointer items-center gap-1.5 text-xs text-(--color-text-muted)">
-                    <input type="checkbox" @bind="_voteAnonymously" />
+                    <input type="checkbox" @bind="Picked.Anonymously" />
                     Hide my name from the voter list
                 </label>
             }
@@ -250,18 +250,29 @@
     /// <summary>Raised when the manager clicks Edit — the parent owns the edit form.</summary>
     [Parameter] public EventCallback<PollDto> OnEditRequested { get; set; }
 
-    private readonly HashSet<int> _selected = [];
-    private bool _voteAnonymously;
+    /// <summary>What the viewer has picked. A host that moves the poll to another list, or draws none while it reads them
+    /// again, passes its own, since a new <see cref="PollView"/> draws the poll after that.</summary>
+    [Parameter] public Picks Picked { get; set; } = new();
+
+    /// <summary>A viewer's picks on a poll, sent or not.</summary>
+    public sealed class Picks
+    {
+        public HashSet<int> Options { get; } = [];
+        public bool Anonymously { get; set; }
+
+        /// <summary>The poll as last shown: a pick that differs from the vote stored there is not yet sent.</summary>
+        public PollDto? Poll { get; set; }
+    }
+
     private bool _busy;
     private bool _confirmDelete;
     private bool _gone; // a refused action's re-read found no poll here
     private string? _error;
     private bool _errorIsSessionExpired;
-    private int _loadedPollId = int.MinValue;
 
     private bool CanSelect => CurrentUserId is not null && Poll.Status == PollStatus.Open;
 
-    private bool SelectionChanged => !_selected.SetEquals(Poll.ViewerVotedOptionIds);
+    private bool SelectionChanged => !Picked.Options.SetEquals(Poll.ViewerVotedOptionIds);
 
     private string StatusLabel => Poll.Status switch
     {
@@ -280,37 +291,58 @@
 
     protected override void OnParametersSet()
     {
-        if (Poll.PollId == _loadedPollId) return;
-        _loadedPollId = Poll.PollId;
+        if (Picked.Poll?.PollId == Poll.PollId)
+        {
+            KeepUnsentPicks();
+            return;
+        }
         _gone = false;
-        SeedSelectionFromPoll();
+        PickStoredVote();
     }
 
-    private void SeedSelectionFromPoll()
+    private void PickStoredVote()
     {
-        _selected.Clear();
-        foreach (int id in Poll.ViewerVotedOptionIds) _selected.Add(id);
-        _voteAnonymously = Poll.ViewerVotedAnonymously;
+        PickStoredOptions();
+        Picked.Anonymously = Poll.ViewerVotedAnonymously;
+        Picked.Poll = Poll;
+    }
+
+    private void PickStoredOptions()
+    {
+        Picked.Options.Clear();
+        Picked.Options.UnionWith(Poll.ViewerVotedOptionIds);
+    }
+
+    // The poll was read again: what the viewer picked and has not sent stays, but not options since removed. Where none
+    // is left, or more than a poll now of one choice takes, the stored vote is picked again.
+    private void KeepUnsentPicks()
+    {
+        PollDto last = Picked.Poll!;
+        if (Picked.Anonymously == last.ViewerVotedAnonymously) Picked.Anonymously = Poll.ViewerVotedAnonymously;
+        bool unsent = !Picked.Options.SetEquals(last.ViewerVotedOptionIds);
+        bool noneLeft = Picked.Options.RemoveWhere(id => Poll.Options.All(o => o.PollOptionId != id)) > 0 && Picked.Options.Count == 0;
+        if (!unsent || noneLeft || (!Poll.AllowMultiple && Picked.Options.Count > 1)) PickStoredOptions();
+        Picked.Poll = Poll;
     }
 
     private void ToggleOption(int optionId)
     {
         if (Poll.AllowMultiple)
         {
-            if (!_selected.Remove(optionId)) _selected.Add(optionId);
+            if (!Picked.Options.Remove(optionId)) Picked.Options.Add(optionId);
         }
         else
         {
-            _selected.Clear();
-            _selected.Add(optionId);
+            Picked.Options.Clear();
+            Picked.Options.Add(optionId);
         }
     }
 
     private Task SubmitVoteAsync() => RunAsync(async () =>
-        await ApplyVoteResultAsync(await PollService.VoteAsync(Poll.PollId, [.. _selected], _voteAnonymously)));
+        await ApplyVoteResultAsync(await PollService.VoteAsync(Poll.PollId, [.. Picked.Options], Picked.Anonymously)));
 
     private Task RetractVoteAsync() => RunAsync(async () =>
-        await ApplyVoteResultAsync(await PollService.VoteAsync(Poll.PollId, [], _voteAnonymously)));
+        await ApplyVoteResultAsync(await PollService.VoteAsync(Poll.PollId, [], Picked.Anonymously)));
 
     /// <summary>
     /// A null vote result means the withdrawal landed on a poll this viewer can no longer see (its
@@ -319,10 +351,12 @@
     /// </summary>
     private async Task ApplyVoteResultAsync(PollDto? updated)
     {
-        if (updated is null)
-            await OnPollChanged.InvokeAsync(null);
-        else
-            await ApplyUpdatedAsync(updated);
+        if (updated is not null)
+        {
+            Poll = updated;
+            PickStoredVote();
+        }
+        await OnPollChanged.InvokeAsync(updated);
     }
 
     private Task CloseAsync() => RunAsync(async () =>
@@ -347,8 +381,7 @@
     private async Task ApplyUpdatedAsync(PollDto updated)
     {
         Poll = updated;
-        _loadedPollId = updated.PollId;
-        SeedSelectionFromPoll();
+        KeepUnsentPicks();
         await OnPollChanged.InvokeAsync(updated);
     }
 

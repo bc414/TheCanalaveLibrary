@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0039
+next id: DF-0040
 
 ## Entries
 
@@ -230,4 +230,10 @@ next id: DF-0039
 - default: the passkey sign-in answers whoever sends an email with the ids of its account's passkeys, so a stranger can learn that the address has an account here and a passkey; an email with no account gets the empty list an empty field gets
 - why: the browser needs the ids to ask for a passkey the device cannot list by itself, such as one on an older security key; registration already says when an address is taken, and the limit on account posts slows a search through many
 - code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Program.cs
+- taken: 2026-12-22
+
+### DF-0039 · convention · What a reload after an action does with what is typed or picked on the page and not yet saved
+- default: the reload stores what it was made for and never replaces what the user has typed, picked, added or removed elsewhere on the page and not yet saved: a list read again keeps a row that holds an unsaved edit, and a field the user has changed takes the stored value only once its own save is accepted, while one left alone may follow what is stored; an unsaved edit goes only where what it names is gone or now names something else, as a deleted arc's row does, every unsaved arc row once the story's chapters are renumbered, a poll's tick for an option since removed, a new folder's deleted parent and a rating the group no longer allows
+- why: a page's one read brings the stored value of everything it shows, so storing all of it drops an edit without a word or has another value saved in its place, as the story editor's links and arcs, the spotlight settings, a new folder's rating and a poll's ticks each did; `AcceptedActionReloadTests` of the unit tests finds a field the component itself binds to a control, not a property bound through another object, as an arc's row and a poll's ticks are, nor what a child component edits
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
 - taken: 2026-12-22

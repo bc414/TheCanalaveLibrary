@@ -222,11 +222,11 @@
             <div class="flex flex-col gap-1">
                 <div class="flex items-center gap-2">
                     <input value="@link.Url"
-                           @onchange="@(e => HandleLinkUrlChanged(idx, e.Value as string))"
+                           @onchange="@(e => HandleLinkUrlChanged(link, e.Value as string))"
                            placeholder="https://…"
                            class="min-w-0 flex-1 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)" />
                     <select value="@link.ExternalPlatformId"
-                            @onchange="@(e => link.ExternalPlatformId = short.Parse((string)e.Value!))"
+                            @onchange="@(e => ChangeLink(link, link.Url, short.Parse((string)e.Value!)))"
                             aria-label="Platform"
                             class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1.5 text-sm text-(--color-text)">
                         @foreach (ExternalPlatformDto platform in ExternalPlatforms)
@@ -656,18 +656,36 @@
     /// stamp the row's platform. Runs on every URL change (a changed host re-detects); the
     /// dropdown remains manually overridable afterwards.
     /// </summary>
-    private void HandleLinkUrlChanged(int index, string? url)
+    private void HandleLinkUrlChanged(StoryExternalLinkEditDto link, string? typed)
     {
-        StoryExternalLinkEditDto link = ViewModel.ExternalLinks[index];
-        link.Url = url?.Trim() ?? string.Empty;
+        string url = typed?.Trim() ?? string.Empty;
+        short platformId = link.ExternalPlatformId;
 
-        if (SafeUri.TryCreate(link.Url, out Uri? uri))
+        if (SafeUri.TryCreate(url, out Uri? uri))
         {
             ExternalPlatformDto? detected = ExternalPlatforms.FirstOrDefault(p =>
                 p.DomainPattern is not null &&
                 uri.Host.Contains(p.DomainPattern, StringComparison.OrdinalIgnoreCase));
-            link.ExternalPlatformId = detected?.ExternalPlatformId ?? FallbackPlatformId();
+            platformId = detected?.ExternalPlatformId ?? FallbackPlatformId();
         }
+
+        ChangeLink(link, url, platformId);
+    }
+
+    // The id, URL and platform each changed link is saved under.
+    private readonly Dictionary<StoryExternalLinkEditDto, (int Id, string Url, short PlatformId)> _changedLinks = [];
+
+    /// <summary>
+    /// The save stores a link whose URL or platform differs as a new one and removes the old, so a review asked for from
+    /// its row would be of the old one: the row is one not yet saved, until both are as they were.
+    /// </summary>
+    private void ChangeLink(StoryExternalLinkEditDto link, string url, short platformId)
+    {
+        if (link.StoryExternalLinkId != 0)
+            _changedLinks[link] = (link.StoryExternalLinkId, link.Url, link.ExternalPlatformId);
+        (link.Url, link.ExternalPlatformId) = (url, platformId);
+        link.StoryExternalLinkId = _changedLinks.TryGetValue(link, out (int Id, string Url, short PlatformId) saved)
+            && (saved.Url, saved.PlatformId) == (url, platformId) ? saved.Id : 0;
     }
 
     /// <summary>The "Other" row (null DomainPattern), or the first platform as a last resort.</summary>

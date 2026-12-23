@@ -736,16 +736,18 @@ else
     // what the other press sent.
     private readonly HashSet<int> _linksInFlight = [];
 
-    /// <summary>Author requests per-link review (WU39) — refreshes only the link statuses, not the whole edit DTO, so in-progress unsaved edits elsewhere on the form survive.</summary>
+    /// <summary>Author requests per-link review (WU39) — refreshes only that link's status, so unsaved edits survive, those to the links included.</summary>
     private async Task HandleRequestLinkVerification(int storyExternalLinkId)
     {
         if (!StoryId.HasValue || !_linksInFlight.Add(storyExternalLinkId)) return;
 
+        // Found before the request: a row changed meanwhile has no id, and shows its status again once changed back.
+        StoryExternalLinkEditDto? row = _viewModel.ExternalLinks.Find(l => l.StoryExternalLinkId == storyExternalLinkId);
         _viewModel.ClearServerErrors();
         try
         {
             await ExternalVerificationWriteService.RequestLinkVerificationAsync(storyExternalLinkId);
-            await ReloadLinksAfterRequestAsync(StoryId.Value);
+            await ReloadLinkStatusAfterRequestAsync(StoryId.Value, storyExternalLinkId, row);
         }
         catch (Exception ex)
         {
@@ -763,14 +765,15 @@ else
         }
     }
 
-    // A failed reload is the links', never the refusal of the request before it.
-    private async Task ReloadLinksAfterRequestAsync(int storyId)
+    // A failed reload is the link's, never the refusal of the request before it.
+    private async Task ReloadLinkStatusAfterRequestAsync(int storyId, int storyExternalLinkId, StoryExternalLinkEditDto? row)
     {
         try
         {
-            StoryUpdateDTO? refreshed = await StoryReadService.GetStoryForEditAsync(storyId);
-            if (refreshed is not null)
-                _viewModel.ExternalLinks = refreshed.ExternalLinks;
+            StoryUpdateDTO? saved = await StoryReadService.GetStoryForEditAsync(storyId);
+            if (row is not null && saved?.ExternalLinks.Find(l => l.StoryExternalLinkId == storyExternalLinkId) is { } link)
+                (row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
+                    (link.VerificationStatus, link.VerificationRequested, link.RejectionReason);
         }
         catch (Exception ex)
         {

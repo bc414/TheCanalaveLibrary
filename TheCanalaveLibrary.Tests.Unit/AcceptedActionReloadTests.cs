@@ -27,6 +27,13 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// says Error or Refusal is an action's, unless it is named for a load, as <c>_reloadError</c> and <c>_listError</c> are,
 /// which a load clears for itself. It does not see a refusal that goes with a panel the action closes.
 /// </para>
+/// <para>
+/// Nor does the re-read take what is typed or picked on the page and not yet saved: another control's action set a new
+/// folder's rating back to the group's, the spotlight's settings to the stored ones and a poll's ticks to the vote sent,
+/// and dropped a story's new links and its other arcs' edits (2026-12-22). The scan sees a field the component itself
+/// binds to a control. It does not see a property bound through another object, as an arc's row and a poll's ticks are,
+/// nor what a child component edits, as the links are.
+/// </para>
 /// Tier: Unit.
 /// </summary>
 public class AcceptedActionReloadTests
@@ -106,8 +113,35 @@ public class AcceptedActionReloadTests
             .Should().BeEmpty("a load no write leads to is a click's own");
     }
 
+    [Fact]
+    public void NoReloadTakesWhatIsTypedAway() =>
+        UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
+            .SelectMany(f => ReloadsReplacingInput(f.Text).Select(load => $"{f.Name} {load}"))
+            .Should().BeEquivalentTo(AcceptedForInput.Keys, "what is typed and not yet saved outlasts the reload after another control's action");
+
+    private static readonly Dictionary<string, string> AcceptedForInput = new()
+    {
+        ["GroupFolderManagementPage.razor ShowGroup"] = "it changes only a rating the group no longer allows and a parent that is gone",
+        ["GroupAdminRescuePanel.razor LoadMembersAsync"] = "it clears only a member who has left",
+        ["ModUsersPage.razor LoadHistoryAsync"] = "it picks a reason only with the first list of them",
+    };
+
+    [Theory]
+    [InlineData("_typed = 1;", true)]
+    [InlineData("(_all, _typed) = (all, 1);", true)]
+    [InlineData("Show();", true)]
+    [InlineData("_all = all;", false)]
+    [InlineData("if (_typed == 1) return;", false)]
+    public void TheScanSeesInputAReloadReplaces(string first, bool found)
+    {
+        ReloadsReplacingInput(ComponentWith("await DeleteAndLoadAsync();", first)).Any().Should().Be(found);
+        ReloadsReplacingInput(ComponentWith("await LoadAsync();", first).Replace("Things.DeleteAsync(1)", "Task.Yield()"))
+            .Should().BeEmpty("a load no write leads to is the page's own");
+    }
+
     private static string ComponentWith(string body, string load = "") => $$"""
             @inject IThings Things
+            <input @bind="_typed" />
             <button @onclick="Handle">Go</button>
             @code {
                 private async Task Handle()
@@ -148,6 +182,11 @@ public class AcceptedActionReloadTests
                 {
                     _error = null;
                 }
+
+                private void Show()
+                {
+                    _typed = 1;
+                }
             }
             """;
 
@@ -165,9 +204,30 @@ public class AcceptedActionReloadTests
         (_, string services, List<(string Name, string Body)> methods) = UncaughtRefusalTests.Component(source);
         Regex clear = new(@"\b_(?!(?:re)?load|list)\w*(?:[Ee]rror|[Rr]efusal)\w*(?:\.Clear\(\)| = (?:null|\[\]);|, \w+\) = \(null\b)");
         string clearing = string.Join('|', methods.Where(m => clear.IsMatch(m.Body) && !m.Body.Contains("await ")).Select(m => m.Name).Append("(?!)"));
-        Regex write = new($@"\b(?:{services})\.(?!Get|Search|Find|Invoke)\w+Async\(");
+        HashSet<string> run = RunByAWrite(services, methods);
+        return methods.Where(m => run.Contains(m.Name) && Regex.IsMatch(m.Body, $@"\b(?:{services})\.Get\w+\(")
+                && (clear.IsMatch(m.Body) || Regex.IsMatch(m.Body, $@"\b(?:{clearing})\(\)")))
+            .Select(m => m.Name);
+    }
 
-        List<string> bodies = [.. methods.Where(m => write.IsMatch(m.Body)).Select(PastItsName)];
+    /// <summary>The methods of a component that assign a field it binds to a control, and read a service or are run by
+    /// one that does, where a method that writes runs that one, directly or not.</summary>
+    private static IEnumerable<string> ReloadsReplacingInput(string source)
+    {
+        (_, string services, List<(string Name, string Body)> methods) = UncaughtRefusalTests.Component(source);
+        string bound = string.Join('|', Regex.Matches(source, @"@bind(?:-Value)?=""@?(_\w+)").Select(m => m.Groups[1].Value).Append("(?!)"));
+        HashSet<string> run = RunByAWrite(services, methods);
+        List<(string Name, string Body)> reads = methods.FindAll(m => run.Contains(m.Name) && Regex.IsMatch(m.Body, $@"\b(?:{services})\.Get\w+\("));
+        HashSet<string> reloading = [.. reads.Select(m => m.Name), .. RunBy(reads, methods)];
+        return methods.Where(m => reloading.Contains(m.Name) && Regex.IsMatch(PastItsName(m), $@"\b(?:{bound})(?:, \w+)*\)? = ")).Select(m => m.Name);
+    }
+
+    private static HashSet<string> RunByAWrite(string services, List<(string Name, string Body)> methods) =>
+        RunBy(methods.Where(m => Regex.IsMatch(m.Body, $@"\b(?:{services})\.(?!Get|Search|Find|Invoke)\w+Async\(")), methods);
+
+    private static HashSet<string> RunBy(IEnumerable<(string Name, string Body)> callers, List<(string Name, string Body)> methods)
+    {
+        List<string> bodies = [.. callers.Select(PastItsName)];
         HashSet<string> run = [];
         while (methods.FirstOrDefault(m => !run.Contains(m.Name) && bodies.Any(b => Regex.IsMatch(b, $@"\b{m.Name}\b"))) is { Name: { } name } next)
         {
@@ -175,12 +235,10 @@ public class AcceptedActionReloadTests
             bodies.Add(PastItsName(next));
         }
 
-        return methods.Where(m => run.Contains(m.Name) && Regex.IsMatch(m.Body, $@"\b(?:{services})\.Get\w+\(")
-                && (clear.IsMatch(m.Body) || Regex.IsMatch(m.Body, $@"\b(?:{clearing})\(\)")))
-            .Select(m => m.Name);
-
-        static string PastItsName((string Name, string Body) method) => method.Body[(method.Body.IndexOf(method.Name) + method.Name.Length)..];
+        return run;
     }
+
+    private static string PastItsName((string Name, string Body) method) => method.Body[(method.Body.IndexOf(method.Name) + method.Name.Length)..];
 
     /// <summary>The methods of a component whose <c>try</c> makes a service call named <paramref name="first"/> and
     /// then one named <paramref name="then"/>, a service's or one of <paramref name="others"/>, with no nearer

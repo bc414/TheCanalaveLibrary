@@ -106,6 +106,9 @@
         public string Title = string.Empty;
         public int Start = 1;
         public int End = 1;
+        public StoryArcDto? Saved; // the arc as last read or saved
+
+        public bool IsUnsaved => (Title, Start, End) != (Saved?.Title, Saved?.StartChapterNumber, Saved?.EndChapterNumber);
     }
 
     // Editable row state — never persisted (form-input state); rebuilt deterministically from the
@@ -132,16 +135,15 @@
         // ??= — restore-or-fetch; the post-write reload (ReloadAsync) plain-assigns instead.
         Chapters ??= await ChapterReadService.GetChapterListAsync(StoryId);
         Arcs ??= await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
-        BuildRowsFromArcs();
+        BuildRowsFromArcs(keepUnsaved: false);
         _isLoading = false;
     }
 
     /// <summary>
     /// The page's call after chapters change outside this panel, and this panel's when an arc turns out to be
-    /// gone. A move or a delete also shifted the
-    /// arc ranges server-side, so the rows rebuild from the server's arcs, dropping any unsaved edit
-    /// made against the old numbers; an import only appends chapters, so unsaved edits stay, unless a failed
-    /// reload had left the rows on old numbers or another tab had renumbered the chapters.
+    /// gone. A move or a delete also shifted the arc ranges server-side, so <paramref name="arcsShifted"/> reads
+    /// the arcs again. Unsaved rows stay unless the chapters turn out to be renumbered, here or in another tab:
+    /// then every row is the server's, since an unsaved range was picked from the old numbers.
     /// </summary>
     public Task ReloadChaptersAsync(bool arcsShifted) =>
         // Alone, the failure would say nothing of the chapters having changed.
@@ -156,12 +158,13 @@
         try
         {
             IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
-            // Another tab renumbered them, so the rows name other chapters than they did.
-            arcsToo |= !ChapterIds(chapters).Take(Chapters?.Count ?? 0).SequenceEqual(ChapterIds(Chapters));
+            // Renumbered, so the rows name other chapters than they did.
+            bool renumbered = !ChapterIds(chapters).Take(Chapters?.Count ?? 0).SequenceEqual(ChapterIds(Chapters));
+            arcsToo |= renumbered;
             if (arcsToo)
             {
                 Arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
-                BuildRowsFromArcs();
+                BuildRowsFromArcs(keepUnsaved: !renumbered);
             }
             Chapters = chapters; // last: old rows beside new chapters would be saved as if picked from them
         }
@@ -178,19 +181,23 @@
     private static int[] ChapterIds(IReadOnlyList<ChapterListEntryDto>? chapters) =>
         [.. (chapters ?? []).Select(c => c.ChapterId)];
 
-    private void BuildRowsFromArcs()
+    private void BuildRowsFromArcs(bool keepUnsaved)
     {
+        List<ArcRowModel> unsaved = keepUnsaved ? _rows.FindAll(r => r.IsUnsaved) : [];
         _rows.Clear();
         foreach (StoryArcDto arc in Arcs ?? [])
         {
-            _rows.Add(new ArcRowModel
+            ArcRowModel row = unsaved.Find(r => r.StoryArcId == arc.StoryArcId) ?? new ArcRowModel
             {
                 StoryArcId = arc.StoryArcId,
                 Title      = arc.Title,
                 Start      = arc.StartChapterNumber,
                 End        = arc.EndChapterNumber
-            });
+            };
+            row.Saved = arc;
+            _rows.Add(row);
         }
+        _rows.AddRange(unsaved.Where(r => r.StoryArcId is null));
     }
 
     private void AddBlankRow()
@@ -214,13 +221,14 @@
         {
             _errorMessages = [];
             _errorMessagesIsSessionExpired = false;
+            (string title, int start, int end) = (row.Title, row.Start, row.End);
             if (row.StoryArcId is int arcId)
-                await StoryArcWriteService.UpdateArcAsync(
-                    new UpdateStoryArcDto(arcId, row.Title, row.Start, row.End, ChapterIds(Chapters)));
+                await StoryArcWriteService.UpdateArcAsync(new UpdateStoryArcDto(arcId, title, start, end, ChapterIds(Chapters)));
             else
                 // The id, so that Save changes the arc instead of adding it again should the reload fail.
                 row.StoryArcId = await StoryArcWriteService.CreateArcAsync(
-                    new CreateStoryArcDto(StoryId, row.Title, row.Start, row.End, ChapterIds(Chapters)));
+                    new CreateStoryArcDto(StoryId, title, start, end, ChapterIds(Chapters)));
+            row.Saved = new StoryArcDto(row.StoryArcId.Value, title, start, end); // as sent: the row may be typed in meanwhile
             await ReloadArcsAfterActionAsync(); // server truth: StartChapterNumber ordering
         }
         catch (Exception ex)

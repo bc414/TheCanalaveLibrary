@@ -15,7 +15,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// (<c>testing.md</c>). The service behavior itself is Integration
 /// (<c>ParentVisibilityContractTests</c>). Also the voter list's rendering: live voters link to their
 /// profile, and an anonymized vote (owner ruling — the voter deleted their account) reads
-/// "[deleted user]" as plain text.
+/// "[deleted user]" as plain text. And what a re-read of the poll does to the ticks not yet sent.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
 public class PollViewTests : BunitContext
@@ -77,6 +77,47 @@ public class PollViewTests : BunitContext
         cut.FindAll("button").Single(b => b.TextContent.Trim() == "Retract vote").Click();
 
         raised.Should().ContainSingle().Which.Should().BeSameAs(refreshed);
+    }
+
+    // The viewer's stored vote is Sinnoh (70), and an action has the poll read again.
+    [Theory]
+    [InlineData("Update vote", new[] { 71 }, new[] { 70, 71, 72 }, true, 70, new[] { 70, 71 })]
+    [InlineData("Archive", new[] { 71 }, new[] { 70, 71, 72 }, true, 70, new[] { 70, 71 })]
+    [InlineData("Update vote", new[] { 70 }, new[] { 70, 71, 72 }, true, 70, new int[0])] // all unticked
+    [InlineData("Update vote", new[] { 71, 72 }, new[] { 70, 72 }, true, 70, new[] { 70, 72 })] // Johto removed
+    [InlineData("Update vote", new[] { 70, 71 }, new[] { 70, 72 }, true, 70, new[] { 70 })] // nothing ticked is left
+    [InlineData("Update vote", new[] { 71 }, new[] { 70, 71, 72 }, false, 70, new[] { 70 })] // now of one choice
+    [InlineData("Archive", new int[0], new[] { 70, 71, 72 }, true, 72, new[] { 72 })] // voted again in another tab
+    public async Task WhatIsPickedAndNotSent_OutlastsARereadOfThePoll(
+        string button, int[] clicked, int[] options, bool multiple, int stored, int[] ticked)
+    {
+        PollDto poll = VotedPoll(70) with
+        {
+            AllowMultiple = true, AnonymityMode = PollAnonymityMode.VoterChoice,
+            Options = [.. new[] { 70, 71, 72 }.Select((id, i) => new PollOptionResultDto(id, $"Region {id}", i, 0, []))],
+        };
+        bool hideClicked = clicked.Length > 0;
+        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IPollWriteService.VoteAsync), _ => Task.FromException<PollDto?>(new PollValidationException("Refused.")))
+            .On(nameof(IPollWriteService.SetSitePollArchivedAsync), _ => Task.CompletedTask)
+            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromResult<PollDto?>(poll with
+            {
+                AllowMultiple = multiple, ViewerVotedOptionIds = [stored], ViewerVotedAnonymously = !hideClicked,
+                Options = [.. poll.Options.Where(o => options.Contains(o.PollOptionId))],
+            }));
+        Services.AddSingleton(polls);
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p
+            .Add(c => c.Poll, poll).Add(c => c.CurrentUserId, 5).Add(c => c.CanManage, true).Add(c => c.ShowArchiveToggle, true));
+        foreach (int id in clicked) cut.FindAll("input[name='poll-7']")[id - 70].Change(true);
+        if (hideClicked) Hide().Change(true);
+
+        await cut.FindButton(button).ClickAsync(new());
+
+        cut.FindAll("input[name='poll-7']").Select(i => i.HasAttribute("checked")).Should().Equal(options.Select(ticked.Contains));
+        Hide().HasAttribute("checked").Should().BeTrue("it was picked, or not touched and stored so since");
+
+        AngleSharp.Dom.IElement Hide() => cut.FindAll("label").Single(l => l.TextContent.Contains("Hide my name")).QuerySelector("input")!;
     }
 
     [Fact]

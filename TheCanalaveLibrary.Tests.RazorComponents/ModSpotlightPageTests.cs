@@ -141,6 +141,26 @@ public class ModSpotlightPageTests : BunitContext
         cut.Markup.Should().Contain("Holder", "the picked recipient stays picked");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARevoke_LeavesTheSettingsTypedAndTheirMessage(bool refused)
+    {
+        _allocator.Recent =
+            [new SpotlightSlotAdminDto(1, 42, "HolderA", SpotlightSlotSource.ModAward, SpotlightSlotStatus.Available, new DateTime(2026, 7, 1))];
+        IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
+        cut.FindAll("input[type=number]")[1].Change("0");
+        cut.FindButton("Save settings").Click();
+        _allocator.Recent = [];
+        if (refused) _allocator.Refusal = new SpotlightValidationException("That slot was already booked.");
+
+        cut.FindButton("Revoke").Click();
+
+        cut.Markup.Should().Contain("No slots granted yet.", "the grants are read again")
+            .And.Contain("Homepage positions must be between");
+        cut.FindAll("input[type=number]")[1].GetAttribute("value").Should().Be("0");
+    }
+
     [Fact]
     public void ASettingsReadThatTimesOut_OffersNoValuesToSave()
     {
