@@ -14,6 +14,16 @@
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<ExternalLogin> Logger
 
+@if (refusal is not null)
+{
+    <PageTitle>Log in</PageTitle>
+    <div class="mx-auto flex w-full max-w-md flex-col gap-4 py-8">
+        <h1 class="inline-block self-start rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">Log in</h1>
+        <StatusMessage Message="@refusal"/>
+    </div>
+    return;
+}
+
 <PageTitle>Register</PageTitle>
 
 <div class="mx-auto flex w-full max-w-md flex-col gap-4 py-8">
@@ -50,6 +60,7 @@
     public const string LoginCallbackAction = "LoginCallback";
 
     private string? message;
+    private string? refusal;
     private ExternalLoginInfo? externalLoginInfo;
 
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
@@ -124,6 +135,14 @@
         else if (result.IsLockedOut)
         {
             RedirectManager.RedirectTo("Account/Lockout");
+            return;
+        }
+        else if (result.IsNotAllowed
+            && await UserManager.FindByLoginAsync(externalLoginInfo.LoginProvider, externalLoginInfo.ProviderKey) is { } account)
+        {
+            refusal = CanalaveSignInManager.StandingRefusal(account);
+            // Refused for its unconfirmed address, which that page finds and names by the outside sign-in's cookie.
+            if (refusal is null) RedirectManager.RedirectTo("Account/ResendEmailConfirmation");
             return;
         }
 

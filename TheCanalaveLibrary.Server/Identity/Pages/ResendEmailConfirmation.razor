@@ -6,8 +6,11 @@
 @using System.Text.Encodings.Web
 
 @inject UserManager<User> UserManager
+@inject SignInManager<User> SignInManager
+@inject ExternalLoginRegistrationService Registration
 @inject IEmailSender<User> EmailSender
 @inject NavigationManager NavigationManager
+@inject IdentityRedirectManager RedirectManager
 
 <PageTitle>Resend email confirmation</PageTitle>
 
@@ -15,8 +18,19 @@
     <h1 class="inline-block self-start rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">Resend email confirmation</h1>
     <h2 class="text-base font-semibold text-(--color-text)">Enter your email.</h2>
     <StatusMessage Message="@message"/>
+    @if (unconfirmed is not null)
+    {
+        <div class="rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-2 text-sm text-(--color-text)">
+            Your account's email address is not confirmed yet, so you cannot log in. Follow the link in the email sent
+            to it, or have it sent again here. If the address is mistyped, correct it first.
+        </div>
+    }
     <EditForm Model="Input" FormName="resend-email-confirmation" OnValidSubmit="OnValidSubmitAsync" method="post">
         <DataAnnotationsValidator/>
+        @if (unconfirmed is not null)
+        {
+            <input type="hidden" name="Input.CorrectsAddress" value="true"/>
+        }
         <div class="flex flex-col gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
             <ValidationSummary class="text-danger text-sm" role="alert"/>
             <div class="flex flex-col gap-1">
@@ -31,16 +45,45 @@
 
 @code {
     private string? message;
+    // The account of an outside sign-in refused for its address: ExternalLogin sends its member here.
+    private User? unconfirmed;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     [SupplyParameterFromForm] private InputModel Input { get; set; } = default!;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         Input ??= new();
+
+        if (await SignInManager.GetExternalLoginInfoAsync() is { } login
+            && await UserManager.FindByLoginAsync(login.LoginProvider, login.ProviderKey) is { EmailConfirmed: false } account)
+        {
+            unconfirmed = account;
+            if (HttpMethods.IsGet(HttpContext.Request.Method)) Input.Email = account.Email!;
+        }
     }
 
     private async Task OnValidSubmitAsync()
     {
+        if (Input.CorrectsAddress)
+        {
+            if (unconfirmed is null)
+            {
+                // The outside sign-in's cookie has run out, or the address was confirmed meanwhile.
+                RedirectManager.RedirectToWithStatus("Account/Login",
+                    "Error: No email was sent. Log in with the other service again to go on.", HttpContext);
+                return;
+            }
+
+            IdentityResult corrected = await Registration.CorrectAddressAsync(unconfirmed.Id, Input.Email);
+            if (!corrected.Succeeded)
+            {
+                message = $"Error: {string.Join(",", corrected.Errors.Select(error => error.Description))}";
+                return;
+            }
+        }
+
         var user = await UserManager.FindByEmailAsync(Input.Email!);
         if (user is null)
         {
@@ -61,7 +104,10 @@
 
     private sealed class InputModel
     {
-        [Required] [EmailAddress] [NoInvisibleCharacters] public string Email { get; set; } = "";
+        [Required] [EmailAddress] [StoredEmailLength] [NoInvisibleCharacters] public string Email { get; set; } = "";
+
+        /// <summary>Whether the form was sent for an outside sign-in's account, which takes the address it holds.</summary>
+        public bool CorrectsAddress { get; set; }
     }
 
 }

@@ -100,8 +100,8 @@
         }
     }
 
-    // Copy matches Login.razor's BuildAccountStatusMessageAsync verbatim (minus its "Error: "
-    // prefix, which is that page's validation-message convention, not this banner's) — a user
+    // Copy matches CanalaveSignInManager.StandingRefusal verbatim (minus its "Error: " prefix,
+    // which is the sign-in pages' message convention, not this banner's) — a user
     // ejected mid-session and then signing back in reads the same sentence twice, not two
     // different ones.
     private string Message => _status switch

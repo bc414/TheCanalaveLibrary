@@ -136,6 +136,7 @@ DF-0009). How a row is classified: `.claude/rules/layers/security.md`.
 | **Content gate, the other two** — anonymous reveal, `/content-gate/mature`, `/refresh-claims` | The anonymous reveal writes only the viewer's own cookie (LRU-capped at 50); the mature flip is a self-scoped setting plus a cookie reissue; refresh is idempotent. |
 | **Moderator/admin-gated** — all of `IModerationWriteService` (including `AssignGroupAdminAsync`, story approve/reject, `SetCanAutoApproveAsync`), EV approve/reject, `SetIntAsync` (`RequireModerator`), tag writes (`RequireModerator` + the `TagWrites` edge policy), Fanon `LinkGroupAsync` / `NotifyNewAuthorsAsync`, Spotlight `GrantSlotAsync` / `RevokeSlotAsync` (`RequireModerator`) | Mod actions are never throttled. **Fanon's author half** (`AdoptAsync`, `AdoptAllAsync`, `SetDismissedAsync`) is user-facing, not mod-gated: self-scoped to the caller's own stories, no notification; HTTP carries `TagWrites`, the circuit path is unthrottled. |
 | **Self-scoped settings and account** — profile / reader / privacy / author / appearance settings, filter settings, the new-message email preference (`SetMyNewMessageEmailEnabledAsync`), self account deletion | Self-scoped. Avatar upload is covered by `ImageUpload`. The email preference is one idempotent column write on the caller's own row and sends nothing. |
+| **Outside sign-in's account** — `ExternalLoginRegistrationService.RegisterAsync`, `CorrectAddressAsync` | Only the static account pages call them, so the bound is the edge's limit on POSTs under `/Account` (Program.cs, per client IP). One outside sign-in makes one account. A correction changes only the caller's own account, while its address is unconfirmed, but each one mails whatever address was typed, so that limit bounds the mails too. |
 | **Import `/resplit`**; **unsubscribe** | `/resplit` re-splits an already-parsed result (bounded by `ImportLimits`, no decode). Both unsubscribe groups (`/unsubscribe/{token}`, `/unsubscribe/messages/{token}`) carry the `Unsubscribe` edge policy (anonymous, per-IP). The import *commit* loops `CreateChapterAsync` under `ContentCreate`, so an import of more than five chapters partially commits and then refuses. |
 
 ## HTTP Edge Rate Limiting
@@ -201,10 +202,15 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
 
 ## Account-Status Enforcement
 
-- **Single choke point:** sign-in blocking lives in `CanalaveSignInManager.CanSignInAsync`, which
-  every sign-in path — password, passkey, 2FA, external-login — funnels through
-  (`SignInManager.PreSignInCheck → CanSignInAsync`), so it covers all of them without touching
-  each page.
+- **Single choke point:** sign-in blocking lives in `CanalaveSignInManager.CanSignInAsync`, which the
+  framework's password, passkey, authenticator-code and external-login paths ask
+  (`SignInManager.PreSignInCheck → CanSignInAsync`), so it covers them without touching each page. Its
+  recovery-code path asks nothing, so `CanalaveSignInManager` overrides it to ask.
+- **A refused sign-in says why, but only once the account is proved** by its password, passkey or
+  outside sign-in. The framework answers `NotAllowed` before it looks at a password, so the login page
+  checks the password itself before it says more than "Invalid login attempt.", and counts wrong ones
+  towards the lockout as the framework does for any other account, so where the lockout falls does not
+  tell a stranger the account's standing.
 - **Expired suspensions are allowed through as-is** — the predicate is read-only (no lazy status
   restore at the choke point); `AccountStatus` stays `Suspended` in the row until a moderator
   changes it, but `CanSignInAsync` stops blocking once `SuspendedUntilUtc` has passed. The moderator

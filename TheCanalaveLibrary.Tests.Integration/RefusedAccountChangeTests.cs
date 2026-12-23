@@ -30,13 +30,7 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        // Each test posts from an address of its own: the shared host's one is near the edge limit on account posts
-        // (HttpRateLimitTests).
-        IPAddress address = new(Guid.NewGuid().ToByteArray());
-        _client = new(new CookieContainerHandler
-        {
-            InnerHandler = Factory.Server.CreateHandler(http => http.Connection.RemoteIpAddress = address),
-        }) { BaseAddress = new("https://localhost") };
+        _client = ClientOfItsOwnAddress(Factory);
     }
 
     [Theory]
@@ -210,14 +204,29 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
         return await running;
     }
 
-    private async Task<HttpResponseMessage> SubmitAsync(string page, string? handler, Dictionary<string, string>? fields = null, string? sendTo = null)
+    /// <summary>A browser that posts from an address of its own: the shared host's one is near the edge limit on
+    /// account posts (HttpRateLimitTests).</summary>
+    internal static HttpClient ClientOfItsOwnAddress(TestAppFactory factory, CookieContainerHandler? cookies = null)
     {
-        string form = await _client.GetStringAsync(page);
+        IPAddress address = new(Guid.NewGuid().ToByteArray());
+        cookies ??= new();
+        cookies.InnerHandler = factory.Server.CreateHandler(http => http.Connection.RemoteIpAddress = address);
+        return new(cookies) { BaseAddress = new("https://localhost") };
+    }
+
+    private Task<HttpResponseMessage> SubmitAsync(string page, string? handler, Dictionary<string, string>? fields = null, string? sendTo = null) =>
+        SubmitAsync(_client, page, handler, fields, sendTo);
+
+    /// <summary>Opens <paramref name="page"/> and sends its form <paramref name="handler"/> with these fields.</summary>
+    internal static async Task<HttpResponseMessage> SubmitAsync(
+        HttpClient client, string page, string? handler, Dictionary<string, string>? fields = null, string? sendTo = null)
+    {
+        string form = await client.GetStringAsync(page);
         fields ??= [];
         if (handler is not null) fields["_handler"] = handler;
         fields["__RequestVerificationToken"] =
             Regex.Match(form, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
-        return await _client.PostAsync(sendTo ?? page, new FormUrlEncodedContent(fields));
+        return await client.PostAsync(sendTo ?? page, new FormUrlEncodedContent(fields));
     }
 
     private async Task<HttpResponseMessage> VerifyAsync(int userId) =>

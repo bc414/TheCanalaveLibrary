@@ -74,6 +74,10 @@
             Logger.LogWarning("User account locked out.");
             RedirectManager.RedirectTo("Account/Lockout");
         }
+        else if (CanalaveSignInManager.StandingRefusal(user) is { } refusal)
+        {
+            message = refusal;
+        }
         else
         {
             Logger.LogWarning("Invalid recovery code entered for user with ID '{UserId}' ", userId);

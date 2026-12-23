@@ -17,6 +17,7 @@ public class AccountInputLengthTests
     [Theory]
     [InlineData(typeof(Register), "Email")]
     [InlineData(typeof(ExternalLogin), "Email")]
+    [InlineData(typeof(ResendEmailConfirmation), "Email")]
     [InlineData(typeof(Server.Email), "NewEmail")]
     [InlineData(typeof(Server.Index), "PhoneNumber")]
     public void AStoredValuePastItsColumn_IsRefused(Type page, string property)
@@ -34,6 +35,7 @@ public class AccountInputLengthTests
     [Theory]
     [InlineData(typeof(Register), "Email")]
     [InlineData(typeof(ExternalLogin), "Email")]
+    [InlineData(typeof(ResendEmailConfirmation), "Email")]
     [InlineData(typeof(Server.Email), "NewEmail")]
     public void AnAddressThatOutgrowsItsNormalizedColumn_IsRefused(Type page, string property)
     {

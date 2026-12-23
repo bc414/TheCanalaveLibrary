@@ -11,11 +11,15 @@ namespace TheCanalaveLibrary.Server;
 /// enforcement, folded in from the deferred follow-up after WU39).
 ///
 /// <para><b>Why this method, not each page.</b> <see cref="SignInManager{TUser}.PasswordSignInAsync"/>,
-/// <c>PasskeySignInAsync</c>, <c>TwoFactorSignInAsync</c>, and <c>ExternalLoginSignInAsync</c> (Login,
-/// LoginWith2fa, ExternalLogin, PasskeySubmit) all route through <c>PreSignInCheck</c>, which calls
-/// <see cref="CanSignInAsync"/> before anything else. Overriding it here blocks every path in one place;
-/// a blocked attempt surfaces uniformly as <see cref="SignInResult.NotAllowed"/> (see <c>Login.razor</c>
-/// for the suspended/banned reason message built from that result).</para>
+/// <c>PasskeySignInAsync</c>, <c>TwoFactorAuthenticatorSignInAsync</c>, and <c>ExternalLoginSignInAsync</c>
+/// (Login, LoginWith2fa, ExternalLogin) all route through <c>PreSignInCheck</c>, which calls
+/// <see cref="CanSignInAsync"/> once the account is known: for a password or an authenticator code before
+/// it is looked at. A blocked attempt surfaces uniformly as <see cref="SignInResult.NotAllowed"/>, and the
+/// page tells whoever has proved the account why (<see cref="StandingRefusal"/>).</para>
+///
+/// <para>CORRECTION (2026-12-23): this said that every sign-in path routes through <c>PreSignInCheck</c>. The
+/// framework's recovery code sign-in does not, so a member suspended or banned between the password and the
+/// code was signed in; <see cref="TwoFactorRecoveryCodeSignInAsync"/> asks here.</para>
 ///
 /// <para><b>Suspended expiry is read-only here.</b> Once <see cref="User.SuspendedUntilUtc"/> is in the
 /// past, sign-in is allowed again — this method does not write back to <c>AccountStatus</c> (no lazy
@@ -37,18 +41,23 @@ public class CanalaveSignInManager(
     IUserConfirmation<User> confirmation)
     : SignInManager<User>(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
 {
-    public override async Task<bool> CanSignInAsync(User user)
+    public override async Task<bool> CanSignInAsync(User user) =>
+        StandingRefusal(user) is null && await base.CanSignInAsync(user);
+
+    /// <summary>
+    /// What a suspended or banned member is told when a sign-in is refused, or null where the account's standing
+    /// allows it. For a sign-in that has proved whose account it is: a stranger is not told a member's standing.
+    /// </summary>
+    public static string? StandingRefusal(User user) => user.AccountStatus switch
     {
-        if (user.AccountStatus == AccountStatusEnum.Banned)
-            return false;
+        AccountStatusEnum.Banned => "Error: This account has been permanently banned.",
+        AccountStatusEnum.Suspended when user.SuspendedUntilUtc > DateTime.UtcNow =>
+            $"Error: This account is suspended until {user.SuspendedUntilUtc:d}.",
+        _ => null,
+    };
 
-        if (user.AccountStatus == AccountStatusEnum.Suspended
-            && user.SuspendedUntilUtc is { } suspendedUntil
-            && suspendedUntil > DateTime.UtcNow)
-        {
-            return false;
-        }
-
-        return await base.CanSignInAsync(user);
-    }
+    public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode) =>
+        await GetTwoFactorAuthenticationUserAsync() is { } user && !await CanSignInAsync(user)
+            ? SignInResult.NotAllowed
+            : await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
 }

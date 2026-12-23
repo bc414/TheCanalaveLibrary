@@ -123,7 +123,7 @@ public class AccountStatusBannerTests : BunitContext
         string alert = cut.Find("[role='alert']").TextContent;
         alert.Should().Contain("suspended until");
         alert.Should().Contain(suspendedUntil.ToString("d"),
-            "the copy must match Login.razor's BuildAccountStatusMessageAsync verbatim, including the {0:d} date format");
+            "the copy must match CanalaveSignInManager.StandingRefusal verbatim, including the {0:d} date format");
         cut.Markup.Should().Contain("Log out");
     }
 

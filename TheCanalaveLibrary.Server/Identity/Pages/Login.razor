@@ -2,6 +2,7 @@
 @namespace TheCanalaveLibrary.Server
 
 @using System.ComponentModel.DataAnnotations
+@using System.Text.Json
 @using Microsoft.AspNetCore.Authentication
 @using TheCanalaveLibrary.SharedUI
 
@@ -85,10 +86,19 @@
         }
 
         SignInResult result;
+        // The account of a sign-in that is not allowed, once it is proved to be the visitor's.
+        User? refused = null;
         if (!string.IsNullOrEmpty(Input.Passkey?.CredentialJson))
         {
             // When performing passkey sign-in, don't perform form validation.
             result = await SignInManager.PasskeySignInAsync(Input.Passkey.CredentialJson);
+            if (result.IsNotAllowed)
+            {
+                // The framework answers this only once the passkey has proved its account.
+                using JsonDocument credential = JsonDocument.Parse(Input.Passkey.CredentialJson);
+                refused = await UserManager.FindByPasskeyIdAsync(
+                    WebEncoders.Base64UrlDecode(credential.RootElement.GetProperty("id").GetString()!));
+            }
         }
         else
         {
@@ -111,6 +121,31 @@
             // per-IP rate limit on this form's POST.
             result = await SignInManager.PasswordSignInAsync(
                 account?.UserName ?? Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+            if (result.IsNotAllowed && account is not null)
+            {
+                // The framework answers this without looking at the password, so here it is checked, and a wrong one
+                // counted: a guess at this account's would otherwise be answered right or wrong without limit. Each
+                // answer comes at the guess where any other account gets it, or it would tell this one's standing.
+                if (await UserManager.IsLockedOutAsync(account))
+                {
+                    result = SignInResult.LockedOut;
+                }
+                else if (await UserManager.CheckPasswordAsync(account, Input.Password))
+                {
+                    // Cleared for a two-factor account too, unlike the framework's: no code is looked at while the
+                    // account is refused, so there is none to guess. A count that another guess changed at this
+                    // moment is not cleared, and the answer says no more than to a wrong password.
+                    if ((await UserManager.ResetAccessFailedCountAsync(account)).Succeeded) refused = account;
+                }
+                else if (!(await UserManager.AccessFailedAsync(account)).Succeeded)
+                {
+                    Logger.LogWarning("A wrong password for user with ID '{UserId}' was not counted.", account.Id);
+                }
+                else if (await UserManager.IsLockedOutAsync(account))
+                {
+                    result = SignInResult.LockedOut;
+                }
+            }
         }
 
         if (result.Succeeded)
@@ -129,33 +164,15 @@
             Logger.LogWarning("User account locked out.");
             RedirectManager.RedirectTo("Account/Lockout");
         }
-        else if (result.IsNotAllowed)
+        else if (refused is not null)
         {
-            // CanalaveSignInManager.CanSignInAsync blocked this sign-in for a Suspended/Banned
-            // account (WU38a). Re-check the password so a wrong-password guess against a
-            // suspended/banned account still gets the generic message, not a status leak.
-            errorMessage = await BuildAccountStatusMessageAsync();
+            errorMessage = CanalaveSignInManager.StandingRefusal(refused)
+                ?? "Error: This account's email address is not confirmed yet. Follow the link in the email sent to it, or use \"Resend email confirmation\" below.";
         }
         else
         {
             errorMessage = "Error: Invalid login attempt.";
         }
-    }
-
-    private async Task<string> BuildAccountStatusMessageAsync()
-    {
-        User? account = await UserManager.FindByEmailAsync(Input.Email);
-        if (account is null || !await UserManager.CheckPasswordAsync(account, Input.Password))
-        {
-            return "Error: Invalid login attempt.";
-        }
-
-        return account.AccountStatus switch
-        {
-            AccountStatusEnum.Banned => "Error: This account has been permanently banned.",
-            AccountStatusEnum.Suspended => $"Error: This account is suspended until {account.SuspendedUntilUtc:d}.",
-            _ => "Error: Invalid login attempt.",
-        };
     }
 
     private sealed class InputModel

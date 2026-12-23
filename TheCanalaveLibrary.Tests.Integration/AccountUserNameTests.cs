@@ -88,7 +88,7 @@ public sealed class AccountUserNameTests(PostgresFixture postgres) : Integration
         CookieContainerHandler cookies = new();
         cookies.Container.Add(new Uri("https://localhost"), new Cookie(options.Cookie.Name!, options.TicketDataFormat.Protect(
             new AuthenticationTicket(new ClaimsPrincipal(identity), properties, IdentityConstants.ExternalScheme))));
-        return factory.CreateDefaultClient(new Uri("https://localhost"), cookies);
+        return RefusedAccountChangeTests.ClientOfItsOwnAddress(factory, cookies);
     }
 
     /// <summary>Opens the outside sign-in's registration form and returns the antiforgery token its sends carry.</summary>

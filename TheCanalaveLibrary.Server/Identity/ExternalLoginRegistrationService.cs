@@ -7,8 +7,8 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Makes the account a first outside sign-in registers: one transaction stores the account with its sign-in,
-/// or neither. Server-only (the static-SSR <c>ExternalLogin</c> page resolves it by type); it has no Core
-/// interface.
+/// or neither. It also corrects that account's address while it waits to be confirmed. Server-only (the static-SSR
+/// <c>ExternalLogin</c> and <c>ResendEmailConfirmation</c> pages resolve it by type); it has no Core interface.
 /// </summary>
 public class ExternalLoginRegistrationService(ApplicationDbContext writeDb, UserManager<User> users)
 {
@@ -33,6 +33,33 @@ public class ExternalLoginRegistrationService(ApplicationDbContext writeDb, User
         }
     }
 
+    /// <summary>
+    /// Gives an account whose address was never confirmed another one, to be confirmed in its place. The link sent to
+    /// the first then confirms nothing: the change of address changes the security stamp the link was made with.
+    /// </summary>
+    public async Task<IdentityResult> CorrectAddressAsync(int userId, string email)
+    {
+        try
+        {
+            return await WriteTransaction.RunAsync(writeDb, async () =>
+            {
+                // A second click on the button waits here, then finds the address it was sent with.
+                await writeDb.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE id = {userId} FOR NO KEY UPDATE""");
+                User? user = await writeDb.Users.SingleOrDefaultAsync(u => u.Id == userId);
+                if (user?.Email == email) return IdentityResult.Success;
+                if (user is not { EmailConfirmed: false })
+                    return IdentityResult.Failed(new IdentityError { Description = "The account no longer waits for its address to be confirmed. Log in again." });
+
+                return await users.SetEmailAsync(user, email);
+            });
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, "EmailIndex"))
+        {
+            // Another account took it between the check and the save.
+            return IdentityResult.Failed(users.ErrorDescriber.DuplicateEmail(email));
+        }
+    }
+
     private Task<(IdentityResult Result, User? User)> CheckAndStoreAsync(string userName, string email, UserLoginInfo login) =>
         WriteTransaction.RunAsync<(IdentityResult, User?)>(writeDb, async () =>
         {
@@ -41,7 +68,8 @@ public class ExternalLoginRegistrationService(ApplicationDbContext writeDb, User
                 {
                     Code = nameof(IdentityErrorDescriber.LoginAlreadyAssociated),
                     Description = $"Your {login.ProviderDisplayName} account is already connected to an account here, so no new one was made. "
-                        + "If that account's email address is not confirmed yet, follow the link in the email sent to it.",
+                        + "If that account's email address is not confirmed yet, follow the link in the email sent to it, "
+                        + $"or log in with {login.ProviderDisplayName} again to correct the address.",
                 }), null);
 
             User user = new() { UserName = userName, Email = email };

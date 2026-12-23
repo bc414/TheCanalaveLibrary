@@ -284,7 +284,7 @@ next id: TA-0323
 
 ### TA-0063 · ruling · Two-factor sign-in and passkeys work end to end
 - do: a member can turn on two-factor sign-in with an authenticator app, sign in with its code and with a recovery code, reset and turn it off, and add, rename and remove a passkey and sign in with it, each flow driven end to end on the running site
-- why: the identity ruling keeps these flows because Brian intends to support them, yet the recovery-code sign-in is the only one a test runs to its end, so keeping the rest rests on the code looking intact; neither needs an outside provider (was tracker H9, MA-610)
+- why: the identity ruling keeps these flows because Brian intends to support them, yet tests run only some of them to their end, the sign-ins with a code, a recovery code and a passkey among them, so keeping the rest rests on the code looking intact; neither needs an outside provider (was tracker H9, MA-610)
 - code: TheCanalaveLibrary.Server/Identity/Pages, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
 - source: .claude/rules/features/identity.md
 - added: 2026-12-01
@@ -403,12 +403,6 @@ next id: TA-0323
 - do: after following, unfollowing, vouching or removing a vouch on a member's profile, or a refusal that says the follow is gone or the vouches are used up, the banner's Follow and Vouch controls show the new state on every tab of that profile and after anything else redraws the page, the number of vouches the viewer has given included: a vouch removed at the limit offers Vouch again at once, and one removed in another tab lets the viewer vouch here without reloading the page
 - why: the banner's relationship is read when the profile is opened and no click updates it, and a change of tab shows `Loading profile…` in place of the whole page, so the banner is built again from it; found by TA-0202's finisher's reading on 2026-12-22 and seen in the browser that day by TA-0190's builders and correctness reviewer: once a follow had ended, opening Report showed Vouch beside Follow and a change of tab brought back Following and the bell, a vouch removed at the limit left Vouch disabled saying all 5 are used, and after a vouch refused at the limit an unfollow and a new follow offered Vouch again beside that refusal; the vouch removed in another tab, as the limit's refusal asks, is by TA-0190's lean reviewer's reading
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
-- added: 2026-12-22
-
-### TA-0217 · bug · An outside sign-in whose account cannot sign in yet is asked to register again
-- do: a member who signs in with an outside account already attached to an account here is never shown the registration form: a banned or suspended one is told so, as the login page tells it, and one whose email address is not confirmed yet is told that and sent to the page that already sends the confirmation again, /Account/ResendEmailConfirmation, with a way to correct the address where the first was mistyped, which that page does not have
-- why: the page takes every refused sign-in but a lockout for one with no account, so the member fills the form in only to be told the outside account is already connected; and one who mistyped the address at registration can never get in, since the confirmation goes only to the stored address and the outside account cannot make another account; found by TA-0182's builder on 2026-12-22, who saw the form come back for an unconfirmed account on the running app, with the cookie a provider's callback leaves, the banned and suspended cases by reading; nothing reaches it until a provider is configured
-- code: TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/ExternalLoginRegistrationService.cs
 - added: 2026-12-22
 
 ### TA-0218 · bug · Registering with a username or address taken at that moment shows the error page
@@ -587,12 +581,6 @@ next id: TA-0323
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
 - added: 2026-12-22
 
-### TA-0265 · bug · A suspended or banned member who signs in with a passkey is not told why it is refused
-- do: when a member's own passkey is accepted and the sign-in is refused because the account is suspended or banned, the login page says so, with a suspension's end date, as it does after the right password
-- why: the page tells the reason only after checking the typed password, which a passkey sign-in has none of, so it says `Invalid login attempt.`, though the framework refuses for the account's status only once the passkey has proved whose account it is; seen by TA-0181's builder on the running app on 2026-12-22 with a suspended account
-- code: TheCanalaveLibrary.Server/Identity/Pages/Login.razor
-- added: 2026-12-22
-
 ### TA-0266 · bug · Opening the login page and cancelling a passkey prompt use up the limit on sign-in tries
 - do: the login page's own requests for passkey options are counted apart from the account forms' posts, under a limit of their own, so that opening the page, or cancelling a passkey prompt a few times, never has a sign-in answered with `Too many requests`
 - why: each opening of the page asks for passkey options by a POST under /Account, and a cancelled prompt costs three more (the options, the form that shows the message, and the reopened page's own request), so three cancelled prompts within a minute spend the ten posts an address has, and the next press opens a bare text page; everyone behind one address shares the ten; seen by TA-0181's builder on the running app on 2026-12-22, the page's own request and then the sent form answered 429; the options still need a limit, since they show whether a typed email has an account with a passkey; the smoke tier's `ServerRenderedPages`, run alone on 2026-12-23, made twelve such posts in about 80 seconds, the last its second two-factor sign-in's, so a run that made them all within one of the limit's minutes would have that sign-in refused
@@ -656,7 +644,7 @@ next id: TA-0323
 ### TA-0277 · polish · Integration tests that post to the account pages fail when run close together
 - do: each Integration test that posts to an account page posts from an address of its own, as `RefusedAccountChangeTests` does, so no choice or order of the classes makes one fail
 - why: the test host gives every request one address, and the server refuses its eleventh post under /Account within a minute with a 429; seen by TA-0219's finisher on 2026-12-23, where the sign-in, emailed-link, content-gate, account and passkey classes run together failed `AccountProfilePageTests`, which passes with fewer of them; the full run has held only because other classes come between
-- code: TheCanalaveLibrary.Tests.Integration/AccountProfilePageTests.cs, TheCanalaveLibrary.Tests.Integration/AccountUserNameTests.cs, TheCanalaveLibrary.Tests.Integration/PasskeyRequestOptionsTests.cs, TheCanalaveLibrary.Tests.Integration/SignInReturnUrlTests.cs
+- code: TheCanalaveLibrary.Tests.Integration/AccountProfilePageTests.cs, TheCanalaveLibrary.Tests.Integration/PasskeyRequestOptionsTests.cs, TheCanalaveLibrary.Tests.Integration/SignInReturnUrlTests.cs
 - added: 2026-12-23
 
 ### TA-0278 · bug · Inviting authors to adopt a tag fails when another request stores a row for one of them at that moment
