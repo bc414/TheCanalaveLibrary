@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0315
+next id: TA-0320
 
 ## Entries
 
@@ -319,6 +319,7 @@ next id: TA-0315
 - do: the comment on App.razor's HttpContext parameter says that pages other than the Identity pages render InteractiveAuto, which is the mode PageRenderMode returns, as a plain rewrite under the comments rule
 - why: the comment predates the Global Flip and still names InteractiveServer; C1R1-44's fidelity review found it and its finisher confirmed it on 2026-12-06, outside that item's client files
 - code: TheCanalaveLibrary.Server/Components/App.razor
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-06
 
 ### TA-0102 · ruling · A moderator can hard-delete illegal content from the report queue
@@ -332,12 +333,14 @@ next id: TA-0315
 - do: the interface's doc comment says that components read notifications through INotificationWriteService, which inherits it, and that the WASM host registers only the write interface, as a plain rewrite under the comments rule
 - why: the comment says the bell injects INotificationReadService directly, but NotificationBellInner injects INotificationWriteService, and since C1R2-33 the WASM host no longer registers the read interface, so a component written to the comment works on the circuit and throws on WASM; found by C1R2-33's lean reviewer and confirmed by its finisher on 2026-12-09, outside that item's file
 - code: TheCanalaveLibrary.Core/Notifications/INotificationReadService.cs
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-09
 
 ### TA-0118 · polish · The site serves no favicon
 - do: every page names a site icon the app serves, so a browser's request for it no longer answers 404
 - why: App.razor's head links no icon and the app serves no /favicon.ico, so each first page load logs a 404 to the browser console and the tab shows the browser's blank icon; seen on 2026-12-16 by C1R2-63's finisher on every page it loaded
 - code: TheCanalaveLibrary.Server/Components/App.razor
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-16
 
 ### TA-0125 · polish · Component parameters given a bare field or property name carry the @ prefix
@@ -357,6 +360,7 @@ next id: TA-0315
 - do: IExternalVerificationWriteService's doc for SubmitAccountForVerificationAsync names ExternalVerificationValidationException for a bad URL, a missing handle and a platform that does not exist or does not support verification, as the server throws
 - why: it says the method throws InvalidOperationException, which answers 401, while the server throws ExternalVerificationValidationException (400); seen by TA-0110's finisher on 2026-12-20 beside the request doc that item corrected
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-20
 
 ### TA-0165 · polish · A save on /settings shows its result at the top of the page, out of sight of the section saved
@@ -429,6 +433,7 @@ next id: TA-0315
 - do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone
 - why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0228 · polish · A line break typed in a plain text box is shown as a space
@@ -447,6 +452,7 @@ next id: TA-0315
 - do: a signed-in member reaches the account pages at /Account/Manage (profile, email, password, two-factor, passkeys, personal data and deleting the account) by a link in the user menu or on /settings
 - why: outside those pages nothing links to them, so a member who does not know the address cannot change a password or delete the account; seen by TA-0184's correctness reviewer in the browser on 2026-12-22, the missing link confirmed by its finisher's search
 - code: TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0231 · bug · A refused vouch throws away the note typed for it
@@ -459,19 +465,21 @@ next id: TA-0315
 - do: each tag's Edit and Delete buttons on /tags are reached and used from the keyboard and on a touch screen, not only while a mouse is over the row
 - why: both are `display: none` until the row is hovered, in a style that applies only where the device can hover, so the Tab key skips them and a touch never shows them; TA-0188's builder found the buttons not visible without the mouse in the browser on 2026-12-22, the keyboard and touch by reading
 - code: TheCanalaveLibrary.SharedUI/Tags/TagDirectorySection.razor
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0233 · bug · The tag form's sprite example gives a name that finds no sprite
 - do: the example under Sprite Identifier in the tag form is one that works when followed: the sprite's name with no file ending
 - why: the hint says `bulbasaur.png`, while the site adds the ending itself, so an identifier typed that way asks for `lucas.png.png` and shows the unknown sprite; seen by TA-0188's builder in the browser on 2026-12-22, the requests answering 404
 - code: TheCanalaveLibrary.SharedUI/Tags/TagEditorForm.razor
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0237 · bug · A failed first load of the related stories replaces the ones a filter has loaded since
 - do: when the first load of a story's related stories fails after the reader has changed the filter, the failure is logged and what the filter loads stays, as DF-0031 says
 - why: the section's first load is not guarded as its later ones are, so its failure reaches the error boundary whatever has been asked for since; seen by TA-0202's second look on 2026-12-22 in WebAssembly on /story/1, with the first request answered 500 after 3 seconds and `Hide stories I've completed` ticked meanwhile: `Something went wrong` came up although the later load had been sent
 - code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
-- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
+- blocked: settled page by page as the shared loader reaches its pages, by TA-0318, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0238 · bug · A list's page keeps offering actions on a list that is gone
@@ -508,14 +516,14 @@ next id: TA-0315
 - do: on the acknowledgments page and the story lineages page, the message that an action went through while what the page shows is out of date goes once a later action has read the page again, whichever section either was taken in; a refusal shown meanwhile stays
 - why: each section clears only its own message and every action reads the whole page again, so after a failed reload in one section an accepted action in another leaves the first one's message over a page that is up to date; found by TA-0198's finisher's reading on 2026-12-22, not driven
 - code: TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
-- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
+- blocked: settled page by page as the shared loader reaches its pages, by TA-0315, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0246 · bug · An accepted action whose reload fails takes away the message of one refused meanwhile
 - do: when an action was accepted and the reload after it fails, a refusal another action was given meanwhile stays, with the word that the page is out of date beside it, as on a group's page, the comments, the recommendations, the report queue and the messages; `AcceptedActionReloadTests` of the unit tests lists the method of each page below that writes one over the other, each to leave the list with its correction
 - why: each of these puts the reload's message in the place the refusal is shown, so the page says that an action went through where the last one the user took was refused; two actions can be on their way at once there, from two rows, two forms or two queues; found by TA-0196's finisher's reading on 2026-12-22 from its reviewer's note, not driven; the story and chapter editors found by TA-0255's search on 2026-12-23 and seen in a component test, a cover's refusal gone once the reload after a link's review request failed and a refused Publish's once the one after an added version did
 - code: TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
-- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
+- blocked: settled page by page as the shared loader reaches its pages, by TA-0315, TA-0316, TA-0318 and TA-0319, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0248 · bug · Cancelling an editor leaves the message its refused save was given
@@ -540,7 +548,7 @@ next id: TA-0315
 - do: when another action in the chapter editor reads the versions again before a published chapter's save has read them, the page says that the chapter was saved, or goes on to the chapter as a save otherwise does
 - why: the save goes on only when its own read of the versions was the last, so one overtaken by Set as default or an added version is stored while the page stays and says nothing; found by TA-0173's second look's reading on 2026-12-22, not driven
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
-- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
+- blocked: settled page by page as the shared loader reaches its pages, by TA-0319, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0252 · bug · New story opened from a refused cover's message shows that message again
@@ -571,7 +579,7 @@ next id: TA-0315
 - do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation; the list of reported users says so too when its reports could not be read again; and the recommendations' word that the story's own buttons are out of date after a Read It Later stays in the same way
 - why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; the list of reported users only shows the message on a user's own page; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven, but for the recommendations' word on the story's buttons, which TA-0198's second look saw the next like take away in WebAssembly; the story and chapter editors' own handlers, which each start with `ClearServerErrors`, by the reading of TA-0255's fidelity reviewer on 2026-12-23; it shares its cause with TA-0246, one place for two kinds of message
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
-- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
+- blocked: settled page by page as the shared loader reaches its pages, by TA-0315, TA-0316, TA-0317, TA-0318 and TA-0319, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0260 · bug · The bell and a list's page do not notice what another control on the page has saved
@@ -733,6 +741,7 @@ next id: TA-0315
 - do: the web address box of each `Also posted on` row in the story form has a label of its own, as the matching boxes on /settings have
 - why: it is named by its placeholder alone, `https://…`, while the select and the button beside it have names; seen by TA-0225's second look on 2026-12-23 in the accessibility tree of /story/1/edit
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-23
 
 ### TA-0294 · bug · A file picker stays dead, or a picked file leaves the page on Uploading or Importing, where the browser never answers
@@ -823,12 +832,13 @@ next id: TA-0315
 - do: on /messages, an Archived tab that was read and holds nothing says `No archived conversations.` also while the word that the conversation list is out of date stands above it
 - why: the line waits for `_listReloadError` to be empty, which TA-0255 set apart for the Inbox's list, so the tab shows an alert about another list and nothing of its own; seen by TA-0255's second look in both render modes on 2026-12-23
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
+- blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-23
 
 ### TA-0312 · bug · A first read that fails late replaces a page that is already being worked in
-- do: where a page can be used while a first read of it is still unanswered, a failure of that read replaces only the part it was read for, by an error boundary around that part or by a message in it, and the rest of the page stays, with what was typed or applied: the story editor's chapter panel and arc panel; the home page's spotlight, and its poll; on Discover the search defaults, once a filter was applied, and the look-up of the kept filter's tags; the polls page's list beside an open poll form; the reported users beside the look-up of a user; the lists on My Lists beside a new list's name; and the two Imports queues of the submissions page, beside the stories' queue; on the polls page the first read's answer is dropped too once a later read of the same has begun, as DF-0031 says; and the Section row of `error-handling.md` then names every part that loads for itself, not only one that its page takes away
+- do: where a page can be used while a first read of it is still unanswered, a failure of that read replaces only the part it was read for, by an error boundary around that part or by a message in it, and the rest of the page stays, with what was typed or applied: the story editor's chapter panel and arc panel; the home page's spotlight, and its poll; on Discover the search defaults, once a filter was applied, and the look-up of the kept filter's tags; and the lists on My Lists beside a new list's name; the polls page's list, the reported users and the two Imports queues of the submissions page are left to TA-0316 and TA-0317; and the Section row of `error-handling.md` then names every part that loads for itself, not only one that its page takes away
 - why: nothing catches these first reads, so 100 seconds into a visit, or when a connection is lost, the failure reaches the page's error boundary with whatever was typed: in the story editor the tags, characters and pairings, which the draft backup leaves out; until TA-0207 a read given up on was dropped, and the page stayed as it was; the arc panel, the spotlight and Discover's defaults seen by TA-0207's correctness reviewer in WebAssembly on 2026-12-23, and all but the look-up of the kept filter's tags by its finisher the same day in throwaway component tests, where a poll just made also went from the screen again when the first read was answered after it
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Home/HomePage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, .claude/skills/canalave-conventions/error-handling.md
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Home/HomePage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, .claude/skills/canalave-conventions/error-handling.md
 - added: 2026-12-23
 
 ### TA-0313 · bug · A group's rescue panel does not notice who has joined or left since it was opened
@@ -841,4 +851,40 @@ next id: TA-0315
 - do: `AStorysViewPing_ThatHasCome_IsNotRegisteredAgain_ThoughItsAnswerWasLost` of `LostBrowserCallTests` passes however long the story's page takes to open, by counting only the registrations made after the ping has come
 - why: the stand-in browser gives up on a call after 100 ms and the page then rightly registers again, so where the page takes longer than that to open the second registration comes before the ping the test sends; one full check on 2026-12-23 failed on it, 2 registrations where 1 was expected, the test taking 895 ms as the first of its tier, and it passed in the next full check and in three runs of its class on the same code; seen by TA-0306's finisher
 - code: TheCanalaveLibrary.Tests.RazorComponents/LostBrowserCallTests.cs, TheCanalaveLibrary.Tests.RazorComponents/CircuitJSRuntime.cs
+- blocked: small, for the batch outside the run, 2026-12-23
+- added: 2026-12-23
+
+### TA-0315 · ruling · The shared loader on the tag adoption, acknowledgments and story lineages pages
+- do: these pages read through `PageLoader`, each read that it suits, and the loader does not change to suit one of them: a page or a part of one that needs more than it gives keeps its own code, and its faults are corrected there; the summary of `PageLoader` no longer calls it a trial; that settles these pages' share of TA-0244, TA-0246, TA-0258 and TA-0310, whose entries lose it in the same commit, and the commit that takes the last page of an entry removes it; no existing test of these pages changes what it asserts, and what each page's own code did beside its reads, such as a message with a place of its own, a change shown without a read, or a header read again on every move, is listed before the page is moved and still done after it
+- why: each of them has to have its reading corrected for those entries, and one place for the rule costs less code than the same correction in each; the four pages of TA-0306 lost several such things when they were moved, which its reviews found
+- code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
+- source: .claude/rules/layers/components.md
+- added: 2026-12-23
+
+### TA-0316 · ruling · The shared loader on the submissions, reported users and spotlight pages
+- do: these pages read through `PageLoader`, each read that it suits, and the loader does not change to suit one of them: a page or a part of one that needs more than it gives keeps its own code, and its faults are corrected there; a first read of the reported users, or of either Imports queue of the submissions page, that fails late shows its message in its own part, and the look-up of a user and the stories' queue beside it stay as they were; that settles these pages' share of TA-0244, TA-0246, TA-0258 and TA-0310, whose entries lose it in the same commit, and the commit that takes the last page of an entry removes it; no existing test of these pages changes what it asserts, and what each page's own code did beside its reads, such as a message with a place of its own, a change shown without a read, or a header read again on every move, is listed before the page is moved and still done after it
+- why: each of them has to have its reading corrected for those entries, and one place for the rule costs less code than the same correction in each; the four pages of TA-0306 lost several such things when they were moved, which its reviews found
+- code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
+- source: .claude/rules/layers/components.md
+- added: 2026-12-23
+
+### TA-0317 · ruling · The shared loader on the polls, blog post editor, group folder and series editor pages
+- do: these pages read through `PageLoader`, each read that it suits, and the loader does not change to suit one of them: a page or a part of one that needs more than it gives keeps its own code, and its faults are corrected there; a first read of the polls that fails late leaves an open poll form as it was, and one answered after a later read has begun is dropped, as DF-0031 says; that settles these pages' share of TA-0244, TA-0246, TA-0258 and TA-0310, whose entries lose it in the same commit, and the commit that takes the last page of an entry removes it; no existing test of these pages changes what it asserts, and what each page's own code did beside its reads, such as a message with a place of its own, a change shown without a read, or a header read again on every move, is listed before the page is moved and still done after it
+- why: each of them has to have its reading corrected for those entries, and one place for the rule costs less code than the same correction in each; the four pages of TA-0306 lost several such things when they were moved, which its reviews found
+- code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
+- source: .claude/rules/layers/components.md
+- added: 2026-12-23
+
+### TA-0318 · ruling · The shared loader on a story's recommendations and related stories, the notifications and the saved tag selections
+- do: these pages read through `PageLoader`, each read that it suits, and the loader does not change to suit one of them: a page or a part of one that needs more than it gives keeps its own code, and its faults are corrected there; it settles TA-0237; that settles these pages' share of TA-0244, TA-0246, TA-0258 and TA-0310, whose entries lose it in the same commit, and the commit that takes the last page of an entry removes it; no existing test of these pages changes what it asserts, and what each page's own code did beside its reads, such as a message with a place of its own, a change shown without a read, or a header read again on every move, is listed before the page is moved and still done after it
+- why: each of them has to have its reading corrected for those entries, and one place for the rule costs less code than the same correction in each; the four pages of TA-0306 lost several such things when they were moved, which its reviews found
+- code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
+- source: .claude/rules/layers/components.md
+- added: 2026-12-23
+
+### TA-0319 · ruling · The shared loader on the profile, settings, story editor and chapter editor pages
+- do: these pages read through `PageLoader`, each read that it suits, and the loader does not change to suit one of them: a page or a part of one that needs more than it gives keeps its own code, and its faults are corrected there; it settles TA-0251; the profile's tabs and the story editor's form are not expected to suit the loader; that settles these pages' share of TA-0244, TA-0246, TA-0258 and TA-0310, whose entries lose it in the same commit, and the commit that takes the last page of an entry removes it; no existing test of these pages changes what it asserts, and what each page's own code did beside its reads, such as a message with a place of its own, a change shown without a read, or a header read again on every move, is listed before the page is moved and still done after it
+- why: each of them has to have its reading corrected for those entries, and one place for the rule costs less code than the same correction in each; the four pages of TA-0306 lost several such things when they were moved, which its reviews found
+- code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
+- source: .claude/rules/layers/components.md
 - added: 2026-12-23

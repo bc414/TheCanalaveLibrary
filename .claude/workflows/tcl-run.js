@@ -51,7 +51,8 @@ export const meta = {
 // - A stop: when Brian asks the session to stop the run, it creates `stop`, and the run stops before its next item.
 //   Resuming deletes it, launches and creates the watchdog again.
 // - `hold` in state.json's args: while it is set, expansion works only its bugs, round after round, and returns
-//   `stopped` once none is left; clearing it lets the rulings, features and polish begin, on Brian's word alone.
+//   `stopped` once none is left; clearing it lets the rulings, features and polish begin, on Brian's word alone. At that
+//   stop the session works the entries `blocked: small, for the batch outside the run` (process.md).
 // - `pairs` in state.json's args: unless it is false, expansion works two items in one step wherever two can share it
 //   (owner ruling, 2026-12-22). Each is built, reviewed and fixed in a git worktree of its own, lanes/a and lanes/b in
 //   the state folder, with its own app port, database and browsers; one lander then combines them on master, runs one

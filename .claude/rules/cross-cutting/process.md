@@ -31,6 +31,16 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   autonomously as possible before humans spend their precious volunteer time using it").
 - **A bug may be left unfixed for who causes it and whom it harms, never for being rare or small:** the
   three conditions are the expansion skill's (chosen 2026-12-22).
+- **What a person meets in normal use, and what they meet when something goes wrong around them, a slow
+  connection, a double click, two tabs or two people at once, are both the run's to fix.** Whether a page is
+  confusing is for Brian and his volunteers to judge, and no agent files it as a fault (typed 2026-12-23:
+  "The first and middle groups are definitely in scope.").
+- **Small fixes are made outside the run,** whose reviews and handovers cost several times the fix: one or two
+  product files, the right answer plain from the entry, nothing of stored data, sign-in, permissions or the
+  safety of links, and no code that other pages rest on. The session marks such an entry
+  `blocked: small, for the batch outside the run`, works them all once the bug rounds are done, one commit each
+  on one full check and one fresh review, and gives one that turns out larger back to the run (typed
+  2026-12-23: "I mean we can put trivials outside the workflow").
 - **The run's skills and workflow are TCL's own:** expansion, consolidation and the run's workflow
   live in this repo and nowhere in the plugin, since StoryPlanner 3, the plugin's other user, has no
   use for them and plugin edits go live in its sessions (typed 2026-11-28: "Go with A, only in
