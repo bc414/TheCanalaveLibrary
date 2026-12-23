@@ -234,7 +234,7 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
         (await FollowAsync(response, TwoFactorPage)).Should().Contain("not stored").And.NotContain("has been reset");
 
     /// <summary>What an authenticator app shows now for a key (RFC 6238).</summary>
-    private static string AppCode(string key)
+    internal static string AppCode(string key)
     {
         string bits = string.Concat(key.Replace(" ", "").Select(c => "abcdefghijklmnopqrstuvwxyz234567".IndexOf(c).ToString("b5")));
         byte[] secret = [.. bits.Chunk(8).Where(b => b.Length == 8).Select(b => Convert.ToByte(new string(b), 2))];

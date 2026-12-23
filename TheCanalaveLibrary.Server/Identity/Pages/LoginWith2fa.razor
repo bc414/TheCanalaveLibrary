@@ -49,7 +49,10 @@
 
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
 
-    [SupplyParameterFromQuery] private bool RememberMe { get; set; }
+    // Text, not a bool: the framework throws where a typed query parameter does not parse.
+    [SupplyParameterFromQuery(Name = "rememberMe")] private string? RememberMeQuery { get; set; }
+
+    private bool RememberMe => bool.TryParse(RememberMeQuery, out bool remember) && remember;
 
     protected override async Task OnInitializedAsync()
     {

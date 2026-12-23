@@ -62,7 +62,7 @@
 @code {
     /// <summary>Mirrors <c>ServerTreeSearchReadService.MaxDegreesCeiling</c> — kept in sync manually
     /// (a UI-side constant, not worth a round trip to discover it).</summary>
-    private const int MaxDegreesCeiling = 8;
+    internal const int MaxDegreesCeiling = 8;
 
     private static readonly IReadOnlySet<TreeSearchEdgeType> ChainOfTrustEdges =
         new HashSet<TreeSearchEdgeType> { TreeSearchEdgeType.HiddenGem, TreeSearchEdgeType.AuthorSpotlight };

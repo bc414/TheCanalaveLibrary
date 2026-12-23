@@ -140,7 +140,8 @@ else
     [Parameter] public int? UserId { get; set; }
     [Parameter] public int? StoryId { get; set; }
 
-    [SupplyParameterFromQuery(Name = "degrees")] public int? DegreesQuery { get; set; }
+    // Text, not a number: the framework throws where a typed query parameter does not parse.
+    [SupplyParameterFromQuery(Name = "degrees")] public string? DegreesQuery { get; set; }
     [SupplyParameterFromQuery(Name = "edges")] public string? EdgesQuery { get; set; }
     [SupplyParameterFromQuery(Name = "sort")] public string? SortQuery { get; set; }
 
@@ -243,14 +244,14 @@ else
         int load = ++_loads;
         // ── Seed controls from the query string, if present: before anything is awaited, so that no Apply
         //    comes first ─────────────────────────────────────────────────────────────────────
-        if (DegreesQuery is { } d && d >= 1) _maxDegrees = d;
+        if (int.TryParse(DegreesQuery, out int d) && d is >= 1 and <= TreeSearchControls.MaxDegreesCeiling) _maxDegrees = d;
         if (!string.IsNullOrWhiteSpace(EdgesQuery))
         {
             var parsed = EdgesQuery.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(ParseEdgeType).Where(e => e.HasValue).Select(e => e!.Value).ToArray();
             if (parsed.Length > 0) _edgeTypes = parsed;
         }
-        if (!string.IsNullOrWhiteSpace(SortQuery) && Enum.TryParse<TreeSearchSortOrder>(SortQuery, true, out var sortParsed))
+        if (Enum.TryParse<TreeSearchSortOrder>(SortQuery, true, out var sortParsed) && Enum.IsDefined(sortParsed))
             _sort = sortParsed;
 
         // ── Resolve root (skipped when [PersistentState] restored it from the prerender) ─────
@@ -345,7 +346,7 @@ else
         edge is TreeSearchEdgeType.HiddenGem or TreeSearchEdgeType.AuthorSpotlight;
 
     private static TreeSearchEdgeType? ParseEdgeType(string s) =>
-        Enum.TryParse<TreeSearchEdgeType>(s, true, out var e) ? e : null;
+        Enum.TryParse<TreeSearchEdgeType>(s, true, out var e) && Enum.IsDefined(e) ? e : null;
 
     private Task HandleTabChangedAsync(TreeSearchTab tab)
     {

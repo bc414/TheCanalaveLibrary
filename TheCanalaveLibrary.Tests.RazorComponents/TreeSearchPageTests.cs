@@ -15,8 +15,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// resolves root + traversal itself). Covers: root-entity header (story vs. user), tab strip
 /// (Explore / Deep Dive composites swap in, Automatic controls + deck swap out), Automatic tab
 /// composes <see cref="TreeSearchControls"/> + <see cref="ResultsFilterPanel"/> +
-/// <see cref="StoryDeck"/> with a degree badge per card, the flooding indicator, and the
-/// controls-Apply re-search path.
+/// <see cref="StoryDeck"/> with a degree badge per card, the flooding indicator, the
+/// controls-Apply re-search path, and the controls' values an address carries.
 ///
 /// Not tested: Tailwind layout, live traversal (Integration tier — <c>TreeSearchComposeTests</c>),
 /// L4 visual sign-off (human, Stage 6). Tier: RazorComponents (bUnit, no host or DB).
@@ -202,6 +202,29 @@ public class TreeSearchPageTests : BunitContext
         cut.FindComponent<TreeSearchControls>().Find("button").Click();
 
         _treeSearchService.SearchCalls.Should().Be(2, "Apply re-runs the traversal with new controls");
+    }
+
+    // ── Controls from the address ────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("degrees=8&edges=vouch,junk&sort=bydegree", 8, TreeSearchEdgeType.Vouch, TreeSearchSortOrder.ByDegree)]
+    [InlineData("degrees=abc")]
+    [InlineData("degrees=2.5")]
+    [InlineData("degrees=99999999999")]
+    [InlineData("degrees=0")]
+    [InlineData("degrees=9")] // past what the search accepts
+    [InlineData("edges=junk&sort=junk")]
+    [InlineData("edges=99&sort=7")]
+    public void AnAddress_SetsTheControls_AndAValueNoControlHas_CountsAsNone(
+        string query, int degrees = 2, TreeSearchEdgeType? edge = null, TreeSearchSortOrder sort = TreeSearchSortOrder.Random)
+    {
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo($"/discover/story/1?{query}");
+
+        TreeSearchControls controls = RenderStoryRootPage().FindComponent<TreeSearchControls>().Instance;
+
+        controls.InitialMaxDegrees.Should().Be(degrees);
+        controls.InitialEdgeTypes.Should().Equal(edge is { } only ? [only] : TreeSearchControls.DefaultEdgeTypes);
+        controls.InitialSort.Should().Be(sort);
     }
 
     // Mutation sanity: switching tabs changes which components render.

@@ -425,12 +425,6 @@ next id: TA-0302
 - code: TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor
 - added: 2026-12-22
 
-### TA-0222 · bug · The tree search and two-factor pages answer the error page to an altered value in their address
-- do: the tree search page, opened with a `degrees` that is not a whole number or is too large for one, loads as it does when none is given, the way it already treats an unknown `edges` or `sort`; the two-factor sign-in page takes a `rememberMe` that is neither true nor false for false
-- why: both take the value into a typed query parameter, and the framework throws where the text does not parse; the tree search page writes its own address for a reader to share or edit; found by TA-0180's correctness reviewer on the running app on 2026-12-22 and confirmed by its finisher in a throwaway test, the framework's parse error logged for both pages; no other page has a query parameter that is not text
-- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.Server/Identity/Pages/LoginWith2fa.razor
-- added: 2026-12-22
-
 ### TA-0223 · bug · A link with no scheme leads somewhere else from an exported file
 - do: a link in a story's text written `//example.com/page` or `/story/1` leads, from every exported format that keeps links, to the page it leads to on the site
 - why: the sanitizer keeps both forms and every writer copies the address as it stands, but a file opened from disk has no site to resolve it against, so the first names a network share and the second nothing; seen by TA-0183's builder on 2026-12-22 in the running app's exports of one story: the Word file's link target was `//example.com/page` and its `/story/1` had lost its link, and the HTML and Markdown files held both addresses unchanged; the EPUB and PDF files by reading, and no exported file was opened in its program
