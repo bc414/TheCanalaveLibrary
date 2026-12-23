@@ -81,11 +81,11 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
             [FromServices] UserManager<User> userManager,
             [FromServices] SignInManager<User> signInManager,
             [FromServices] IAntiforgery antiforgery,
-            [FromQuery] string? username) =>
+            [FromForm] string? email) =>
         {
             await antiforgery.ValidateRequestAsync(context);
 
-            var user = string.IsNullOrEmpty(username) ? null : await userManager.FindByNameAsync(username);
+            var user = string.IsNullOrEmpty(email) ? null : await userManager.FindByEmailAsync(email);
             var optionsJson = await signInManager.MakePasskeyRequestOptionsAsync(user);
             return TypedResults.Content(optionsJson, contentType: "application/json");
         });

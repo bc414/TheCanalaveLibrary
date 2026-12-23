@@ -383,12 +383,6 @@ next id: TA-0264
 - code: TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, .claude/skills/canalave-conventions/logging.md
 - added: 2026-12-22
 
-### TA-0181 · bug · Signing in with a passkey looks the typed email up as a username
-- do: the login page's passkey sign-in finds the account by the email typed in its form, one with a plus sign included, so the browser is asked for that account's passkeys, one the device cannot list by itself included; an email with no account is answered as an empty field is
-- why: the page's script sends the typed email as `username`, not URL-encoded, and the endpoint passes it to `FindByNameAsync`, while no username is an email, so the lookup never finds an account and only a passkey the device lists by itself can sign in; found by TA-0177's builder's and finisher's reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/Pages/Login.razor
-- added: 2026-12-22
-
 ### TA-0192 · bug · Requesting a link's verification drops the links added to the story but not yet saved
 - do: when a link's verification request is accepted in the story editor, that link's row shows its new status and every other link row stays as the author left it, added, changed or removed ones included
 - why: the accepted request replaces the form's whole link list with the saved one, against its own summary that unsaved edits survive; found by TA-0163's correctness reviewer by reading on 2026-12-22 and confirmed by its finisher, not driven
