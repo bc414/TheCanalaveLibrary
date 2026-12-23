@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0267
+next id: TA-0268
 
 ## Entries
 
@@ -735,3 +735,9 @@ next id: TA-0267
 - why: each opening of the page asks for passkey options by a POST under /Account, and a cancelled prompt costs three more (the options, the form that shows the message, and the reopened page's own request), so three cancelled prompts within a minute spend the ten posts an address has, and the next press opens a bare text page; everyone behind one address shares the ten; seen by TA-0181's builder on the running app on 2026-12-22, the page's own request and then the sent form answered 429; the options still need a limit, since they show whether a typed email has an account with a passkey; the smoke tier's `ServerRenderedPages`, run alone on 2026-12-23, made twelve such posts in about 80 seconds, the last its second two-factor sign-in's, so a run that made them all within one of the limit's minutes would have that sign-in refused
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - added: 2026-12-22
+
+### TA-0267 · bug · A voter cannot hide or show their name on a vote already cast
+- do: in a poll that lets the voter choose, a viewer who has voted can change `Hide my name from the voter list` alone: `Update vote` becomes available, and pressing it stores the same options with the new choice
+- why: the button is available only while the ticked options differ from the stored vote, though the server takes the same options with the other choice for exactly this, so the box can be ticked with nothing to send it and the name stays on the voter list; found by TA-0192's finisher's reading on 2026-12-23, not driven
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
+- added: 2026-12-23
