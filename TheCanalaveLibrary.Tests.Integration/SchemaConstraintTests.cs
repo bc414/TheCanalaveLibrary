@@ -200,6 +200,37 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
             PostgresErrorCodes.ForeignKeyViolation, "fk_fanon_links_tags_target_tag_id_tag_type_id");
     }
 
+    /// <summary>A story's characters are character tags and its other tags are not, and both stay so while it has them.</summary>
+    [Fact]
+    public async Task StoryRows_TagOfTheOtherKind_IsRefused()
+    {
+        int storyId = await SeedStoryAsync();
+        Tag character = new() { TagName = "Riley", TagTypeId = TagTypeEnum.Character };
+        Tag setting = new() { TagName = "Orre", TagTypeId = TagTypeEnum.Setting };
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(character, setting);
+            await db.SaveChangesAsync();
+        }
+        string Character(int tagId) => $"INSERT INTO story_characters (story_id, character_tag_id, priority, is_oc) VALUES ({storyId}, {tagId}, 0, false)";
+        string Other(int tagId) => $"INSERT INTO story_tags (story_id, tag_id, priority) VALUES ({storyId}, {tagId}, 0)";
+        string Retype(int tagId, TagTypeEnum type) => $"UPDATE tags SET tag_type_id = {(short)type} WHERE tag_id = {tagId}";
+
+        await ExpectViolationAsync(Character(setting.TagId),
+            PostgresErrorCodes.ForeignKeyViolation, "fk_story_characters_tags_character_tag_id_is_character");
+        await ExpectViolationAsync(Other(character.TagId),
+            PostgresErrorCodes.ForeignKeyViolation, "fk_story_tags_tags_tag_id_is_character");
+
+        await ExecuteAsync(Character(character.TagId));
+        await ExecuteAsync(Other(setting.TagId));
+        await ExpectViolationAsync(Retype(character.TagId, TagTypeEnum.Setting),
+            PostgresErrorCodes.ForeignKeyViolation, "fk_story_characters_tags_character_tag_id_is_character");
+        await ExpectViolationAsync(Retype(setting.TagId, TagTypeEnum.Character),
+            PostgresErrorCodes.ForeignKeyViolation, "fk_story_tags_tags_tag_id_is_character");
+        await ExecuteAsync(Retype(setting.TagId, TagTypeEnum.Genre));
+    }
+
     [Fact]
     public async Task StoryOverlayRows_PriorityOrPairingTypeOutsideItsEnum_IsRefused()
     {

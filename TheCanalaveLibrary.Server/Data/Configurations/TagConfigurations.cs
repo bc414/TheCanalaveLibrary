@@ -56,6 +56,9 @@ public sealed class TagConfiguration : IEntityTypeConfiguration<Tag>
         // Target of the fanon link's two foreign keys. EF holds a key property read-only once saved, so
         // UpdateTagAsync writes the type set-based (layer1-data-model.md §"Column Conventions").
         builder.HasAlternateKey(e => new { e.TagId, e.TagTypeId });
+
+        // Two more keys to this table, through its is_character column, are outside the model: layer1-data-model.md
+        // §"Migrations".
     }
 }
 

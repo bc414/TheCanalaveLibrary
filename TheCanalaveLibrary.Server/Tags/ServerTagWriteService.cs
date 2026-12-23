@@ -38,9 +38,9 @@ public class ServerTagWriteService(
 
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // Locked until the commit, before anything is read: a link or a child tag being stored takes a lock on the
-            // tag before it reads it, so it is either found below or checked against what the tag has become. The parent
-            // only as NewTagAsync locks it: a stronger lock would deadlock with a link or a story that names both tags.
+            // Locked until the commit, before anything is read: a link, a child tag or a story being stored takes a lock
+            // on the tag before it reads it, so it is either found below or checked against what the tag has become. The
+            // parent only as NewTagAsync locks it: a stronger lock would deadlock with a link or a story that names both tags.
             await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {dto.TagId} FOR UPDATE");
             await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {dto.ParentTagId} FOR KEY SHARE");
 
@@ -86,31 +86,38 @@ public class ServerTagWriteService(
     {
         activeUser.RequireModerator();
 
-        var tag = await writeDb.Tags.FindAsync(tagId)
-            ?? throw new KeyNotFoundException($"Tag {tagId} not found.");
-
-        // Block deletion if the tag is referenced anywhere — prevents Restrict FK violations.
-        // StoryCharacters included (WU-TagFanon fix): a Character tag used only as an OC base
-        // previously passed this pre-check and hit the Restrict FK as a raw DbUpdateException.
-        int storyTagCount = await writeDb.StoryTags.CountAsync(st => st.TagId == tagId);
-        int storyCharacterCount = await writeDb.StoryCharacters.CountAsync(sc => sc.CharacterTagId == tagId);
-        int selectionEntryCount = await writeDb.SavedTagSelectionEntries.CountAsync(e => e.TagId == tagId);
-        int childCount = await writeDb.Tags.CountAsync(t => t.ParentTagId == tagId);
-
-        int totalReferences = storyTagCount + storyCharacterCount + selectionEntryCount + childCount;
-        if (totalReferences > 0)
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            List<string> parts = [];
-            if (storyTagCount > 0) parts.Add($"{storyTagCount} {(storyTagCount == 1 ? "story" : "stories")}");
-            if (storyCharacterCount > 0) parts.Add($"{storyCharacterCount} story character{(storyCharacterCount == 1 ? "" : "s")}");
-            if (selectionEntryCount > 0) parts.Add($"{selectionEntryCount} saved selection{(selectionEntryCount == 1 ? "" : "s")}");
-            if (childCount > 0) parts.Add($"{childCount} child tag{(childCount == 1 ? "" : "s")}");
-            throw new TagValidationException(
-                $"Cannot delete \"{tag.TagName}\" — it is referenced by {string.Join(", ", parts)}.");
-        }
+            // Locked until the commit, before anything is read: a row being stored that names the tag is either counted
+            // below or finds the tag gone.
+            await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {tagId} FOR UPDATE");
 
-        writeDb.Tags.Remove(tag);
-        await writeDb.SaveChangesAsync();
+            var tag = await writeDb.Tags.FindAsync(tagId)
+                ?? throw new KeyNotFoundException($"Tag {tagId} not found.");
+
+            // Block deletion if the tag is referenced anywhere — prevents Restrict FK violations.
+            // StoryCharacters included (WU-TagFanon fix): a Character tag used only as an OC base
+            // previously passed this pre-check and hit the Restrict FK as a raw DbUpdateException.
+            int storyTagCount = await writeDb.StoryTags.CountAsync(st => st.TagId == tagId);
+            int storyCharacterCount = await writeDb.StoryCharacters.CountAsync(sc => sc.CharacterTagId == tagId);
+            int selectionEntryCount = await writeDb.SavedTagSelectionEntries.CountAsync(e => e.TagId == tagId);
+            int childCount = await writeDb.Tags.CountAsync(t => t.ParentTagId == tagId);
+
+            int totalReferences = storyTagCount + storyCharacterCount + selectionEntryCount + childCount;
+            if (totalReferences > 0)
+            {
+                List<string> parts = [];
+                if (storyTagCount > 0) parts.Add($"{storyTagCount} {(storyTagCount == 1 ? "story" : "stories")}");
+                if (storyCharacterCount > 0) parts.Add($"{storyCharacterCount} story character{(storyCharacterCount == 1 ? "" : "s")}");
+                if (selectionEntryCount > 0) parts.Add($"{selectionEntryCount} saved selection{(selectionEntryCount == 1 ? "" : "s")}");
+                if (childCount > 0) parts.Add($"{childCount} child tag{(childCount == 1 ? "" : "s")}");
+                throw new TagValidationException(
+                    $"Cannot delete \"{tag.TagName}\" — it is referenced by {string.Join(", ", parts)}.");
+            }
+
+            writeDb.Tags.Remove(tag);
+            await writeDb.SaveChangesAsync();
+        });
         tagHierarchyCache.Invalidate();
     }
 

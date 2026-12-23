@@ -399,6 +399,45 @@ public class StoryTaggingTests(PostgresFixture postgres) : IntegrationTestBase(p
             .Should().NotThrowAsync("a freshly loaded editor declares the tag's new type");
     }
 
+    /// <summary>A moderator's change of a tag's type that the save meets uncommitted is waited for and seen.</summary>
+    [Theory]
+    [InlineData(false, TagTypeEnum.Character, TagTypeEnum.Setting)]
+    [InlineData(false, TagTypeEnum.ContentWarning, TagTypeEnum.Character)]
+    [InlineData(true, TagTypeEnum.Character, TagTypeEnum.Setting)]
+    [InlineData(true, TagTypeEnum.ContentWarning, TagTypeEnum.Character)]
+    public async Task SaveStory_ATagGivenAnotherTypeMeanwhile_IsRefusedAsTheCheckRefusesIt(bool edit, TagTypeEnum from, TagTypeEnum to)
+    {
+        SetActiveUser(_authorId);
+        int storyId = edit ? await CreateStoryViaServiceAsync() : 0;
+        bool character = from == TagTypeEnum.Character;
+        int tagId = character ? _charTagId : _cwTagId;
+        CreateStoryDTO dto = character
+            ? BuildCreateDto(characters: [new() { CharacterTagId = tagId }])
+            : BuildCreateDto(extraFlatTags: [new() { TagId = tagId, TagTypeEnum = from }]);
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IStoryWriteService writes = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
+        Func<Task> save = edit
+            ? () => writes.UpdateStoryAsync(new()
+            {
+                StoryId = storyId, Title = dto.Title, ShortDescription = dto.ShortDescription, LongDescription = dto.LongDescription,
+                Rating = dto.Rating, PostApprovalStatus = dto.PostApprovalStatus,
+                StoryTags = dto.StoryTags, StoryCharacters = dto.StoryCharacters
+            })
+            : () => writes.CreateStoryAsync(dto);
+
+        await WhileUncommittedAsync($"UPDATE tags SET tag_type_id = {(short)to} WHERE tag_id = {tagId}", async () =>
+            (await save.Should().ThrowAsync<StoryValidationException>()).Which.Errors.Should().Equal(character
+                ? $"Tag(s) {tagId} aren't character tags."
+                : $"Tag(s) {tagId} are character tags — add them as characters, not as tags."));
+
+        (await StoryCountAsync()).Should().Be(edit ? 1 : 0);
+        (await CountAsync($"""
+            SELECT (SELECT COUNT(*) FROM story_characters WHERE character_tag_id = {tagId})::int
+                 + (SELECT COUNT(*) FROM story_tags WHERE tag_id = {tagId})::int AS "Value"
+            """)).Should().Be(0);
+    }
+
     private async Task<int> StoryCountAsync()
     {
         using IServiceScope scope = Factory.Services.CreateScope();

@@ -250,8 +250,8 @@ next id: DF-0043
 - code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/TagConfigurations.cs
 - taken: 2026-12-23
 
-### DF-0042 · convention · Which writes lock a tag before they decide on its type or its parent
-- default: every transaction that stores a row resting on a tag's type or on its having no parent, such as a fanon link or a child tag, locks the tag's row (`FOR KEY SHARE`) before it reads either, and one that changes a tag's type or parent locks that tag's row (`FOR UPDATE`) before it looks for such rows, and the parent's only as a child being stored does (`FOR KEY SHARE`)
-- why: without its lock a row is stored under a type the tag has just lost, since the change that took it found no such row; a stronger lock on the parent deadlocks with a link or a story's save that names both tags; the database holds only a fanon link's type, so nothing fails when a new writer forgets the lock
-- code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
+### DF-0042 · convention · Which writes lock a tag before they decide on its type, its parent or its deletion
+- default: every transaction that stores a row resting on a tag's type or on its having no parent, such as a fanon link, a child tag or a story's character or other tag, locks the tag's row (`FOR KEY SHARE`) before it reads either, unless a fanon link already stored keeps the tag at its type, as one does for the rows an adoption changes; one that changes a tag's type or parent, or deletes the tag, locks that tag's row (`FOR UPDATE`) before it looks for the rows that name it, and the parent's only as a child being stored does (`FOR KEY SHARE`)
+- why: without its lock a row is checked against a type the tag has just lost, since the change that took it found no such row, and is then stored wrong, as a child tag would be, or refused by the foreign key's 500 where the database holds the type, as it does for a fanon link and a story's rows; a delete without its lock misses a use being stored, which its foreign key answers with a 500 or, for a child tag, by clearing the child's parent; a stronger lock on the parent deadlocks with a link or a story's save that names both tags; nothing fails when a new writer forgets the lock
+- code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
 - taken: 2026-12-23

@@ -287,6 +287,11 @@ current set:
   that drops the clause leaves no compile or migration error, only a site view total that counts
   deleted stories forever; Integration `ViewCountFlushTests.DeletingAStory_CascadesItsStatRows` and
   `StoryDeletionTests` catch it.
+- **`is_character`** on `tags`, `story_characters` and `story_tags` — a generated column on each, and the two
+  composite FKs through it that hold a story's characters to character tags and its other tags to the
+  rest, whoever writes them (migration `StoryRowsMatchTheirTagsKind`). EF refuses a generated column in a
+  key, so the model cannot hold them. `SchemaConstraintTests.StoryRows_TagOfTheOtherKind_IsRefused` catches a
+  regeneration that drops them.
 - **MVCC storage tuning** — `ALTER TABLE … SET (fillfactor / autovacuum_vacuum_scale_factor)` on
   `user_chapter_interactions`, `daily_story_stats`, `user_story_interactions`.
 

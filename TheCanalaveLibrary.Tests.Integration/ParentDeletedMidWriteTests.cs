@@ -203,6 +203,18 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 END $$;
                 """, async s => (await s.AdoptAllAsync(targetTagId)).Should().Be(new AdoptResultDto(1, 0)));
         },
+        ["story_characters.character_tag_id · CreateStory"] = async t =>
+        {
+            (int tagId, _) = await t.SeedTagsAsync();
+            CreateStoryDTO story = await t.FilledAsync(new CreateStoryDTO());
+            story.StoryCharacters.Add(new() { CharacterTagId = tagId });
+            await t.RefusesAStoryAsync(tagId, s => s.CreateStoryAsync(story));
+        },
+        ["story_tags.tag_id · UpdateStory"] = async t =>
+        {
+            StoryUpdateDTO story = await t.FilledAsync(new StoryUpdateDTO { StoryId = t._ownStoryId });
+            await t.RefusesAStoryAsync(story.StoryTags[0].TagId, s => s.UpdateStoryAsync(story));
+        },
         ["fanon_links.base_tag_id+tag_type_id · LinkGroup"] = async t =>
         {
             (int tagId, int otherId) = await t.SeedTagsAsync();
@@ -433,7 +445,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "story_character_pairings.story_id", "story_characters.story_id", "story_external_links.story_id",
 
         // A tag nothing uses, which a moderator can delete: still answered with an internal error.
-        "saved_tag_selection_entries.tag_id", "story_characters.character_tag_id", "story_tags.tag_id", "tag_adoption_states.target_tag_id",
+        "saved_tag_selection_entries.tag_id", "tag_adoption_states.target_tag_id",
 
         // No write stores one yet.
         "beta_readers.beta_reader_user_id", "beta_readers.story_id", "co_authors.co_author_user_id", "co_authors.story_id",
@@ -518,6 +530,24 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         await db.SaveChangesAsync();
         return (tag.TagId, other.TagId);
     }
+
+    /// <summary>Gives a story's save all it needs, two new tags among it.</summary>
+    private async Task<T> FilledAsync<T>(T story) where T : IEditableStoryProperties
+    {
+        Tag setting = new() { TagName = "Orre", TagTypeId = TagTypeEnum.Setting }, genre = new() { TagName = "Drama", TagTypeId = TagTypeEnum.Genre };
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.AddRange(setting, genre);
+        await db.SaveChangesAsync();
+        (story.Title, story.ShortDescription, story.LongDescription) = ("Title", "short", "<p>long</p>");
+        story.StoryTags = [.. new[] { setting, genre }.Select(t => new StoryTagDTO { TagId = t.TagId, TagTypeEnum = t.TagTypeId })];
+        return story;
+    }
+
+    private Task RefusesAStoryAsync(int tagId, Func<IStoryWriteService, Task> save) =>
+        LeavesOutAsync<IStoryWriteService>($"DELETE FROM tags WHERE tag_id = {tagId}", async s =>
+            (await FluentActions.Awaiting(() => save(s)).Should().ThrowAsync<StoryValidationException>())
+                .Which.Errors.Should().Equal($"Tag(s) {tagId} don't exist."));
 
     private async Task RefusesABookingAsync(int? recommendationId, string deleteSql, string message)
     {

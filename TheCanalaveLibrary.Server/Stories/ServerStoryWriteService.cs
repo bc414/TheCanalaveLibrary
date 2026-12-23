@@ -26,6 +26,19 @@ public class ServerStoryWriteService(
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
 
+        int storyId = await WriteTransaction.RunAsync(writeDb, () => StoreNewStoryAsync(newStoryDTO, authorId));
+
+        // Increment StoriesWritten counter for the author (layer2-services.md §"UserStats Updates").
+        await writeDb.UserStats.Where(us => us.UserId == authorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesWritten, us => us.StoriesWritten + 1));
+
+        return storyId;
+    }
+
+    /// <summary>The checked story a create stores. Its caller runs it in its <see cref="WriteTransaction"/>, which holds
+    /// the tags' locks.</summary>
+    private async Task<int> StoreNewStoryAsync(CreateStoryDTO newStoryDTO, int authorId)
+    {
         await ValidateStructuredTagGatesAsync(newStoryDTO, writeDb);
 
         await ValidateExternalLinksAsync(newStoryDTO.ExternalLinks, writeDb);
@@ -73,10 +86,6 @@ public class ServerStoryWriteService(
         writeDb.Stories.Add(newStoryDB);
         await writeDb.SaveChangesAsync();
 
-        // Increment StoriesWritten counter for the author (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == authorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesWritten, us => us.StoriesWritten + 1));
-
         return newStoryDB.StoryId;
     }
 
@@ -86,6 +95,13 @@ public class ServerStoryWriteService(
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
 
+        await WriteTransaction.RunAsync(writeDb, () => StoreStoryEditAsync(dto));
+    }
+
+    /// <summary>The checked edit of a story. Its caller runs it in its <see cref="WriteTransaction"/>, which holds the
+    /// tags' locks.</summary>
+    private async Task StoreStoryEditAsync(StoryUpdateDTO dto)
+    {
         await ValidateExternalLinksAsync(dto.ExternalLinks, writeDb);
 
         Story? storyToUpdate = await writeDb.Stories
@@ -454,7 +470,8 @@ public class ServerStoryWriteService(
     /// <c>CanSave</c> ran on the DTO's declared <c>TagTypeEnum</c>, so a forged
     /// type passed its required Setting/Genre rule and Primary-Genre cap, and a missing id reached the
     /// database as a raw FK 500. Once this passes, <c>CanSave</c>'s type rules and the mapper's
-    /// ContentWarning coercion were applied to the true types.
+    /// ContentWarning coercion were applied to the true types, and stay so until the commit of the
+    /// <see cref="WriteTransaction"/> its caller runs it in, which holds the tags' locks.
     /// </summary>
     private static async Task ValidateStructuredTagGatesAsync(
         IEditableStoryProperties dto, ApplicationDbContext writeDb)
@@ -468,6 +485,10 @@ public class ServerStoryWriteService(
         List<int> referencedIds = dto.StoryTags.Select(st => st.TagId)
             .Concat(dto.StoryCharacters.Select(sc => sc.CharacterTagId))
             .Distinct().ToList();
+        // Locked until the commit as the rows' own FK check locks them, before they are read: no tag is deleted or
+        // changes type in between.
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM tags WHERE tag_id = ANY({referencedIds}) ORDER BY tag_id FOR KEY SHARE");
         Dictionary<int, TagTypeEnum> storedTypes = referencedIds.Count == 0
             ? []
             : await writeDb.Tags

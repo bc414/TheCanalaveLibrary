@@ -304,13 +304,17 @@ public class TagWriteServiceTests(PostgresFixture postgres) : IntegrationTestBas
             .Should().ThrowAsync<TagValidationException>().WithMessage("*has child tags*"));
     }
 
-    /// <summary>A link or a child tag stored by another moderator at that moment is seen by the change of type.</summary>
+    /// <summary>A link, a child tag or a story's row stored by another member at that moment is seen by the change of type.</summary>
     [Theory]
     [InlineData("INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id, tag_type_id) VALUES ('riley', {0}, {1}, 0)")]
     [InlineData("INSERT INTO tags (tag_name, tag_type_id, is_fanon, allow_custom_name, parent_tag_id) VALUES ('Child', 0, false, false, {0})")]
-    public async Task UpdateTagAsync_TypeThatARowStoredMeanwhileRestsOn_IsRefused(string insert)
+    [InlineData("INSERT INTO story_characters (story_id, character_tag_id, priority, is_oc) VALUES ({2}, {0}, 0, false)")]
+    [InlineData("INSERT INTO story_tags (story_id, tag_id, priority) VALUES ({2}, {0}, 0)", TagTypeEnum.Genre, TagTypeEnum.Character)]
+    public async Task UpdateTagAsync_TypeThatARowStoredMeanwhileRestsOn_IsRefused(
+        string insert, TagTypeEnum from = TagTypeEnum.Character, TagTypeEnum to = TagTypeEnum.Setting)
     {
-        Tag tag = new() { TagName = "Held" }, other = new() { TagName = "Other" };
+        int storyId = await SeedStoryAsync();
+        Tag tag = new() { TagName = "Held", TagTypeId = from }, other = new() { TagName = "Other", TagTypeId = from };
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
             ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -318,8 +322,8 @@ public class TagWriteServiceTests(PostgresFixture postgres) : IntegrationTestBas
             await db.SaveChangesAsync();
         }
 
-        await AsModeratorAsync(tags => WhileUncommittedAsync(string.Format(insert, tag.TagId, other.TagId), async () =>
-            await tags.Awaiting(t => t.UpdateTagAsync(new() { TagId = tag.TagId, TagName = "Held", TagTypeId = TagTypeEnum.Setting }))
+        await AsModeratorAsync(tags => WhileUncommittedAsync(string.Format(insert, tag.TagId, other.TagId, storyId), async () =>
+            await tags.Awaiting(t => t.UpdateTagAsync(new() { TagId = tag.TagId, TagName = "Held", TagTypeId = to }))
                 .Should().ThrowAsync<TagValidationException>().WithMessage("Cannot change the type of*")));
     }
 
@@ -433,6 +437,39 @@ public class TagWriteServiceTests(PostgresFixture postgres) : IntegrationTestBas
         Func<Task> act = () => svc.DeleteTagAsync(parentId);
         await act.Should().ThrowAsync<TagValidationException>().WithMessage("*child tag*");
     }
+
+    /// <summary>A use of the tag that another member stores at that moment is counted by the delete.</summary>
+    [Theory]
+    [InlineData("INSERT INTO story_characters (story_id, character_tag_id, priority, is_oc) VALUES ({1}, {0}, 0, false)", "1 story character")]
+    [InlineData("INSERT INTO story_tags (story_id, tag_id, priority) VALUES ({1}, {0}, 0)", "1 story", TagTypeEnum.Genre)]
+    [InlineData("INSERT INTO tags (tag_name, tag_type_id, is_fanon, allow_custom_name, parent_tag_id) VALUES ('Child', 0, false, false, {0})", "1 child tag")]
+    [InlineData("""
+        WITH mine AS (INSERT INTO saved_tag_selections (user_id, nickname, is_public)
+                      SELECT MIN(id), 'Mine', false FROM "AspNetUsers" RETURNING saved_tag_selection_id)
+        INSERT INTO saved_tag_selection_entries (saved_tag_selection_id, tag_id, is_excluded)
+        SELECT saved_tag_selection_id, {0}, false FROM mine
+        """, "1 saved selection")]
+    public async Task DeleteTagAsync_TagThatARowStoredMeanwhileUses_IsRefused(
+        string insert, string use, TagTypeEnum type = TagTypeEnum.Character)
+    {
+        int storyId = await SeedStoryAsync();
+        await AsModeratorAsync(async tags =>
+        {
+            int tagId = (await tags.CreateTagAsync(new() { TagName = "Used", TagTypeId = type })).TagId;
+            await WhileUncommittedAsync(string.Format(insert, tagId, storyId), async () =>
+                await tags.Awaiting(t => t.DeleteTagAsync(tagId))
+                    .Should().ThrowAsync<TagValidationException>().WithMessage($"*referenced by {use}."));
+        });
+    }
+
+    [Fact]
+    public async Task DeleteTagAsync_TagDeletedMeanwhile_ThrowsKeyNotFound() =>
+        await AsModeratorAsync(async tags =>
+        {
+            int tagId = (await tags.CreateTagAsync(new() { TagName = "Unused", TagTypeId = TagTypeEnum.Genre })).TagId;
+            await WhileUncommittedAsync($"DELETE FROM tags WHERE tag_id = {tagId}", async () =>
+                await tags.Awaiting(t => t.DeleteTagAsync(tagId)).Should().ThrowAsync<KeyNotFoundException>());
+        });
 
     [Fact]
     public async Task DeleteTagAsync_TagNotFound_ThrowsKeyNotFound()
