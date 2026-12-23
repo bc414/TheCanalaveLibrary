@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0245
+next id: TA-0249
 
 ## Entries
 
@@ -669,4 +669,28 @@ next id: TA-0245
 - do: on a group's page, the acknowledgments page and the story lineages page, the message that an action went through while what the page shows is out of date goes once a later action has read the page again, whichever section either was taken in; a refusal shown meanwhile stays
 - why: each section clears only its own message and every action reads the whole page again, so after a failed reload in one section an accepted action in another leaves the first one's message over a page that is up to date; on a group's page the moderators' admin assignment, whose failed reload shows beside Join and Leave, never clears that message; found by TA-0198's finisher's reading on 2026-12-22, not driven
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
+- added: 2026-12-22
+
+### TA-0245 · bug · Saving or deleting one story arc throws away what was typed for the others
+- do: in the story editor's arcs panel, an accepted save or delete of one arc leaves what is typed and not yet saved in the other arcs' rows, a new arc's row and a row whose save was refused included
+- why: ReloadArcsAsync builds every row again from the server's arcs, so the other rows go back to what is stored without a word; seen by TA-0196's correctness reviewer in WebAssembly on 2026-12-22, a title refused as a duplicate gone once the next arc was saved
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- added: 2026-12-22
+
+### TA-0246 · bug · An accepted action whose reload fails takes away the message of one refused meanwhile
+- do: when an action was accepted and the reload after it fails, a refusal another action was given meanwhile stays, with the word that the page is out of date beside it, as on a group's page, the comments, the recommendations and the report queue
+- why: each of these puts the reload's message in the place the refusal is shown, so the page says that an action went through where the last one the user took was refused; two actions can be on their way at once there, from two rows, two forms or two queues; found by TA-0196's finisher's reading on 2026-12-22 from its reviewer's note, not driven
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- added: 2026-12-22
+
+### TA-0247 · bug · A save refused after its dialog was closed is never said to have failed
+- do: when a dialog is closed while its save is on its way and the save is then refused, the user is told that it was not saved, and why; this holds for the saved tag selections' rename, sharing, overwriting and deleting, for saving the current tags as a selection, and for a tag's create and edit; the flyout of the saved selections is also closed by an Apply that is answered first
+- why: Cancel, Escape and Apply stay live while the save is sent, the refusal is written into the closed dialog, and opening it again clears it, so the user goes on as if it had been saved; found by TA-0196's correctness reviewer's reading on 2026-12-22 for the Apply and confirmed by its finisher's for all three dialogs, not driven
+- code: TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- added: 2026-12-22
+
+### TA-0248 · bug · Cancelling an editor leaves the message its refused save was given
+- do: Cancel on a comment's reply or edit, a recommendation's edit or revision request, a saved tag selection's rename, a group folder's rename and a list's rename takes away the message of that editor's refused save, as Cancel does in the site's other editors, and no other action's message
+- why: each of these closes the editor alone, so the page goes on refusing a text that has been given up until the next action; found by the reading of TA-0196's reviewers for the saved selections, and of its finisher for the others, on 2026-12-22, not driven
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-22
