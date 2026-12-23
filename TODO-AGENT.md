@@ -383,12 +383,6 @@ next id: TA-0287
 - code: TheCanalaveLibrary.Core/BlogPosts/BlogPostValidations.cs, TheCanalaveLibrary.Core/BlogPosts/CreateGroupBlogPostDto.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Core/Chapters/ChapterValidations.cs, TheCanalaveLibrary.Core/Groups/CreateGroupDto.cs, TheCanalaveLibrary.Core/Groups/UpdateGroupDto.cs, TheCanalaveLibrary.Core/Groups/CreateFolderDto.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Data/Configurations/DefinedEnum.cs, TheCanalaveLibrary.Tests.Integration/SchemaConstraintTests.cs
 - added: 2026-12-22
 
-### TA-0207 · bug · A page whose first read times out in the browser says nothing and can stay on Loading for good
-- do: a read the browser's HttpClient gives up on reaches the page like any other failed read, by its message or its error boundary, never as a load that finished
-- why: a timed-out request throws TaskCanceledException, and the framework takes a cancelled OnInitializedAsync for a finished one, so no error boundary sees it and the page draws whatever it had read; seen by TA-0179's finisher on 2026-12-22 in a component test of /mod/spotlight, which now stays on `Loading…`; the other pages are by reading, and no timeout was driven in a browser
-- code: TheCanalaveLibrary.Client/Program.cs, TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs
-- added: 2026-12-22
-
 ### TA-0208 · polish · The AppHost pulls in a YamlDotNet release with a known high-severity advisory
 - do: the AppHost resolves YamlDotNet 18.1.2 or newer, through an Aspire release that brings it or through a pin whose csproj comment says why it exists, so the build and the package scan list no advisory on it
 - why: GHSA-r5w3-c3gf-w53h, published 2026-12-02 and fixed in 18.1.2, lets a crafted YAML document crash the process that reads it; 18.1.0 comes in through Aspire.Hosting 13.6.5 and its KubernetesClient, only in the AppHost, which no deploy runs today; whether anything there reads YAML from outside was not checked; seen in the build's NU1903 warnings by the lander of TA-0201 and TA-0179 on 2026-12-22

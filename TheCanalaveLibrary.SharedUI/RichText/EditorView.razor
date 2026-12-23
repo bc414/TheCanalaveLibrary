@@ -1,6 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.Extensions.Logging
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
+@inject ILogger<EditorView> Logger
 
 @* Universal rich-text *editing* composite (third-party wrapper around Blazored TextEditor / Quill.js,
    spec §5.30.2). Sibling to the RichTextView leaf in this same cross-cutting cluster — no single
@@ -75,6 +77,11 @@
     Preview
 </button>
 
+@if (_readError is not null)
+{
+    <div class="mt-2"><ErrorAlert Message="@_readError" /></div>
+}
+
 @* Preview popup — built on the shared Modal primitive (extracted WU-A11y, 2026-07-31 — see
    layer3.5-structure.md "Container Composite"). This is the "different flow" (content preview,
    not confirm/cancel) the pre-extraction deferral note worried about; it fits the primitive
@@ -110,6 +117,8 @@
     private ElementReference _host;
     private bool _isPreviewMode;
     private string? _previewHtml;
+    private string? _readError;
+    private int _reads;
 
     // Quill owns the editor DOM from the first render on: its constructor moves the markup rendered
     // into EditorContent into its own .ql-editor root and detaches the original nodes. If a later
@@ -148,6 +157,28 @@
     public async Task<string> GetHtmlAsync() => await _quill!.GetHTML();
 
     /// <summary>
+    /// <see cref="GetHtmlAsync"/> for a press whose handler catches nothing itself: null when the text could not be
+    /// read, which the editor then says under itself, keeping what was typed.
+    /// </summary>
+    public async Task<string?> TryGetHtmlAsync()
+    {
+        int read = ++_reads;
+        _readError = null;
+        string? html = null;
+        try
+        {
+            html = await GetHtmlAsync() ?? string.Empty; // null means unread, and nothing else
+        }
+        catch (Exception ex)
+        {
+            string message = Logger.UserMessageFor(ex, "Reading the editor's text failed unexpectedly");
+            if (read == _reads) _readError = message; // a later press may have gone through meanwhile
+        }
+        StateHasChanged();
+        return html;
+    }
+
+    /// <summary>
     /// Replaces the editor's content. Quill stays mounted and ignores later changes to the Html
     /// parameter, so persistent composers (e.g. CommentSection's "Leave a comment") call this via
     /// @ref to reset after a successful post — without it the just-posted text lingers and a second
@@ -158,7 +189,8 @@
 
     private async Task OpenPreview()
     {
-        _previewHtml = await _quill!.GetHTML();
+        if (await TryGetHtmlAsync() is not { } html) return;
+        _previewHtml = html;
         _isPreviewMode = true;
     }
 

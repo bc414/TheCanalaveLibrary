@@ -365,7 +365,15 @@ else if (_selectionUnavailable)
 
     private async Task TryRestoreFilterAsync()
     {
-        DiscoveryFilterSnapshot? snapshot = await DeviceStore.LoadAsync<DiscoveryFilterSnapshot>(FilterKey(_currentUserId));
+        DiscoveryFilterSnapshot? snapshot = null;
+        try
+        {
+            snapshot = await DeviceStore.LoadAsync<DiscoveryFilterSnapshot>(FilterKey(_currentUserId));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Reading the filter kept on the device failed; the page keeps the one it shows");
+        }
         if (snapshot is null) return;
 
         // Ids only on disk: resolve what the viewer can still see, and prune the rest. A tag deleted
@@ -426,10 +434,22 @@ else if (_selectionUnavailable)
         await ResolveSeedDisplayAsync(load);
 
         // Remember it for the next visit on this device. Ids only, per-viewer key; a refused write
-        // (private mode, quota) costs nothing but the restore, so it isn't surfaced.
-        if (remember && load == _loads)
-            await DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter));
+        // (private mode, quota) costs nothing but the restore, so it isn't surfaced, and the stories do not
+        // wait for the device's answer, which a circuit gives up on only after a minute.
+        if (remember && load == _loads) _ = RememberFilterAsync();
         if (load == _loads) await LoadFirstPageAsync(load);
+    }
+
+    private async Task RememberFilterAsync()
+    {
+        try
+        {
+            await DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Keeping the filter on the device failed");
+        }
     }
 
     private Task LoadFirstPageAsync(int load) =>

@@ -588,8 +588,18 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || StoryId is not int storyId) return;
-        if (await DeviceStore.LoadAsync<string>(CoverRefusalKey(storyId)) is not { } refusal) return;
-        await DeviceStore.ClearAsync(CoverRefusalKey(storyId));
+        string? refusal = null;
+        try
+        {
+            refusal = await DeviceStore.LoadAsync<string>(CoverRefusalKey(storyId));
+            if (refusal is not null) await DeviceStore.ClearAsync(CoverRefusalKey(storyId));
+        }
+        catch (Exception ex)
+        {
+            // Never the page boundary, which would take the editor down with what is typed in it.
+            Logger.LogWarning(ex, "Reading the cover refusal of story {StoryId} kept on the device failed", storyId);
+        }
+        if (refusal is null) return;
         _viewModel.ShowServerError(new ImageUploadValidationException(refusal));
         StateHasChanged();
     }

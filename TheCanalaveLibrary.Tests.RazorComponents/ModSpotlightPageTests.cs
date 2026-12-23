@@ -162,10 +162,10 @@ public class ModSpotlightPageTests : BunitContext
     }
 
     [Fact]
-    public void ASettingsReadThatTimesOut_OffersNoValuesToSave()
+    public void ACancelledSettingsRead_OffersNoValuesToSave()
     {
         // The framework renders a page whose load was cancelled as if it had finished.
-        _settings.TimesOutOn = SiteSettingKeys.SpotlightCooldownDays;
+        _settings.CancelledOn = SiteSettingKeys.SpotlightCooldownDays;
 
         IRenderedComponent<ModSpotlightPage> cut = Render<ModSpotlightPage>();
 
@@ -194,10 +194,10 @@ public class ModSpotlightPageTests : BunitContext
         public Dictionary<string, int> Values { get; } = [];
         public Exception? Refusal { get; set; }
 
-        public string? TimesOutOn { get; set; }
+        public string? CancelledOn { get; set; }
 
         public Task<int> GetIntAsync(string settingKey, int fallback) =>
-            settingKey == TimesOutOn
+            settingKey == CancelledOn
                 ? Task.FromException<int>(new TaskCanceledException())
                 : Task.FromResult(Values.TryGetValue(settingKey, out int v) ? v : fallback);
 

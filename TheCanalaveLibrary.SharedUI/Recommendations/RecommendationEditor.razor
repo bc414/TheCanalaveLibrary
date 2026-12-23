@@ -113,8 +113,7 @@
 
     private async Task HandleSaveAsync()
     {
-        if (_editor is null) return;
-        string html = await _editor.GetHtmlAsync();
+        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
         await OnSave.InvokeAsync(html);
     }
 

@@ -31,6 +31,7 @@
             </button>
         </span>
     </div>
+    <ErrorAlert Message="@_restoreError" />
 }
 
 @code {
@@ -46,7 +47,13 @@
     /// <summary>Applies a restored draft's fields back onto the form (including Quill content).</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> OnRestore { get; set; }
 
+    /// <summary>The time between two backups. Tests shorten it.</summary>
+    [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
+
     private DraftEnvelope? _pendingRestore;
+    private string? _restoreError;
+    private bool _restoring;         // while it is, no backup of the half-filled form is saved over the draft
+    private bool _storedRead;        // until it is, no backup is saved over the stored one
     private string? _baselineJson;   // the loaded (already-persisted) content — never worth saving
     private string? _lastSavedJson;
     private bool _saveFailureLogged;
@@ -54,41 +61,54 @@
     private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
         if (!firstRender) return;
 
         // JS interop is unavailable during prerender; first render after interactivity is the
         // earliest safe moment for both the localStorage read and the autosave loop.
-        DraftEnvelope? existing = await Store.LoadAsync<DraftEnvelope>(DraftKey);
-        _baselineJson = await TryCaptureJsonAsync();
-
-        if (existing is not null)
-        {
-            string existingJson = FieldsJson(existing.Fields);
-            if (_baselineJson is not null && existingJson == _baselineJson)
-            {
-                // Leftover backup identical to what's already loaded (e.g. a save landed but the
-                // clear never ran) — nothing unsaved to offer.
-                await Store.ClearAsync(DraftKey);
-            }
-            else
-            {
-                _pendingRestore = existing;
-                StateHasChanged();
-            }
-        }
-
         _cts = new CancellationTokenSource();
-        _timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        _timer = new PeriodicTimer(Interval);
         _ = RunAutosaveLoopAsync(_cts.Token);
+    }
+
+    private async Task OfferStoredAsync()
+    {
+        DraftEnvelope? existing;
+        try
+        {
+            existing = await Store.LoadAsync<DraftEnvelope>(DraftKey);
+        }
+        catch
+        {
+            // The circuit gave up after a minute of the user's typing, so no capture from here on is known to be the
+            // loaded content: each is saved, and an unedited one is found identical and cleared on the next visit.
+            _baselineJson ??= string.Empty;
+            throw;
+        }
+        _storedRead = true;
+        string? current = await TryCaptureJsonAsync();
+        _baselineJson ??= current;
+        if (existing is null) return;
+
+        if (FieldsJson(existing.Fields) == current)
+        {
+            // Leftover backup identical to what's already loaded (e.g. a save landed but the
+            // clear never ran) — nothing unsaved to offer.
+            await Store.ClearAsync(DraftKey);
+        }
+        else
+        {
+            _pendingRestore = existing;
+            StateHasChanged();
+        }
     }
 
     private async Task RunAutosaveLoopAsync(CancellationToken ct)
     {
         try
         {
-            while (await _timer!.WaitForNextTickAsync(ct))
+            do
             {
                 // Catch-log-continue per tick: the loop is launched fire-and-forget, so an
                 // unexpected exception here (e.g. a JS-interop failure inside Store.SaveAsync
@@ -97,6 +117,13 @@
                 // exists to prevent.
                 try
                 {
+                    if (!_storedRead)
+                    {
+                        await OfferStoredAsync();
+                        continue;
+                    }
+
+                    if (_restoring) continue;
                     Dictionary<string, string?>? fields = await TryCaptureAsync();
                     if (fields is null) continue;
 
@@ -117,10 +144,6 @@
                         _saveFailureLogged = true;
                     }
                 }
-                catch (OperationCanceledException)
-                {
-                    throw; // disposal — handled by the outer catch
-                }
                 catch (Exception ex) when (!_tickFailureLogged)
                 {
                     // Once per component instance (a persisting condition would repeat every tick).
@@ -132,6 +155,7 @@
                     // Already logged once this instance — keep the loop alive.
                 }
             }
+            while (await _timer!.WaitForNextTickAsync(ct));
         }
         catch (OperationCanceledException)
         {
@@ -164,7 +188,21 @@
     private async Task RestoreAsync()
     {
         if (_pendingRestore is null) return;
-        await OnRestore.InvokeAsync(_pendingRestore.Fields);
+        _restoreError = null;
+        _restoring = true;
+        try
+        {
+            await OnRestore.InvokeAsync(_pendingRestore.Fields);
+        }
+        catch (Exception ex)
+        {
+            _restoreError = Logger.UserMessageFor(ex, "Restoring the draft {DraftKey} failed unexpectedly", DraftKey);
+            return; // the offer stays for another press
+        }
+        finally
+        {
+            _restoring = false;
+        }
         // Restored content is now unsaved editor state again — keep the backup until submit
         // clears it, so a second teardown before submit still finds it.
         _lastSavedJson = FieldsJson(_pendingRestore.Fields);
@@ -175,17 +213,22 @@
     private async Task DiscardAsync()
     {
         _pendingRestore = null;
-        await Store.ClearAsync(DraftKey);
+        await ClearStoredAsync();
     }
 
-    /// <summary>Call via @ref after a successful submit — the persisted save supersedes the backup. A failure is
-    /// logged and goes no further: read as the submit's, it would keep the user on a form whose content is stored,
-    /// to create it again.</summary>
+    /// <summary>Call via @ref after a successful submit — the persisted save supersedes the backup.</summary>
     public async Task ClearAsync()
     {
         _pendingRestore = null;
         _lastSavedJson = null;
         _baselineJson = null; // next capture re-baselines to the just-saved content
+        await ClearStoredAsync();
+    }
+
+    // A failure is logged and goes no further: read as the submit's, it would keep the user on a form whose content is
+    // stored, to create it again, and the page's error boundary would take the editor down with what is typed in it.
+    private async Task ClearStoredAsync()
+    {
         try
         {
             await Store.ClearAsync(DraftKey);

@@ -51,6 +51,15 @@ submit clears the backup (the rule, and why it is device-local: `.claude/rules/l
 Drafts are the user's own unsaved input on their own device — not server state; no sanitization
 concern until submit (sanitize-on-save unchanged).
 
+## A call the browser never answers
+
+On a circuit such a call ends as a cancellation (why, and what Blazor does with one: `DeviceStore`'s
+`CallAsync`). So a component that awaits a call to the browser catches its failure, and says so, or
+logs it and goes on where only a convenience is lost; on an editor's page it never reaches the page
+boundary, which would take down what is typed. `DeviceStore` throws it as a `TimeoutException`; a
+form that reads its editor on a press outside a catch calls `EditorView.TryGetHtmlAsync`, which says
+the failure under the editor.
+
 ## The API error envelope
 
 Every `/api/*` failure — read or write, expected or not — is a bodied `ProblemDetails`, and every
@@ -81,18 +90,19 @@ Contract" for the full table and the binary/asset exemption list (image/export d
 no JSON contract to protect).
 
 **Client side.** `ClientHttpHelpers` translates the 4xx answers: `ThrowIfWriteFailedAsync`
-covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. A 401 and
-the 5xx envelope are translated once for every request, plain reads included, by `ServerFaultHandler`
-in the client's `HttpClient`. A
-validation 400 also carries an **`errors`** extension — the exception's whole error list — and the
-client rebuilds the feature's exception from it, so a form shows the same bullets on WASM as on the
-circuit (`layer5-wasm.md` §"The Error-Translation Contract" has the tolerant read and the factory
-shape). These Core exception types complete the table:
+covers writes, `ThrowIfReadFailedAsync` covers reads with no per-feature validation type. A 401,
+the 5xx envelope and a request over the time limit are translated once for every request, plain reads
+included, by `ServerFaultHandler` in the client's `HttpClient`, which has no time limit of its own
+(why: the handler's doc comment). A validation 400 also carries an **`errors`** extension — the
+exception's whole error list — and the client rebuilds the feature's exception from it, so a form
+shows the same bullets on WASM as on the circuit (`layer5-wasm.md` §"The Error-Translation Contract"
+has the tolerant read and the factory shape). These exception types complete the table:
 
 | Status | Exception | Note |
 |---|---|---|
 | 401 | `SessionExpiredException` | The cookie handler's 401 *and* a service's `InvalidOperationException`→401 arm both reconstruct as this — a **session** signal, not an authorization denial (403 stays `UnauthorizedAccessException`; see `identity-and-authorization.md`). |
 | 5xx (unhandled) | `ServerFaultException(string? traceId)` | Thrown by `ServerFaultHandler` when the body carries the envelope's `traceId`; carries the **server's** trace id so the id a user reports is the id of the request that actually failed, correct under both InteractiveServer and the WASM hop (`Activity.Current` is null in WASM — the client has no OpenTelemetry). |
+| none in time | `TimeoutException` | Thrown by `ServerFaultHandler` when the answer, body included, is not in within its `Limit`. Unexpected like a lost connection: the generic message, logged at `Error`. |
 
 **Channel per failure kind** (extends "Feedback channels" above): validation → `InlineAlert`;
 permission (403) / not-found (404) → `InlineAlert`; session-expired (401) → `InlineAlert` +
