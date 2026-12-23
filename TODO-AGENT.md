@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0264
+next id: TA-0265
 
 ## Entries
 
@@ -740,4 +740,10 @@ next id: TA-0264
 - do: when a character, setting, genre, content warning or crossover fandom is taken off the story form, the box opened for its details and the hint that a character's name is an official tag go with it, every other row keeps its own, and the characters picked for a pairing being made stay the ones picked, the removed one alone leaving
 - why: each is held by the row's place, so the next row takes it: the hint's `Use it instead` replaces the next character and its name with the removed one's official tag, Add Pairing pairs characters nobody picked, and a details box stands open on a tag it was never opened for; seen in WebAssembly on 2026-12-22 on /story/new by TA-0199's builder, with Bulbasaur named Lucas, Cynthia named Nina and Barry, the first removed: Nina became Lucas, and a picked Lucas and Nina became Nina and Barry; and by its correctness reviewer with the genres Romance and Comedy, Romance's box opened and Romance removed; the character's note box and the setting, content warning and crossover fandom rows by reading
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor, TheCanalaveLibrary.SharedUI/Stories/FlatTagOverlayEntry.razor
+- added: 2026-12-22
+
+### TA-0264 · bug · The story editor's Chapters panel keeps the old numbers once its arcs panel has found the chapters changed elsewhere
+- do: when a reload of the arcs panel finds that the story's chapters are no longer the ones it held, after a refused save as after an accepted one, the page's Chapters panel reloads too, so that both show the same chapters under the same numbers and its Edit links open the chapters they name; should that reload fail, the Chapters panel says only that its chapters are out of date, never that an action went through
+- why: the arcs panel reloads itself alone, while the Chapters panel passes its own stale refusals on to it; seen by TA-0172's correctness reviewer on the circuit and in WebAssembly on 2026-12-22: after an arc save refused because another tab had renumbered the chapters, the arcs panel listed the new order and the Chapters panel above it the old one, in which the row of one chapter linked to the editor of another
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
 - added: 2026-12-22
