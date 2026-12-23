@@ -5,6 +5,7 @@
 @using System.Globalization
 @using System.Text
 @using System.Text.Encodings.Web
+@using Microsoft.EntityFrameworkCore
 
 @inject UserManager<User> UserManager
 @inject UrlEncoder UrlEncoder
@@ -109,7 +110,19 @@ else
             return;
         }
 
-        await UserManager.SetTwoFactorEnabledAsync(user, true);
+        if (!(await UserManager.SetTwoFactorEnabledAsync(user, true)).Succeeded)
+        {
+            // A second press of Verify is refused by the first, which turned it on.
+            bool isOn = await UserManager.Users.AnyAsync(u => u.Id == user.Id && u.TwoFactorEnabled);
+            RedirectManager.RedirectToWithStatus(
+                "Account/Manage/TwoFactorAuthentication",
+                isOn
+                    ? "Your authenticator app has been verified."
+                    : "Error: Turning on two-factor authentication was not stored, because your account was changed at the same moment. Please try again.",
+                HttpContext);
+            return;
+        }
+
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
@@ -118,6 +131,13 @@ else
         if (await UserManager.CountRecoveryCodesAsync(user) == 0)
         {
             recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+            if (recoveryCodes is null)
+            {
+                RedirectManager.RedirectToWithStatus(
+                    "Account/Manage/TwoFactorAuthentication",
+                    "Error: Your authenticator app has been verified, but your recovery codes were not stored, because your account was changed at the same moment.",
+                    HttpContext);
+            }
         }
         else
         {
@@ -131,7 +151,16 @@ else
         var unformattedKey = await UserManager.GetAuthenticatorKeyAsync(user);
         if (string.IsNullOrEmpty(unformattedKey))
         {
-            await UserManager.ResetAuthenticatorKeyAsync(user);
+            if (!(await UserManager.ResetAuthenticatorKeyAsync(user)).Succeeded)
+            {
+                // Read again here, the key would still be the one that was refused.
+                RedirectManager.RedirectToWithStatus(
+                    "Account/Manage/TwoFactorAuthentication",
+                    "Error: A key for your authenticator app was not stored, because your account was changed at the same moment. Please try again.",
+                    HttpContext);
+                return;
+            }
+
             unformattedKey = await UserManager.GetAuthenticatorKeyAsync(user);
         }
 

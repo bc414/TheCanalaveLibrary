@@ -29,7 +29,7 @@ public sealed class SignInReturnUrlTests(PostgresFixture postgres) : Integration
             UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             User user = (await users.FindByIdAsync(userId.ToString()))!;
             email = user.Email!;
-            await users.SetTwoFactorEnabledAsync(user, true);
+            (await users.SetTwoFactorEnabledAsync(user, true)).Succeeded.Should().BeTrue();
             recoveryCode = (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 1))!.Single();
         }
         using HttpClient client = Factory.CreateClient(new() { BaseAddress = new("https://localhost"), AllowAutoRedirect = false });

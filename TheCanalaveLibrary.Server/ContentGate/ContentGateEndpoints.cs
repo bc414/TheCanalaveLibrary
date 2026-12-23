@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -67,6 +68,7 @@ public static class ContentGateEndpoints
             IActiveUserContext activeUser,
             [FromServices] UserManager<User> userManager,
             [FromServices] SignInManager<User> signInManager,
+            ApplicationDbContext writeDb,
             [FromForm] bool enable,
             [FromForm] string returnUrl) =>
         {
@@ -75,8 +77,14 @@ public static class ContentGateEndpoints
                 User? user = await userManager.GetUserAsync(http.User);
                 if (user is not null)
                 {
-                    user.ShowMatureContent = enable;
-                    await userManager.UpdateAsync(user);
+                    // Not by UserManager, which would refuse the choice when another of its writes came first. The
+                    // new stamp makes it refuse the reverse: a write that read the account before the choice, and
+                    // would put the old setting back with the rest of the row.
+                    await writeDb.Users.Where(u => u.Id == user.Id)
+                        .ExecuteUpdateAsync(set => set
+                            .SetProperty(u => u.ShowMatureContent, enable)
+                            .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString()));
+                    user.ShowMatureContent = enable; // what the claim is made from
                     await signInManager.RefreshSignInAsync(user);
                 }
             }

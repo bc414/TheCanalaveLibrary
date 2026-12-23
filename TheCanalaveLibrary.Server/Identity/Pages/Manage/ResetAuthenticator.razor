@@ -40,8 +40,17 @@
             return;
         }
 
-        await UserManager.SetTwoFactorEnabledAsync(user, false);
-        await UserManager.ResetAuthenticatorKeyAsync(user);
+        // Saved by the key's own write, so a refusal leaves both as they were.
+        user.TwoFactorEnabled = false;
+        if (!(await UserManager.ResetAuthenticatorKeyAsync(user)).Succeeded)
+        {
+            RedirectManager.RedirectToWithStatus(
+                "Account/Manage/TwoFactorAuthentication",
+                "Error: The reset of your authenticator app key was not stored, because your account was changed at the same moment. Please try again.",
+                HttpContext);
+            return;
+        }
+
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has reset their authentication app key.", userId);
 

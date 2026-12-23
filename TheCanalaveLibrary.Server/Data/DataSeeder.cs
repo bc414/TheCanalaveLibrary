@@ -114,11 +114,18 @@ public class DataSeeder(
                 Tagline = tagline,
             };
             mutate?.Invoke(u);
-            IdentityResult result = await userManager.CreateAsync(u, "Password123!");
+            EnsureStored(await userManager.CreateAsync(u, "Password123!"), $"creating {name}");
+            return u;
+        }
+
+        async Task AddToRoleAsync(User user, string role) =>
+            EnsureStored(await userManager.AddToRoleAsync(user, role), $"making {user.UserName} {role}");
+
+        static void EnsureStored(IdentityResult result, string step)
+        {
             if (!result.Succeeded)
                 throw new InvalidOperationException(
-                    $"DataSeeder: creating {name} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");
-            return u;
+                    $"DataSeeder: {step} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");
         }
 
         // Order matters for deterministic ids: TestUser=1, AdminUser=2 (dev-bar contract).
@@ -127,8 +134,8 @@ public class DataSeeder(
         User admin = await CreateAsync("AdminUser", "Seed account: Admin + Moderator roles.",
             u => u.ShowMatureContent = true);
 
-        await userManager.AddToRoleAsync(admin, "Admin");
-        await userManager.AddToRoleAsync(admin, "Moderator");
+        await AddToRoleAsync(admin, "Admin");
+        await AddToRoleAsync(admin, "Moderator");
 
         if (!full)
             return SeedUsers.MinimalPair(test, admin);
@@ -141,7 +148,7 @@ public class DataSeeder(
         User delta = await CreateAsync("LurkerDelta", "Seed account: private profile settings.",
             u => u.PrivacySettings = new PrivacySettings { ProfileVisibility = ProfileVisibility.Private });
 
-        await userManager.AddToRoleAsync(mod, "Moderator");
+        await AddToRoleAsync(mod, "Moderator");
 
         return new SeedUsers(test, admin, mod, alpha, beta, gamma, delta);
     }

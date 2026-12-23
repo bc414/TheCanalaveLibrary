@@ -134,12 +134,12 @@ Mechanics:
   A write from **another** scope (an HTTP request, another user's circuit) between a call's load and its
   save is not seen at all. That is harmless while the copy only feeds a tracked save, which writes the
   columns it changed, but a **full-row writer** turns it into a silent revert. Identity's `UserManager`
-  update family (`UpdateAsync`, `UpdateSecurityStampAsync`, …) marks every column modified, and the
-  codebase's set-based `User` writes never touch `concurrency_stamp`, so Identity's concurrency check
-  passes and every column changed since the load goes back to the old value: a counter, a member's
-  message-email unsubscribe. So a method that hands a `User` to `UserManager`, or decides on its current
-  values, loads it in the same call (`ServerModerationWriteService.LoadTargetUserAsync`; the
-  report-driven account action inside its `WriteTransaction`); what remains is the milliseconds
+  update family (`UpdateAsync`, `UpdateSecurityStampAsync`, …) marks every column modified, and no
+  other `User` write but the consent endpoint's (`ContentGateEndpoints`) touches `concurrency_stamp`, so
+  Identity's concurrency check passes and every column changed since the load goes back to the old value:
+  a counter, a member's message-email unsubscribe. So a method that hands a `User` to `UserManager`, or
+  decides on its current values, loads it in the same call (`ServerModerationWriteService.LoadTargetUserAsync`;
+  the report-driven account action inside its `WriteTransaction`); what remains is the milliseconds
   between that load and the save, Identity's own design, accepted.
   **A gate that only reads another entity's values projects them; it never tracks the entity**
   (`.claude/rules/layers/services.md`, Gates project what they read).

@@ -65,7 +65,7 @@ public sealed class EmailedLinkTests(PostgresFixture postgres) : IntegrationTest
             UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             User user = (await users.FindByIdAsync(userId.ToString()))!;
             user.EmailConfirmed = false;
-            await users.UpdateAsync(user);
+            (await users.UpdateAsync(user)).Succeeded.Should().BeTrue();
             code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await users.GenerateEmailConfirmationTokenAsync(user)));
         }
         using HttpClient client = Factory.CreateClient();

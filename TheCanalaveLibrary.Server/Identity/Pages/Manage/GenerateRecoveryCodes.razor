@@ -14,6 +14,7 @@
 else
 {
     <div class="mx-auto flex w-full max-w-2xl flex-col gap-4 py-4">
+        <StatusMessage Message="@message"/>
         <h3 class="text-lg font-semibold text-(--color-text)">Generate two-factor authentication (2FA) recovery codes</h3>
         <div class="rounded-md border border-(--color-warning)/40 bg-(--color-warning)/10 px-4 py-2 text-sm text-(--color-warning)" role="alert">
             <p>
@@ -74,6 +75,14 @@ else
 
         var userId = await UserManager.GetUserIdAsync(user);
         recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+        if (recoveryCodes is null)
+        {
+            // A second press is refused by the first, whose codes are stored and were never seen.
+            message = "Error: These recovery codes were not stored, because your account was changed at the same moment. "
+                + "Your old ones may no longer work, so please generate them again.";
+            return;
+        }
+
         message = "You have generated new recovery codes.";
 
         Logger.LogInformation("User with ID '{UserId}' has generated new 2FA recovery codes.", userId);
