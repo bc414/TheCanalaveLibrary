@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0284
+next id: TA-0285
 
 ## Entries
 
@@ -794,4 +794,10 @@ next id: TA-0284
 - do: a tag created or renamed to a name another request has just stored for its type, in whatever case each is written, and a custom name linked just after another request linked it on the same tag, are refused with the message each gets when the other came first, and two tags of one type whose names differ only in case are never both stored
 - why: each looks for the name first and stores after, so the second meets the unique index (23505, `ix_tags_tag_name_tag_type_id` and `ix_fanon_links_normalized_name_base_tag_id`), which neither service translates: a 500 and an Error line; and the check of a tag's name ignores case where its index does not, so `Riley` and `riley` made at one moment are both stored; seen on 2026-12-23 by TA-0280's builder on the running app for a tag's create and for a link, and by its finisher in throwaway interleaving tests of a tag's create, in the same case and in two; the rename by reading; the mistake TA-0039 fixed in other services
 - code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/TagConfigurations.cs
+- added: 2026-12-23
+
+### TA-0284 · bug · An invisible text-direction mark pasted with a web address makes the link lead nowhere
+- do: the text-direction marks (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are left out of what is checked and stored in a story's external link, an outside account's profile address and the address a link in rich text leads to, so that an address copied with one leads where it reads; this holds for an address whichever way TA-0224 treats the marks in other text
+- why: an address copied from another program can carry such a mark unseen, and the framework's parse drops one beside a site's name while the browser does not; seen by TA-0225's builder on 2026-12-23 on the running app, where `PUT /api/stories/1` with `https://` then U+202E then `example.com/a` answered 204 and the row was stored, an address Chrome refuses to parse, as it does with U+200E after the site's name; one at the end of a path is sent to the other site as part of the path, and one before `https://` has the save refused with a message that says the address must start with that; in rich text the sanitizer reads only the address's scheme, so TA-0225's correctness reviewer saw the same address stored in a long description and its link on /story/1 lead nowhere, and one before `https://` has the link's address removed by the save without a word, seen by TA-0225's finisher in a throwaway program
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs
 - added: 2026-12-23
