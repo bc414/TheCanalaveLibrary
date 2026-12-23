@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0323
+next id: TA-0328
 
 ## Entries
 
@@ -869,4 +869,34 @@ next id: TA-0323
 - do: from the press of a confirm dialog's button until its answer, the dialog shows that the action is on its way, as the story delete, report and save-selection dialogs' buttons do, the vouch dialog included
 - why: the dialog stays open until the answer and looks as it did before the press, so on a slow connection the press seems to have done nothing, and Cancel closes the dialog without stopping what was sent; seen by TA-0231's correctness reviewer in WebAssembly on 2026-12-23 with a vouch held for two seconds, the other confirm dialogs by its finisher's reading; that a second press is not sent is TA-0243's
 - code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
+- added: 2026-12-23
+
+### TA-0323 · bug · A page keeps offering what needs a story, a post, a group, a comment or a poll that is gone
+- do: once an action is refused because what it needs is gone, or no longer the viewer's to see, the page keeps the refusal's message, stops offering that action and every other that needs the same thing, and keeps what is typed, to be copied or sent elsewhere: a story's page (its marks, Mark all and the recommendation box), a blog post's page and a chapter's reading page say in place that their subject is gone, as a list's page does; Join on a group's page shows what the page shows to one who may not see the group; the editors of a story, its imported chapters and its arcs, of a chapter, a series, a blog post, a group's blog post, a group, a site announcement, a poll and a tag say so beside the refusal and no longer offer the save, a poll closed meanwhile and a writer who is no longer the group's member or admin counting as gone; the forms that ask for a credit or a lineage link read the author's own stories again and let go of a picked one that is gone, and the tag form its deleted parent tag; a deleted comment stops being offered while the reply typed to it stays; and a story card whose story is gone offers neither its marks nor Add to list
+- why: each of these only shows the message, or reads again something else, so the same press is offered and refused every time: the mistake TA-0238 corrected for a list's page, too many places to be added to it; seen in WebAssembly on 2026-12-23 by TA-0238's builder and correctness reviewer for the two forms, Join, Like and Post Comment on a blog post, Favorite on a story, the reply, and the series', the blog post's and the poll editors, the others by reading; the two editors of a group put the permission message in place of the form, and what was typed goes with it
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.Tests.Unit/StaleRowRefusalTests.cs
+- added: 2026-12-23
+
+### TA-0324 · bug · A blog post that links a story deleted meanwhile is taken away with its text when it is saved
+- do: saving a blog post whose linked story the author has deleted since the page loaded is refused with a message that names the linked story, the form keeps everything typed and picked but that link, and the list of stories to link no longer offers it, so that the next save goes through
+- why: the save answers a missing linked story as one that is not the author's, a permission refusal, which the page takes for not being the post's author: it shows `You don't have permission to edit this post.` in place of the form, and what was typed since the last local backup is gone; seen by TA-0238's builder in WebAssembly on 2026-12-23 on a new post, the edit by reading
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs
+- added: 2026-12-23
+
+### TA-0325 · bug · The author preferences cannot be saved while the pinned story is not published
+- do: an author whose pinned story has been unpublished or taken down can save the other author preferences: the form shows what is pinned and that readers do not see it, or that nothing is; and a story unpublished after the settings page loaded and then picked is refused in words that name it by its title, the list of stories to pin no longer offering it
+- why: the form sends the stored pin, which the list of published stories does not hold, so the box is blank and every save is refused with `Story 10 cannot be pinned by user 4: it must be their own, published, visible story.` until the author picks something in it, and one with no published story left has no box to pick in; the blank box and the refusal seen by TA-0238's builder in WebAssembly on 2026-12-23, the rest by reading
+- code: TheCanalaveLibrary.SharedUI/Profiles/AuthorSettingsForm.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
+- added: 2026-12-23
+
+### TA-0326 · bug · A story's refused save names the tags at fault by number
+- do: when a story's save is refused for a tag that a moderator has deleted, given another type or closed to custom names since the form loaded, the message names each such tag as the form showed it, and the form lets go of what it can no longer save, as DF-0039 has it, the deleted or retyped tag, or the custom name of one closed to them, and keeps the rest, so that the next save goes through or asks for what is then missing
+- why: `Tag(s) 12 don't exist.` tells an author with a dozen tags on the form nothing, and every save is refused until the right one is off it; found by TA-0238's builder on 2026-12-23 by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
+- added: 2026-12-23
+
+### TA-0327 · polish · A new folder refused for its rating is told so in the names of the columns
+- do: a group's folder refused because its rating is above what the group allows says so in the words the folder form uses
+- why: it reads `Folder MaxRating (M) cannot exceed the group's MaxContentRating (T).`; seen by TA-0238's builder in WebAssembly on 2026-12-23, with a group whose rating was lowered while the page was open
+- code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
 - added: 2026-12-23
