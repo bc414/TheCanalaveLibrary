@@ -565,7 +565,12 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         SetActiveUser(_authorA);
         AdoptResultDto result;
         using (IServiceScope scope = NewScope())
-            result = await scope.ServiceProvider.GetRequiredService<IFanonWriteService>().AdoptAsync(_targetTagId, storyId);
+        {
+            IFanonWriteService fanon = scope.ServiceProvider.GetRequiredService<IFanonWriteService>();
+            (await fanon.GetMyAdoptionPageAsync(_targetTagId))!.Rows
+                .Should().ContainSingle(r => r.Collides && r.AlreadyCarried, "the page offers no Adopt either");
+            result = await fanon.AdoptAsync(_targetTagId, storyId);
+        }
 
         result.Adopted.Should().Be(0);
         result.SkippedCollisions.Should().Be(1, "collisions skip, never merge");
@@ -604,7 +609,12 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         SetActiveUser(_authorA);
         AdoptResultDto result;
         using (IServiceScope scope = NewScope())
-            result = await scope.ServiceProvider.GetRequiredService<IFanonWriteService>().AdoptAllAsync(_targetTagId);
+        {
+            IFanonWriteService fanon = scope.ServiceProvider.GetRequiredService<IFanonWriteService>();
+            (await fanon.GetMyAdoptionPageAsync(_targetTagId))!.Rows.Should().HaveCount(2)
+                .And.OnlyContain(r => r.Collides && !r.AlreadyCarried, "the page offers neither spelling");
+            result = await fanon.AdoptAllAsync(_targetTagId);
+        }
 
         result.Adopted.Should().Be(0, "a story holding case-variant duplicates is skipped whole");
         result.SkippedCollisions.Should().Be(2, "both rows report as skipped, not adopted");
@@ -613,6 +623,51 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         ApplicationDbContext verifyDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await verifyDb.StoryCharacters.CountAsync(sc => sc.StoryId == storyId && sc.CharacterTagId == _baseTagId))
             .Should().Be(2, "both original rows are untouched");
+    }
+
+    /// <summary>One name linked on two base tags, both in one story: its rows would both become the tag, so the page
+    /// offers neither and the adoption leaves them, and the author's other story is adopted all the same.</summary>
+    [Theory]
+    [InlineData(TagTypeEnum.Character)]
+    [InlineData(TagTypeEnum.Setting)]
+    public async Task Adopt_AStoryWithTwoLinkedNames_IsSkippedWhole_AndTheOthersAreAdopted(TagTypeEnum axis)
+    {
+        int twoNames = await SeedStoryAsync(_authorA), oneName = await SeedStoryAsync(_authorA);
+        string s = Guid.NewGuid().ToString("N")[..8];
+        Tag first = new() { TagName = $"First-{s}", TagTypeId = axis, AllowCustomName = true };
+        Tag second = new() { TagName = $"Second-{s}", TagTypeId = axis, AllowCustomName = true };
+        Tag target = new() { TagName = $"Target-{s}", TagTypeId = axis, IsFanon = true };
+        using (IServiceScope scope = NewScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            foreach ((int storyId, Tag tag) in new[] { (twoNames, first), (twoNames, second), (oneName, first) })
+            {
+                if (axis == TagTypeEnum.Character)
+                    db.StoryCharacters.Add(new StoryCharacter { StoryId = storyId, CharacterTag = tag, IsOc = true, CustomName = "Riley" });
+                else
+                    db.StoryTags.Add(new StoryTag { StoryId = storyId, Tag = tag, CustomName = "Riley" });
+            }
+            db.FanonLinks.AddRange(
+                new FanonLink { NormalizedName = "riley", BaseTag = first, TargetTag = target, DateLinked = DateTime.UtcNow },
+                new FanonLink { NormalizedName = "riley", BaseTag = second, TargetTag = target, DateLinked = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        SetActiveUser(_authorA);
+        using IServiceScope author = NewScope();
+        IFanonWriteService fanon = author.ServiceProvider.GetRequiredService<IFanonWriteService>();
+        (await fanon.GetMyAdoptionPageAsync(target.TagId))!.Rows.Select(r => (r.StoryId, r.Collides, r.AlreadyCarried))
+            .Should().BeEquivalentTo([(twoNames, true, false), (twoNames, true, false), (oneName, false, false)]);
+
+        (await fanon.AdoptAsync(target.TagId, twoNames)).Should().Be(new AdoptResultDto(0, 2));
+        (await fanon.AdoptAllAsync(target.TagId)).Should().Be(new AdoptResultDto(1, 2));
+
+        using IServiceScope verify = NewScope();
+        ApplicationDbContext verifyDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        List<(int, int, string?)> stored = axis == TagTypeEnum.Character
+            ? [.. (await verifyDb.StoryCharacters.ToListAsync()).Select(c => (c.StoryId, c.CharacterTagId, c.CustomName))]
+            : [.. (await verifyDb.StoryTags.ToListAsync()).Select(t => (t.StoryId, t.TagId, t.CustomName))];
+        stored.Should().BeEquivalentTo([(twoNames, first.TagId, "Riley"), (twoNames, second.TagId, "Riley"), (oneName, target.TagId, (string?)null)]);
     }
 
     // ── Adoption pages + dismissal ─────────────────────────────────────────────

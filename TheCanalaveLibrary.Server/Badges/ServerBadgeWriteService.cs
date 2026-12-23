@@ -81,7 +81,7 @@ public class ServerBadgeWriteService(
         }
 
         // Build key → desired DisplayOrder map (1-based for visible keys).
-        Dictionary<string, int> displayOrders = orderedVisibleKeys
+        Dictionary<string, int> displayOrders = orderedVisibleKeys.Distinct()
             .Select((key, idx) => (key, order: idx + 1))
             .ToDictionary(x => x.key, x => x.order);
 

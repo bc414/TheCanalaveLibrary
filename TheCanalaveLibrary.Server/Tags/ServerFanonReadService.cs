@@ -196,7 +196,7 @@ public class ServerFanonReadService(
         bool dismissed = await readDb.TagAdoptionStates
             .AnyAsync(s => s.UserId == viewerId && s.TargetTagId == targetTagId && s.IsDismissed);
 
-        List<TagAdoptionRowDto> rows = [];
+        List<TagAdoptionRowDto> characters = [], tags = [];
         foreach (var link in links)
         {
             if (link.BaseTypeId == TagTypeEnum.Character)
@@ -214,11 +214,11 @@ public class ServerFanonReadService(
                         Title = sc.Story.StoryListing != null ? sc.Story.StoryListing.StoryTitle : string.Empty,
                         sc.CustomName,
                         sc.Nuance,
-                        Collides = sc.Story.StoryCharacters.Any(other => other.CharacterTagId == targetTagId)
+                        AlreadyCarried = sc.Story.StoryCharacters.Any(other => other.CharacterTagId == targetTagId)
                     })
                     .ToListAsync();
-                rows.AddRange(mine.Select(m => new TagAdoptionRowDto(
-                    m.StoryId, m.Title, link.BaseName, m.CustomName!, m.Nuance, m.Collides)));
+                characters.AddRange(mine.Select(m => new TagAdoptionRowDto(
+                    m.StoryId, m.Title, link.BaseName, m.CustomName!, m.Nuance, false, m.AlreadyCarried)));
             }
             else
             {
@@ -234,16 +234,32 @@ public class ServerFanonReadService(
                         Title = st.Story.StoryListing != null ? st.Story.StoryListing.StoryTitle : string.Empty,
                         st.CustomName,
                         st.Nuance,
-                        Collides = st.Story.StoryTags.Any(other => other.TagId == targetTagId)
+                        AlreadyCarried = st.Story.StoryTags.Any(other => other.TagId == targetTagId)
                     })
                     .ToListAsync();
-                rows.AddRange(mine.Select(m => new TagAdoptionRowDto(
-                    m.StoryId, m.Title, link.BaseName, m.CustomName!, m.Nuance, m.Collides)));
+                tags.AddRange(mine.Select(m => new TagAdoptionRowDto(
+                    m.StoryId, m.Title, link.BaseName, m.CustomName!, m.Nuance, false, m.AlreadyCarried)));
             }
         }
 
-        return new TagAdoptionPageDto(target, dismissed, rows.OrderBy(r => r.StoryTitle).ToList());
+        return new TagAdoptionPageDto(target, dismissed,
+            MarkCollisions(characters).Concat(MarkCollisions(tags)).OrderBy(r => r.StoryTitle).ToList());
+
+        static IEnumerable<TagAdoptionRowDto> MarkCollisions(List<TagAdoptionRowDto> rows)
+        {
+            HashSet<int> colliding = CollidingStories(
+                rows.Select(r => r.StoryId), rows.Where(r => r.AlreadyCarried).Select(r => r.StoryId));
+            return rows.Select(r => r with { Collides = colliding.Contains(r.StoryId) });
+        }
     }
+
+    /// <summary>
+    /// The stories an adoption skips whole, of one kind of row (characters or other tags) that all the links to the
+    /// tag find: those that carry the tag already, and those with two or more rows that would take it, two linked
+    /// names or two spellings of one, since only the author knows which row to keep.
+    /// </summary>
+    protected static HashSet<int> CollidingStories(IEnumerable<int> rowStoryIds, IEnumerable<int> carryingStoryIds) =>
+        [.. carryingStoryIds, .. rowStoryIds.GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key)];
 
     public async Task<IReadOnlyList<MyTagAdoptionSummaryDto>> GetMyAdoptionIndexAsync()
     {

@@ -38,9 +38,12 @@ public sealed record TagAdoptionRowDto(
     string BaseTagName,
     string CustomName,
     string? Nuance,
-    /// <summary>The story already carries the target tag — adoption skips with an explanation
-    /// rather than merging (merging would re-point pairing members).</summary>
-    bool Collides);
+    /// <summary>Adopting would put the target tag on the story twice: the story already carries it, or another of its
+    /// rows would take it too. Adoption skips with an explanation rather than merging (merging would re-point pairing
+    /// members).</summary>
+    bool Collides,
+    /// <summary>The story already carries the target tag.</summary>
+    bool AlreadyCarried = false);
 
 /// <summary>The per-tag adoption page payload (notification target — /tag-adoptions/{tagId}).</summary>
 public sealed record TagAdoptionPageDto(
@@ -54,6 +57,6 @@ public sealed record MyTagAdoptionSummaryDto(
     int PendingRowCount,
     bool IsDismissed);
 
-/// <summary>Adoption outcome: rows adopted vs rows skipped because the story already carries the
-/// target tag.</summary>
+/// <summary>Adoption outcome: rows adopted vs rows skipped because their story would carry the target tag
+/// twice.</summary>
 public sealed record AdoptResultDto(int Adopted, int SkippedCollisions);

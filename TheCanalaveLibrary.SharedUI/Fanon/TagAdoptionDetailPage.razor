@@ -45,7 +45,7 @@
         {
             <p class="text-sm text-(--color-text)">
                 Adopted on @r.Adopted @(r.Adopted == 1 ? "row" : "rows")@(r.SkippedCollisions > 0
-                    ? $" — {r.SkippedCollisions} skipped (those stories already carry the tag)"
+                    ? $" — {r.SkippedCollisions} skipped (those stories would carry the tag twice)"
                     : "").
             </p>
         }
@@ -71,7 +71,7 @@
                         @if (row.Collides)
                         {
                             <span class="ml-auto text-xs text-(--color-text-muted)">
-                                already carries @Page.TargetTag.TagName — adopt would duplicate; edit the story instead
+                                @(row.AlreadyCarried ? $"already carries {Page.TargetTag.TagName}" : "has another name for this tag") — adopt would duplicate; edit the story instead
                             </span>
                         }
                         else

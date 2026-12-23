@@ -14,8 +14,8 @@ namespace TheCanalaveLibrary.Server;
 ///
 /// <para><b>Author half:</b> adoption is always opt-in, never automatic. It mutates rows in
 /// place — naming moves to the tag (IsOc→false, CustomName→null), Nuance and priority survive,
-/// and a character row keeps its stable StoryCharacterId so pairings survive. A story already
-/// carrying the target tag skips with an explanation (merging would re-point pairing members).
+/// and a character row keeps its stable StoryCharacterId so pairings survive. A story that would
+/// carry the target tag twice skips with an explanation (merging would re-point pairing members).
 /// Notification is fired best-effort post-commit (layer2-services.md §"Notification Generation").</para>
 /// </summary>
 public class ServerFanonWriteService(
@@ -234,89 +234,66 @@ public class ServerFanonWriteService(
         if (links.Count == 0)
             throw new KeyNotFoundException($"No fanon link targets tag {targetTagId}.");
 
-        int adopted = 0, skipped = 0;
+        // Every link's rows before any is changed: two links can each find a row of the same story.
+        List<StoryCharacter> characters = [];
+        List<StoryTag> tags = [];
         foreach (var link in links)
         {
             if (link.BaseTypeId == TagTypeEnum.Character)
-            {
-                List<StoryCharacter> mine = await writeDb.StoryCharacters
+                characters.AddRange(await writeDb.StoryCharacters
                     .Where(sc => sc.Story.AuthorId == authorId
                         && sc.CharacterTagId == link.BaseTagId
                         && sc.CustomName != null
                         && sc.CustomName!.ToLower().Trim() == link.NormalizedName
                         && (storyId == null || sc.StoryId == storyId))
-                    .ToListAsync();
-                if (mine.Count == 0) continue;
-
-                List<int> storyIds = mine.Select(m => m.StoryId).Distinct().ToList();
-                HashSet<int> colliding = (await writeDb.StoryCharacters
-                        .Where(sc => storyIds.Contains(sc.StoryId) && sc.CharacterTagId == targetTagId)
-                        .Select(sc => sc.StoryId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                // Intra-story case-variant duplicates ("Saura" AND "saura" on one base tag) are
-                // legal under the case-SENSITIVE DB index but both match this case-INSENSITIVE
-                // group — adopting both would produce two identical (story, target, NULL) rows and
-                // violate the unique index as a raw DbUpdateException. Treat the whole story as a
-                // collision: skip it, explain it, let the author de-duplicate and re-adopt. Writes
-                // can no longer create these (ValidateStructuredTagGatesAsync compares case-
-                // insensitively); this handles rows predating that rule.
-                foreach (int dupStoryId in mine.GroupBy(m => m.StoryId).Where(g => g.Count() > 1).Select(g => g.Key))
-                    colliding.Add(dupStoryId);
-
-                foreach (StoryCharacter row in mine)
-                {
-                    if (colliding.Contains(row.StoryId)) { skipped++; continue; }
-                    // Naming moves to the tag; the note and priority survive; the row id is
-                    // stable so pairing memberships survive (WU-TagFanon 8.6).
-                    row.CharacterTagId = targetTagId;
-                    row.IsOc = false;
-                    row.CustomName = null;
-                    adopted++;
-                }
-            }
+                    .ToListAsync());
             else
-            {
-                List<StoryTag> mine = await writeDb.StoryTags
+                tags.AddRange(await writeDb.StoryTags
                     .Where(st => st.Story.AuthorId == authorId
                         && st.TagId == link.BaseTagId
                         && st.CustomName != null
                         && st.CustomName!.ToLower().Trim() == link.NormalizedName
                         && (storyId == null || st.StoryId == storyId))
-                    .ToListAsync();
-                if (mine.Count == 0) continue;
+                    .ToListAsync());
+        }
 
-                List<int> storyIds = mine.Select(m => m.StoryId).Distinct().ToList();
-                HashSet<int> colliding = (await writeDb.StoryTags
-                        .Where(st => storyIds.Contains(st.StoryId) && st.TagId == targetTagId)
-                        .Select(st => st.StoryId)
-                        .ToListAsync())
-                    .ToHashSet();
+        int adopted = 0;
 
-                // Flat rows can't case-collide within a story (StoryTag's PK is (StoryId, TagId),
-                // so one row per tag), but keep the guard symmetric and defensive.
-                foreach (int dupStoryId in mine.GroupBy(m => m.StoryId).Where(g => g.Count() > 1).Select(g => g.Key))
-                    colliding.Add(dupStoryId);
+        List<int> storyIds = characters.Select(c => c.StoryId).ToList();
+        HashSet<int> colliding = CollidingStories(storyIds, await writeDb.StoryCharacters
+            .Where(sc => storyIds.Contains(sc.StoryId) && sc.CharacterTagId == targetTagId)
+            .Select(sc => sc.StoryId)
+            .ToListAsync());
+        foreach (StoryCharacter row in characters.Where(c => !colliding.Contains(c.StoryId)))
+        {
+            // Naming moves to the tag; the note and priority survive; the row id is
+            // stable so pairing memberships survive (WU-TagFanon 8.6).
+            row.CharacterTagId = targetTagId;
+            row.IsOc = false;
+            row.CustomName = null;
+            adopted++;
+        }
 
-                foreach (StoryTag row in mine)
-                {
-                    if (colliding.Contains(row.StoryId)) { skipped++; continue; }
-                    writeDb.StoryTags.Remove(row);
-                    writeDb.StoryTags.Add(new StoryTag
-                    {
-                        StoryId = row.StoryId,
-                        TagId = targetTagId,
-                        Priority = row.Priority,
-                        CustomName = null,
-                        Nuance = row.Nuance
-                    });
-                    adopted++;
-                }
-            }
+        storyIds = tags.Select(t => t.StoryId).ToList();
+        colliding = CollidingStories(storyIds, await writeDb.StoryTags
+            .Where(st => storyIds.Contains(st.StoryId) && st.TagId == targetTagId)
+            .Select(st => st.StoryId)
+            .ToListAsync());
+        foreach (StoryTag row in tags.Where(t => !colliding.Contains(t.StoryId)))
+        {
+            writeDb.StoryTags.Remove(row);
+            writeDb.StoryTags.Add(new StoryTag
+            {
+                StoryId = row.StoryId,
+                TagId = targetTagId,
+                Priority = row.Priority,
+                CustomName = null,
+                Nuance = row.Nuance
+            });
+            adopted++;
         }
 
         await writeDb.SaveChangesAsync();
-        return new AdoptResultDto(adopted, skipped);
+        return new AdoptResultDto(adopted, characters.Count + tags.Count - adopted);
     }
 }

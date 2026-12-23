@@ -494,6 +494,11 @@ public class ServerStoryWriteService(
         if (mistyped.Count > 0)
             errors.Add($"Tag(s) {string.Join(", ", mistyped)} don't match their stored type — remove and re-add them.");
 
+        // The flat rows' key is (story, tag): EF refuses a second row of one with an InvalidOperationException, a 401.
+        List<int> repeated = dto.StoryTags.GroupBy(st => st.TagId).Where(g => g.Count() > 1).Select(g => g.Key).Order().ToList();
+        if (repeated.Count > 0)
+            errors.Add($"Tag(s) {string.Join(", ", repeated)} are listed more than once.");
+
         List<int> notCharacters = dto.StoryCharacters
             .Where(sc => storedTypes.TryGetValue(sc.CharacterTagId, out TagTypeEnum t) && t != TagTypeEnum.Character)
             .Select(sc => sc.CharacterTagId).Distinct().Order().ToList();

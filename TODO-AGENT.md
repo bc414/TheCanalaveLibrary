@@ -449,12 +449,6 @@ next id: TA-0279
 - code: TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Data/DbErrors.cs
 - added: 2026-12-22
 
-### TA-0220 · bug · Adopting a tag fails when one story has two names linked to it
-- do: adopting a tag skips every row of a story in which two or more rows would take the tag and counts them as skipped, whichever links they come from, as it already does for two spellings of one linked name, and adopts the author's other stories; the adoption page offers no Adopt for such rows, two spellings of one name among them, and says why
-- why: the collision check runs link by link and asks only the database, so rows two links move to the tag in one save are not seen: two characters meet the unique (story, tag, name) index (23505), a 500, two other tags throw EF's own InvalidOperationException, which answers 401, and either way one such story stops the adoption of all the author's stories, nothing being stored; seen by TA-0170's finisher on 2026-12-22 in a throwaway test with one name linked on two base tags, the page's part by reading
-- code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.Tests.Integration/FanonPipelineTests.cs
-- added: 2026-12-22
-
 ### TA-0221 · bug · A message an account page passes to the next one is lost when the visit came from another site
 - do: when a visitor comes back from an outside sign-in and an account page sends them on with a message, the next page shows it: the sign-in page says the outside sign-in failed, and the account page says whether the outside account was added; a link on another site still cannot choose the text such a message shows
 - why: the message travels in a cookie set `SameSite=Strict`, which the browser does not send after a visit that began on another site; seen by TA-0180's correctness reviewer on the running app on 2026-12-22 on the email change page, which no longer passes a message on; the outside sign-in pages by reading, their redirects confirmed to set the same cookie in a throwaway test; the outside sign-in page repeats the `remoteError` its address carries, which today only the strict cookie keeps another site's link from showing; no provider is configured, so no member meets it yet

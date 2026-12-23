@@ -178,7 +178,8 @@ public class StoryTaggingTests(PostgresFixture postgres) : IntegrationTestBase(p
             new StoryTagDTO { TagId = _settingTagId, TagTypeEnum = TagTypeEnum.Setting, CustomName = "Custom Pallet" }
         ]);
 
-        await act.Should().ThrowAsync<StoryValidationException>("tag does not allow custom names");
+        (await act.Should().ThrowAsync<StoryValidationException>("tag does not allow custom names"))
+            .Which.Errors.Should().Contain($"Tag(s) {_settingTagId} do not allow custom names.");
     }
 
     [Fact]

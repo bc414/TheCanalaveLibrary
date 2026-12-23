@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Core;
 /// twice per tag). Author half: adopt per story or in bulk — always opt-in, never automatic —
 /// and reversibly dismiss. Adoption mutates rows in place: naming moves to the tag
 /// (IsOc→false, CustomName→null), Nuance and priority survive, the character row keeps its
-/// stable id so pairings survive; collisions (story already carries the target) skip with an
+/// stable id so pairings survive; collisions (the story would carry the target twice) skip with an
 /// explanation, never merge.
 /// </summary>
 public interface IFanonWriteService : IFanonReadService
