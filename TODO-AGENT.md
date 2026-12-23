@@ -575,12 +575,6 @@ next id: TA-0329
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
 - added: 2026-12-22
 
-### TA-0266 · bug · Opening the login page and cancelling a passkey prompt use up the limit on sign-in tries
-- do: the login page's own requests for passkey options are counted apart from the account forms' posts, under a limit of their own, so that opening the page, or cancelling a passkey prompt a few times, never has a sign-in answered with `Too many requests`
-- why: each opening of the page asks for passkey options by a POST under /Account, and a cancelled prompt costs three more (the options, the form that shows the message, and the reopened page's own request), so three cancelled prompts within a minute spend the ten posts an address has, and the next press opens a bare text page; everyone behind one address shares the ten; seen by TA-0181's builder on the running app on 2026-12-22, the page's own request and then the sent form answered 429; the options still need a limit, since they show whether a typed email has an account with a passkey; the smoke tier's `ServerRenderedPages`, run alone on 2026-12-23, made twelve such posts in about 80 seconds, the last its second two-factor sign-in's, so a run that made them all within one of the limit's minutes would have that sign-in refused
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
-- added: 2026-12-22
-
 ### TA-0267 · bug · A voter cannot hide or show their name on a vote already cast
 - do: in a poll that lets the voter choose, a viewer who has voted can change `Hide my name from the voter list` alone: `Update vote` becomes available, and pressing it stores the same options with the new choice
 - why: the button is available only while the ticked options differ from the stored vote, though the server takes the same options with the other choice for exactly this, so the box can be ticked with nothing to send it and the name stays on the voter list; found by TA-0192's finisher's reading on 2026-12-23, not driven
@@ -637,8 +631,8 @@ next id: TA-0329
 
 ### TA-0277 · polish · Integration tests that post to the account pages fail when run close together
 - do: each Integration test that posts to an account page posts from an address of its own, as `RefusedAccountChangeTests` does, so no choice or order of the classes makes one fail
-- why: the test host gives every request one address, and the server refuses its eleventh post under /Account within a minute with a 429; seen by TA-0219's finisher on 2026-12-23, where the sign-in, emailed-link, content-gate, account and passkey classes run together failed `AccountProfilePageTests`, which passes with fewer of them; the full run has held only because other classes come between
-- code: TheCanalaveLibrary.Tests.Integration/AccountProfilePageTests.cs, TheCanalaveLibrary.Tests.Integration/PasskeyRequestOptionsTests.cs, TheCanalaveLibrary.Tests.Integration/SignInReturnUrlTests.cs
+- why: the test host gives every request one address, and the server refuses its eleventh account form within a minute with a 429; seen by TA-0219's finisher on 2026-12-23, where the sign-in, emailed-link, content-gate, account and passkey classes run together failed `AccountProfilePageTests`, which passes with fewer of them; the full run has held only because other classes come between
+- code: TheCanalaveLibrary.Tests.Integration/AccountProfilePageTests.cs, TheCanalaveLibrary.Tests.Integration/SignInReturnUrlTests.cs
 - added: 2026-12-23
 
 ### TA-0278 · bug · Inviting authors to adopt a tag fails when another request stores a row for one of them at that moment

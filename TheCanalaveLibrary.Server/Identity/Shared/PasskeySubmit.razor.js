@@ -12,7 +12,8 @@ async function fetchWithErrorHandling(url, options = {}) {
     if (!response.ok) {
         const text = await response.text();
         console.error(text);
-        throw new Error(`The server responded with status ${response.status}.`);
+        // The limit on these requests answers in words for the visitor, which the page then shows.
+        throw new Error(response.status === 429 ? text : `The server responded with status ${response.status}.`);
     }
     return response;
 }

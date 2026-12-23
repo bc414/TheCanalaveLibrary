@@ -8,9 +8,9 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// The HTTP edge rate limiter through the real pipeline (security.md §"HTTP Edge Rate
-/// Limiting"): per-IP fixed window (10/min) on POST /Account/*, and the "TagWrites" policy
-/// (30/min) on the tag write endpoints. The requests deliberately carry garbage bodies — the
-/// limiter middleware counts the request before antiforgery/model-binding rejects it, so the
+/// Limiting"): per-IP fixed window (10/min) on POST /Account/*, one of their own (30/min) on the
+/// requests for passkey options, and the "TagWrites" policy (30/min) on the tag write endpoints.
+/// The requests deliberately carry garbage bodies — the limiter middleware counts the request before antiforgery/model-binding rejects it, so the
 /// tests never need a real form post, and 400s on the way to the 429 are expected. In the
 /// TestServer every request shares one partition (no RemoteIpAddress → "unknown"), which is
 /// exactly what a single-attacker window looks like.
@@ -68,6 +68,29 @@ public sealed class HttpRateLimitTests(PostgresFixture postgres) : IntegrationTe
         // The body is load-bearing: UseStatusCodePagesWithReExecute answers a body-less rejected GET
         // with the HTML status-code page.
         (await rejected.Content.ReadAsStringAsync()).Should().NotBeEmpty();
+    }
+
+    /// <summary>The login page asks for passkey options as it opens and at each prompt, so its requests use up a
+    /// limit of their own and never the sign-in tries.</summary>
+    [Theory]
+    [InlineData("/Account/PasskeyRequestOptions")]
+    [InlineData("/Account/PasskeyCreationOptions")]
+    public async Task PasskeyOptions_HaveALimitOfTheirOwn_ThatLeavesTheAuthFormsTheirs(string path)
+    {
+        using HttpClient client = _factory.CreateClient();
+
+        for (int i = 0; i < 30; i++)
+        {
+            using HttpResponseMessage allowed = await PostAsync(client, path);
+            allowed.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests,
+                $"request {i + 1} is within the 30/min window");
+        }
+
+        using HttpResponseMessage rejected = await PostAsync(client, path);
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+
+        using HttpResponseMessage signIn = await PostAsync(client, "/Account/Login");
+        signIn.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
     }
 
     [Fact]

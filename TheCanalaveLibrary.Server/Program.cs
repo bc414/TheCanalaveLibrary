@@ -285,6 +285,7 @@ builder.Services.AddSingleton<MessagingUnsubscribeTokenService>();
 
 // HTTP edge rate limiting (WU-Security) — covers the plain-HTTP surfaces, plus "TagWrites", whose
 // services are also reachable over the circuit (so it binds WASM callers only). The policy set: the per-IP window on the /Account/* auth form posts (credential-stuffing damping),
+// the one beside it on the requests for passkey options,
 // "TagWrites" on /api/tags writes, "Unsubscribe" on the anonymous one-click links, and the
 // "ImportParse" / "ExportGenerate" concurrency limiters on work that never commits. User writes
 // (comments, uploads, …) are throttled at the service layer instead — they travel over the
@@ -308,17 +309,23 @@ builder.Services.AddRateLimiter(options =>
             "Too many requests - please slow down and try again shortly.", cancellationToken);
     };
 
-    // Global limiter: tight per-IP window on auth form posts only; everything else unlimited.
+    // Global limiter: tight per-IP window on auth form posts, a wider one of their own on the requests for
+    // passkey options; everything else unlimited.
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
     {
-        if (HttpMethods.IsPost(httpContext.Request.Method) &&
-            httpContext.Request.Path.StartsWithSegments("/Account"))
+        PathString path = httpContext.Request.Path;
+        if (HttpMethods.IsPost(httpContext.Request.Method) && path.StartsWithSegments("/Account"))
         {
+            // PasskeySubmit's script sends these, one as the login page opens and one at each prompt, so counted
+            // with the forms they would use up the sign-in tries. Each form sent costs up to two, its prompt's and
+            // the reopened page's: thirty cover the ten forms and ten openings beside them. Never unlimited,
+            // since the request options show whether a typed email has an account with a passkey.
+            bool passkeyOptions = path == "/Account/PasskeyRequestOptions" || path == "/Account/PasskeyCreationOptions";
             return RateLimitPartition.GetFixedWindowLimiter(
-                $"auth:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                $"{(passkeyOptions ? "passkey" : "auth")}:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 10,
+                    PermitLimit = passkeyOptions ? 30 : 10,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0, // reject immediately — never delay a brute-forcer politely
                 });

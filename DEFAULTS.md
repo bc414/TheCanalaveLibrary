@@ -228,7 +228,7 @@ next id: DF-0053
 
 ### DF-0038 · unseen · Whether a typed email shows a stranger that it has an account with a passkey
 - default: the passkey sign-in answers whoever sends an email with the ids of its account's passkeys, so a stranger can learn that the address has an account here and a passkey; an email with no account gets the empty list an empty field gets
-- why: the browser needs the ids to ask for a passkey the device cannot list by itself, such as one on an older security key; registration already says when an address is taken, and the limit on account posts slows a search through many
+- why: the browser needs the ids to ask for a passkey the device cannot list by itself, such as one on an older security key; registration already says when an address is taken, and the limit that requests for passkey options have of their own slows a search through many
 - code: TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/Identity/Shared/PasskeySubmit.razor.js, TheCanalaveLibrary.Server/Program.cs
 - taken: 2026-12-22
 

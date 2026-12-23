@@ -76,7 +76,7 @@ Minimal-API endpoints in a feature-cluster extension class —
   `RequireAuthorization()`. **A write whose service enforces a token bucket takes no
   `RequireRateLimiting(...)`**: the service bucket already covers both transports, and an edge
   policy would limit WASM callers twice. Edge policies are for
-  plain-HTTP surfaces (the auth window, `Unsubscribe`, the `ImportParse` / `ExportGenerate`
+  plain-HTTP surfaces (the `/Account` windows, `Unsubscribe`, the `ImportParse` / `ExportGenerate`
   concurrency limiters), with one standing exception: `TagWrites`, on the moderator tag API and
   Fanon's author half. Both are also reachable over the circuit, so it binds WASM callers only
   (`security.md` §"Unthrottled write surfaces", moderator/admin-gated row; §"HTTP Edge Rate
