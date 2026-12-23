@@ -63,11 +63,10 @@ public class ServerContentRevealService(
         if (activeUser.UserId is not int userId)
             throw new InvalidOperationException("Managing reveals requires an authenticated user.");
 
-        UserContentReveal? row = await writeDb.UserContentReveals.FindAsync(userId, entityType, entityId);
-        if (row is null) return; // already gone — removal is idempotent
-
-        writeDb.UserContentReveals.Remove(row);
-        await writeDb.SaveChangesAsync();
+        // Idempotent and set-based: a concurrent double removal's loser deletes 0 rows instead of a 500.
+        await writeDb.UserContentReveals
+            .Where(r => r.UserId == userId && r.EntityType == entityType && r.EntityId == entityId)
+            .ExecuteDeleteAsync();
     }
 
     /// <summary>

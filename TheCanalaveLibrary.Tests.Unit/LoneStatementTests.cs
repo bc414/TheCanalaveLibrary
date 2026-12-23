@@ -18,13 +18,14 @@ public class LoneStatementTests
     private static readonly string[] Exceptions =
     [
         // Called only inside its caller's WriteTransaction.
-        "ReportLedger.cs", "ServerChapterWriteService.cs", "ServerFanonWriteService.cs", "ServerStoryWriteService.cs",
+        "ReportLedger.cs", "ServerChapterWriteService.cs", "ServerFanonWriteService.cs", "ServerPollWriteService.cs",
+        "ServerSavedTagSelectionWriteService.cs", "ServerStoryWriteService.cs", "ServerStoryWriteService.cs",
         "ServerTagWriteService.cs", "SpotlightPlacementRelease.cs", "SpotlightPlacementRelease.cs",
         .. Enumerable.Repeat("TptDelete.cs", 9),
         // An ExecuteUpdate whose second run finds the same rows, so it answers as the first did: 0 means the row
         // is not there.
         "MessagingEmailEndpoints.cs", "ServerFollowingWriteService.cs", "ServerMessagingWriteService.cs",
-        "ServerUserSettingsService.cs",
+        "ServerUserSettingsService.cs", "ServerUserSettingsService.cs",
         // An ExecuteUpdate whose second run does find 0 rows, and 0 only leads to a look for the account.
         "NotificationSettingUpsert.cs",
         // Run again by what drives it: the buffer takes a failed batch back, and the next daily pass recomputes

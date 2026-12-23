@@ -692,6 +692,45 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         stored.Should().BeEquivalentTo([(twoNames, first.TagId, "Riley"), (twoNames, second.TagId, "Riley"), (oneName, target.TagId, (string?)null)]);
     }
 
+    /// <summary>Another write of one of the author's stories at the moment of an adoption, which locks the story as the
+    /// adoption and a story's save do: that story is taken as the other left it, and the other story is adopted.</summary>
+    [Theory]
+    [InlineData("adopted", 1, 0)]
+    [InlineData("saved with the tag", 1, 1)]
+    [InlineData("saved as it was", 2, 0)]
+    public async Task AdoptAll_WhileOneStoryIsWritten_TakesItAsThatLeftIt(string other, int adopted, int skipped)
+    {
+        int storyId = await SeedStoryAsync(_authorA), otherStoryId = await SeedStoryAsync(_authorA);
+        string s = Guid.NewGuid().ToString("N")[..8];
+        Tag first = new() { TagName = $"First-{s}", TagTypeId = TagTypeEnum.Setting, AllowCustomName = true };
+        Tag target = new() { TagName = $"Target-{s}", TagTypeId = TagTypeEnum.Setting, IsFanon = true };
+        using (IServiceScope scope = NewScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(
+                new StoryTag { StoryId = storyId, Tag = first, CustomName = "Riley" },
+                new StoryTag { StoryId = otherStoryId, Tag = first, CustomName = "Riley" },
+                new FanonLink { NormalizedName = "riley", BaseTag = first, TargetTag = target, DateLinked = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        string delete = $"DELETE FROM story_tags WHERE story_id = {storyId};";
+        string addNamed = $"INSERT INTO story_tags (story_id, tag_id, priority, custom_name) VALUES ({storyId}, {first.TagId}, 1, 'Riley');";
+        string addTarget = $"INSERT INTO story_tags (story_id, tag_id, priority) VALUES ({storyId}, {target.TagId}, 1);";
+
+        SetActiveUser(_authorA);
+        using IServiceScope author = NewScope();
+        await WhileUncommittedAsync($"SELECT 1 FROM stories WHERE story_id = {storyId} FOR NO KEY UPDATE;" + other switch
+        {
+            "adopted" => delete + addTarget,
+            "saved with the tag" => addTarget,
+            _ => delete + addNamed,
+        }, async () => (await author.ServiceProvider.GetRequiredService<IFanonWriteService>().AdoptAllAsync(target.TagId))
+            .Should().Be(new AdoptResultDto(adopted, skipped)));
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_tags WHERE tag_id = {target.TagId}"))
+            .Should().Be(2, "each of the two stories carries the tag, once");
+    }
+
     // ── Adoption pages + dismissal ─────────────────────────────────────────────
 
     [Fact]

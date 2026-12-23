@@ -29,13 +29,30 @@ internal static class WriteTransaction
     /// what a rolled-back attempt left tracked. Emptying it is safe because a circuit's
     /// <see cref="WriteGate"/> runs one call at a time on this context, and a request makes one. Post-commit
     /// work (counters, notifications, blob deletes) follows the call, never inside the delegate.
+    /// <para>
+    /// A row the delegate read and another write deleted before its save starts it over too, on what is there now,
+    /// so the call answers as it would after that delete: the rest of its work done, or its own refusal. Bounded, so
+    /// rows deleted again and again under it still end in the <see cref="RowDeletedException"/>.
+    /// </para>
     /// </summary>
-    internal static Task<T> RunAsync<T>(ApplicationDbContext writeDb, Func<Task<T>> write) =>
-        CommitOnceAsync(writeDb, _ =>
+    internal static async Task<T> RunAsync<T>(ApplicationDbContext writeDb, Func<Task<T>> write)
+    {
+        for (int attempt = 1; ; attempt++)
         {
-            writeDb.ChangeTracker.Clear();
-            return write();
-        }, CancellationToken.None);
+            try
+            {
+                return await CommitOnceAsync(writeDb, _ =>
+                {
+                    writeDb.ChangeTracker.Clear();
+                    return write();
+                }, CancellationToken.None);
+            }
+            catch (RowDeletedException) when (attempt < 3)
+            {
+                // Rolled back: the next attempt reads again.
+            }
+        }
+    }
 
     /// <inheritdoc cref="RunAsync{T}"/>
     internal static Task RunAsync(ApplicationDbContext writeDb, Func<Task> write) =>

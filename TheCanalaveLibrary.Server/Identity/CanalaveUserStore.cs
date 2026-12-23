@@ -28,7 +28,8 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
         {
             await SaveChanges(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        // Another change to the account, or a login or passkey this one removes that is already gone.
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException or RowDeletedException)
         {
             return IdentityResult.Failed(ErrorDescriber.ConcurrencyFailure());
         }

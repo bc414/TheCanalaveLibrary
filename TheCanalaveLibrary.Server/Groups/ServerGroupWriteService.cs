@@ -303,13 +303,12 @@ public class ServerGroupWriteService(
         int userId = ActiveUser.RequireUserId();
 
         GroupStory? gs = await writeDb.GroupStories
-            .Include(gs => gs.GroupFolders)
             .FirstOrDefaultAsync(gs => gs.GroupStoryId == groupStoryId);
         if (gs is null) throw new KeyNotFoundException($"GroupStory {groupStoryId} not found.");
 
         await RequireAdminAsync(gs.GroupId, userId);
 
-        // Folder assignments cascade from GroupStory deletion (many-to-many join cleared by EF).
+        // Folder assignments cascade in the database, so one gone since is no failure.
         writeDb.GroupStories.Remove(gs);
         await writeDb.SaveChangesAsync();
     }
@@ -350,7 +349,9 @@ public class ServerGroupWriteService(
         }
     }
 
-    public async Task UnassignStoryFromFolderAsync(int groupStoryId, int groupFolderId)
+    // The load runs in the transaction too: a story taken out of the folder meanwhile starts it over, and nothing is
+    // left to take out.
+    public Task UnassignStoryFromFolderAsync(int groupStoryId, int groupFolderId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -366,7 +367,7 @@ public class ServerGroupWriteService(
             gs.GroupFolders.Remove(folder);
 
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     // ── Folder management ─────────────────────────────────────────────────────────
 
@@ -539,7 +540,9 @@ public class ServerGroupWriteService(
         }
     }
 
-    public async Task SwapFoldersAsync(int upperFolderId, int lowerFolderId)
+    // The load runs in the transaction too: the renumbering names every sibling it read, so one deleted meanwhile
+    // starts it over.
+    public Task SwapFoldersAsync(int upperFolderId, int lowerFolderId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -567,7 +570,7 @@ public class ServerGroupWriteService(
         for (int i = 0; i < siblings.Count; i++)
             siblings[i].SortOrder = i;
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     // ── Private helpers ───────────────────────────────────────────────────────────
 

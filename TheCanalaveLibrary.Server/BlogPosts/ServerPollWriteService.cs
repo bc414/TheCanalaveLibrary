@@ -122,6 +122,9 @@ public class ServerPollWriteService(
     /// <summary><see cref="UpdatePollAsync"/>'s work, inside its transaction.</summary>
     private async Task ApplyEditAsync(int pollId, PollEditDto dto)
     {
+        // Locked until the commit, before it is read: a second edit waits, then finds the options the first added, and
+        // a poll deleted meanwhile answers as a missing one.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM base_polls WHERE poll_id = {pollId} FOR NO KEY UPDATE");
         BasePoll poll = await LoadAuthorizedPollWithOptionsAsync(pollId);
 
         DateTime now = DateTime.UtcNow;
@@ -280,15 +283,18 @@ public class ServerPollWriteService(
         await writeDb.SaveChangesAsync();
     }
 
-    public async Task DeletePollAsync(int pollId)
+    public Task DeletePollAsync(int pollId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
+        // Locked as an edit locks it, before it is read: the delete names each option it read, and takes them before
+        // the poll, so an edit under way would otherwise remove one of them or deadlock with it.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM base_polls WHERE poll_id = {pollId} FOR NO KEY UPDATE");
         BasePoll poll = await LoadAuthorizedPollWithOptionsAsync(pollId);
 
         // Tracked TPT delete: EF issues child-then-base DELETE in one transaction; options and
         // votes cascade (ExecuteDeleteAsync is unsupported on TPT base-type sets — WU31.5).
         writeDb.Polls.Remove(poll);
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     public async Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously)
     {
@@ -374,7 +380,7 @@ public class ServerPollWriteService(
         {
             await writeDb.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (IsLostVoteRace(ex))
+        catch (Exception ex) when (IsLostVoteRace(ex))
         {
             // Lost to a request that left exactly what this one asked for (the voter's own double submit:
             // two tabs, a client retry): the vote stands as cast, so this is a success, as an owner ruling's
@@ -402,7 +408,7 @@ public class ServerPollWriteService(
     /// <see cref="VotesStandAsRequestedAsync"/>, between success and <see cref="VoteRaceMessage"/>). Each
     /// constraint is matched by name, so any other failure stays a genuine fault:
     /// <list type="bullet">
-    ///   <item>a 0-row delete or update (<see cref="DbUpdateConcurrencyException"/>): another request
+    ///   <item>a 0-row delete or update (<see cref="RowDeletedException"/>): another request
     ///   removed the row first;</item>
     ///   <item>23505 on the single-choice guard or the (option, user) index: the same voter's other
     ///   request inserted first;</item>
@@ -410,8 +416,8 @@ public class ServerPollWriteService(
     ///   FK (the option, or the whole poll, was deleted).</item>
     /// </list>
     /// </summary>
-    private static bool IsLostVoteRace(DbUpdateException ex) =>
-        ex is DbUpdateConcurrencyException
+    private static bool IsLostVoteRace(Exception ex) =>
+        ex is RowDeletedException
         || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.SingleChoiceIndex)
         || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.OptionUserIndex)
         || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, PollVoteConfiguration.PollModeForeignKey)

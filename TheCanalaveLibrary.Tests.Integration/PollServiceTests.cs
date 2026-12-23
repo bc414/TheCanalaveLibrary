@@ -537,6 +537,50 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
             .Equal((ids[0], "Turtwig"), (ids[1], "Chimchar"), (ids[2], "Piplup"));
     }
 
+    /// <summary>Two edits at one moment, each adding an option: the later answers as if the first had come before it.</summary>
+    [Theory]
+    [InlineData("Shinx")]
+    [InlineData("Buneary")]
+    public async Task Update_WhileAnotherEditAddsAnOption_TakesItIn_OrIsRefusedItsText(string added)
+    {
+        int pollId = await CreateSitePollAsync();   // Turtwig, Chimchar, Piplup
+        PollEditDto dto = NewDto();
+        dto.Options = [.. (await GetPollAsync(pollId, _voterId)).Options.Select(o => new PollOptionEditDto(o.PollOptionId, o.Text)), new(null, added)];
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using (IServiceScope scope = NewScope())
+            await WhileUncommittedAsync($"""
+                SELECT 1 FROM base_polls WHERE poll_id = {pollId} FOR NO KEY UPDATE;
+                INSERT INTO poll_options (poll_id, text, sort_order) VALUES ({pollId}, 'Buneary', 3);
+                """, async () =>
+            {
+                Func<Task> update = () => scope.ServiceProvider.GetRequiredService<IPollWriteService>().UpdatePollAsync(pollId, dto);
+                if (added == "Buneary")
+                    await update.Should().ThrowAsync<PollValidationException>();
+                else
+                    await update.Should().NotThrowAsync();
+            });
+
+        (await GetPollAsync(pollId, _modId, asMod: true)).Options.Select(o => o.Text).Should()
+            .BeEquivalentTo(new[] { "Turtwig", "Chimchar", "Piplup", "Buneary", added }.Distinct());
+    }
+
+    [Fact]
+    public async Task Delete_WhileAnEditRemovesAnOption_WaitsBeforeItTakesTheOptions()
+    {
+        int pollId = await CreateSitePollAsync();
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using IServiceScope scope = NewScope();
+
+        await WhileUncommittedAsync($"SELECT 1 FROM base_polls WHERE poll_id = {pollId} FOR NO KEY UPDATE",
+            () => scope.ServiceProvider.GetRequiredService<IPollWriteService>().DeletePollAsync(pollId), then: $"""
+                SELECT 1 FROM poll_options WHERE poll_id = {pollId} FOR UPDATE NOWAIT;
+                DELETE FROM poll_options WHERE poll_id = {pollId} AND sort_order = 0;
+                """);
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_polls")).Should().Be(0);
+    }
+
     [Theory]
     [InlineData("Chimchar", "Turtwig", "Piplup")]   // a swap
     [InlineData("Chimchar", "Piplup", "Turtwig")]   // a longer cycle

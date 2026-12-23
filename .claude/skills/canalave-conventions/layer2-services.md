@@ -2351,6 +2351,16 @@ resolved in the statement at Read Committed: its create locks the parent row (`F
 before the read, so the next create waits and reads the number after it, while the unique index stays
 the guarantee.
 
+**A tracked save whose row was deleted since it was read answers as the same call does once it is gone.**
+`ApplicationDbContext` turns EF's `DbUpdateConcurrencyException` into `RowDeletedException`, a
+`KeyNotFoundException`, so an edit or a delete of one record needs nothing: it answers 404. A save that also
+changes or deletes rows beside its record (a list renumbered whole, a sweep, a loaded child collection) loads
+them inside `WriteTransaction.RunAsync`, which starts over on what is left when one of them goes, or catches the
+exception and answers for itself. An edit that rebuilds its record's child rows locks the record there before it
+loads it (`FOR NO KEY UPDATE`): a second edit then waits, and the children's foreign key or unique index never
+fails first. An `ExecuteUpdate` that edits a record checks its rows-affected, unless the call accepts work already
+done. A new write that gives an answer of its own gets a case in `ParentDeletedMidWriteTests`.
+
 ## Site Settings (`ISiteSettingsReadService`/`ISiteSettingsWriteService`) — DB-Backed Mod-Editable Runtime Knobs
 
 `SiteSettings/` is a cross-cutting cluster (see `SKILL.md` "Code Organization"): **runtime tuning

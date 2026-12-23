@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,9 +14,12 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// others still held the mistake, so every foreign key the model maps to a row the site deletes is in one of
 /// two tables here: <see cref="Writes"/> drives the writes that can lose their parent, the delete interleaved
 /// on its own connection just before the insert, or still uncommitted when the write starts, and
-/// <see cref="NotDriven"/> holds the keys no case drives, each group with its reason, some of them still answered
-/// with a 500. A new foreign key fails the inventory until it is placed; a new write through a key already here
-/// does not, and the flush of views is in <see cref="ViewCountFlushTests"/>, its table having no model.
+/// <see cref="NotDriven"/> holds the keys no case drives, each group with its reason. A new foreign key fails the
+/// inventory until it is placed; a new write through a key already here does not, and the flush of views is in
+/// <see cref="ViewCountFlushTests"/>, its table having no model.
+/// A row the write itself changes can go the same way, and its save then finds nothing to change. The context
+/// answers that as not found (<see cref="RowDeletedException"/>), which <see cref="RowWrites"/> drives with one edit
+/// and one delete, beside the writes that give an answer of their own.
 /// Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
@@ -241,6 +245,58 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 s => s.UpdateTagAsync(new() { TagId = otherId, TagName = "Child", TagTypeId = TagTypeEnum.Character, ParentTagId = tagId }),
                 "The selected parent tag does not exist.");
         },
+        ["saved_tag_selection_entries.tag_id · Create"] = async t =>
+        {
+            (int tagId, int otherId) = await t.SeedTagsAsync();
+            await t.WaitsAndRefusesAsync<ISavedTagSelectionWriteService, SavedTagSelectionValidationException>($"DELETE FROM tags WHERE tag_id = {tagId}",
+                s => s.CreateAsync(new("Mine", null, false, [otherId], [tagId])), $"Tag(s) {tagId} don't exist.");
+        },
+        ["saved_tag_selection_entries.tag_id · Update"] = async t =>
+        {
+            (int tagId, int otherId) = await t.SeedTagsAsync();
+            int id = await t.WithAsync<ISavedTagSelectionWriteService, int>(s => s.CreateAsync(new("Mine", null, false, [otherId], [])));
+            await t.WaitsAndRefusesAsync<ISavedTagSelectionWriteService, SavedTagSelectionValidationException>($"DELETE FROM tags WHERE tag_id = {tagId}",
+                s => s.UpdateAsync(id, new(IncludedTagIds: [tagId])), $"Tag(s) {tagId} don't exist.");
+        },
+        ["saved_tag_selection_entries.tag_id · CopyPublicSelection"] = async t =>
+        {
+            (int tagId, int otherId) = await t.SeedTagsAsync();
+            SavedTagSelection source = new()
+            {
+                UserId = t._targetId, Nickname = "Theirs", IsPublic = true, DateCreated = DateTime.UtcNow,
+                Entries = [new() { TagId = tagId }, new() { TagId = otherId }],
+            };
+            await t.SeedAsync(source);
+            int copyId = 0;
+            await t.LeavesOutAsync<ISavedTagSelectionWriteService>($"""
+                UPDATE saved_tag_selections SET nickname = 'Fewer' WHERE saved_tag_selection_id = {source.SavedTagSelectionId};
+                DELETE FROM saved_tag_selection_entries WHERE tag_id = {tagId};
+                DELETE FROM tags WHERE tag_id = {tagId};
+                """, async s => copyId = await s.CopyPublicSelectionAsync(source.SavedTagSelectionId));
+            (await t.CountAsync($"SELECT tag_id AS \"Value\" FROM saved_tag_selection_entries WHERE saved_tag_selection_id = {copyId}"))
+                .Should().Be(otherId, "a tag its owner took out meanwhile is not copied");
+        },
+        ["tag_adoption_states.target_tag_id · SetDismissed"] = async t =>
+        {
+            (int tagId, _) = await t.SeedTagsAsync();
+            await t.RefusesAsync<ServerFanonWriteService, KeyNotFoundException>("INSERT INTO tag_adoption_states",
+                $"DELETE FROM tags WHERE tag_id = {tagId};", s => s.SetDismissedAsync(tagId, true), $"Tag {tagId} not found.");
+        },
+        ["story_characters.story_id · UpdateStory"] = async t =>
+        {
+            (int tagId, _) = await t.SeedTagsAsync();
+            StoryUpdateDTO story = await t.FilledAsync(new StoryUpdateDTO { StoryId = t._ownStoryId });
+            story.StoryCharacters.Add(new() { CharacterTagId = tagId });
+            await t.WaitsAndRefusesAsync<IStoryWriteService, KeyNotFoundException>(t.DeleteOwnStory,
+                s => s.UpdateStoryAsync(story), $"Story with ID {t._ownStoryId} not found.");
+        },
+        ["poll_options.poll_id · UpdatePoll"] = async t =>
+        {
+            (int pollId, PollEditDto poll) = await t.SeedPollAsync();
+            poll.Options.Add(new(null, "Chimchar"));
+            await t.WaitsAndRefusesAsync<IPollWriteService, KeyNotFoundException>($"DELETE FROM base_polls WHERE poll_id = {pollId};",
+                s => s.UpdatePollAsync(pollId, poll), $"Poll {pollId} not found.");
+        },
         ["story_arcs.story_id · CreateArc"] = t => t.RefusesAsync<ServerStoryArcWriteService, KeyNotFoundException>(
             "SELECT 1 FROM stories", t.DeleteOwnStory, s => s.CreateArcAsync(new(t._ownStoryId, "Arc", 1, 1, [])), $"Story {t._ownStoryId} not found."),
         ["chapters.story_id · CreateChapter"] = t => t.RefusesAsync<ServerChapterWriteService, KeyNotFoundException>(
@@ -397,6 +453,166 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         },
     };
 
+    /// <summary>The writes that lose a row they change, keyed "the row · write": each answers as the same call does once
+    /// that row is gone, refused where it was the record itself, done with the rest where it was a part of the work.</summary>
+    private static readonly Dictionary<string, Func<ParentDeletedMidWriteTests, Task>> RowWrites = new()
+    {
+        ["the series · UpdateSeries"] = t => t.RefusesAsync<ServerSeriesWriteService, KeyNotFoundException>("UPDATE series",
+            $"DELETE FROM series WHERE series_id = {t._seriesId};", s => s.UpdateSeriesAsync(new() { SeriesId = t._seriesId, Name = "Renamed" }), "*"),
+        ["the series · DeleteSeries"] = t => t.RefusesAsync<ServerSeriesWriteService, KeyNotFoundException>("DELETE FROM series",
+            $"DELETE FROM series WHERE series_id = {t._seriesId};", s => s.DeleteSeriesAsync(t._seriesId), "*"),
+        ["a story of the series · SwapStories"] = async t =>
+        {
+            int otherStoryId = await t.SeedStoryAsync(t._actorId);
+            foreach (int storyId in new[] { t._ownStoryId, otherStoryId })
+                await t.WithAsync<ISeriesWriteService>(s => s.AddStoryAsync(t._seriesId, storyId));
+            await t.RefusesAsync<ServerSeriesWriteService, SeriesValidationException>("UPDATE series_entries", $"DELETE FROM series_entries WHERE story_id = {otherStoryId};",
+                s => s.SwapStoriesAsync(t._seriesId, t._ownStoryId, otherStoryId), "The stories were reordered after this list loaded*");
+        },
+
+        ["the declined credit · RequestAcknowledgment"] = async t =>
+        {
+            await t.SeedAsync(new StoryAcknowledgment
+            {
+                StoryId = t._ownStoryId, AcknowledgedUserId = t._targetId, AcknowledgmentRoleId = 1, StatusId = StoryAcknowledgmentStatus.Declined,
+            });
+            await t.InterleaveAsync<ServerStoryAcknowledgmentWriteService>("INSERT INTO story_acknowledgments", "DELETE FROM story_acknowledgments;",
+                s => s.RequestAcknowledgmentAsync(new() { StoryId = t._ownStoryId, AcknowledgedUserId = t._targetId, AcknowledgmentRoleId = 1 }));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_acknowledgments WHERE status_id = {(short)StoryAcknowledgmentStatus.Pending}"))
+                .Should().Be(1, "a revoked credit can be asked for again");
+        },
+        ["the rejected link · RequestLineage"] = async t =>
+        {
+            await t.SeedAsync(new StoryLineage
+            {
+                SourceStoryId = t._ownStoryId, TargetStoryId = t._storyId, RelationshipTypeId = 1, StatusId = StoryLineageStatus.Rejected,
+            });
+            await t.InterleaveAsync<ServerStoryLineageWriteService>("INSERT INTO story_lineages", "DELETE FROM story_lineages;",
+                s => s.RequestLineageAsync(new() { SourceStoryId = t._ownStoryId, TargetStoryId = t._storyId, TypeId = 1 }));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_lineages WHERE status_id = {(short)StoryLineageStatus.Pending}"))
+                .Should().Be(1, "a removed link can be asked for again");
+        },
+        ["the story · the word count after UpdateChapterContent"] = async t =>
+        {
+            int chapterId = await t.WithAsync<IChapterWriteService, int>(s => s.CreateChapterAsync(new() { StoryId = t._ownStoryId, ChapterText = "<p>one</p>" }));
+            await t.WithAsync<IChapterWriteService>(s => s.SetPublishedAsync(chapterId, true));
+            int contentId = await t.CountAsync($"SELECT primary_content_id::int AS \"Value\" FROM chapters WHERE chapter_id = {chapterId}");
+            await t.InterleaveAsync<ServerChapterWriteService>("UPDATE stories", t.DeleteOwnStory,
+                s => s.UpdateChapterContentAsync(new() { ChapterContentId = contentId, ChapterText = "<p>one two</p>" }));
+        },
+        ["a chapter's mark · SetAllChaptersRead, unread"] = async t =>
+        {
+            await t.SeedChapterAsync(t._storyId, chapterNumber: 2);
+            await t.WithAsync<IChapterReadMarkWriteService>(s => s.SetAllChaptersReadAsync(t._storyId, isRead: true));
+            await t.InterleaveAsync<ServerChapterReadMarkWriteService>("SELECT 1 FROM user_chapter_interactions", t.DeleteChapter,
+                s => s.SetAllChaptersReadAsync(t._storyId, isRead: false));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_chapter_interactions WHERE is_read")).Should().Be(0);
+        },
+
+        ["the post · UpdateBlogPost"] = async t =>
+        {
+            int postId = await t.SeedProfileBlogPostAsync(t._actorId);
+            await t.RefusesAsync<ServerBlogPostWriteService, KeyNotFoundException>("UPDATE base_blog_posts",
+                $"DELETE FROM base_blog_posts WHERE blog_post_id = {postId};",
+                s => s.UpdateBlogPostAsync(new() { BlogPostId = postId, Title = "Edited", Content = "<p>text</p>" }), $"Blog post {postId} not found.");
+        },
+        ["the announcement · UpdateSiteBlogPost"] = async t =>
+        {
+            int postId = await t.SeedSiteBlogPostAsync(t._actorId);
+            await t.ExecuteAsync("UPDATE site_blog_posts SET is_published = false;");
+            await t.RefusesAsync<ServerBlogPostWriteService, KeyNotFoundException>("UPDATE base_blog_posts",
+                $"DELETE FROM base_blog_posts WHERE blog_post_id = {postId};",
+                s => s.UpdateSiteBlogPostAsync(new() { BlogPostId = postId, Title = "News", Content = "<p>text</p>", IsPublished = true, NotifyAllUsers = true }),
+                $"Site announcement {postId} not found.");
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM notifications WHERE related_entity_id = {postId}")).Should().Be(0);
+        },
+
+        ["a reader's attribution · RemoveRecommendation"] = async t =>
+        {
+            int recommendationId = await t.SeedRecommendationAsync(t._targetId, t._ownStoryId);
+            await t.SeedAttributionAsync(t._targetId, t._ownStoryId, recommendationId);
+            await t.InterleaveAsync<ServerRecommendationWriteService>("DELETE FROM user_story_recommendation_sources",
+                "DELETE FROM user_story_recommendation_sources;", s => s.RemoveAsync(recommendationId));
+            (await t.CountAsync($"SELECT status_id::int AS \"Value\" FROM recommendations WHERE recommendation_id = {recommendationId}"))
+                .Should().Be((int)RecommendationStatusEnum.Rejected);
+        },
+
+        ["the story's place in a folder · RemoveStory"] = async t =>
+        {
+            await t.WithAsync<IGroupWriteService>(s => s.AssignStoryToFolderAsync(t._groupStoryId, t._folderId));
+            await t.InterleaveAsync<ServerGroupWriteService>("DELETE FROM group_", t.DeleteFolder, s => s.RemoveStoryAsync(t._groupStoryId));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM group_stories")).Should().Be(0);
+        },
+        ["the story's place in a folder · UnassignStoryFromFolder"] = async t =>
+        {
+            await t.WithAsync<IGroupWriteService>(s => s.AssignStoryToFolderAsync(t._groupStoryId, t._folderId));
+            await t.InterleaveAsync<ServerGroupWriteService>("DELETE FROM group_folder_group_story", "DELETE FROM group_folder_group_story;",
+                s => s.UnassignStoryFromFolderAsync(t._groupStoryId, t._folderId));
+        },
+        ["the folder · SwapFolders"] = async t =>
+        {
+            int secondId = await t.WithAsync<IGroupWriteService, int>(s => s.CreateFolderAsync(new() { GroupId = t._groupId, Name = "Second" }));
+            await t.RefusesAsync<ServerGroupWriteService, GroupValidationException>("UPDATE group_folders", $"DELETE FROM group_folders WHERE group_folder_id = {secondId};",
+                s => s.SwapFoldersAsync(t._folderId, secondId), "The folders were changed after this list loaded*");
+        },
+
+        ["the story · ResolveWithRemoval"] = async t =>
+        {
+            long reportId = await t.SeedReportAsync(ReportedEntityType.Story, t._storyId, t._actorId, t._targetId);
+            await t.InterleaveAsync<ServerModerationWriteService>("UPDATE stories", t.DeleteStory, s => s.ResolveWithRemovalAsync(reportId, "stolen"));
+            (await t.CountAsync($"SELECT report_status_id::int AS \"Value\" FROM reports WHERE report_id = {reportId}"))
+                .Should().Be((int)ReportStatusEnum.ResolvedActionTaken, "the story its author deleted is as gone as a taken-down one");
+        },
+        ["the reveal · RemoveReveal"] = async t =>
+        {
+            await t.SeedAsync(new UserContentReveal
+            {
+                UserId = t._actorId, EntityType = RevealedEntityType.Story, EntityId = t._storyId, DateRevealed = DateTime.UtcNow,
+            });
+            await t.InterleaveAsync<ServerContentRevealService>("DELETE FROM user_content_reveals", "DELETE FROM user_content_reveals;",
+                s => s.RemoveAsync(RevealedEntityType.Story, t._storyId));
+        },
+
+        ["a follow of the account · DeleteUser"] = async t =>
+        {
+            await t.WithAsync<IFollowingWriteService>(s => s.FollowAsync(t._targetId));
+            await t.InterleaveAsync<UserDeletionService>("DELETE FROM followed_users", "DELETE FROM followed_users;",
+                async s => (await s.DeleteUserAsync(t._targetId)).Should().BeTrue());
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM \"AspNetUsers\" WHERE id = {t._targetId}")).Should().Be(0);
+        },
+        ["the account · UpdateProfile"] = async t =>
+        {
+            int userId = await t.SeedUserAsync();
+            t.SetActiveUser(userId);
+            await t.RefusesAsync<ServerUserSettingsService, KeyNotFoundException>("SELECT concurrency_stamp",
+                $"DELETE FROM \"AspNetUsers\" WHERE id = {userId};", s => s.UpdateProfileAsync(new("Hello", null)), $"User {userId} not found.");
+        },
+        ["the account · UploadProfilePicture"] = async t =>
+        {
+            int userId = await t.SeedUserAsync();
+            t.SetActiveUser(userId);
+            await t.RefusesAsync<ServerUserSettingsService, KeyNotFoundException>("UPDATE \"AspNetUsers\"",
+                $"DELETE FROM \"AspNetUsers\" WHERE id = {userId};",
+                s => s.UploadProfilePictureAsync(new MemoryStream(TestImages.Png(4, 4)), "image/png"), $"User {userId} not found.");
+        },
+        ["the reader's place in a conversation · MarkConversationRead"] = async t =>
+        {
+            int conversationId = await t.WithAsync<IMessagingWriteService, int>(s => s.StartConversationAsync(new(t._targetId, "Hi", "<p>hi</p>")));
+            await t.InterleaveAsync<ServerMessagingWriteService>("UPDATE conversation_participants", $"DELETE FROM conversation_participants WHERE user_id = {t._actorId};",
+                s => s.MarkConversationReadAsync(conversationId));
+        },
+        ["a login of the account · RemoveLogin"] = async t =>
+        {
+            await t.SeedAsync(new IdentityUserLogin<int> { LoginProvider = "Google", ProviderKey = "key", UserId = t._actorId });
+            await t.InterleaveAsync<CanalaveUserStore>("DELETE FROM \"AspNetUserLogins\"", "DELETE FROM \"AspNetUserLogins\";", async s =>
+            {
+                User user = (await s.FindByIdAsync(t._actorId.ToString()))!;
+                await s.RemoveLoginAsync(user, "Google", "key");
+                (await s.UpdateAsync(user)).Errors.Should().ContainSingle(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
+            });
+        },
+    };
+
     /// <summary>Lookup rows, and rows nothing on the site deletes.</summary>
     private static readonly string[] PermanentParents =
     [
@@ -428,6 +644,12 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "group_blog_posts.blog_post_id", "profile_blog_posts.blog_post_id", "site_blog_posts.blog_post_id",
         "blog_post_polls.poll_id", "site_polls.poll_id", "chapter_contents.chapter_id", "recommendation_details.recommendation_id",
         "story_details.story_id", "story_listings.story_id", "saved_tag_selection_entries.saved_tag_selection_id",
+        "story_character_pairing_members.story_character_id",
+        "story_character_pairing_members.story_character_pairing_id", "story_character_pairings.story_id",
+        "story_external_links.story_id",
+
+        // A version goes only with its chapter.
+        "chapters.primary_content_id",
 
         // The insert takes the caller's attribution, which goes with the recommendation.
         "recommendation_successes.recommendation_id",
@@ -439,19 +661,13 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "user_story_interaction_dates.user_id+story_id", "user_story_recommendation_sources.user_id+story_id",
         "poll_votes.poll_id+allow_multiple", "poll_votes.poll_id+poll_option_id",
 
-        // Part of one record's own save. An edit whose record is deleted mid-save still answers an internal error.
-        "chapters.primary_content_id", "poll_options.poll_id",
-        "story_character_pairing_members.story_character_id", "story_character_pairing_members.story_character_pairing_id",
-        "story_character_pairings.story_id", "story_characters.story_id", "story_external_links.story_id",
-
-        // A tag nothing uses, which a moderator can delete: still answered with an internal error.
-        "saved_tag_selection_entries.tag_id", "tag_adoption_states.target_tag_id",
-
         // No write stores one yet.
         "beta_readers.beta_reader_user_id", "beta_readers.story_id", "co_authors.co_author_user_id", "co_authors.story_id",
     ];
 
     public static TheoryData<string> WriteNames => new(Writes.Keys);
+
+    public static TheoryData<string> RowWriteNames => new(RowWrites.Keys);
 
     public override async Task InitializeAsync()
     {
@@ -483,6 +699,10 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
     [Theory]
     [MemberData(nameof(WriteNames))]
     public Task ParentDeletedBeforeTheInsert_AnswersAsAfterTheDelete(string name) => Writes[name](this);
+
+    [Theory]
+    [MemberData(nameof(RowWriteNames))]
+    public Task RowDeletedBeforeItsSave_AnswersAsAfterTheDelete(string name) => RowWrites[name](this);
 
     [Fact]
     public void EveryForeignKeyToADeletableRow_IsInOneTable()
@@ -520,6 +740,43 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         where TService : notnull where TException : Exception =>
         LeavesOutAsync<TService>(deleteSql, async s =>
             (await FluentActions.Awaiting(() => write(s)).Should().ThrowAsync<TException>()).WithMessage(message));
+
+    private async Task SeedAsync(params object[] rows)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.AddRange(rows);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<T> WithAsync<TService, T>(Func<TService, Task<T>> call) where TService : notnull
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await call(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
+    private Task WithAsync<TService>(Func<TService, Task> call) where TService : notnull =>
+        WithAsync<TService, bool>(async s =>
+        {
+            await call(s);
+            return true;
+        });
+
+    /// <summary>A poll of the actor's on a new post, with the edit that changes nothing of it.</summary>
+    private async Task<(int PollId, PollEditDto Poll)> SeedPollAsync()
+    {
+        PollEditDto poll = new()
+        {
+            PollName = "Starter?", ResultsVisibility = PollResultsVisibility.Always, AnonymityMode = PollAnonymityMode.Anonymous,
+            Options = [new(null, "Turtwig"), new(null, "Piplup"), new(null, "Oshawott")],
+        };
+        int postId = await SeedProfileBlogPostAsync(_actorId);
+        int pollId = await WithAsync<IPollWriteService, int>(s => s.CreateBlogPostPollAsync(postId, poll));
+        using IServiceScope scope = Factory.Services.CreateScope();
+        poll.Options = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().PollOptions
+            .OrderBy(o => o.SortOrder).Select(o => new PollOptionEditDto(o.PollOptionId, o.Text)).ToListAsync();
+        return (pollId, poll);
+    }
 
     private async Task<(int, int)> SeedTagsAsync()
     {

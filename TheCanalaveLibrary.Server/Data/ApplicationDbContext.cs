@@ -101,10 +101,20 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
             if (stamp.IsModified) continue;
             List<string?> stored = await Database.SqlQuery<string?>(
                 $"""SELECT concurrency_stamp AS "Value" FROM "AspNetUsers" WHERE id = {account.Entity.Id} FOR NO KEY UPDATE""").ToListAsync(cancellationToken);
-            stamp.CurrentValue = stamp.OriginalValue = stored.SingleOrDefault();
+            if (stored.Count == 0) throw new RowDeletedException($"User {account.Entity.Id} not found.");
+            stamp.CurrentValue = stamp.OriginalValue = stored[0];
             stamp.IsModified = false; // a retry of this save takes it again
         }
-        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        // Of what the site saves, only an account has a concurrency stamp, whose mismatch Identity answers itself. Any
+        // other row that a statement did not find was deleted since it was read.
+        catch (DbUpdateConcurrencyException ex) when (!ex.Entries.Any(e => e.Entity is User))
+        {
+            throw new RowDeletedException("A row this save changes was deleted after it was read.", ex);
+        }
     }
 
     #region DbSets

@@ -432,8 +432,10 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     /// <summary>
     /// Runs <paramref name="write"/> while the change <paramref name="sql"/> makes is still uncommitted on another
     /// connection, and commits it once the write waits on it: what the write read first is still the row as it was.
+    /// <paramref name="then"/> runs on that connection between the two; a <c>NOWAIT</c> lock in it fails on a row the
+    /// waiting write already holds, where the two would deadlock.
     /// </summary>
-    protected async Task WhileUncommittedAsync(string sql, Func<Task> write)
+    protected async Task WhileUncommittedAsync(string sql, Func<Task> write, string then = "")
     {
         await using NpgsqlConnection other = new(ConnectionString);
         await other.OpenAsync();
@@ -444,6 +446,11 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         Task writing = write();
         (await WaitUntilAsync(async () => writing.IsCompleted || await AnyLockWaitAsync())).Should().BeTrue();
         writing.IsCompleted.Should().BeFalse("the write waits for the change it met");
+        if (then != "")
+        {
+            command.CommandText = then;
+            await command.ExecuteNonQueryAsync();
+        }
         await change.CommitAsync();
         await writing;
     }

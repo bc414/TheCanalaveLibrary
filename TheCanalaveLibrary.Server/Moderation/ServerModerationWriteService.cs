@@ -554,7 +554,7 @@ public class ServerModerationWriteService(
                 await writeDb.SaveChangesAsync();
             }
         }
-        catch (DbUpdateConcurrencyException)
+        catch (RowDeletedException)
         {
             // The member left between the load and this save: the role update matched no row and the
             // ledger row rolled back with it. The refusal the assignment would get after the leave.

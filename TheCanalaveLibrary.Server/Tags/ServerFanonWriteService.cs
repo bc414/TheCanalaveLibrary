@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -124,14 +125,17 @@ public class ServerFanonWriteService(
         if (ActiveUser.UserId is not int authorId)
             throw new InvalidOperationException("Dismissing a tag adoption requires an authenticated user.");
 
-        TagAdoptionState? state = await writeDb.TagAdoptionStates.FindAsync(authorId, targetTagId);
-        if (state is null)
+        try
         {
-            state = new TagAdoptionState { UserId = authorId, TargetTagId = targetTagId };
-            writeDb.TagAdoptionStates.Add(state);
+            await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO tag_adoption_states (user_id, target_tag_id, is_dismissed) VALUES ({authorId}, {targetTagId}, {dismissed})
+                ON CONFLICT (user_id, target_tag_id) DO UPDATE SET is_dismissed = EXCLUDED.is_dismissed
+                """));
         }
-        state.IsDismissed = dismissed;
-        await writeDb.SaveChangesAsync();
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_tag_adoption_states_tags_target_tag_id"))
+        {
+            throw new KeyNotFoundException($"Tag {targetTagId} not found.");
+        }
     }
 
     // ── Internals ─────────────────────────────────────────────────────────────────
@@ -234,10 +238,10 @@ public class ServerFanonWriteService(
     /// </summary>
     private async Task<AdoptResultDto> AdoptCoreAsync(int targetTagId, int authorId, int? storyId)
     {
-        // Locked until the commit as the rows' own FK check locks them, before anything is read: a story
-        // deleted meanwhile is left out instead of failing the adoption of the author's others.
+        // Locked until the commit as a story's save locks it, before anything is read: a story deleted, saved or
+        // adopted meanwhile is taken as that left it, instead of failing the adoption of the author's others.
         await writeDb.Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM stories WHERE author_id = {authorId} ORDER BY story_id FOR KEY SHARE");
+            $"SELECT 1 FROM stories WHERE author_id = {authorId} ORDER BY story_id FOR NO KEY UPDATE");
 
         var links = await writeDb.FanonLinks
             .Where(l => l.TargetTagId == targetTagId)

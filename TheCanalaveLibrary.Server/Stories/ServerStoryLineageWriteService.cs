@@ -90,51 +90,44 @@ public class ServerStoryLineageWriteService(
         // authorless target has nobody to tell.
         bool notifies = !selfOwned && target.AuthorId is not null;
 
-        StoryLineage? existing = await writeDb.StoryLineages.FindAsync(dto.SourceStoryId, dto.TargetStoryId, dto.TypeId);
-        if (existing is not null && existing.StatusId != StoryLineageStatus.Rejected)
-            throw new StoryLineageValidationException(
-                ["A lineage link of this type to this story already exists."]);
+        StoryLineageValidationException alreadyExists = new(["A lineage link of this type to this story already exists."]);
+        if (await writeDb.StoryLineages.AnyAsync(l => l.SourceStoryId == dto.SourceStoryId
+                && l.TargetStoryId == dto.TargetStoryId && l.RelationshipTypeId == dto.TypeId
+                && l.StatusId != StoryLineageStatus.Rejected))
+            throw alreadyExists;
 
         // Owner ruling: a request that notifies the target's author spends a RepeatRequest token —
         // a first request too, because deleting a Rejected link and asking again leaves no trace of
         // the repeat. Self-owned links never draw the bucket. After validation (what is charged is the
-        // notification, known only here) and BEFORE the tracked mutation below: a refusal must not
-        // leave a dirty row for a later SaveChanges in the same call (security.md §"Write Throttling").
+        // notification, known only here) and before the write (security.md §"Write Throttling").
         if (notifies)
             rateLimit.EnsureAllowed(WriteActionKind.RepeatRequest, userId);
 
-        if (existing is not null)
-        {
-            // Re-request after a prior rejection reuses the row (composite PK) rather than
-            // duplicate-inserting — see IStoryLineageWriteService.RequestLineageAsync doc.
-            existing.StatusId = selfOwned ? StoryLineageStatus.Approved : StoryLineageStatus.Pending;
-            existing.DateCreated = DateTime.UtcNow;
-        }
-        else
-        {
-            writeDb.StoryLineages.Add(new StoryLineage
-            {
-                SourceStoryId = dto.SourceStoryId,
-                TargetStoryId = dto.TargetStoryId,
-                RelationshipTypeId = dto.TypeId,
-                StatusId = selfOwned ? StoryLineageStatus.Approved : StoryLineageStatus.Pending,
-                DateCreated = DateTime.UtcNow
-            });
-        }
-
+        // Re-request after a prior rejection reuses the row (composite PK) rather than duplicate-inserting — see
+        // IStoryLineageWriteService.RequestLineageAsync doc. In one statement, so a rejected link removed meanwhile
+        // is asked for anew, and one another tab asked for first is refused.
+        StoryLineageStatus status = selfOwned ? StoryLineageStatus.Approved : StoryLineageStatus.Pending;
+        int requested;
         try
         {
-            await writeDb.SaveChangesAsync();
+            requested = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO story_lineages (source_story_id, target_story_id, relationship_type_id, status_id, date_created)
+                VALUES ({dto.SourceStoryId}, {dto.TargetStoryId}, {dto.TypeId}, {(short)status}, {DateTime.UtcNow})
+                ON CONFLICT (source_story_id, target_story_id, relationship_type_id) DO UPDATE SET
+                    status_id = EXCLUDED.status_id, date_created = EXCLUDED.date_created
+                WHERE story_lineages.status_id = {(short)StoryLineageStatus.Rejected}
+                """));
         }
         // A story was deleted after its check: the same answer as a missing one.
-        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_lineages_stories_source_story_id"))
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_lineages_stories_source_story_id"))
         {
             throw new StoryLineageValidationException(["The source story could not be found."]);
         }
-        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_lineages_stories_target_story_id"))
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_lineages_stories_target_story_id"))
         {
             throw new StoryLineageValidationException(["The target story could not be found."]);
         }
+        if (requested == 0) throw alreadyExists;
 
         // Best-effort post-commit — never let a notification failure roll back the primary action.
         if (notifies && target.AuthorId is int targetAuthorId)

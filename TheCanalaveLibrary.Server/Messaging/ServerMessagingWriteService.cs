@@ -165,13 +165,10 @@ public class ServerMessagingWriteService(
         int? viewerId = ActiveUser.UserId;
         if (viewerId is null) return;   // anonymous — no-op
 
-        ConversationParticipant? participant = await writeDb.ConversationParticipants
-            .FirstOrDefaultAsync(cp => cp.ConversationId == conversationId && cp.UserId == viewerId);
-
-        if (participant is null) return;    // not a participant — no-op
-
-        participant.LastReadTimestamp = DateTime.UtcNow;
-        await writeDb.SaveChangesAsync();
+        // Set-based: not a participant, or one whose account goes at that moment, is a no-op.
+        await writeDb.ConversationParticipants
+            .Where(cp => cp.ConversationId == conversationId && cp.UserId == viewerId)
+            .ExecuteUpdateAsync(set => set.SetProperty(cp => cp.LastReadTimestamp, DateTime.UtcNow));
     }
 
     public async Task SetArchivedAsync(int conversationId, bool archived)

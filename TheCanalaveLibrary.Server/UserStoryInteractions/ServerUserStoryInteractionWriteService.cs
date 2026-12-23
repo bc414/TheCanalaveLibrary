@@ -229,7 +229,7 @@ public class ServerUserStoryInteractionWriteService(
                 await write();
                 return;
             }
-            catch (Exception ex) when (attempt < 3 && (ex is DbUpdateConcurrencyException
+            catch (Exception ex) when (attempt < 3 && (ex is RowDeletedException
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, "pk_user_story_recommendation_sources")
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_interaction_dates_user_story_interactions_user_i")
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_user_story_interactions_u")
@@ -289,7 +289,7 @@ public class ServerUserStoryInteractionWriteService(
 
         return await include(writeDb.UserStoryInteractions)
                    .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId)
-               ?? throw new DbUpdateConcurrencyException(
+               ?? throw new RowDeletedException(
                    $"The interaction row for user {userId} on story {storyId} was deleted concurrently.");
     }
 
@@ -316,7 +316,7 @@ public class ServerUserStoryInteractionWriteService(
             // miss here means a concurrent sparse cleanup (or story/account deletion) removed the row
             // this write is updating: re-creating the partition alone would only move the failure to
             // SaveChangesAsync. The update-vs-delete case, which RetryLostRaceAsync starts over.
-            ?? throw new DbUpdateConcurrencyException(
+            ?? throw new RowDeletedException(
                 $"The interaction row for user {row.UserId} on story {row.StoryId} was deleted concurrently.");
     }
 

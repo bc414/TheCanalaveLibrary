@@ -517,7 +517,15 @@ public class ServerChapterWriteService(
         {
             int wordDelta = totalWords - story.WordCount;
             story.WordCount = totalWords;
-            await writeDb.SaveChangesAsync();
+            try
+            {
+                await writeDb.SaveChangesAsync();
+            }
+            // The story was deleted since the change this follows was stored, and its count with it.
+            catch (RowDeletedException)
+            {
+                return;
+            }
 
             // Update the author's WordsWritten counter by the word-count delta.
             if (wordDelta != 0)

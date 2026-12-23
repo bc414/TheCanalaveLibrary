@@ -146,7 +146,9 @@ public class ServerSeriesWriteService(
             .ExecuteDeleteAsync();
     }
 
-    public async Task SwapStoriesAsync(int seriesId, int upperStoryId, int lowerStoryId)
+    // The load runs in the transaction too: the renumbering names every member it read, so one that left the series
+    // meanwhile starts it over.
+    public Task SwapStoriesAsync(int seriesId, int upperStoryId, int lowerStoryId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -174,7 +176,7 @@ public class ServerSeriesWriteService(
             members[i].Entry.OrderIndex = i;
 
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     // ── Private helpers ───────────────────────────────────────────────────────────
 

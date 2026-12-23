@@ -25,7 +25,7 @@ public class StaleRowRefusalTests
         ["ChapterEditorPage.razor AddImportAsVersionAsync"] = "adds to the chapter the page edits, not to a listed one",
         ["CustomListPage.razor AddPickedStoryAsync"] = "only the picked story or the page's own list can be gone",
         ["CustomListPage.razor RemoveStoryAsync"] = "a story already removed is accepted; only the page's own list can be gone",
-        ["TagAdoptionsPage.razor UndismissAsync"] = "the write refuses nothing",
+        ["TagAdoptionsPage.razor UndismissAsync"] = "only a deleted tag is refused, and a listed one, which a fanon link names, cannot be",
         ["GroupPage.razor HandleLeaveAsync"] = "a group already left is accepted",
         ["MyAcknowledgmentsPage.razor HandleRequestAsync"] = "asks for a new credit from the form's picks",
         ["MyStoryLineagesPage.razor HandleRequestAsync"] = "asks for a new link from the form's picks",

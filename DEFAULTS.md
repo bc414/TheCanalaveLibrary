@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0044
+next id: DF-0045
 
 ## Entries
 
@@ -260,4 +260,10 @@ next id: DF-0044
 - default: where someone or something other than the form's user can add to the stored list while the form is open, as the site awards a badge and another moderator adds a poll's option, the save names what the user took off, and an item it does not name stays as it is stored, after those it lists; a list only its owner adds to, such as a story's tags and links or a saved tag selection's tags, is replaced by what the form holds, as every other edit is
 - why: a save that takes off whatever it does not name takes off what its user never saw, a badge just earned or a poll's option with the votes members have cast on it, and nothing fails when a new form sends only what it keeps
 - code: TheCanalaveLibrary.Core/Badges/BadgeDisplayDto.cs, TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- taken: 2026-12-23
+
+### DF-0044 · convention · How a save answers a row it changes that was deleted after it was read
+- default: as the same call does once that row is gone, never with an internal error nor as if it had saved: an edit or a delete of the record itself is refused as not found, by the write context for a tracked save (`RowDeletedException`) and by its row count for an `ExecuteUpdate`, unless the call accepts work already done; a write that changes other rows beside its record goes on with those still there or gives a refusal of its own; and an edit that rebuilds the rows its record owns locks the record before it reads them, while one that only adds a row answers as DF-0033 says
+- why: a write that reads such rows outside its transaction refuses, as not found, work it could still do; an edit that rebuilds them without the lock meets their foreign key or a unique index with a 500 when another edit or a delete lands first; and an `ExecuteUpdate` answers that it saved when nothing was there; no test sees a new write that does any of these
+- code: TheCanalaveLibrary.Server/Data/RowDeletedException.cs, TheCanalaveLibrary.Server/Data/ApplicationDbContext.cs, TheCanalaveLibrary.Server/Data/WriteTransaction.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs, .claude/skills/canalave-conventions/layer2-services.md
 - taken: 2026-12-23

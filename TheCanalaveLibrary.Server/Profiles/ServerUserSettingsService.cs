@@ -56,7 +56,7 @@ public class ServerUserSettingsService(
                 u.AuthorSettings
             })
             .FirstOrDefaultAsync()
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+            ?? throw new KeyNotFoundException($"User {userId} not found.");
 
         ReaderSettingsDto reader = new(
             row.ReaderSettings.FontName,
@@ -102,7 +102,7 @@ public class ServerUserSettingsService(
         if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
         User user = await writeDb.Users.FindAsync(userId)
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+            ?? throw new KeyNotFoundException($"User {userId} not found.");
 
         if (dto.Tagline is not null)
             user.Tagline = dto.Tagline.Trim();
@@ -143,7 +143,7 @@ public class ServerUserSettingsService(
         if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
         User user = await writeDb.Users.FindAsync(userId)
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+            ?? throw new KeyNotFoundException($"User {userId} not found.");
 
         user.ReaderSettings = new ReaderSettings
         {
@@ -171,7 +171,7 @@ public class ServerUserSettingsService(
         if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
         User user = await writeDb.Users.FindAsync(userId)
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+            ?? throw new KeyNotFoundException($"User {userId} not found.");
 
         user.PrivacySettings = new PrivacySettings
         {
@@ -199,7 +199,7 @@ public class ServerUserSettingsService(
         if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
         User user = await writeDb.Users.FindAsync(userId)
-            ?? throw new InvalidOperationException($"User {userId} not found.");
+            ?? throw new KeyNotFoundException($"User {userId} not found.");
 
         // Pinned Story (WU40): the UI only offers the user's own stories, but the
         // gate lives here — the pinned story must be the caller's own AND publicly visible
@@ -255,7 +255,7 @@ public class ServerUserSettingsService(
                 .SetProperty(u => u.PrefersAnimatedSprites, prefersAnimated));
 
         if (rows == 0)
-            throw new InvalidOperationException($"User {userId} not found.");
+            throw new KeyNotFoundException($"User {userId} not found.");
     }
 
     // ── Write — Profile picture ──────────────────────────────────────────────────
@@ -279,10 +279,14 @@ public class ServerUserSettingsService(
             content, contentType, ImageKind.ProfilePicture, ownerId: userId);
 
         // Patch the hot column directly — avoid a round-trip load.
-        await writeDb.Users
+        int rows = await writeDb.Users
             .Where(u => u.Id == userId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.ProfilePictureRelativeUrl, relativeUrl));
+
+        // The account is gone; the new blob is left to the orphan sweep.
+        if (rows == 0)
+            throw new KeyNotFoundException($"User {userId} not found.");
 
         // Best-effort cleanup of the old blob. A failed delete must not surface to the user —
         // the upload already succeeded. Skip if the old path is null (no previous picture) or

@@ -61,53 +61,43 @@ public class ServerStoryAcknowledgmentWriteService(
         if (!roleExists)
             throw new StoryAcknowledgmentValidationException(["The selected role is not valid."]);
 
-        StoryAcknowledgment? existing = await writeDb.StoryAcknowledgments
-            .FindAsync(dto.StoryId, dto.AcknowledgedUserId, dto.AcknowledgmentRoleId);
-        if (existing is not null && existing.StatusId != StoryAcknowledgmentStatus.Declined)
-            throw new StoryAcknowledgmentValidationException(
-                ["A credit of this role for this user already exists."]);
+        StoryAcknowledgmentValidationException alreadyExists = new(["A credit of this role for this user already exists."]);
+        if (await writeDb.StoryAcknowledgments.AnyAsync(a => a.StoryId == dto.StoryId
+                && a.AcknowledgedUserId == dto.AcknowledgedUserId && a.AcknowledgmentRoleId == dto.AcknowledgmentRoleId
+                && a.StatusId != StoryAcknowledgmentStatus.Declined))
+            throw alreadyExists;
 
         // Owner ruling: every request notifies the credited user (there is no self case), so every
         // request spends a RepeatRequest token — first requests too, because a revoke followed by a
         // fresh request leaves no trace of the repeat. After validation (what is charged is the
-        // notification, known only here) and BEFORE the tracked mutation below: a refusal must not
-        // leave a dirty row for a later SaveChanges in the same call (security.md §"Write Throttling").
+        // notification, known only here) and before the write (security.md §"Write Throttling").
         rateLimit.EnsureAllowed(WriteActionKind.RepeatRequest, userId);
 
-        if (existing is not null)
-        {
-            // Re-request after a prior decline reuses the row (composite PK) rather than
-            // duplicate-inserting — see IStoryAcknowledgmentWriteService.RequestAcknowledgmentAsync doc.
-            existing.StatusId = StoryAcknowledgmentStatus.Pending;
-            existing.DateAcknowledged = DateTime.UtcNow;
-            existing.DateResponded = null;
-        }
-        else
-        {
-            writeDb.StoryAcknowledgments.Add(new StoryAcknowledgment
-            {
-                StoryId = dto.StoryId,
-                AcknowledgedUserId = dto.AcknowledgedUserId,
-                AcknowledgmentRoleId = dto.AcknowledgmentRoleId,
-                StatusId = StoryAcknowledgmentStatus.Pending,
-                DateAcknowledged = DateTime.UtcNow
-            });
-        }
-
+        // Re-request after a prior decline reuses the row (composite PK) rather than duplicate-inserting — see
+        // IStoryAcknowledgmentWriteService.RequestAcknowledgmentAsync doc. In one statement, so a declined credit
+        // revoked meanwhile is asked for anew, and one another tab asked for first is refused.
+        int requested;
         try
         {
-            await writeDb.SaveChangesAsync();
+            requested = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO story_acknowledgments (story_id, acknowledged_user_id, acknowledgment_role_id, status_id, date_acknowledged)
+                VALUES ({dto.StoryId}, {dto.AcknowledgedUserId}, {dto.AcknowledgmentRoleId}, {(short)StoryAcknowledgmentStatus.Pending}, {DateTime.UtcNow})
+                ON CONFLICT (story_id, acknowledged_user_id, acknowledgment_role_id) DO UPDATE SET
+                    status_id = EXCLUDED.status_id, date_acknowledged = EXCLUDED.date_acknowledged, date_responded = NULL
+                WHERE story_acknowledgments.status_id = {(short)StoryAcknowledgmentStatus.Declined}
+                """));
         }
         // The story or the credited account was deleted after its check: the same answer as a missing one.
-        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_acknowledgments_stories_story_id"))
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_acknowledgments_stories_story_id"))
         {
             throw new StoryAcknowledgmentValidationException(["The story could not be found."]);
         }
-        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
-                                               "fk_story_acknowledgments_users_acknowledged_user_id"))
+        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+                                       "fk_story_acknowledgments_users_acknowledged_user_id"))
         {
             throw new StoryAcknowledgmentValidationException(["The selected user could not be found."]);
         }
+        if (requested == 0) throw alreadyExists;
 
         // Best-effort post-commit — never let a notification failure roll back the primary action.
         try

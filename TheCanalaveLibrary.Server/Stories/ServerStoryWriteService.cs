@@ -104,6 +104,9 @@ public class ServerStoryWriteService(
     {
         await ValidateExternalLinksAsync(dto.ExternalLinks, writeDb);
 
+        // Locked until the commit, before it is read: a story deleted meanwhile answers as a missing one, never by
+        // the foreign key of a row this adds, and a second edit, or a tag adoption, waits, then takes what the first stored.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM stories WHERE story_id = {dto.StoryId} FOR NO KEY UPDATE");
         Story? storyToUpdate = await writeDb.Stories
             .Include(s => s.StoryListing)
             .Include(s => s.StoryDetail)

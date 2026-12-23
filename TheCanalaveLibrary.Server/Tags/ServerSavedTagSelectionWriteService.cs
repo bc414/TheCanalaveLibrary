@@ -23,20 +23,23 @@ public class ServerSavedTagSelectionWriteService(
         List<string> errors = input.CanSave(nicknameExists);
         if (errors.Count > 0) throw new SavedTagSelectionValidationException(errors);
 
-        SavedTagSelection selection = new()
+        return await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            UserId = userId,
-            Nickname = input.Nickname.Trim(),
-            Description = NormalizeDescription(input.Description),
-            IsPublic = input.IsPublic,
-            DateCreated = DateTime.UtcNow,
-            Entries = BuildEntries(input)
-        };
+            SavedTagSelection selection = new()
+            {
+                UserId = userId,
+                Nickname = input.Nickname.Trim(),
+                Description = NormalizeDescription(input.Description),
+                IsPublic = input.IsPublic,
+                DateCreated = DateTime.UtcNow,
+                Entries = await BuildEntriesAsync(input)
+            };
 
-        writeDb.SavedTagSelections.Add(selection);
-        await writeDb.SaveChangesAsync();
+            writeDb.SavedTagSelections.Add(selection);
+            await writeDb.SaveChangesAsync();
 
-        return selection.SavedTagSelectionId;
+            return selection.SavedTagSelectionId;
+        });
     }
 
     public async Task UpdateAsync(int id, SavedTagSelectionUpdate update)
@@ -74,7 +77,7 @@ public class ServerSavedTagSelectionWriteService(
             if (update.IncludedTagIds is not null || update.ExcludedTagIds is not null)
             {
                 writeDb.SavedTagSelectionEntries.RemoveRange(selection.Entries);
-                selection.Entries = BuildEntries(changed);
+                selection.Entries = await BuildEntriesAsync(changed);
             }
 
             await writeDb.SaveChangesAsync();
@@ -97,6 +100,16 @@ public class ServerSavedTagSelectionWriteService(
     public async Task<int> CopyPublicSelectionAsync(int sourceId)
     {
         int userId = ActiveUser.RequireUserId();
+        return await WriteTransaction.RunAsync(writeDb, () => StoreCopyAsync(sourceId, userId));
+    }
+
+    /// <summary><see cref="CopyPublicSelectionAsync"/>'s work, inside its transaction.</summary>
+    private async Task<int> StoreCopyAsync(int sourceId, int userId)
+    {
+        // Locked until the commit, before it is read: a source deleted meanwhile answers as a missing one, and a tag
+        // taken out of it, which can then be deleted, is not copied.
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM saved_tag_selections WHERE saved_tag_selection_id = {sourceId} FOR SHARE");
 
         // The by-id detail read's gate, so a missing, private or hidden-profile source refuses alike.
         SavedTagSelectionDetailDto? source = await GetSelectionDetailAsync(sourceId);
@@ -156,11 +169,21 @@ public class ServerSavedTagSelectionWriteService(
     /// Builds the entry set from an input DTO. Defensive dedup: a tag can only appear once per
     /// selection (unique <c>(SavedTagSelectionId, TagId)</c> index) — <c>TagFilter</c>'s cross-dedup
     /// already guarantees included/excluded never overlap, but included wins here if a caller ever
-    /// violates that.
+    /// violates that. Refuses a tag that does not exist, and runs in its caller's <see cref="WriteTransaction"/>, which
+    /// holds the others' locks.
     /// </summary>
-    private static List<SavedTagSelectionEntry> BuildEntries(SavedTagSelectionInput input)
+    private async Task<List<SavedTagSelectionEntry>> BuildEntriesAsync(SavedTagSelectionInput input)
     {
         HashSet<int> includedIds = [.. input.IncludedTagIds];
+
+        // Locked until the commit as the entries' own FK check locks them: none is deleted before they are stored.
+        int[] tagIds = [.. input.IncludedTagIds, .. input.ExcludedTagIds];
+        List<int> present = await writeDb.Database.SqlQuery<int>($"""
+            SELECT tag_id AS "Value" FROM tags WHERE tag_id = ANY({tagIds}) ORDER BY tag_id FOR KEY SHARE
+            """).ToListAsync();
+        List<int> missing = tagIds.Except(present).Order().ToList();
+        if (missing.Count > 0)
+            throw new SavedTagSelectionValidationException([$"Tag(s) {string.Join(", ", missing)} don't exist."]);
 
         List<SavedTagSelectionEntry> entries =
         [

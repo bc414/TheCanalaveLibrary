@@ -146,11 +146,13 @@ public class ServerBlogPostWriteService(
             await WriteTransaction.RunAsync(writeDb, async () =>
             {
                 // Base-table columns: Title and Content only (author_id never changes after creation).
-                await writeDb.BlogPosts
+                int updated = await writeDb.BlogPosts
                     .Where(b => b.BlogPostId == dto.BlogPostId)
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(b => b.Title,   dto.Title.Trim())
                         .SetProperty(b => b.Content, sanitizedContent));
+                // Deleted after its check: the same answer as a missing one.
+                if (updated == 0) throw new KeyNotFoundException($"Blog post {dto.BlogPostId} not found.");
 
                 // Child-table columns: discovery + profile-specific fields.
                 await writeDb.ProfileBlogPosts
@@ -448,20 +450,26 @@ public class ServerBlogPostWriteService(
 
         string sanitizedContent = sanitizer.Sanitize(dto.Content);
 
-        // Base-table columns: Title and Content only (author_id never changes after creation).
-        await writeDb.BlogPosts
-            .Where(b => b.BlogPostId == dto.BlogPostId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(b => b.Title,   dto.Title.Trim())
-                .SetProperty(b => b.Content, sanitizedContent));
+        // One transaction, so a delete waits for both halves and nothing is announced that was not stored.
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            // Base-table columns: Title and Content only (author_id never changes after creation).
+            int updated = await writeDb.BlogPosts
+                .Where(b => b.BlogPostId == dto.BlogPostId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(b => b.Title,   dto.Title.Trim())
+                    .SetProperty(b => b.Content, sanitizedContent));
+            // Deleted after its check: the same answer as a missing one.
+            if (updated == 0) throw new KeyNotFoundException($"Site announcement {dto.BlogPostId} not found.");
 
-        // Child-table columns.
-        await writeDb.SiteBlogPosts
-            .Where(p => p.BlogPostId == dto.BlogPostId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(p => p.IsPublished,     dto.IsPublished)
-                .SetProperty(p => p.LastUpdatedDate, DateTime.UtcNow)
-                .SetProperty(p => p.NotifyAllUsers,  dto.NotifyAllUsers));
+            // Child-table columns.
+            await writeDb.SiteBlogPosts
+                .Where(p => p.BlogPostId == dto.BlogPostId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(p => p.IsPublished,     dto.IsPublished)
+                    .SetProperty(p => p.LastUpdatedDate, DateTime.UtcNow)
+                    .SetProperty(p => p.NotifyAllUsers,  dto.NotifyAllUsers));
+        });
 
         // Fire-once guard (SiteBlogPost.NotifiedAtUtc doc): only the false→true publish
         // transition, only when NotifyAllUsers is set, and only if it hasn't already fired — a

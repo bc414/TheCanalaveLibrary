@@ -139,25 +139,7 @@ public class ServerChapterReadMarkWriteService(
     /// indistinguishable. Never touches <c>HasStarted</c>/<c>IsCompleted</c> (permanent past event /
     /// never auto-cleared).
     /// </summary>
-    private async Task ClearChapterAsync(int userId, int chapterId)
-    {
-        UserChapterInteraction? row = await writeDb.UserChapterInteractions
-            .FirstOrDefaultAsync(i => i.UserId == userId && i.ChapterId == chapterId);
-
-        if (row is not null)
-        {
-            row.IsRead              = false;
-            row.ReadProgress        = 0f;
-            row.LastInteractionDate = DateTime.UtcNow;
-        }
-
-        // Discard BEFORE saving — and even with no row: a buffered ping would otherwise land a
-        // fresh row on the next flush and resurrect the overridden progress.
-        progressBuffer.Discard(userId, chapterId);
-
-        if (row is not null)
-            await writeDb.SaveChangesAsync();
-    }
+    private Task ClearChapterAsync(int userId, int chapterId) => ClearRowsAsync(userId, [chapterId]);
 
     /// <summary>
     /// Flips the caller's existing rows on the story's <b>published</b> chapters to unread
@@ -169,19 +151,36 @@ public class ServerChapterReadMarkWriteService(
         List<int> chapterIds = await GetPublishedChapterIdsAsync(storyId);
         if (chapterIds.Count == 0) return;
 
-        DateTime nowUtc = DateTime.UtcNow;
-        foreach (UserChapterInteraction row in await LoadRowsAsync(userId, chapterIds))
-        {
-            row.IsRead              = false;
-            row.ReadProgress        = 0f;
-            row.LastInteractionDate = nowUtc;
-        }
-
-        progressBuffer.Discard(userId, chapterIds);
-        await writeDb.SaveChangesAsync();
+        await ClearRowsAsync(userId, chapterIds);
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Flips the caller's rows there are on the chapters to unread, set-based, so a chapter deleted
+    /// meanwhile takes its row out of it and the others are still cleared. The rows are locked first, in the order
+    /// <see cref="MarkReadAsync"/> and the progress flush take them, so none of these deadlocks with another.
+    /// </summary>
+    private async Task ClearRowsAsync(int userId, List<int> chapterIds)
+    {
+        // Discard BEFORE saving — and even with no row: a buffered ping would otherwise land a
+        // fresh row on the next flush and resurrect the overridden progress.
+        progressBuffer.Discard(userId, chapterIds);
+
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            await writeDb.Database.ExecuteSqlAsync($"""
+                SELECT 1 FROM user_chapter_interactions WHERE user_id = {userId} AND chapter_id = ANY({chapterIds.ToArray()})
+                ORDER BY chapter_id FOR NO KEY UPDATE
+                """);
+            await writeDb.UserChapterInteractions
+                .Where(i => i.UserId == userId && chapterIds.Contains(i.ChapterId))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(i => i.IsRead, false)
+                    .SetProperty(i => i.ReadProgress, 0f)
+                    .SetProperty(i => i.LastInteractionDate, DateTime.UtcNow));
+        });
+    }
 
     /// <summary>
     /// Marks the caller's rows read, creating the absent ones, in one upsert: a concurrent mark of
@@ -205,10 +204,5 @@ public class ServerChapterReadMarkWriteService(
         writeDb.Chapters
             .Where(c => c.StoryId == storyId && c.IsPublished)
             .Select(c => c.ChapterId)
-            .ToListAsync();
-
-    private Task<List<UserChapterInteraction>> LoadRowsAsync(int userId, List<int> chapterIds) =>
-        writeDb.UserChapterInteractions
-            .Where(i => i.UserId == userId && chapterIds.Contains(i.ChapterId))
             .ToListAsync();
 }

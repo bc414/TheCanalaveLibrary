@@ -162,6 +162,22 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
             "mark-unread never creates rows — absent already means unread");
     }
 
+    /// <summary>A mark of the same chapters takes their rows in chapter order, whatever order they are stored in.</summary>
+    [Fact]
+    public async Task MarkAllUnread_TakesTheRowsInChapterOrder()
+    {
+        int ch2 = await SeedChapterAsync(_storyId, chapterNumber: 2);
+        await SetReadAsync(ch2, true);
+        await SetReadAsync(_chapterId, true);
+        await ExecuteAsync("ANALYZE user_chapter_interactions;"); // or the planner walks the key, which is in chapter order
+
+        await WhileUncommittedAsync($"SELECT 1 FROM user_chapter_interactions WHERE chapter_id = {_chapterId} FOR UPDATE",
+            () => SetAllReadAsync(_storyId, false),
+            then: $"SELECT 1 FROM user_chapter_interactions WHERE chapter_id = {ch2} FOR UPDATE NOWAIT");
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_chapter_interactions WHERE is_read")).Should().Be(0);
+    }
+
     [Fact]
     public async Task MarkAll_MissingStory_ThrowsKeyNotFound()
     {

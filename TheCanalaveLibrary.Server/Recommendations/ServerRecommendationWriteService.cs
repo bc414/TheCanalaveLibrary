@@ -453,7 +453,9 @@ public class ServerRecommendationWriteService(
                 "RecommendationRevisionRequested", recommendationId);
     }
 
-    public async Task RemoveAsync(int recommendationId)
+    // The load runs in the transaction too: the sweep below names each attribution it read, so one its reader dropped
+    // meanwhile starts it over.
+    public Task RemoveAsync(int recommendationId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         (Recommendation rec, _) = await RequireStoryAuthorAsync(recommendationId);
 
@@ -470,7 +472,7 @@ public class ServerRecommendationWriteService(
         await RecommendationAttribution.StageSweepAsync(writeDb, recommendationId);
         await writeDb.SaveChangesAsync();
         // Silent — no notification (matches the moderation model's silent-rejection stance).
-    }
+    });
 
     public async Task UnblockAsync(int recommendationId)
     {
