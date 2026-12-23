@@ -495,6 +495,7 @@ next id: TA-0299
 - do: when making a member the admin of a group with none is refused and the group still has none, the panel keeps the notes as they were typed and the chosen member, unless that member has left; a comment being written on the page stays as it was typed whether the assignment is accepted or refused
 - why: the panel's answer makes GroupPage load the group again, and LoadGroupAsync draws `Loading…` in place of the whole page meanwhile, so the panel and the comment section are made again empty; seen by TA-0188's correctness reviewer in the browser on 2026-12-22 for the notes and the member of a refused assignment, the comment by its finisher's reading
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor
+- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0236 · bug · Applying the tree search's controls early drops the reader's own exclusions
@@ -507,6 +508,7 @@ next id: TA-0299
 - do: when the first load of a story's related stories fails after the reader has changed the filter, the failure is logged and what the filter loads stays, as DF-0031 says
 - why: the section's first load is not guarded as its later ones are, so its failure reaches the error boundary whatever has been asked for since; seen by TA-0202's second look on 2026-12-22 in WebAssembly on /story/1, with the first request answered 500 after 3 seconds and `Hide stories I've completed` ticked meanwhile: `Something went wrong` came up although the later load had been sent
 - code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor
+- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0238 · bug · A list's page keeps offering actions on a list that is gone
@@ -543,12 +545,14 @@ next id: TA-0299
 - do: on a group's page, the acknowledgments page and the story lineages page, the message that an action went through while what the page shows is out of date goes once a later action has read the page again, whichever section either was taken in; on a list's page it goes once a change of sort or page has read the list again, and that read also brings the count in the list's header up to date; a refusal shown meanwhile stays
 - why: each section clears only its own message and every action reads the whole page again, so after a failed reload in one section an accepted action in another leaves the first one's message over a page that is up to date; on a group's page the moderators' admin assignment, whose failed reload shows beside Join and Leave, never clears that message; found by TA-0198's finisher's reading on 2026-12-22, not driven; the list's page seen by its correctness reviewer in WebAssembly on 2026-12-22, a removed story gone after a change of sort and the message still there
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
+- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0246 · bug · An accepted action whose reload fails takes away the message of one refused meanwhile
 - do: when an action was accepted and the reload after it fails, a refusal another action was given meanwhile stays, with the word that the page is out of date beside it, as on a group's page, the comments, the recommendations and the report queue
 - why: each of these puts the reload's message in the place the refusal is shown, so the page says that an action went through where the last one the user took was refused; two actions can be on their way at once there, from two rows, two forms or two queues; found by TA-0196's finisher's reading on 2026-12-22 from its reviewer's note, not driven
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0247 · bug · A save refused after its dialog was closed is never said to have failed
@@ -579,6 +583,7 @@ next id: TA-0299
 - do: when another action in the chapter editor reads the versions again before a published chapter's save has read them, the page says that the chapter was saved, or goes on to the chapter as a save otherwise does
 - why: the save goes on only when its own read of the versions was the last, so one overtaken by Set as default or an added version is stored while the page stays and says nothing; found by TA-0173's second look's reading on 2026-12-22, not driven
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0252 · bug · New story opened from a refused cover's message shows that message again
@@ -591,6 +596,7 @@ next id: TA-0299
 - do: after an action on a report is refused, the panel is closed or kept by what the queue holds once it has been read again, whichever load read it, and the refusal then shows over the queue
 - why: when a later load overtakes the reload that follows the refusal, the check for a still-open report reads the old queue and leaves the panel open; seen by TA-0196's second look on 2026-12-22 on the circuit, with No action on a report resolved elsewhere and Claim on another clicked at once; older than TA-0196
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
+- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0254 · bug · A filter applied on /discover before the reader's settings are read loses their page size
@@ -621,6 +627,7 @@ next id: TA-0299
 - do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation; the list of reported users says so too when its reports could not be read again; the recommendations' word that the story's own buttons are out of date after a Read It Later stays in the same way; and the summary of `ReloadMessageFor` and the conventions' logging.md say that it also serves a reload that failed after a refusal
 - why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; the list of reported users only shows the message on a user's own page; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven, but for the recommendations' word on the story's buttons, which TA-0198's second look saw the next like take away in WebAssembly; it shares its cause with TA-0246, one place for two kinds of message
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
+- blocked: waits for the trial of a shared page loader that Brian chose, which is meant to settle it, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0259 · bug · A custom list action that fails unexpectedly replaces the whole page
