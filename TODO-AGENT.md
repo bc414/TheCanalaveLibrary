@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0294
+next id: TA-0297
 
 ## Entries
 
@@ -788,4 +788,22 @@ next id: TA-0294
 - do: the web address box of each `Also posted on` row in the story form has a label of its own, as the matching boxes on /settings have
 - why: it is named by its placeholder alone, `https://…`, while the select and the button beside it have names; seen by TA-0225's second look on 2026-12-23 in the accessibility tree of /story/1/edit
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
+- added: 2026-12-23
+
+### TA-0294 · bug · A file picker stays dead, or a picked file leaves the page on Uploading or Importing, where the browser never answers
+- do: where a circuit loses a file picker's call to the browser, as when the connection drops with it on its way, the picker works once the browser answers again, and the read of a picked file ends as a failure within about a minute, says so and lets the file be picked again; this holds for the profile picture, a story's cover, a chapter's import and the three pickers of the story import; a slow upload that goes on receiving is not cut off by it; the tests lose the call by one that never completes, as `CircuitJSRuntime` does
+- why: Blazor's `InputFile` asks the browser once, at its first render, to listen for a pick, so where that call is lost every later pick does nothing, without a word, for the whole visit; seen by TA-0289's correctness reviewer on 2026-12-23 in server mode, where `Import from file…` in a chapter's editor took two picks and showed nothing, the second 66 seconds after the first call was lost; and `IBrowserFile.OpenReadStream` asks for the file with a CancellationToken, which switches the circuit's one-minute limit off, so a lost request never ends, while the parts of the file that follow have a limit of their own, by reading the framework's `BrowserFileStream`, not driven; the last places of TA-0289's mistake, left out of it for its number of files
+- code: TheCanalaveLibrary.SharedUI/Import/ChapterFileImport.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BrowserCalls/BrowserCalls.cs, TheCanalaveLibrary.Tests.RazorComponents/CircuitJSRuntime.cs
+- added: 2026-12-23
+
+### TA-0295 · bug · A create form whose page change is lost keeps its text and an enabled button, and a second press stores the thing again
+- do: once a create is stored, the form it was made in can no longer send it again, whether or not the browser follows the move to what was created: until the browser does, the page says that the thing was created and links to it; this holds for a chapter, a story, a profile post, a group post, a site announcement, a group and a series
+- why: `NavigateTo` returns before the browser has answered, so the page takes its busy state off at once, and where a circuit loses that call nothing says that the thing was stored; after a minute the framework ends the circuit, and only then does the page say something; seen by TA-0289's correctness reviewer on 2026-12-23 in server mode at /story/10/chapter/new, where a second press 4 seconds later stored a second chapter with the same text; the others by reading, a group and a series being refused the second time as a name already taken
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor
+- added: 2026-12-23
+
+### TA-0296 · bug · An editor can offer as an unsaved draft an older text that nobody typed
+- do: an editor offers as an unsaved draft only a text that someone typed there and did not submit, also where the browser's first answer came late or was lost on the visit that backed it up and the content has been changed from another tab or device since
+- why: after a late first answer the backup cannot tell what was typed from what was loaded, so all of it counts as typed and is stored, and the next visit drops it only while it is what is loaded; offered over a newer text, `Restore it` puts the older one in the form, where the next save stores it; the untouched backup seen on the device by TA-0289's correctness reviewer on 2026-12-23 in server mode, the offer after a change elsewhere by reading
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftEnvelope.cs, TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
 - added: 2026-12-23
