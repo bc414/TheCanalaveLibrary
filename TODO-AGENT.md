@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0259
+next id: TA-0263
 
 ## Entries
 
@@ -735,4 +735,27 @@ next id: TA-0259
 - do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation; the list of reported users says so too when its reports could not be read again
 - why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; the list of reported users only shows the message on a user's own page; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven; it shares its cause with TA-0246, one place for two kinds of message
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
+- added: 2026-12-22
+
+### TA-0259 · bug · A custom list action that fails unexpectedly replaces the whole page
+- do: on the lists page, a list's page and the story cards' Add to list, a read or save that fails for a reason the site has no message for says so where a refusal of it shows, and the page stays; the test that looks for uncaught refusals no longer takes a catch of the known refusals alone as enough
+- why: these handlers catch only the failures that have a message of their own, so any other, such as a server fault, goes on to the error boundary, which takes the page away with what was typed; seen by TA-0203's correctness reviewer in WebAssembly on 2026-12-22 on /my-lists with the create answered 500, the other handlers by reading; no other component catches so narrowly
+- code: TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.Tests.Unit/UncaughtRefusalTests.cs
+- added: 2026-12-22
+
+### TA-0260 · bug · The bell and a list's page do not notice what another control on the page has saved
+- do: what is marked read on the notifications page is read in the header's bell too, its count included, and the other way round; a story taken off a list, or put on it, through a card's Add to list on that list's page leaves or joins the list shown and its count; a refusal either side still shows about the same thing goes
+- why: the bell reads its notifications again only when the page is left, and Add to list tells no one what it saved, so the bell keeps counting what has been read, the list keeps showing the story, and a refused `Remove` stays over a story that is off the list; found by TA-0203's finisher on 2026-12-22 by reading, not driven
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor
+- added: 2026-12-22
+
+### TA-0261 · bug · The story a tree search starts from shows none of the viewer's marks
+- do: on /discover/story/{id}, the card of the story the search starts from shows the viewer's own marks on it, as every other story card does, and keeps what is saved from it
+- why: the page gives that card no marks, so its buttons all read as not pressed, and a story already saved for later cannot be taken off there; found by TA-0203's finisher on 2026-12-22 by reading, not driven
+- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
+- added: 2026-12-22
+
+### TA-0262 · polish · A button pressed with the keyboard loses the focus while its save is sent
+- do: a button or menu that is disabled while its own save is on its way keeps the keyboard's focus, or has it back once the answer is there
+- why: a browser takes the focus from a control as it is disabled and does not give it back, so a keyboard user starts again from the top of the page after every such press; seen by TA-0203's correctness reviewer in WebAssembly on 2026-12-22 on a story's `Mark all read`, and buttons across the site are disabled the same way
 - added: 2026-12-22
