@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0289
+next id: TA-0291
 
 ## Entries
 
@@ -782,4 +782,16 @@ next id: TA-0289
 - do: a story whose `also posted on` links give the same web address for two platforms is refused with a message that says the address is listed twice, on create and on edit
 - why: the save drops only a pair of platform and address listed twice, while the database allows an address once in a story (`ix_story_external_links_story_id_url`), so the save fails on the index (23505) with a 500 and an Error line; seen by TA-0213's builder on 2026-12-23 in a throwaway test of an edit; the create by reading
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
+- added: 2026-12-23
+
+### TA-0289 · bug · A page part whose start the browser never got stays off for the whole visit, without a word
+- do: a call to the browser that a circuit gives up on is made again or said, wherever a page still leaves it: a chapter's scroll tracking and a story's view ping come on once the browser answers, a map can be panned and zoomed, a map node's panel can be dragged, a text editor can be typed into, and `Replace editor content` in a chapter's editor says when the imported text was not put in
+- why: a circuit cancels a call the browser leaves unanswered for a minute, as when the connection drops with the call on its way, and Blazor drops the cancellation, so for the rest of the visit the chapter's progress and the story's started and completed marks are not recorded, the view is not counted, the map does not move and the editor's box stays dead, and the press does nothing; the places TA-0207's finisher left on 2026-12-23 when it corrected the draft backups, the stored maps, the kept filter and the reads of an editor on a press; seen in throwaway component tests of the map and of the editor, where nothing surfaced, the rest by reading; `readingProgress.register` adds its listeners without taking the last ones off, so registering again needs its `dispose` first, since the lost part may be the answer alone
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeCanvas.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-23
+
+### TA-0290 · bug · An unsaved draft on offer is lost once something is typed before the offer is answered
+- do: while an editor offers an unsaved draft, the backup of what is typed meanwhile does not replace that draft on the device: a page left before `Restore it` or `Discard` is pressed offers it again, and what was typed meanwhile is backed up too
+- why: the backup every 10 seconds does not look at whether a draft is still on offer, and saves the open form over the only copy on the device, so from then on the draft lives in the open page's memory alone, and a reload, a crash or leaving the page loses it; seen by TA-0207's finisher on 2026-12-23 in a component test, where the backup follows the offer; not driven on the app
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
 - added: 2026-12-23
