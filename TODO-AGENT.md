@@ -381,6 +381,7 @@ next id: TA-0304
 - do: a read the browser's HttpClient gives up on reaches the page like any other failed read, by its message or its error boundary, never as a load that finished
 - why: a timed-out request throws TaskCanceledException, and the framework takes a cancelled OnInitializedAsync for a finished one, so no error boundary sees it and the page draws whatever it had read; seen by TA-0179's finisher on 2026-12-22 in a component test of /mod/spotlight, which now stays on `Loading…`; the other pages are by reading, and seen by its first builder on 2026-12-23 in WebAssembly on /polls, given up on at 100 seconds and left on `Loading…`; that build's part in the client stood up to its reviews and is in commit db3f539, which was undone for its part on the circuit
 - code: TheCanalaveLibrary.Client/Program.cs, TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs
+- blocked: failed twice on 2026-12-23; the first build's part on the circuit is TA-0289's now, and the second, commit d0215234, was undone because a map read given up on in the tree search's Explore or Deep Dive tab still replaced the other of the two, shown by then, their two error boundaries having the same `@key`; a key that differs per tab passed in a scratch copy, in both directions; that was the one must-fix of its second look
 - added: 2026-12-22
 
 ### TA-0208 · polish · The AppHost pulls in a YamlDotNet release with a known high-severity advisory
