@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0282
+next id: TA-0284
 
 ## Entries
 
@@ -782,4 +782,16 @@ next id: TA-0282
 - do: the number of stories that use a name, beside each tag on the tag adoptions page, counts a story once however many of its characters or tags would take that tag
 - why: the page writes `stories use this name` over a count of rows, so a story with two linked names counts twice; seen by TA-0220's builder on 2026-12-23 on the running app, where five rows of three stories showed `5 stories use this name`
 - code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Core/Tags/FanonDtos.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor
+- added: 2026-12-23
+
+### TA-0282 · bug · A story saved at the moment one of its tags changes type keeps a character as another tag, or the other way round
+- do: a story's save never stores as a character a tag that has stopped being one, nor among its other tags one that has become a character, because a moderator changed the tag's type between the save's check and its store: the save is refused as its check refuses such a tag, and the change of type is refused when the story was stored first
+- why: the change of a tag's type is refused while stories have the tag, but the save reads the types before it writes and takes no lock on the tags, so a change that commits in between finds no row and the save then stores one of the wrong kind, which the story's next save is refused for; the database holds no such rule for `story_characters` and `story_tags`; seen by TA-0280's finisher on 2026-12-23 in throwaway interleaving tests of a story's create, with a character made a setting and with a genre made a character; its edit by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/TagConfigurations.cs
+- added: 2026-12-23
+
+### TA-0283 · bug · Making a tag, or linking a name, that another moderator makes at that moment answers an internal error or makes it twice
+- do: a tag created or renamed to a name another request has just stored for its type, in whatever case each is written, and a custom name linked just after another request linked it on the same tag, are refused with the message each gets when the other came first, and two tags of one type whose names differ only in case are never both stored
+- why: each looks for the name first and stores after, so the second meets the unique index (23505, `ix_tags_tag_name_tag_type_id` and `ix_fanon_links_normalized_name_base_tag_id`), which neither service translates: a 500 and an Error line; and the check of a tag's name ignores case where its index does not, so `Riley` and `riley` made at one moment are both stored; seen on 2026-12-23 by TA-0280's builder on the running app for a tag's create and for a link, and by its finisher in throwaway interleaving tests of a tag's create, in the same case and in two; the rename by reading; the mistake TA-0039 fixed in other services
+- code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/TagConfigurations.cs
 - added: 2026-12-23
