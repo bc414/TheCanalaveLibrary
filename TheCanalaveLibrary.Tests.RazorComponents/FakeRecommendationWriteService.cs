@@ -69,6 +69,9 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     /// <summary>What <see cref="ToggleLikeAsync"/> answers in place of the set result: pending to hold it, faulted to refuse it.</summary>
     public Task<LikeResultDto>? LikeWrite { get; set; }
 
+    /// <summary>What <see cref="SetHiddenGemAsync"/> answers when set: pending to hold it.</summary>
+    public Task? HiddenGemWrite { get; set; }
+
     public Exception? SubmitThrows { get; set; }
     public Exception? EditThrows { get; set; }
     public Exception? SetHiddenGemThrows { get; set; }
@@ -99,7 +102,7 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public Task SetHiddenGemAsync(int recommendationId, bool isHiddenGem)
     {
         SetHiddenGemCalls.Add((recommendationId, isHiddenGem));
-        return SetHiddenGemThrows is null ? Task.CompletedTask : Task.FromException(SetHiddenGemThrows);
+        return SetHiddenGemThrows is null ? HiddenGemWrite ?? Task.CompletedTask : Task.FromException(SetHiddenGemThrows);
     }
 
     public Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted) => Task.CompletedTask;

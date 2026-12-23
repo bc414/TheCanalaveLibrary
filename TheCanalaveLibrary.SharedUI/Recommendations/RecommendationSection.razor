@@ -421,7 +421,8 @@ else
         try
         {
             await Recommendations.SetHiddenGemAsync(id, target);
-            Recs[idx] = Recs[idx] with { IsHiddenGem = target };
+            idx = Recs.FindIndex(r => r.RecommendationId == id); // a reload during the write may have moved or dropped the card
+            if (idx >= 0) Recs[idx] = Recs[idx] with { IsHiddenGem = target };
             StateHasChanged();
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))

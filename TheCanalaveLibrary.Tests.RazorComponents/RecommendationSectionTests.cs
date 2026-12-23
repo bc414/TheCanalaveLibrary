@@ -241,6 +241,35 @@ public class RecommendationSectionTests : BunitContext
         _fakeService.SetHiddenGemCalls[0].Id.Should().Be(7);
     }
 
+    /// <summary>The accepted mark went to the card's place from before the write, so a reload meanwhile, here a refused
+    /// like's, gave it to another member's card or had it reported as failed.</summary>
+    [Theory]
+    [InlineData(new[] { 7, 8 }, new[] { 7 })]
+    [InlineData(new[] { 7 }, new[] { 7 })]
+    [InlineData(new[] { 6, 8 }, new int[0])]
+    public async Task RecommendationSection_AnAcceptedHiddenGem_MarksItsOwnCardAlone_WhateverWasReloadedMeanwhile(
+        int[] reloaded, int[] marked)
+    {
+        _fakeService.SetGetForStoryResult([MakeRec(6), MakeRec(7, isOwn: true), MakeRec(8)]);
+        TaskCompletionSource write = new();
+        _fakeService.HiddenGemWrite = write.Task;
+        _fakeService.LikeWrite = Task.FromException<LikeResultDto>(new KeyNotFoundException());
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+
+        Task gem = cut.Find("[aria-label='Designate as Hidden Gem']").ClickAsync(new());
+        _fakeService.SetGetForStoryResult([.. reloaded.Select(id => MakeRec(id, isOwn: id == 7))]);
+        await cut.Find("[aria-label='Like recommendation']").ClickAsync(new());
+        string refusedLike = cut.Find("[role=alert]").TextContent;
+        write.SetResult();
+        await gem;
+
+        cut.FindComponents<RecommendationCard>().Select(c => c.Instance.Rec).Where(r => r.IsHiddenGem)
+            .Select(r => r.RecommendationId).Should().Equal(marked);
+        cut.Find("[role=alert]").TextContent.Should().Be(refusedLike, "the mark was accepted");
+    }
+
     // ── Author lifecycle actions (WU-RecLifecycle) ────────────────────────────────
 
     /// <summary>Renders the section as the STORY AUTHOR (user 42) viewing someone else's rec.</summary>

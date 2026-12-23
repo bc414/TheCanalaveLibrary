@@ -401,12 +401,6 @@ next id: TA-0263
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-22
 
-### TA-0199 · bug · Changing a Hidden Gem while the recommendations reload can mark another card
-- do: after an accepted write, a recommendation's Hidden Gem toggle finds the changed card by its id in the list as it then is: a list reloaded during the write is changed at that card or not at all
-- why: the toggle takes its card's index before the write and uses it after, so a reload between the two can mark another card or report an accepted change as failed; found by TA-0166's finisher's reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
-- added: 2026-12-22
-
 ### TA-0204 · bug · Saving the badge order hides a badge earned since the settings page was opened
 - do: saving the badges on the settings page hides only the badges the user hid there; one earned after the page loaded stays visible, after the ones the user ordered
 - why: the form sends the badges to show and the server hides every other badge the user holds, one the page never listed included, so a badge earned meanwhile disappears from the profile unseen; seen by TA-0201's correctness reviewer in the browser on 2026-12-22, `Badge display saved.` shown and the new badge stored as hidden
