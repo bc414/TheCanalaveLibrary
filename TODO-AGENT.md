@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0313
+next id: TA-0315
 
 ## Entries
 
@@ -829,4 +829,16 @@ next id: TA-0313
 - do: where a page can be used while a first read of it is still unanswered, a failure of that read replaces only the part it was read for, by an error boundary around that part or by a message in it, and the rest of the page stays, with what was typed or applied: the story editor's chapter panel and arc panel; the home page's spotlight, and its poll; on Discover the search defaults, once a filter was applied, and the look-up of the kept filter's tags; the polls page's list beside an open poll form; the reported users beside the look-up of a user; the lists on My Lists beside a new list's name; and the two Imports queues of the submissions page, beside the stories' queue; on the polls page the first read's answer is dropped too once a later read of the same has begun, as DF-0031 says; and the Section row of `error-handling.md` then names every part that loads for itself, not only one that its page takes away
 - why: nothing catches these first reads, so 100 seconds into a visit, or when a connection is lost, the failure reaches the page's error boundary with whatever was typed: in the story editor the tags, characters and pairings, which the draft backup leaves out; until TA-0207 a read given up on was dropped, and the page stayed as it was; the arc panel, the spotlight and Discover's defaults seen by TA-0207's correctness reviewer in WebAssembly on 2026-12-23, and all but the look-up of the kept filter's tags by its finisher the same day in throwaway component tests, where a poll just made also went from the screen again when the first read was answered after it
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Home/HomePage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, .claude/skills/canalave-conventions/error-handling.md
+- added: 2026-12-23
+
+### TA-0313 · bug · A group's rescue panel does not notice who has joined or left since it was opened
+- do: whenever a group with no admin is read again on its page, after a moderator joins or leaves it too, the rescue panel offers the members the group has by then, a group's first member included, and keeps the notes and the member picked unless that member has left; a failed read of the members says so in the panel and leaves the ones it had
+- why: the panel reads its members when it is first shown and again only after a refused assignment, so a moderator who joins to take the group over is not offered until the page is loaded anew, and a group with no members goes on saying that it has none; seen by TA-0306's correctness reviewer on 2026-12-23 in WebAssembly on /group/1 and /group/2 and on the circuit, and older than that change; the panel is given the group as its page last read it since TA-0306
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
+- added: 2026-12-23
+
+### TA-0314 · polish · The test of a story's view ping whose registration lost its answer fails on a slow start
+- do: `AStorysViewPing_ThatHasCome_IsNotRegisteredAgain_ThoughItsAnswerWasLost` of `LostBrowserCallTests` passes however long the story's page takes to open, by counting only the registrations made after the ping has come
+- why: the stand-in browser gives up on a call after 100 ms and the page then rightly registers again, so where the page takes longer than that to open the second registration comes before the ping the test sends; one full check on 2026-12-23 failed on it, 2 registrations where 1 was expected, the test taking 895 ms as the first of its tier, and it passed in the next full check and in three runs of its class on the same code; seen by TA-0306's finisher
+- code: TheCanalaveLibrary.Tests.RazorComponents/LostBrowserCallTests.cs, TheCanalaveLibrary.Tests.RazorComponents/CircuitJSRuntime.cs
 - added: 2026-12-23
