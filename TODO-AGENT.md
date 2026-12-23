@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0278
+next id: TA-0279
 
 ## Entries
 
@@ -788,4 +788,10 @@ next id: TA-0278
 - do: each Integration test that posts to an account page posts from an address of its own, as `RefusedAccountChangeTests` does, so no choice or order of the classes makes one fail
 - why: the test host gives every request one address, and the server refuses its eleventh post under /Account within a minute with a 429; seen by TA-0219's finisher on 2026-12-23, where the sign-in, emailed-link, content-gate, account and passkey classes run together failed `AccountProfilePageTests`, which passes with fewer of them; the full run has held only because other classes come between
 - code: TheCanalaveLibrary.Tests.Integration/AccountProfilePageTests.cs, TheCanalaveLibrary.Tests.Integration/AccountUserNameTests.cs, TheCanalaveLibrary.Tests.Integration/PasskeyRequestOptionsTests.cs, TheCanalaveLibrary.Tests.Integration/SignInReturnUrlTests.cs
+- added: 2026-12-23
+
+### TA-0278 · bug · Inviting an author to adopt a tag, or dismissing one, fails when another request does it at that moment
+- do: the invitation of a linked name's authors, and an author's dismissal of a tag's adoption, land on the row another request has just stored for the same author and tag, two moderators inviting at once and a dismissal beside an invitation among them; every other author of the invitation is still invited, and nobody is notified twice
+- why: each looks for the row first and adds it when there is none, so the second to save fails on the key (23505), which nothing translates, and an invitation stores nothing for any author; seen by TA-0216's builder on 2026-12-23 in throwaway tests of both
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - added: 2026-12-23
