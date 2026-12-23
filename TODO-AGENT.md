@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0287
+next id: TA-0289
 
 ## Entries
 
@@ -770,4 +770,16 @@ next id: TA-0287
 - do: Mark all read, in the notification bell, on the notifications page and in a story's chapter list, marks only what was there when the list it stands on was last read, and opening a conversation or replying in it marks only the messages the thread has shown: a notification, a chapter or a message that came in since stays unread, is counted as unread, and for a message can still be mailed
 - why: none of these names what the page has shown: the server marks every unread notification, or every published chapter, there is by then, and moves a conversation's read mark to the moment of the call, so what the member has never been shown is stored as read and nothing tells them of it; seen on 2026-12-23 on the running app, by TA-0204's builder with the bell, where a notification stored after its panel was opened was stored as read and the bell counted none, and by its correctness reviewer with a reply, where a message sent since the conversation was opened stopped being counted and never showed in the thread, which its finisher saw at the service in a throwaway test too; the notifications page, the chapter list and a message that comes in between the read of the thread and its mark by reading
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Core/Chapters/IChapterReadMarkWriteService.cs, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Core/Messaging/IMessagingWriteService.cs, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.Server/Messaging/PrivateMessageEmailComposer.cs
+- added: 2026-12-23
+
+### TA-0287 · bug · Making, renaming or filing the same thing twice at once answers an internal error
+- do: a custom list, a series or a saved tag selection made or renamed to a name another request of the same member has just stored is refused with the message it gets when the other came first; a custom list cloned, or a saved tag selection copied, at that moment is stored under the next free name, as it is when the other came first; and an outside account submitted for verification, a mature work's reveal, or a story filed into a group's folder, sent twice at once, answers both as the one that landed
+- why: each looks for the name or the row first and stores after, so the second meets the unique index or the key (23505: `ix_custom_lists_user_id_list_name`, `ix_series_author_id_name`, `ix_saved_tag_selections_user_id_nickname`, `ix_user_external_identities_user_id_external_platform_id`, `pk_user_content_reveals`, `pk_group_folder_group_story`), which nothing translates: a 500 and an Error line, and nothing stored wrongly; seen on 2026-12-23 by TA-0213's builder in throwaway interleaving tests of the three creates, the submission and the reveal, and by its correctness reviewer on the running app for the filing; the renames, the clone and the copy by reading; the mistake TA-0039 fixed in other services
+- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentRevealRecorder.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
+- added: 2026-12-23
+
+### TA-0288 · bug · A story saved with one web address on two platforms answers an internal error
+- do: a story whose `also posted on` links give the same web address for two platforms is refused with a message that says the address is listed twice, on create and on edit
+- why: the save drops only a pair of platform and address listed twice, while the database allows an address once in a story (`ix_story_external_links_story_id_url`), so the save fails on the index (23505) with a 500 and an Error line; seen by TA-0213's builder on 2026-12-23 in a throwaway test of an edit; the create by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
 - added: 2026-12-23
