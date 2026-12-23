@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0320
+next id: TA-0321
 
 ## Entries
 
@@ -875,4 +875,10 @@ next id: TA-0320
 - why: each of them has to have its reading corrected for those entries, and one place for the rule costs less code than the same correction in each; the four pages of TA-0306 lost several such things when they were moved, which its reviews found
 - code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
 - source: .claude/rules/layers/components.md
+- added: 2026-12-23
+
+### TA-0320 · bug · A save refused after its box was cancelled does not say what was not saved
+- do: a refusal that comes once the box or panel it was made in has been cancelled, or is open for something else, says what was not saved, as DF-0032 has it and as the comments, the recommendations and a group's picked story do: a list's new name, an imported text added as a new version of a chapter, a saved tag selection's rename while the selections are still shown, and an action on a report, whose refusal then shows over the queue
+- why: these four show the reason alone, so it reads as being about what the user has gone on to, such as the rename box of another selection or the report opened next; the list, the chapter and the selections found by TA-0248's finisher on 2026-12-23 with the component test that cancels each editor while its save is on its way, the report's by reading
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Tests.RazorComponents/CancelledEditorTests.cs
 - added: 2026-12-23
