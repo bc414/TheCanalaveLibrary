@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0299
+next id: TA-0300
 
 ## Entries
 
@@ -813,4 +813,10 @@ next id: TA-0299
 - do: a username typed as a message's recipient, and the term of the search for a member, a story's title, a tag or a custom name, find what they would without the marks TA-0227 leaves out of stored text (U+202A to U+202E, U+2066 to U+2069)
 - why: such a mark comes along unseen with a copied name, and no stored name holds one, so the lookup matches nothing and the page says there is no such member or result; the null character is left out of a lookup already; found by TA-0227's finisher on 2026-12-23, by reading
 - code: TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Tags/ServerTagReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
+- added: 2026-12-23
+
+### TA-0299 · bug · Granting a spotlight slot as a donation answers an internal error
+- do: a moderator's grant with the donation source, which nothing pays for yet, is refused with a 400 that says so, and logs no error; the refusal stays in the allocator, where the payment pipeline will later take its place
+- why: the allocator throws NotSupportedException for it, which the endpoint answers with a 500 and an Error line, and nothing is stored; the grant form offers no source, so only a hand-made request meets it; seen by TA-0205's correctness reviewer on 2026-12-23 on the running app
+- code: TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Core/Spotlight/ISpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Http/EndpointHelpers.cs, TheCanalaveLibrary.Tests.Integration/SpotlightServiceTests.cs, .claude/skills/canalave-conventions/layer5-wasm.md
 - added: 2026-12-23
