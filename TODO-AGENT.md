@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0321
+next id: TA-0323
 
 ## Entries
 
@@ -881,4 +881,16 @@ next id: TA-0321
 - do: a refusal that comes once the box or panel it was made in has been cancelled, or is open for something else, says what was not saved, as DF-0032 has it and as the comments, the recommendations and a group's picked story do: a list's new name, an imported text added as a new version of a chapter, a saved tag selection's rename while the selections are still shown, and an action on a report, whose refusal then shows over the queue
 - why: these four show the reason alone, so it reads as being about what the user has gone on to, such as the rename box of another selection or the report opened next; the list, the chapter and the selections found by TA-0248's finisher on 2026-12-23 with the component test that cancels each editor while its save is on its way, the report's by reading
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Tests.RazorComponents/CancelledEditorTests.cs
+- added: 2026-12-23
+
+### TA-0321 · bug · A dialog taller than the screen puts its buttons out of reach
+- do: a dialog taller than the screen is scrolled to its title and its buttons, on a phone as on a wide window, whatever is typed or shown in it, as the editor's Preview and the story delete dialog are
+- why: `Modal` centres its panel over the page in an overlay that does not scroll, and only those two and the saved selections' flyout bound the panel's height, so a long text in a dialog that holds an editor pushes the title above the screen and the buttons below it; measured by TA-0231's correctness reviewer in the browser on 2026-12-23: at 1280x720 a refused vouch with a 20-line note had Submit vouch at 741 to 775 and a new message of 22 lines had Send at 782 to 814, at 390x740 a refused vouch of 14 lines had Submit vouch at 855 to 888; the report, tag, save-selection and notice dialogs have no bound either, by its finisher's reading
+- code: TheCanalaveLibrary.SharedUI/Dialogs/Modal.razor, TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor
+- added: 2026-12-23
+
+### TA-0322 · polish · A confirm dialog does not show that its action is on its way
+- do: from the press of a confirm dialog's button until its answer, the dialog shows that the action is on its way, as the story delete, report and save-selection dialogs' buttons do, the vouch dialog included
+- why: the dialog stays open until the answer and looks as it did before the press, so on a slow connection the press seems to have done nothing, and Cancel closes the dialog without stopping what was sent; seen by TA-0231's correctness reviewer in WebAssembly on 2026-12-23 with a vouch held for two seconds, the other confirm dialogs by its finisher's reading; that a second press is not sent is TA-0243's
+- code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
 - added: 2026-12-23
