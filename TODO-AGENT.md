@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0271
+next id: TA-0278
 
 ## Entries
 
@@ -746,4 +746,46 @@ next id: TA-0271
 - do: once an action has been accepted, a message about a list that could not be read again keeps only the word that it is out of date, not that the session has ended nor the Sign in link
 - why: the message is kept whole until the list is read again; seen by TA-0198's second look on 2026-12-22 in WebAssembly on a story's recommendations, with the read answered 401 and a like accepted after it; the comments and the other places that commit corrected by reading
 - code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
+- added: 2026-12-23
+
+### TA-0271 · bug · A banned or suspended member's open session can outlive the ban
+- do: once an account is banned or suspended, every session it holds open ends within the stamp check's 30 minutes, whatever the member does meanwhile: nothing that renews a sign-in (the mature-content choice, /content-gate/refresh-claims, the account pages) renews that of an account that may not sign in, and a ban or suspension whose stamp change is refused, because the member changed the account at that moment, still ends the sessions
+- why: `RefreshSignInAsync` writes the new security stamp into the session without asking whether the account may sign in, so a banned member who saves a change to the mature-content setting, or opens that address, inside the 30 minutes stays signed in; seen by TA-0219's builder on 2026-12-23 in a throwaway test, where the cookie renewed after a ban passed the stamp check with the account banned; the other way is by reading: an action a moderator starts from the account's page stores the status first and changes the stamp in a second save, whose refusal is only logged
+- code: TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
+- added: 2026-12-23
+
+### TA-0272 · bug · Turning two-factor sign-in on or off, or only opening its setup page, signs the member out within half an hour
+- do: a member who opens the two-factor setup page for the first time, or turns two-factor sign-in on or off, stays signed in where they did it, as after a new password or a reset authenticator key, while the account's other sessions still end when it is turned on or off
+- why: all three writes change the security stamp, the first opening because it makes the authenticator key, and neither page renews the session, so the next stamp check, at most 30 minutes later, ends it, whatever the member is writing by then; seen on 2026-12-23 by TA-0219's builder in a throwaway test, where the member's cookie no longer passed the stamp check after two-factor sign-in was turned on or off and no new one was sent, and by its correctness reviewer on the running app, where the first opening changed the stamp and sent no new cookie
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Disable2fa.razor
+- added: 2026-12-23
+
+### TA-0273 · bug · Recovery codes made by a first press of Verify are never seen after a second one
+- do: a member who turns two-factor sign-in on is shown its recovery codes, or told that there are codes they have not seen and where to make new ones, when the code was sent twice
+- why: when Verify is pressed again before the answer comes, on a slow connection, the browser drops the first answer, which held the only view of the codes, and the second says only that the app has been verified; so the member does not know that they hold no usable code until the app is lost; seen by TA-0219's builder on 2026-12-23 in a throwaway test that sent the code twice, the first answer holding ten codes and the second none, and by its correctness reviewer on the running app; an immediate double click in Chrome sent it once
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/TwoFactorAuthentication.razor
+- added: 2026-12-23
+
+### TA-0274 · bug · Turning two-factor sign-in off while the account changes answers the error page
+- do: turning two-factor sign-in off, when another request changes the account at that moment, says that it was not stored, as the key's reset does, and when that request was the first press of the same button, that it is off
+- why: the page throws when its write is refused, a 500 and an Error line, though nothing is stored wrongly; seen by TA-0219's builder on 2026-12-23 in a throwaway test
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Disable2fa.razor
+- added: 2026-12-23
+
+### TA-0275 · bug · An authenticator key or recovery codes first made twice at once answer the error page
+- do: the two-factor setup page, opened twice at once by a member who has no key yet, shows the stored key or says that none was stored; recovery codes generated twice at once for an account that has none are shown or said not to be stored, as they are when it has some
+- why: Identity stores a first key or first codes as a new row, so the second request meets the row the first has just stored (23505, `pk_asp_net_user_tokens`), which is thrown and not returned as a refusal: a 500 and an Error line, though nothing is stored wrongly; seen on 2026-12-23 in throwaway tests, the setup page by TA-0219's builder and the codes, on the page that generates them, by its finisher; the codes the setup page makes meet the same by reading
+- code: TheCanalaveLibrary.Server/Identity/CanalaveUserStore.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/GenerateRecoveryCodes.razor
+- added: 2026-12-23
+
+### TA-0276 · bug · A save on an account page undoes what another change stored on the account at that moment
+- do: two changes of one account saved at the same moment both hold where they set different things: a write through Identity's `UserManager` (a new password, a phone number, recovery codes, two-factor sign-in, a new security stamp) leaves every column it does not set as the database holds it, a warning, a suspension or a ban, the member's settings, an unsubscribe and the counters among them; and a save of the member's settings, or a moderator's of the status, does not fail because such a write came between its read and its save
+- why: `UserManager` writes the whole row back as it read it, and the `concurrency_stamp` it checks is changed only by its own writes and by the mature-content choice, so what any other save stored since is undone without a word: a warning given while the member saves a new password is gone, and so is a ban set from the account's page when that save falls between the moderator's save of the status and that of the stamp, with its report row saying that action was taken; the other way round, a tracked save of the account checks the same stamp and fails with DbUpdateConcurrencyException; both seen by TA-0219's finisher on 2026-12-23 in throwaway tests: recovery codes generated while another transaction set the account's status, tagline and mature-content setting put all three back, and a tagline saved while another transaction changed the stamp failed; the conventions (layer2-services.md, Set-based writes leave a call's tracked copies stale) accept that window as Identity's own design, which goes with the fix
+- code: TheCanalaveLibrary.Server/Identity/CanalaveUserStore.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, .claude/skills/canalave-conventions/layer2-services.md
+- added: 2026-12-23
+
+### TA-0277 · polish · Integration tests that post to the account pages fail when run close together
+- do: each Integration test that posts to an account page posts from an address of its own, as `RefusedAccountChangeTests` does, so no choice or order of the classes makes one fail
+- why: the test host gives every request one address, and the server refuses its eleventh post under /Account within a minute with a 429; seen by TA-0219's finisher on 2026-12-23, where the sign-in, emailed-link, content-gate, account and passkey classes run together failed `AccountProfilePageTests`, which passes with fewer of them; the full run has held only because other classes come between
+- code: TheCanalaveLibrary.Tests.Integration/AccountProfilePageTests.cs, TheCanalaveLibrary.Tests.Integration/AccountUserNameTests.cs, TheCanalaveLibrary.Tests.Integration/PasskeyRequestOptionsTests.cs, TheCanalaveLibrary.Tests.Integration/SignInReturnUrlTests.cs
 - added: 2026-12-23
