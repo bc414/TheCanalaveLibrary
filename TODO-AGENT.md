@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0305
+next id: TA-0306
 
 ## Entries
 
@@ -820,4 +820,10 @@ next id: TA-0305
 - do: a save whose own component is taken off a page that stays is told when it is refused, saying what was not saved and why, as a closed dialog's refusal is: a tick or a new list in a story card's Add to list once the card's menu is closed; a story button, whose save is sent two seconds after the click or as the card goes, and a recommendation card's Read It Later, once Deep Dive's panel is closed or open for another node, and once Explore shows another node, toggle or filter; a follow or a vouch once the profile shows another tab; a card that goes with a page turn or a new search is a page that shows something else, whose refusal is logged alone
 - why: each of these components shows its own message, so a refusal answered once it is gone is written into nothing and the user goes on as if it had been saved, and of all but a story button sent as its card goes not even the log keeps a typed one; seen in WebAssembly by TA-0247's correctness reviewer on 2026-12-23 for a list deleted elsewhere on /discover and for Read It Later pressed in Deep Dive 200 ms before its panel was closed, the others by its and the finisher's reading; TA-0247 corrected the dialogs and panels whose page holds the message, while these need a place that outlasts the component that saves, over about ten product files
 - code: TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenu.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Recommendations/ReadItLaterRecommendationCard.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor
+- added: 2026-12-23
+
+### TA-0305 · bug · A refused admin assignment offers no Sign in when the session has ended
+- do: when a refused admin assignment has a group's page read the group again and that read finds the session ended, the alert that says so offers Sign in, as the site's other alerts do
+- why: the message goes after the refusal in `_rescueRefusal`, whose alert is given no Sign in flag, so the moderator is told to sign in with no link to do it; found by TA-0255's finisher's reading on 2026-12-23, not driven, and its search of the other alerts of SharedUI found no second one that a session's end can reach
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
 - added: 2026-12-23
