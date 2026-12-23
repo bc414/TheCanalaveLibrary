@@ -117,10 +117,10 @@ else
 <ReportDialog @ref="_reportDialog" />
 
 @* ── Inline error feedback ───────────────────────────────────────────────────── *@
-@if (_error is not null || _reloadError is not null)
+@if (_error is not null || _composerError is not null || _reloadError is not null)
 {
     <div class="mt-2">
-        <ErrorAlert Message="@_error" Messages="@(_reloadError is null ? null : [_reloadError])"
+        <ErrorAlert Message="@_error" Messages="@([_composerError ?? "", _reloadError ?? ""])"
                     ShowSignIn="@(_errorIsSessionExpired || _reloadErrorIsSessionExpired)" />
     </div>
 }
@@ -216,6 +216,7 @@ else
     private readonly HashSet<long> _likesInFlight = [];
     private string? _error; // the last action's: no reload takes it away
     private bool _errorIsSessionExpired;
+    private string? _composerError; // that a posted comment's text is still in the box, beside a refusal answered later
     private string? _reloadError; // a failed reload's own, which the next one takes away
     private bool _reloadErrorIsSessionExpired;
     private CommentEditor? _composer; // persistent "Leave a comment" composer — cleared after post
@@ -310,7 +311,7 @@ else
     }
 
     // The last action's alone: the word that the comments are out of date is true until they are read again.
-    private void ClearErrors() => (_error, _errorIsSessionExpired) = (null, false);
+    private void ClearErrors() => (_composerError, _error, _errorIsSessionExpired) = (null, null, false);
 
     // ── Pagination ────────────────────────────────────────────────────────────────
     private async Task HandlePageChanged(int page)
@@ -578,7 +579,7 @@ else
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Emptying the comment box after a post failed unexpectedly (target {TargetId})", TargetId());
-            _error = $"{_error} Your comment was posted, but its text is still in the box.".TrimStart(); // after a refusal shown meanwhile
+            _composerError = "Your comment was posted, but its text is still in the box.";
         }
     }
 

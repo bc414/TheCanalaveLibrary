@@ -125,7 +125,9 @@
         StateHasChanged(); // the page's call renders nothing of this panel by itself
     }
 
-    public async Task ReloadAsync()
+    /// <summary>Reads the chapters again. A failure says that what led here went through, unless
+    /// <paramref name="confirmed"/>, as an import's own panel does.</summary>
+    public async Task ReloadAsync(bool confirmed = false)
     {
         _isLoading = true;
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
@@ -138,7 +140,7 @@
         catch (Exception ex)
         {
             // Beside a refusal, never instead of it; with none, what led here was accepted, and is said so.
-            _reloadError = (_errorMessage is null ? "Your action went through, but the" : "The") + " chapters below are out of date. "
+            _reloadError = (_errorMessage is null && !confirmed ? "Your action went through, but the" : "The") + " chapters below are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading the chapters of story {StoryId} failed unexpectedly", StoryId);
             _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }

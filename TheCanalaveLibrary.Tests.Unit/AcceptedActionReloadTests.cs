@@ -28,6 +28,12 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// which a load clears for itself. It does not see a refusal that goes with a panel the action closes.
 /// </para>
 /// <para>
+/// Nor does a failed re-read's own message take that place: it is added to what stands there, or has a place of its own.
+/// That was fixed on the group and comment pages while ten more wrote it over a refusal shown meanwhile, and a reply's
+/// over the word that its text was still in the box (2026-12-23). The scan sees a message made by <c>ReloadMessageFor</c>
+/// and assigned to a field named for an action, or shown by <c>ShowServerError</c>, not one a method returns or hands on.
+/// </para>
+/// <para>
 /// Nor does the re-read take what is typed or picked on the page and not yet saved: another control's action set a new
 /// folder's rating back to the group's, the spotlight's settings to the stored ones and a poll's ticks to the vote sent,
 /// and dropped a story's new links and its other arcs' edits (2026-12-22). The scan sees a field the component itself
@@ -112,6 +118,45 @@ public class AcceptedActionReloadTests
         ReloadsClearingARefusal(ComponentWith("await LoadAsync();", first).Replace("Things.DeleteAsync(1)", "Task.Yield()"))
             .Should().BeEmpty("a load no write leads to is a click's own");
     }
+
+    // Still to be corrected: another action can be refused in that place while the reload is on its way. A page that gets
+    // its own place for the message, or adds it, leaves this list, and none joins it.
+    private static readonly string[] ReplacingAnActionsMessage =
+    [
+        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "CustomListPage.razor RefreshAfterEntryChangeAsync",
+        "MyListsPage.razor ReloadAfterActionAsync", "TagAdoptionDetailPage.razor ReloadAfterActionAsync",
+        "TagAdoptionsPage.razor ReloadAfterActionAsync", "ModSubmissionsPage.razor ReloadAfterActionAsync",
+        "NotificationsPage.razor ReloadAfterMarkAllReadAsync", "ProfilePage.razor ReloadVouchesAfterRemovalAsync",
+        "SettingsPage.razor ReloadExternalAccountsAsync", "StoryEditorPage.razor ReloadLinkStatusAfterRequestAsync",
+    ];
+
+    // These take no other action of that place while one is on its way, so nothing stands there.
+    private static readonly string[] ReplacingNothing =
+    [
+        "ModSpotlightPage.razor ReloadAfterActionAsync", "PollView.razor ReloadAfterActionAsync",
+        "ReadItLaterRecommendationCard.razor RaiseSavedAsync", "RecommendationSection.razor ReloadMarksAfterReadItLaterAsync",
+        "SeriesCreateEditPage.razor ReloadMembersAfterActionAsync", "SpotlightRedemptionPage.razor ReloadAfterActionAsync",
+    ];
+
+    [Fact]
+    public void NoFailedReloadsMessageReplacesAnActions() =>
+        UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
+            .SelectMany(f => ReloadMessagesReplacingAnActions(f.Text).Select(method => $"{f.Name} {method}"))
+            .Should().BeEquivalentTo([.. ReplacingAnActionsMessage, .. ReplacingNothing],
+                "a refusal shown meanwhile stays, beside the word that what is shown is out of date");
+
+    [Theory]
+    [InlineData("_error = \"It went through. \" + Logger.ReloadMessageFor(ex, \"\");", true)]
+    [InlineData("_errorMessage = \"It went through. \"\n                + Logger.ReloadMessageFor(ex, \"\");", true)]
+    [InlineData("_errors = [\"It went through. \" + Logger.ReloadMessageFor(ex, \"\")];", true)]
+    [InlineData("(_error, _errorIsSessionExpired) = (Logger.ReloadMessageFor(ex, \"\"), true);", true)]
+    [InlineData("_viewModel.ShowServerError(ex, \"It went through. \" + Logger.ReloadMessageFor(ex, \"\"));", true)]
+    [InlineData("_error = $\"{_error} It went through. \" + Logger.ReloadMessageFor(ex, \"\");", false)]
+    [InlineData("_error = null; _reloadError = \"It went through. \" + Logger.ReloadMessageFor(ex, \"\");", false)]
+    [InlineData("_errors.Add(Logger.ReloadMessageFor(ex, \"\"));", false)]
+    [InlineData("_error = Logger.UserMessageFor(ex, \"\");", false)]
+    public void TheScanSeesAReloadsMessageReplacingAnActions(string shows, bool found) =>
+        ReloadMessagesReplacingAnActions(ComponentWith($"try {{ await LoadAsync(); }} catch (Exception ex) {{ {shows} }}")).Any().Should().Be(found);
 
     [Fact]
     public void NoReloadTakesWhatIsTypedAway() =>
@@ -209,6 +254,15 @@ public class AcceptedActionReloadTests
                 && (clear.IsMatch(m.Body) || Regex.IsMatch(m.Body, $@"\b(?:{clearing})\(\)")))
             .Select(m => m.Name);
     }
+
+    /// <summary>The methods of a component that put a failed reload's message in an action's place and leave out what
+    /// stood there.</summary>
+    private static IEnumerable<string> ReloadMessagesReplacingAnActions(string source) =>
+        UncaughtRefusalTests.Component(source).Methods
+            .Where(m => Regex.IsMatch(m.Body, @"\bShowServerError\([^;]*\bReloadMessageFor\(")
+                || Regex.Matches(m.Body, @"\b(_\w*(?:[Ee]rror|[Rr]efusal)(?:s|Message)?)(?:, \w+\))? = ([^;]*)\bReloadMessageFor\(").Any(set =>
+                    !Regex.IsMatch(set.Groups[1].Value, "(?i)load|list") && !Regex.IsMatch(set.Groups[2].Value, $@"\b{set.Groups[1].Value}\b")))
+            .Select(m => m.Name);
 
     /// <summary>The methods of a component that assign a field it binds to a control, and read a service or are run by
     /// one that does, where a method that writes runs that one, directly or not.</summary>

@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 using static TheCanalaveLibrary.Tests.RazorComponents.LateAnswerTests;
@@ -99,6 +100,9 @@ public class AcceptedActionReloadTests
             new("remove", typeof(RecommendationSection), recs, "GetForStoryAsync", card(c => c.OnRemove), confirm),
             new("leave", typeof(GroupPage), group, "GetByIdAsync", Press("Leave")),
             new("leave", typeof(GroupPage), group, "GetByGroupAsync", Press("Leave")),
+            new("assign an admin", typeof(GroupPage), group, "GetByIdAsync", change<GroupPage>(p => p.Group = p.Group! with { AdminCount = 0 }),
+                choose("select[id^='group-rescue-member']"), cut => cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail"),
+                Press("Assign as admin")),
             new("add a story", typeof(GroupPage), group, "GetListingsByIdsAsync", Press("+ Add Story"), pickStory),
             new("remove a story", typeof(GroupPage), group, "GetByIdAsync", Press("Remove from group"), confirm),
             new("unfile a story", typeof(GroupPage), group, "GetByIdAsync", Press("×")),
@@ -152,9 +156,39 @@ public class AcceptedActionReloadTests
         await FailsAsync(@case, new InvalidOperationException("A fault."), "Reload the page", signInLinks: 0);
     }
 
+    public static IEnumerable<object[]> ConfirmedByAToast() =>
+        Cases().Cast<object[]>().Where(row => ((Case)row[0]).Action is "book" or "grant" or "assign an admin");
+
+    // Once: where the reload fails, its message confirms the action instead.
+    [Theory]
+    [MemberData(nameof(ConfirmedByAToast), DisableDiscoveryEnumeration = true)]
+    public async Task AnActionConfirmedByAToast_IsConfirmedOnce_WhenItsReloadSucceeds(Case @case)
+    {
+        await using AnswerDesk desk = new();
+        List<string> toasts = ToastsShown(desk);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act)
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+
+        toasts.Should().ContainSingle();
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    private static List<string> ToastsShown(AnswerDesk desk)
+    {
+        List<string> toasts = [];
+        desk.Services.GetRequiredService<IToastService>().OnShow += toast => toasts.Add(toast.Text);
+        return toasts;
+    }
+
     private static async Task FailsAsync(Case @case, Exception failure, string says, int signInLinks)
     {
         await using AnswerDesk desk = new();
+        List<string> toasts = ToastsShown(desk);
         IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
         await desk.SettleAsync();
         foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act[..^1])
@@ -172,6 +206,8 @@ public class AcceptedActionReloadTests
 
         cut.FindAll("[role='alert']").Where(a => a.TextContent.Contains("out of date")).Should().ContainSingle()
             .Which.TextContent.Should().Contain(says);
+        cut.FindAll("[role='alert']").Should().ContainSingle("it confirms the action, and nothing else does");
+        toasts.Should().BeEmpty();
         cut.SignInLinks().Should().Be(signInLinks);
         cut.Markup.Should().NotContain("Loading").And.NotContain("try again");
         cut.FindAll("h1, li, tr").Should().HaveCountGreaterThanOrEqualTo(rows);
@@ -439,14 +475,8 @@ public class AcceptedActionReloadTests
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
         await desk.SettleAsync();
-        GroupPage page = cut.FindComponent<GroupPage>().Instance;
-        page.Group = page.Group! with { AdminCount = 0 };
-        cut.FindComponent<GroupPage>().Render();
-        await desk.SettleAsync();
-        cut.Find("select[id^='group-rescue-member']").Change(cut.Find("select[id^='group-rescue-member'] option:last-child").GetAttribute("value"));
-        cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail");
         desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
-        Press("Assign as admin")(cut);
+        await AssignAnAdminAsync(desk, cut);
         desk.HoldNext(nameof(IGroupWriteService.LeaveAsync));
         Press("Leave")(cut);
         await desk.SettleAsync();
@@ -458,6 +488,122 @@ public class AcceptedActionReloadTests
         AnswerDesk.Move(cut, new Route { ["GroupId"] = 8 });
         await desk.SettleAsync();
         cut.FindAll("[role='alert']").Should().BeEmpty("it was the other group's");
+    }
+
+    [Fact]
+    public async Task ARefusedAdminAssignment_TakesItsMessageAlong_WhenAnotherIsSent()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
+        await AssignAnAdminAsync(desk, cut);
+        await desk.SettleAsync();
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+
+        desk.HoldNext(nameof(IModerationWriteService.AssignGroupAdminAsync));
+        await AssignAnAdminAsync(desk, cut);
+        await desk.SettleAsync();
+
+        desk.Held.Should().NotBeNull();
+        cut.FindAll("[role='alert']").Should().BeEmpty("it was the one before's");
+    }
+
+    [Fact]
+    public async Task AGroupLeftOutOfDateByAnAssignment_SaysSo_UntilTheNextOnesRefusalHasReadItAgain()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IGroupReadService.GetByIdAsync), new InvalidOperationException("A fault."));
+        await AssignAnAdminAsync(desk, cut);
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(IModerationWriteService.AssignGroupAdminAsync), new KeyNotFoundException());
+        await AssignAnAdminAsync(desk, cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain("out of date");
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+    }
+
+    /// <summary>Sends an assignment from the rescue panel of a group left with no admin, still to be answered.</summary>
+    private static async Task AssignAnAdminAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut)
+    {
+        GroupPage page = cut.FindComponent<GroupPage>().Instance;
+        page.Group = page.Group! with { AdminCount = 0 };
+        cut.FindComponent<GroupPage>().Render();
+        await desk.SettleAsync();
+        cut.Find("select[id^='group-rescue-member']").Change(cut.Find("select[id^='group-rescue-member'] option:last-child").GetAttribute("value"));
+        cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail");
+        Press("Assign as admin")(cut);
+    }
+
+    [Fact]
+    public async Task AnAccountsReview_IsConfirmedOnce_WhetherItsAccountsCanBeReadAgainOrNot()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SettingsPage), new Route());
+        await desk.SettleAsync();
+        Action<IRenderedComponent<DynamicComponent>> request =
+            Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me")));
+
+        desk.RefuseNext(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync), new InvalidOperationException("A fault."));
+        request(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain("Your request was sent");
+
+        request(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain("Verification requested");
+    }
+
+    // The text left in the box would otherwise be sent again: the other messages say nothing of the reply.
+    [Fact]
+    public async Task ASentReply_WhoseBoxCannotBeEmptied_SaysSo_BesideARefusalAndAListOutOfDate()
+    {
+        await using AnswerDesk desk = new();
+        desk.JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new InvalidOperationException("A fault."));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MessagesPage), new Route { ["ConversationId"] = 7 });
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(IMessagingReadService.GetConversationThreadAsync), new UnauthorizedAccessException());
+        Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync())(cut);
+        desk.RefuseNext(nameof(IMessagingReadService.GetConversationsAsync), new SessionExpiredException());
+        Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))(cut);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        string alerts = string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+        alerts.Should().Contain("Your reply was sent, but its text is still in the box.")
+            .And.Contain("out of date").And.Contain(ExceptionPresenter.PermissionMessage);
+        cut.SignInLinks().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AConversationListLeftOutOfDate_SaysSo_BesideARefusedArchivedTab_UntilItIsReadAgain()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MessagesPage), new Route { ["ConversationId"] = 7 });
+        await desk.SettleAsync();
+        string alerts() => string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+        Action<IRenderedComponent<DynamicComponent>> reply = Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"));
+        desk.HoldNext(nameof(IMessagingReadService.GetConversationsAsync), new InvalidOperationException("A fault."));
+        reply(cut);
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IMessagingReadService.GetConversationsAsync), new UnauthorizedAccessException());
+        Press("Archived")(cut);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+        alerts().Should().Contain(ExceptionPresenter.PermissionMessage).And.Contain("out of date");
+
+        Press("Inbox")(cut);
+        await desk.SettleAsync();
+        alerts().Should().Contain("out of date", "the Inbox shows the list it had").And.NotContain(ExceptionPresenter.PermissionMessage);
+
+        reply(cut);
+        await desk.SettleAsync();
+        alerts().Should().BeEmpty();
     }
 
     [Fact]
@@ -502,6 +648,8 @@ public class AcceptedActionReloadTests
                 Raise<CommentItem>(c => c.OnEdit.InvokeAsync(c.Comment.CommentId)), Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>Edited</p>"))),
             new("press", typeof(CommentSection), comments, "PostGroupCommentAsync",
                 Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Posted</p>"))),
+            new("press", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "GetConversationThreadAsync",
+                Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync())),
         ];
     }
 
@@ -518,7 +666,8 @@ public class AcceptedActionReloadTests
             step(cut);
             await desk.SettleAsync();
         }
-        int sent() => desk.Calls.Count(c => c.StartsWith(@case.Held + "("));
+        int already = desk.Calls.Count;
+        int sent() => desk.Calls.Skip(already).Count(c => c.StartsWith(@case.Held + "("));
 
         desk.HoldNext(@case.Held, new InvalidOperationException("A fault."));
         @case.Act[^1](cut);
@@ -535,17 +684,30 @@ public class AcceptedActionReloadTests
     }
 
     // The text left in the box would otherwise be posted again: the only message shown would be another action's refusal.
-    [Fact]
-    public async Task APostedComment_WhoseBoxCannotBeEmptied_SaysItWasPosted_BesideALikeRefusedMeanwhile()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APostedComment_WhoseBoxCannotBeEmptied_SaysItWasPosted_BesideALikeRefusedMeanwhile(bool afterIt)
     {
         await using AnswerDesk desk = new();
         desk.JSInterop.SetupVoid("canalaveEditor.loadHtml", _ => true).SetException(new InvalidOperationException("A fault."));
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), new Route { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
         await desk.SettleAsync();
-        desk.HoldNext(nameof(ICommentWriteService.PostGroupCommentAsync));
-        Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Posted</p>"))(cut);
-        desk.RefuseNext(nameof(ICommentWriteService.ToggleLikeAsync), new UnauthorizedAccessException());
-        Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync(c.Comment.CommentId))(cut);
+        Action<IRenderedComponent<DynamicComponent>> post = Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Posted</p>"));
+        Action<IRenderedComponent<DynamicComponent>> like = Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync(c.Comment.CommentId));
+        if (afterIt)
+        {
+            desk.HoldNext(nameof(ICommentWriteService.ToggleLikeAsync), new UnauthorizedAccessException());
+            like(cut);
+            post(cut);
+        }
+        else
+        {
+            desk.HoldNext(nameof(ICommentWriteService.PostGroupCommentAsync));
+            post(cut);
+            desk.RefuseNext(nameof(ICommentWriteService.ToggleLikeAsync), new UnauthorizedAccessException());
+            like(cut);
+        }
         await desk.SettleAsync();
 
         await desk.ReleaseAsync();

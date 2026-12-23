@@ -207,10 +207,10 @@
         {
             await Allocator.GrantSlotAsync(_grantRecipient.UserId, SpotlightSlotSource.ModAward,
                 _grantMature ? Rating.M : Rating.E);
-            Toasts.Show($"{(_grantMature ? "Mature slot" : "Slot")} granted to {_grantRecipient.Username}.", ToastLevel.Success);
+            string granted = $"{(_grantMature ? "Mature slot" : "Slot")} granted to {_grantRecipient.Username}.";
             _grantRecipient = null;
             _grantMature = false;
-            await ReloadAfterActionAsync();
+            await ReloadAfterActionAsync(granted);
         }
         catch (Exception ex)
         {
@@ -246,12 +246,14 @@
         }
     }
 
-    // The reload after an accepted grant or revoke. Its failure is the page's, never the action's refusal.
-    private async Task ReloadAfterActionAsync()
+    // The reload after an accepted grant or revoke. Its failure is the page's, never the action's refusal, and says that
+    // the action went through, so the confirmation comes only without it.
+    private async Task ReloadAfterActionAsync(string? confirmation = null)
     {
         try
         {
             await LoadAsync();
+            if (confirmation is not null) Toasts.Show(confirmation, ToastLevel.Success);
         }
         catch (Exception ex)
         {

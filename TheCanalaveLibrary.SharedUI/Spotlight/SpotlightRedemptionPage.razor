@@ -304,7 +304,6 @@
             await Spotlights.RedeemSlotAsync(new RedeemSpotlightSlotDto(
                 Slots[0].SlotId, storyId, _pickedRecommendationId, blockStart));
 
-            Toasts.Show("Spotlight booked!", ToastLevel.Success);
             ClearStoryPick();
             _pickedBlockStart = null;
             await ReloadAfterActionAsync();
@@ -321,12 +320,13 @@
         }
     }
 
-    // The reload after an accepted booking. Its failure is the page's, never the booking's refusal.
+    // The reload after an accepted booking, which it confirms, once. Its failure is the page's, never the booking's refusal.
     private async Task ReloadAfterActionAsync()
     {
         try
         {
             await LoadAsync();
+            Toasts.Show("Spotlight booked!", ToastLevel.Success);
         }
         catch (Exception ex)
         {

@@ -31,19 +31,18 @@ public class GroupAdminRescuePanelTests : BunitContext
     };
 
     private readonly FakeModerationWriteService _moderation = new() { AssignGroupAdminCalls = [] };
-    private int _assignedRaised;
+    private readonly List<string> _assigned = [];
 
     public GroupAdminRescuePanelTests()
     {
         Services.AddScoped<IGroupReadService>(_ => _groups);
         Services.AddScoped<IModerationWriteService>(_ => _moderation);
-        Services.AddScoped<IToastService>(_ => new FakeToastService());
     }
 
     private IRenderedComponent<GroupAdminRescuePanel> RenderPanel() =>
         Render<GroupAdminRescuePanel>(p => p
             .Add(c => c.GroupId, GroupId)
-            .Add(c => c.OnAssigned, () => _assignedRaised++));
+            .Add(c => c.OnAssigned, (string name) => _assigned.Add(name)));
 
     private static IElement AssignButton(IRenderedComponent<GroupAdminRescuePanel> cut) =>
         cut.FindAll("button").Single(b => b.TextContent.Trim() == "Assign as admin");
@@ -88,10 +87,10 @@ public class GroupAdminRescuePanelTests : BunitContext
         cut.Find("textarea").Input("Requested by the members");
         AssignButton(cut).Click();
 
-        cut.WaitForState(() => _assignedRaised > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _assigned.Count > 0, TimeSpan.FromSeconds(2));
         _moderation.AssignGroupAdminCalls.Should().ContainSingle()
             .Which.Should().Be((GroupId, 22, "Requested by the members"));
-        _assignedRaised.Should().Be(1);
+        _assigned.Should().Equal("Dawn");
     }
 
     [Fact]
@@ -108,7 +107,7 @@ public class GroupAdminRescuePanelTests : BunitContext
         AssignButton(cut).Click();
 
         cut.WaitForState(() => cut.Markup.Contains("isn't a member"), TimeSpan.FromSeconds(2));
-        _assignedRaised.Should().Be(0);
+        _assigned.Should().BeEmpty();
         _groups.GetMembersCalls.Should().Be(2, "the refusal reloads the member list");
         cut.FindAll("option").Select(o => o.TextContent.Trim()).Should().Equal("Choose a member…", "Dawn");
         AssignButton(cut).HasAttribute("disabled").Should().BeTrue("the stale pick was cleared");
@@ -124,7 +123,7 @@ public class GroupAdminRescuePanelTests : BunitContext
         List<string> stale = [];
         IRenderedComponent<GroupAdminRescuePanel> cut = Render<GroupAdminRescuePanel>(p => p
             .Add(c => c.GroupId, GroupId)
-            .Add(c => c.OnAssigned, () => _assignedRaised++)
+            .Add(c => c.OnAssigned, (string name) => _assigned.Add(name))
             .Add(c => c.OnStale, (string message) => stale.Add(message)));
 
         cut.Find("select").Change("21");
@@ -133,7 +132,7 @@ public class GroupAdminRescuePanelTests : BunitContext
 
         cut.WaitForState(() => stale.Count > 0, TimeSpan.FromSeconds(2));
         stale.Should().Equal("This group still has an admin, so there is nothing to assign.");
-        _assignedRaised.Should().Be(0);
+        _assigned.Should().BeEmpty();
         cut.Markup.Should().NotContain("still has an admin", "the host shows the message; the panel may be gone");
         _groups.GetMembersCalls.Should().Be(1, "the host's reload replaces the panel's own");
     }

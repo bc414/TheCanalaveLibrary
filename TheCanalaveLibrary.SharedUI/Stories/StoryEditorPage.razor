@@ -283,7 +283,7 @@ else
 
     private async Task HandleChaptersImportedAsync()
     {
-        if (_chapterManager is not null) await _chapterManager.ReloadAsync();
+        if (_chapterManager is not null) await _chapterManager.ReloadAsync(confirmed: true);
         if (_arcManager is not null) await _arcManager.ReloadChaptersAsync(arcsShifted: false);
     }
 

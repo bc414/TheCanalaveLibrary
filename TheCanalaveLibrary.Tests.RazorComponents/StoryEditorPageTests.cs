@@ -984,6 +984,18 @@ public class StoryEditorPageTests : BunitContext
         arcs.Markup.Should().Contain("Arcs cannot overlap.", "its row is still there, unsaved");
     }
 
+    [Fact]
+    public async Task AnImport_WhoseChaptersCannotBeReadAgain_IsConfirmedByItsOwnPanelAlone()
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        _chapterListFailure = new SessionExpiredException();
+
+        await ImportAsync(cut);
+
+        cut.FindComponent<ChapterManagerPanel>().Find("[role=alert]").TextContent
+            .Should().Contain("The chapters below are out of date").And.NotContain("went through");
+    }
+
     private static async Task DeleteFirstChapterAsync(IRenderedComponent<StoryEditorPage> cut)
     {
         await ManagerRows(cut)[0].QuerySelectorAll("button").Single(b => b.TextContent == "Delete").ClickAsync(new());

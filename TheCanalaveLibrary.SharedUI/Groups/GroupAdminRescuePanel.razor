@@ -2,7 +2,6 @@
 @using Microsoft.Extensions.Logging
 @inject IModerationWriteService ModerationService
 @inject IGroupReadService GroupReadService
-@inject IToastService Toasts
 @inject ILogger<GroupAdminRescuePanel> Logger
 
 @* The moderator's remedy for an admin-less group (owner ruling, WU-UserDeletion
@@ -78,8 +77,13 @@
     /// <summary>The admin-less group.</summary>
     [Parameter, EditorRequired] public int GroupId { get; set; }
 
-    /// <summary>Raised after a successful assignment so the host page reloads (the panel then hides).</summary>
-    [Parameter] public EventCallback OnAssigned { get; set; }
+    /// <summary>Raised when an assignment is sent, so the host takes away the refusal it shows of the one before it
+    /// (<see cref="OnStale"/>).</summary>
+    [Parameter] public EventCallback OnAssigning { get; set; }
+
+    /// <summary>Raised with the new admin's name after a successful assignment, so the host page reloads (the panel then
+    /// hides) and confirms it: only the host knows whether its failed reload has said so already.</summary>
+    [Parameter] public EventCallback<string> OnAssigned { get; set; }
 
     /// <summary>
     /// Raised with the refusal's message when the service refused because the group moved under the
@@ -129,10 +133,9 @@
         _errorIsSessionExpired = false;
         try
         {
+            await OnAssigning.InvokeAsync();
             await ModerationService.AssignGroupAdminAsync(GroupId, targetUserId, _notes);
-            string name = _members.FirstOrDefault(m => m.UserId == targetUserId)?.DisplayName ?? "The member";
-            Toasts.Show($"{name} is now this group's admin.", ToastLevel.Success);
-            await OnAssigned.InvokeAsync();
+            await OnAssigned.InvokeAsync(_members.FirstOrDefault(m => m.UserId == targetUserId)?.DisplayName ?? "The member");
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {

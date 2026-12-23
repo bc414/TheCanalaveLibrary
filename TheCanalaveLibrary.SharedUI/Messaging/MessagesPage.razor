@@ -63,15 +63,13 @@ else
             </div>
 
             <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
-                @if (_listError is not null)
-                {
-                    <ErrorAlert Message="@_listError" ShowSignIn="@_listErrorIsSessionExpired" />
-                }
+                <ErrorAlert Message="@_listError" Messages="@(_listReloadError is null ? null : [_listReloadError])"
+                            ShowSignIn="@(_listErrorIsSessionExpired || _listReloadErrorIsSessionExpired)" />
                 @if (_loadingArchived)
                 {
                     <p class="mt-4 text-center text-sm text-(--color-text-muted)">Loading&hellip;</p>
                 }
-                else if ((VisibleConversations?.Count ?? 0) == 0 && _listError is null)
+                else if ((VisibleConversations?.Count ?? 0) == 0 && _listError is null && _listReloadError is null)
                 {
                     @* Per-tab copy. Inbox copy stays tab-scoped ("inbox is empty", not "no
                        conversations yet") because archived conversations may exist that this
@@ -170,8 +168,10 @@ else
     // Ephemeral, like NotificationsPage's view/sort state — no querystring, resets on reload.
     private MessageTab _tab = MessageTab.Inbox;
     private bool _loadingArchived;
-    private string? _listError;
+    private string? _listError; // the Archived tab's own load's, which goes with the tab
     private bool _listErrorIsSessionExpired;
+    private string? _listReloadError; // that the list is out of date, until it has been read again
+    private bool _listReloadErrorIsSessionExpired;
 
     // ── Thread state ──────────────────────────────────────────────────────────
 
@@ -309,16 +309,19 @@ else
         IReadOnlyList<ConversationSummaryDto> conversations = await WriteService.GetConversationsAsync();
         if (read != _listReads) return;
         _conversations = conversations;
-        (_listError, _listErrorIsSessionExpired) = (null, false); // it said the list was out of date, or not read
-        if (_tab != MessageTab.Archived) return;
-        IReadOnlyList<ConversationSummaryDto> archived = await LoadArchivedAsync();
-        if (read == _listReads && _tab == MessageTab.Archived) _archivedConversations = archived;
+        if (_tab == MessageTab.Archived)
+        {
+            IReadOnlyList<ConversationSummaryDto> archived = await LoadArchivedAsync();
+            if (read != _listReads) return;
+            if (_tab == MessageTab.Archived)
+                (_archivedConversations, _listError, _listErrorIsSessionExpired) = (archived, null, false);
+        }
+        (_listReloadError, _listReloadErrorIsSessionExpired) = (null, false);
     }
 
-    /// <summary>The re-read after an accepted reply or archive. Only a failure is shown, by <paramref name="show"/>: that
-    /// the action went through and the list is out of date. Read as the refusal of a reply, it would have it sent again.
-    /// A re-read that succeeds, or that a later one overtook, leaves what an action since has shown.</summary>
-    private async Task RefreshListsAfterActionAsync(Action<string, bool> show)
+    /// <summary>The re-read after an accepted reply or archive. Only a failure is shown, over the list: that the action
+    /// went through and the list is out of date. Beside the reply box it would read as the reply's.</summary>
+    private async Task RefreshListsAfterActionAsync()
     {
         try
         {
@@ -326,14 +329,11 @@ else
         }
         catch (Exception ex)
         {
-            show("Your action went through, but the conversation list is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the conversation list after an action failed unexpectedly"),
-                ex is SessionExpiredException);
+            _listReloadError = "Your action went through, but the conversation list is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the conversation list after an action failed unexpectedly");
+            _listReloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
-
-    private void ShowListError(string message, bool isSessionExpired) =>
-        (_listError, _listErrorIsSessionExpired) = (message, isSessionExpired);
 
     // ── Event handlers ────────────────────────────────────────────────────────
 
@@ -356,13 +356,7 @@ else
                 _totalMessageCount++;
                 await ClearComposerAfterSendAsync(load);
             }
-            // Refresh the sidebar's preview. Its failure shows where the reply was sent, or over the list once
-            // another conversation is open.
-            await RefreshListsAfterActionAsync((message, isSessionExpired) =>
-            {
-                if (load == _loads) (_replyError, _replyErrorIsSessionExpired) = (message, isSessionExpired);
-                else ShowListError(message, isSessionExpired);
-            });
+            await RefreshListsAfterActionAsync(); // the sidebar's preview
         }
         catch (Exception ex)
         {
@@ -388,9 +382,13 @@ else
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Emptying the reply box after a send in conversation {ConversationId} failed unexpectedly", ConversationId);
-            if (load == _loads) _replyError = "Your reply was sent, but its text is still in the box.";
+            if (load == _loads) AddReplyError("Your reply was sent, but its text is still in the box.", false);
         }
     }
+
+    // After what another action has shown meanwhile, never instead of it: each press clears the place first.
+    private void AddReplyError(string message, bool isSessionExpired) =>
+        (_replyError, _replyErrorIsSessionExpired) = ($"{_replyError} {message}".TrimStart(), _replyErrorIsSessionExpired || isSessionExpired);
 
     private void ShowReplyError(Exception ex, string operation, int load)
     {
@@ -399,14 +397,13 @@ else
             Logger.LogUnshown(ex, "{Operation} failed after its conversation was left", operation);
             return;
         }
-        _replyError = Logger.UserMessageFor(ex, "{Operation} in conversation {ConversationId} failed unexpectedly",
-            operation, ConversationId);
-        _replyErrorIsSessionExpired = ex is SessionExpiredException;
+        AddReplyError(Logger.UserMessageFor(ex, "{Operation} in conversation {ConversationId} failed unexpectedly",
+            operation, ConversationId), ex is SessionExpiredException);
     }
 
     private async Task HandleLoadOlderAsync()
     {
-        if (!ConversationId.HasValue || _threadHeader is null) return;
+        if (!ConversationId.HasValue || _threadHeader is null || _loadingOlder) return; // a second press would add the page twice
         if (_totalMessageCount <= _allMessages.Count) return;
 
         int load = _loads;
@@ -500,9 +497,9 @@ else
             if (load == _loads)
             {
                 _tab = MessageTab.Inbox;
-                _archivedConversations = null;
+                (_archivedConversations, _listError, _listErrorIsSessionExpired) = (null, null, false);
             }
-            await RefreshListsAfterActionAsync(ShowListError);
+            await RefreshListsAfterActionAsync();
             if (load == _loads) Nav.NavigateTo("/messages");
         }
         catch (Exception ex)

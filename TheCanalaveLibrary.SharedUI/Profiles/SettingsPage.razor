@@ -316,15 +316,16 @@ else
                 await ReloadExternalAccountsAsync();
             },
             v => _externalAccountBusy = v,
-            "Verification requested — a moderator will review it soon.");
+            successMsg: null);
     }
 
-    // A failed reload is the accounts', never the refusal of the request before it.
+    // Confirms the request, once: a failed reload is the accounts', never its refusal, and says that it was sent.
     private async Task ReloadExternalAccountsAsync()
     {
         try
         {
             ExternalAccounts = await ExternalVerificationReadService.GetMyExternalAccountsAsync();
+            _successMessage = "Verification requested — a moderator will review it soon.";
         }
         catch (Exception ex)
         {
@@ -367,11 +368,12 @@ else
 
     /// <summary>
     /// Runs <paramref name="action"/>, manages the <paramref name="setBusy"/> flag, and sets
-    /// the success or error banner. Uses an Action&lt;bool&gt; setter instead of a ref bool
+    /// the success or error banner. An action that sets its own passes no <paramref name="successMsg"/>.
+    /// Uses an Action&lt;bool&gt; setter instead of a ref bool
     /// because async methods cannot have ref parameters. Returns false when the action was refused.
     /// </summary>
     private async Task<bool> RunWithFeedbackAsync(
-        Func<Task> action, Action<bool> setBusy, string successMsg)
+        Func<Task> action, Action<bool> setBusy, string? successMsg)
     {
         _successMessage = null;
         _errorMessage   = null;
@@ -381,7 +383,7 @@ else
         try
         {
             await action();
-            _successMessage = successMsg;
+            if (successMsg is not null) _successMessage = successMsg;
             return true;
         }
         catch (Exception ex)

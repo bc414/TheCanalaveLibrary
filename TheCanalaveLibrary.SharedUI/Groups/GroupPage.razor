@@ -6,6 +6,7 @@
 @inject IBlogPostReadService BlogPostService
 @inject NavigationManager Nav
 @inject IPublicUrlProvider PublicUrlProvider
+@inject IToastService Toasts
 @inject ILogger<GroupPage> Logger
 @using Microsoft.Extensions.Logging
 
@@ -114,7 +115,8 @@ else
 
             @* Join/leave refusals, beside the controls that caused them (error-handling.md: a refusal is
                never a toast). Self-hides when empty. *@
-            <ErrorAlert Message="@_membershipError" ShowSignIn="@_membershipErrorIsSessionExpired" />
+            <ErrorAlert Message="@_membershipError" Messages="@(_reloadError is null ? null : [_reloadError])"
+                        ShowSignIn="@(_membershipErrorIsSessionExpired || _reloadErrorIsSessionExpired)" />
 
             @if (!string.IsNullOrWhiteSpace(Group.Description))
             {
@@ -133,7 +135,8 @@ else
                 @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it. *@
                 int groupId = Group.GroupId;
                 <GroupAdminRescuePanel GroupId="@groupId"
-                                       OnAssigned="@(() => HandleAdminAssignedAsync(groupId))"
+                                       OnAssigning="@(() => _rescueRefusal = null)"
+                                       OnAssigned="@(name => HandleAdminAssignedAsync(name, groupId))"
                                        OnStale="@(refusal => HandleRescueStaleAsync(refusal, groupId))" />
             }
         </div>
@@ -314,7 +317,7 @@ else
     private bool _viewerIsModerator;
 
     // The rescue panel's last refusal ("moved under the panel"), shown after the reload it triggered. It goes with
-    // Join and Leave's message beside it, and once an admin is assigned.
+    // Join and Leave's message beside it, when another assignment is sent, and once an admin is assigned.
     private string? _rescueRefusal;
 
     // Inline refusals, each beside its controls (error-handling.md: a refusal is never a toast). The
@@ -325,6 +328,10 @@ else
     private bool _storyErrorIsSessionExpired;
     private string? _folderError;
     private bool _folderErrorIsSessionExpired;
+
+    // A failed reload's own after a join, a leave or an admin assignment, which only a reload that succeeds takes away.
+    private string? _reloadError;
+    private bool _reloadErrorIsSessionExpired;
 
     // The sole admin's Leave confirm (the owner ruling's warn-on-last-admin-leave rider).
     private bool _confirmLastAdminLeaveOpen;
@@ -511,19 +518,21 @@ else
         }
 
         _isLoading = false;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
     }
 
     /// <summary>
     /// Reloads the group after an accepted change. Only a failure is shown, by <paramref name="show"/> where the
     /// change was made: that it went through while the page shows the group as it was before, never the failure as if
     /// the change had been refused. A reload that succeeds, or that a later one overtook, says nothing there, since a
-    /// change made meanwhile may have been refused in the same place.
+    /// change made meanwhile may have been refused in the same place. False when a failure was shown.
     /// </summary>
-    private async Task ReloadAfterActionAsync(Action<string, bool> show)
+    private async Task<bool> ReloadAfterActionAsync(Action<string, bool> show)
     {
         try
         {
             await LoadGroupAsync().UnlessOvertaken(() => _loads, Logger);
+            return true;
         }
         catch (Exception ex)
         {
@@ -531,15 +540,20 @@ else
             show("Your action went through, but what this page shows is out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading group {GroupId} after an action failed unexpectedly", GroupId),
                 ex is SessionExpiredException);
+            return false;
         }
     }
 
-    // The rescue panel could not show a failed reload itself: the page's loading state takes it down.
-    private async Task HandleAdminAssignedAsync(int groupId)
+    // The rescue panel could not show a failed reload itself: the page's loading state takes it down. That message
+    // confirms the assignment, so the toast comes only without it.
+    private async Task HandleAdminAssignedAsync(string name, int groupId)
     {
-        if (groupId != GroupId) return;
-        _rescueRefusal = null;
-        await ReloadAfterActionAsync(ShowMembershipError);
+        if (groupId == GroupId)
+        {
+            _rescueRefusal = null;
+            if (!await ReloadAfterActionAsync(ShowReloadError)) return;
+        }
+        Toasts.Show($"{name} is now this group's admin.", ToastLevel.Success);
     }
 
     /// <summary>
@@ -584,7 +598,7 @@ else
         try
         {
             await GroupService.JoinAsync(groupId);
-            if (groupId == GroupId) await ReloadAfterActionAsync(ShowMembershipError);
+            if (groupId == GroupId) await ReloadAfterActionAsync(ShowReloadError);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Joining"); }
         catch (Exception ex)
@@ -617,7 +631,7 @@ else
         try
         {
             await GroupService.LeaveAsync(groupId);
-            if (groupId == GroupId) await ReloadAfterActionAsync(ShowMembershipError);
+            if (groupId == GroupId) await ReloadAfterActionAsync(ShowReloadError);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Leaving"); }
         catch (Exception ex)
@@ -915,9 +929,9 @@ else
         ClearFolderError();
     }
 
-    // Added after a refusal shown meanwhile, never instead of it.
-    private void ShowMembershipError(string message, bool isSessionExpired) =>
-        (_membershipError, _membershipErrorIsSessionExpired) = ($"{_membershipError} {message}".TrimStart(), isSessionExpired);
+    // After a refusal shown meanwhile, never instead of it.
+    private void ShowReloadError(string message, bool isSessionExpired) =>
+        (_reloadError, _reloadErrorIsSessionExpired) = (message, isSessionExpired);
 
     private void ShowStoryError(string message, bool isSessionExpired) =>
         (_storyError, _storyErrorIsSessionExpired) = ($"{_storyError} {message}".TrimStart(), isSessionExpired);
