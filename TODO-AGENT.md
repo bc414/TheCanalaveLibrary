@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0304
+next id: TA-0305
 
 ## Entries
 
@@ -814,4 +814,10 @@ next id: TA-0304
 - do: a moderator removes the link of a custom name on the fanon page where it was made; from then on no author is offered that tag for that name, the name can be linked to another tag, and the link no longer keeps its two tags from being deleted or given another type; what authors have already adopted stays as it is; an adoption running at that moment still finds the tag at its type, which today only the stored link assures (DF-0042)
 - why: a link made to the wrong tag stands for good, since nothing on the site removes one: its authors go on being offered the wrong tag, and the delete and the change of type of both tags are refused over a use the moderator cannot clear; found by TA-0215's correctness and fidelity reviewers on 2026-12-23 and confirmed by its finisher, both by reading
 - code: TheCanalaveLibrary.Core/Tags/IFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/FanonEndpoints.cs, TheCanalaveLibrary.Client/Tags/ClientFanonWriteService.cs, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
+- added: 2026-12-23
+
+### TA-0304 · bug · A save made from a card is told to no one when it is refused after the card, or its menu, has gone
+- do: a save whose own component is taken off a page that stays is told when it is refused, saying what was not saved and why, as a closed dialog's refusal is: a tick or a new list in a story card's Add to list once the card's menu is closed; a story button, whose save is sent two seconds after the click or as the card goes, and a recommendation card's Read It Later, once Deep Dive's panel is closed or open for another node, and once Explore shows another node, toggle or filter; a follow or a vouch once the profile shows another tab; a card that goes with a page turn or a new search is a page that shows something else, whose refusal is logged alone
+- why: each of these components shows its own message, so a refusal answered once it is gone is written into nothing and the user goes on as if it had been saved, and of all but a story button sent as its card goes not even the log keeps a typed one; seen in WebAssembly by TA-0247's correctness reviewer on 2026-12-23 for a list deleted elsewhere on /discover and for Read It Later pressed in Deep Dive 200 ms before its panel was closed, the others by its and the finisher's reading; TA-0247 corrected the dialogs and panels whose page holds the message, while these need a place that outlasts the component that saves, over about ten product files
+- code: TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenu.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Recommendations/ReadItLaterRecommendationCard.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor
 - added: 2026-12-23
