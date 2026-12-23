@@ -97,10 +97,12 @@
     {
         <div class="flex items-center justify-end gap-3 px-3 py-2">
             <button type="button"
-                    class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink)"
+                    class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink) disabled:opacity-50"
+                    disabled="@(_marksInFlight.Count > 0)"
                     @onclick="() => MarkAllAsync(true)">Mark all read</button>
             <button type="button"
-                    class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink)"
+                    class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink) disabled:opacity-50"
+                    disabled="@(_marksInFlight.Count > 0)"
                     @onclick="() => MarkAllAsync(false)">Mark all unread</button>
         </div>
     }
@@ -143,6 +145,10 @@
     private string? _errorMessage;
     private bool _errorMessageIsSessionExpired;
 
+    // Chapters whose mark is being written, 0 for all of them. A press for a chapter among them is ignored, so no
+    // refusal answered late stays over what another press saved.
+    private readonly HashSet<int> _marksInFlight = [];
+
     private IEnumerable<ChapterListEntryDto> VisibleEntries() =>
         Chapters.Where(c => c.IsPublished || ShowDrafts)
                 .Select(c => _readOverrides.TryGetValue(c.ChapterId, out (bool IsRead, float Progress) o)
@@ -164,6 +170,7 @@
 
     private async Task ToggleReadAsync(ChapterListEntryDto entry)
     {
+        if (_marksInFlight.Contains(0) || !_marksInFlight.Add(entry.ChapterId)) return;
         bool target = !EffectiveIsRead(entry);
         try
         {
@@ -177,6 +184,10 @@
             _errorMessage = Logger.UserMessageFor(ex, "Marking chapter {ChapterId} read={IsRead} failed unexpectedly", entry.ChapterId, target);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+        }
+        finally
+        {
+            _marksInFlight.Remove(entry.ChapterId);
         }
     }
 
@@ -197,6 +208,8 @@
 
     private async Task MarkAllAsync(bool isRead)
     {
+        if (_marksInFlight.Count > 0) return;
+        _marksInFlight.Add(0);
         try
         {
             _errorMessage = null;
@@ -209,6 +222,10 @@
         {
             _errorMessage = Logger.UserMessageFor(ex, "Marking every chapter of story {StoryId} read={IsRead} failed unexpectedly", StoryId, isRead);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
+        }
+        finally
+        {
+            _marksInFlight.Remove(0);
         }
     }
 
@@ -249,6 +266,7 @@
                             title="Mark read / unread"
                             aria-label="Mark read or unread"
                             aria-pressed="@(isRead ? "true" : "false")"
+                            disabled="@_marksInFlight.Contains(0)"
                             @onclick="() => ToggleReadAsync(chapter)">
                         <svg viewBox="0 0 24 24" class="size-3" fill="currentColor" aria-hidden="true">
                             <path d="M6 12.5L5 14L10 19L20 7L18.5 5.5L10 16Z"/>
@@ -330,7 +348,7 @@
         (isRead
             ? "bg-(--color-action) ring-(--color-action) text-(--color-text)"
             : "ring-(--color-border) text-transparent hover:ring-(--color-action-ink) hover:text-(--color-action-ink)/40") +
-        " grid size-5 shrink-0 place-items-center rounded-full ring-1 transition-colors";
+        " grid size-5 shrink-0 place-items-center rounded-full ring-1 transition-colors disabled:opacity-50";
 
     private static readonly (string Label, string Format)[] DownloadFormats =
     [

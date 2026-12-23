@@ -44,7 +44,7 @@
                     <button type="button"
                             class="shrink-0 rounded-md bg-(--color-action) px-2 py-1 text-sm text-(--color-text) transition-colors hover:bg-(--color-action-hover)"
                             aria-label="Create list and add story"
-                            disabled="@(string.IsNullOrWhiteSpace(_newListName))"
+                            disabled="@(_savingNewList || string.IsNullOrWhiteSpace(_newListName))"
                             @onclick="CreateAndAddAsync">
                         Add
                     </button>
@@ -73,6 +73,11 @@
     private IReadOnlyList<string>? _errors;
     private bool _errorsIsSessionExpired;
 
+    // Lists whose tick is being written, and whether a new list is. A second press meanwhile is ignored, so no list is
+    // made twice and no refusal answered late stays over what the other press saved.
+    private readonly HashSet<int> _ticksInFlight = [];
+    private bool _savingNewList;
+
     private async Task ToggleAsync()
     {
         _open = !_open;
@@ -93,6 +98,7 @@
 
     private async Task ToggleMembershipAsync(CustomListMembershipDto list)
     {
+        if (!_ticksInFlight.Add(list.CustomListId)) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -103,8 +109,8 @@
                 await CustomListService.AddStoryAsync(list.CustomListId, StoryId);
 
             // Local state flip — no refetch; the write is idempotent and this row is the truth
-            // for this story×list pair. Found by its id: another click on it may have changed the row
-            // meanwhile, or a reload dropped it.
+            // for this story×list pair. Found by its id: a list added meanwhile may have moved the row,
+            // or a reload dropped it.
             int i = _memberships!.FindIndex(l => l.CustomListId == list.CustomListId);
             if (i >= 0) _memberships[i] = _memberships[i] with { ContainsStory = !list.ContainsStory };
         }
@@ -113,6 +119,10 @@
             _errors = ExceptionPresenter.GetUserMessages(ex);
             _errorsIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+        }
+        finally
+        {
+            _ticksInFlight.Remove(list.CustomListId);
         }
     }
 
@@ -133,6 +143,8 @@
 
     private async Task CreateAndAddAsync()
     {
+        if (_savingNewList) return;
+        _savingNewList = true;
         _errors = null;
         _errorsIsSessionExpired = false;
         CustomListMembershipDto created;
@@ -147,6 +159,10 @@
             _errors = ExceptionPresenter.GetUserMessages(ex);
             _errorsIsSessionExpired = ex is SessionExpiredException;
             return;
+        }
+        finally
+        {
+            _savingNewList = false;
         }
 
         // The list exists by now, so it joins the others before the add, whose refusal leaves it there to click.

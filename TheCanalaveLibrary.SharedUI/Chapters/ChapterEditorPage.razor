@@ -499,9 +499,13 @@ else
         _importedDraft = null;
     }
 
+    // What the buttons outside the form have sent and the page has not finished showing. A second press of one is
+    // ignored, so nothing is added twice and no refusal answered late stays over what the other press saved.
+    private readonly HashSet<string> _inFlight = [];
+
     private async Task AddImportAsVersionAsync()
     {
-        if (_importedDraft is null || _chapterId is null) return;
+        if (_importedDraft is null || _chapterId is null || !_inFlight.Add("import")) return;
         _viewModel.ClearServerErrors();
         try
         {
@@ -521,11 +525,16 @@ else
             Logger.LogUnexpected(ex, "Import-as-version failed for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
         }
+        finally
+        {
+            _inFlight.Remove("import");
+        }
     }
 
     private async Task SetPublishedAsync(bool publish)
     {
-        if (_chapterId is null) return;
+        string action = publish ? "publish" : "unpublish"; // each its own: Unpublish is offered while a publish is still being shown
+        if (_chapterId is null || !_inFlight.Add(action)) return;
         _viewModel.ClearServerErrors();
         try
         {
@@ -538,11 +547,15 @@ else
             Logger.LogUnexpected(ex, "Setting publish state failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
         }
+        finally
+        {
+            _inFlight.Remove(action);
+        }
     }
 
     private async Task SetAsPrimaryAsync()
     {
-        if (_chapterId is null || _contentId is null || _currentVersion is null) return;
+        if (_chapterId is null || _contentId is null || _currentVersion is null || !_inFlight.Add("default")) return;
         _viewModel.ClearServerErrors();
         try
         {
@@ -555,11 +568,15 @@ else
             Logger.LogUnexpected(ex, "Setting primary version failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
         }
+        finally
+        {
+            _inFlight.Remove("default");
+        }
     }
 
     private async Task AddAlternateAsync()
     {
-        if (_chapterId is null || EditSource is null) return;
+        if (_chapterId is null || EditSource is null || !_inFlight.Add("alternate")) return;
         _viewModel.ClearServerErrors();
         try
         {
@@ -582,6 +599,10 @@ else
         {
             Logger.LogUnexpected(ex, "Adding an alternate version failed unexpectedly for chapter {ChapterId}", _chapterId);
             _viewModel.ShowServerError(ex);
+        }
+        finally
+        {
+            _inFlight.Remove("alternate");
         }
     }
 

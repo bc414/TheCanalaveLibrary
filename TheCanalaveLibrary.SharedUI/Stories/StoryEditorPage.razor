@@ -732,10 +732,14 @@ else
         await HandleTransitionAsync(StoryStatusEnum.Draft);
     }
 
+    // Links whose review is being asked for. A second press for one is ignored, so no refusal answered late stays over
+    // what the other press sent.
+    private readonly HashSet<int> _linksInFlight = [];
+
     /// <summary>Author requests per-link review (WU39) — refreshes only the link statuses, not the whole edit DTO, so in-progress unsaved edits elsewhere on the form survive.</summary>
     private async Task HandleRequestLinkVerification(int storyExternalLinkId)
     {
-        if (!StoryId.HasValue) return;
+        if (!StoryId.HasValue || !_linksInFlight.Add(storyExternalLinkId)) return;
 
         _viewModel.ClearServerErrors();
         try
@@ -752,6 +756,10 @@ else
                 _viewModel.ExternalLinks.RemoveAll(l => l.StoryExternalLinkId == storyExternalLinkId);
             if (ex is ExternalVerificationValidationException)
                 await ReloadVerifiedPlatformsAfterRefusalAsync();
+        }
+        finally
+        {
+            _linksInFlight.Remove(storyExternalLinkId);
         }
     }
 

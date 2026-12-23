@@ -33,7 +33,7 @@
         <div class="overflow-hidden rounded-xl border border-(--color-border) bg-(--color-surface)">
             @foreach (ChapterListEntryDto chapter in Chapters)
             {
-                <div draggable="true"
+                <div draggable="@(_moving ? "false" : "true")"
                      class="@RowClasses(chapter.ChapterNumber)"
                      @key="chapter.ChapterId"
                      @ondragstart="() => _dragged = chapter"
@@ -99,6 +99,7 @@
     private bool _reloadErrorIsSessionExpired;
     private ChapterListEntryDto? _dragged;
     private int? _dragOverNumber;
+    private bool _moving; // no second drop meanwhile: the refusal of the first would stay over what it saved
     private ChapterListEntryDto? _deleteTarget;
 
     private string DeleteMessage => _deleteTarget is null
@@ -153,12 +154,13 @@
 
     private async Task DropOnAsync(ChapterListEntryDto target)
     {
-        if (_dragged is not { } dragged || dragged.ChapterNumber == target.ChapterNumber)
+        if (_moving || _dragged is not { } dragged || dragged.ChapterNumber == target.ChapterNumber)
         {
             _dragged = null;
             _dragOverNumber = null;
             return;
         }
+        _moving = true;
         try
         {
             ClearRefusal();
@@ -180,6 +182,7 @@
         }
         finally
         {
+            _moving = false;
             _dragged = null;
             _dragOverNumber = null;
         }

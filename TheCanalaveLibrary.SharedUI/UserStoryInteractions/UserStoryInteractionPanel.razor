@@ -74,6 +74,8 @@
     private int _toggleGeneration;
     private string? _error;
     private bool _errorIsSessionExpired;
+    // The toggles _error is about.
+    private Dictionary<UserStoryInteractionTypeEnum, bool> _refused = [];
 
     protected override void OnParametersSet()
     {
@@ -84,7 +86,10 @@
         // already-flushed local toggles are never reverted. A toggle still in _unsaved stays on top,
         // being the user's latest action here.
         if (!Equals(State, _lastStateParameter))
+        {
             _confirmedState = State;
+            if (IsSaved(_refused)) ClearError(); // by that sibling
+        }
         _lastStateParameter = State;
     }
 
@@ -93,6 +98,10 @@
     private UserStoryInteractionStateDto ConfirmedWith(Dictionary<UserStoryInteractionTypeEnum, bool> toggles) =>
         toggles.Aggregate(_confirmedState ?? UserStoryInteractionStateDto.AllFalse(StoryId),
             (state, toggle) => ApplyToggle(state, toggle.Key, toggle.Value));
+
+    private bool IsSaved(Dictionary<UserStoryInteractionTypeEnum, bool> toggles) => ConfirmedWith(toggles) == ConfirmedWith([]);
+
+    private void ClearError() => (_error, _errorIsSessionExpired) = (null, false);
 
     private bool GetIsActive(UserStoryInteractionTypeEnum type) => type switch
     {
@@ -136,8 +145,7 @@
     private async Task HandleToggleAsync(UserStoryInteractionTypeEnum type, bool newValue)
     {
         _unsaved[type] = newValue;
-        _error = null;
-        _errorIsSessionExpired = false;
+        ClearError();
         StateHasChanged();
 
         int generation = ++_toggleGeneration;
@@ -169,6 +177,8 @@
             foreach ((UserStoryInteractionTypeEnum saved, bool value) in sent)
                 if (_unsaved[saved] == value)
                     _unsaved.Remove(saved);
+            // A message still here is of a flush refused after the last click, whose toggles this one sent again.
+            ClearError();
         }
         catch (Exception ex)
         {
@@ -178,8 +188,16 @@
             // toggle has started (its own flush decides), and say why inline.
             if (generation == _toggleGeneration)
                 _unsaved.Clear();
-            _error = Logger.UserMessageFor(ex, "Saving interaction state for story {StoryId} failed unexpectedly", StoryId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            if (IsSaved(sent)) // by a sibling meanwhile, or the click was taken back before it was sent
+            {
+                Logger.LogUnshown(ex, "Saving interaction state for story {StoryId} failed with that state already saved", StoryId);
+            }
+            else
+            {
+                _refused = sent;
+                _error = Logger.UserMessageFor(ex, "Saving interaction state for story {StoryId} failed unexpectedly", StoryId);
+                _errorIsSessionExpired = ex is SessionExpiredException;
+            }
         }
         finally
         {

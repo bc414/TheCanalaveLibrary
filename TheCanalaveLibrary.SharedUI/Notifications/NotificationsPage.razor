@@ -164,6 +164,10 @@ else
     private string? _error;
     private bool _errorIsSessionExpired;
 
+    // Notifications being marked read, 0 for Mark all read. A second press for one is ignored, so no refusal answered
+    // late stays over what the other press saved.
+    private readonly HashSet<long> _marksInFlight = [];
+
     // Persisted across the prerender→interactive handoff — the initial feed page + total count
     // hydrate from the prerender payload instead of refetching ([PersistentState] requires
     // public properties). View/sort/page interactions below refetch via plain LoadAsync.
@@ -233,6 +237,7 @@ else
         ClearError();
         if (!n.IsRead)
         {
+            if (!_marksInFlight.Add(n.NotificationId)) return;
             try
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
@@ -242,6 +247,10 @@ else
                 // Refused: the page stays put to say why.
                 ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
                 return;
+            }
+            finally
+            {
+                _marksInFlight.Remove(n.NotificationId);
             }
 
             // Shown only once accepted, so a refusal puts nothing back over what a reload brought meanwhile.
@@ -254,6 +263,7 @@ else
 
     private async Task MarkAllReadAsync()
     {
+        if (!_marksInFlight.Add(0)) return;
         ClearError();
         try
         {
@@ -263,6 +273,10 @@ else
         catch (Exception ex)
         {
             ShowError(ex, "Marking all notifications read failed unexpectedly");
+        }
+        finally
+        {
+            _marksInFlight.Remove(0);
         }
     }
 

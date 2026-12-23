@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0037
+next id: DF-0038
 
 ## Entries
 
@@ -218,4 +218,10 @@ next id: DF-0037
 - default: whatever follows a create, another write, a file's upload or a call to the browser, has a catch of its own, and its failure never reads as the create's refusal nor leaves the same thing to be created again unawares: the page goes on from what was stored, opening it or showing it where it was created, with the failure's message, or says that it went through; a failure that changes nothing the user sees, such as a draft backup left on the device, is only logged; a second step the first has no use without, as a fanon tag made for its link, is stored by the server in one save with it, so that a refusal leaves neither
 - why: read as the create's refusal, it has a member create, post or send the same thing a second time; `AcceptedActionReloadTests` of the unit tests finds a later step under the create's catch, by the names the site gives its creates, but not a second create, one repeated in a loop, or what the later step's own catch leaves on the page
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Tests.Unit/AcceptedActionReloadTests.cs
+- taken: 2026-12-22
+
+### DF-0037 · convention · When a control's refusal goes once another control has saved the same thing
+- default: where two controls on a page can save the same thing, as a story's own buttons and a recommendation card's Read It Later can, a refusal of either goes as soon as the other has saved it, and one that is answered only after that is logged and not shown; two controls of one component clear each other's message when pressed, and neither takes a press while the other's is on its way
+- why: a control clears its message on its own press, so left alone it stays over what another has saved and reads as if it had not been; `SecondPressTests` of the unit tests finds a handler that takes a second press of its own control, not two controls that save one thing
+- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/ReadItLaterRecommendationCard.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Tests.Unit/SecondPressTests.cs, TheCanalaveLibrary.Tests.RazorComponents/SecondPressTests.cs
 - taken: 2026-12-22

@@ -49,8 +49,9 @@ else
                            maxlength="@CustomListValidations.MaxListNameLength"
                            aria-label="List name" @bind="_renameValue" @bind:event="oninput" />
                     <button type="button"
-                            class="shrink-0 rounded-md bg-(--color-action) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-action-hover)"
-                            aria-label="Save name" @onclick="SaveRenameAsync">Save</button>
+                            class="shrink-0 rounded-md bg-(--color-action) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
+                            aria-label="Save name" disabled="@(_inFlight.Contains((ListId, "rename")))"
+                            @onclick="SaveRenameAsync">Save</button>
                     <button type="button"
                             class="shrink-0 rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
                             aria-label="Cancel rename" @onclick="() => _renaming = false">Cancel</button>
@@ -267,6 +268,10 @@ else
         await ReloadPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
     }
 
+    // The writes still on their way, by the list they were made on, but for the delete, which its dialog sends. A second
+    // press of one is ignored, so no list is cloned twice and no refusal answered late stays over what the other saved.
+    private readonly HashSet<(int ListId, string Action)> _inFlight = [];
+
     // ── Owner actions ─────────────────────────────────────────────────────────────
 
     private void StartRename()
@@ -279,6 +284,7 @@ else
     {
         int listId = ListId;
         string name = _renameValue;
+        if (!_inFlight.Add((listId, "rename"))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -290,11 +296,13 @@ else
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        finally { _inFlight.Remove((listId, "rename")); }
     }
 
     private async Task ToggleVisibilityAsync()
     {
         int listId = ListId;
+        if (!_inFlight.Add((listId, "visibility"))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -305,6 +313,7 @@ else
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        finally { _inFlight.Remove((listId, "visibility")); }
     }
 
     private async Task DeleteConfirmedAsync()
@@ -322,6 +331,8 @@ else
     private async Task AddPickedStoryAsync(StoryTitleSearchDto story)
     {
         int listId = ListId;
+        string action = $"add {story.StoryId}";
+        if (!_inFlight.Add((listId, action))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -331,11 +342,14 @@ else
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        finally { _inFlight.Remove((listId, action)); }
     }
 
     private async Task RemoveStoryAsync(int storyId)
     {
         int listId = ListId;
+        string action = $"remove {storyId}";
+        if (!_inFlight.Add((listId, action))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -345,6 +359,7 @@ else
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        finally { _inFlight.Remove((listId, action)); }
     }
 
     // A write whose page has moved on to another list has nowhere left to show its refusal.
@@ -388,6 +403,7 @@ else
     private async Task CloneAsync()
     {
         int listId = ListId;
+        if (!_inFlight.Add((listId, "clone"))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -398,6 +414,7 @@ else
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex) when (ExceptionPresenter.IsUserFacing(ex)) { ShowRefusal(ex); }
+        finally { _inFlight.Remove((listId, "clone")); }
     }
 
     // ── Owner per-card remove overlay (StoryDeck CardOverlay slot) ───────────────

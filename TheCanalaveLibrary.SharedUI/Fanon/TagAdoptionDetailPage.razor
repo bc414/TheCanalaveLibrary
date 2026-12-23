@@ -77,7 +77,8 @@
                         else
                         {
                             <button type="button" @onclick="() => AdoptOneAsync(row.StoryId)"
-                                    class="ml-auto rounded-md bg-(--color-action) px-3 py-1 text-xs font-medium text-(--color-text) hover:bg-(--color-action-hover) transition-colors">
+                                    disabled="@_inFlight.Contains((TagId, EveryStory))"
+                                    class="ml-auto rounded-md bg-(--color-action) px-3 py-1 text-xs font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                                 Adopt
                             </button>
                         }
@@ -87,8 +88,8 @@
 
             @if (Page.Rows.Count(r => !r.Collides) > 1)
             {
-                <button type="button" @onclick="AdoptAllAsync"
-                        class="self-start rounded-md bg-(--color-action) px-4 py-1.5 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) transition-colors">
+                <button type="button" @onclick="AdoptAllAsync" disabled="@Adopting"
+                        class="self-start rounded-md bg-(--color-action) px-4 py-1.5 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                     Adopt on all @Page.Rows.Count(r => !r.Collides) stories
                 </button>
             }
@@ -156,18 +157,26 @@
         _loading = false;
     }
 
+    // The actions still on their way, by tag: a story's adoption, every story's, or (null) the dismissal or its undoing.
+    // A press for a story among them is ignored, so no refusal answered late stays over what another press saved.
+    private readonly HashSet<(int TagId, int? StoryId)> _inFlight = [];
+    private const int EveryStory = 0;
+    private bool Adopting => _inFlight.Any(a => a.TagId == TagId && a.StoryId is not null);
+
     private async Task AdoptOneAsync(int storyId)
     {
-        await RunAsync("Tag adoption", async () => await FanonWriteService.AdoptAsync(TagId, storyId));
+        if (_inFlight.Contains((TagId, EveryStory))) return;
+        await RunAsync("Tag adoption", storyId, async () => await FanonWriteService.AdoptAsync(TagId, storyId));
     }
 
     private async Task AdoptAllAsync()
     {
-        await RunAsync("Tag adoption", async () => await FanonWriteService.AdoptAllAsync(TagId));
+        if (Adopting) return;
+        await RunAsync("Tag adoption", EveryStory, async () => await FanonWriteService.AdoptAllAsync(TagId));
     }
 
     private Task SetDismissedAsync(bool dismissed) =>
-        RunAsync(dismissed ? "Dismissing a tag adoption" : "Restoring a tag adoption", async () =>
+        RunAsync(dismissed ? "Dismissing a tag adoption" : "Restoring a tag adoption", null, async () =>
         {
             await FanonWriteService.SetDismissedAsync(TagId, dismissed);
             return _lastResult;
@@ -175,9 +184,10 @@
 
     /// <summary>Runs an action on the tag shown and shows its result, or its refusal, and the offer after it: none
     /// of them once the page has moved on to another tag.</summary>
-    private async Task RunAsync(string operation, Func<Task<AdoptResultDto?>> action)
+    private async Task RunAsync(string operation, int? storyId, Func<Task<AdoptResultDto?>> action)
     {
         int tagId = TagId;
+        if (!_inFlight.Add((tagId, storyId))) return;
         _error = null;
         _errorIsSessionExpired = false;
         try
@@ -196,6 +206,10 @@
             _error = Logger.UserMessageFor(ex, "{Operation} failed for tag {TagId}", operation, TagId);
             _errorIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+        }
+        finally
+        {
+            _inFlight.Remove((tagId, storyId));
         }
     }
 

@@ -565,11 +565,20 @@ else
         }
     }
 
+    // Joining, leaving, adding a story and filing one, while on their way, by the group they were asked in; a removal is its
+    // dialog's. A second press of one is ignored, so no refusal answered late stays over what the other press saved.
+    private readonly HashSet<(int GroupId, string Action)> _inFlight = [];
+
+    // While a story's folder menu or its × in a folder is being saved, the other and Remove from group wait: each can take
+    // the story out of a folder.
+    private bool IsFiling(int groupStoryId) => _inFlight.Contains((GroupId, $"file {groupStoryId}"));
+
     // ── Membership callbacks ──────────────────────────────────────────────────────
 
     private async Task HandleJoinAsync()
     {
         int groupId = GroupId;
+        if (!_inFlight.Add((groupId, "membership"))) return;
         ClearMembershipError();
         ClearStoryError(); // an add may have been refused for want of the membership
         try
@@ -582,6 +591,7 @@ else
         {
             (_membershipError, _membershipErrorIsSessionExpired) = Present(ex, "Joining");
         }
+        finally { _inFlight.Remove((groupId, "membership")); }
     }
 
     /// <summary>
@@ -602,6 +612,7 @@ else
     private async Task HandleLeaveAsync()
     {
         int groupId = GroupId;
+        if (!_inFlight.Add((groupId, "membership"))) return;
         ClearMembershipError();
         try
         {
@@ -613,6 +624,7 @@ else
         {
             (_membershipError, _membershipErrorIsSessionExpired) = Present(ex, "Leaving");
         }
+        finally { _inFlight.Remove((groupId, "membership")); }
     }
 
     // ── Add-story UI (from the former GroupDesktop composite) ─────────────────────
@@ -663,7 +675,8 @@ else
                                         {
                                             <button type="button"
                                                     aria-label="@($"Remove {story.Title} from {folder.Name}")"
-                                                    class="shrink-0 text-(--color-danger) hover:underline"
+                                                    class="shrink-0 text-(--color-danger) hover:underline disabled:opacity-50"
+                                                    disabled="@IsFiling(groupStory.GroupStoryId)"
                                                     @onclick="() => HandleUnassignAsync(groupStory.GroupStoryId, folder.GroupFolderId)">
                                                 &times;
                                             </button>
@@ -734,7 +747,8 @@ else
                        before, so nothing would take the browser's own choice back. *@
                     int? currentFolder = currentFolders.Count == 0 ? null : currentFolders[0];
                     <select aria-label="@($"Move {story.Title} to folder")"
-                            class="rounded border border-(--color-border) bg-(--color-surface) px-1 py-0.5 text-xs text-(--color-text)"
+                            class="rounded border border-(--color-border) bg-(--color-surface) px-1 py-0.5 text-xs text-(--color-text) disabled:opacity-50"
+                            disabled="@IsFiling(groupStoryId)"
                             @bind:get="currentFolder"
                             @bind:set="folderId => HandleFolderAssignmentChangedAsync(groupStoryId, currentFolders, folderId)">
                         <option value="">(unfiled)</option>
@@ -751,7 +765,8 @@ else
                        point at the per-folder × controls in the tree to resolve it explicitly. *@
                     <span class="text-(--color-text-muted)">In @currentFolders.Count folders &mdash; use the folder list to remove one</span>
                 }
-                <button type="button" class="text-left text-(--color-danger) hover:underline"
+                <button type="button" class="text-left text-(--color-danger) hover:underline disabled:opacity-50"
+                        disabled="@IsFiling(groupStoryId)"
                         @onclick="() => BeginRemoveStory(groupStoryId, story.Title)">
                     Remove from group
                 </button>
@@ -767,7 +782,9 @@ else
         int groupStoryId, IReadOnlyList<int> currentFolderIds, int? newFolderId)
     {
         int groupId = GroupId;
-        ClearStoryError();
+        string action = $"file {groupStoryId}";
+        if (!_inFlight.Add((groupId, action))) return;
+        ClearFilingErrors();
         try
         {
             // The new folder first: it may refuse the story, which then stays filed where it was.
@@ -786,13 +803,16 @@ else
             // ContentRatingExceededException (a folder's rating cap) is user-facing like the rest.
             (_storyError, _storyErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Filing a story");
         }
+        finally { _inFlight.Remove((groupId, action)); }
     }
 
     /// <summary>Per-folder × control in the tree — unassigns from exactly that one folder.</summary>
     private async Task HandleUnassignAsync(int groupStoryId, int groupFolderId)
     {
         int groupId = GroupId;
-        ClearFolderError();
+        string action = $"file {groupStoryId}";
+        if (!_inFlight.Add((groupId, action))) return;
+        ClearFilingErrors();
         try
         {
             await GroupService.UnassignStoryFromFolderAsync(groupStoryId, groupFolderId);
@@ -803,10 +823,12 @@ else
         {
             (_folderError, _folderErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Unfiling a story");
         }
+        finally { _inFlight.Remove((groupId, action)); }
     }
 
     private void BeginRemoveStory(int groupStoryId, string storyTitle)
     {
+        if (IsFiling(groupStoryId)) return;
         _pendingRemoveGroupStoryId = groupStoryId;
         _pendingRemoveStoryTitle = storyTitle;
         _confirmRemoveOpen = true;
@@ -827,6 +849,8 @@ else
 
     private async Task HandleStoryAddedAsync(AddGroupStoryDto dto)
     {
+        string action = $"add {dto.StoryId}";
+        if (!_inFlight.Add((dto.GroupId, action))) return;
         ClearStoryError();
         try
         {
@@ -844,12 +868,13 @@ else
                 ? await PresentAfterReloadAsync(ex, "Adding a story")
                 : Present(ex, "Adding a story");
         }
+        finally { _inFlight.Remove((dto.GroupId, action)); }
     }
 
     private async Task HandleStoryRemovedAsync(int groupStoryId)
     {
         int groupId = GroupId;
-        ClearStoryError();
+        ClearFilingErrors();
         try
         {
             await GroupService.RemoveStoryAsync(groupStoryId);
@@ -881,6 +906,13 @@ else
     {
         _folderError = null;
         _folderErrorIsSessionExpired = false;
+    }
+
+    // Both places, since the story grid and the folder list can each take a story out of a folder.
+    private void ClearFilingErrors()
+    {
+        ClearStoryError();
+        ClearFolderError();
     }
 
     // Added after a refusal shown meanwhile, never instead of it.

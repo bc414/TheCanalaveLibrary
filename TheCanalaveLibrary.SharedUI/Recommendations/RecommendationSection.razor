@@ -155,11 +155,11 @@ else
 <ReportDialog @ref="_reportDialog" />
 
 @* ── Inline error feedback ────────────────────────────────────────────────────── *@
-@if (_error is not null || _reloadError is not null)
+@if (_error is not null || _readItLaterError is not null || _reloadError is not null)
 {
     <div class="mt-2">
-        <ErrorAlert Message="@_error" Messages="@(_reloadError is null ? null : [_reloadError])"
-                    ShowSignIn="@(_errorIsSessionExpired || _reloadErrorIsSessionExpired)" />
+        <ErrorAlert Message="@_error" Messages="@([_readItLaterError ?? "", _reloadError ?? ""])"
+                    ShowSignIn="@(_errorIsSessionExpired || _readItLaterErrorIsSessionExpired || _reloadErrorIsSessionExpired)" />
     </div>
 }
 
@@ -208,11 +208,14 @@ else
     private bool _busy;
     // Recommendations whose like is being written; a further click on one is ignored, so a refusal has one state to go back to.
     private readonly HashSet<int> _likesInFlight = [];
-    // Recommendations whose Author's Picks mark or unblock is being written. Their buttons stay live, so a second press
-    // is ignored too.
+    // Recommendations whose Hidden Gem or Author's Picks mark, or unblock, is being written. Their buttons stay live, so
+    // a second press is ignored too.
     private readonly HashSet<int> _marksInFlight = [];
+    private bool _savingForLater; // the same for Read It Later, one for every card, since each saves the story's one mark
     private string? _error; // the last action's: no reload takes it away
     private bool _errorIsSessionExpired;
+    private string? _readItLaterError; // Read It Later's own, since the page's buttons save the same mark
+    private bool _readItLaterErrorIsSessionExpired;
     private string? _reloadError; // a failed reload's own, which the next one takes away
     private bool _reloadErrorIsSessionExpired;
     private ReportDialog _reportDialog = default!;
@@ -237,6 +240,13 @@ else
                 && Recs.Any(r => r.IsOwnRecommendation);
             _loading = false;
         }
+    }
+
+    // The story is saved, by the page's buttons if not from a card, so a refusal, or the word that those buttons are
+    // out of date, no longer holds.
+    protected override void OnParametersSet()
+    {
+        if (StoryIsReadItLater) (_readItLaterError, _readItLaterErrorIsSessionExpired) = (null, false);
     }
 
     private async Task LoadAsync()
@@ -403,10 +413,10 @@ else
     // ── Hidden Gem toggle ─────────────────────────────────────────────────────────
     private async Task HandleToggleHiddenGem(int id)
     {
-        ClearErrors();
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
-        if (idx < 0) return;
+        if (idx < 0 || !_marksInFlight.Add(id)) return;
+        ClearErrors();
         bool target = !Recs[idx].IsHiddenGem;
         try
         {
@@ -424,6 +434,10 @@ else
             _error = Logger.UserMessageFor(ex, "Toggling Hidden Gem on recommendation {RecommendationId} failed unexpectedly", id);
             _errorIsSessionExpired = ex is SessionExpiredException;
             StateHasChanged();
+        }
+        finally
+        {
+            _marksInFlight.Remove(id);
         }
     }
 
@@ -590,7 +604,11 @@ else
     }
 
     // The last action's alone: the word that the cards are out of date is true until they are read again.
-    private void ClearErrors() => (_error, _errorIsSessionExpired) = (null, false);
+    private void ClearErrors()
+    {
+        (_error, _errorIsSessionExpired) = (null, false);
+        (_readItLaterError, _readItLaterErrorIsSessionExpired) = (null, false);
+    }
 
     // Keep the refusal's message and reload, so the section stops offering the refused action
     // (the list pages' shape). A failed reload is reported after the refusal, never instead of it.
@@ -621,18 +639,32 @@ else
             Nav.NavigateTo(Nav.SignInHref(), forceLoad: true);
             return;
         }
+        if (_savingForLater) return;
 
+        _savingForLater = true;
         ClearErrors();
         try
         {
             await Interactions.SetReadItLaterFromRecommendationAsync(recommendationId);
             await ReloadMarksAfterReadItLaterAsync();
         }
+        catch (Exception ex) when (IsMovedUnderTheSection(ex))
+        {
+            _error = ExceptionPresenter.GetUserMessage(ex);
+            await ReloadAfterRefusalAsync();
+        }
+        catch (Exception ex) when (StoryIsReadItLater)
+        {
+            Logger.LogUnshown(ex, "Read It Later from recommendation {RecommendationId} failed with its story already saved", recommendationId);
+        }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Read It Later from recommendation {RecommendationId} failed unexpectedly", recommendationId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
-            if (IsMovedUnderTheSection(ex)) await ReloadAfterRefusalAsync();
+            _readItLaterError = Logger.UserMessageFor(ex, "Read It Later from recommendation {RecommendationId} failed unexpectedly", recommendationId);
+            _readItLaterErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+        finally
+        {
+            _savingForLater = false;
         }
     }
 
@@ -645,10 +677,9 @@ else
         }
         catch (Exception ex)
         {
-            // After a refusal shown meanwhile, never instead of it.
-            _error = $"{_error} The story was saved to Read It Later, but its buttons on this page are out of date. ".TrimStart()
+            _readItLaterError = "The story was saved to Read It Later, but its buttons on this page are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading the marks of story {StoryId} after a Read It Later failed unexpectedly", StoryId);
-            _errorIsSessionExpired |= ex is SessionExpiredException;
+            _readItLaterErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

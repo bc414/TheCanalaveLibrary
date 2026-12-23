@@ -419,6 +419,11 @@ else
     private string? _copyError;
     private bool _copyErrorIsSessionExpired;
 
+    // Vouches being removed (by user) and selections being copied. A second press for one is ignored, so nothing is
+    // copied twice and no refusal answered late stays over what the other press saved.
+    private readonly HashSet<int> _vouchesInFlight = [];
+    private readonly HashSet<int> _copiesInFlight = [];
+
     // Per-viewer supplementary state — deterministic per viewer, so the prerender→interactive
     // re-fetch is flicker-free; not persisted (same treatment as StoryPage's _usiState).
     private UserRelationshipStateDto? _relationship; // null = anonymous or owner
@@ -732,6 +737,7 @@ else
 
     private async Task HandleRemoveVouchAsync(int vouchedUserId)
     {
+        if (!_vouchesInFlight.Add(vouchedUserId)) return;
         int userId = UserId;
         _removeVouchError = null;
         _removeVouchErrorIsSessionExpired = false;
@@ -748,6 +754,10 @@ else
         {
             _removeVouchError = Logger.UserMessageFor(ex, "Removing the vouch for user {VouchedUserId} failed unexpectedly", vouchedUserId);
             _removeVouchErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+        finally
+        {
+            _vouchesInFlight.Remove(vouchedUserId);
         }
     }
 
@@ -794,6 +804,7 @@ else
     /// </summary>
     private async Task HandleCopyTagSelectionAsync(int sourceId)
     {
+        if (!_copiesInFlight.Add(sourceId)) return;
         int userId = UserId;
         _copyErrorSelectionId = null;
         _copyError = null;
@@ -813,6 +824,10 @@ else
             _copyError = Logger.UserMessageFor(ex, "Copying saved tag selection {SelectionId} failed unexpectedly", sourceId);
             _copyErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is SavedTagSelectionValidationException) await ReloadTagSelectionsAfterRefusalAsync();
+        }
+        finally
+        {
+            _copiesInFlight.Remove(sourceId);
         }
     }
 

@@ -50,12 +50,14 @@
                                    @bind="row.End" @bind:event="oninput"/>
                             <span class="ml-auto flex items-center gap-2">
                                 <button type="button"
-                                        class="rounded-md bg-(--color-action) px-2.5 py-1 text-xs font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover)"
+                                        class="rounded-md bg-(--color-action) px-2.5 py-1 text-xs font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
+                                        disabled="@_rowsInFlight.Contains(row)"
                                         @onclick="() => SaveRowAsync(row)">@(row.StoryArcId is null ? "Add" : "Save")</button>
                                 @if (row.StoryArcId is not null)
                                 {
                                     <button type="button"
-                                            class="rounded-md px-2 py-1 text-xs text-(--color-danger) transition-colors hover:bg-(--color-danger)/10"
+                                            class="rounded-md px-2 py-1 text-xs text-(--color-danger) transition-colors hover:bg-(--color-danger)/10 disabled:opacity-50"
+                                            disabled="@_rowsInFlight.Contains(row)"
                                             @onclick="() => DeleteRowAsync(row)">Delete</button>
                                 }
                             </span>
@@ -110,6 +112,9 @@
     // persisted Arcs list on every pass, so unsaved edits are the only thing hydration discards
     // (and prerendered markup is never interactive, so there are none to discard).
     private readonly List<ArcRowModel> _rows = [];
+    // Rows being saved or deleted. A second press on one is ignored, so no arc is added twice and no refusal answered
+    // late stays over what the other press saved.
+    private readonly HashSet<ArcRowModel> _rowsInFlight = [];
     private List<string> _errorMessages = []; // the last action's: no reload takes it away
     private bool _errorMessagesIsSessionExpired;
     private string? _reloadError; // a failed reload's own, which only the next one takes away
@@ -197,6 +202,7 @@
 
     private async Task SaveRowAsync(ArcRowModel row)
     {
+        if (!_rowsInFlight.Add(row)) return;
         try
         {
             _errorMessages = [];
@@ -214,11 +220,15 @@
         {
             await ShowErrorAsync(ex, "Saving", row.StoryArcId);
         }
+        finally
+        {
+            _rowsInFlight.Remove(row);
+        }
     }
 
     private async Task DeleteRowAsync(ArcRowModel row)
     {
-        if (row.StoryArcId is not int arcId) return;
+        if (row.StoryArcId is not int arcId || !_rowsInFlight.Add(row)) return;
         try
         {
             _errorMessages = [];
@@ -229,6 +239,10 @@
         catch (Exception ex)
         {
             await ShowErrorAsync(ex, "Deleting", arcId);
+        }
+        finally
+        {
+            _rowsInFlight.Remove(row);
         }
     }
 

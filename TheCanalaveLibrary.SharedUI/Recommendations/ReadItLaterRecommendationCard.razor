@@ -54,8 +54,16 @@
     [Parameter] public EventCallback OnGone { get; set; }
 
     private bool _gone;
+    private bool _saving; // a second press meanwhile is ignored, or the refusal of one would stay over what the other saved
     private string? _error;
     private bool _errorIsSessionExpired;
+
+    // The story is saved, by the panel beside the card if not from here, so a refusal, or the word that its buttons are
+    // out of date, no longer holds. That the recommendation is gone still does.
+    protected override void OnParametersSet()
+    {
+        if (IsReadItLaterSaved && !_gone) (_error, _errorIsSessionExpired) = (null, false);
+    }
 
     private async Task HandleReadItLaterAsync(int recommendationId)
     {
@@ -65,13 +73,19 @@
             Nav.NavigateTo(Nav.SignInHref(), forceLoad: true);
             return;
         }
+        if (_saving) return;
 
+        _saving = true;
         _error = null;
         _errorIsSessionExpired = false;
         try
         {
             await Interactions.SetReadItLaterFromRecommendationAsync(recommendationId);
             await RaiseSavedAsync();
+        }
+        catch (Exception ex) when (IsReadItLaterSaved && ex is not KeyNotFoundException)
+        {
+            Logger.LogUnshown(ex, "Read It Later from recommendation {RecommendationId} failed with its story already saved", recommendationId);
         }
         catch (Exception ex)
         {
@@ -82,6 +96,10 @@
                 _gone = true;
                 await OnGone.InvokeAsync();
             }
+        }
+        finally
+        {
+            _saving = false;
         }
     }
 

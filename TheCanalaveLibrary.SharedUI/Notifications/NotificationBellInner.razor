@@ -108,6 +108,10 @@
     private string? _error;
     private bool _errorIsSessionExpired;
 
+    // Notifications being marked read, 0 for Mark all read. A second press for one is ignored, so no refusal answered
+    // late stays over what the other press saved.
+    private readonly HashSet<long> _marksInFlight = [];
+
     /// <summary>Persisted across the prerender→interactive handoff (manual API — see header) so
     /// the badge hydrates without a refetch/flash. The flyout preview stays ephemeral — it isn't
     /// rendered at prerender (flyout starts closed), and persisting unrendered data would put it
@@ -187,6 +191,7 @@
         ClearError();
         if (!n.IsRead)
         {
+            if (!_marksInFlight.Add(n.NotificationId)) return;
             try
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
@@ -197,9 +202,13 @@
                 ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
                 return;
             }
+            finally
+            {
+                _marksInFlight.Remove(n.NotificationId);
+            }
 
-            // Shown only once accepted, so a refusal has nothing to put back. A refresh, Mark all read or a
-            // second click may have shown it, and counted it, already.
+            // Shown only once accepted, so a refusal has nothing to put back. A refresh or Mark all read may have
+            // shown it, and counted it, already.
             int i = Array.FindIndex(_preview, x => x.NotificationId == n.NotificationId && !x.IsRead);
             if (i >= 0)
             {
@@ -214,6 +223,7 @@
 
     private async Task MarkAllReadAsync()
     {
+        if (!_marksInFlight.Add(0)) return;
         ClearError();
         try
         {
@@ -223,6 +233,10 @@
         {
             ShowError(ex, "Marking all notifications read failed unexpectedly");
             return;
+        }
+        finally
+        {
+            _marksInFlight.Remove(0);
         }
         _preview    = [.. _preview.Select(n => n with { IsRead = true })];
         UnreadCount = 0;

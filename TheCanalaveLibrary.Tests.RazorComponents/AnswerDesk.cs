@@ -52,6 +52,7 @@ internal sealed class AnswerDesk : BunitContext
             ((Clerk)proxy).Desk = this;
             Services.AddSingleton(service, proxy);
         }
+        this.AddPersistentComponentState(); // the bell injects it
         this.AddAuthorization().SetAuthorized("viewer").SetRoles("Moderator", "Admin")
             .SetClaims(new Claim(ClaimTypes.NameIdentifier, Viewer.ToString()));
         Services.GetRequiredService<NavigationManager>().OnNotFound += (_, _) => NotFounds++;

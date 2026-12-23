@@ -32,7 +32,7 @@
             <button type="button"
                     class="shrink-0 rounded-md bg-(--color-mission) px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover)"
                     aria-label="Create list"
-                    disabled="@(string.IsNullOrWhiteSpace(_newListName))"
+                    disabled="@(_creating || string.IsNullOrWhiteSpace(_newListName))"
                     @onclick="CreateListAsync">
                 Create list
             </button>
@@ -94,6 +94,7 @@
 
     private string _newListName = "";
     private bool _newListIsPublic; // default private (settled 2026-07-13)
+    private bool _creating; // a second press would make the list twice, or leave one press's refusal over the other's list
     private IReadOnlyList<string>? _createErrors;
     private bool _createErrorsIsSessionExpired;
     private CustomListSummaryDto? _pendingDelete;
@@ -105,6 +106,8 @@
 
     private async Task CreateListAsync()
     {
+        if (_creating) return;
+        _creating = true;
         _createErrors = null;
         _createErrorsIsSessionExpired = false;
         try
@@ -118,6 +121,10 @@
         {
             _createErrors = ExceptionPresenter.GetUserMessages(ex);
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
+        }
+        finally
+        {
+            _creating = false;
         }
     }
 

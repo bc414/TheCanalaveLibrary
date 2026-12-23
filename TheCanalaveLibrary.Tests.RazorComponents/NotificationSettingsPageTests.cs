@@ -155,6 +155,26 @@ public class NotificationSettingsPageTests : BunitContext
         cut.FindAll("[role='alert']").Should().HaveCount(emailRefused || collapsedRefused ? 1 : 0);
     }
 
+    /// <summary>The message was cleared by a click alone, and this refusal comes after the last one.</summary>
+    [Fact]
+    public void ARefusedChange_FollowedByASavedOneToTheSameBox_LeavesNoMessage()
+    {
+        TaskCompletionSource firstWrite = new(), secondWrite = new();
+        _notifications.Writes.Enqueue(firstWrite.Task);
+        _notifications.Writes.Enqueue(secondWrite.Task);
+        IRenderedComponent<NotificationSettingsPage> cut = Render<NotificationSettingsPage>();
+        IElement emailToggle() => cut.Find("section[aria-labelledby='cat-" + (int)NotificationCategoryEnum.YourProfile + "'] input[type='checkbox']");
+
+        emailToggle().Change(false);
+        emailToggle().Change(true);
+        firstWrite.SetException(new SessionExpiredException());
+        cut.WaitForAssertion(() => cut.FindAll("[role='alert']").Should().ContainSingle());
+
+        secondWrite.SetResult();
+        cut.WaitForAssertion(() => cut.FindAll("[role='alert']").Should().BeEmpty("the box is saved as it was last left"));
+        emailToggle().HasAttribute("checked").Should().BeTrue();
+    }
+
     [Fact]
     public void TheToggle_IsDisabledWhileAWriteIsInFlight()
     {

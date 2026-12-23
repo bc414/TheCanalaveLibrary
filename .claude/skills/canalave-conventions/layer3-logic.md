@@ -184,8 +184,11 @@ For high-frequency interactions (Favorite/Follow/Ignore buttons):
    that state; a refusal (the story was hidden after the page loaded
    — raises stay guarded, see `.claude/rules/layers/services.md` — a throttle, an expired session)
    restores it and shows
-   `ExceptionPresenter`'s message inline in an `ErrorAlert`. A toggle that started after the failed
-   flush keeps its own state. The same rule binds every self-contained-write composite
+   `ExceptionPresenter`'s message inline in an `ErrorAlert`. A toggle clicked while the refused flush
+   was on its way keeps its own state. The message goes once a later save of what it is about is
+   accepted, another control's included (`DEFAULTS.md` DF-0037), not only at the next click; a button
+   that sends each press by itself takes no second press for the same thing while the first is on its
+   way, which `SecondPressTests` of the unit tests checks. The same rule binds every self-contained-write composite
    (`FollowButton`, `VouchButton`): catch at the handler, never let the exception escape — an escaped
    one trips the page-level `CanalaveErrorBoundary` and replaces the whole page
    (`error-handling.md` §"Layered error boundaries").

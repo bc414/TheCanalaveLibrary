@@ -444,6 +444,63 @@ public class UserStoryInteractionPanelTests : BunitContext
     }
 
     [Fact]
+    public async Task ARefusedToggle_SavedWithTheNextOne_LeavesNoMessage()
+    {
+        TaskCompletionSource firstWrite = new();
+        _fakeService.SetStateWrites.Enqueue(firstWrite.Task);
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 7)
+            .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
+
+        Task first = ClickAsync(cut, "Favorite");
+        WaitForFlushes(1);
+        Task second = ClickAsync(cut, "Following");
+        firstWrite.SetException(new SessionExpiredException());
+        await first;
+        cut.FindAll("[role=alert]").Should().ContainSingle("the server has not saved the first toggle");
+
+        await second;
+        _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(IsFavorite: true, IsFollowed: true));
+        IsPressed(cut, "Favorite").Should().BeTrue();
+        IsPressed(cut, "Following").Should().BeTrue();
+        cut.FindAll("[role=alert]").Should().BeEmpty("the second save carried the refused toggle too");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARefusedToggle_SavedByAnotherControl_LeavesNoMessage(bool refusedFirst)
+    {
+        TaskCompletionSource write = new();
+        _fakeService.SetStateWrites.Enqueue(write.Task);
+        UserStoryInteractionStateDto unmarked = UserStoryInteractionStateDto.AllFalse(7);
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 7)
+            .Add(c => c.State, unmarked)
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
+        Task click = ClickAsync(cut, "Read It Later");
+        WaitForFlushes(1);
+
+        if (refusedFirst)
+        {
+            write.SetException(new SessionExpiredException());
+            await click;
+            cut.Render(p => p.Add(c => c.State, unmarked with { IsFavorite = true }));
+            cut.FindAll("[role=alert]").Should().ContainSingle("the story is still not saved");
+        }
+        cut.Render(p => p.Add(c => c.State, unmarked with { IsReadItLater = true })); // a recommendation card saved the story
+        if (!refusedFirst)
+        {
+            write.SetException(new SessionExpiredException());
+            await click;
+        }
+
+        IsPressed(cut, "Read It Later").Should().BeTrue();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task ASavedToggle_IsNoLongerOnTopOfTheStateTheHostPassesNext()
     {
         // Read It Later is cleared here, the save re-enables a recommendation card's button, and the card saves the

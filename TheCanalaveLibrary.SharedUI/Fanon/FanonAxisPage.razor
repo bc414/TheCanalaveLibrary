@@ -110,7 +110,7 @@
                                         <ErrorAlert Message="@_linkError" ShowSignIn="@_linkErrorIsSessionExpired" />
                                         <div class="flex items-center gap-2">
                                             <button type="button" @onclick="() => ConfirmLinkAsync(group)"
-                                                    disabled="@(_pickedTarget is null && string.IsNullOrWhiteSpace(_newTagName))"
+                                                    disabled="@(_inFlight.Contains(groupKey) || (_pickedTarget is null && string.IsNullOrWhiteSpace(_newTagName)))"
                                                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                                                 @(_pickedTarget is not null
                                                     ? $"Link to “{_pickedTarget.TagName}” and notify"
@@ -202,6 +202,9 @@
     private string? _notifyGroupKey;
     private string? _notifyError;
     private bool _notifyErrorIsSessionExpired;
+    // Groups being linked, or whose authors are being notified. A second press for one is ignored, so no refusal answered
+    // late stays over what the other press sent.
+    private readonly HashSet<string> _inFlight = [];
 
     // The page's own slot, for a reload that fails once an accepted link has closed its panel.
     private string? _reloadError;
@@ -319,7 +322,7 @@
     private async Task ConfirmLinkAsync(FanonGroupDto group)
     {
         // The panel confirmed in: when the link answers, another group's may be open, or none after a move.
-        string? panel = _linkingGroupKey;
+        if (_linkingGroupKey is not { } panel || !_inFlight.Add(panel)) return;
         string axisSlug = AxisSlug;
         _linkError = null;
         _linkErrorIsSessionExpired = false;
@@ -345,10 +348,15 @@
             _linkError = Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name);
             _linkErrorIsSessionExpired = ex is SessionExpiredException;
         }
+        finally
+        {
+            _inFlight.Remove(panel);
+        }
     }
 
     private async Task NotifyNewAsync(FanonGroupDto group, string groupKey)
     {
+        if (!_inFlight.Add(groupKey)) return;
         _notifyGroupKey = null;
         _notifyError = null;
         _notifyErrorIsSessionExpired = false;
@@ -369,6 +377,10 @@
             _notifyGroupKey = groupKey;
             _notifyError = Logger.UserMessageFor(ex, "Notify-new failed for fanon group {Name}", group.Name);
             _notifyErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+        finally
+        {
+            _inFlight.Remove(groupKey);
         }
     }
 

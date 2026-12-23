@@ -95,7 +95,7 @@ else
                                        @bind:set="on => HandleToggleAsync(new(d.TypeId, Collapsed: on))" />
                             </div>
 
-                            @if (_settingErrorTypeId == d.TypeId)
+                            @if (_refused?.TypeId == d.TypeId)
                             {
                                 <div class="col-span-3">
                                     <ErrorAlert Message="@_settingError" ShowSignIn="@_settingErrorIsSessionExpired" />
@@ -188,7 +188,7 @@ else
     private bool _pmEmailBusy;
     private string? _pmEmailError;
     private bool _pmEmailErrorIsSessionExpired;
-    private NotificationTypeEnum? _settingErrorTypeId;
+    private Change? _refused; // what _settingError is about
     private string? _settingError;
     private bool _settingErrorIsSessionExpired;
 
@@ -233,11 +233,12 @@ else
     /// <summary>
     /// Queues one box's change and saves the queue one write at a time, so two clicks on one box land in
     /// order. A write sends its box alone: this page's copy of the row's other box may be old. A refused
-    /// change leaves the queue unsaved, which puts its box back; the latest refusal says why beside its row.
+    /// change leaves the queue unsaved, which puts its box back; the latest refusal says why beside its row, until
+    /// the next click or a later change to that box is saved.
     /// </summary>
     private async Task HandleToggleAsync(Change change)
     {
-        _settingErrorTypeId = null;
+        _refused = null;
         _settingError = null;
         _settingErrorIsSessionExpired = false;
 
@@ -251,10 +252,11 @@ else
                 // Persist — service handles sparse upsert/delete (no row stored when both match defaults).
                 await NotificationService.SetSettingAsync(next.TypeId, next.Email, next.Collapsed);
                 Settings = [.. Settings!.Select(next.ApplyTo)];
+                if (_refused?.TypeId == next.TypeId && _refused.Email.HasValue == next.Email.HasValue) _refused = null;
             }
             catch (Exception ex)
             {
-                _settingErrorTypeId = next.TypeId;
+                _refused = next;
                 _settingError = Logger.UserMessageFor(ex, "Saving notification setting {TypeId} failed unexpectedly", next.TypeId);
                 _settingErrorIsSessionExpired = ex is SessionExpiredException;
             }

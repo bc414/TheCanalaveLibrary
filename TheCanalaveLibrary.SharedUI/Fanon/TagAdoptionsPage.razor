@@ -81,6 +81,10 @@
     private string? _error;
     private bool _errorIsSessionExpired;
 
+    // Tags being restored. A second press for one is ignored, so no refusal answered late stays over what the other
+    // press saved.
+    private readonly HashSet<int> _restoring = [];
+
     protected override async Task OnInitializedAsync()
     {
         Summaries ??= (await FanonService.GetMyAdoptionIndexAsync()).ToList();
@@ -88,6 +92,7 @@
 
     private async Task UndismissAsync(int tagId)
     {
+        if (!_restoring.Add(tagId)) return;
         _error = null;
         _errorIsSessionExpired = false;
         try
@@ -99,6 +104,10 @@
         {
             _error = Logger.UserMessageFor(ex, "Restoring tag {TagId}'s adoption failed unexpectedly", tagId);
             _errorIsSessionExpired = ex is SessionExpiredException;
+        }
+        finally
+        {
+            _restoring.Remove(tagId);
         }
     }
 
