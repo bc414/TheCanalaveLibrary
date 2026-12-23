@@ -170,7 +170,6 @@ public class ServerExternalVerificationWriteService(
     public async Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason)
     {
         int modId = ActiveUser.RequireModerator();
-        reason = PlainText.Stored(reason, "The reason"); // stored set-based in DecideAccountAsync
         EnsureReasonFits(reason);
         int userId = await DecideAccountAsync(userExternalIdentityId, modId, VerificationStatusEnum.Rejected, reason);
 
@@ -228,7 +227,6 @@ public class ServerExternalVerificationWriteService(
     public async Task RejectLinkVerificationAsync(int storyExternalLinkId, string reason)
     {
         int modId = ActiveUser.RequireModerator(); // see ApproveLinkVerificationAsync
-        reason = PlainText.Stored(reason, "The reason"); // stored set-based in DecideLinkAsync
         EnsureReasonFits(reason);
         (int storyId, int? authorId) = await DecideLinkAsync(storyExternalLinkId, VerificationStatusEnum.Rejected, reason);
 

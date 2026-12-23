@@ -115,7 +115,6 @@ public class ServerBlogPostWriteService(
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Updating a blog post requires an authenticated user.");
 
-        dto.Title = PlainText.Stored(dto.Title, "Title"); // stored set-based below, which the context's cleaning does not see
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
 
@@ -438,7 +437,6 @@ public class ServerBlogPostWriteService(
     {
         int userId = ActiveUser.RequireModerator();
 
-        dto.Title = PlainText.Stored(dto.Title, "Title"); // as in UpdateBlogPostAsync
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
 

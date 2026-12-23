@@ -1,6 +1,5 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -25,7 +24,6 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
     private int _groupId;
     private int _settingTagId;
     private int _genreTagId;
-    private int _characterTagId;
 
     private delegate Task Write(TextColumnLengthTests t, IServiceProvider services, string text);
 
@@ -43,9 +41,9 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         ["StoryTag.CustomName · CreateStory"] = (t, s, text) => t.CreateStoryAsync(s, d => d.StoryTags[0].CustomName = text),
         ["StoryTag.Nuance · CreateStory"] = (t, s, text) => t.CreateStoryAsync(s, d => d.StoryTags[0].Nuance = text),
         ["StoryCharacter.CustomName · CreateStory"] = (t, s, text) =>
-            t.CreateStoryAsync(s, d => d.StoryCharacters.Add(new() { CharacterTagId = t._characterTagId, IsOc = true, CustomName = text })),
+            t.CreateStoryAsync(s, d => d.StoryCharacters.Add(new() { IsOc = true, CustomName = text })),
         ["StoryCharacter.Nuance · CreateStory"] = (t, s, text) =>
-            t.CreateStoryAsync(s, d => d.StoryCharacters.Add(new() { CharacterTagId = t._characterTagId, Nuance = text })),
+            t.CreateStoryAsync(s, d => d.StoryCharacters.Add(new() { Nuance = text })),
         ["StoryExternalLink.Url · CreateStory"] = (t, s, text) =>
             t.CreateStoryAsync(s, d => d.ExternalLinks.Add(new() { ExternalPlatformId = 1, Url = $"https://a.test/{text}" })),
         ["StoryExternalLink.RejectionReason · RejectLink"] = (_, s, text) =>
@@ -93,10 +91,10 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         ["Conversation.Subject · StartConversation"] = (t, s, text) =>
             Get<IMessagingWriteService>(s).StartConversationAsync(new(t._otherId, text, "<p>text</p>")),
         ["Series.Name · CreateSeries"] = (_, s, text) => Get<ISeriesWriteService>(s).CreateSeriesAsync(new() { Name = text }),
-        ["SavedTagSelection.Nickname · Create"] = (t, s, text) =>
-            Get<ISavedTagSelectionWriteService>(s).CreateAsync(new(text, null, false, [t._genreTagId], [])),
-        ["SavedTagSelection.Description · Create"] = (t, s, text) =>
-            Get<ISavedTagSelectionWriteService>(s).CreateAsync(new("described", text, false, [t._genreTagId], [])),
+        ["SavedTagSelection.Nickname · Create"] = (_, s, text) =>
+            Get<ISavedTagSelectionWriteService>(s).CreateAsync(new(text, null, false, [], [])),
+        ["SavedTagSelection.Description · Create"] = (_, s, text) =>
+            Get<ISavedTagSelectionWriteService>(s).CreateAsync(new("described", text, false, [], [])),
 
         ["Group.GroupName · CreateGroup"] = (_, s, text) => Get<IGroupWriteService>(s).CreateGroupAsync(new() { GroupName = text }),
         ["Group.Description · CreateGroup"] = (_, s, text) => Get<IGroupWriteService>(s)
@@ -152,16 +150,6 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
 
     public static TheoryData<string> WriteNames => new(Writes.Keys);
 
-    /// <summary>The writes that find no row here to store their text in, or one that needs no such change.</summary>
-    private static readonly string[] StoringNothing =
-    [
-        "UpdateStory", "RejectLink", "RejectAccount", "ResolveNoAction", "ResolveWithRemoval", "ApplyAccountAction",
-        "ReinstateUser", "AssignGroupAdmin", "RejectStory", "LinkGroup",
-    ];
-
-    public static TheoryData<string> StoringWriteNames =>
-        new(Writes.Keys.Where(name => !StoringNothing.Contains(name.Split(" · ")[1])));
-
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
@@ -173,12 +161,11 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
 
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Tag setting = new() { TagName = "Setting", TagTypeId = TagTypeEnum.Setting, AllowCustomName = true };
+        Tag setting = new() { TagName = "Setting", TagTypeId = TagTypeEnum.Setting };
         Tag genre = new() { TagName = "Genre", TagTypeId = TagTypeEnum.Genre };
-        Tag character = new() { TagName = "Character", TagTypeId = TagTypeEnum.Character, AllowCustomName = true };
-        db.Tags.AddRange(setting, genre, character);
+        db.Tags.AddRange(setting, genre);
         await db.SaveChangesAsync();
-        (_settingTagId, _genreTagId, _characterTagId) = (setting.TagId, genre.TagId, character.TagId);
+        (_settingTagId, _genreTagId) = (setting.TagId, genre.TagId);
         _groupId = await Get<IGroupWriteService>(scope.ServiceProvider).CreateGroupAsync(new() { GroupName = "Group" });
     }
 
@@ -192,23 +179,6 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         IReadOnlyList<string> fitting = await ErrorsAsync(name, "aa");
 
         tooLong.Except(fitting).Should().ContainSingle("the length is what the write refuses, and it says so once");
-    }
-
-    /// <summary>What a plain text cannot hold is left out by every write here that stores its text: a null character
-    /// fails none, and no mark that forces a direction is stored.</summary>
-    [Theory]
-    [MemberData(nameof(StoringWriteNames))]
-    public async Task TextWithANullCharacterAndADirectionMark_IsStoredWithoutThem(string name)
-    {
-        (await ErrorsAsync(name, "a\0\u202Ea")).Should().BeEmpty();
-
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        IEntityType table = db.Model.GetEntityTypes().Single(e => e.ClrType.Name == ColumnOf(name).Split('.')[0]);
-        string column = table.FindProperty(ColumnOf(name).Split('.')[1])!.GetColumnName();
-        string sql = $"SELECT {column} AS \"Value\" FROM \"{table.GetTableName()}\" WHERE {column} IS NOT NULL";
-        List<string> stored = await db.Database.SqlQueryRaw<string>(sql).ToListAsync();
-        stored.Should().Contain(text => text.Contains("aa")).And.NotContain(text => text.Contains('\u202E'));
     }
 
     [Fact]

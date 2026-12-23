@@ -1,7 +1,7 @@
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>DTO for editing an existing tag. All fields validated by <see cref="TagValidations"/>.</summary>
-public sealed record UpdateTagDto
+public sealed class UpdateTagDto
 {
     public required int TagId { get; init; }
     public required string TagName { get; init; }

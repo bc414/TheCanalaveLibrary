@@ -124,8 +124,8 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
 
     [Theory]
     [InlineData("not a url")]
-    [InlineData("\\\\\u200E")] // The framework's own parse throws for this one.
-    [InlineData("https://\u200E")] // The framework takes this one, though it names no host.
+    [InlineData("\\\\\u202E")] // The framework's own parse throws for this one.
+    [InlineData("https://\u202E")] // The framework takes this one, though it names no host.
     public async Task CreateStory_InvalidUrl_ThrowsValidation(string url)
     {
         Func<Task> act = () => CreateStoryWithLinksAsync(

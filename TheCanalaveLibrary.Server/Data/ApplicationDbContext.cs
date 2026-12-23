@@ -6,8 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -65,8 +63,6 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
         optionsBuilder.ConfigureWarnings(w => w.Log(
             (RelationalEventId.CommandError, LogLevel.Debug),
             (CoreEventId.SaveChangesFailed, LogLevel.Debug)));
-
-        optionsBuilder.AddInterceptors(NullCharacterInterceptor.Instance);
     }
 
     /// <summary>
@@ -99,7 +95,6 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     /// </summary>
     private async Task<int> SaveTrackedAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken)
     {
-        List<IProperty> cleaned = PlainText.CleanTracked(ChangeTracker);
         foreach (EntityEntry<User> account in ChangeTracker.Entries<User>().Where(e => e.State == EntityState.Modified))
         {
             PropertyEntry<User, string?> stamp = account.Property(u => u.ConcurrencyStamp);
@@ -119,13 +114,6 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
         catch (DbUpdateConcurrencyException ex) when (!ex.Entries.Any(e => e.Entity is User))
         {
             throw new RowDeletedException("A row this save changes was deleted after it was read.", ex);
-        }
-        // Some services, the groups' for one, compare a name with those stored as it was typed, so one that repeats
-        // another only once it is cleaned gets past them.
-        catch (DbUpdateException ex) when (cleaned.Find(c => c.GetContainingIndexes().Any(i =>
-            DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, i.GetDatabaseName()!))) is { } column)
-        {
-            throw PlainText.Repeated(column, ex);
         }
     }
 

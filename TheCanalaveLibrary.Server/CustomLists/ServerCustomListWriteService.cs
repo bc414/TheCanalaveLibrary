@@ -211,7 +211,7 @@ public class ServerCustomListWriteService(
 
     private async Task<bool> ListNameExistsAsync(int userId, string listName, int? excludeListId)
     {
-        string trimmed = PlainText.Clean(listName)?.Trim() ?? string.Empty;
+        string trimmed = listName?.Trim() ?? string.Empty;
         return await writeDb.CustomLists.AnyAsync(l =>
             l.UserId == userId &&
             (excludeListId == null || l.CustomListId != excludeListId) &&

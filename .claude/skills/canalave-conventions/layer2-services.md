@@ -582,24 +582,6 @@ can round-trip. The same holds for the next parser advisory. So loosening the al
 a UX/toolbar decision: adding `svg`, `math`, `style` or broad attributes widens the surface any
 future parser mXSS can reach, and needs the same security review as a dependency change.
 
-### Plain Text Is Cleaned As It Is Stored
-
-A plain text is stored without the null character, which Postgres refuses, and without the marks that force a
-direction or close an isolate, which turn around any sentence that quotes it (`PlainText`, in `Server/Data/`,
-holds the list).
-
-- **A tracked save is cleaned by `ApplicationDbContext`,** a text inside a JSON column included, which also refuses
-  a text of nothing but such characters, or one that then repeats another under a unique index. The service calls
-  nothing.
-- **A write that stores typed text without a save** (`ExecuteUpdate`, `ExecuteSql`) calls `PlainText.Stored` on it
-  before it validates it, and gets a case in `PlainTextStorageTests`.
-- **A check that compares a typed text with those stored in its own terms,** such as a name whatever its case or an
-  address whose row is kept, compares what `PlainText.Clean` makes of it: no index refuses what such a check misses.
-- **A new rich-text column is named in `PlainText`:** rich text keeps its direction marks.
-- **An address typed on an account page is refused with one, never cleaned** (`NoInvisibleCharacters`, which
-  `AccountInputLengthTests` asks of every such field): the page mails the address as it was typed, so what is
-  stored, or looked up, must be that same address.
-
 ### Word Count Is Computed Server-Side, On Save — From Stripped Text
 
 Any write path that persists a content body with a `WordCount` column (chapters, and any future

@@ -231,7 +231,6 @@ public class ServerModerationWriteService(
     public async Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false)
     {
         int modId = ActiveUser.RequireModerator();
-        removalReason = PlainText.Stored(removalReason, "The reason"); // the sibling reports are closed set-based below
         EnsureFits(removalReason, ModerationConstants.MaxReasonLength, "The reason");
 
         RemovalOutcome outcome = await WriteTransaction.RunAsync(writeDb, async () =>
@@ -659,7 +658,6 @@ public class ServerModerationWriteService(
     public async Task RejectStoryAsync(int storyId, string reason)
     {
         int modId = ActiveUser.RequireModerator(); // see ApproveStoryAsync
-        reason = PlainText.Stored(reason, "The reason"); // stored set-based below
         EnsureFits(reason, ModerationConstants.MaxReasonLength, "The reason");
 
         var story = await writeDb.Stories

@@ -155,7 +155,7 @@ public class ServerSavedTagSelectionWriteService(
 
     private async Task<bool> NicknameExistsAsync(int userId, string nickname, int? excludeId)
     {
-        string trimmed = PlainText.Clean(nickname).Trim();
+        string trimmed = nickname.Trim();
         return await writeDb.SavedTagSelections.AnyAsync(s =>
             s.UserId == userId &&
             (excludeId == null || s.SavedTagSelectionId != excludeId) &&
