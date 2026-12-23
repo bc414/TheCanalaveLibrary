@@ -10,8 +10,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// same mistake was then fixed one page at a time while the others kept it. The scan reads text: it sees a handler
 /// whose <c>try</c> writes and then re-reads, itself or through a method of the component, and asks that a
 /// <c>catch</c> of that <c>try</c> re-reads as well. It does not see which refusals that catch takes, nor a write
-/// handed to another method as a lambda or followed by no re-read, nor one whose name says it adds something, though
-/// what it adds to may be a listed row. Tier: Unit.
+/// handed to another method as a lambda or followed by no re-read, nor one whose name says it creates something, though
+/// what it creates may belong to a listed row. Tier: Unit.
 /// </summary>
 public class StaleRowRefusalTests
 {
@@ -21,6 +21,9 @@ public class StaleRowRefusalTests
         ["ChapterEditorPage.razor SetAsPrimaryAsync"] = "acts on the version the page edits, not on a listed one",
         ["ChapterEditorPage.razor SetPublishedAsync"] = "acts on the chapter the page edits, not on a listed one",
         ["ChapterEditorPage.razor HandleValidSubmit"] = "saves the version the page edits, not a listed one",
+        ["ChapterEditorPage.razor AddAlternateAsync"] = "adds to the chapter the page edits, not to a listed one",
+        ["ChapterEditorPage.razor AddImportAsVersionAsync"] = "adds to the chapter the page edits, not to a listed one",
+        ["CustomListPage.razor AddPickedStoryAsync"] = "only the picked story or the page's own list can be gone",
         ["CustomListPage.razor RemoveStoryAsync"] = "a story already removed is accepted; only the page's own list can be gone",
         ["TagAdoptionsPage.razor UndismissAsync"] = "the write refuses nothing",
         ["GroupPage.razor HandleLeaveAsync"] = "a group already left is accepted",
@@ -44,6 +47,7 @@ public class StaleRowRefusalTests
     [Theory]
     [InlineData("try { await Things.DeleteAsync(1); await LoadAsync(); } catch (Exception ex) { Show(ex); }", true)]
     [InlineData("try { await Things.DeleteAsync(1); _all = await Things.GetAllAsync(); } catch (Exception ex) { Show(ex); }", true)]
+    [InlineData("try { await Things.AddAsync(1); await LoadAsync(); } catch (Exception ex) { Show(ex); }", true)]
     [InlineData("try { await DeleteAndLoadAsync(); } catch (Exception ex) { Show(ex); }", true)]
     [InlineData("try { await Things.DeleteAsync(1); await LoadAsync(); } catch (Exception ex) { Show(ex); } finally { await LoadAsync(); }", true)]
     [InlineData("try { await Things.DeleteAsync(1); await LoadAsync(); } catch (KeyNotFoundException) { await LoadAsync(); } catch (Exception ex) { Show(ex); }", false)]
@@ -83,9 +87,9 @@ public class StaleRowRefusalTests
     {
         (_, string services, List<(string Name, string Body)> methods) = UncaughtRefusalTests.Component(source);
         Regex read = Reaching(methods, $@"\b(?:{services})\.Get\w+\(");
-        // A write that adds something seldom acts on a listed row.
+        // A write that creates something seldom acts on a listed row.
         Regex write = Reaching(methods,
-            $@"\b(?:{services})\.(?!Get|Search|Find|Invoke|Add|Create|Grant|Join|Post|Send)\w+Async\(");
+            $@"\b(?:{services})\.(?!Get|Search|Find|Invoke|Create|Grant|Join|Post|Send)\w+Async\(");
 
         foreach ((string name, string body) in methods)
             foreach (Match start in Regex.Matches(body, @"\btry\s*\{"))

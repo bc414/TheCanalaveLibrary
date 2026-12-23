@@ -9,8 +9,8 @@
    the active user viewing their own profile (same TargetUserId as the acting user is prevented at the
    service layer, but hiding the button is the correct UX). A refused write (the profile went Private
    after the page loaded — follow and alerts-on are guarded raises, owner ruling — or a throttle /
-   expired session) shows inline and leaves the buttons as they were; it never escapes the handler
-   (WU-AccessGateSweep2 browser pass). *@
+   expired session) shows inline and leaves the buttons as they were, unless what it says is that the
+   follow is gone; it never escapes the handler (WU-AccessGateSweep2 browser pass). *@
 
 <div class="inline-flex flex-col gap-2">
     <div class="inline-flex items-center gap-2">
@@ -56,9 +56,9 @@
     [Parameter] public bool ReceiveAlerts { get; set; }
 
     /// <summary>
-    /// Raised after a successful follow/unfollow with the new state. The parent doesn't need the
-    /// result to render this button (it owns its own state), but sibling affordances gated on
-    /// following — VouchButton — do, or they stay stale until a reload.
+    /// Raised with the new state after a successful follow/unfollow, and when a refusal says the follow
+    /// is gone. The parent doesn't need the result to render this button (it owns its own state), but
+    /// sibling affordances gated on following — VouchButton — do, or they stay stale until a reload.
     /// </summary>
     [Parameter] public EventCallback<bool> OnFollowChanged { get; set; }
 
@@ -117,6 +117,14 @@
             await FollowingService.SetReceiveAlertsAsync(TargetUserId, next);
             _receiveAlerts = next;
         }
+        catch (FollowingValidationException ex)
+        {
+            // The only thing this write refuses as invalid is a follow that is gone, such as one ended in another tab.
+            ShowError(ex, "Alert toggle");
+            _isFollowing = false;
+            _receiveAlerts = false;
+            await OnFollowChanged.InvokeAsync(false);
+        }
         catch (Exception ex)
         {
             ShowError(ex, "Alert toggle");
@@ -133,7 +141,7 @@
         _errorIsSessionExpired = false;
     }
 
-    // State only changes after a successful write, so there is nothing to roll back.
+    // State never changes ahead of the server's answer, so there is nothing to roll back.
     private void ShowError(Exception ex, string action)
     {
         _error = Logger.UserMessageFor(ex, "{Action} for user {TargetUserId} failed unexpectedly", action, TargetUserId);

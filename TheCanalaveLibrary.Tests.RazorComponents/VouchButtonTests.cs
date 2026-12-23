@@ -143,4 +143,27 @@ public class VouchButtonTests : BunitContext
         cut.Find("button").TextContent.Trim().Should().Contain("Vouched");
         cut.Find("[role=alert]").TextContent.Should().Contain("too fast");
     }
+
+    public static TheoryData<Exception, bool> VouchRefusals() => new()
+    {
+        { new VouchLimitException(), true }, // another tab gave the last vouch
+        { new FollowingValidationException(["This is more than the site takes in one request."]), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(VouchRefusals))]
+    public async Task VouchButton_RefusedVouch_ShowsTheRefusal_AndTheLimitOnlyWhenThatIsIt(Exception refusal, bool atLimit)
+    {
+        _fakeService.WriteThrows = refusal;
+        IRenderedComponent<VouchButton> cut = Render<VouchButton>(p => p
+            .Add(c => c.TargetUserId, 42)
+            .Add(c => c.IsFollowing, true)
+            .Add(c => c.OutgoingVouchCount, 4));
+
+        await cut.Find("button").ClickAsync(new());
+        await cut.FindButton("Submit vouch").ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should().Contain(refusal.Message);
+        cut.FindButton("Vouch").HasAttribute("disabled").Should().Be(atLimit);
+    }
 }

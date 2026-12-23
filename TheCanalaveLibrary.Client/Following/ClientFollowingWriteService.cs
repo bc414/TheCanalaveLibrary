@@ -11,9 +11,8 @@ namespace TheCanalaveLibrary.Client;
 /// Standard mapping, delegated to <see cref="ClientHttpHelpers.ThrowIfWriteFailedAsync"/>: 400 →
 /// <see cref="FollowingValidationException"/> carrying <c>ProblemDetails.Detail</c> — this covers
 /// every business-rule rejection the service produces (self-follow, self-vouch, the no-op-alert
-/// "you don't follow this user" guard, and the 6th-vouch <see cref="VouchLimitException"/>; the
-/// concrete server type isn't distinguishable from a bare 400, but both are user-facing and the
-/// message is what components display). 401/403/404 are the shared helper's standard arms
+/// "you don't follow this user" guard) but the 6th vouch, whose <see cref="VouchLimitException"/> is
+/// known by its fixed message. 401/403/404 are the shared helper's standard arms
 /// (WU-ErrorHandling2, 2026-07-30).
 /// </para>
 /// </summary>
@@ -54,6 +53,11 @@ public sealed class ClientFollowingWriteService(HttpClient http)
     }
 
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>
-        ClientHttpHelpers.ThrowIfWriteFailedAsync(
-            response, errs => new FollowingValidationException([.. errs]));
+        ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs =>
+        {
+            // Kept apart from the other refusals, a note too large for one request (413) among them: VouchButton
+            // shows the limit on this type.
+            VouchLimitException limit = new();
+            return errs.Contains(limit.Message) ? limit : new FollowingValidationException([.. errs]);
+        });
 }

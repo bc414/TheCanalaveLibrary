@@ -19,10 +19,12 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class ProfileBannerTests : BunitContext
 {
+    private readonly FakeFollowingWriteService _fakeService = new();
+
     public ProfileBannerTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddScoped<IFollowingWriteService>(_ => new FakeFollowingWriteService());
+        Services.AddScoped<IFollowingWriteService>(_ => _fakeService);
     }
 
     private static ProfileHeaderDto Header() => new(
@@ -75,5 +77,19 @@ public class ProfileBannerTests : BunitContext
 
         cut.FindAll("button").Select(b => b.TextContent.Trim())
             .Should().Contain("Vouch", "the follow just made in this visit gates the vouch affordance");
+    }
+
+    [Fact]
+    public void ProfileBanner_BellRefusedBecauseTheFollowIsGone_ShowsFollowWithNoBellOrVouch_AndKeepsTheRefusal()
+    {
+        _fakeService.WriteThrows = new FollowingValidationException(["You are not following this user."]);
+        IRenderedComponent<ProfileBanner> cut = RenderBanner(
+            new UserRelationshipStateDto(IsFollowing: true, ReceiveAlerts: true, IsVouched: false, OutgoingVouchCount: 0));
+
+        cut.Find("button[aria-label='Disable alerts']").Click();
+
+        cut.FindAll("button").Select(b => b.TextContent.Trim())
+            .Should().Equal(["Follow"], "another tab ended the follow, and with it the bell and the vouch control");
+        cut.Find("[role=alert]").TextContent.Should().Contain("You are not following this user.");
     }
 }

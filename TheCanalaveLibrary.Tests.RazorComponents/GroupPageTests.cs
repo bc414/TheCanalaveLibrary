@@ -513,6 +513,45 @@ public class GroupPageTests : BunitContext
     }
 
     [Fact]
+    public async Task AnAddRefusedBecauseTheMembershipEnded_KeepsTheRefusal_AndOffersJoin()
+    {
+        _groupService.AddStoryException = new UnauthorizedAccessException();
+        IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Member);
+        _groupService.Role = null; // left in another tab
+
+        await AddStoryAsync(cut);
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.GetUserMessage(_groupService.AddStoryException));
+        cut.FindAll("button").Select(b => b.TextContent.Trim())
+            .Should().Contain("Join Group").And.NotContain(["Leave", "+ Add Story"]);
+        cut.HasComponent<StoryTitlePicker>().Should().BeFalse("its form offers what was just refused");
+
+        _groupService.Role = GroupRole.Member;
+        await cut.FindButton("Join Group").ClickAsync(new());
+        cut.FindAll("[role='alert']").Should().BeEmpty("a member again may add a story");
+    }
+
+    [Fact]
+    public async Task AnAddRefusedForThePickedStory_LeavesThePageAsItWas()
+    {
+        _groupService.AddStoryException = new ContentRatingExceededException("A story is rated above the group cap.");
+        IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Member);
+        int loadsBefore = _groupService.GetByIdCalls;
+
+        await AddStoryAsync(cut);
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("A story is rated above the group cap.");
+        _groupService.GetByIdCalls.Should().Be(loadsBefore, "the refusal says nothing about the group");
+    }
+
+    private static async Task AddStoryAsync(IRenderedComponent<GroupPage> cut)
+    {
+        await cut.FindButton("+ Add Story").ClickAsync(new());
+        await cut.InvokeAsync(() => cut.FindComponent<StoryTitlePicker>().Instance.OnStorySelected
+            .InvokeAsync(new StoryTitleSearchDto(9, "A story", "author")));
+    }
+
+    [Fact]
     public async Task AMoveTheNewFolderRefuses_LeavesTheStoryInItsFolder()
     {
         _groupService.AssignStoryException = new ContentRatingExceededException("Story B is rated above the folder cap.");

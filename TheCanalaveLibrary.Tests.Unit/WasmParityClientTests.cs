@@ -16,6 +16,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// server's camelCase <c>title</c>/<c>html</c> never bound and every draft came back blank on WASM.</item>
 /// <item>The Explore user pivot's 400 lost its message to a bare
 /// <c>EnsureSuccessStatusCode</c>.</item>
+/// <item>The vouch limit's 400 came back as any other refusal, so the button could not tell it.</item>
 /// <item>The WASM host's copy of the server's sprite root (<see cref="ClientRuntimeConfig"/>):
 /// adopted on success, the default kept and a Warning logged on any failure, never a throw.</item>
 /// </list>
@@ -78,6 +79,26 @@ public class WasmParityClientTests
 
         (await act.Should().ThrowAsync<StoryValidationException>())
             .Which.Errors.Should().Equal("A ship can have at most 4 members.");
+    }
+
+    // ── The vouch limit keeps its type ───────────────────────────────────
+
+    [Fact]
+    public async Task Vouch_AtTheLimit_RebuildsTheVouchLimitException()
+    {
+        ClientFollowingWriteService svc = new(NewClient(new CannedHandler(HttpStatusCode.BadRequest,
+            $$"""{"status":400,"detail":"{{new VouchLimitException().Message}}"}""")));
+
+        await FluentActions.Awaiting(() => svc.VouchAsync(7, null)).Should().ThrowAsync<VouchLimitException>();
+    }
+
+    [Fact]
+    public async Task Vouch_WithANoteTooLargeForOneRequest_IsNotTheLimit()
+    {
+        ClientFollowingWriteService svc = new(NewClient(new CannedHandler(HttpStatusCode.RequestEntityTooLarge,
+            """{"status":413,"detail":"This is more than the site takes in one request: at most 1 MB."}""")));
+
+        await FluentActions.Awaiting(() => svc.VouchAsync(7, "a note")).Should().ThrowAsync<FollowingValidationException>();
     }
 
     // ── ClientRuntimeConfig ──────────────────────────────────────────────

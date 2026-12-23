@@ -9,8 +9,8 @@
    already vouched, the button renders disabled with an explanatory tooltip (settled UX, WU21).
    ConfirmDialog is reused (WU9) with ChildContent holding the EditorView for the note.
    A refused write (the profile went Private after the page loaded, the vouch limit was reached in
-   another tab, a throttle / expired session) shows inline and leaves the button as it was; it never
-   escapes the handler (WU-AccessGateSweep2 browser pass). *@
+   another tab, a throttle / expired session) shows inline and leaves the button as it was, except that
+   the limit's refusal shows the limit; it never escapes the handler (WU-AccessGateSweep2 browser pass). *@
 
 @if (IsFollowing)
 {
@@ -24,7 +24,7 @@
                 ✓ Vouched
             </button>
         }
-        else if (AtVouchLimit)
+        else if (_atVouchLimit)
         {
             <span title="You've used all @FollowingConstants.MaxVouchesPerUser vouches. Remove one to add another.">
                 <button type="button"
@@ -73,6 +73,7 @@
     [Parameter] public int OutgoingVouchCount { get; set; }
 
     private bool _isVouched;
+    private bool _atVouchLimit;
     private bool _busy;
     private bool _dialogOpen;
     private EditorView? _editorRef;
@@ -82,6 +83,7 @@
     protected override void OnParametersSet()
     {
         _isVouched = IsVouched;
+        _atVouchLimit = AtVouchLimit;
     }
 
     private async Task HandleSubmitVouch()
@@ -99,6 +101,7 @@
         catch (Exception ex)
         {
             ShowError(ex, "Vouch");
+            if (ex is VouchLimitException) _atVouchLimit = true;
         }
         finally
         {

@@ -30,7 +30,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>RequireUserId()</c> guard's <see cref="InvalidOperationException"/> still maps to 401.
 /// The <see cref="FollowingConstants.MaxVouchesPerUser"/> limit keeps its own
 /// <see cref="VouchLimitException"/> (also 400). <c>ClientFollowingWriteService</c> reconstructs
-/// <see cref="FollowingValidationException"/> from the 400 body.
+/// both from the 400 body.
 /// </para>
 /// </summary>
 public static class FollowingEndpoints

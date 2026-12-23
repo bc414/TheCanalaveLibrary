@@ -175,7 +175,7 @@ else
 
                     @* ── Inline add-story form (members only) — WU42: title typeahead replaces the
                        old raw numeric Story ID input. *@
-                    @if (_showAddStory)
+                    @if (_showAddStory && _currentUserRole is not null)
                     {
                         <div class="rounded-lg border border-(--color-border) bg-(--color-surface) p-4 flex flex-col gap-3" role="group" aria-labelledby="group-add-story-label">
                             <span id="group-add-story-label" class="text-sm font-semibold text-(--color-text)">Add a story to this group</span>
@@ -571,6 +571,7 @@ else
     {
         int groupId = GroupId;
         ClearMembershipError();
+        ClearStoryError(); // an add may have been refused for want of the membership
         try
         {
             await GroupService.JoinAsync(groupId);
@@ -837,8 +838,11 @@ else
         catch (Exception ex) when (dto.GroupId != GroupId) { LogLeftBehind(ex, "Adding a story"); }
         catch (Exception ex)
         {
-            // ContentRatingExceededException (the group's rating cap) is user-facing like the rest.
-            (_storyError, _storyErrorIsSessionExpired) = Present(ex, "Adding a story");
+            // ContentRatingExceededException (the group's rating cap) is user-facing like the rest. Only a membership
+            // that has ended changes what this page offers; the other refusals are about the picked story.
+            (_storyError, _storyErrorIsSessionExpired) = ex is UnauthorizedAccessException
+                ? await PresentAfterReloadAsync(ex, "Adding a story")
+                : Present(ex, "Adding a story");
         }
     }
 
@@ -899,11 +903,11 @@ else
             ex is SessionExpiredException);
 
     /// <summary>
-    /// <see cref="Present"/> for a refused change to a listed story, once the group is reloaded: another tab or
-    /// admin may have removed the story or its folder, and a move that failed may already have put the story in
-    /// its new folder. An expired session keeps the page as it is, since the reload would show it as a
-    /// signed-out visitor sees it. A failed reload is added after the refusal, never instead of it. Nothing when
-    /// the page moves on to another group meanwhile.
+    /// <see cref="Present"/> for a refused change to the group's stories, once the group is reloaded: another tab or
+    /// admin may have removed the story or its folder, the viewer's own membership may have ended, and a move that
+    /// failed may already have put the story in its new folder. An expired session keeps the page as it is, since the
+    /// reload would show it as a signed-out visitor sees it. A failed reload is added after the refusal, never instead
+    /// of it. Nothing when the page moves on to another group meanwhile.
     /// </summary>
     private async Task<(string? Message, bool IsSessionExpired)> PresentAfterReloadAsync(Exception ex, string operation)
     {

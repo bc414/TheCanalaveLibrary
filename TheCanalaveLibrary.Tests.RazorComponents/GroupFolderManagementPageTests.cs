@@ -439,8 +439,9 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
 
     public Task<int> CreateGroupAsync(CreateGroupDto dto) => Task.FromResult(0);
     public Task UpdateGroupAsync(UpdateGroupDto dto) => Task.CompletedTask;
-    /// <summary>GroupPage's inline refusals (WU-TrackerFixes): thrown by JoinAsync / RemoveStoryAsync when set.</summary>
+    /// <summary>GroupPage's inline refusals (WU-TrackerFixes): thrown by JoinAsync / AddStoryAsync / RemoveStoryAsync when set.</summary>
     public Exception? JoinException { get; set; }
+    public Exception? AddStoryException { get; set; }
     public Exception? RemoveStoryException { get; set; }
     /// <summary>GroupPage's file and folder-tree refusals (WU-TrackerFixes review fixes).</summary>
     public Exception? AssignStoryException { get; set; }
@@ -452,7 +453,7 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
         LeaveCalls++;
         return Task.CompletedTask;
     }
-    public Task AddStoryAsync(AddGroupStoryDto dto) => Task.CompletedTask;
+    public Task AddStoryAsync(AddGroupStoryDto dto) => AddStoryException is null ? Task.CompletedTask : throw AddStoryException;
 
     public Task RemoveStoryAsync(int groupStoryId)
     {
