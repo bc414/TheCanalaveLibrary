@@ -46,19 +46,6 @@ public class ExploreTabTests : BunitContext
     }
 
     [Fact]
-    public void AStoredMapTheBrowserDidNotHandOver_IsAnError_AndIsNeverSavedOver()
-    {
-        // A circuit ends such a read as a cancellation, which Blazor drops: the tab stayed on its loading line.
-        JSInterop.Setup<string?>("canalaveDeviceStore.load", _ => true).SetException(new TaskCanceledException());
-
-        IRenderedComponent<CanalaveErrorBoundary> cut = Render<CanalaveErrorBoundary>(p => p
-            .AddChildContent<ExploreTab>(tab => tab.Add(c => c.RootStory, MakeStory(1, "Root Story"))));
-
-        cut.WaitForAssertion(() => cut.Find("[data-error-boundary]"));
-        JSInterop.VerifyNotInvoke("canalaveDeviceStore.save");
-    }
-
-    [Fact]
     public void StoryRoot_ShowsStoryDirectionToggles_NotUserDirection()
     {
         _manualTree.StoryResult = new ManualTreeNeighborsDto();

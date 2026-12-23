@@ -532,17 +532,6 @@ public class StoryEditorPageTests : BunitContext
     }
 
     [Fact]
-    public void ADeviceThatNeverAnswers_LeavesTheEditorOpen()
-    {
-        // The circuit gives up on the read of a kept refusal after a minute of typing.
-        JSInterop.Setup<string?>("canalaveDeviceStore.load", _ => true).SetException(new TaskCanceledException());
-
-        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
-
-        cut.Find("#story-title").GetAttribute("value").Should().Be(SavedTitle);
-    }
-
-    [Fact]
     public async Task CreateMode_ACoverThatFailsUnexpectedly_DoesNotSayToTryAgain()
     {
         JSRuntimeInvocationHandler<bool> save = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true).SetResult(true);

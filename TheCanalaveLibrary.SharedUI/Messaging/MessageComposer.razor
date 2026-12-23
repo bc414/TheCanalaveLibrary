@@ -53,7 +53,8 @@
 
     private async Task HandleSendAsync()
     {
-        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
+        if (_editor is null) return;
+        string html = await _editor.GetHtmlAsync();
         await OnSend.InvokeAsync(html);
     }
 

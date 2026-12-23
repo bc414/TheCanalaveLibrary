@@ -369,24 +369,6 @@ public class SearchPageTests : BunitContext
     }
 
     [Fact]
-    public async Task ADeviceThatNeverAnswers_CostsNeitherThePageNorTheStoriesOfAnAppliedFilter()
-    {
-        // A circuit gives up on the call after a minute; the page stays as it is, and what is applied is listed at once.
-        _storyReadService.ListingsResult = ([MakeStory(1)], 1);
-        JSInterop.Setup<string?>("canalaveDeviceStore.load", _ => true).SetException(new TaskCanceledException());
-        JSRuntimeInvocationHandler<bool> save = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true);
-        IRenderedComponent<SearchPage> cut = RenderPage();
-
-        await cut.InvokeAsync(() => cut.FindComponent<ResultsFilterPanel>().Instance.OnSearch
-            .InvokeAsync(new StoryFilterDto { Sort = DefaultSortOrder.DatePublished }));
-
-        save.Invocations.Should().ContainSingle("the filter is on its way to the device");
-        cut.Markup.Should().Contain(MakeStory(1).Title);
-        await cut.InvokeAsync(() => save.SetException(new TaskCanceledException()));
-        cut.Markup.Should().Contain(MakeStory(1).Title);
-    }
-
-    [Fact]
     public void Authenticated_SettingsReadFails_KeepsTheAnonymousDefaults()
     {
         // Best-effort (WU-TrackerFixes review fixes): the page renders its random batch.

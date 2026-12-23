@@ -105,7 +105,7 @@
 
     private async Task HandleSaveProfileAsync()
     {
-        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } bioHtml) return;
+        string? bioHtml = _editor is not null ? await _editor.GetHtmlAsync() : null;
         await OnSaveProfile.InvokeAsync(new UpdateProfileDto(_tagline?.Trim(), bioHtml));
     }
 

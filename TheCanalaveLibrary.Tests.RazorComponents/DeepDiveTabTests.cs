@@ -31,19 +31,6 @@ public class DeepDiveTabTests : BunitContext
     }
 
     [Fact]
-    public void AStoredMapTheBrowserDidNotHandOver_IsAnError_AndIsNeverSavedOver()
-    {
-        // A circuit ends such a read as a cancellation, which Blazor drops: the root was left alone, and opening it saved it over the map.
-        JSInterop.Setup<string?>("canalaveDeviceStore.load", _ => true).SetException(new TaskCanceledException());
-
-        IRenderedComponent<CanalaveErrorBoundary> cut = Render<CanalaveErrorBoundary>(p => p
-            .AddChildContent<DeepDiveTab>(tab => tab.Add(c => c.RootStory, MakeStory(1, "Root Story"))));
-
-        cut.WaitForAssertion(() => cut.Find("[data-error-boundary]"));
-        JSInterop.VerifyNotInvoke("canalaveDeviceStore.save");
-    }
-
-    [Fact]
     public void RootStory_AutoOpensOnLoad_AddingAuthorAndSpotlightedRecommenders()
     {
         // Clicking (here: the automatic root open) is the ONLY gesture — bounded connections

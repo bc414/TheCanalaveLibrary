@@ -190,7 +190,7 @@
 
     private async Task LoadSettingsAsync()
     {
-        // Kept only once all are read, so that a value that was not read is never offered for saving.
+        // A read that times out ends the load without an error, so no value it did not read is offered for saving.
         Dictionary<string, int> values = [];
         foreach (SiteSettingDefinition setting in SiteSettingKeys.Spotlight)
             values[setting.Key] = await Settings.GetIntAsync(setting.Key, setting.Default);
