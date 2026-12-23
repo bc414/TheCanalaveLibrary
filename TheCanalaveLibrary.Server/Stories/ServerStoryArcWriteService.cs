@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -9,7 +8,8 @@ namespace TheCanalaveLibrary.Server;
 /// WU45 range rules enforced here (deliberately business logic, not DB constraints): Start ≥ 1,
 /// Start ≤ End, no overlap with any other arc of the same story, unique title per story. An arc
 /// range MAY extend past the story's current last chapter (authors plan future volumes); the
-/// reader-facing segmenter simply skips arcs that cover no visible chapter. Mirrors
+/// reader-facing segmenter simply skips arcs that cover no visible chapter. A save whose numbers were
+/// picked from a chapter list that no longer holds is refused. Mirrors
 /// <see cref="ServerSeriesWriteService"/>'s gate/validation shape.
 /// </summary>
 public class ServerStoryArcWriteService(
@@ -30,51 +30,61 @@ public class ServerStoryArcWriteService(
         if (story.AuthorId != userId)
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
-        string title = dto.Title?.Trim() ?? string.Empty;
-        List<string> errors = await ValidateAsync(
-            dto.StoryId, excludeArcId: null, title, dto.StartChapterNumber, dto.EndChapterNumber);
-        if (errors.Count > 0) throw new StoryArcValidationException(errors);
+        return await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            await ServerChapterWriteService.LockChapterNumbersAsync(writeDb, dto.StoryId);
+            // Deleted after its check, so the lock found no row to hold: the same answer as a missing one.
+            if (!await writeDb.Stories.AnyAsync(s => s.StoryId == dto.StoryId))
+                throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
 
-        StoryArc arc = new()
-        {
-            StoryId            = dto.StoryId,
-            Title              = title,
-            StartChapterNumber = dto.StartChapterNumber,
-            EndChapterNumber   = dto.EndChapterNumber
-        };
-        writeDb.StoryArcs.Add(arc);
-        try
-        {
+            string title = dto.Title?.Trim() ?? string.Empty;
+            List<string> errors = await ValidateAsync(
+                dto.StoryId, excludeArcId: null, title, dto.StartChapterNumber, dto.EndChapterNumber, dto.ChapterIds);
+            if (errors.Count > 0) throw new StoryArcValidationException(errors);
+
+            StoryArc arc = new()
+            {
+                StoryId            = dto.StoryId,
+                Title              = title,
+                StartChapterNumber = dto.StartChapterNumber,
+                EndChapterNumber   = dto.EndChapterNumber
+            };
+            writeDb.StoryArcs.Add(arc);
             await writeDb.SaveChangesAsync();
-        }
-        // The story was deleted after its check: the same answer as a missing one.
-        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_story_arcs_stories_story_id"))
-        {
-            throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
-        }
-        return arc.StoryArcId;
+            return arc.StoryArcId;
+        });
     }
 
     public async Task UpdateArcAsync(UpdateStoryArcDto dto)
     {
         int userId = ActiveUser.RequireUserId();
 
-        StoryArc? arc = await writeDb.StoryArcs
-            .Include(a => a.Story)
-            .FirstOrDefaultAsync(a => a.StoryArcId == dto.StoryArcId);
-        if (arc is null) throw new KeyNotFoundException($"Story arc {dto.StoryArcId} not found.");
-        if (arc.Story.AuthorId != userId)
+        // A projection: the arc is loaded inside the delegate, whose tracker starts empty.
+        var gate = await writeDb.StoryArcs
+            .Where(a => a.StoryArcId == dto.StoryArcId)
+            .Select(a => new { a.StoryId, a.Story.AuthorId })
+            .FirstOrDefaultAsync();
+        if (gate is null) throw new KeyNotFoundException($"Story arc {dto.StoryArcId} not found.");
+        if (gate.AuthorId != userId)
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
-        string title = dto.Title?.Trim() ?? string.Empty;
-        List<string> errors = await ValidateAsync(
-            arc.StoryId, excludeArcId: arc.StoryArcId, title, dto.StartChapterNumber, dto.EndChapterNumber);
-        if (errors.Count > 0) throw new StoryArcValidationException(errors);
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            await ServerChapterWriteService.LockChapterNumbersAsync(writeDb, gate.StoryId);
+            // Gone since the gate: a chapter move or delete that emptied it removes it.
+            StoryArc arc = await writeDb.StoryArcs.FirstOrDefaultAsync(a => a.StoryArcId == dto.StoryArcId)
+                ?? throw new KeyNotFoundException($"Story arc {dto.StoryArcId} not found.");
 
-        arc.Title              = title;
-        arc.StartChapterNumber = dto.StartChapterNumber;
-        arc.EndChapterNumber   = dto.EndChapterNumber;
-        await writeDb.SaveChangesAsync();
+            string title = dto.Title?.Trim() ?? string.Empty;
+            List<string> errors = await ValidateAsync(
+                arc.StoryId, excludeArcId: arc.StoryArcId, title, dto.StartChapterNumber, dto.EndChapterNumber, dto.ChapterIds);
+            if (errors.Count > 0) throw new StoryArcValidationException(errors);
+
+            arc.Title              = title;
+            arc.StartChapterNumber = dto.StartChapterNumber;
+            arc.EndChapterNumber   = dto.EndChapterNumber;
+            await writeDb.SaveChangesAsync();
+        });
     }
 
     public async Task DeleteArcAsync(int storyArcId)
@@ -96,8 +106,18 @@ public class ServerStoryArcWriteService(
     // ── Validation core (WU45 range rules) ────────────────────────────────────────
 
     private async Task<List<string>> ValidateAsync(
-        int storyId, int? excludeArcId, string title, int start, int end)
+        int storyId, int? excludeArcId, string title, int start, int end, IReadOnlyList<int> listedChapterIds)
     {
+        // First: on other numbers the range names other chapters, and so does every rule below. Chapters
+        // added after the listed ones renumber nothing.
+        List<int> current = await writeDb.Chapters
+            .Where(c => c.StoryId == storyId)
+            .OrderBy(c => c.ChapterNumber)
+            .Select(c => c.ChapterId)
+            .ToListAsync();
+        if (!current.Take(listedChapterIds.Count).SequenceEqual(listedChapterIds))
+            return ["The chapters were renumbered after this list loaded, so the arc was not saved. Set it again from the updated list."];
+
         List<string> errors = [];
 
         if (title.Length == 0) errors.Add("Arc title is required.");

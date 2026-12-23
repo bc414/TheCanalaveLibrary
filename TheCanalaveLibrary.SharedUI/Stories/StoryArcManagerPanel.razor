@@ -141,7 +141,7 @@
     /// gone. A move or a delete also shifted the
     /// arc ranges server-side, so the rows rebuild from the server's arcs, dropping any unsaved edit
     /// made against the old numbers; an import only appends chapters, so unsaved edits stay, unless a failed
-    /// reload had left the rows on old numbers.
+    /// reload had left the rows on old numbers or another tab had renumbered the chapters.
     /// </summary>
     public Task ReloadChaptersAsync(bool arcsShifted) =>
         // Alone, the failure would say nothing of the chapters having changed.
@@ -155,12 +155,15 @@
         _arcsOutOfDate = false;
         try
         {
-            Chapters = await ChapterReadService.GetChapterListAsync(StoryId);
+            IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
+            // Another tab renumbered them, so the rows name other chapters than they did.
+            arcsToo |= !ChapterIds(chapters).Take(Chapters?.Count ?? 0).SequenceEqual(ChapterIds(Chapters));
             if (arcsToo)
             {
                 Arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
                 BuildRowsFromArcs();
             }
+            Chapters = chapters; // last: old rows beside new chapters would be saved as if picked from them
         }
         catch (Exception ex)
         {
@@ -170,6 +173,10 @@
         }
         StateHasChanged(); // the page's call renders nothing of this panel by itself
     }
+
+    // What a save sends for the server to tell a list another tab has since renumbered.
+    private static int[] ChapterIds(IReadOnlyList<ChapterListEntryDto>? chapters) =>
+        [.. (chapters ?? []).Select(c => c.ChapterId)];
 
     private void BuildRowsFromArcs()
     {
@@ -209,11 +216,11 @@
             _errorMessagesIsSessionExpired = false;
             if (row.StoryArcId is int arcId)
                 await StoryArcWriteService.UpdateArcAsync(
-                    new UpdateStoryArcDto(arcId, row.Title, row.Start, row.End));
+                    new UpdateStoryArcDto(arcId, row.Title, row.Start, row.End, ChapterIds(Chapters)));
             else
                 // The id, so that Save changes the arc instead of adding it again should the reload fail.
                 row.StoryArcId = await StoryArcWriteService.CreateArcAsync(
-                    new CreateStoryArcDto(StoryId, row.Title, row.Start, row.End));
+                    new CreateStoryArcDto(StoryId, row.Title, row.Start, row.End, ChapterIds(Chapters)));
             await ReloadArcsAfterActionAsync(); // server truth: StartChapterNumber ordering
         }
         catch (Exception ex)
@@ -259,5 +266,8 @@
         // The arc is gone: another tab deleted it, or moved or deleted the chapters it covered, renumbering the rest.
         // A failed reload is added after the refusal, never instead of it.
         if (arcId is not null && ex is KeyNotFoundException) await ReloadChaptersAsync(arcsShifted: true);
+        // Its range may have been picked from numbers another tab changed; the reload keeps the rows if not.
+        else if (ex is StoryArcValidationException)
+            await ReloadAsync(arcsToo: false, "The chapters and arcs shown here may be out of date. ");
     }
 }

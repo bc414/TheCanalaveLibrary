@@ -11,16 +11,23 @@ public record StoryArcDto(
     int StartChapterNumber,
     int EndChapterNumber);
 
-/// <summary>Create payload for a new arc on a story the caller authors (WU45).</summary>
+/// <summary>
+/// Create payload for a new arc on a story the caller authors (WU45). <paramref name="ChapterIds"/> is
+/// every chapter of the list the range was picked from, in its order: if they no longer hold the story's
+/// first numbers in that order, the range names other chapters and the save is refused.
+/// </summary>
 public record CreateStoryArcDto(
     int StoryId,
     string Title,
     int StartChapterNumber,
-    int EndChapterNumber);
+    int EndChapterNumber,
+    IReadOnlyList<int> ChapterIds);
 
-/// <summary>Update payload for an existing arc (WU45). All range/title rules re-validate.</summary>
+/// <summary>Update payload for an existing arc (WU45). All range/title rules re-validate, and
+/// <paramref name="ChapterIds"/> is read as in <see cref="CreateStoryArcDto"/>.</summary>
 public record UpdateStoryArcDto(
     int StoryArcId,
     string Title,
     int StartChapterNumber,
-    int EndChapterNumber);
+    int EndChapterNumber,
+    IReadOnlyList<int> ChapterIds);

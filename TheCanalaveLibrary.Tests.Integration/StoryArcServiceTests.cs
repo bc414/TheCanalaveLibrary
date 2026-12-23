@@ -43,7 +43,7 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     {
         SetActiveUser(_authorId);
 
-        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1: Indigo", 1, 25));
+        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1: Indigo", 1, 25, []));
 
         IReadOnlyList<StoryArcDto> arcs = await GetArcsAsync(_storyId);
         arcs.Should().ContainSingle();
@@ -57,7 +57,7 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task CreateArc_NonAuthor_ThrowsUnauthorized()
     {
         SetActiveUser(_otherUserId);
-        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5));
+        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5, []));
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
@@ -65,7 +65,7 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task CreateArc_Anonymous_ThrowsInvalidOperation()
     {
         SetActiveUser(FakeActiveUserContext.Anonymous());
-        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5));
+        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5, []));
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
@@ -73,7 +73,7 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task CreateArc_MissingStory_ThrowsKeyNotFound()
     {
         SetActiveUser(_authorId);
-        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(999_999, "Book 1", 1, 5));
+        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(999_999, "Book 1", 1, 5, []));
         await act.Should().ThrowAsync<KeyNotFoundException>();
     }
 
@@ -84,7 +84,7 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task CreateArc_InvalidInput_ThrowsValidation(string title, int start, int end)
     {
         SetActiveUser(_authorId);
-        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, title, start, end));
+        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, title, start, end, []));
         await act.Should().ThrowAsync<StoryArcValidationException>();
     }
 
@@ -93,7 +93,7 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     {
         SetActiveUser(_authorId);
         // Start == End is a legal one-chapter arc.
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Interlude", 7, 7));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Interlude", 7, 7, []));
         (await GetArcsAsync(_storyId)).Should().ContainSingle();
     }
 
@@ -101,9 +101,9 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task CreateArc_DuplicateTitleSameStory_ThrowsValidation()
     {
         SetActiveUser(_authorId);
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5, []));
 
-        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "book 1", 6, 10)); // case-insensitive
+        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "book 1", 6, 10, [])); // case-insensitive
         await act.Should().ThrowAsync<StoryArcValidationException>();
     }
 
@@ -112,9 +112,9 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     {
         SetActiveUser(_authorId);
         int otherStoryId = await SeedStoryAsync(_authorId);
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 5, []));
 
-        await CreateArcAsync(new CreateStoryArcDto(otherStoryId, "Book 1", 1, 5));
+        await CreateArcAsync(new CreateStoryArcDto(otherStoryId, "Book 1", 1, 5, []));
         (await GetArcsAsync(otherStoryId)).Should().ContainSingle();
     }
 
@@ -131,9 +131,9 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task CreateArc_OverlappingRange_ThrowsValidation(int start, int end)
     {
         SetActiveUser(_authorId);
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 10, 20));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 10, 20, []));
 
-        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", start, end));
+        Func<Task> act = () => CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", start, end, []));
         await act.Should().ThrowAsync<StoryArcValidationException>();
     }
 
@@ -141,14 +141,14 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task CreateArc_AdjacentAndGappedRanges_Succeed()
     {
         SetActiveUser(_authorId);
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 10, 20));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 10, 20, []));
 
         // Immediately adjacent (21 starts right after 20) — legal.
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 21, 30));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 21, 30, []));
         // Gapped (chapters 31–39 belong to no arc) — legal by design.
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 3", 40, 50));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 3", 40, 50, []));
         // Before the first arc — legal.
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Prologue Arc", 1, 5));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Prologue Arc", 1, 5, []));
 
         (await GetArcsAsync(_storyId)).Should().HaveCount(4);
     }
@@ -158,9 +158,9 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     {
         SetActiveUser(_authorId);
         // Created deliberately out of reading order — order must derive from StartChapterNumber.
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 3", 40, 50));
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10));
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 11, 39));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 3", 40, 50, []));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10, []));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 11, 39, []));
 
         IReadOnlyList<StoryArcDto> arcs = await GetArcsAsync(_storyId);
         arcs.Select(a => a.Title).Should().ContainInOrder("Book 1", "Book 2", "Book 3");
@@ -174,10 +174,10 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task UpdateArc_OwnRangeChange_ExcludesSelfFromOverlapCheck()
     {
         SetActiveUser(_authorId);
-        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10));
+        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10, []));
 
         // Growing the same arc "overlaps" its own old range — must be allowed.
-        await UpdateArcAsync(new UpdateStoryArcDto(arcId, "Book 1 (extended)", 1, 15));
+        await UpdateArcAsync(new UpdateStoryArcDto(arcId, "Book 1 (extended)", 1, 15, []));
 
         IReadOnlyList<StoryArcDto> arcs = await GetArcsAsync(_storyId);
         arcs.Should().ContainSingle();
@@ -189,10 +189,10 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task UpdateArc_OverlapsSibling_ThrowsValidation()
     {
         SetActiveUser(_authorId);
-        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10));
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 11, 20));
+        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10, []));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 11, 20, []));
 
-        Func<Task> act = () => UpdateArcAsync(new UpdateStoryArcDto(arcId, "Book 1", 1, 11));
+        Func<Task> act = () => UpdateArcAsync(new UpdateStoryArcDto(arcId, "Book 1", 1, 11, []));
         await act.Should().ThrowAsync<StoryArcValidationException>();
     }
 
@@ -200,10 +200,10 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task UpdateArc_NonAuthor_ThrowsUnauthorized()
     {
         SetActiveUser(_authorId);
-        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10));
+        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10, []));
 
         SetActiveUser(_otherUserId);
-        Func<Task> act = () => UpdateArcAsync(new UpdateStoryArcDto(arcId, "Hijacked", 1, 10));
+        Func<Task> act = () => UpdateArcAsync(new UpdateStoryArcDto(arcId, "Hijacked", 1, 10, []));
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
@@ -215,8 +215,8 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task DeleteArc_RemovesOnlyThatArc()
     {
         SetActiveUser(_authorId);
-        int arc1 = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10));
-        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 11, 20));
+        int arc1 = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10, []));
+        await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 2", 11, 20, []));
 
         await DeleteArcAsync(arc1);
 
@@ -229,7 +229,7 @@ public class StoryArcServiceTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task DeleteArc_NonAuthor_ThrowsUnauthorized()
     {
         SetActiveUser(_authorId);
-        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10));
+        int arcId = await CreateArcAsync(new CreateStoryArcDto(_storyId, "Book 1", 1, 10, []));
 
         SetActiveUser(_otherUserId);
         Func<Task> act = () => DeleteArcAsync(arcId);

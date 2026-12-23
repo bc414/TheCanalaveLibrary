@@ -2350,7 +2350,8 @@ join-row create is an `INSERT … ON CONFLICT DO NOTHING` and a delete a set-bas
 `ExecuteDeleteAsync`; a counter, notification or answer that depends on the write is gated on its
 rows-affected. Where the loser is refused instead (an add already done), the catch names the
 constraint (`DbErrors.IsViolationOf`). So does the catch for a parent deleted between its check and the
-insert, answered as the check answers a missing one; a write that takes a set of parents locks them
+insert, answered as the check answers a missing one; a write that locks the parent first may look for it
+again under the lock instead, and one that takes a set of parents locks them
 (`FOR KEY SHARE`, by id) before it inserts and leaves out those already gone. A new foreign key to a row
 the site deletes is placed in `ParentDeletedMidWriteTests`. A number read as `MAX + 1` cannot be
 resolved in the statement at Read Committed: its create locks the parent row (`FOR NO KEY UPDATE`)

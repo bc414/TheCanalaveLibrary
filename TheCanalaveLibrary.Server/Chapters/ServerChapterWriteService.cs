@@ -47,7 +47,7 @@ public class ServerChapterWriteService(
         // validation stay outside the delegate, so an execution-strategy retry never charges twice.
         int chapterId = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            await LockChapterNumbersAsync(dto.StoryId);
+            await LockChapterNumbersAsync(writeDb, dto.StoryId);
 
             // Assign the next chapter number (max + 1, or 1 if the story has no chapters yet).
             int nextChapterNumber = await writeDb.Chapters
@@ -350,7 +350,7 @@ public class ServerChapterWriteService(
 
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            await LockChapterNumbersAsync(storyId);
+            await LockChapterNumbersAsync(writeDb, storyId);
 
             int lo = Math.Min(fromNumber, toNumber);
             int hi = Math.Max(fromNumber, toNumber);
@@ -401,7 +401,7 @@ public class ServerChapterWriteService(
 
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            await LockChapterNumbersAsync(storyId);
+            await LockChapterNumbersAsync(writeDb, storyId);
 
             // The chapter's comments go first, through their base rows (owner ruling): no cascade
             // from chapters can reach base_comments, and chapter_comments.chapter_id is RESTRICT, so
@@ -454,13 +454,14 @@ public class ServerChapterWriteService(
     }
 
     /// <summary>
-    /// First in every transaction that reads the story's chapter numbers and then writes some. At Read
+    /// First in every transaction that reads the story's chapter numbers and then writes some, an arc's
+    /// range (<see cref="ServerStoryArcWriteService"/>) included. At Read
     /// Committed the transaction alone does not keep another create, move or delete from changing them in
     /// between: the later writes would undo its renumbering, or meet the unique (story_id, chapter_number)
     /// index as a 500. Locking the story row makes the next one wait here until this one commits, then
     /// read the numbers it left. The index stays the guarantee.
     /// </summary>
-    private Task LockChapterNumbersAsync(int storyId) =>
+    internal static Task LockChapterNumbersAsync(ApplicationDbContext writeDb, int storyId) =>
         writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM stories WHERE story_id = {storyId} FOR NO KEY UPDATE");
 
     /// <summary>

@@ -202,7 +202,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 """, async s => (await s.AdoptAllAsync(targetTagId)).Should().Be(new AdoptResultDto(1, 0)));
         },
         ["story_arcs.story_id · CreateArc"] = t => t.RefusesAsync<ServerStoryArcWriteService, KeyNotFoundException>(
-            "INSERT INTO story_arcs", t.DeleteOwnStory, s => s.CreateArcAsync(new(t._ownStoryId, "Arc", 1, 1)), $"Story {t._ownStoryId} not found."),
+            "SELECT 1 FROM stories", t.DeleteOwnStory, s => s.CreateArcAsync(new(t._ownStoryId, "Arc", 1, 1, [])), $"Story {t._ownStoryId} not found."),
         ["chapters.story_id · CreateChapter"] = t => t.RefusesAsync<ServerChapterWriteService, KeyNotFoundException>(
             "SELECT 1 FROM stories", t.DeleteOwnStory,
             s => s.CreateChapterAsync(new() { StoryId = t._ownStoryId, ChapterText = "<p>text</p>" }), $"Story {t._ownStoryId} not found."),

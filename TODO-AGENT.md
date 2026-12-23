@@ -371,12 +371,6 @@ next id: TA-0264
 - code: .claude/skills/canalave-conventions/security.md, TheCanalaveLibrary.Server/TheCanalaveLibrary.Server.csproj, TheCanalaveLibrary.Server/Images/ImageUploadProcessor.cs, TODO-OWNER.md
 - added: 2026-12-22
 
-### TA-0172 · bug · Saving a story arc from a chapter list another tab has renumbered covers different chapters
-- do: an arc save never stores a range over other chapters than the arcs panel's preview showed for it: when the story's chapters were renumbered since the panel loaded, the save is refused with a message and changes nothing, and the panel reloads its arcs and its preview, dropping unsaved rows as it does after a chapter move made on its own page; an edit of the arc itself made elsewhere is still overwritten, as DF-0012 says
-- why: the panel sends only the two numbers and nothing says which chapters they named, so the save puts back the range another tab's move or delete had shifted, though nobody edited the arc; seen by TA-0162's builder on WASM on 2026-12-22: an arc over chapter Two, saved unchanged after another tab moved the chapters, covered chapter One with no message; an arc may end past the last chapter, so its range cannot simply name two chapters, and only the story's row lock (DF-0028) keeps the numbers still while the save checks them
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.Core/Stories/IStoryArcWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryArcWriteService.cs
-- added: 2026-12-22
-
 ### TA-0175 · bug · The smoke tier's two-factor sign-in now and then times out waiting for its page to finish loading
 - do: `ServerRenderedPages.TwoFactorSignInPageLoads` passes on every run for both of its paths, the cause of its timeout found and fixed in the page or the test; a longer timeout or a retry hides it
 - why: four full checks failed it from 2026-12-07 to 2026-12-09 (the builders of C1R1-69, C1R2-13 and C1R2-15 and C1R2-42's finisher), each after 30 s in the wait for the address of /Account/LoginWith2fa that follows the password sign-in, inside Playwright's WaitForLoadStateAsync, its log ending in `"NetworkIdle" event fired`; each passed when run again, and it has not been seen since
@@ -642,8 +636,8 @@ next id: TA-0264
 - added: 2026-12-22
 
 ### TA-0245 · bug · Saving or deleting one story arc throws away what was typed for the others
-- do: in the story editor's arcs panel, an accepted save or delete of one arc leaves what is typed and not yet saved in the other arcs' rows, a new arc's row and a row whose save was refused included
-- why: ReloadArcsAsync builds every row again from the server's arcs, so the other rows go back to what is stored without a word; seen by TA-0196's correctness reviewer in WebAssembly on 2026-12-22, a title refused as a duplicate gone once the next arc was saved
+- do: in the story editor's arcs panel, an accepted save or delete of one arc leaves what is typed and not yet saved in the other arcs' rows, a new arc's row and a row whose save was refused included, unless the reload after it finds that another tab renumbered the chapters: then every unsaved row goes, as it does after a save refused for that, since beside the new chapters its range would be saved as if picked from them
+- why: the reload after an accepted save or delete builds every row again from the server's arcs, so the other rows go back to what is stored without a word; seen by TA-0196's correctness reviewer in WebAssembly on 2026-12-22, a title refused as a duplicate gone once the next arc was saved
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
 - added: 2026-12-22
 

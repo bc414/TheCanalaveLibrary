@@ -16,6 +16,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// unique (story_id, chapter_number) index), author gating, target-range validation, arc-bound
 /// shifts under the remove+insert composition (grow when a chapter moves in, shrink when one
 /// moves out, slide when the change is before the arc, untouched after), empty-arc auto-delete,
+/// arc saves from a list another tab renumbered,
 /// delete cascades (contents + read state + TPT-safe comment removal incl. base_comments rows),
 /// and Story.WordCount refresh after delete.
 ///
@@ -359,6 +360,61 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         await act.Should().ThrowAsync<KeyNotFoundException>();
     }
 
+    // ── An arc saved from a list another tab renumbered ──────────────────────────
+
+    [Fact]
+    public async Task SaveArc_FromAStaleList_OverHttp_IsRefused_AndChangesNothing_ThenSavesFromTheNewOne()
+    {
+        List<int> stale = await SeedChaptersAsync(4);
+        int arcId = await CreateArcAsync(_storyId, "Book 1", 2, 2);
+        await MoveAsync(1, 3); // elsewhere: Ch B is 1 now, and its arc with it
+        ClientStoryArcWriteService client = new(Factory.CreateClient());
+
+        Func<Task> update = () => client.UpdateArcAsync(new(arcId, "Book 1", 2, 2, stale));
+        Func<Task> create = () => client.CreateArcAsync(new(_storyId, "Book 2", 3, 9, stale));
+
+        (await update.Should().ThrowAsync<StoryArcValidationException>())
+            .Which.Errors.Should().ContainSingle().Which.Should().Contain("renumbered");
+        await create.Should().ThrowAsync<StoryArcValidationException>("chapter 3 is Ch A now, not Ch C");
+        StoryArcDto arc = (await GetArcsAsync(_storyId)).Should().ContainSingle().Subject;
+        (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((1, 1), "the arc still covers Ch B");
+
+        await client.UpdateArcAsync(new(arcId, "Book 1", 1, 2, await CurrentChapterIdsAsync()));
+        (await GetArcsAsync(_storyId)).Single().EndChapterNumber.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task SaveArc_FromAListAChapterWasDeletedFrom_IsRefused_AndOneOnlyAddedToIsNot()
+    {
+        List<int> listed = await SeedChaptersAsync(3);
+        await CreateArcAsync(_storyId, "Book 1", 1, 9, listed[..2]);
+
+        await DeleteAsync(listed[2]);
+        Func<Task> stale = () => CreateArcAsync(_storyId, "Book 2", 10, 12, listed);
+
+        await stale.Should().ThrowAsync<StoryArcValidationException>("chapter 3 is gone, so the next one added takes its number");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveArc_DuringAConcurrentRenumbering_WaitsForIt_AndIsRefused(bool existing)
+    {
+        List<int> ids = await SeedChaptersAsync(3);
+        int arcId = existing ? await CreateArcAsync(_storyId, "Book 1", 2, 2) : 0;
+
+        Func<Task> save = () => DuringAConcurrentSwapAsync(ids[1], ids[2], async _ =>
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            IStoryArcWriteService arcs = scope.ServiceProvider.GetRequiredService<IStoryArcWriteService>();
+            if (existing) await arcs.UpdateArcAsync(new(arcId, "Renamed", 2, 2, ids));
+            else await arcs.CreateArcAsync(new(_storyId, "Renamed", 2, 2, ids));
+        });
+
+        await save.Should().ThrowAsync<StoryArcValidationException>("Ch B held number 2 only until the move committed");
+        (await GetArcsAsync(_storyId)).Should().NotContain(a => a.Title == "Renamed");
+    }
+
     // ── Private helpers ───────────────────────────────────────────────────────────
 
     /// <summary>
@@ -441,11 +497,11 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
         await svc.DeleteChapterAsync(chapterId);
     }
 
-    private async Task<int> CreateArcAsync(int storyId, string title, int start, int end)
+    private async Task<int> CreateArcAsync(int storyId, string title, int start, int end, IReadOnlyList<int>? listed = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IStoryArcWriteService svc = scope.ServiceProvider.GetRequiredService<IStoryArcWriteService>();
-        return await svc.CreateArcAsync(new CreateStoryArcDto(storyId, title, start, end));
+        return await svc.CreateArcAsync(new CreateStoryArcDto(storyId, title, start, end, listed ?? []));
     }
 
     private async Task<IReadOnlyList<StoryArcDto>> GetArcsAsync(int storyId)

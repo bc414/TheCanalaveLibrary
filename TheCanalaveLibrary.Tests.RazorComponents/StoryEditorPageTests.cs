@@ -78,8 +78,10 @@ public class StoryEditorPageTests : BunitContext
         Services.AddSingleton<IChapterReadService>(chapters);
         IStoryArcWriteService arcs = ScriptedProxy.Create<IStoryArcWriteService>(out ScriptedProxy arcScript);
         arcScript
-            .On(nameof(IStoryArcReadService.GetArcsForStoryAsync), _ => Task.FromResult(_arcs))
-            .On(nameof(IStoryArcWriteService.UpdateArcAsync), _ => Task.FromException(_arcRefusal!))
+            .On(nameof(IStoryArcReadService.GetArcsForStoryAsync),
+                _ => _arcListFailure is null ? Task.FromResult(_arcs) : Task.FromException<IReadOnlyList<StoryArcDto>>(_arcListFailure))
+            .On(nameof(IStoryArcWriteService.CreateArcAsync), args => RefuseArc(((CreateStoryArcDto)args[0]!).ChapterIds))
+            .On(nameof(IStoryArcWriteService.UpdateArcAsync), args => RefuseArc(((UpdateStoryArcDto)args[0]!).ChapterIds))
             .On(nameof(IStoryArcWriteService.DeleteArcAsync), _ => Task.FromException(_arcRefusal!));
         Services.AddSingleton(arcs);
         ComponentFactories.AddStub<StoryChapterImport>();
@@ -92,7 +94,15 @@ public class StoryEditorPageTests : BunitContext
     private object?[]? _chapterMove;
     private Exception? _chapterMoveFailure;
     private Exception? _chapterListFailure;
+    private Exception? _arcListFailure;
     private Exception? _arcRefusal;
+    private IReadOnlyList<int>? _arcSavedFrom; // the chapters the last arc save said it was picked from
+
+    private Task<int> RefuseArc(IReadOnlyList<int> chapterIds)
+    {
+        _arcSavedFrom = chapterIds;
+        return Task.FromException<int>(_arcRefusal!);
+    }
 
     private Task ApplyChapterWrite()
     {
@@ -1016,6 +1026,59 @@ public class StoryEditorPageTests : BunitContext
         PreviewRows(cut).Should().Equal("1. Two", "2. Three");
     }
 
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Add")]
+    public void AnArcSavedAfterAnotherTabRenumbered_KeepsTheRefusal_AndTheArcsAndThePreviewReload(string button)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 2)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        arcs.FindButton("+ Add arc").Click();
+        // Another tab moved chapter One to the end.
+        (_chapters, _arcs) = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three"), Chapter(11, 3, "One")], [new StoryArcDto(5, "Book", 1, 1)]);
+        _arcRefusal = new StoryArcValidationException(["The chapters were renumbered."]);
+
+        arcs.FindButton(button).Click();
+
+        _arcSavedFrom.Should().Equal([11, 12, 13], "the save names the chapters the preview showed");
+        arcs.Markup.Should().Contain("The chapters were renumbered.");
+        ArcRange(cut).Should().Equal(["1", "1"], "the row picked from the old numbers goes, the unsaved one too");
+        PreviewRows(cut).Should().Equal("1. Two", "2. Three", "3. One");
+    }
+
+    [Fact]
+    public async Task AnImport_AfterAnotherTabRenumbered_ReloadsTheArcsToo()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 2)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        // Another tab swapped the two chapters.
+        (_chapters, _arcs) = ([Chapter(12, 1, "Two"), Chapter(11, 2, "One"), Chapter(14, 3, "Imported")], [new StoryArcDto(5, "Book", 1, 1)]);
+
+        await ImportAsync(cut);
+
+        PreviewRows(cut).Should().Equal("1. Two", "2. One", "3. Imported");
+        ArcRange(cut).Should().Equal(["1", "1"], "an arc saved from the old numbers would cover the wrong chapter");
+    }
+
+    [Fact]
+    public async Task ArcsThatCouldNotBeReadAfterAChapterDelete_AreStillSavedAsPickedFromTheOldChapters()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 2)];
+        _afterChapterWrite = ([Chapter(12, 1, "Two")], [new StoryArcDto(5, "Book", 1, 1)]);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        _arcListFailure = new SessionExpiredException();
+        await DeleteFirstChapterAsync(cut);
+        _arcRefusal = new SessionExpiredException();
+
+        cut.FindComponent<StoryArcManagerPanel>().FindButton("Save").Click();
+
+        _arcSavedFrom.Should().Equal([11, 12], "its range still counts from them, so the server must refuse it");
+    }
+
     public static TheoryData<Exception> RefusalsOfAnArcStillThere =>
         new(new StoryArcValidationException(["Arcs cannot overlap."]), new SessionExpiredException());
 
@@ -1033,6 +1096,20 @@ public class StoryEditorPageTests : BunitContext
 
         arcs.Markup.Should().Contain(ExceptionPresenter.GetUserMessage(refusal));
         arcs.Find("input[placeholder^='Arc title']").GetAttribute("value").Should().Be("Book, renamed");
+    }
+
+    [Fact]
+    public void AnArcSaveRefused_WhoseReloadFails_KeepsTheRefusal_AndSaysOnlyThatTheListMayBeOld()
+    {
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        _arcRefusal = new StoryArcValidationException(["Arc title is required."]);
+        _chapterListFailure = new SessionExpiredException();
+
+        arcs.FindButton("Save").Click();
+
+        arcs.Markup.Should().Contain("Arc title is required.").And.Contain("may be out of date");
     }
 
     [Fact]

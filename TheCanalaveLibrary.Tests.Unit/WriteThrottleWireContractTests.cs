@@ -118,7 +118,7 @@ public class WriteThrottleWireContractTests
 
     public static TheoryData<string, Func<HttpClient, Task>> ThrottledWrites() => new()
     {
-        { "ContentCreate", http => new ClientStoryArcWriteService(http).CreateArcAsync(new CreateStoryArcDto(1, "Arc", 1, 2)) },
+        { "ContentCreate", http => new ClientStoryArcWriteService(http).CreateArcAsync(new CreateStoryArcDto(1, "Arc", 1, 2, [])) },
         { "ContentCreate", http => new ClientSeriesWriteService(http).CreateSeriesAsync(new CreateSeriesDto { Name = "S" }) },
         { "ContentCreate", http => new ClientChapterWriteService(http).CreateChapterAsync(new CreateChapterDto { StoryId = 1, ChapterText = "<p>x</p>" }) },
         { "ContentCreate", http => new ClientCustomListWriteService(http).CloneListAsync(3) },

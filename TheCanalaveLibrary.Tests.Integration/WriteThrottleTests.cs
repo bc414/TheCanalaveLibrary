@@ -197,10 +197,10 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
 
         // Arcs may run past the story's last chapter, so none are seeded.
         for (int n = 1; n <= TightLimit; n++)
-            await arcs.CreateArcAsync(new CreateStoryArcDto(storyId, $"Arc {n}", n, n));
+            await arcs.CreateArcAsync(new CreateStoryArcDto(storyId, $"Arc {n}", n, n, []));
 
         Func<Task> overLimit = () => arcs.CreateArcAsync(
-            new CreateStoryArcDto(storyId, "One past the bucket", TightLimit + 1, TightLimit + 1));
+            new CreateStoryArcDto(storyId, "One past the bucket", TightLimit + 1, TightLimit + 1, []));
 
         (await overLimit.Should().ThrowAsync<WriteRateLimitExceededException>())
             .Which.Kind.Should().Be(WriteActionKind.ContentCreate);

@@ -131,14 +131,14 @@ next id: DF-0038
 - taken: 2026-12-17
 
 ### DF-0022 · convention · How an id list a request sends is bounded
-- default: a whole id set the server built that a page sends back (a bookshelf tab, a profile tab, a group's or a series' stories) rides the JSON body of a read-only POST, bounded only by the body ceiling and never cut; any other id list a read takes rides its URL's query string, bounded by Kestrel's request line at its default, and any list the circuit carries is bounded by SignalR's receive limit, raised to the body ceiling so the circuit takes what a body may; an id list a user builds in a body has a count cap of its own, which a read cuts the list to, a write refuses past with an error naming it, and every page that builds the list holds to
+- default: a whole id set the server built that a page sends back (a bookshelf tab, a profile tab, a group's or a series' stories, the chapters an arc's range was picked from) rides a JSON body, a read-only POST's or that of the write it belongs to, bounded only by the body ceiling and never cut; any other id list a read takes rides its URL's query string, bounded by Kestrel's request line at its default, and any list the circuit carries is bounded by SignalR's receive limit, raised to the body ceiling so the circuit takes what a body may; an id list a user builds in a body has a count cap of its own, which a read cuts the list to, a write refuses past with an error naming it, and every page that builds the list holds to
 - why: a whole id set in the URL passed the 8 KB request line at a few hundred stories and the WASM page answered 414, while a cut drops stories silently; nothing fails when a new page sends a server-built set in a URL or a user-built list in a body without a cap
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Client/Stories/ClientStoryReadService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/UserStoryInteractionEndpoints.cs, TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionReadService.cs, TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Tests.Integration/RequestBodyLimitsTests.cs
-- taken: 2026-12-21
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Client/Stories/ClientStoryReadService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/UserStoryInteractionEndpoints.cs, TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionReadService.cs, TheCanalaveLibrary.Core/Stories/StoryArcDtos.cs, TheCanalaveLibrary.Core/Discovery/StoryFilterDto.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Tests.Integration/RequestBodyLimitsTests.cs
+- taken: 2026-12-22
 
 ### DF-0023 · convention · Who passes a chapter change between the story editor's panels that each hold the chapter list
 - default: `StoryEditorPage` is the one place a chapter change made in one of its panels reaches the others: every write in a panel that adds, deletes or renumbers the story's chapters raises a callback to the page once it completes, and the page reloads every other panel that holds the chapter list or the arc ranges
-- why: the chapter manager, the arcs panel and the import each load their own list, so a write that skips the page leaves the others on numbers the server has shifted, where an arc saved from them covers the wrong chapters, and nothing fails when a new chapter write or panel skips it
+- why: the chapter manager, the arcs panel and the import each load their own list, so a write that skips the page leaves the others on numbers the server has shifted, where an arc saved or a chapter moved from them is refused, and nothing fails when a new chapter write or panel skips it
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
 - taken: 2026-12-17
 
@@ -166,10 +166,10 @@ next id: DF-0038
 - code: TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
 - taken: 2026-12-21
 
-### DF-0028 · convention · Which writes lock the story before they change its chapter numbers
-- default: every transaction that reads a story's chapter numbers and then writes some locks the story's row (`FOR NO KEY UPDATE`) before that read, as the chapter create, move and delete do through `LockChapterNumbersAsync`
-- why: a write that read its numbers before another's renumbering committed puts the old order back, which the unique index does not refuse, and nothing fails when a new writer forgets the lock
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs
+### DF-0028 · convention · Which writes lock the story before they change its chapter numbers or an arc's range
+- default: every transaction that reads a story's chapter numbers and then writes some, an arc's range included, locks the story's row (`FOR NO KEY UPDATE`) before that read, as the chapter create, move and delete and the arc saves do through `LockChapterNumbersAsync`
+- why: a write that read its numbers before another's renumbering committed puts the old order back, which the unique index does not refuse, or stores an arc over other chapters, and nothing fails when a new writer forgets the lock
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs
 - taken: 2026-12-22
 
 ### DF-0029 · convention · How a write answers text longer than its column
@@ -197,9 +197,9 @@ next id: DF-0038
 - taken: 2026-12-22
 
 ### DF-0033 · convention · How a write answers a parent deleted between its check and its insert
-- default: a write that stores a row naming a story, a chapter, a post, a comment, an account or any other row the site deletes answers one deleted after its check as the same call does once it is gone, never with the foreign key's 500: it catches that key's failure by the constraint's name, or, where it takes a set of them, locks those still there (`FOR KEY SHARE`) before it inserts and leaves the others out
+- default: a write that stores a row naming a story, a chapter, a post, a comment, an account or any other row the site deletes answers one deleted after its check as the same call does once it is gone, never with the foreign key's 500: it catches that key's failure by the constraint's name, or looks for the parent again under the lock it took on it first, or, where it takes a set of them, locks those still there (`FOR KEY SHARE`) before it inserts and leaves the others out
 - why: the foreign key keeps the data whole but answers with a 500 and an Error line, and takes back the rows written beside it; `ParentDeletedMidWriteTests` catches a new foreign key but not a new write through a key it already lists
-- code: TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
+- code: TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
 - taken: 2026-12-22
 
 ### DF-0034 · convention · Whether text typed in a plain text box is ever treated as HTML
