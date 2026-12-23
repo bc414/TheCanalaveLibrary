@@ -37,9 +37,8 @@ public interface ITagWriteService : ITagReadService
     Task<string?> UpdateTagAsync(UpdateTagDto dto);
 
     /// <summary>
-    /// Hard-deletes a tag. Blocked if the tag is referenced by any <c>StoryTag</c>,
-    /// <c>SavedTagSelectionEntry</c>, or has child tags — throws <see cref="TagValidationException"/>
-    /// so the Restrict FK never fires.
+    /// Hard-deletes a tag. Blocked while a story, a saved selection, a child tag or a linked custom name
+    /// uses it — throws <see cref="TagValidationException"/> so the Restrict FK never fires.
     /// </summary>
     /// <exception cref="TagValidationException">Tag is in use and cannot be deleted.</exception>
     /// <exception cref="KeyNotFoundException">Tag not found.</exception>

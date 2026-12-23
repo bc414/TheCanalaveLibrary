@@ -109,8 +109,9 @@ public class ServerTagWriteService(
             int storyCharacterCount = await writeDb.StoryCharacters.CountAsync(sc => sc.CharacterTagId == tagId);
             int selectionEntryCount = await writeDb.SavedTagSelectionEntries.CountAsync(e => e.TagId == tagId);
             int childCount = await writeDb.Tags.CountAsync(t => t.ParentTagId == tagId);
+            int linkCount = await writeDb.FanonLinks.CountAsync(l => l.BaseTagId == tagId || l.TargetTagId == tagId);
 
-            int totalReferences = storyTagCount + storyCharacterCount + selectionEntryCount + childCount;
+            int totalReferences = storyTagCount + storyCharacterCount + selectionEntryCount + childCount + linkCount;
             if (totalReferences > 0)
             {
                 List<string> parts = [];
@@ -118,6 +119,7 @@ public class ServerTagWriteService(
                 if (storyCharacterCount > 0) parts.Add($"{storyCharacterCount} story character{(storyCharacterCount == 1 ? "" : "s")}");
                 if (selectionEntryCount > 0) parts.Add($"{selectionEntryCount} saved selection{(selectionEntryCount == 1 ? "" : "s")}");
                 if (childCount > 0) parts.Add($"{childCount} child tag{(childCount == 1 ? "" : "s")}");
+                if (linkCount > 0) parts.Add($"{linkCount} linked custom name{(linkCount == 1 ? "" : "s")}");
                 throw new TagValidationException(
                     $"Cannot delete \"{tag.TagName}\" — it is referenced by {string.Join(", ", parts)}.");
             }

@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TheCanalaveLibrary.Core;
@@ -438,20 +440,55 @@ public class TagWriteServiceTests(PostgresFixture postgres) : IntegrationTestBas
         await act.Should().ThrowAsync<TagValidationException>().WithMessage("*child tag*");
     }
 
+    /// <summary>What the delete names as using the tag, keyed by the foreign key that would otherwise refuse it
+    /// with a 500 or, for a child tag, clear the child's parent. Story characters and then fanon links
+    /// were each left out of its check.</summary>
+    private static readonly Dictionary<string, (string Insert, string Use, TagTypeEnum Type)> TagUses = new()
+    {
+        ["story_characters.character_tag_id"] = (
+            "INSERT INTO story_characters (story_id, character_tag_id, priority, is_oc) VALUES ({1}, {0}, 0, false)",
+            "1 story character", TagTypeEnum.Character),
+        ["story_tags.tag_id"] = (
+            "INSERT INTO story_tags (story_id, tag_id, priority) VALUES ({1}, {0}, 0)", "1 story", TagTypeEnum.Genre),
+        ["tags.parent_tag_id"] = (
+            "INSERT INTO tags (tag_name, tag_type_id, is_fanon, allow_custom_name, parent_tag_id) VALUES ('Child', 0, false, false, {0})",
+            "1 child tag", TagTypeEnum.Character),
+        ["saved_tag_selection_entries.tag_id"] = ("""
+            WITH mine AS (INSERT INTO saved_tag_selections (user_id, nickname, is_public)
+                          SELECT MIN(id), 'Mine', false FROM "AspNetUsers" RETURNING saved_tag_selection_id)
+            INSERT INTO saved_tag_selection_entries (saved_tag_selection_id, tag_id, is_excluded)
+            SELECT saved_tag_selection_id, {0}, false FROM mine
+            """, "1 saved selection", TagTypeEnum.Character),
+        ["fanon_links.base_tag_id+tag_type_id"] = ("""
+            WITH other AS (INSERT INTO tags (tag_name, tag_type_id, is_fanon, allow_custom_name) VALUES ('Other', 0, false, false) RETURNING tag_id)
+            INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id, tag_type_id) SELECT 'riley', {0}, tag_id, 0 FROM other
+            """, "1 linked custom name", TagTypeEnum.Character),
+        ["fanon_links.target_tag_id+tag_type_id"] = ("""
+            WITH other AS (INSERT INTO tags (tag_name, tag_type_id, is_fanon, allow_custom_name) VALUES ('Other', 0, false, false) RETURNING tag_id)
+            INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id, tag_type_id) SELECT 'riley', tag_id, {0}, 0 FROM other
+            """, "1 linked custom name", TagTypeEnum.Character),
+    };
+
+    public static TheoryData<string> TagUseNames => new(TagUses.Keys);
+
+    [Fact]
+    public void DeleteTagAsync_EveryForeignKeyThatKeepsATag_IsATagUse()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IEnumerable<string> keys = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Model.GetRelationalModel().Tables
+            .SelectMany(t => t.ForeignKeyConstraints)
+            .Where(fk => fk.PrincipalTable.Name == "tags" && fk.OnDeleteAction != ReferentialAction.Cascade)
+            .Select(fk => $"{fk.Table.Name}.{string.Join('+', fk.Columns.Select(c => c.Name))}");
+
+        TagUses.Keys.Should().BeEquivalentTo(keys);
+    }
+
     /// <summary>A use of the tag that another member stores at that moment is counted by the delete.</summary>
     [Theory]
-    [InlineData("INSERT INTO story_characters (story_id, character_tag_id, priority, is_oc) VALUES ({1}, {0}, 0, false)", "1 story character")]
-    [InlineData("INSERT INTO story_tags (story_id, tag_id, priority) VALUES ({1}, {0}, 0)", "1 story", TagTypeEnum.Genre)]
-    [InlineData("INSERT INTO tags (tag_name, tag_type_id, is_fanon, allow_custom_name, parent_tag_id) VALUES ('Child', 0, false, false, {0})", "1 child tag")]
-    [InlineData("""
-        WITH mine AS (INSERT INTO saved_tag_selections (user_id, nickname, is_public)
-                      SELECT MIN(id), 'Mine', false FROM "AspNetUsers" RETURNING saved_tag_selection_id)
-        INSERT INTO saved_tag_selection_entries (saved_tag_selection_id, tag_id, is_excluded)
-        SELECT saved_tag_selection_id, {0}, false FROM mine
-        """, "1 saved selection")]
-    public async Task DeleteTagAsync_TagThatARowStoredMeanwhileUses_IsRefused(
-        string insert, string use, TagTypeEnum type = TagTypeEnum.Character)
+    [MemberData(nameof(TagUseNames))]
+    public async Task DeleteTagAsync_TagThatARowStoredMeanwhileUses_IsRefused(string name)
     {
+        (string insert, string use, TagTypeEnum type) = TagUses[name];
         int storyId = await SeedStoryAsync();
         await AsModeratorAsync(async tags =>
         {

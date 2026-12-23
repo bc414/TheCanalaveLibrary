@@ -407,12 +407,6 @@ next id: TA-0302
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
 - added: 2026-12-22
 
-### TA-0215 · bug · Deleting a tag a fanon link names answers an internal error
-- do: a moderator's delete of a tag that a fanon link has as its base or its target is refused with the message that names what still uses the tag, as a story, a saved selection or a child tag refuses it
-- why: the delete counts every other use of the tag before it runs but not the fanon links, whose foreign keys refuse it (23001), so the moderator gets a 500; seen by TA-0195's builder on 2026-12-22 in a throwaway test with a link's target tag
-- code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs
-- added: 2026-12-22
-
 ### TA-0217 · bug · An outside sign-in whose account cannot sign in yet is asked to register again
 - do: a member who signs in with an outside account already attached to an account here is never shown the registration form: a banned or suspended one is told so, as the login page tells it, and one whose email address is not confirmed yet is told that and sent to the page that already sends the confirmation again, /Account/ResendEmailConfirmation, with a way to correct the address where the first was mistyped, which that page does not have
 - why: the page takes every refused sign-in but a lockout for one with no account, so the member fills the form in only to be told the outside account is already connected; and one who mistyped the address at registration can never get in, since the confirmation goes only to the stored address and the outside account cannot make another account; found by TA-0182's builder on 2026-12-22, who saw the form come back for an unconfirmed account on the running app, with the cookie a provider's callback leaves, the banned and suspended cases by reading; nothing reaches it until a provider is configured
