@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0268
+next id: TA-0271
 
 ## Entries
 
@@ -600,9 +600,9 @@ next id: TA-0268
 - added: 2026-12-22
 
 ### TA-0243 · bug · A double click in a confirm dialog sends the action twice
-- do: a confirm dialog sends its action once, however often its button is pressed while the answer is on its way
-- why: the dialog's button stays live until the first answer, so the second request finds the thing gone and its refusal shows after an action that worked; seen by TA-0191's correctness reviewer on 2026-12-22 in WebAssembly on /tags, where two clicks sent two deletes and the not-found message came up over a tag that had been deleted; by its finisher's reading the deletes of chapters, comments, recommendations, lists, folders and series, a story's removal from a group and removing a recommendation have no guard of their own either, and `SecondPressTests` of the unit tests lists every such handler
-- code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.Tests.Unit/SecondPressTests.cs
+- do: a confirm dialog sends its action once, however often its button is pressed while the answer is on its way; and while it is, the page's other controls over the same thing take no press, also once the dialog has been cancelled, as DF-0037 has it
+- why: the dialog's button stays live until the first answer, so the second request finds the thing gone and its refusal shows after an action that worked; seen by TA-0191's correctness reviewer on 2026-12-22 in WebAssembly on /tags, where two clicks sent two deletes and the not-found message came up over a tag that had been deleted; by its finisher's reading the deletes of chapters, comments, recommendations, lists, folders and series, a story's removal from a group and removing a recommendation have no guard of their own either, and `SecondPressTests` of the unit tests lists every such handler; the cancelled dialog seen by TA-0203's second look on 2026-12-22 in WebAssembly on a group's page, where a story's removal was confirmed, cancelled and followed by a press of its folder's x within one request: a not-found message stayed over a story that had left the group
+- code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Tests.Unit/SecondPressTests.cs
 - added: 2026-12-22
 
 ### TA-0244 · bug · A page still says it is out of date after a later action has read it again
@@ -684,9 +684,9 @@ next id: TA-0268
 - added: 2026-12-22
 
 ### TA-0258 · bug · A refused action takes away the word that the page is out of date
-- do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation; the list of reported users says so too when its reports could not be read again
-- why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; the list of reported users only shows the message on a user's own page; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven; it shares its cause with TA-0246, one place for two kinds of message
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
+- do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation; the list of reported users says so too when its reports could not be read again; the recommendations' word that the story's own buttons are out of date after a Read It Later stays in the same way; and the summary of `ReloadMessageFor` and the conventions' logging.md say that it also serves a reload that failed after a refusal
+- why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; the list of reported users only shows the message on a user's own page; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven, but for the recommendations' word on the story's buttons, which TA-0198's second look saw the next like take away in WebAssembly; it shares its cause with TA-0246, one place for two kinds of message
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Errors/CatchSiteLogging.cs, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
 - added: 2026-12-22
 
 ### TA-0259 · bug · A custom list action that fails unexpectedly replaces the whole page
@@ -740,4 +740,22 @@ next id: TA-0268
 - do: in a poll that lets the voter choose, a viewer who has voted can change `Hide my name from the voter list` alone: `Update vote` becomes available, and pressing it stores the same options with the new choice
 - why: the button is available only while the ticked options differ from the stored vote, though the server takes the same options with the other choice for exactly this, so the box can be ticked with nothing to send it and the name stays on the voter list; found by TA-0192's finisher's reading on 2026-12-23, not driven
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
+- added: 2026-12-23
+
+### TA-0268 · bug · A write that was stored is reported as refused when the counter moved after it fails
+- do: a write whose own change has been committed answers as accepted when moving a counter after it fails, the failure logged as a warning, the counter left for the daily recompute to heal; the counter stays a second statement of its own after the commit, as the ruling on counters has it (`.claude/rules/layers/services.md`, Counter transactionality wording)
+- why: the counter's failure reaches the caller as the write's own, so someone who tries again posts the comment, or makes the chapter, twice; seen by TA-0198's second look on 2026-12-22 on the circuit, where the delete of a chapter said `Something went wrong` and the chapter was gone; the chapter's other writes and the other services by reading, each with a counter statement after its commit and nothing around it
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs
+- added: 2026-12-23
+
+### TA-0269 · bug · A refused arc's message stays over a row that a chapter change has rebuilt
+- do: when a moved, deleted or imported chapter makes the story editor's arcs panel build an arc's row anew, the message of that row's refused save goes with the row it was about
+- why: the panel keeps the message whatever happens to the row, a choice TA-0198's commit records after TA-0068, so it speaks of a range that is no longer there; seen by its second look on 2026-12-22 in WebAssembly, `End chapter must not be before the start chapter.` over a row rebuilt as 4 to 5
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- added: 2026-12-23
+
+### TA-0270 · bug · A page still says that the session has ended after the reader has signed in again
+- do: once an action has been accepted, a message about a list that could not be read again keeps only the word that it is out of date, not that the session has ended nor the Sign in link
+- why: the message is kept whole until the list is read again; seen by TA-0198's second look on 2026-12-22 in WebAssembly on a story's recommendations, with the read answered 401 and a like accepted after it; the comments and the other places that commit corrected by reading
+- code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
 - added: 2026-12-23
