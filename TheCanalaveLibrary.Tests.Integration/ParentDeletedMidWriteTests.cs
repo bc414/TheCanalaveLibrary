@@ -203,6 +203,32 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 END $$;
                 """, async s => (await s.AdoptAllAsync(targetTagId)).Should().Be(new AdoptResultDto(1, 0)));
         },
+        ["fanon_links.base_tag_id+tag_type_id · LinkGroup"] = async t =>
+        {
+            (int tagId, int otherId) = await t.SeedTagsAsync();
+            await t.WaitsAndRefusesAsync<IFanonWriteService, KeyNotFoundException>($"DELETE FROM tags WHERE tag_id = {tagId}",
+                s => s.LinkGroupAsync(new("Riley", tagId, otherId)), $"Base tag {tagId} not found.");
+        },
+        ["fanon_links.target_tag_id+tag_type_id · LinkGroup"] = async t =>
+        {
+            (int tagId, int otherId) = await t.SeedTagsAsync();
+            await t.WaitsAndRefusesAsync<IFanonWriteService, KeyNotFoundException>($"DELETE FROM tags WHERE tag_id = {tagId}",
+                s => s.LinkGroupAsync(new("Riley", otherId, tagId)), $"Target tag {tagId} not found.");
+        },
+        ["tags.parent_tag_id · CreateTag"] = async t =>
+        {
+            (int tagId, _) = await t.SeedTagsAsync();
+            await t.WaitsAndRefusesAsync<ITagWriteService, TagValidationException>($"DELETE FROM tags WHERE tag_id = {tagId}",
+                s => s.CreateTagAsync(new() { TagName = "Child", TagTypeId = TagTypeEnum.Character, ParentTagId = tagId }),
+                "The selected parent tag does not exist.");
+        },
+        ["tags.parent_tag_id · UpdateTag"] = async t =>
+        {
+            (int tagId, int otherId) = await t.SeedTagsAsync();
+            await t.WaitsAndRefusesAsync<ITagWriteService, TagValidationException>($"DELETE FROM tags WHERE tag_id = {tagId}",
+                s => s.UpdateTagAsync(new() { TagId = otherId, TagName = "Child", TagTypeId = TagTypeEnum.Character, ParentTagId = tagId }),
+                "The selected parent tag does not exist.");
+        },
         ["story_arcs.story_id · CreateArc"] = t => t.RefusesAsync<ServerStoryArcWriteService, KeyNotFoundException>(
             "SELECT 1 FROM stories", t.DeleteOwnStory, s => s.CreateArcAsync(new(t._ownStoryId, "Arc", 1, 1, [])), $"Story {t._ownStoryId} not found."),
         ["chapters.story_id · CreateChapter"] = t => t.RefusesAsync<ServerChapterWriteService, KeyNotFoundException>(
@@ -407,8 +433,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "story_character_pairings.story_id", "story_characters.story_id", "story_external_links.story_id",
 
         // A tag nothing uses, which a moderator can delete: still answered with an internal error.
-        "fanon_links.base_tag_id", "fanon_links.target_tag_id", "saved_tag_selection_entries.tag_id", "story_characters.character_tag_id",
-        "story_tags.tag_id", "tag_adoption_states.target_tag_id", "tags.parent_tag_id",
+        "saved_tag_selection_entries.tag_id", "story_characters.character_tag_id", "story_tags.tag_id", "tag_adoption_states.target_tag_id",
 
         // No write stores one yet.
         "beta_readers.beta_reader_user_id", "beta_readers.story_id", "co_authors.co_author_user_id", "co_authors.story_id",
@@ -476,6 +501,22 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         await WhileUncommittedAsync(deleteSql, () => write(scope.ServiceProvider.GetRequiredService<TService>()));
+    }
+
+    /// <summary>A write that locks its parent before it looks for it, run while <paramref name="deleteSql"/> takes that parent.</summary>
+    private Task WaitsAndRefusesAsync<TService, TException>(string deleteSql, Func<TService, Task> write, string message)
+        where TService : notnull where TException : Exception =>
+        LeavesOutAsync<TService>(deleteSql, async s =>
+            (await FluentActions.Awaiting(() => write(s)).Should().ThrowAsync<TException>()).WithMessage(message));
+
+    private async Task<(int, int)> SeedTagsAsync()
+    {
+        Tag tag = new() { TagName = "Species", TagTypeId = TagTypeEnum.Character }, other = new() { TagName = "Riley", TagTypeId = TagTypeEnum.Character };
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.AddRange(tag, other);
+        await db.SaveChangesAsync();
+        return (tag.TagId, other.TagId);
     }
 
     private async Task RefusesABookingAsync(int? recommendationId, string deleteSql, string message)

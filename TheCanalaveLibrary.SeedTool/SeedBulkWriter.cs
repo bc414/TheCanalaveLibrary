@@ -232,7 +232,7 @@ public sealed class SeedBulkWriter(NpgsqlConnection connection)
     {
         await using NpgsqlBinaryImporter writer = await connection.BeginBinaryImportAsync("""
             COPY fanon_links (fanon_link_id, normalized_name, base_tag_id, target_tag_id,
-                linked_by_user_id, date_linked)
+                tag_type_id, linked_by_user_id, date_linked)
             FROM STDIN (FORMAT BINARY)
             """);
         foreach (SeedFanonLinkRow row in rows)
@@ -242,6 +242,7 @@ public sealed class SeedBulkWriter(NpgsqlConnection connection)
             await writer.WriteAsync(row.NormalizedName, NpgsqlDbType.Varchar);
             await writer.WriteAsync(row.BaseTagId, NpgsqlDbType.Integer);
             await writer.WriteAsync(row.TargetTagId, NpgsqlDbType.Integer);
+            await writer.WriteAsync((short)row.TypeId, NpgsqlDbType.Smallint);
             if (row.LinkedByUserId is int userId) await writer.WriteAsync(userId, NpgsqlDbType.Integer);
             else await writer.WriteNullAsync();
             await writer.WriteAsync(row.DateLinkedUtc, NpgsqlDbType.TimestampTz);

@@ -171,6 +171,35 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
             PostgresErrorCodes.CheckViolation, "ck_fanon_links_no_self");
     }
 
+    /// <summary>A link's two tags are of its one type, and stay so while it names them.</summary>
+    [Fact]
+    public async Task FanonLinks_TagsOfTwoTypes_IsRefused()
+    {
+        Tag species = new() { TagName = "Species", TagTypeId = TagTypeEnum.Character };
+        Tag character = new() { TagName = "Riley", TagTypeId = TagTypeEnum.Character };
+        Tag setting = new() { TagName = "Orre", TagTypeId = TagTypeEnum.Setting };
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(species, character, setting);
+            await db.SaveChangesAsync();
+        }
+
+        await ExpectViolationAsync(
+            $"INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id, tag_type_id) VALUES ('oc', {species.TagId}, {setting.TagId}, 0)",
+            PostgresErrorCodes.ForeignKeyViolation, "fk_fanon_links_tags_target_tag_id_tag_type_id");
+        await ExpectViolationAsync(
+            $"INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id, tag_type_id) VALUES ('oc', {species.TagId}, {setting.TagId}, 1)",
+            PostgresErrorCodes.ForeignKeyViolation, "fk_fanon_links_tags_base_tag_id_tag_type_id");
+
+        await ExecuteAsync(
+            $"INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id, tag_type_id) VALUES ('oc', {species.TagId}, {character.TagId}, 0)");
+        await ExpectViolationAsync($"UPDATE tags SET tag_type_id = 1 WHERE tag_id = {species.TagId}",
+            PostgresErrorCodes.ForeignKeyViolation, "fk_fanon_links_tags_base_tag_id_tag_type_id");
+        await ExpectViolationAsync($"UPDATE tags SET tag_type_id = 1 WHERE tag_id = {character.TagId}",
+            PostgresErrorCodes.ForeignKeyViolation, "fk_fanon_links_tags_target_tag_id_tag_type_id");
+    }
+
     [Fact]
     public async Task StoryOverlayRows_PriorityOrPairingTypeOutsideItsEnum_IsRefused()
     {

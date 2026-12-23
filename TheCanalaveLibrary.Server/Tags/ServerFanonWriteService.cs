@@ -42,42 +42,54 @@ public class ServerFanonWriteService(
         if ((dto.TargetTagId is null) == (dto.NewTargetTagName is null))
             throw new TagValidationException("A fanon link names either an existing tag or a new one.");
 
-        Tag baseTag = await writeDb.Tags.FindAsync(dto.BaseTagId)
-            ?? throw new KeyNotFoundException($"Base tag {dto.BaseTagId} not found.");
-
-        bool exists = await writeDb.FanonLinks
-            .AnyAsync(l => l.NormalizedName == normalized && l.BaseTagId == dto.BaseTagId);
-        if (exists)
-            throw new TagValidationException($"“{dto.Name}” on {baseTag.TagName} is already linked.");
-
-        Tag targetTag = dto.NewTargetTagName is null
-            ? await writeDb.Tags.FindAsync(dto.TargetTagId)
-                ?? throw new KeyNotFoundException($"Target tag {dto.TargetTagId} not found.")
-            // Fanon, a child beside or under the group's base tag, and no custom names: a fanonized
-            // character or setting is a specific entity.
-            : await ServerTagWriteService.NewTagAsync(writeDb, new CreateTagDto
-            {
-                TagName = dto.NewTargetTagName,
-                TagTypeId = baseTag.TagTypeId,
-                IsFanon = true,
-                ParentTagId = baseTag.ParentTagId ?? baseTag.TagId
-            });
-        if (baseTag.TagId == targetTag.TagId)
-            throw new TagValidationException("A group cannot be linked to its own base tag.");
-
-        FanonLink link = new()
+        FanonLink link = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            NormalizedName = normalized,
-            BaseTagId = dto.BaseTagId,
-            TargetTag = targetTag, // a new one is stored by this same save, so a refused link leaves no tag behind
-            LinkedByUserId = ActiveUser.UserId,
-            DateLinked = DateTime.UtcNow
-        };
-        writeDb.FanonLinks.Add(link);
-        await writeDb.SaveChangesAsync();
+            // Locked until the commit as the link's own FK check locks them, before they are read: neither tag is
+            // deleted or changes type in between.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM tags WHERE tag_id IN ({dto.BaseTagId}, {dto.TargetTagId}) ORDER BY tag_id FOR KEY SHARE");
+
+            Tag baseTag = await writeDb.Tags.FindAsync(dto.BaseTagId)
+                ?? throw new KeyNotFoundException($"Base tag {dto.BaseTagId} not found.");
+
+            bool exists = await writeDb.FanonLinks
+                .AnyAsync(l => l.NormalizedName == normalized && l.BaseTagId == dto.BaseTagId);
+            if (exists)
+                throw new TagValidationException($"“{dto.Name}” on {baseTag.TagName} is already linked.");
+
+            Tag targetTag = dto.NewTargetTagName is null
+                ? await writeDb.Tags.FindAsync(dto.TargetTagId)
+                    ?? throw new KeyNotFoundException($"Target tag {dto.TargetTagId} not found.")
+                // Fanon, a child beside or under the group's base tag, and no custom names: a fanonized
+                // character or setting is a specific entity.
+                : await ServerTagWriteService.NewTagAsync(writeDb, new CreateTagDto
+                {
+                    TagName = dto.NewTargetTagName,
+                    TagTypeId = baseTag.TagTypeId,
+                    IsFanon = true,
+                    ParentTagId = baseTag.ParentTagId ?? baseTag.TagId
+                });
+            if (baseTag.TagId == targetTag.TagId)
+                throw new TagValidationException("A group cannot be linked to its own base tag.");
+            if (baseTag.TagTypeId != targetTag.TagTypeId)
+                throw new TagValidationException(
+                    $"“{dto.Name}” cannot be linked to {targetTag.TagName}: it is a {targetTag.TagTypeId} tag, and {baseTag.TagName} is a {baseTag.TagTypeId} tag.");
+
+            FanonLink created = new()
+            {
+                NormalizedName = normalized,
+                BaseTag = baseTag,
+                TargetTag = targetTag, // a new one is stored by this same save, so a refused link leaves no tag behind
+                LinkedByUserId = ActiveUser.UserId,
+                DateLinked = DateTime.UtcNow
+            };
+            writeDb.FanonLinks.Add(created);
+            await writeDb.SaveChangesAsync();
+            return created;
+        });
         if (dto.NewTargetTagName is not null) tagHierarchyCache.Invalidate();
 
-        return await NotifyNewAuthorsCoreAsync(link, baseTag.TagTypeId);
+        return await NotifyNewAuthorsCoreAsync(link, link.TagTypeId);
     }
 
     public async Task<int> NotifyNewAuthorsAsync(string name, int baseTagId)

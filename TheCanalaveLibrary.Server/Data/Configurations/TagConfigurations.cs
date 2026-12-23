@@ -52,6 +52,10 @@ public sealed class TagConfiguration : IEntityTypeConfiguration<Tag>
         // "Paris" can be both a Character and a Setting; a single-column unique on TagName would prevent that.
         builder.HasIndex(e => new { e.TagName, e.TagTypeId }).IsUnique()
             .HasDatabaseName("ix_tags_tag_name_tag_type_id");
+
+        // Target of the fanon link's two foreign keys. EF holds a key property read-only once saved, so
+        // UpdateTagAsync writes the type set-based (layer1-data-model.md §"Column Conventions").
+        builder.HasAlternateKey(e => new { e.TagId, e.TagTypeId });
     }
 }
 
@@ -120,27 +124,33 @@ public sealed class FanonLinkConfiguration : IEntityTypeConfiguration<FanonLink>
     public void Configure(EntityTypeBuilder<FanonLink> builder)
     {
         builder.Property(e => e.DateLinked).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        builder.Property(e => e.TagTypeId).HasConversion<short>();
 
         // One link per custom-name group.
         builder.HasIndex(e => new { e.NormalizedName, e.BaseTagId }).IsUnique()
             .HasDatabaseName("ix_fanon_links_normalized_name_base_tag_id");
 
         // The adoption index/pages resolve links by target tag.
-        builder.HasIndex(e => e.TargetTagId)
-            .HasDatabaseName("ix_fanon_links_target_tag_id");
+        builder.HasIndex(e => new { e.TargetTagId, e.TagTypeId })
+            .HasDatabaseName("ix_fanon_links_target_tag_id_tag_type_id");
 
         // A custom name is never linked to its own base tag.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_fanon_links_no_self", "base_tag_id <> target_tag_id"));
 
+        // Both tags are of the link's one type: an adoption moves an author's rows from the base tag to the
+        // target, and characters are stored apart from other tags. Neither key has an ON UPDATE action, so
+        // the type of a linked tag cannot change either.
         builder.HasOne(e => e.BaseTag)
             .WithMany()
-            .HasForeignKey(e => e.BaseTagId)
+            .HasForeignKey(e => new { e.BaseTagId, e.TagTypeId })
+            .HasPrincipalKey(t => new { t.TagId, t.TagTypeId })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(e => e.TargetTag)
             .WithMany()
-            .HasForeignKey(e => e.TargetTagId)
+            .HasForeignKey(e => new { e.TargetTagId, e.TagTypeId })
+            .HasPrincipalKey(t => new { t.TagId, t.TagTypeId })
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(e => e.LinkedByUser)

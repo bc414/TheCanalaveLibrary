@@ -106,7 +106,7 @@ public sealed record SeedSavedSelectionEntryRow(int Id, int SelectionId, int Tag
 public sealed record SeedNotificationSettingRow(int UserId, short NotificationTypeId, bool? EmailEnabled, bool? Collapsed);
 
 public sealed record SeedFanonLinkRow(
-    int Id, string NormalizedName, int BaseTagId, int TargetTagId, int? LinkedByUserId, DateTime DateLinkedUtc);
+    int Id, string NormalizedName, int BaseTagId, int TargetTagId, TagTypeEnum TypeId, int? LinkedByUserId, DateTime DateLinkedUtc);
 
 public sealed record SeedAdoptionStateRow(int UserId, int TargetTagId, DateTime? DateNotifiedUtc, bool IsDismissed);
 
@@ -782,7 +782,7 @@ public sealed class SeedGraphGenerator(SeedToolOptions options, SeedIdBases base
         string linkedNormalized = clusterNames[1].ToLowerInvariant();
         List<SeedFanonLinkRow> fanonLinks =
         [
-            new(bases.FanonLinkId, linkedNormalized, clusterBase[1].Id, adoptionTarget.Id,
+            new(bases.FanonLinkId, linkedNormalized, clusterBase[1].Id, adoptionTarget.Id, adoptionTarget.TypeId,
                 LinkedByUserId: null, Anchor.AddDays(-5))
         ];
         Dictionary<int, int> authorByStory = stories.ToDictionary(s => s.Id, s => s.AuthorId);

@@ -15,9 +15,13 @@ public class ServerTagWriteService(
     {
         activeUser.RequireModerator();
 
-        Tag tag = await NewTagAsync(writeDb, dto);
-        writeDb.Tags.Add(tag);
-        await writeDb.SaveChangesAsync();
+        Tag tag = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            Tag created = await NewTagAsync(writeDb, dto);
+            writeDb.Tags.Add(created);
+            await writeDb.SaveChangesAsync();
+            return created;
+        });
         // Broad invalidation — ANY tag write, not just ParentTagId changes. Tag writes are rare
         // moderator actions, so the narrow trigger's only reward is a subtle way to be wrong.
         // After commit, never before: pre-commit
@@ -32,30 +36,47 @@ public class ServerTagWriteService(
     {
         activeUser.RequireModerator();
 
-        var tag = await writeDb.Tags.FindAsync(dto.TagId)
-            ?? throw new KeyNotFoundException($"Tag {dto.TagId} not found.");
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            // Locked until the commit, before anything is read: a link or a child tag being stored takes a lock on the
+            // tag before it reads it, so it is either found below or checked against what the tag has become. The parent
+            // only as NewTagAsync locks it: a stronger lock would deadlock with a link or a story that names both tags.
+            await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {dto.TagId} FOR UPDATE");
+            await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {dto.ParentTagId} FOR KEY SHARE");
 
-        bool nameExists = await writeDb.Tags
-            .AnyAsync(t => t.TagId != dto.TagId
-                           && t.TagName.ToLower() == dto.TagName.ToLower()
-                           && t.TagTypeId == dto.TagTypeId);
+            var tag = await writeDb.Tags.Where(t => t.TagId == dto.TagId)
+                    .Select(t => new { t.TagName, t.TagTypeId }).SingleOrDefaultAsync()
+                ?? throw new KeyNotFoundException($"Tag {dto.TagId} not found.");
 
-        Tag? parentTag = dto.ParentTagId is null
-            ? null
-            : await writeDb.Tags.FindAsync(dto.ParentTagId.Value);
+            bool nameExists = await writeDb.Tags
+                .AnyAsync(t => t.TagId != dto.TagId
+                               && t.TagName.ToLower() == dto.TagName.ToLower()
+                               && t.TagTypeId == dto.TagTypeId);
 
-        TagValidations.ValidateUpdate(dto, nameExists, parentTag);
+            Tag? parentTag = dto.ParentTagId is null
+                ? null
+                : await writeDb.Tags.FindAsync(dto.ParentTagId.Value);
 
-        tag.TagName = dto.TagName.Trim();
-        tag.TagTypeId = dto.TagTypeId;
-        tag.Description = dto.Description?.Trim();
-        tag.SpriteIdentifier = dto.SpriteIdentifier?.Trim();
-        tag.IsFanon = dto.IsFanon;
-        // Mod judgment, any type (WU-TagFanon) — no type coercion.
-        tag.AllowCustomName = dto.AllowCustomName;
-        tag.ParentTagId = dto.ParentTagId;
+            TagValidations.ValidateUpdate(dto, nameExists, parentTag);
 
-        await writeDb.SaveChangesAsync();
+            bool hasChildren = await writeDb.Tags.AnyAsync(t => t.ParentTagId == dto.TagId);
+            if (hasChildren && dto.ParentTagId is not null)
+                throw new TagValidationException(
+                    $"\"{tag.TagName}\" has child tags, so it cannot have a parent. Tag hierarchy is limited to one level deep.");
+            if (dto.TagTypeId != tag.TagTypeId && await TypeHeldByAsync(dto, hasChildren) is string holder)
+                throw new TagValidationException($"Cannot change the type of \"{tag.TagName}\": {holder}.");
+
+            // Set-based, since EF holds the type, half of a key, read-only once saved.
+            await writeDb.Tags.Where(t => t.TagId == dto.TagId).ExecuteUpdateAsync(set => set
+                .SetProperty(t => t.TagName, dto.TagName.Trim())
+                .SetProperty(t => t.TagTypeId, dto.TagTypeId)
+                .SetProperty(t => t.Description, dto.Description?.Trim())
+                .SetProperty(t => t.SpriteIdentifier, dto.SpriteIdentifier?.Trim())
+                .SetProperty(t => t.IsFanon, dto.IsFanon)
+                // Mod judgment, any type (WU-TagFanon) — no type coercion.
+                .SetProperty(t => t.AllowCustomName, dto.AllowCustomName)
+                .SetProperty(t => t.ParentTagId, dto.ParentTagId));
+        });
         tagHierarchyCache.Invalidate();
 
         return await BuildSpriteWarningAsync(dto.SpriteIdentifier?.Trim());
@@ -95,10 +116,27 @@ public class ServerTagWriteService(
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /// <summary>The rows that rest on the type a tag has and so keep it from the type <paramref name="dto"/> gives it, or
+    /// null. A story's characters are stored apart from its other tags, whose types may change among themselves.</summary>
+    private async Task<string?> TypeHeldByAsync(UpdateTagDto dto, bool hasChildren) =>
+        hasChildren ? "it has child tags, which are of its type"
+        : await writeDb.FanonLinks.AnyAsync(l => l.BaseTagId == dto.TagId || l.TargetTagId == dto.TagId)
+            ? "a linked custom name joins it to another tag of its type"
+        : await writeDb.StoryCharacters.AnyAsync(sc => sc.CharacterTagId == dto.TagId)
+            ? "stories have it as a character"
+        : dto.TagTypeId == TagTypeEnum.Character && await writeDb.StoryTags.AnyAsync(st => st.TagId == dto.TagId)
+            ? "stories have it as a tag that is not a character"
+        : null;
+
     /// <summary>The checked tag a create stores, not yet added, so that a caller can store what names it in the same
-    /// save. That caller drops the <see cref="ServerTagHierarchyCache"/> after the save, as every tag write does.</summary>
+    /// save. That caller runs it in its <see cref="WriteTransaction"/>, which holds the parent's lock, and drops the
+    /// <see cref="ServerTagHierarchyCache"/> after the save, as every tag write does.</summary>
     internal static async Task<Tag> NewTagAsync(ApplicationDbContext writeDb, CreateTagDto dto)
     {
+        // Locked until the commit as the tag's own FK check locks it, before it is read: the parent is not deleted,
+        // given a parent or another type in between.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {dto.ParentTagId} FOR KEY SHARE");
+
         bool nameExists = await writeDb.Tags
             .AnyAsync(t => t.TagName.ToLower() == dto.TagName.ToLower() && t.TagTypeId == dto.TagTypeId);
 

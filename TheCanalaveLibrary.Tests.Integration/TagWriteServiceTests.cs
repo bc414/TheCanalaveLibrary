@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -7,8 +8,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Integration tests for <see cref="ServerTagWriteService"/> (WU27.5). Covers mod-gate,
-/// create/update happy paths, duplicate-name validation, parent assignment + hierarchy guard,
-/// delete (unused succeeds, in-use blocked). Uses Testcontainers Postgres via
+/// create/update happy paths, duplicate-name validation, parent assignment + hierarchy guard, the
+/// type a tag keeps while other rows rest on it, delete (unused succeeds, in-use blocked). Uses Testcontainers Postgres via
 /// <see cref="IntegrationTestBase"/>. Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
@@ -226,6 +227,130 @@ public class TagWriteServiceTests(PostgresFixture postgres) : IntegrationTestBas
         Tag? updated = await db.Tags.FindAsync(tagId);
         updated!.TagName.Should().Be($"Renamed-{suffix}");
         updated.IsFanon.Should().BeTrue();
+    }
+
+    // ── What rests on a tag's type or on its having no parent ─────────────────
+
+    /// <summary>Seeds a tag and what holds it at its type, and returns the tag's id.</summary>
+    private async Task<int> SeedHeldTagAsync(string holder)
+    {
+        int storyId = await SeedStoryAsync();
+        TagTypeEnum type = holder == "flat" ? TagTypeEnum.Genre : TagTypeEnum.Character;
+        Tag tag = new() { TagName = "Held", TagTypeId = type }, other = new() { TagName = "Other", TagTypeId = type };
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.AddRange(tag, other);
+        db.Add(holder switch
+        {
+            "link base" => new FanonLink { NormalizedName = "riley", BaseTag = tag, TargetTag = other, DateLinked = DateTime.UtcNow },
+            "link target" => new FanonLink { NormalizedName = "riley", BaseTag = other, TargetTag = tag, DateLinked = DateTime.UtcNow },
+            "child" => new Tag { TagName = "Child", TagTypeId = type, ParentTag = tag },
+            "character" => new StoryCharacter { StoryId = storyId, CharacterTag = tag },
+            _ => (object)new StoryTag { StoryId = storyId, Tag = tag },
+        });
+        await db.SaveChangesAsync();
+        return tag.TagId;
+    }
+
+    /// <summary>Runs one write of the service as a moderator, in a scope of its own.</summary>
+    private async Task AsModeratorAsync(Func<ITagWriteService, Task> write)
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync()));
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await write(scope.ServiceProvider.GetRequiredService<ITagWriteService>());
+    }
+
+    [Theory]
+    [InlineData("link base", TagTypeEnum.Setting, "*linked custom name*")]
+    [InlineData("link target", TagTypeEnum.Setting, "*linked custom name*")]
+    [InlineData("child", TagTypeEnum.Setting, "*child tags*")]
+    [InlineData("character", TagTypeEnum.Setting, "*as a character*")]
+    [InlineData("flat", TagTypeEnum.Character, "*not a character*")]
+    public async Task UpdateTagAsync_TypeThatOtherRowsRestOn_IsRefused(string holder, TagTypeEnum newType, string message)
+    {
+        int tagId = await SeedHeldTagAsync(holder);
+
+        await AsModeratorAsync(async tags =>
+        {
+            await tags.Awaiting(t => t.UpdateTagAsync(new() { TagId = tagId, TagName = "Held", TagTypeId = newType }))
+                .Should().ThrowAsync<TagValidationException>().WithMessage(message);
+            TagTypeEnum kept = holder == "flat" ? TagTypeEnum.Genre : TagTypeEnum.Character;
+            await tags.UpdateTagAsync(new() { TagId = tagId, TagName = "Renamed", TagTypeId = kept });
+        });
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM tags WHERE tag_id = {tagId} AND tag_name = 'Renamed'"))
+            .Should().Be(1, "what holds the type holds nothing else");
+    }
+
+    [Fact]
+    public async Task UpdateTagAsync_TypeChangeBetweenAStorysOtherTags_IsStored()
+    {
+        int tagId = await SeedHeldTagAsync("flat");
+
+        await AsModeratorAsync(tags => tags.UpdateTagAsync(new() { TagId = tagId, TagName = "Held", TagTypeId = TagTypeEnum.ContentWarning }));
+
+        (await CountAsync($"SELECT tag_type_id::int AS \"Value\" FROM tags WHERE tag_id = {tagId}"))
+            .Should().Be((int)TagTypeEnum.ContentWarning);
+    }
+
+    [Fact]
+    public async Task UpdateTagAsync_ParentForATagWithChildren_IsRefused()
+    {
+        int tagId = await SeedHeldTagAsync("child");
+        int otherId = await CountAsync($"SELECT tag_id AS \"Value\" FROM tags WHERE tag_name = 'Other'");
+
+        await AsModeratorAsync(async tags => await tags
+            .Awaiting(t => t.UpdateTagAsync(new() { TagId = tagId, TagName = "Held", TagTypeId = TagTypeEnum.Character, ParentTagId = otherId }))
+            .Should().ThrowAsync<TagValidationException>().WithMessage("*has child tags*"));
+    }
+
+    /// <summary>A link or a child tag stored by another moderator at that moment is seen by the change of type.</summary>
+    [Theory]
+    [InlineData("INSERT INTO fanon_links (normalized_name, base_tag_id, target_tag_id, tag_type_id) VALUES ('riley', {0}, {1}, 0)")]
+    [InlineData("INSERT INTO tags (tag_name, tag_type_id, is_fanon, allow_custom_name, parent_tag_id) VALUES ('Child', 0, false, false, {0})")]
+    public async Task UpdateTagAsync_TypeThatARowStoredMeanwhileRestsOn_IsRefused(string insert)
+    {
+        Tag tag = new() { TagName = "Held" }, other = new() { TagName = "Other" };
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(tag, other);
+            await db.SaveChangesAsync();
+        }
+
+        await AsModeratorAsync(tags => WhileUncommittedAsync(string.Format(insert, tag.TagId, other.TagId), async () =>
+            await tags.Awaiting(t => t.UpdateTagAsync(new() { TagId = tag.TagId, TagName = "Held", TagTypeId = TagTypeEnum.Setting }))
+                .Should().ThrowAsync<TagValidationException>().WithMessage("Cannot change the type of*")));
+    }
+
+    [Fact]
+    public async Task CreateTagAsync_ParentGivenAnotherTypeMeanwhile_IsRefused()
+    {
+        await AsModeratorAsync(async tags =>
+        {
+            int parentId = (await tags.CreateTagAsync(new() { TagName = "Parent", TagTypeId = TagTypeEnum.Character })).TagId;
+            await WhileUncommittedAsync($"UPDATE tags SET tag_type_id = {(short)TagTypeEnum.Setting} WHERE tag_id = {parentId}", async () =>
+                await tags.Awaiting(t => t.CreateTagAsync(new() { TagName = "Child", TagTypeId = TagTypeEnum.Character, ParentTagId = parentId }))
+                    .Should().ThrowAsync<TagValidationException>().WithMessage("*same type*"));
+        });
+    }
+
+    /// <summary>A link or a story being stored can hold a tag's parent and want the tag next: an edit of the tag that
+    /// waited for the parent would deadlock with it.</summary>
+    [Fact]
+    public async Task UpdateTagAsync_ParentHeldByARowBeingStored_DoesNotWaitForIt()
+    {
+        int parentId = await SeedHeldTagAsync("child");
+        int childId = await CountAsync($"SELECT tag_id AS \"Value\" FROM tags WHERE tag_name = 'Child'");
+        await using NpgsqlConnection storing = new(ConnectionString);
+        await storing.OpenAsync();
+        await using NpgsqlTransaction transaction = await storing.BeginTransactionAsync();
+        await using NpgsqlCommand hold = new($"SELECT 1 FROM tags WHERE tag_id = {parentId} FOR KEY SHARE", storing, transaction);
+        await hold.ExecuteNonQueryAsync();
+
+        await AsModeratorAsync(tags => tags
+            .UpdateTagAsync(new() { TagId = childId, TagName = "Renamed", TagTypeId = TagTypeEnum.Character, ParentTagId = parentId })
+            .WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     // ── Delete ────────────────────────────────────────────────────────────────

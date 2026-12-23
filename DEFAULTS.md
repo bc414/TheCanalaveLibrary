@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0041
+next id: DF-0043
 
 ## Entries
 
@@ -242,4 +242,16 @@ next id: DF-0041
 - default: every transaction that reads an account's status, suspension end or auto-approve standing and then writes one of them locks the account's row (`FOR NO KEY UPDATE`) before that read, as the moderator's actions do through `LockTargetUserAsync`
 - why: a warning decided before another moderator's ban committed would lift the ban, and nothing fails when a new writer forgets the lock
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- taken: 2026-12-23
+
+### DF-0041 · convention · Which rows keep a tag from being given another type
+- default: a moderator's change of a tag's type is refused, naming what holds it, while a row rests on the type: a child tag, a fanon link's base or target, a story's character, or, for a change to character, one of a story's other tags; those rows are never changed along with the tag; a story's other tags hold no change among the types that are not character; a new kind of row that rests on a tag's type joins that check
+- why: a row it is refused for would itself be wrong, a setting stored as a story's character or the reverse, a child or a linked name of another type than its parent or its target, with only its removal to put it right, while a genre made a content warning leaves the story's row right and at most has its author's next save ask for the genre the story now lacks; nothing fails when a new kind of row is left out of the check
+- code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/TagConfigurations.cs
+- taken: 2026-12-23
+
+### DF-0042 · convention · Which writes lock a tag before they decide on its type or its parent
+- default: every transaction that stores a row resting on a tag's type or on its having no parent, such as a fanon link or a child tag, locks the tag's row (`FOR KEY SHARE`) before it reads either, and one that changes a tag's type or parent locks that tag's row (`FOR UPDATE`) before it looks for such rows, and the parent's only as a child being stored does (`FOR KEY SHARE`)
+- why: without its lock a row is stored under a type the tag has just lost, since the change that took it found no such row; a stronger lock on the parent deadlocks with a link or a story's save that names both tags; the database holds only a fanon link's type, so nothing fails when a new writer forgets the lock
+- code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - taken: 2026-12-23

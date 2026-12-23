@@ -1168,6 +1168,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("normalized_name");
 
+                    b.Property<short>("TagTypeId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tag_type_id");
+
                     b.Property<int>("TargetTagId")
                         .HasColumnType("integer")
                         .HasColumnName("target_tag_id");
@@ -1175,18 +1179,18 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasKey("FanonLinkId")
                         .HasName("pk_fanon_links");
 
-                    b.HasIndex("BaseTagId")
-                        .HasDatabaseName("ix_fanon_links_base_tag_id");
-
                     b.HasIndex("LinkedByUserId")
                         .HasDatabaseName("ix_fanon_links_linked_by_user_id");
 
-                    b.HasIndex("TargetTagId")
-                        .HasDatabaseName("ix_fanon_links_target_tag_id");
+                    b.HasIndex("BaseTagId", "TagTypeId")
+                        .HasDatabaseName("ix_fanon_links_base_tag_id_tag_type_id");
 
                     b.HasIndex("NormalizedName", "BaseTagId")
                         .IsUnique()
                         .HasDatabaseName("ix_fanon_links_normalized_name_base_tag_id");
+
+                    b.HasIndex("TargetTagId", "TagTypeId")
+                        .HasDatabaseName("ix_fanon_links_target_tag_id_tag_type_id");
 
                     b.ToTable("fanon_links", null, t =>
                         {
@@ -3677,6 +3681,9 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasKey("TagId")
                         .HasName("pk_tags");
 
+                    b.HasAlternateKey("TagId", "TagTypeId")
+                        .HasName("ak_tags_tag_id_tag_type_id");
+
                     b.HasIndex("ParentTagId")
                         .HasDatabaseName("ix_tags_parent_tag_id");
 
@@ -5291,25 +5298,27 @@ namespace TheCanalaveLibrary.Server.Migrations
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.FanonLink", b =>
                 {
-                    b.HasOne("TheCanalaveLibrary.Core.Tag", "BaseTag")
-                        .WithMany()
-                        .HasForeignKey("BaseTagId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_fanon_links_tags_base_tag_id");
-
                     b.HasOne("TheCanalaveLibrary.Core.User", "LinkedByUser")
                         .WithMany()
                         .HasForeignKey("LinkedByUserId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_fanon_links_users_linked_by_user_id");
 
-                    b.HasOne("TheCanalaveLibrary.Core.Tag", "TargetTag")
+                    b.HasOne("TheCanalaveLibrary.Core.Tag", "BaseTag")
                         .WithMany()
-                        .HasForeignKey("TargetTagId")
+                        .HasForeignKey("BaseTagId", "TagTypeId")
+                        .HasPrincipalKey("TagId", "TagTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_fanon_links_tags_target_tag_id");
+                        .HasConstraintName("fk_fanon_links_tags_base_tag_id_tag_type_id");
+
+                    b.HasOne("TheCanalaveLibrary.Core.Tag", "TargetTag")
+                        .WithMany()
+                        .HasForeignKey("TargetTagId", "TagTypeId")
+                        .HasPrincipalKey("TagId", "TagTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fanon_links_tags_target_tag_id_tag_type_id");
 
                     b.Navigation("BaseTag");
 

@@ -426,9 +426,9 @@ next id: TA-0282
 - added: 2026-12-22
 
 ### TA-0214 · bug · Saving with a tag deleted at that moment, or one that never existed, answers an internal error
-- do: a write that names a tag no longer there answers as its own check answers a missing tag: a story's save with the error naming the tags that do not exist, a fanon link's with the not-found, a tag's with the refusal of its missing parent; a saved tag selection and the dismissal of a tag's adoption, which check nothing today, refuse the tag too; each key leaves the group still answered with an internal error in `ParentDeletedMidWriteTests` for a case of its own
-- why: nothing translates the tag's foreign key (23503), the mistake TA-0195 fixed for stories, chapters, posts, comments, recommendations, lists, series, folders and accounts, and left here since a moderator deletes a tag only while nothing uses it; seen by TA-0195's builder on 2026-12-22 in throwaway tests of a story's create, a tag's create under a deleted parent, and a saved selection and a dismissal of a tag that never existed; the fanon link is by reading
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs
+- do: a write that names a tag no longer there answers as its own check answers a missing tag: a story's save with the error naming the tags that do not exist; a saved tag selection and the dismissal of a tag's adoption, which check nothing today, refuse the tag too; each key leaves the group still answered with an internal error in `ParentDeletedMidWriteTests` for a case of its own
+- why: nothing translates the tag's foreign key (23503), the mistake TA-0195 fixed for stories, chapters, posts, comments, recommendations, lists, series, folders and accounts, and left here since a moderator deletes a tag only while nothing uses it; seen by TA-0195's builder on 2026-12-22 in throwaway tests of a story's create, and a saved selection and a dismissal of a tag that never existed
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs
 - added: 2026-12-22
 
 ### TA-0215 · bug · Deleting a tag a fanon link names answers an internal error
@@ -531,12 +531,6 @@ next id: TA-0282
 - do: when making a member the admin of a group with none is refused and the group still has none, the panel keeps the notes as they were typed and the chosen member, unless that member has left; a comment being written on the page stays as it was typed whether the assignment is accepted or refused
 - why: the panel's answer makes GroupPage load the group again, and LoadGroupAsync draws `Loading…` in place of the whole page meanwhile, so the panel and the comment section are made again empty; seen by TA-0188's correctness reviewer in the browser on 2026-12-22 for the notes and the member of a refused assignment, the comment by its finisher's reading
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor
-- added: 2026-12-22
-
-### TA-0235 · bug · A tag that has child tags can be given a parent or another type
-- do: editing a tag that has child tags is refused, with a message that says it has them, when the edit gives it a parent or changes its type: tags are one level deep, and a child has its parent's type
-- why: the save checks the parent chosen but not the tag's own children; under a parent, the tag's children are listed nowhere on /tags, so nobody can edit them there, and a search by the new parent leaves them out; with another type, they are listed under that type's heading and every later save of one is refused while it keeps its parent; found by TA-0188's finisher's reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs
 - added: 2026-12-22
 
 ### TA-0236 · bug · Applying the tree search's controls early drops the reader's own exclusions
@@ -788,12 +782,6 @@ next id: TA-0282
 - do: an adoption beside another adoption of the same tag, or beside any save of one of the author's stories, in another tab, answers as if the other had come first: a story already adopted has nothing left to adopt, one the save put the tag on is skipped and counted, one the save left as it was is adopted, and none of them stops the adoption of the author's other stories
 - why: the adoption reads the rows before it writes them and locks the stories only against a delete, so what lands in between answers a 500 and takes back the adoption of every story: a tag stored meanwhile, by the other adoption or by the save, meets the key of the row it adds (23505), and a story's save, which deletes its character rows and adds them again even when none changed, leaves the update no row (DbUpdateConcurrencyException, which TA-0213 names for a character an edit removed); seen on 2026-12-23 in throwaway interleaving tests by TA-0220's builder, for a save that puts the tag on, and by its finisher, for two adoptions of a setting and a save that changes no character, both of those also by its correctness reviewer on the running app; nothing is stored wrongly
 - code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Tests.Integration/FanonPipelineTests.cs
-- added: 2026-12-23
-
-### TA-0280 · bug · A linked name's tag can be of another kind than the name's own
-- do: a fanon link's target is of its base tag's type: linking a name to a tag of another type is refused with a 400 that names the tag, and so is changing the type of a tag while a link names it as base or target
-- why: nothing compares the two types, so an author who adopts such a tag has their character's own name erased and a setting stored as the character, or the other way round, and the story's next save is refused for it; seen on 2026-12-23 in throwaway tests by TA-0220's builder, for a character's name linked to a setting, and by its finisher, for a linked tag whose type a moderator then changed as the tags page's form does, which refuses nothing; the page that links offers only tags of the name's own kind, so the first takes a hand-made request
-- code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs
 - added: 2026-12-23
 
 ### TA-0281 · bug · The list of tag adoptions counts a story once for each name in it

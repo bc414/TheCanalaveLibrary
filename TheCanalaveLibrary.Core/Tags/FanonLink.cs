@@ -27,6 +27,10 @@ public partial class FanonLink
     /// <summary>The official tag authors are invited to adopt.</summary>
     public int TargetTagId { get; set; }
 
+    /// <summary>The type of both tags: half of either one's foreign key, so the two are of one type, and neither
+    /// changes type while the link names it.</summary>
+    public TagTypeEnum TagTypeId { get; set; }
+
     /// <summary>Moderator who made the link (SET NULL on user deletion).</summary>
     public int? LinkedByUserId { get; set; }
 

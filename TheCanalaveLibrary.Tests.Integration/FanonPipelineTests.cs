@@ -418,6 +418,28 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         await act.Should().ThrowAsync<TagValidationException>("the group key is normalized — casing doesn't make a new group");
     }
 
+    /// <summary>A name is linked only to a tag of its base tag's type, also when the target gets another type at that
+    /// moment: an adoption would store a setting as a character, or the other way round.</summary>
+    [Fact]
+    public async Task LinkGroupAsync_ToATagOfAnotherType_IsRefused()
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using IServiceScope scope = NewScope();
+        IFanonWriteService fanon = scope.ServiceProvider.GetRequiredService<IFanonWriteService>();
+        int settingId = (await scope.ServiceProvider.GetRequiredService<ITagWriteService>()
+            .CreateTagAsync(new() { TagName = "Orre", TagTypeId = TagTypeEnum.Setting })).TagId;
+
+        await fanon.Awaiting(f => f.LinkGroupAsync(new("Riley", _baseTagId, settingId)))
+            .Should().ThrowAsync<TagValidationException>().WithMessage("*linked to Orre: it is a Setting tag*");
+        await fanon.Awaiting(f => f.LinkGroupAsync(new("Riley", settingId, _targetTagId)))
+            .Should().ThrowAsync<TagValidationException>().WithMessage("*it is a Character tag, and Orre is a Setting tag*");
+        await WhileUncommittedAsync($"UPDATE tags SET tag_type_id = {(short)TagTypeEnum.Setting} WHERE tag_id = {_targetTagId}", async () =>
+            await fanon.Awaiting(f => f.LinkGroupAsync(new("Riley", _baseTagId, _targetTagId)))
+                .Should().ThrowAsync<TagValidationException>().WithMessage("*it is a Setting tag*"));
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM fanon_links")).Should().Be(0);
+    }
+
     /// <summary>A target named in the link is a fanon tag beside or under the group's base tag, which takes no custom
     /// names, and the tag filters know it at once.</summary>
     [Theory]

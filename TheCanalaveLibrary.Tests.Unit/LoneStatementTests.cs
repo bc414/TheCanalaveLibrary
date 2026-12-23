@@ -18,7 +18,7 @@ public class LoneStatementTests
     private static readonly string[] Exceptions =
     [
         // Called only inside its caller's WriteTransaction.
-        "ReportLedger.cs", "ServerChapterWriteService.cs", "ServerFanonWriteService.cs",
+        "ReportLedger.cs", "ServerChapterWriteService.cs", "ServerFanonWriteService.cs", "ServerTagWriteService.cs",
         "SpotlightPlacementRelease.cs", "SpotlightPlacementRelease.cs",
         .. Enumerable.Repeat("TptDelete.cs", 9),
         // An ExecuteUpdate whose second run finds the same rows, so it answers as the first did: 0 means the row
