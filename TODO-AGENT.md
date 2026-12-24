@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0354
+next id: TA-0355
 
 ## Entries
 
@@ -943,4 +943,10 @@ next id: TA-0354
 - do: a rich text that holds nothing visible, such as the mark U+FEFF alone, counts as blank: a comment, a message, a chapter, a blog post or a story's long description of it is refused as an empty one is, and an optional text of it, such as an author's note, a vouch or a profile's text, is stored as none
 - why: the editor puts U+FEFF at the caret when a style such as Bold is pressed before anything is typed, and `RichTextContent.IsBlank` asks only for white space, which .NET does not count that mark as; seen by TA-0229's correctness reviewer on 2026-12-24 on the running app, where Bold and then Post Comment stored an empty comment on /group/1; the mark in the published source of Quill 2.0.3 and .NET's answer in a throwaway program by its finisher, the other texts by reading; the same question for plain text is TA-0297's
 - code: TheCanalaveLibrary.Core/RichText/RichTextContent.cs, TheCanalaveLibrary.Tests.Unit/RichTextBlankTests.cs
+- added: 2026-12-24
+
+### TA-0354 · bug · On the polls page a refusal is not seen if it comes while the list is read again
+- do: on /polls `Loading…` stands only while no polls have been read, so the list stays in place while it is read again, and with it what a poll's block says: its refusal, and that its action went through while the poll shown is out of date; a poll that could not be read again after a refusal then has the page read its list once more, as one after an accepted action does; `PollsPageTests` asserts today that no poll is drawn during such a reload, and asserts the opposite then
+- why: a poll's change redraws the page during the reload after a save, and the `Loading…` that takes the list's place disposes of the block that holds the refusal, so a moderator who saves one poll and then acts on another is not told that the second was refused; seen by TA-0317's correctness reviewer in WebAssembly on 2026-12-24, where `Update vote` on a poll closed elsewhere was refused while the list was held 1.5 seconds and no alert appeared at any point; the page did so before TA-0317, and the two other messages are by its finisher's reading
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.Tests.RazorComponents/PollsPageTests.cs
 - added: 2026-12-24
