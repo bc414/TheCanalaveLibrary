@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0342
+next id: TA-0348
 
 ## Entries
 
@@ -896,4 +896,40 @@ next id: TA-0342
 - do: once a moderator has revoked or restored a user's auto-approve, the list of reported users on the look-up shows the report which that change filed, as it does after a warning, and says that it is out of date where it could not be read again
 - why: the change files a report on the user as its record, but the page reads only the account again after it, so the list lacks that row until another action or a full load reads it; seen on the circuit by TA-0316's correctness reviewer on 2026-12-23, where the user's own page listed four reports and the look-up three; older than that item
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- added: 2026-12-24
+
+### TA-0342 · bug · A double click on a row's Remove takes the next row off too
+- do: a double click on the control that takes a row off takes that row alone, for the characters, tags, pairings and links of the story form, the tags and ships of a search filter, the options of a poll, the chapters of an import, whose Merge into previous does the same, and the badges a profile shows; a click on the next row that is meant still takes it
+- why: the first click takes the row away at once and the next one moves up under the pointer, so the second click lands on its control, and what was typed in it, a character's name and note, an option, a link, is lost with no way back; seen by TA-0263's builder on 2026-12-23 in WebAssembly on /story/new, where a double click on one character's Remove took two; on the circuit, where a second click sent before the page is drawn anew goes to the next row as well, two genres and two pairings went at once, while a character's Remove takes one there since that item; the other places by reading
+- code: TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor, TheCanalaveLibrary.SharedUI/Discovery/ShipFilter.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/Import/ImportReviewPanel.razor, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor
+- added: 2026-12-23
+
+### TA-0343 · bug · Show more in the tree search's Explore tab takes the tab away once its list has moved by one
+- do: in the Explore tab, Show more under a member's favorites, authored stories, vouched-for authors' stories and recommendations, and under a story's recommendations and favoriters, brings each once and leaves none out, whatever was published, added or taken back since the first were read, and the tab stays as it was
+- why: the next page is asked for by its number, and a story published meanwhile moves every page by one, so the last one shown comes again; the rows are keyed by their id, and two rows with one key fail the render, which puts the tab's error message in place of the map, the lists and the filter; the failed render seen by TA-0263's builder on 2026-12-23 in a component test, on a story's favoriters, which that item keyed and now shows once each, though one can still be left out; the other lists by reading; the messages page has the same mistake in TA-0307
+- code: TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs, TheCanalaveLibrary.Tests.RazorComponents/ExploreTabTests.cs
+- added: 2026-12-23
+
+### TA-0344 · bug · A story's characters come back from a save in another order
+- do: a story's characters are shown, in its editor and wherever its tags are listed by their rows, in the order the author put them, whether or not one of them is in a pairing
+- why: they are read in the order of their ids, and a save that stores a pairing gives its members their ids first, so an author who put the main character first finds it after the paired ones; seen by TA-0263's builder on 2026-12-23 on a new story with the characters Bulbasaur, Nina and Saura and a pairing of the last two, whose editor then listed Nina, Saura and Bulbasaur, the stored ids 9, 10 and 11 in that order
+- code: TheCanalaveLibrary.Core/Stories/StoryMappers.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
+- added: 2026-12-23
+
+### TA-0345 · bug · The chapters a reader has brought out with Show fold away again once a chapter is marked read
+- do: on the story page, the chapters that Show has brought out stay out when a chapter is marked read or unread, whatever that folds away above them, and a chapter that had not been brought out still folds as it does now
+- why: the page remembers an opened run by the number of its first chapter, and a mark moves the place where the run begins, so it counts as another run; seen by TA-0263's finisher on 2026-12-24 in a component test: of twelve unread chapters, with 4 to 9 brought out, marking the first one read folded 5 to 9 away again
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.Core/Chapters/ChapterListSegmenter.cs, TheCanalaveLibrary.Tests.RazorComponents/ChapterListTests.cs
+- added: 2026-12-24
+
+### TA-0346 · bug · A picture hidden because its file is missing keeps the next one shown in its place hidden too
+- do: a picture whose file is missing hides itself alone: the picture that takes its place on the page, as that of the next story or member explored in the tree search, of the badge that moves into its row in the settings, or of the next profile's badge, shows
+- why: `img-fallback.js` hides the element, which the page uses again for the next picture by giving it another address, and nothing shows it again; a picture that loads lazily does not even load while it is hidden; found by TA-0263's correctness reviewer on the badge settings and by its finisher on the other two, by reading alone; every badge has its file today, while a cover's or an avatar's may be gone
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/img-fallback.js, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor
+- added: 2026-12-24
+
+### TA-0347 · polish · The keyboard's focus goes with a row that is taken off or folds away
+- do: where a control takes its own row away, as a character's or a tag's Remove on the story form and the read mark of a chapter that folds, the keyboard's focus goes on to the row that follows, or where none does to what stands nearest
+- why: the browser drops the focus with the element, so a keyboard or screen-reader user loses their place in the list; a character's Remove and a chapter's read mark kept it at the same place in the list, on the next row's control, until TA-0263 gave their rows a key, while the tag selector, which the form makes anew after each removal, never did; by reading
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
 - added: 2026-12-24
