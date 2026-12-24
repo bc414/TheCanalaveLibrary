@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0334
+next id: TA-0336
 
 ## Entries
 
@@ -893,4 +893,16 @@ next id: TA-0334
 - do: the settings page's profile form stores the tagline and the bio together or neither, so a save that fails on the bio leaves the old tagline, and of two saves sent at once one is stored whole
 - why: `UpdateProfileAsync` saves the tagline and then writes the bio in a transaction of its own, so a failure between them says that the save failed with half of it stored; seen by TA-0218's second look on the running app on 2026-12-23, where five saves at once, each with a tagline and a bio that belong together, left the tagline of one beside the bio of another
 - code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
+- added: 2026-12-23
+
+### TA-0334 · bug · The comments go on saying that they load after a comment posted during their first read could not be shown
+- do: once a comment was posted while the comments were still being read for the first time and the reload after it has failed, the section no longer says `Loading comments…` above the word that the comments are out of date, as `MyListsPage` does with its lists
+- why: the first read's answer is dropped as overtaken, so nothing is on its way any more; by reading, by TA-0312's builder and finisher on 2026-12-23, older than that item
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
+- added: 2026-12-23
+
+### TA-0335 · bug · A failed first read of the notifications takes the header's other menus away
+- do: when the bell's first read of the unread count or of the latest notifications fails, the create menu, the messages link and the user menu beside it stay, as they do when a later refresh of the bell or the messages link's own read fails; the bell stays too, and does not say `You're all caught up.` until it has read the notifications
+- why: the bell catches the reads a navigation makes and not the first two, so their failure reaches the one boundary around all four, which puts a line with Try again in their place, Log out included; by reading, by TA-0312's correctness reviewer and finisher on 2026-12-23, older than that item
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor
 - added: 2026-12-23
