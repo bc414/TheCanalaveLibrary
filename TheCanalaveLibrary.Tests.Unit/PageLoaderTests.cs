@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// <see cref="PageLoader"/>'s own rules, apart from the four pages that own one: which answer is shown, whose a failure is,
+/// <see cref="PageLoader"/>'s own rules, apart from the pages that own one: which answer is shown, whose a failure is,
 /// when a call ends, and what the page says of a reload that failed. Tier: Unit.
 /// </summary>
 public class PageLoaderTests

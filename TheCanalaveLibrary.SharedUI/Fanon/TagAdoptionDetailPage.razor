@@ -22,7 +22,7 @@
     }
     else if (Page is null)
     {
-        <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
+        @Alert
         <p class="text-sm text-(--color-text-muted)">This tag has no adoption offer for you.</p>
     }
     else
@@ -40,7 +40,7 @@
             replaced by the tag itself. This is always your choice, per story.
         </p>
 
-        <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
+        @Alert
         @if (_lastResult is { } r)
         {
             <p class="text-sm text-(--color-text)">
@@ -132,30 +132,26 @@
     protected override async Task OnParametersSetAsync()
     {
         if (TagId == _loadedTagId) return;
-        if (_loadedTagId is not null) Page = null; // the restore-or-fetch below is for the prerender's own tag only
+        _loading = _loadedTagId is not null || Page is null; // the prerender's page is of its own tag only
         _loadedTagId = TagId;
-        _loading = true;
         _error = null;
         _errorIsSessionExpired = false;
         _lastResult = null;
 
-        await LoadAsync(restore: true);
+        if (_loading) await Loader.ShowAsync(ReadPageAsync);
     }
 
-    // Counts the loads, a tag's first and those after an action on it: each row's Adopt stays open to a click during
-    // one, so an answer a later load overtook, on this tag or on the next one, is dropped.
-    private int _loads;
+    // Each row's Adopt stays open to a click while the page is read, so its reads overlap.
+    private PageLoader Loader => field ??= new(Logger, "the adoption page of tag {TagId}", () => [TagId]);
 
-    private Task LoadAsync(bool restore) => ReadPageAsync(restore).UnlessOvertaken(() => _loads, Logger);
-
-    private async Task ReadPageAsync(bool restore)
+    private async Task<Action> ReadPageAsync()
     {
-        int load = ++_loads;
-        TagAdoptionPageDto? page = (restore ? Page : null) ?? await FanonService.GetMyAdoptionPageAsync(TagId);
-        if (load != _loads) return;
-        Page = page;
-        _loading = false;
+        TagAdoptionPageDto? page = await FanonService.GetMyAdoptionPageAsync(TagId);
+        return () => (Page, _loading) = (page, false);
     }
+
+    private RenderFragment Alert => @<ErrorAlert Message="@_error" Messages="@Loader.OutOfDate"
+                                                 ShowSignIn="@(_errorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />;
 
     // The actions still on their way, by tag: a story's adoption, every story's, or (null) the dismissal or its undoing.
     // A press for a story among them is ignored, so no refusal answered late stays over what another press saved.
@@ -195,7 +191,8 @@
             AdoptResultDto? result = await action();
             if (tagId != TagId) return;
             _lastResult = result;
-            await ReloadAfterActionAsync();
+            // An adoption's result confirms it already, so a failed reload says only that the page is out of date.
+            await Loader.ReloadAsync(ReadPageAsync, refused: storyId is not null);
         }
         catch (Exception ex) when (tagId != TagId)
         {
@@ -205,41 +202,12 @@
         {
             _error = Logger.UserMessageFor(ex, "{Operation} failed for tag {TagId}", operation, TagId);
             _errorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+            // The name's link to the tag is gone, and the offer with it: the rows stop offering Adopt.
+            if (ex is KeyNotFoundException) await Loader.ReloadAsync(ReadPageAsync, refused: true);
         }
         finally
         {
             _inFlight.Remove((tagId, storyId));
-        }
-    }
-
-    // The reload after an accepted action. Its failure is the page's, never the action's refusal.
-    private async Task ReloadAfterActionAsync()
-    {
-        try
-        {
-            await LoadAsync(restore: false);
-        }
-        catch (Exception ex)
-        {
-            _error = "Your action went through, but what this page shows is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the adoption page of tag {TagId} after an action failed unexpectedly", TagId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
-
-    // The name's link to the tag is gone, and the offer with it: reload, so the rows stop offering Adopt. A
-    // failed reload is added after the refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
-    {
-        try
-        {
-            await LoadAsync(restore: false);
-        }
-        catch (Exception ex)
-        {
-            _error += " " + Logger.UserMessageFor(ex, "Reloading the adoption page of tag {TagId} after a refusal failed unexpectedly", TagId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

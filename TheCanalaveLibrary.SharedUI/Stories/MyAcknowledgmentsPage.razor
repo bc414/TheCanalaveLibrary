@@ -33,6 +33,7 @@
                     <h2 class="text-lg font-semibold text-(--color-text)">Credits waiting on you</h2>
 
                     <ErrorAlert Message="@_incomingError" ShowSignIn="@_incomingErrorIsSessionExpired" />
+                    @OutOfDateAt(Place.Incoming)
 
                     @if (ManageData.IncomingRequests.Count == 0)
                     {
@@ -70,6 +71,7 @@
                     <h2 class="text-lg font-semibold text-(--color-text)">Credits you've given</h2>
 
                     <ErrorAlert Message="@_outgoingError" ShowSignIn="@_outgoingErrorIsSessionExpired" />
+                    @OutOfDateAt(Place.Outgoing)
 
                     @if (ManageData.Outgoing.Count == 0)
                     {
@@ -101,6 +103,7 @@
                     <h2 class="text-lg font-semibold text-(--color-text)">Credit someone on a story</h2>
 
                     <ErrorAlert Messages="@_createErrors" ShowSignIn="@_createErrorsIsSessionExpired" />
+                    @OutOfDateAt(Place.Create)
 
                     @if (OwnStories.Count == 0)
                     {
@@ -187,6 +190,12 @@
     private readonly List<string> _createErrors = [];
     private bool _createErrorsIsSessionExpired;
 
+    // That the page is out of date is said in the section of the last action accepted since it was read, which it
+    // confirms, or of the last one refused if none was.
+    private enum Place { Incoming, Outgoing, Create }
+    private Place? _acceptedAt;
+    private Place _refusedAt;
+
     private int? _storyId;
     private short? _roleId;
     private UserCardDto? _pickedUser;
@@ -199,26 +208,31 @@
             _currentUserId = (await AuthState).User.GetUserId();
 
         if (ManageData is null || Roles is null || OwnStories is null)
-            await ReloadAsync();
+            await Loader.ShowAsync(ReadPageAsync);
         _isLoading = false;
     }
 
-    private async Task ReloadAsync()
-    {
-        ManageData = await AcknowledgmentService.GetManageDataForUserAsync();
-        Roles = await AcknowledgmentService.GetAcknowledgmentRolesAsync();
+    private PageLoader Loader => field ??= new(Logger, "the acknowledgments page", () => []);
 
-        if (_currentUserId is not null)
-        {
-            IReadOnlyList<int> ownIds = await StoryService.GetStoryIdsByAuthorAsync(_currentUserId.Value);
-            // Personal plane: the author's own stories, whatever their mature setting.
-            OwnStories = ownIds.Count > 0 ? [.. await StoryService.GetListingsByIdsAsync(ownIds, personalScope: true)] : [];
-        }
-        else
-        {
-            OwnStories = [];
-        }
+    private async Task<Action> ReadPageAsync()
+    {
+        StoryAcknowledgmentManageDto manageData = await AcknowledgmentService.GetManageDataForUserAsync();
+        IReadOnlyList<AcknowledgmentRoleDto> roles = await AcknowledgmentService.GetAcknowledgmentRolesAsync();
+        IReadOnlyList<int> ownIds = _currentUserId is int userId ? await StoryService.GetStoryIdsByAuthorAsync(userId) : [];
+        // Personal plane: the author's own stories, whatever their mature setting.
+        List<StoryListingDto> ownStories = ownIds.Count > 0 ? [.. await StoryService.GetListingsByIdsAsync(ownIds, personalScope: true)] : [];
+        return () => (ManageData, Roles, OwnStories, _acceptedAt) = (manageData, roles, ownStories, null);
     }
+
+    private Task ReloadAsync(Place actedAt, bool refused = false)
+    {
+        if (refused) _refusedAt = actedAt;
+        else _acceptedAt = actedAt;
+        return Loader.ReloadAsync(ReadPageAsync, refused);
+    }
+
+    private RenderFragment? OutOfDateAt(Place place) => place != (_acceptedAt ?? _refusedAt) ? null
+        : @<ErrorAlert Messages="@Loader.OutOfDate" ShowSignIn="@Loader.OutOfDateIsSessionExpired" />;
 
     private void HandleUserSelected(UserCardDto user) => _pickedUser = user;
 
@@ -238,8 +252,7 @@
             });
             _pickedUser = null;
             _roleId = null;
-            (string? stale, _createErrorsIsSessionExpired) = await ReloadAfterActionAsync();
-            if (stale is not null) _createErrors.Add(stale);
+            await ReloadAsync(Place.Create);
         }
         catch (StoryAcknowledgmentValidationException ex)
         {
@@ -266,17 +279,14 @@
         try
         {
             await AcknowledgmentService.AcceptAsync(req.StoryId, req.RoleId);
-            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterActionAsync();
-        }
-        catch (Exception ex) when (IsMovedUnderThePage(ex))
-        {
-            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+            await ReloadAsync(Place.Incoming);
         }
         catch (Exception ex)
         {
             _incomingError = Logger.UserMessageFor(ex, "Accepting the credit on story {StoryId} as role {RoleId} failed unexpectedly",
                 req.StoryId, req.RoleId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
+            if (IsMovedUnderThePage(ex)) await ReloadAsync(Place.Incoming, refused: true);
         }
         finally
         {
@@ -292,17 +302,14 @@
         try
         {
             await AcknowledgmentService.DeclineAsync(req.StoryId, req.RoleId);
-            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterActionAsync();
-        }
-        catch (Exception ex) when (IsMovedUnderThePage(ex))
-        {
-            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+            await ReloadAsync(Place.Incoming);
         }
         catch (Exception ex)
         {
             _incomingError = Logger.UserMessageFor(ex, "Declining the credit on story {StoryId} as role {RoleId} failed unexpectedly",
                 req.StoryId, req.RoleId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
+            if (IsMovedUnderThePage(ex)) await ReloadAsync(Place.Incoming, refused: true);
         }
         finally
         {
@@ -318,17 +325,14 @@
         try
         {
             await AcknowledgmentService.RevokeAsync(credit.StoryId, credit.AcknowledgedUserId, credit.RoleId);
-            (_outgoingError, _outgoingErrorIsSessionExpired) = await ReloadAfterActionAsync();
-        }
-        catch (Exception ex) when (IsMovedUnderThePage(ex))
-        {
-            (_outgoingError, _outgoingErrorIsSessionExpired) = await ReloadAfterRefusalAsync(ex);
+            await ReloadAsync(Place.Outgoing);
         }
         catch (Exception ex)
         {
             _outgoingError = Logger.UserMessageFor(ex, "Revoking the credit of user {UserId} on story {StoryId} failed unexpectedly",
                 credit.AcknowledgedUserId, credit.StoryId);
             _outgoingErrorIsSessionExpired = ex is SessionExpiredException;
+            if (IsMovedUnderThePage(ex)) await ReloadAsync(Place.Outgoing, refused: true);
         }
         finally
         {
@@ -336,45 +340,11 @@
         }
     }
 
-    /// <summary>The reload after an accepted action. What it returns goes where the action was taken: nothing once the
-    /// page is loaded, and else that the action went through while the page is out of date, never the failure as its
-    /// refusal.</summary>
-    private async Task<(string? Message, bool IsSessionExpired)> ReloadAfterActionAsync()
-    {
-        try
-        {
-            await ReloadAsync();
-            return (null, false);
-        }
-        catch (Exception ex)
-        {
-            return ("Your action went through, but what this page shows is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the acknowledgments page after an action failed unexpectedly"),
-                ex is SessionExpiredException);
-        }
-    }
-
     // The credit changed under this page: another tab answered it (no longer pending) or its author revoked it
-    // (not found), or its story is gone, which the server answers to a Revoke as not the caller's own.
+    // (not found), or its story is gone, which the server answers to a Revoke as not the caller's own. Read again,
+    // the stale row stops offering what was refused.
     private static bool IsMovedUnderThePage(Exception ex) =>
         ex is StoryAcknowledgmentValidationException or KeyNotFoundException or UnauthorizedAccessException;
-
-    /// <summary>Reloads, so the stale row stops offering what was refused, and returns the refusal for its
-    /// section's alert. A failed reload is added after the refusal, never instead of it.</summary>
-    private async Task<(string Message, bool IsSessionExpired)> ReloadAfterRefusalAsync(Exception refusal)
-    {
-        string message = ExceptionPresenter.GetUserMessage(refusal);
-        try
-        {
-            await ReloadAsync();
-            return (message, false);
-        }
-        catch (Exception ex)
-        {
-            return ($"{message} {Logger.UserMessageFor(ex, "Reloading the acknowledgments page after a refusal failed unexpectedly")}",
-                ex is SessionExpiredException);
-        }
-    }
 
     private static string StatusLabel(StoryAcknowledgmentStatus status) => status switch
     {

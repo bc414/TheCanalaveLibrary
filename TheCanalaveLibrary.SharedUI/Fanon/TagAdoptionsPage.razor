@@ -55,7 +55,8 @@
         {
             <div class="flex flex-col gap-2 border-t border-(--color-border) pt-3">
                 <p class="text-xs font-medium text-(--color-text-muted)">Dismissed (not my character/setting)</p>
-                <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
+                <ErrorAlert Message="@_error" Messages="@Loader.OutOfDate"
+                            ShowSignIn="@(_errorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
                 @foreach (MyTagAdoptionSummaryDto s in Dismissed)
                 {
                     <div class="flex items-center gap-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 opacity-70">
@@ -85,9 +86,17 @@
     // press saved.
     private readonly HashSet<int> _restoring = [];
 
+    private PageLoader Loader => field ??= new(Logger, "the tag adoptions", () => []);
+
     protected override async Task OnInitializedAsync()
     {
-        Summaries ??= (await FanonService.GetMyAdoptionIndexAsync()).ToList();
+        if (Summaries is null) await Loader.ShowAsync(ReadSummariesAsync); // restore-or-fetch
+    }
+
+    private async Task<Action> ReadSummariesAsync()
+    {
+        List<MyTagAdoptionSummaryDto> summaries = [.. await FanonService.GetMyAdoptionIndexAsync()];
+        return () => Summaries = summaries;
     }
 
     private async Task UndismissAsync(int tagId)
@@ -98,7 +107,7 @@
         try
         {
             await FanonWriteService.SetDismissedAsync(tagId, dismissed: false);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadSummariesAsync);
         }
         catch (Exception ex)
         {
@@ -108,21 +117,6 @@
         finally
         {
             _restoring.Remove(tagId);
-        }
-    }
-
-    // Its failure is the lists', never the refusal of the action before it.
-    private async Task ReloadAfterActionAsync()
-    {
-        try
-        {
-            Summaries = (await FanonService.GetMyAdoptionIndexAsync()).ToList();
-        }
-        catch (Exception ex)
-        {
-            _error = "Your action went through, but what this page shows is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the tag adoptions after an action failed unexpectedly");
-            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

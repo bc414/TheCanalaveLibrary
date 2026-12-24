@@ -315,8 +315,7 @@
 
     // The folder (or the chosen parent) is gone under the page: keep the refusal and reload, so the
     // stale row stops offering actions on a folder that no longer exists. A failed reload is added
-    // after the refusal, never instead of it (error-handling.md, the moved-under-the-page rule; the
-    // ModSubmissionsPage/MyStoryLineagesPage shape).
+    // after the refusal, never instead of it.
     private async Task ReloadAfterRefusalAsync()
     {
         int load = _loads;

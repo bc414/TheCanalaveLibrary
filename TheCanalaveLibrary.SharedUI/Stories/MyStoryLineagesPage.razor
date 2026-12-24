@@ -34,6 +34,7 @@
                     <h2 class="text-lg font-semibold text-(--color-text)">Requests to your stories</h2>
 
                     <ErrorAlert Message="@_incomingError" ShowSignIn="@_incomingErrorIsSessionExpired" />
+                    @OutOfDateAt(Place.Incoming)
 
                     @if (ManageData.IncomingRequests.Count == 0)
                     {
@@ -72,6 +73,7 @@
                     <h2 class="text-lg font-semibold text-(--color-text)">Your story lineage</h2>
 
                     <ErrorAlert Message="@_outgoingError" ShowSignIn="@_outgoingErrorIsSessionExpired" />
+                    @OutOfDateAt(Place.Outgoing)
 
                     @if (ManageData.Outgoing.Count == 0)
                     {
@@ -104,6 +106,7 @@
                     <h2 class="text-lg font-semibold text-(--color-text)">Add a lineage link</h2>
 
                     <ErrorAlert Messages="@_createErrors" ShowSignIn="@_createErrorsIsSessionExpired" />
+                    @OutOfDateAt(Place.Create)
 
                     @if (OwnStories.Count == 0)
                     {
@@ -181,8 +184,8 @@
 
     // Persisted across the prerender→interactive handoff — the page's primary fetched content
     // (all of it is rendered directly, so persisting adds no browser exposure). Restored via the
-    // null check in OnInitializedAsync; post-write reloads (ReloadAsync) plain-assign so fresh
-    // server truth always wins.
+    // null check in OnInitializedAsync; every read after that plain-assigns so fresh server truth
+    // always wins.
     [PersistentState] public StoryLineageManageDto? ManageData { get; set; }
     [PersistentState] public IReadOnlyList<StoryLineageTypeDto>? Types { get; set; }
     [PersistentState] public List<StoryListingDto>? OwnStories { get; set; }
@@ -193,6 +196,11 @@
     private bool _outgoingErrorIsSessionExpired;
     private readonly List<string> _createErrors = [];
     private bool _createErrorsIsSessionExpired;
+
+    // That the page is out of date is said in the section of the last action accepted since it was read, which it
+    // confirms, or of the requests if none was: only a refusal there has the page read again.
+    private enum Place { Incoming, Outgoing, Create }
+    private Place? _acceptedAt;
 
     private int? _sourceStoryId;
     private short? _typeId;
@@ -207,26 +215,30 @@
         // check suffices — when [PersistentState] restored the prerender payload, skip the refetch
         // entirely (no "Loading…" flash on hydration).
         if (ManageData is null || Types is null || OwnStories is null)
-            await ReloadAsync();
+            await Loader.ShowAsync(ReadPageAsync);
         _isLoading = false;
     }
 
-    private async Task ReloadAsync()
-    {
-        ManageData = await LineageService.GetManageDataForUserAsync();
-        Types = await LineageService.GetLineageTypesAsync();
+    private PageLoader Loader => field ??= new(Logger, "the lineage page", () => []);
 
-        if (_currentUserId is not null)
-        {
-            IReadOnlyList<int> ownIds = await StoryService.GetStoryIdsByAuthorAsync(_currentUserId.Value);
-            // Personal plane: the author's own stories, whatever their mature setting.
-            OwnStories = ownIds.Count > 0 ? [.. await StoryService.GetListingsByIdsAsync(ownIds, personalScope: true)] : [];
-        }
-        else
-        {
-            OwnStories = [];
-        }
+    private async Task<Action> ReadPageAsync()
+    {
+        StoryLineageManageDto manageData = await LineageService.GetManageDataForUserAsync();
+        IReadOnlyList<StoryLineageTypeDto> types = await LineageService.GetLineageTypesAsync();
+        IReadOnlyList<int> ownIds = _currentUserId is int userId ? await StoryService.GetStoryIdsByAuthorAsync(userId) : [];
+        // Personal plane: the author's own stories, whatever their mature setting.
+        List<StoryListingDto> ownStories = ownIds.Count > 0 ? [.. await StoryService.GetListingsByIdsAsync(ownIds, personalScope: true)] : [];
+        return () => (ManageData, Types, OwnStories, _acceptedAt) = (manageData, types, ownStories, null);
     }
+
+    private Task ReloadAfterActionAsync(Place acceptedAt)
+    {
+        _acceptedAt = acceptedAt;
+        return Loader.ReloadAsync(ReadPageAsync);
+    }
+
+    private RenderFragment? OutOfDateAt(Place place) => place != (_acceptedAt ?? Place.Incoming) ? null
+        : @<ErrorAlert Messages="@Loader.OutOfDate" ShowSignIn="@Loader.OutOfDateIsSessionExpired" />;
 
     // Source changed — the target picker's ExcludeStoryId changed too; drop a stale pick that may
     // now equal the (new) source.
@@ -250,8 +262,7 @@
             });
             _targetStory = null;
             _typeId = null;
-            (string? stale, _createErrorsIsSessionExpired) = await ReloadAfterActionAsync();
-            if (stale is not null) _createErrors.Add(stale);
+            await ReloadAfterActionAsync(Place.Create);
         }
         catch (StoryLineageValidationException ex)
         {
@@ -278,18 +289,14 @@
         try
         {
             await LineageService.ApproveLineageAsync(req.SourceStoryId, req.TargetStoryId, req.TypeId);
-            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterActionAsync();
-        }
-        catch (Exception ex) when (IsMovedUnderThePage(ex))
-        {
-            _incomingError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync();
+            await ReloadAfterActionAsync(Place.Incoming);
         }
         catch (Exception ex)
         {
             _incomingError = Logger.UserMessageFor(ex, "Approving lineage {SourceStoryId} → {TargetStoryId} failed unexpectedly",
                 req.SourceStoryId, req.TargetStoryId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
+            if (IsMovedUnderThePage(ex)) await Loader.ReloadAsync(ReadPageAsync, refused: true);
         }
         finally
         {
@@ -305,18 +312,14 @@
         try
         {
             await LineageService.RejectLineageAsync(req.SourceStoryId, req.TargetStoryId, req.TypeId);
-            (_incomingError, _incomingErrorIsSessionExpired) = await ReloadAfterActionAsync();
-        }
-        catch (Exception ex) when (IsMovedUnderThePage(ex))
-        {
-            _incomingError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync();
+            await ReloadAfterActionAsync(Place.Incoming);
         }
         catch (Exception ex)
         {
             _incomingError = Logger.UserMessageFor(ex, "Rejecting lineage {SourceStoryId} → {TargetStoryId} failed unexpectedly",
                 req.SourceStoryId, req.TargetStoryId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
+            if (IsMovedUnderThePage(ex)) await Loader.ReloadAsync(ReadPageAsync, refused: true);
         }
         finally
         {
@@ -324,45 +327,12 @@
         }
     }
 
-    // The reload after an accepted action. What it returns goes where the action was taken: nothing once the page is
-    // loaded, and else that the action went through while the page is out of date, never the failure as its refusal.
-    private async Task<(string? Message, bool IsSessionExpired)> ReloadAfterActionAsync()
-    {
-        try
-        {
-            await ReloadAsync();
-            return (null, false);
-        }
-        catch (Exception ex)
-        {
-            return ("Your action went through, but what this page shows is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the lineage page after an action failed unexpectedly"),
-                ex is SessionExpiredException);
-        }
-    }
-
     // The request changed under this page: another tab (or a concurrent click) already approved it,
     // so it is no longer Pending (a 400), or the requester removed it (a 404). The listed row is stale,
-    // and its Reject would now act on whatever the row became, revoking an approval made elsewhere.
+    // and its Reject would now act on whatever the row became, revoking an approval made elsewhere: read
+    // again, it no longer offers either.
     private static bool IsMovedUnderThePage(Exception ex) =>
         ex is StoryLineageValidationException or KeyNotFoundException;
-
-    // Keep the refusal's message, and reload so the stale row no longer offers Approve/Reject (the
-    // ModSubmissionsPage shape; error-handling.md §"Layered error boundaries"). A failed reload is
-    // reported after the refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
-    {
-        try
-        {
-            await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            string reloadError = Logger.UserMessageFor(ex, "Reloading the lineage page after a refusal failed unexpectedly");
-            _incomingError = _incomingError is null ? reloadError : $"{_incomingError} {reloadError}";
-            _incomingErrorIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
 
     private async Task HandleRemoveAsync(StoryLineageOutgoingDto link)
     {
@@ -372,7 +342,7 @@
         try
         {
             await LineageService.DeleteLineageAsync(link.SourceStoryId, link.TargetStoryId, link.TypeId);
-            (_outgoingError, _outgoingErrorIsSessionExpired) = await ReloadAfterActionAsync();
+            await ReloadAfterActionAsync(Place.Outgoing);
         }
         catch (Exception ex)
         {

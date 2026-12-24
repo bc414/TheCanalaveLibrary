@@ -214,6 +214,25 @@ public class AcceptedActionReloadTests
     }
 
     [Fact]
+    public async Task AnAdoption_WhoseReloadFails_IsConfirmedByItsResultAlone_AndADismissalByTheAlert()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TagAdoptionDetailPage), new Route { ["TagId"] = 7 });
+        await desk.SettleAsync();
+
+        desk.RefuseNext(nameof(IFanonReadService.GetMyAdoptionPageAsync), new InvalidOperationException("A fault."));
+        Press("Adopt")(cut);
+        await desk.SettleAsync();
+        cut.Markup.Should().Contain("Adopted on");
+        cut.Find("[role='alert']").TextContent.Should().Contain("What this page shows is out of date");
+
+        desk.RefuseNext(nameof(IFanonReadService.GetMyAdoptionPageAsync), new InvalidOperationException("A fault."));
+        Press("Not my character/setting — dismiss (reversible)")(cut);
+        await desk.SettleAsync();
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your action went through");
+    }
+
+    [Fact]
     public async Task APostedComment_WhoseReloadFails_LeavesThePagerOnThePageShown()
     {
         await using AnswerDesk desk = new();
@@ -388,6 +407,11 @@ public class AcceptedActionReloadTests
             first: Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>")),
             second: Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync()));
 
+    [Fact]
+    public Task AReloadThatFails_LeavesTheRefusalOfATagRestoredMeanwhile() =>
+        LeavesTheLaterRefusalAsync(typeof(TagAdoptionsPage), [], "GetMyAdoptionIndexAsync", "SetDismissedAsync",
+            first: PressNth("Restore", 0), second: PressNth("Restore", 1), before: DismissTheTags, reloadFails: true);
+
     public sealed record Overlap(Type Component, Route Parameters, string Refused, string Accepted, string Read, string Typed,
         Action<IRenderedComponent<DynamicComponent>>[] Before, Action<IRenderedComponent<DynamicComponent>> First,
         Action<IRenderedComponent<DynamicComponent>> Second, Action<IRenderedComponent<DynamicComponent>> Third)
@@ -439,6 +463,8 @@ public class AcceptedActionReloadTests
             new(typeof(GroupPage), new() { ["GroupId"] = 7 }, "AddStoryAsync", "UnassignStoryFromFolderAsync", "GetByIdAsync", "[aria-labelledby='group-add-story-label']",
                 [Press("+ Add Story")], Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author"))),
                 Press("Leave"), Press("×")),
+            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "SetDismissedAsync", "AdoptAsync", "GetMyAdoptionPageAsync", "h1",
+                [], Press("Not my character/setting — dismiss (reversible)"), PressNth("Adopt", 0), PressNth("Adopt", 1)),
         ];
     }
 
@@ -631,6 +657,12 @@ public class AcceptedActionReloadTests
                 Press("Act")(cut);
                 Press("No action")(cut);
             }, "the resolved box", cut => cut.Find("input[type=checkbox]").Change(true), TwoToClaim),
+            new(typeof(TagAdoptionsPage), [], "GetMyAdoptionIndexAsync", "SetDismissedAsync", PressNth("Restore", 0), PressNth("Restore", 1),
+                "a restored tag", PressNth("Restore", 1), DismissTheTags),
+            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "GetMyAdoptionPageAsync", "SetDismissedAsync", Press("Adopt"),
+                Press("Not my character/setting — dismiss (reversible)"), "an adoption", Press("Adopt")),
+            new(typeof(MyAcknowledgmentsPage), [], "GetManageDataForUserAsync", "RevokeAsync", Press("Accept"), Press("Revoke"), "a revoke", Press("Revoke")),
+            new(typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync", "DeleteLineageAsync", Press("Approve"), Press("Remove"), "a removal", Press("Remove")),
         ];
     }
 
@@ -762,6 +794,46 @@ public class AcceptedActionReloadTests
         await desk.SettleAsync();
         await refuseInFoldersAsync();
         cut.Find("aside [role='alert']").TextContent.Should().Contain("What this page shows is out of date", "it has been read since the accepted ones");
+    }
+
+    // Each section of these two pages has alerts of its own, and any action taken in one reads the whole page again.
+    [Theory]
+    [InlineData(typeof(MyAcknowledgmentsPage), "Accept", "Revoke", nameof(IStoryAcknowledgmentWriteService.RevokeAsync))]
+    [InlineData(typeof(MyStoryLineagesPage), "Remove", "Approve", nameof(IStoryLineageWriteService.ApproveLineageAsync))]
+    public async Task APageOfSectionsLeftOutOfDate_SaysSoWhereTheActionWasAccepted_ThoughOneInAnotherSectionIsRefused(
+        Type page, string accepts, string refuses, string refused)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, new Route());
+        await desk.SettleAsync();
+        async Task pressAsync(string button, bool reloadFails)
+        {
+            if (reloadFails) desk.RefuseNext("GetManageDataForUserAsync", new InvalidOperationException("A fault."));
+            Press(button)(cut);
+            await desk.SettleAsync();
+        }
+        async Task refuseAsync()
+        {
+            desk.HoldNext(refused, new KeyNotFoundException());
+            await pressAsync(refuses, reloadFails: true);
+            await desk.ReleaseAsync();
+        }
+        string alertsBy(string button) => string.Join(' ', cut.FindAll("section")
+            .Single(s => s.QuerySelectorAll("button").Any(b => b.TextContent.Trim() == button)).QuerySelectorAll("[role='alert']").Select(a => a.TextContent));
+
+        await pressAsync(accepts, reloadFails: true);
+        await refuseAsync();
+        alertsBy(accepts).Should().Contain("Your action went through").And.NotContain(ExceptionPresenter.NotFoundMessage);
+        alertsBy(refuses).Should().Contain(ExceptionPresenter.NotFoundMessage).And.NotContain("out of date");
+
+        await pressAsync(accepts, reloadFails: false);
+        alertsBy(accepts).Should().BeEmpty("the page has been read again");
+        alertsBy(refuses).Should().Contain(ExceptionPresenter.NotFoundMessage);
+
+        await refuseAsync();
+        alertsBy(accepts).Should().BeEmpty();
+        alertsBy(refuses).Should().Contain("What this page shows is out of date", "nothing has been accepted since it was read")
+            .And.NotContain("try again", "it would read as the refused action's");
     }
 
     [Fact]
@@ -979,16 +1051,24 @@ public class AcceptedActionReloadTests
         cut.FindComponent<ModReportsPage>().Render();
     }
 
+    /// <summary>Has every tag shown be a dismissed one, whose adoption can be restored.</summary>
+    private static void DismissTheTags(IRenderedComponent<DynamicComponent> cut)
+    {
+        TagAdoptionsPage page = cut.FindComponent<TagAdoptionsPage>().Instance;
+        page.Summaries = [.. page.Summaries!.Select(s => s with { IsDismissed = true })];
+        cut.FindComponent<TagAdoptionsPage>().Render();
+    }
+
     private static async Task LeavesTheLaterRefusalAsync(Type page, Route parameters, string reload, string refused,
         Action<IRenderedComponent<DynamicComponent>> first, Action<IRenderedComponent<DynamicComponent>> second,
-        Action<IRenderedComponent<DynamicComponent>>? before = null)
+        Action<IRenderedComponent<DynamicComponent>>? before = null, bool reloadFails = false)
     {
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = desk.Open(page, parameters);
         await desk.SettleAsync();
         before?.Invoke(cut);
 
-        desk.HoldNext(reload);
+        desk.HoldNext(reload, reloadFails ? new InvalidOperationException("A fault.") : null);
         first(cut);
         await desk.SettleAsync();
         desk.Held.Should().Be(reload, "the page reloads after the action");
@@ -998,5 +1078,6 @@ public class AcceptedActionReloadTests
         await desk.ReleaseAsync();
 
         cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
+        cut.Markup.Contains("out of date").Should().Be(reloadFails);
     }
 }

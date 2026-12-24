@@ -126,8 +126,7 @@ public class AcceptedActionReloadTests
     // its own place for the message, or adds it, leaves this list, and none joins it.
     private static readonly string[] ReplacingAnActionsMessage =
     [
-        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "TagAdoptionDetailPage.razor ReloadAfterActionAsync",
-        "TagAdoptionsPage.razor ReloadAfterActionAsync", "ModSubmissionsPage.razor ReloadAfterActionAsync",
+        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "ModSubmissionsPage.razor ReloadAfterActionAsync",
         "NotificationsPage.razor ReloadAfterMarkAllReadAsync", "ProfilePage.razor ReloadVouchesAfterRemovalAsync",
         "SettingsPage.razor ReloadExternalAccountsAsync", "StoryEditorPage.razor ReloadLinkStatusAfterRequestAsync",
     ];

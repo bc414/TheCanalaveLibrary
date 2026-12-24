@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.SharedUI;
 /// <summary>
 /// One read of a page, which the page may ask for again before it is answered: a move, a page turn, the reload after an
 /// action. Only the last one asked for is shown, and after a failed reload the page says that what it shows is out of
-/// date, until a read has succeeded. On trial (owner ruling).
+/// date, until a read has succeeded.
 /// <para>
 /// A read keeps its answers in locals and returns what puts them on the page, which runs only if no later read has been
 /// asked for. Each call ends with the last read asked for, so what comes after it sees what the page shows by then. What
