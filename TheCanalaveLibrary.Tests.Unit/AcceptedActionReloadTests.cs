@@ -134,8 +134,7 @@ public class AcceptedActionReloadTests
     // These take no other action of that place while one is on its way, so nothing stands there.
     private static readonly string[] ReplacingNothing =
     [
-        "PollView.razor ReloadAfterActionAsync", "ReadItLaterRecommendationCard.razor RaiseSavedAsync",
-        "RecommendationSection.razor ReloadMarksAfterReadItLaterAsync", "SeriesCreateEditPage.razor ReloadMembersAfterActionAsync",
+        "ReadItLaterRecommendationCard.razor RaiseSavedAsync", "RecommendationSection.razor ReloadMarksAfterReadItLaterAsync",
     ];
 
     [Fact]
