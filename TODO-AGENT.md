@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0339
+next id: TA-0340
 
 ## Entries
 
@@ -903,4 +903,10 @@ next id: TA-0339
 - do: a member acts on a tag's adoption page, a group's page or a list's page, moves to another tag, group or list and back before the answer, and the answer comes while the page is read anew: when the reload after that action then fails, the page no longer says only `Loading…`, but shows what it read for the move or says that it could not be read
 - why: the reload takes the place of the move's read, whose good answer is dropped, and its failure is said only on a page that shows something, so nothing more is on its way; seen in a component test on the three pages by TA-0315's builder on 2026-12-23, and on the running adoption page in WebAssembly by its correctness reviewer that day; older than that item on the adoption page too, by reading
 - code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
+- added: 2026-12-23
+
+### TA-0339 · bug · Give me more pressed on Discover before its first stories are there leaves the page with the wrong ones
+- do: on Discover, Give me more adds only to a list that the page's own first load, or a filter applied since, has brought; pressed before that, it leaves the first load's stories as they would have come: without what the reader's exclusions hide, with the tags of the saved selection a link opened, and in the reader's own sort with its pager
+- why: the button is there as soon as the page is, and a batch that arrives before the reader's search defaults or the link's selection is taken for stories restored from the server's render, so the first load never asks for its own; seen on 2026-12-23 by TA-0254's builder in a component test, before that item's change and after it: with either read held back, the one batch asked for went without what that read brought, while the filter panel then showed it, and by its correctness reviewer the same day in WebAssembly with the search defaults held, as a reader who sorts by date: the three random stories stayed, with no pager, under a panel that by then said by date and had `Hide stories I've ignored` ticked; by reading, on a page sorted by date that came with the server's render, the same press before the reader's settings are read adds random stories to the page, and its pager then counts only the stories on it: two pages at most, however many the list has; it shares its cause with TA-0331, a press taken before what the first load reads is known
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
 - added: 2026-12-23
