@@ -112,9 +112,27 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private int _reads;
+    private int _saves; // counts the ticks and lists saved, which the menu shows without a read
+
+    // Shows the lists as the last read asked for brings them.
+    private async Task ReadMembershipsAsync()
+    {
+        int read = ++_reads, saves;
+        List<CustomListMembershipDto> memberships;
+        do
+        {
+            saves = _saves;
+            memberships = await CustomListService.GetMyListMembershipsAsync(StoryId);
+            if (read != _reads) return;
+        } while (saves != _saves); // the answer may be older than one saved meanwhile
+        _memberships = memberships;
+    }
+
     // The row is found by its id: a list added meanwhile may have moved it, or a reload dropped it.
     private void ShowTick(int listId, bool onList)
     {
+        _saves++;
         int i = _memberships?.FindIndex(l => l.CustomListId == listId) ?? -1;
         if (i >= 0) _memberships![i] = _memberships[i] with { ContainsStory = onList };
     }
@@ -128,7 +146,7 @@
         _errorsIsSessionExpired = false;
         try
         {
-            _memberships = await CustomListService.GetMyListMembershipsAsync(StoryId);
+            await ReadMembershipsAsync().UnlessOvertaken(() => _reads, Logger); // closed and opened again meanwhile, it reads anew
         }
         catch (Exception ex)
         {
@@ -185,7 +203,7 @@
     {
         try
         {
-            _memberships = await CustomListService.GetMyListMembershipsAsync(StoryId);
+            await ReadMembershipsAsync().UnlessOvertaken(() => _reads, Logger);
         }
         catch (Exception ex)
         {
@@ -197,6 +215,7 @@
     private async Task CreateAndAddAsync()
     {
         if (_savingNewList || string.IsNullOrWhiteSpace(_newListName)) return; // emptied once the list is made
+        string name = _newListName;
         _savingNewList = true;
         _errors = null;
         _errorsIsSessionExpired = false;
@@ -204,8 +223,8 @@
         try
         {
             // New lists default private (settled 2026-07-13); publish later from the list page.
-            int listId = await CustomListService.CreateListAsync(_newListName, isPublic: false);
-            created = new(listId, _newListName.Trim(), false);
+            int listId = await CustomListService.CreateListAsync(name, isPublic: false);
+            created = new(listId, name.Trim(), false);
         }
         catch (Exception ex)
         {
@@ -218,10 +237,10 @@
         }
 
         // The list exists by now, so it joins the others before the add, whose refusal leaves it there to click.
+        _saves++;
         _memberships!.Add(created);
         _memberships.Sort((a, b) => string.Compare(a.ListName, b.ListName, StringComparison.OrdinalIgnoreCase));
-        _newListName = "";
-        _creating = false;
+        if (_newListName == name) (_newListName, _creating) = ("", false); // one typed meanwhile is the next list's
         await ToggleMembershipAsync(created);
     }
 }

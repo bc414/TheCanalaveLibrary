@@ -81,7 +81,7 @@
                        ("Split chapters at:"), which WCAG 2.5.3 flags (aria-label always wins over
                        label[for] in accessible-name computation). *@
                     <select id="chapter-import-split-strategy" value="@_strategy" @onchange="HandleStrategyChanged"
-                            disabled="@_isParsing"
+                            disabled="@(_isParsing || _isCommitting)"
                             class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-sm text-(--color-text)">
                         @foreach (SplitStrategy strategy in _parsed.AvailableStrategies)
                         {
@@ -172,8 +172,14 @@
         ResetResults();
     }
 
+    // Counts the imports begun and given up: another kind can be chosen while a file is read or its chapters are created,
+    // and the answer is then neither offered under that kind nor takes away what was read for it.
+    private int _imports;
+
     private void ResetResults()
     {
+        _imports++;
+        _isParsing = false;
         _parsed = null;
         _drafts = null;
         _documentWarnings = [];
@@ -193,6 +199,7 @@
             return;
         }
 
+        int import = _imports;
         _isParsing = true;
         try
         {
@@ -211,16 +218,17 @@
                 {
                     await using Stream stream = file.OpenReadStream(ImportLimits.MaxFileBytes);
                     ImportedChapterDraft draft = await ImportService.ParseSingleAsync(stream, file.Name, format.Value);
+                    if (import != _imports) return;
                     // Title: the file's first heading, else the filename (settled).
                     drafts.Add(draft.Title is not null
                         ? draft
                         : draft with { Title = Path.GetFileNameWithoutExtension(file.Name) });
                 }
-                catch (ImportException ex)
+                catch (ImportException ex) when (import == _imports)
                 {
                     _errors.Add(ex.Message); // per-file failure never aborts the batch
                 }
-                catch (IOException)
+                catch (IOException) when (import == _imports)
                 {
                     _errors.Add(TooLargeMessage(file.Name));
                 }
@@ -230,13 +238,14 @@
                 _drafts = drafts;
             }
         }
+        catch (Exception ex) when (import != _imports) { LogGivenUp(ex); }
         catch (Exception ex)
         {
             ShowParseFailure(ex);
         }
         finally
         {
-            _isParsing = false;
+            if (import == _imports) _isParsing = false;
         }
     }
 
@@ -256,15 +265,15 @@
             return;
         }
 
+        int import = _imports;
         _isParsing = true;
         try
         {
             await using Stream stream = e.File.OpenReadStream(ImportLimits.MaxFileBytes);
-            _parsed = await ImportService.ParseDocumentAsync(stream, e.File.Name, format.Value);
-            _strategy = _parsed.SuggestedStrategy;
-            _drafts = _parsed.Drafts;
-            _documentWarnings = _parsed.Warnings.ToList();
+            ImportParseResult parsed = await ImportService.ParseDocumentAsync(stream, e.File.Name, format.Value);
+            if (import == _imports) ShowParsed(parsed);
         }
+        catch (Exception ex) when (import != _imports) { LogGivenUp(ex); }
         catch (ImportException ex)
         {
             _errors.Add(ex.Message);
@@ -279,9 +288,20 @@
         }
         finally
         {
-            _isParsing = false;
+            if (import == _imports) _isParsing = false;
         }
     }
+
+    private void ShowParsed(ImportParseResult parsed)
+    {
+        _parsed = parsed;
+        _strategy = parsed.SuggestedStrategy;
+        _drafts = parsed.Drafts;
+        _documentWarnings = parsed.Warnings.ToList();
+    }
+
+    private void LogGivenUp(Exception ex) =>
+        Logger.LogUnshown(ex, "Reading an import for story {StoryId} failed after it was given up", StoryId);
 
     private static string TooLargeMessage(string fileName) =>
         $"\"{fileName}\" is larger than {ImportLimits.MaxFileBytes / (1024 * 1024)} MB.";
@@ -311,11 +331,14 @@
         _strategy = strategy;
         _errors.Clear();
         _errorsIsSessionExpired = false;
+        int import = _imports;
         _isParsing = true;
         try
         {
-            _drafts = await ImportService.ResplitAsync(_parsed, strategy);
+            IReadOnlyList<ImportedChapterDraft> drafts = await ImportService.ResplitAsync(_parsed, strategy);
+            if (import == _imports) _drafts = drafts;
         }
+        catch (Exception ex) when (import != _imports) { LogGivenUp(ex); }
         catch (ImportException ex)
         {
             _errors.Add(ex.Message); // presentation-safe by contract, as on the parse paths
@@ -330,7 +353,7 @@
         }
         finally
         {
-            _isParsing = false;
+            if (import == _imports) _isParsing = false;
         }
     }
 
@@ -339,14 +362,15 @@
     private async Task HandleEpubSelected(InputFileChangeEventArgs e)
     {
         ResetResults();
+        int import = _imports;
         _isParsing = true;
         try
         {
             await using Stream stream = e.File.OpenReadStream(ImportLimits.MaxFileBytes);
-            _parsed = await ImportService.ParseEpubAsync(stream);
-            _drafts = _parsed.Drafts;
-            _documentWarnings = _parsed.Warnings.ToList();
+            ImportParseResult parsed = await ImportService.ParseEpubAsync(stream);
+            if (import == _imports) ShowParsed(parsed);
         }
+        catch (Exception ex) when (import != _imports) { LogGivenUp(ex); }
         catch (ImportException ex)
         {
             _errors.Add(ex.Message);
@@ -361,7 +385,7 @@
         }
         finally
         {
-            _isParsing = false;
+            if (import == _imports) _isParsing = false;
         }
     }
 
@@ -372,6 +396,7 @@
         if (_isCommitting || _drafts is null) return; // null once they are created
         _errors.Clear();
         _errorsIsSessionExpired = false;
+        int import = _imports;
         _isCommitting = true;
         try
         {
@@ -393,16 +418,15 @@
                 created++;
             }
 
+            if (import == _imports) ResetResults();
             _successMessage = $"{created} chapter{(created == 1 ? "" : "s")} created as drafts — " +
                               "publish each from its chapter page when ready.";
-            _parsed = null;
-            _drafts = null;
-            _documentWarnings = [];
             await OnChaptersImported.InvokeAsync(created);
         }
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Bulk chapter import commit failed for story {StoryId}", StoryId);
+            if (import != _imports) _errors.Add("Your earlier import was not finished.");
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
         }

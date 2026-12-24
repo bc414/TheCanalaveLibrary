@@ -268,6 +268,7 @@
         if (Group is null || _busy || string.IsNullOrWhiteSpace(_newName)) return;
 
         int load = _loads;
+        (string name, int? parentId, Rating maxRating) = (_newName, _newParentFolderId, _newMaxRating);
         ClearErrors();
         _busy = true;
         try
@@ -275,15 +276,19 @@
             await GroupService.CreateFolderAsync(new CreateFolderDto
             {
                 GroupId        = GroupId,
-                ParentFolderId = _newParentFolderId,
-                Name           = _newName,
-                MaxRating      = _newMaxRating
+                ParentFolderId = parentId,
+                Name           = name,
+                MaxRating      = maxRating
             });
             if (load != _loads) return;
 
-            _newName = string.Empty;
-            _newMaxRating = Group.MaxContentRating;
-            _newParentFolderId = null;
+            // A name typed meanwhile is the next folder's, with what is picked beside it; so is what was picked anew.
+            if (_newName == name)
+            {
+                _newName = string.Empty;
+                if (_newMaxRating == maxRating) _newMaxRating = Group.MaxContentRating;
+                if (_newParentFolderId == parentId) _newParentFolderId = null;
+            }
             await Loader.ReloadAsync(ReadFoldersAsync);
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Creating a folder"); }
@@ -297,7 +302,7 @@
         {
             // The chosen parent was deleted (another admin or tab) after this page loaded.
             _errors.Add("That parent folder no longer exists.");
-            _newParentFolderId = null;
+            if (_newParentFolderId == parentId) _newParentFolderId = null;
             await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
         }
         catch (Exception ex) { ShowFailure(ex, "Creating a folder"); }
@@ -348,14 +353,14 @@
     {
         if (_busy || string.IsNullOrWhiteSpace(_editName)) return;
 
-        int load = _loads;
+        (int load, string name) = (_loads, _editName);
         ClearErrors();
         _busy = true;
         try
         {
-            await GroupService.RenameFolderAsync(folderId, _editName);
+            await GroupService.RenameFolderAsync(folderId, name);
             if (load != _loads) return;
-            _editingFolderId = null;
+            if (_editName == name) _editingFolderId = null; // more typed meanwhile is still to be saved
             await Loader.ReloadAsync(ReadFoldersAsync);
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Renaming a folder"); }

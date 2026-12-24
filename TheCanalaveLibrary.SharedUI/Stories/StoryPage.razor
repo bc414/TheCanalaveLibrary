@@ -340,6 +340,7 @@ else
     private async Task LoadStoryAsync(bool restore)
     {
         int load = ++_loads;
+        _chapterReads++; // one still on its way is of the story left
         _isLoading = true;
         _notFound = false;
         _loadedStoryId = StoryId;
@@ -413,15 +414,19 @@ else
     // on the list stays even with no chapter left, since it holds the refusal.
     private bool _chaptersReloaded;
 
-    private async Task ReloadChaptersAsync()
+    private int _chapterReads; // a second mark can be refused while the read after the first is on its way: only the last is shown
+
+    private Task ReloadChaptersAsync() => ReadChaptersAgainAsync().UnlessOvertaken(() => _chapterReads, Logger);
+
+    private async Task ReadChaptersAgainAsync()
     {
-        int load = _loads;
+        int read = ++_chapterReads;
         _chaptersReloaded = true;
         IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
-        if (load != _loads) return;
+        if (read != _chapterReads) return;
         Chapters = chapters.ToArray();
         IReadOnlyList<StoryArcDto> arcs = await StoryArcReadService.GetArcsForStoryAsync(StoryId);
-        if (load == _loads) _arcs = arcs;
+        if (read == _chapterReads) _arcs = arcs;
     }
 
     // The panel reports each flush the server accepted; the page's copy feeds the recommendation

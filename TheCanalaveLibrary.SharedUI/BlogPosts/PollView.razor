@@ -362,26 +362,28 @@
         }
     }
 
-    private Task SubmitVoteAsync() => RunAsync(async () =>
-        await ApplyVoteResultAsync(await PollService.VoteAsync(Poll.PollId, [.. Picked.Options], Picked.Anonymously)));
+    private Task SubmitVoteAsync() => VoteAsync([.. Picked.Options]);
 
-    private Task RetractVoteAsync() => RunAsync(async () =>
-        await ApplyVoteResultAsync(await PollService.VoteAsync(Poll.PollId, [], Picked.Anonymously)));
+    private Task RetractVoteAsync() => VoteAsync([]);
 
     /// <summary>
     /// A null vote result means the withdrawal landed on a poll this viewer can no longer see (its
     /// post was hidden after the page loaded — owner ruling). The parent drops it, exactly as
     /// after a delete.
     /// </summary>
-    private async Task ApplyVoteResultAsync(PollDto? updated)
+    private Task VoteAsync(int[] optionIds) => RunAsync(async () =>
     {
+        (int[] picked, bool anonymously) = ([.. Picked.Options], Picked.Anonymously);
+        PollDto? updated = await PollService.VoteAsync(Poll.PollId, optionIds, anonymously);
         if (updated is not null)
         {
             Poll = updated;
-            PickStoredVote();
+            // The picks as they were pressed go by the vote now stored; those changed meanwhile are not yet sent.
+            Picked.Poll = updated with { ViewerVotedOptionIds = picked, ViewerVotedAnonymously = anonymously };
+            KeepUnsentPicks();
         }
         await RaiseAsync(updated);
-    }
+    });
 
     private Task RaiseAsync(PollDto? to) => OnPollChanged.InvokeAsync(new(_from!, to));
 

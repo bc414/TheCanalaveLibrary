@@ -1,6 +1,8 @@
 @page "/news"
 @namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.Extensions.Logging
 @inject IBlogPostReadService BlogPostService
+@inject ILogger<NewsPage> Logger
 
 @* Site announcements feed (WU-SiteNews) — the public /news list. Mirrors PollsPage's
    [PersistentState] fetch-once shape. Moderators/admins get a "New Announcement" link and, via
@@ -83,24 +85,27 @@
         // (The service demotes a non-manager's includeUnpublished server-side regardless —
         // this flag is affordance, not the control.)
         if (Posts is null || _isManager)
-            await LoadAsync();
+            await Loader.ShowAsync(ReadPostsAsync);
 
         _isLoading = false;
     }
 
-    private async Task LoadAsync()
+    // Shows only the last page asked for: on a circuit a second click on the pager can come before the browser has taken
+    // the pager away.
+    private PageLoader Loader => field ??= new(Logger, "the site announcements", () => []);
+
+    private async Task<Action> ReadPostsAsync()
     {
         (BlogPostListingDto[] items, int totalCount) = await BlogPostService.GetSiteAnnouncementsAsync(
             _page, PageSize, includeUnpublished: _isManager);
-        Posts = items;
-        TotalCount = totalCount;
+        return () => (Posts, TotalCount) = (items, totalCount);
     }
 
     private async Task HandlePageChangedAsync(int page)
     {
         _page = page;
         _isLoading = true;
-        await LoadAsync();
+        await Loader.ShowAsync(ReadPostsAsync);
         _isLoading = false;
     }
 }

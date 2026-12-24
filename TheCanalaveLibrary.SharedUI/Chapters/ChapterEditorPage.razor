@@ -503,6 +503,12 @@ else
         if (_viewModel.ServerValidationErrors == _importRefusal) _viewModel.ClearServerErrors();
     }
 
+    // Another file may have been imported while this one was being used.
+    private void TakeOffOffer(ImportedChapterDraft draft)
+    {
+        if (ReferenceEquals(_importedDraft, draft)) _importedDraft = null;
+    }
+
     private async Task ApplyDraftAsync(ImportedChapterDraft draft)
     {
         if (_form is null) return;
@@ -516,12 +522,12 @@ else
 
     private async Task ApplyImportToEditorAsync()
     {
-        if (_importedDraft is null || !_inFlight.Add("replace")) return;
+        if (_importedDraft is not { } draft || !_inFlight.Add("replace")) return;
         _viewModel.ClearServerErrors();
         try
         {
-            await ApplyDraftAsync(_importedDraft);
-            _importedDraft = null;
+            await ApplyDraftAsync(draft);
+            TakeOffOffer(draft);
         }
         catch (Exception ex)
         {
@@ -541,7 +547,7 @@ else
 
     private async Task AddImportAsVersionAsync()
     {
-        if (_importedDraft is null || _chapterId is null || !_inFlight.Add("import")) return;
+        if (_importedDraft is not { } draft || _chapterId is null || !_inFlight.Add("import")) return;
         _viewModel.ClearServerErrors();
         try
         {
@@ -549,11 +555,11 @@ else
             {
                 StoryId = StoryId,
                 Title = null, // keep the chapter's existing title
-                ChapterText = _importedDraft.Html,
+                ChapterText = draft.Html,
                 Rating = null, // inherit
                 VersionName = "Imported"
             });
-            _importedDraft = null;
+            TakeOffOffer(draft);
             await ReloadVersionsAfterActionAsync();
         }
         catch (Exception ex)

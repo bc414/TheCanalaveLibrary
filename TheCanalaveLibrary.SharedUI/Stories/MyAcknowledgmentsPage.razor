@@ -241,7 +241,7 @@
     // refused over what the first has done.
     private async Task HandleRequestAsync()
     {
-        if (_busy || _storyId is null || _roleId is null || _pickedUser is null) return;
+        if (_busy || _storyId is not int storyId || _roleId is not short roleId || _pickedUser is not { } user) return;
         _createErrors.Clear();
         _createErrorsIsSessionExpired = false;
         _busy = true;
@@ -249,12 +249,12 @@
         {
             await AcknowledgmentService.RequestAcknowledgmentAsync(new CreateStoryAcknowledgmentDto
             {
-                StoryId = _storyId.Value,
-                AcknowledgedUserId = _pickedUser.UserId,
-                AcknowledgmentRoleId = _roleId.Value
+                StoryId = storyId,
+                AcknowledgedUserId = user.UserId,
+                AcknowledgmentRoleId = roleId
             });
-            _pickedUser = null;
-            _roleId = null;
+            // Anything picked anew meanwhile makes the form the next credit's.
+            if ((_storyId, _roleId, _pickedUser) == (storyId, roleId, user)) (_roleId, _pickedUser) = (null, null);
             await ReloadAsync(Place.Create);
         }
         catch (StoryAcknowledgmentValidationException ex)
@@ -265,7 +265,7 @@
         catch (Exception ex)
         {
             _createErrors.Add(Logger.UserMessageFor(ex, "Crediting user {UserId} on story {StoryId} failed unexpectedly",
-                _pickedUser?.UserId, _storyId));
+                user.UserId, storyId));
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally

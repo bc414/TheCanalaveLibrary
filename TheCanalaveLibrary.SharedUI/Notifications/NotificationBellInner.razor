@@ -139,13 +139,8 @@
             UnreadCount = restored;
         }
 
-        // Parallel loads are safe: each read-service method creates its own short-lived
-        // DbContext from IDbContextFactory (layer2-services.md "Read-context concurrency").
-        // ??= — restore-or-fetch for the count; the preview always loads fresh.
-        var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
-        UnreadCount ??= await NotificationService.GetUnreadCountAsync();
-        _preview      = await previewTask;
-        if (_marksSaved > 0) await RefreshAsync(); // marked while these were on their way, so they may be older
+        // Restore-or-fetch for the count; the preview always loads fresh.
+        await ReadAsync(UnreadCount).UnlessOvertaken(() => _reads, Logger);
     }
 
     private Task PersistCountAsync()
@@ -181,19 +176,7 @@
     {
         try
         {
-            int marks, count;
-            NotificationDto[] preview;
-            do
-            {
-                marks = _marksSaved;
-                // Parallel loads are safe — see the OnInitializedAsync comment above. Both re-fetch
-                // fresh here (no ??= — a navigation-triggered refresh must reflect the current count,
-                // not restore a stale persisted one).
-                var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
-                count   = await NotificationService.GetUnreadCountAsync();
-                preview = await previewTask;
-            } while (marks != _marksSaved); // the answers may be older than one marked read meanwhile
-            (_preview, UnreadCount) = (preview, count); // together: ShowRead takes one off the count by what the preview shows
+            await ReadAsync();
         }
         catch (Exception ex)
         {
@@ -201,6 +184,27 @@
             // still leave a trace (logging.md §"No silent catches").
             Logger.LogWarning(ex, "Notification refresh failed — showing last-known state");
         }
+    }
+
+    private int _reads; // each page opened reads the bell anew, and only the last read asked for is shown
+
+    /// <param name="count">The count as restored from the prerender, null to read it too.</param>
+    private async Task ReadAsync(int? count = null)
+    {
+        int read = ++_reads, marks;
+        NotificationDto[] preview;
+        do
+        {
+            marks = _marksSaved;
+            // Parallel loads are safe: each read-service method creates its own short-lived
+            // DbContext from IDbContextFactory (layer2-services.md "Read-context concurrency").
+            var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
+            count ??= await NotificationService.GetUnreadCountAsync();
+            preview = await previewTask;
+            if (read != _reads) return;
+            if (marks != _marksSaved) count = null;
+        } while (count is null); // the answers may be older than one marked read meanwhile
+        (_preview, UnreadCount) = (preview, count); // together: ShowRead takes one off the count by what the preview shows
     }
 
     // Shows one read, or all with 0, only once that is accepted, so a refusal has nothing to put back.

@@ -71,8 +71,12 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    private int _refreshes;
+
     private async Task RefreshStatusAsync()
     {
+        int refresh = ++_refreshes; // only the last one's answer is shown: an older one may come after it
+
         // Anonymous viewers render nothing (AuthorizeView) — skip the query outright instead of
         // relying on the service throwing, so the catch below only sees genuine failures.
         if (AuthState is not null)
@@ -88,8 +92,7 @@
         try
         {
             AccountStatusDto dto = await StatusService.GetMyAccountStatusAsync();
-            _status = dto.Status;
-            _suspendedUntilUtc = dto.SuspendedUntilUtc;
+            if (refresh == _refreshes) (_status, _suspendedUntilUtc) = (dto.Status, dto.SuspendedUntilUtc);
         }
         catch (Exception ex)
         {

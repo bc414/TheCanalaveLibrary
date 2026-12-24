@@ -251,7 +251,7 @@
     // refused over what the first has done.
     private async Task HandleRequestAsync()
     {
-        if (_busy || _sourceStoryId is null || _typeId is null || _targetStory is null) return;
+        if (_busy || _sourceStoryId is not int sourceId || _typeId is not short typeId || _targetStory is not { } target) return;
         _createErrors.Clear();
         _createErrorsIsSessionExpired = false;
         _busy = true;
@@ -259,12 +259,12 @@
         {
             await LineageService.RequestLineageAsync(new CreateStoryLineageDto
             {
-                SourceStoryId = _sourceStoryId.Value,
-                TargetStoryId = _targetStory.StoryId,
-                TypeId = _typeId.Value
+                SourceStoryId = sourceId,
+                TargetStoryId = target.StoryId,
+                TypeId = typeId
             });
-            _targetStory = null;
-            _typeId = null;
+            // Anything picked anew meanwhile makes the form the next link's.
+            if ((_sourceStoryId, _typeId, _targetStory) == (sourceId, typeId, target)) (_typeId, _targetStory) = (null, null);
             await ReloadAfterActionAsync(Place.Create);
         }
         catch (StoryLineageValidationException ex)
@@ -275,7 +275,7 @@
         catch (Exception ex)
         {
             _createErrors.Add(Logger.UserMessageFor(ex, "Requesting a lineage link from story {SourceStoryId} failed unexpectedly",
-                _sourceStoryId));
+                sourceId));
             _createErrorsIsSessionExpired = ex is SessionExpiredException;
         }
         finally

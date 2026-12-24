@@ -29,6 +29,7 @@ public class EarlierRefusalTests
     [InlineData("(_error, _errorIsSessionExpired) = (null, false); try { await Things.LikeAsync(1); } catch (Exception ex) { Show(ex); }", false)]
     [InlineData("ClearErrors(); try { await Things.LikeAsync(1); } catch (Exception ex) { Show(ex); }", false)]
     [InlineData("_errors.Clear(); try { await Things.LikeAsync(1); } catch (Exception ex) { Show(ex); }", false)]
+    [InlineData("_errors.Remove(Tab.Stories); try { await Things.LikeAsync(1); } catch (Exception ex) { Show(ex); }", false)]
     [InlineData("_errors.Add(\"\"); try { await Things.LikeAsync(1); } catch (Exception ex) { Show(ex); }", true)]
     [InlineData("try { await Things.LikeAsync(1); } catch (Exception ex) { _viewModel.ShowServerError(ex); }", true)]
     [InlineData("_viewModel.ClearServerErrors(); try { await Things.LikeAsync(1); } catch (Exception ex) { _viewModel.ShowServerError(ex); }", false)]
@@ -67,7 +68,7 @@ public class EarlierRefusalTests
         Regex show = StaleRowRefusalTests.Reaching(methods, @"\b(?:UserMessageFor|GetUserMessages?|ShowServerError)\(");
         // Without the fields: one that starts empty would make any mention of it a clear.
         Regex clear = StaleRowRefusalTests.Reaching([.. methods.Where(m => m.Body.Contains($"{m.Name}("))],
-            @"\b\w*(?:rror|essage)s?(?:\s*=\s*(?:null|\[\])|, \w+\)\s*=\s*\(null\b|\.Clear\()|\bClearServerErrors\(");
+            @"\b\w*(?:rror|essage)s?(?:\s*=\s*(?:null|\[\])|, \w+\)\s*=\s*\(null\b|\.(?:Clear|Remove)\()|\bClearServerErrors\(");
 
         foreach ((string name, string body) in methods)
             if (write.Match(body) is { Success: true } call && show.IsMatch(body, call.Index)

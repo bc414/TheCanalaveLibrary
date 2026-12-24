@@ -151,9 +151,10 @@
 
         // Nudge check runs on commit (@onchange = blur/enter), never per keystroke — prominence
         // must not shift while typing (WU-TagFanon 4.2 analysis).
-        _officialMatch = name is not null && OfficialNameLookup is not null
-            ? await OfficialNameLookup(name)
-            : null;
+        _officialMatch = null; // the last name's
+        if (name is null || OfficialNameLookup is null) return;
+        TagChipDto? match = await OfficialNameLookup(name);
+        if (Dto.CustomName == name) _officialMatch = match; // else another was typed, or OC unticked, meanwhile
     }
 
     private async Task ConvertToOfficialAsync()

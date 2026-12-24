@@ -161,25 +161,22 @@ else
         Directory ??= await TagReadService.GetTagDirectoryAsync();
     }
 
-    private async Task LoadDirectoryAsync()
+    // For the reads after an action. The page's first read is made once and nothing can overtake it.
+    private PageLoader Loader => field ??= new(Logger, "the tag directory", () => []);
+
+    private async Task<Action> ReadDirectoryAsync()
     {
-        Directory = await TagReadService.GetTagDirectoryAsync();
+        List<TagDirectoryGroupDto> directory = await TagReadService.GetTagDirectoryAsync();
+        return () => Directory = directory;
     }
 
     /// <summary>The reload after an accepted save or delete, whose form or dialog has closed: its failure is the
     /// directory's.</summary>
     private async Task ReloadAfterActionAsync()
     {
-        try
-        {
-            await LoadDirectoryAsync();
-        }
-        catch (Exception ex)
-        {
-            _notice.Show("Your action went through, but the tag directory shown here is out of date. "
-                    + Logger.ReloadMessageFor(ex, "Reloading the tag directory after an action failed unexpectedly"),
-                ex is SessionExpiredException);
-        }
+        await Loader.ReloadAsync(ReadDirectoryAsync);
+        if (Loader.OutOfDate is not null)
+            _notice.Show(string.Join(' ', Loader.OutOfDateAs("the tag directory shown here is")), Loader.OutOfDateIsSessionExpired);
     }
 
     // ── Modal handlers ────────────────────────────────────────────────────────
@@ -225,6 +222,7 @@ else
         if (!_editorOpen || !_saving.Add(tag?.TagId)) return;
         _editorError = null;
         _editorErrorIsSessionExpired = false;
+        _spriteWarning = null; // here, since no warning in the answer is none about another tag saved meanwhile
         try
         {
             if (tag is null)
@@ -239,7 +237,7 @@ else
                     AllowCustomName = result.AllowCustomName,
                     ParentTagId = result.ParentTagId
                 });
-                _spriteWarning = created.SpriteWarning;
+                _spriteWarning = created.SpriteWarning ?? _spriteWarning;
             }
             else
             {
@@ -253,7 +251,7 @@ else
                     IsFanon = result.IsFanon,
                     AllowCustomName = result.AllowCustomName,
                     ParentTagId = result.ParentTagId
-                });
+                }) ?? _spriteWarning;
             }
             if (editor == _editors) CloseEditor();
         }
@@ -298,7 +296,7 @@ else
 
         try
         {
-            await LoadDirectoryAsync();
+            await Loader.ShowAsync(ReadDirectoryAsync);
             return (message, false);
         }
         catch (Exception reloadEx)

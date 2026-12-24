@@ -387,6 +387,13 @@ private async Task LoadDataAsync()
   page shows something else and has no place for it, log it (`LogUnshown`, which logs
   a typed refusal too, since no one is shown it) in a first `catch (Exception ex) when (…)` clause. The busy
   flag is reset by the move and cleared by a write only for its own entity.
+- **An accepted save closes or clears its box only as it was sent**: compare what the box holds with what was sent
+  (`MyListsPage`'s new name), and where Cancel or another row's button stays open to a click meanwhile, count the
+  box's openings too, for the refusal as well (`ModUsersPage`'s auto-approve form). What was typed or picked since
+  is the next save's. A box that would offer again what is already saved takes no input until the answer
+  (`ImportReviewPanel`).
+- **A re-read never takes a save off the page**: a component that shows its accepted saves without a read counts
+  them, and a read during which one was accepted reads again (`NotificationBellInner.ReadAsync`).
 - Extract the load body into a named method (`LoadDataAsync`, `LoadChapterAsync`, `LoadTabPayloadAsync`,
   etc.) so it is callable from both lifecycle points without duplication.
 - When a single page has **two independently-keyed parameters** (e.g. `UserId` and `Tab`), only reload the

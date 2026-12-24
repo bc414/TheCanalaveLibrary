@@ -404,16 +404,16 @@
 
     private async Task HandleAddAsync()
     {
-        if (_addStoryId is null || !SeriesId.HasValue || _memberBusy) return;
+        if (_addStoryId is not int storyId || !SeriesId.HasValue || _memberBusy) return;
         int load = _loads;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
         _memberBusy = true;
         try
         {
-            await SeriesService.AddStoryAsync(SeriesId.Value, _addStoryId.Value);
+            await SeriesService.AddStoryAsync(SeriesId.Value, storyId);
             if (load != _loads) return;
-            _addStoryId = null;
+            if (_addStoryId == storyId) _addStoryId = null; // another may have been picked meanwhile
             await Loader.ReloadAsync(ReadStoriesAsync);
         }
         catch (Exception ex)

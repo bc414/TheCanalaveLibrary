@@ -337,7 +337,7 @@ else
             if (listId != ListId || Detail is null) return;
             _savedName = name.Trim();
             Detail = Detail with { ListName = _savedName };
-            _renaming = false;
+            if (_renameValue == name) _renaming = false; // opened anew or typed in meanwhile, the box stays
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex)

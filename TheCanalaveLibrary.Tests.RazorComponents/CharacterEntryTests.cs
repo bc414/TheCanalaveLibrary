@@ -106,6 +106,27 @@ public class CharacterEntryTests : BunitContext
         received!.Priority.Should().Be(TagPriority.Supporting);
     }
 
+    [Fact]
+    public async Task ANamesLookup_AnsweredOnceAnotherIsTyped_LeavesTheOfferToThatOne()
+    {
+        Dictionary<string, TaskCompletionSource<TagChipDto?>> lookups = new() { ["Lucas"] = new(), ["Dawn"] = new() };
+        IRenderedComponent<CharacterEntry> cut = null!;
+        cut = Render<CharacterEntry>(p => p
+            .Add(c => c.Chip, MakeChip(allowOc: true))
+            .Add(c => c.Dto, MakeDto(isOc: true))
+            .Add(c => c.OfficialNameLookup, name => lookups[name].Task)
+            .Add(c => c.OnChanged, (StoryCharacterDto dto) => cut.Render(q => q.Add(c => c.Dto, dto))));
+        Task answer(string name) => cut.InvokeAsync(() => lookups[name].SetResult(new TagChipDto { TagId = 2, TagName = name }));
+
+        cut.Find("input[type='text']").Change("Lucas");
+        cut.Find("input[type='text']").Change("Dawn");
+        await answer("Lucas");
+        cut.Markup.Should().NotContain("Use it instead", "Lucas is no longer the name");
+        await answer("Dawn");
+
+        cut.Markup.Should().Contain("“Dawn” is an official tag");
+    }
+
     /// <summary>
     /// The sprite's last fallback follows <c>Sprites:BaseUrl</c> like the rest of the chain
     /// (WU-ParityAndRemaining review fixes, 2026-10-13; it was a hardcoded <c>/sprites/themes/…</c>).

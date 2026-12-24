@@ -122,7 +122,7 @@
     private bool _errorMessagesIsSessionExpired;
     private string? _reloadError; // a failed reload's own, which only the next one takes away
     private bool _reloadErrorIsSessionExpired;
-    private bool _arcsOutOfDate; // set when a reload that was to read the arcs failed
+    private bool _arcsOutOfDate; // until a read asked to bring the arcs too has: one may fail, or be overtaken by one that was not
     private bool _isLoading = true;
 
     // Persisted across the prerender→interactive handoff ([PersistentState]) — the panel's primary
@@ -132,10 +132,16 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // ??= — restore-or-fetch; the post-write reload (ReloadAsync) plain-assigns instead.
-        Chapters ??= await ChapterReadService.GetChapterListAsync(StoryId);
-        Arcs ??= await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
-        BuildRowsFromArcs(keepUnsaved: false);
+        // Restore-or-fetch; the post-write reload (ReloadAsync) always reads.
+        if (Chapters is null || Arcs is null)
+        {
+            _arcsOutOfDate = true;
+            await ReadAsync().UnlessOvertaken(() => _reads, Logger);
+        }
+        else
+        {
+            BuildRowsFromArcs(keepUnsaved: false);
+        }
         _isLoading = false;
     }
 
@@ -153,28 +159,41 @@
     private async Task ReloadAsync(bool arcsToo, string outOfDate)
     {
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
-        arcsToo |= _arcsOutOfDate;
-        _arcsOutOfDate = false;
+        _arcsOutOfDate |= arcsToo;
         try
         {
-            IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
-            // Renumbered, so the rows name other chapters than they did.
-            bool renumbered = !ChapterIds(chapters).Take(Chapters?.Count ?? 0).SequenceEqual(ChapterIds(Chapters));
-            arcsToo |= renumbered;
-            if (arcsToo)
-            {
-                Arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
-                BuildRowsFromArcs(keepUnsaved: !renumbered);
-            }
-            Chapters = chapters; // last: old rows beside new chapters would be saved as if picked from them
+            await ReadAsync().UnlessOvertaken(() => _reads, Logger);
         }
         catch (Exception ex)
         {
-            _arcsOutOfDate |= arcsToo;
-            _reloadError = outOfDate + Logger.ReloadMessageFor(ex, "Reloading the chapters and arcs of story {StoryId} failed unexpectedly", StoryId);
+            _reloadError = (_accepted ? "Your action went through, but the chapters and arcs shown here are out of date. " : outOfDate)
+                + Logger.ReloadMessageFor(ex, "Reloading the chapters and arcs of story {StoryId} failed unexpectedly", StoryId);
             _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
         StateHasChanged(); // the page's call renders nothing of this panel by itself
+    }
+
+    // Counts the reads: another arc's save or delete, or a chapter change, can ask for one while this one is on its way,
+    // and only the last read asked for is shown.
+    private int _reads;
+
+    private async Task ReadAsync()
+    {
+        int read = ++_reads;
+        IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
+        if (read != _reads) return;
+        // Renumbered, so the rows name other chapters than they did.
+        bool renumbered = !ChapterIds(chapters).Take(Chapters?.Count ?? 0).SequenceEqual(ChapterIds(Chapters));
+        _arcsOutOfDate |= renumbered;
+        if (_arcsOutOfDate)
+        {
+            IReadOnlyList<StoryArcDto> arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
+            if (read != _reads) return;
+            (Arcs, _arcsOutOfDate) = (arcs, false);
+            BuildRowsFromArcs(keepUnsaved: !renumbered);
+        }
+        Chapters = chapters; // with the rows: old ones beside new chapters would be saved as if picked from them
+        _accepted = false;
     }
 
     // What a save sends for the server to tell a list another tab has since renumbered.
@@ -262,9 +281,15 @@
         }
     }
 
+    // A save or delete was, since what is shown was read: a reload that fails says so, whatever asked for it.
+    private bool _accepted;
+
     // The reload after an accepted save or delete. Its failure is the arcs', never the action's refusal.
-    private Task ReloadArcsAfterActionAsync() =>
-        ReloadAsync(arcsToo: true, "Your action went through, but the chapters and arcs shown here are out of date. ");
+    private Task ReloadArcsAfterActionAsync()
+    {
+        _accepted = true;
+        return ReloadChaptersAsync(arcsShifted: true);
+    }
 
     private async Task ShowErrorAsync(Exception ex, string operation, int? arcId)
     {

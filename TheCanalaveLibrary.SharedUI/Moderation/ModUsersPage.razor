@@ -354,6 +354,7 @@
     // closed. Taken as it opens: the account read again beside it may have changed, and a reason typed for one never
     // goes out with the other.
     private bool? _autoApproveTo;
+    private int _autoApproveForms; // counts the form's openings and closings, as _panels does the action panel's
     private string? _autoApproveReason;
     private string? _autoApproveError;
     private bool _autoApproveErrorIsSessionExpired;
@@ -520,14 +521,13 @@
 
     private void OpenAutoApproveChange()
     {
+        CancelAutoApproveChange();
         _autoApproveTo = _history is { CanAutoApprove: false };
-        _autoApproveReason = null;
-        _autoApproveError = null;
-        _autoApproveErrorIsSessionExpired = false;
     }
 
     private void CancelAutoApproveChange()
     {
+        _autoApproveForms++;
         _autoApproveTo = null;
         _autoApproveReason = null;
         _autoApproveError = null;
@@ -547,14 +547,15 @@
         }
 
         (int userId, string username) = (_history.UserId, _history.Username);
+        (int form, string reason) = (_autoApproveForms, _autoApproveReason);
         _acting = true;
         _autoApproveError = null;
         try
         {
-            await ModerationWriteService.SetCanAutoApproveAsync(userId, enable, _reasonId, _autoApproveReason.Trim());
+            await ModerationWriteService.SetCanAutoApproveAsync(userId, enable, _reasonId, reason.Trim());
             if (userId != UserId) return;
 
-            CancelAutoApproveChange();
+            if (form == _autoApproveForms && _autoApproveReason == reason) CancelAutoApproveChange();
             // The trust line and the history (the audit Report row) both moved.
             await ReloadAfterActionAsync(userId, reportsToo: false);
         }
@@ -565,7 +566,7 @@
         catch (Exception ex)
         {
             (string message, bool isSessionExpired) = await RefusalAsync(ex);
-            if (userId == UserId && _autoApproveTo == enable) (_autoApproveError, _autoApproveErrorIsSessionExpired) = (message, isSessionExpired);
+            if (form == _autoApproveForms) (_autoApproveError, _autoApproveErrorIsSessionExpired) = (message, isSessionExpired);
             else _notice.Show($"Auto-approve was not changed for \"{username}\". {message}", isSessionExpired);
         }
         finally { if (userId == UserId) _acting = false; }

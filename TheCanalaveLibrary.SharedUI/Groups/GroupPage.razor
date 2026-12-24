@@ -181,7 +181,8 @@ else
                        old raw numeric Story ID input. *@
                     @if (_showAddStory && _currentUserRole is not null)
                     {
-                        <div class="rounded-lg border border-(--color-border) bg-(--color-surface) p-4 flex flex-col gap-3" role="group" aria-labelledby="group-add-story-label">
+                        <div class="rounded-lg border border-(--color-border) bg-(--color-surface) p-4 flex flex-col gap-3" role="group" aria-labelledby="group-add-story-label"
+                             @oninput="() => _pickerUses++">
                             <span id="group-add-story-label" class="text-sm font-semibold text-(--color-text)">Add a story to this group</span>
                             <StoryTitlePicker OnStorySelected="HandleAddStoryAsync"
                                               Placeholder="Type to search for a story..." />
@@ -359,6 +360,7 @@ else
     // ── Add-story state (from the former GroupDesktop composite) ─────────────────
     private ReportDialog _reportDialog = default!;
     private bool _showAddStory;
+    private int _pickerUses; // counts the picker's openings, picks and typing: used again while a story is added, it stays open
 
     // ── Story↔folder lookups (WU-GroupsL5b) — rebuilt from Group/Stories whenever either
     // changes (RebuildStoryLookups). Ephemeral, not persisted — pure derived view of the
@@ -604,6 +606,7 @@ else
 
     private void ToggleAddStory()
     {
+        _pickerUses++;
         _showAddStory = !_showAddStory;
         ClearPickError();
     }
@@ -827,12 +830,13 @@ else
     {
         string action = $"add {dto.StoryId}";
         if (!_inFlight.Add((dto.GroupId, action))) return;
+        int use = ++_pickerUses;
         ClearStoryError();
         try
         {
             await GroupService.AddStoryAsync(dto);
             if (dto.GroupId != GroupId) return;
-            _showAddStory = false; // a refused story leaves the picker open for another
+            if (use == _pickerUses) _showAddStory = false; // a refused story leaves the picker open for another
             await ReloadAsync(Place.Stories);
         }
         catch (Exception ex) when (dto.GroupId != GroupId) { LogLeftBehind(ex, "Adding a story"); }

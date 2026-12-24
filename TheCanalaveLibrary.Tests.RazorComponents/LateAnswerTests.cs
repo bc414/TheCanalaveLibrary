@@ -274,9 +274,15 @@ public class LateAnswerTests
         Route tab = new() { ["RootUser"] = new UserCardDto(Shown, "Root", null, null, []), ["CurrentUserId"] = AnswerDesk.Viewer };
         void pick(IRenderedComponent<DynamicComponent> cut, int nth) =>
             cut.FindAll("button").Where(b => b.TextContent.Contains("by AuthorName")).ElementAt(nth).Click();
+        // The pager goes while a page is read, but a circuit's browser has it for a round trip more.
+        EventCallback<int> pager = default;
+        Action<IRenderedComponent<DynamicComponent>> keepPager = cut => pager = cut.FindComponent<PaginationControls>().Instance.OnPageChanged;
+        Action<IRenderedComponent<DynamicComponent>> keptPage(int n) => cut => _ = cut.InvokeAsync(() => pager.InvokeAsync(n));
 
         return
         [
+            new("pages", typeof(GroupsPage), [], "GetListingsAsync", keptPage(2), keptPage(3), Before: keepPager),
+            new("pages", typeof(NewsPage), [], "GetSiteAnnouncementsAsync", keptPage(2), keptPage(3), Before: keepPager),
             new("pages", typeof(BookshelvesPage), bookshelf, "GetListingsAsync", page(2), page(3)),
             new("a page's marks", typeof(BookshelvesPage), bookshelf, "GetStatesByStoryIdsAsync", page(2), page(3)),
             new("a page and a filter", typeof(BookshelvesPage), bookshelf, "GetListingsAsync", page(2), filter(sorted(1))),

@@ -114,10 +114,10 @@
                                         <div class="mt-2 flex flex-col gap-2 border-t border-(--color-border) pt-2">
                                             <input type="text" maxlength="@SavedTagSelectionValidations.MaxNicknameLength"
                                                    class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                                                   @bind="_renameNickname" @bind:event="oninput" @bind:after="() => _renameNicknameTyped = true" />
+                                                   @bind="_renameNickname" @bind:event="oninput" @bind:after="() => { _renameNicknameTyped = true; _uses++; }" />
                                             <textarea rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
                                                       class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                                                      @bind="_renameDescription" @bind:event="oninput" @bind:after="() => _renameDescriptionTyped = true"></textarea>
+                                                      @bind="_renameDescription" @bind:event="oninput" @bind:after="() => { _renameDescriptionTyped = true; _uses++; }"></textarea>
                                             <div class="flex justify-end gap-2">
                                                 <button type="button" class="rounded-md border border-(--color-border) px-2 py-1 text-xs transition-colors hover:bg-(--color-surface-hover)" @onclick="CancelRename">Cancel</button>
                                                 <button type="button" class="rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50" disabled="@_inFlight.Contains((RenameOperation, row.Id))" @onclick="() => SaveRenameAsync(row.Id)">Save</button>
@@ -217,6 +217,7 @@
     {
         if (_open) { Close(); return; }
         _open = true;
+        _uses++;
         ClearRefusal();
         await LoadAsync();
     }
@@ -292,14 +293,18 @@
         await LoadAsync();
     }
 
-    private void ToggleMenu(int id) => _menuOpenId = _menuOpenId == id ? null : id;
+    private void ToggleMenu(int id)
+    {
+        _uses++;
+        _menuOpenId = _menuOpenId == id ? null : id;
+    }
 
     // Counts the Applies: every row's stays open to a click while one is being read, and the last one clicked counts.
     private int _applies;
 
     private async Task ApplyAsync(int id)
     {
-        int apply = ++_applies;
+        (int apply, int uses) = (++_applies, _uses);
         _menuOpenId = null;
         ClearRefusal();
         SavedTagSelectionDetailDto detail;
@@ -321,13 +326,19 @@
         }
         if (apply != _applies) return;
         await OnApply.InvokeAsync(detail);
-        if (_errors.Count == 0) Close(); // otherwise something was refused since the click: its message stays, and a rename's box
+        // Something refused since the click keeps the flyout, for its message, and so does what was opened or typed in it since.
+        if (_errors.Count == 0 && uses == _uses) Close();
     }
+
+    // Counts what an Apply answered late may not close: the flyout's openings, those of a row's menu, rename box or delete
+    // dialog, and what is typed in that box.
+    private int _uses;
 
     private void BeginRename(SavedTagSelectionSummaryDto row)
     {
         CancelRename(); // what was typed in the box open so far goes, and its message with it
         ClearRefusedRename(row.Id); // one given up before it was refused
+        _uses++;
         _menuOpenId = null;
         _renamingId = row.Id;
         _renameNickname = row.Nickname;
@@ -386,6 +397,7 @@
 
     private void BeginDelete(int id)
     {
+        _uses++;
         _menuOpenId = null;
         _confirmDeleteId = id;
     }

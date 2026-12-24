@@ -55,7 +55,10 @@
 
     @* Queue-level feedback, on either tab, for an approve failure (a reject panel's error slot shows
        only while it is open on that row) and for a row handled elsewhere. *@
-    <ErrorAlert Message="@_actionError" ShowSignIn="@_actionErrorIsSessionExpired" />
+    @{
+        (string? Message, bool IsSessionExpired) actionError = _actionErrors.GetValueOrDefault(_tab);
+    }
+    <ErrorAlert Message="@actionError.Message" ShowSignIn="@actionError.IsSessionExpired" />
 
     @if (_tab == SubmissionTab.Stories)
     {
@@ -232,12 +235,14 @@
 
     private SubmissionTab _tab = SubmissionTab.Stories;
 
-    // The action slot speaks for the tab whose queue raised it, so it never follows the moderator to the other one.
+    // The action slot's refusal, by the tab whose queue raised it, so that it never follows the moderator to the other one:
+    // answered once its tab was left, it waits there.
+    private readonly Dictionary<SubmissionTab, (string? Message, bool IsSessionExpired)> _actionErrors = [];
+
     private void ShowTab(SubmissionTab tab)
     {
+        _actionErrors.Remove(_tab); // seen
         _tab = tab;
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
     }
 
     // The queue-level slot speaks for an earlier action; left beside this row's panel, an "already handled" reads as if this row was.
@@ -247,8 +252,7 @@
         // and `disabled` reaches a circuit's browser a round trip late.
         if (actingId is not null) return;
         reject.Open(rowId);
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        _actionErrors.Remove(_tab);
     }
 
     // Each queue persisted across the prerender→interactive handoff — restored, or read in OnInitializedAsync.
@@ -257,8 +261,6 @@
 
     private int? _actingStoryId;
     private readonly RejectReasonState _storyReject = new();
-    private string? _actionError;
-    private bool _actionErrorIsSessionExpired;
 
     // ── Imports tab state (WU39) — two independent queues ────────────
     [PersistentState]
@@ -351,8 +353,7 @@
         if (_actingStoryId is not null || Submissions?.Any(s => s.StoryId == storyId) is not true) return;
         _actingStoryId = storyId;
         _storyReject.SetError(null);
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        _actionErrors.Remove(SubmissionTab.Stories);
         try
         {
             await ModerationService.ApproveStoryAsync(storyId);
@@ -362,13 +363,12 @@
         {
             // A guard refused (already handled elsewhere, deleted by its author, non-live author,
             // unpublishable status): show why, and reload so a row already moved or gone disappears.
-            _actionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionErrors[SubmissionTab.Stories] = (ExceptionPresenter.GetUserMessage(ex), false);
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync, refused: true);
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Approving a story submission failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            _actionErrors[SubmissionTab.Stories] = (Logger.UserMessageFor(ex, "Approving a story submission failed unexpectedly"), ex is SessionExpiredException);
         }
         finally { _actingStoryId = null; }
     }
@@ -379,8 +379,7 @@
 
         _actingStoryId = storyId;
         _storyReject.SetError(null);
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        _actionErrors.Remove(SubmissionTab.Stories);
         try
         {
             await ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!);
@@ -392,7 +391,7 @@
             // Already handled elsewhere, or deleted by its author — the row is gone after the reload, so
             // the message moves to the queue-level slot (the reject panel closes with its row).
             _storyReject.Cancel();
-            _actionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionErrors[SubmissionTab.Stories] = (ExceptionPresenter.GetUserMessage(ex), false);
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync, refused: true);
         }
         catch (Exception ex)
@@ -409,8 +408,7 @@
         if (_actingAccountId is not null || PendingAccounts?.Any(a => a.UserExternalIdentityId == userExternalIdentityId) is not true) return;
         _actingAccountId = userExternalIdentityId;
         _accountReject.SetError(null);
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
             await ExternalVerificationService.ApproveAccountVerificationAsync(userExternalIdentityId);
@@ -419,13 +417,12 @@
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             // Already handled elsewhere: show why, and reload so the handled row disappears.
-            _actionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Approving an account verification failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            _actionErrors[SubmissionTab.Imports] = (Logger.UserMessageFor(ex, "Approving an account verification failed unexpectedly"), ex is SessionExpiredException);
         }
         finally { _actingAccountId = null; }
     }
@@ -436,8 +433,7 @@
 
         _actingAccountId = userExternalIdentityId;
         _accountReject.SetError(null);
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
             await ExternalVerificationService.RejectAccountVerificationAsync(userExternalIdentityId, _accountReject.Reason!);
@@ -448,7 +444,7 @@
         {
             // Already handled elsewhere — the panel closes with its row, so the message moves to the queue-level slot.
             _accountReject.Cancel();
-            _actionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
         }
         catch (Exception ex)
@@ -465,8 +461,7 @@
         if (_actingLinkId is not null || PendingLinks?.Any(l => l.StoryExternalLinkId == storyExternalLinkId) is not true) return;
         _actingLinkId = storyExternalLinkId;
         _linkReject.SetError(null);
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
             await ExternalVerificationService.ApproveLinkVerificationAsync(storyExternalLinkId);
@@ -474,13 +469,12 @@
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
-            _actionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
         }
         catch (Exception ex)
         {
-            _actionError = Logger.UserMessageFor(ex, "Approving a link verification failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            _actionErrors[SubmissionTab.Imports] = (Logger.UserMessageFor(ex, "Approving a link verification failed unexpectedly"), ex is SessionExpiredException);
         }
         finally { _actingLinkId = null; }
     }
@@ -491,8 +485,7 @@
 
         _actingLinkId = storyExternalLinkId;
         _linkReject.SetError(null);
-        _actionError = null;
-        _actionErrorIsSessionExpired = false;
+        _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
             await ExternalVerificationService.RejectLinkVerificationAsync(storyExternalLinkId, _linkReject.Reason!);
@@ -502,7 +495,7 @@
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             _linkReject.Cancel();
-            _actionError = ExceptionPresenter.GetUserMessage(ex);
+            _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
         }
         catch (Exception ex)

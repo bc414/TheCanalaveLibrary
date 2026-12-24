@@ -1,6 +1,8 @@
 @page "/groups"
 @namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.Extensions.Logging
 @inject IGroupWriteService GroupService
+@inject ILogger<GroupsPage> Logger
 
 @* Groups listing page. No @attribute [Authorize] — anonymous visitors may browse public groups.
    IGroupWriteService (: IGroupReadService) injected so the Join button on GroupPage can reuse
@@ -84,15 +86,23 @@
         }
     }
 
-    // Plain assignments — page-change fetches are user-driven interactive actions, never
-    // short-circuited by persisted state.
+    // Shows only the last page asked for: on a circuit a second click on the pager can come before the browser has taken
+    // the pager away.
+    private PageLoader Loader => field ??= new(Logger, "the groups", () => []);
+
     private async Task LoadAsync()
     {
         _isLoading = true;
-        (GroupCardDto[] items, int total) = await GroupService.GetListingsAsync(_currentPage, _pageSize);
-        Groups     = items;
-        TotalCount = total;
+        await Loader.ShowAsync(ReadGroupsAsync);
         _isLoading = false;
+    }
+
+    // Plain assignments — page-change fetches are user-driven interactive actions, never
+    // short-circuited by persisted state.
+    private async Task<Action> ReadGroupsAsync()
+    {
+        (GroupCardDto[] items, int total) = await GroupService.GetListingsAsync(_currentPage, _pageSize);
+        return () => (Groups, TotalCount) = (items, total);
     }
 
     private async Task HandlePageChanged(int page)

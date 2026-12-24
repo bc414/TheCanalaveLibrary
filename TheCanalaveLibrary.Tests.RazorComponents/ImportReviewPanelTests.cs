@@ -107,6 +107,20 @@ public class ImportReviewPanelTests : BunitContext
         committed[1].Title.Should().Be("Chapter 2");
     }
 
+    /// <summary>The review closes once the chapters are created, with whatever was changed in it since the press.</summary>
+    [Fact]
+    public void WhileCommitting_NoRowTakesInput()
+    {
+        IRenderedComponent<ImportReviewPanel> cut = Render<ImportReviewPanel>(p => p
+            .Add(c => c.Drafts, ThreeDrafts()));
+        bool[] taken() => [.. cut.FindAll("li input, li button").Select(e => e.Closest("fieldset")!.HasAttribute("disabled"))];
+        taken().Should().NotBeEmpty().And.OnlyContain(disabled => !disabled);
+
+        cut.Render(p => p.Add(c => c.IsCommitting, true));
+
+        taken().Should().NotBeEmpty().And.OnlyContain(disabled => disabled);
+    }
+
     [Fact]
     public void Preview_TogglesRichTextRendering()
     {

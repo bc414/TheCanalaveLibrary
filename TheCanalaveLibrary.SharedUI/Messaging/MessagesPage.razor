@@ -65,7 +65,7 @@ else
             <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
                 <ErrorAlert Message="@_listError" Messages="@(_listReloadError is null ? null : [_listReloadError])"
                             ShowSignIn="@(_listErrorIsSessionExpired || _listReloadErrorIsSessionExpired)" />
-                @if (_loadingArchived)
+                @if (_loadingArchived && _tab == MessageTab.Archived)
                 {
                     <p class="mt-4 text-center text-sm text-(--color-text-muted)">Loading&hellip;</p>
                 }
@@ -298,7 +298,7 @@ else
             // Mark read + refresh list (updates unread counts in sidebar).
             await WriteService.MarkConversationReadAsync(conversationId);
             Saves?.Announce(this, new ConversationRead());
-            await RefreshListsAsync();
+            await RefreshListsAsync().UnlessOvertaken(() => _listReads, Logger); // by the read after a reply sent in the conversation left
         }
         catch (KeyNotFoundException)
         {
@@ -321,10 +321,8 @@ else
         _conversations = conversations;
         if (_tab == MessageTab.Archived)
         {
-            IReadOnlyList<ConversationSummaryDto> archived = await LoadArchivedAsync();
+            await LoadArchivedAsync().UnlessOvertaken(() => _archivedReads, Logger);
             if (read != _listReads) return;
-            if (_tab == MessageTab.Archived)
-                (_archivedConversations, _listError, _listErrorIsSessionExpired) = (archived, null, false);
         }
         (_listReloadError, _listReloadErrorIsSessionExpired) = (null, false);
     }
@@ -463,8 +461,7 @@ else
             _loadingArchived = true;
             try
             {
-                IReadOnlyList<ConversationSummaryDto> archived = await LoadArchivedAsync();
-                if (_tab == MessageTab.Archived) _archivedConversations = archived;
+                await LoadArchivedAsync().UnlessOvertaken(() => _archivedReads, Logger);
             }
             catch (Exception ex) when (_tab != MessageTab.Archived)
             {
@@ -477,10 +474,6 @@ else
                 _listError = Logger.UserMessageFor(ex, "Loading archived conversations failed unexpectedly");
                 _listErrorIsSessionExpired = ex is SessionExpiredException;
             }
-            finally
-            {
-                _loadingArchived = false;
-            }
         }
         else
         {
@@ -490,9 +483,24 @@ else
         }
     }
 
-    /// <summary>Loads the archived list via its own read scope — nothing is over-fetched.</summary>
-    private Task<IReadOnlyList<ConversationSummaryDto>> LoadArchivedAsync() =>
-        WriteService.GetConversationsAsync(ConversationScope.Archived);
+    private int _archivedReads; // the tab opened anew, or a re-read after an action, can ask for one while another is on its way
+
+    /// <summary>Loads the archived list via its own read scope — nothing is over-fetched. The last load asked for is the one
+    /// shown, while the tab is open.</summary>
+    private async Task LoadArchivedAsync()
+    {
+        int read = ++_archivedReads;
+        try
+        {
+            IReadOnlyList<ConversationSummaryDto> archived = await WriteService.GetConversationsAsync(ConversationScope.Archived);
+            if (read == _archivedReads && _tab == MessageTab.Archived)
+                (_archivedConversations, _listError, _listErrorIsSessionExpired) = (archived, null, false);
+        }
+        finally
+        {
+            if (read == _archivedReads) _loadingArchived = false;
+        }
+    }
 
     /// <summary>
     /// Archives or unarchives the open conversation, then returns to /messages with the pane
@@ -503,7 +511,7 @@ else
     {
         if (!ConversationId.HasValue || _threadHeader is null || _archiving) return;
 
-        int load = _loads;
+        (int load, MessageTab tab) = (_loads, _tab);
         _archiving = true;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
@@ -513,8 +521,8 @@ else
             await WriteService.SetArchivedAsync(ConversationId.Value, !_threadHeader.IsArchived);
 
             // Back to a known state: Inbox tab, fresh listing, no thread selected. A viewer who has opened
-            // another conversation meanwhile stays in it.
-            if (load == _loads)
+            // another conversation or the other tab meanwhile stays in it.
+            if (load == _loads && tab == _tab)
             {
                 _tab = MessageTab.Inbox;
                 (_archivedConversations, _listError, _listErrorIsSessionExpired) = (null, null, false);

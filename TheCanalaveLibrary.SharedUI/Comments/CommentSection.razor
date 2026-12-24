@@ -278,22 +278,28 @@ else
 
     // Counts the loads: the pager stays open to a click during one, so an answer a later load overtook is dropped.
     private int _loads;
+    private int _likesSaved; // counts the likes saved, which the comments show without a load
 
     private Task LoadAsync() => ReadPageAsync().UnlessOvertaken(() => _loads, Logger);
 
     private async Task ReadPageAsync()
     {
-        int load = ++_loads;
+        int load = ++_loads, likes;
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
-        CommentPageDto page = _target switch
+        CommentPageDto page;
+        do
         {
-            CommentTarget.Chapter     => await Comments.GetChapterCommentsAsync(ChapterId!.Value, _currentPage, PageSize),
-            CommentTarget.BlogPost    => await Comments.GetBlogPostCommentsAsync(BlogPostId!.Value, _currentPage, PageSize),
-            CommentTarget.Group       => await Comments.GetGroupCommentsAsync(GroupId!.Value, _currentPage, PageSize),
-            CommentTarget.UserProfile => await Comments.GetUserProfileCommentsAsync(ProfileUserId!.Value, _currentPage, PageSize),
-            _                         => throw new InvalidOperationException("Unknown CommentTarget.")
-        };
-        if (load != _loads) return;
+            likes = _likesSaved;
+            page = _target switch
+            {
+                CommentTarget.Chapter     => await Comments.GetChapterCommentsAsync(ChapterId!.Value, _currentPage, PageSize),
+                CommentTarget.BlogPost    => await Comments.GetBlogPostCommentsAsync(BlogPostId!.Value, _currentPage, PageSize),
+                CommentTarget.Group       => await Comments.GetGroupCommentsAsync(GroupId!.Value, _currentPage, PageSize),
+                CommentTarget.UserProfile => await Comments.GetUserProfileCommentsAsync(ProfileUserId!.Value, _currentPage, PageSize),
+                _                         => throw new InvalidOperationException("Unknown CommentTarget.")
+            };
+            if (load != _loads) return;
+        } while (likes != _likesSaved); // the answer may be older than one saved meanwhile
         Page            = page;
         _comments       = Page.Comments.ToList();
         _totalRootCount = Page.TotalRootCount;
@@ -396,6 +402,7 @@ else
         try
         {
             LikeResultDto result = await Comments.ToggleLikeAsync(id);
+            _likesSaved++;
             idx = _comments.FindIndex(c => c.CommentId == id);
             if (idx >= 0)
             {
@@ -580,13 +587,14 @@ else
             switch (_target)
             {
                 case CommentTarget.Chapter:
+                    bool spoiler = _composeSpoiler;
                     await Comments.PostChapterCommentAsync(new PostChapterCommentDto
                     {
                         ChapterId   = ChapterId!.Value,
                         CommentText = html,
-                        IsSpoiler   = _composeSpoiler
+                        IsSpoiler   = spoiler
                     });
-                    _composeSpoiler = false;
+                    if (_composeSpoiler == spoiler) _composeSpoiler = false; // ticked meanwhile, it is the next comment's
                     break;
                 case CommentTarget.BlogPost:
                     await Comments.PostBlogPostCommentAsync(new PostBlogPostCommentDto

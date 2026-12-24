@@ -518,6 +518,7 @@ else
     // ── Author lifecycle actions (WU-RecLifecycle) ────────────────────────────────
     private void HandleRequestRevisionClick(int id)
     {
+        _revisionPanels++;
         _revisionRequestId = id;
         _revisionNote = string.Empty;
         _editingId = null;
@@ -531,22 +532,25 @@ else
         ClearEditorError();
     }
 
+    // Counts the revision panel's openings: Cancel and every other card's Request revision stay open to a click while a
+    // request is sent, so the panel open at its answer may be another one, with a note of its own.
+    private int _revisionPanels;
+
     private async Task HandleRequestRevisionConfirmAsync()
     {
         if (_busy || _revisionRequestId is not int recId || string.IsNullOrWhiteSpace(_revisionNote)) return;
+        (int panel, string note) = (_revisionPanels, _revisionNote);
         _busy = true;
         ClearErrors();
         try
         {
-            await Recommendations.RequestRevisionAsync(recId, _revisionNote);
-            _revisionRequestId = null;
-            _revisionNote = string.Empty;
+            await Recommendations.RequestRevisionAsync(recId, note);
+            if (panel == _revisionPanels && _revisionNote == note) HandleRequestRevisionCancel(); // more typed since is still to be sent
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
-            _revisionRequestId = null;
-            _revisionNote = string.Empty;
+            if (_revisionRequestId == recId) HandleRequestRevisionCancel();
             ShowSaveRefusal("Your revision request was not sent.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, editorOpen: false);
             await ReloadAfterRefusalAsync();
         }
@@ -554,7 +558,7 @@ else
         {
             ShowSaveRefusal("Your revision request was not sent.",
                 Logger.UserMessageFor(ex, "Requesting a revision on recommendation {RecommendationId} failed unexpectedly", recId),
-                ex is SessionExpiredException, editorOpen: _revisionRequestId == recId);
+                ex is SessionExpiredException, editorOpen: _revisionRequestId is not null && panel == _revisionPanels);
         }
         finally
         {

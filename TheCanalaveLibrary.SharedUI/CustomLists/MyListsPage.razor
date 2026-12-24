@@ -140,14 +140,17 @@
     private async Task CreateListAsync()
     {
         if (_creating || string.IsNullOrWhiteSpace(_newListName)) return; // emptied once the list is made
+        (string name, bool isPublic) = (_newListName, _newListIsPublic);
         _creating = true;
         _createErrors = null;
         _createErrorsIsSessionExpired = false;
         try
         {
-            await CustomListService.CreateListAsync(_newListName, _newListIsPublic);
-            _newListName = "";
-            _newListIsPublic = false;
+            await CustomListService.CreateListAsync(name, isPublic);
+            // What was typed or ticked meanwhile is the next list's; the tick put for this one never is, since that would
+            // make the next one public unasked.
+            if (_newListName == name) _newListName = "";
+            if (_newListIsPublic == isPublic) _newListIsPublic = false;
             await Loader.ReloadAsync(ReadListsAsync);
         }
         catch (Exception ex)

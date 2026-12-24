@@ -14,6 +14,8 @@
     }
     else
     {
+        @* Takes nothing while the drafts are created: what was changed then would be neither in them nor left here. *@
+        <fieldset disabled="@IsCommitting" aria-label="Chapters to import" class="min-w-0 disabled:opacity-50">
         <ol class="flex flex-col gap-2">
             @for (int i = 0; i < _rows.Count; i++)
             {
@@ -75,6 +77,7 @@
                 </li>
             }
         </ol>
+        </fieldset>
 
         <button type="button"
                 disabled="@IsCommitting"
