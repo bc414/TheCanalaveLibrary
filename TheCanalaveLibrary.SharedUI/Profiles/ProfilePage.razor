@@ -263,9 +263,10 @@ else
                                     @if (_currentUserId.HasValue && !_isOwner)
                                     {
                                         <button type="button"
-                                                class="shrink-0 rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover)"
+                                                class="shrink-0 rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50"
+                                                disabled="@_copied.Contains(selection.Id)"
                                                 @onclick="() => HandleCopyTagSelectionAsync(selection.Id)">
-                                            Add to my filters
+                                            @(_copied.Contains(selection.Id) ? "Added to your filters" : "Add to my filters")
                                         </button>
                                     }
                                 </div>
@@ -431,6 +432,7 @@ else
     // copied twice and no refusal answered late stays over what the other press saved.
     private readonly HashSet<int> _vouchesInFlight = [];
     private readonly HashSet<int> _copiesInFlight = [];
+    private readonly HashSet<int> _copied = []; // selections: another press would make a second copy, so their buttons say they are added
 
     // Per-viewer supplementary state — deterministic per viewer, so the prerender→interactive
     // re-fetch is flicker-free; not persisted (same treatment as StoryPage's _usiState).
@@ -794,12 +796,13 @@ else
     /// </summary>
     private async Task HandleCopyTagSelectionAsync(int sourceId)
     {
-        if (!_copiesInFlight.Add(sourceId)) return;
+        if (_copied.Contains(sourceId) || !_copiesInFlight.Add(sourceId)) return;
         int userId = UserId;
         ClearCopyRefusal();
         try
         {
             await TagSelectionWriteService.CopyPublicSelectionAsync(sourceId);
+            _copied.Add(sourceId);
             Toasts.Show("Added to your saved tag selections.", ToastLevel.Success);
         }
         catch (Exception ex) when (userId != UserId)

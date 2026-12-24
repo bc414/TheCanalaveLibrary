@@ -196,7 +196,7 @@
 
     private async Task CreateAndAddAsync()
     {
-        if (_savingNewList) return;
+        if (_savingNewList || string.IsNullOrWhiteSpace(_newListName)) return; // emptied once the list is made
         _savingNewList = true;
         _errors = null;
         _errorsIsSessionExpired = false;

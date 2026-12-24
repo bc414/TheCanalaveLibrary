@@ -596,7 +596,8 @@ else
 
     private async Task HandleUnblockAsync(int id)
     {
-        if (!_marksInFlight.Add(id)) return;
+        // Unblocked already: the browser may not have the answer yet, and this press would be refused over it.
+        if (Recs?.Any(r => r.RecommendationId == id && r.Status == RecommendationStatusEnum.Rejected) is not true || !_marksInFlight.Add(id)) return;
         ClearErrors();
         try
         {

@@ -129,7 +129,8 @@
 
     private async Task AssignAsync()
     {
-        if (_selectedUserId is not int targetUserId || string.IsNullOrWhiteSpace(_notes)) return;
+        // Asked again: `disabled` reaches a circuit's browser a round trip after the press.
+        if (_busy || _selectedUserId is not int targetUserId || string.IsNullOrWhiteSpace(_notes)) return;
 
         _busy = true;
         _error = null;

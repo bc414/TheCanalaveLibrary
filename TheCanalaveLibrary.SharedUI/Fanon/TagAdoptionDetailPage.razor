@@ -154,20 +154,21 @@
                                                  ShowSignIn="@(_errorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />;
 
     // The actions still on their way, by tag: a story's adoption, every story's, or (null) the dismissal or its undoing.
-    // A press for a story among them is ignored, so no refusal answered late stays over what another press saved.
+    // A press for a story among them is ignored, so no refusal answered late stays over what another press saved, and so is
+    // one for a story adopted already, which the browser may not show yet: its "0 rows" would replace the adoption's result.
     private readonly HashSet<(int TagId, int? StoryId)> _inFlight = [];
     private const int EveryStory = 0;
     private bool Adopting => _inFlight.Any(a => a.TagId == TagId && a.StoryId is not null);
 
     private async Task AdoptOneAsync(int storyId)
     {
-        if (_inFlight.Contains((TagId, EveryStory))) return;
+        if (_inFlight.Contains((TagId, EveryStory)) || Page?.Rows.Any(r => r.StoryId == storyId && !r.Collides) is not true) return;
         await RunAsync("Tag adoption", storyId, async () => await FanonWriteService.AdoptAsync(TagId, storyId));
     }
 
     private async Task AdoptAllAsync()
     {
-        if (Adopting) return;
+        if (Adopting || Page?.Rows.Any(r => !r.Collides) is not true) return;
         await RunAsync("Tag adoption", EveryStory, async () => await FanonWriteService.AdoptAllAsync(TagId));
     }
 

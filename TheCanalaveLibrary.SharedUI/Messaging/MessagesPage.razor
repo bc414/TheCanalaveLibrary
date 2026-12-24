@@ -535,7 +535,7 @@ else
     private async Task HandleSubmitComposeAsync(
         (string RecipientUsername, string Subject, string MessageHtml) args)
     {
-        if (_composeBusy) return;
+        if (_composeBusy || !_composeOpen) return; // closed once sent
         _composeBusy = true;
         _composeError = null;
         _composeErrorIsSessionExpired = false;

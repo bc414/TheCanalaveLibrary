@@ -340,10 +340,15 @@
         }
     </text>;
 
+    // Each action on a queue below asks whether another is on its way, and whether its row is still listed or its reject
+    // panel still open: `disabled`, and the answer that takes the row away, reach a circuit's browser a round trip late,
+    // and a second press would be refused over what the first has done.
+
     // ── Stories tab ───────────────────────────────────────────────────────────────
 
     private async Task ApproveAsync(int storyId)
     {
+        if (_actingStoryId is not null || Submissions?.Any(s => s.StoryId == storyId) is not true) return;
         _actingStoryId = storyId;
         _storyReject.SetError(null);
         _actionError = null;
@@ -370,7 +375,7 @@
 
     private async Task ConfirmRejectAsync(int storyId)
     {
-        if (!_storyReject.HasReason()) return;
+        if (_actingStoryId is not null || _storyReject.RejectingId != storyId || !_storyReject.HasReason()) return;
 
         _actingStoryId = storyId;
         _storyReject.SetError(null);
@@ -401,6 +406,7 @@
 
     private async Task ApproveAccountAsync(int userExternalIdentityId)
     {
+        if (_actingAccountId is not null || PendingAccounts?.Any(a => a.UserExternalIdentityId == userExternalIdentityId) is not true) return;
         _actingAccountId = userExternalIdentityId;
         _accountReject.SetError(null);
         _actionError = null;
@@ -426,7 +432,7 @@
 
     private async Task ConfirmRejectAccountAsync(int userExternalIdentityId)
     {
-        if (!_accountReject.HasReason()) return;
+        if (_actingAccountId is not null || _accountReject.RejectingId != userExternalIdentityId || !_accountReject.HasReason()) return;
 
         _actingAccountId = userExternalIdentityId;
         _accountReject.SetError(null);
@@ -456,6 +462,7 @@
 
     private async Task ApproveLinkAsync(int storyExternalLinkId)
     {
+        if (_actingLinkId is not null || PendingLinks?.Any(l => l.StoryExternalLinkId == storyExternalLinkId) is not true) return;
         _actingLinkId = storyExternalLinkId;
         _linkReject.SetError(null);
         _actionError = null;
@@ -480,7 +487,7 @@
 
     private async Task ConfirmRejectLinkAsync(int storyExternalLinkId)
     {
-        if (!_linkReject.HasReason()) return;
+        if (_actingLinkId is not null || _linkReject.RejectingId != storyExternalLinkId || !_linkReject.HasReason()) return;
 
         _actingLinkId = storyExternalLinkId;
         _linkReject.SetError(null);

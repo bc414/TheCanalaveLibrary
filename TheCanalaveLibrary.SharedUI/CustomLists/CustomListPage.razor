@@ -213,6 +213,7 @@ else
         _page = 1;
         _renaming = false;
         _confirmingDelete = false;
+        _cloned = false;
         _errors = null;
         _errorsIsSessionExpired = false;
         // Also for a list gone back to before the next was read: the framework gives Detail its restored snapshot once more.
@@ -481,17 +482,22 @@ else
 
     // ── Viewer action ─────────────────────────────────────────────────────────────
 
+    private bool _cloned; // and the copy is on its way to open here
+
     private async Task CloneAsync()
     {
         int listId = ListId;
-        if (!_inFlight.Add((listId, "clone"))) return;
+        // A press before the browser shows the copy would make another, of this list or, once it is here, of the copy itself.
+        if (_cloned || _shown.ListId != listId || IsOwner || !_inFlight.Add((listId, "clone"))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
             int newListId = await CustomListService.CloneListAsync(listId);
             Toasts.Show("List cloned — it's yours now, private until you publish it.", ToastLevel.Success);
-            if (listId == ListId) Nav.NavigateTo($"/lists/{newListId}");
+            if (listId != ListId) return;
+            _cloned = true;
+            Nav.NavigateTo($"/lists/{newListId}");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex)

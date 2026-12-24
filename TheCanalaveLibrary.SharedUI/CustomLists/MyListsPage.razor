@@ -139,7 +139,7 @@
 
     private async Task CreateListAsync()
     {
-        if (_creating) return;
+        if (_creating || string.IsNullOrWhiteSpace(_newListName)) return; // emptied once the list is made
         _creating = true;
         _createErrors = null;
         _createErrorsIsSessionExpired = false;

@@ -243,7 +243,8 @@
 
     private async Task DeleteRowAsync(ArcRowModel row)
     {
-        if (row.StoryArcId is not int arcId || !_rowsInFlight.Add(row)) return;
+        // By the arc, whose row each reload makes anew: a second press once it is deleted would be refused over that.
+        if (row.StoryArcId is not int arcId || _rows.All(r => r.StoryArcId != arcId) || !_rowsInFlight.Add(row)) return;
         try
         {
             _errorMessages = [];

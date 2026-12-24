@@ -48,34 +48,34 @@ else
             InitialTagline="@Settings.Tagline"
             InitialBioHtml="@BioHtml"
             InitialPictureUrl="@_pictureUrl"
-            Busy="@_profileBusy"
-            UploadBusy="@_uploadBusy"
+            Busy="@_saving.Contains(Section.Profile)"
+            UploadBusy="@_saving.Contains(Section.Picture)"
             OnSaveProfile="HandleSaveProfileAsync"
             OnPictureSelected="HandlePictureSelectedAsync" />
 
         @* Reader sub-form *@
         <ReaderSettingsForm
             Initial="@Settings.Reader"
-            Busy="@_readerBusy"
+            Busy="@_saving.Contains(Section.Reader)"
             OnSave="HandleSaveReaderAsync" />
 
         @* Privacy sub-form *@
         <PrivacySettingsForm
             Initial="@Settings.Privacy"
-            Busy="@_privacyBusy"
+            Busy="@_saving.Contains(Section.Privacy)"
             OnSave="HandleSavePrivacyAsync" />
 
         @* Reveal management (WU-AccessGate) — renders only when reveals exist. *@
         <RevealManagementList
             Items="@_reveals"
-            Busy="@_revealBusy"
+            Busy="@_saving.Contains(Section.Reveals)"
             OnRemove="HandleRemoveRevealAsync" />
 
         @* Author sub-form (Pinned Story options = the caller's own published stories, WU40) *@
         <AuthorSettingsForm
             Initial="@Settings.Author"
             PinnableStories="@(PinnableStories ?? [])"
-            Busy="@_authorBusy"
+            Busy="@_saving.Contains(Section.Author)"
             OnSave="HandleSaveAuthorAsync" />
 
         @* Appearance sub-form (theme selection) *@
@@ -83,13 +83,13 @@ else
             Themes="@(Themes ?? [])"
             InitialThemeId="@Settings.ThemeId"
             InitialPrefersAnimated="@Settings.PrefersAnimatedSprites"
-            Busy="@_appearanceBusy"
+            Busy="@_saving.Contains(Section.Appearance)"
             OnSave="HandleSaveAppearanceAsync" />
 
         @* Badges sub-form (badge curation, WU36) *@
         <BadgeSettingsForm
             EarnedBadges="@(EarnedBadges ?? [])"
-            Busy="@_badgesBusy"
+            Busy="@_saving.Contains(Section.Badges)"
             OnSave="HandleSaveBadgesAsync" />
 
         @* External-account verification sub-form (WU39) *@
@@ -97,13 +97,13 @@ else
             VerificationCode="@VerificationCode"
             Platforms="@(VerificationPlatforms ?? [])"
             Accounts="@(ExternalAccounts ?? [])"
-            Busy="@_externalAccountBusy"
+            Busy="@_saving.Contains(Section.ExternalAccounts)"
             OnSubmitAccount="HandleSubmitExternalAccountAsync" />
 
         @* Discovery filter-override sub-form (WU-DiscoveryOverrideUI) *@
         <DiscoverySettingsForm
-            Modes="@(DiscoveryMatrix ?? [])"
-            Busy="@_discoveryFilterBusy"
+            Modes="@_unsavedDiscovery.Aggregate(DiscoveryMatrix ?? [], Changed)"
+            Busy="@(_unsavedDiscovery.Count > 0)"
             RefusedRow="@_refusedDiscoveryRow"
             RefusedMessage="@_errorMessage"
             RefusedShowSignIn="@_errorMessageIsSessionExpired"
@@ -128,7 +128,7 @@ else
     [PersistentState] public IReadOnlyList<VerificationPlatformDto>? VerificationPlatforms { get; set; }
     [PersistentState] public IReadOnlyList<ExternalAccountDto>? ExternalAccounts { get; set; }
 
-    // Discovery filter-override matrix (WU-DiscoveryOverrideUI, §8.7).
+    // The discovery defaults as the server last accepted them; the boxes show them with _unsavedDiscovery on top.
     [PersistentState] public IReadOnlyList<DiscoveryFilterModeDto>? DiscoveryMatrix { get; set; }
 
     // Live upload state — starts from Settings.ProfilePictureRelativeUrl (recomputed each init,
@@ -136,17 +136,12 @@ else
     private string? _pictureUrl;
     private bool _isLoading = true;
 
-    // Per-section busy flags so saving one section doesn't disable the others.
-    private bool _profileBusy;
-    private bool _uploadBusy;
-    private bool _readerBusy;
-    private bool _privacyBusy;
-    private bool _authorBusy;
-    private bool _appearanceBusy;
-    private bool _badgesBusy;
-    private bool _revealBusy;
-    private bool _externalAccountBusy;
-    private bool _discoveryFilterBusy;
+    // The sections whose save is on its way: each on its own, so saving one section doesn't disable the others.
+    private enum Section { Profile, Picture, Reader, Privacy, Reveals, Author, Appearance, Badges, ExternalAccounts }
+    private readonly HashSet<Section> _saving = [];
+
+    // The changed discovery defaults whose write has not ended, oldest first.
+    private readonly Queue<(string SearchModeKey, string FilterKey, bool IsEnabled)> _unsavedDiscovery = new();
 
     // Reveal management (WU-AccessGate) — the member's durable mature-content
     // consents, revocable here.
@@ -155,10 +150,7 @@ else
     private string? _successMessage;
     private string? _errorMessage;
     private bool _errorMessageIsSessionExpired;
-    private (string SearchModeKey, string FilterKey)? _refusedDiscoveryRow;
-
-    // The matrix as the server last accepted it; DiscoveryMatrix runs ahead of it during a write.
-    private IReadOnlyList<DiscoveryFilterModeDto>? _storedDiscoveryMatrix;
+    private (string SearchModeKey, string FilterKey)? _refusedDiscoveryRow; // what _errorMessage is about, if one of these
 
     protected override async Task OnInitializedAsync()
     {
@@ -189,7 +181,6 @@ else
                 PinnableStories = pinnableTask.Result;
                 DiscoveryMatrix = discoveryTask.Result;
             }
-            _storedDiscoveryMatrix = DiscoveryMatrix;
         }
         else
         {
@@ -213,13 +204,13 @@ else
 
     private async Task HandleRemoveRevealAsync(RevealDisplayDto item) =>
         await RunWithFeedbackAsync(
+            Section.Reveals,
             async () =>
             {
                 await RevealService.RemoveAsync(item.EntityType, item.EntityId);
                 // Not re-read: a failed re-read would show an accepted removal as refused.
                 _reveals = [.. _reveals.Where(r => r != item)];
             },
-            v => _revealBusy = v,
             "Removed. It will ask again next time.");
 
     /// <summary>
@@ -246,14 +237,14 @@ else
     private async Task HandleSaveProfileAsync(UpdateProfileDto dto)
     {
         await RunWithFeedbackAsync(
+            Section.Profile,
             () => SettingsService.UpdateProfileAsync(dto),
-            v => _profileBusy = v,
             "Profile saved.");
     }
 
     private async Task HandlePictureSelectedAsync(IBrowserFile file)
     {
-        await RunWithFeedbackAsync(async () =>
+        await RunWithFeedbackAsync(Section.Picture, async () =>
         {
             const long maxFileSize = 5 * 1024 * 1024; // 5 MB
             // Refused here, since the browser's stream answers it with an IOException, which reads as a fault of the site's.
@@ -262,14 +253,13 @@ else
             await using Stream stream = file.OpenReadStream(maxAllowedSize: maxFileSize);
             _pictureUrl = await SettingsService.UploadProfilePictureAsync(stream, file.ContentType);
         },
-        v => _uploadBusy = v,
         "Profile picture updated.");
     }
 
     private async Task HandleSaveReaderAsync(ReaderSettingsDto dto) =>
         await RunWithFeedbackAsync(
+            Section.Reader,
             () => SettingsService.UpdateReaderSettingsAsync(dto),
-            v => _readerBusy = v,
             "Reader preferences saved.");
 
     private async Task HandleSavePrivacyAsync(PrivacySettingsDto dto)
@@ -277,8 +267,8 @@ else
         bool matureChanged = Settings is not null && Settings.Privacy.ShowMatureContent != dto.ShowMatureContent;
 
         bool saved = await RunWithFeedbackAsync(
+            Section.Privacy,
             () => SettingsService.UpdatePrivacySettingsAsync(dto),
-            v => _privacyBusy = v,
             "Privacy settings saved.");
 
         // ShowMatureContent is a claim baked into the auth cookie; the DB write alone would take
@@ -292,35 +282,45 @@ else
 
     private async Task HandleSaveAuthorAsync(AuthorSettingsDto dto) =>
         await RunWithFeedbackAsync(
+            Section.Author,
             () => SettingsService.UpdateAuthorSettingsAsync(dto),
-            v => _authorBusy = v,
             "Author preferences saved.");
 
     private async Task HandleSaveAppearanceAsync(AppearanceSettingsForm.AppearanceArgs args) =>
         await RunWithFeedbackAsync(
+            Section.Appearance,
             () => SettingsService.UpdateAppearanceAsync(args.ThemeId, args.PrefersAnimated),
-            v => _appearanceBusy = v,
             "Appearance saved.");
 
     private async Task HandleSaveBadgesAsync(BadgeDisplayDto display) =>
         await RunWithFeedbackAsync(
+            Section.Badges,
             () => BadgeService.SetDisplayOrderAsync(display),
-            v => _badgesBusy = v,
             "Badge display saved.");
 
     private async Task HandleSubmitExternalAccountAsync(AddExternalAccountRequest request)
     {
         await RunWithFeedbackAsync(
+            Section.ExternalAccounts,
             async () =>
             {
-                await ExternalVerificationWriteService.SubmitAccountForVerificationAsync(request);
-                await AccountsLoader.ReloadAsync(ReadAccountsAsync);
+                // A second request for what is still pending would use up one more of the few allowed and put the account
+                // last in the review queue. Read again first, since a moderator may have answered since.
+                if (IsPending(request)) await AccountsLoader.ReloadAsync(ReadAccountsAsync);
+                if (!IsPending(request))
+                {
+                    await ExternalVerificationWriteService.SubmitAccountForVerificationAsync(request);
+                    await AccountsLoader.ReloadAsync(ReadAccountsAsync);
+                }
                 // Once: where the reload failed, its message confirms the request.
                 if (AccountsLoader.OutOfDate is null) _successMessage = "Verification requested — a moderator will review it soon.";
             },
-            v => _externalAccountBusy = v,
             successMsg: null);
     }
+
+    private bool IsPending(AddExternalAccountRequest request) => ExternalAccounts?.Any(a =>
+        a.Status == VerificationStatusEnum.Unverified && a.ExternalPlatformId == request.ExternalPlatformId
+        && a.ProfileUrl == request.ProfileUrl && a.Handle == request.Handle) is true;
 
     // The accounts are all that an action here reads again; the page's own first load is made once.
     private PageLoader AccountsLoader => field ??= new(Logger, "a member's external accounts", () => []);
@@ -334,51 +334,59 @@ else
     private IReadOnlyList<string> AccountsOutOfDate => [.. AccountsLoader.OutOfDateAs("the accounts below are")
         .Select(message => message.Replace("Your action went through", "Your request was sent"))];
 
-    private async Task HandleToggleDiscoveryFilterAsync(
-        (string SearchModeKey, string FilterKey, bool IsEnabled) args)
+    /// <summary>
+    /// Queues one box's change and saves the queue one write at a time, so two clicks on one box, the second sent before
+    /// the first one's render has disabled the boxes, land in order. A refused change leaves the queue unsaved, which puts
+    /// its box back; its refusal says why beside its row, until the next click or a later change to that box is saved.
+    /// </summary>
+    private async Task HandleToggleDiscoveryFilterAsync((string SearchModeKey, string FilterKey, bool IsEnabled) change)
     {
-        // Shown before the write, since the browser has already toggled the checkbox. A finished write
-        // shows what the server last accepted, never the opposite of this click: on a circuit a second
-        // click can be on its way before the first one's render disables the checkbox.
-        DiscoveryMatrix = Toggled(DiscoveryMatrix);
+        ClearFeedback();
+        _unsavedDiscovery.Enqueue(change);
+        if (_unsavedDiscovery.Count > 1) return; // the loop below, already running for an earlier click, saves it
 
-        if (await RunWithFeedbackAsync(
-                () => DiscoveryFilterSettings.SetOverrideAsync(args.SearchModeKey, args.FilterKey, args.IsEnabled),
-                v => _discoveryFilterBusy = v,
-                "Discovery default saved."))
-            _storedDiscoveryMatrix = Toggled(_storedDiscoveryMatrix);
-        else
-            _refusedDiscoveryRow = (args.SearchModeKey, args.FilterKey);
-
-        DiscoveryMatrix = _storedDiscoveryMatrix;
-
-        IReadOnlyList<DiscoveryFilterModeDto>? Toggled(IReadOnlyList<DiscoveryFilterModeDto>? matrix) =>
-            matrix?.Select(mode => mode.SearchModeKey != args.SearchModeKey
-                ? mode
-                : mode with
-                {
-                    Rows = [.. mode.Rows.Select(row => row.FilterKey != args.FilterKey
-                        ? row
-                        : row with { EffectiveValue = args.IsEnabled })]
-                }).ToList();
+        while (_unsavedDiscovery.TryPeek(out (string SearchModeKey, string FilterKey, bool IsEnabled) next))
+        {
+            try
+            {
+                await DiscoveryFilterSettings.SetOverrideAsync(next.SearchModeKey, next.FilterKey, next.IsEnabled);
+                DiscoveryMatrix = Changed(DiscoveryMatrix ?? [], next);
+                if (_refusedDiscoveryRow == (next.SearchModeKey, next.FilterKey)) ClearFeedback();
+                _successMessage = "Discovery default saved.";
+            }
+            catch (Exception ex)
+            {
+                _successMessage = null;
+                ShowRefusal(ex);
+                _refusedDiscoveryRow = (next.SearchModeKey, next.FilterKey);
+            }
+            _unsavedDiscovery.Dequeue();
+            StateHasChanged();
+        }
     }
+
+    private static IReadOnlyList<DiscoveryFilterModeDto> Changed(
+        IReadOnlyList<DiscoveryFilterModeDto> matrix, (string SearchModeKey, string FilterKey, bool IsEnabled) change) =>
+        [.. matrix.Select(mode => mode.SearchModeKey != change.SearchModeKey
+            ? mode
+            : mode with
+            {
+                Rows = [.. mode.Rows.Select(row => row.FilterKey != change.FilterKey
+                    ? row
+                    : row with { EffectiveValue = change.IsEnabled })]
+            })];
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Runs <paramref name="action"/>, manages the <paramref name="setBusy"/> flag, and sets
-    /// the success or error banner. An action that sets its own passes no <paramref name="successMsg"/>.
-    /// Uses an Action&lt;bool&gt; setter instead of a ref bool
-    /// because async methods cannot have ref parameters. Returns false when the action was refused.
+    /// Runs <paramref name="action"/>, a section's save, unless one of that section is still on its way: <c>disabled</c>
+    /// reaches a circuit's browser a round trip after the press. Then sets the success or error banner; an action that
+    /// sets its own passes no <paramref name="successMsg"/>. Returns false when the action was refused or not run.
     /// </summary>
-    private async Task<bool> RunWithFeedbackAsync(
-        Func<Task> action, Action<bool> setBusy, string? successMsg)
+    private async Task<bool> RunWithFeedbackAsync(Section section, Func<Task> action, string? successMsg)
     {
-        _successMessage = null;
-        _errorMessage   = null;
-        _errorMessageIsSessionExpired = false;
-        _refusedDiscoveryRow = null;
-        setBusy(true);
+        if (!_saving.Add(section)) return false;
+        ClearFeedback();
         try
         {
             await action();
@@ -387,14 +395,27 @@ else
         }
         catch (Exception ex)
         {
-            _errorMessage = Logger.UserMessageFor(ex, "Settings save failed unexpectedly");
-            _errorMessageIsSessionExpired = ex is SessionExpiredException;
-            _refusedDiscoveryRow = null; // set again by the toggle handler when the refusal is its own
+            ShowRefusal(ex);
             return false;
         }
         finally
         {
-            setBusy(false);
+            _saving.Remove(section);
         }
+    }
+
+    private void ClearFeedback()
+    {
+        _successMessage = null;
+        _errorMessage = null;
+        _errorMessageIsSessionExpired = false;
+        _refusedDiscoveryRow = null;
+    }
+
+    private void ShowRefusal(Exception ex)
+    {
+        _errorMessage = Logger.UserMessageFor(ex, "Settings save failed unexpectedly");
+        _errorMessageIsSessionExpired = ex is SessionExpiredException;
+        _refusedDiscoveryRow = null;
     }
 }

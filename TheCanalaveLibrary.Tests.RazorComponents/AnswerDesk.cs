@@ -75,6 +75,10 @@ internal sealed class AnswerDesk : BunitContext
     /// <summary>While set, a read that may answer null does, as for an entity that is not there.</summary>
     public bool NothingThere { get; set; }
 
+    /// <summary>What a method is answered with from now on in place of the data made up, such as a list without what an
+    /// accepted write has taken off it.</summary>
+    public Dictionary<string, object?> Answers { get; } = [];
+
     /// <summary>The held call's method, null while none has been held.</summary>
     public string? Held => _held?.Method;
 
@@ -172,7 +176,8 @@ internal sealed class AnswerDesk : BunitContext
             Type answer = result.GetGenericArguments()[0];
             bool mayBeNull = Nullable.GetUnderlyingType(answer) is not null
                 || new NullabilityInfoContext().Create(method.ReturnParameter).GenericTypeArguments[0].ReadState == NullabilityState.Nullable;
-            object? value = Desk.NothingThere && mayBeNull ? null
+            object? value = Desk.Answers.TryGetValue(method.Name, out object? given) ? given
+                : Desk.NothingThere && mayBeNull ? null
                 : typeof(IDictionary).IsAssignableFrom(Sample.Concrete(answer)) ? Sample.Keyed(answer, args)
                 : Sample.Of(answer, method.Name, Sample.IdIn(method, args));
             return typeof(AnswerDesk).GetMethod(nameof(Take), BindingFlags.NonPublic | BindingFlags.Instance)!

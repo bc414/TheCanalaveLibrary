@@ -385,11 +385,15 @@
 
     private Task RaiseAsync(PollDto? to) => OnPollChanged.InvokeAsync(new(_from!, to));
 
-    private Task CloseAsync() => RunAsync(async () =>
+    private async Task CloseAsync()
     {
-        await PollService.ClosePollAsync(Poll.PollId);
-        await ReloadAsync();
-    });
+        if (Poll.Status != PollStatus.Open) return; // closed already: the browser may not have the answer yet
+        await RunAsync(async () =>
+        {
+            await PollService.ClosePollAsync(Poll.PollId);
+            await ReloadAsync();
+        });
+    }
 
     private Task ToggleArchiveAsync() => RunAsync(async () =>
     {

@@ -215,7 +215,8 @@
 
     private async Task RevokeAsync(int slotId)
     {
-        if (_busy) return;
+        // Revoked already: the browser may not have the answer yet, and this press would be refused over it.
+        if (_busy || RecentGrants?.Any(g => g.SlotId == slotId && g.Status == SpotlightSlotStatus.Available) is not true) return;
         _busy = true;
         (_grantError, _grantErrorIsSessionExpired) = (null, false);
         try

@@ -97,11 +97,11 @@
                                     <li class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
                                         <span class="w-6 shrink-0 text-sm text-(--color-text-muted)">@(index + 1).</span>
                                         <span class="flex-1 truncate text-sm text-(--color-text)">@member.Title</span>
-                                        <button type="button" @onclick="() => HandleSwapAsync(index - 1)"
+                                        <button type="button" @onclick="() => HandleSwapAsync(members[index - 1].StoryId, member.StoryId)"
                                                 disabled="@(index == 0 || _memberBusy)"
                                                 aria-label="Move up"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&uarr;</button>
-                                        <button type="button" @onclick="() => HandleSwapAsync(index)"
+                                        <button type="button" @onclick="() => HandleSwapAsync(member.StoryId, members[index + 1].StoryId)"
                                                 disabled="@(index == members.Count - 1 || _memberBusy)"
                                                 aria-label="Move down"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&darr;</button>
@@ -449,13 +449,15 @@
     }
 
     /// <summary>
-    /// Exchanges the story listed at <paramref name="upper"/> with the one below it. Names that pair alone:
-    /// this page's order may be older than another tab's move. A second click sent before the buttons were
-    /// disabled is dropped, since its pair no longer stands so once the first is saved.
+    /// Exchanges two stories, the first listed right above the second. Names that pair alone: this page's order
+    /// may be older than another tab's move. A second click sent before the browser had the new order is dropped,
+    /// since the pair its button was drawn for no longer stands so.
     /// </summary>
-    private async Task HandleSwapAsync(int upper)
+    private async Task HandleSwapAsync(int upperStoryId, int lowerStoryId)
     {
-        if (!SeriesId.HasValue || Members is null || _memberBusy || upper < 0 || upper >= Members.Count - 1) return;
+        if (!SeriesId.HasValue || Members is null || _memberBusy) return;
+        int upper = Members.FindIndex(m => m.StoryId == upperStoryId);
+        if (upper < 0 || Members.ElementAtOrDefault(upper + 1)?.StoryId != lowerStoryId) return;
         int load = _loads;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
@@ -463,7 +465,7 @@
         try
         {
             List<StoryListingDto> reordered = [.. Members];
-            await SeriesService.SwapStoriesAsync(SeriesId.Value, reordered[upper].StoryId, reordered[upper + 1].StoryId);
+            await SeriesService.SwapStoriesAsync(SeriesId.Value, upperStoryId, lowerStoryId);
             if (load != _loads) return;
             (reordered[upper], reordered[upper + 1]) = (reordered[upper + 1], reordered[upper]);
             Members = reordered;

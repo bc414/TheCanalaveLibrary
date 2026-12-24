@@ -40,7 +40,7 @@
     <div class="flex items-center gap-2">
         <button type="button"
                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
-                disabled="@(Busy || _currentLength < RecommendationConstants.MinLength)"
+                disabled="@(Busy || _saving || _currentLength < RecommendationConstants.MinLength)"
                 aria-label="@SaveLabel"
                 @onclick="HandleSaveAsync">
             @SaveLabel
@@ -50,7 +50,7 @@
         {
             <button type="button"
                     class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50"
-                    disabled="@Busy"
+                    disabled="@(Busy || _saving)"
                     aria-label="Cancel"
                     @onclick="() => OnCancel.InvokeAsync()">
                 Cancel
@@ -76,6 +76,7 @@
     [Parameter] public bool Busy { get; set; }
 
     private EditorView? _editor;
+    private bool _saving; // from the press to its answer: Busy starts only once the browser has given the text
     private int _currentLength;
     private PeriodicTimer? _sampleTimer;
 
@@ -113,8 +114,17 @@
 
     private async Task HandleSaveAsync()
     {
-        if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
-        await OnSave.InvokeAsync(html);
+        if (_saving) return;
+        _saving = true;
+        try
+        {
+            if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
+            await OnSave.InvokeAsync(html);
+        }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     public async ValueTask DisposeAsync()

@@ -7,44 +7,14 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// A SharedUI handler that sends a write takes no second press for the same thing while the first is on its way: the
 /// second one's save left the first one's refusal on screen over what it had saved, and made a second list, version or
 /// copy. That was fixed for the likes, then for comments, recommendations and claiming a report, while seventeen more
-/// components still did it (2026-12-22). The scan reads text: it sees a method that writes, itself or through a method it
+/// components still did it (2026-12-22): <c>disabled</c> alone reaches a circuit's browser a round trip after the press.
+/// The scan reads text: it sees a method that writes, itself or through a method it
 /// hands the write to, and asks that it return above the write on something it sets there. It does not see whether that is
 /// told apart rightly for each thing written, whether it is reset, nor a second control that saves the same thing. The
 /// RazorComponents tier's <c>SecondPressTests</c> presses twice. Tier: Unit.
 /// </summary>
 public class SecondPressTests
 {
-    // Still to be given the check: `disabled` reaches a circuit's browser a round trip after the press. A handler that
-    // gets it leaves the list, and none joins it.
-    private static readonly string[] StoppedByADisabledButtonAtMost =
-    [
-        "GroupAdminRescuePanel.razor AssignAsync",
-        "ModSubmissionsPage.razor ApproveAsync",
-        "ModSubmissionsPage.razor ConfirmRejectAsync",
-        "ModSubmissionsPage.razor ApproveAccountAsync",
-        "ModSubmissionsPage.razor ConfirmRejectAccountAsync",
-        "ModSubmissionsPage.razor ApproveLinkAsync",
-        "ModSubmissionsPage.razor ConfirmRejectLinkAsync",
-        "SettingsPage.razor HandleRemoveRevealAsync",
-        "SettingsPage.razor HandleSaveProfileAsync",
-        "SettingsPage.razor HandlePictureSelectedAsync",
-        "SettingsPage.razor HandleSaveReaderAsync",
-        "SettingsPage.razor HandleSavePrivacyAsync",
-        "SettingsPage.razor HandleSaveAuthorAsync",
-        "SettingsPage.razor HandleSaveAppearanceAsync",
-        "SettingsPage.razor HandleSaveBadgesAsync",
-        "SettingsPage.razor HandleSubmitExternalAccountAsync",
-        "SettingsPage.razor HandleToggleDiscoveryFilterAsync",
-        "MyAcknowledgmentsPage.razor HandleRequestAsync",
-        "MyAcknowledgmentsPage.razor HandleAcceptAsync",
-        "MyAcknowledgmentsPage.razor HandleDeclineAsync",
-        "MyAcknowledgmentsPage.razor HandleRevokeAsync",
-        "MyStoryLineagesPage.razor HandleRequestAsync",
-        "MyStoryLineagesPage.razor HandleApproveAsync",
-        "MyStoryLineagesPage.razor HandleRejectAsync",
-        "MyStoryLineagesPage.razor HandleRemoveAsync",
-    ];
-
     private static readonly Dictionary<string, string> NeedingNoCheck = new()
     {
         ["ChapterReadingPage.razor OnScrollProgress"] = "no press: the page's script reports how far it was read",
@@ -60,6 +30,7 @@ public class SecondPressTests
         ["StoryEditorPage.razor UploadCoverAsync"] = "both of its callers return while another write of the page runs",
         ["StoryEditorPage.razor HandleRemoveCoverAsync"] = "it returns while another write of the page runs, which RunCoverChangeAsync marks",
         ["NotificationSettingsPage.razor HandleToggleAsync"] = "it queues each change, and an accepted one takes its box's refusal away",
+        ["SettingsPage.razor HandleToggleDiscoveryFilterAsync"] = "it queues each change, and an accepted one takes its box's refusal away",
         ["UserStoryInteractionPanel.razor FlushAsync"] = "one flush at a time, and an accepted one takes the refusal away",
     };
 
@@ -67,8 +38,7 @@ public class SecondPressTests
     public void EveryHandlerThatWritesTakesNoSecondPress() =>
         UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
             .SelectMany(f => HandlersTakingASecondPress(f.Text).Select(handler => $"{f.Name} {handler}"))
-            .Should().BeEquivalentTo([.. StoppedByADisabledButtonAtMost, .. NeedingNoCheck.Keys],
-                "a press is answered before the same one is taken again");
+            .Should().BeEquivalentTo(NeedingNoCheck.Keys, "a press is answered before the same one is taken again");
 
     [Theory]
     [InlineData("await Things.LikeAsync(1);", true)]
@@ -86,7 +56,9 @@ public class SecondPressTests
     [InlineData("if (_new) { if (!_inFlight.Add(1)) return; await Things.LikeAsync(1); }", false)]
     [InlineData("if (_inFlight.Count > 0) return; _inFlight.Add(1); await Things.LikeAsync(1);", false)]
     [InlineData("if (_thing is not { } thing) return; _thing = null; await Things.LikeAsync(1);", false)]
+    [InlineData("if (!_inFlight.Add(1)) return false; await Things.LikeAsync(1);", false)]
     [InlineData("await RunAsync(\"Liking\", async () => { await Things.LikeAsync(1); });", false)]
+    [InlineData("await RunAsync(\"Liking\", async () => { int one = One(); await Things.LikeAsync(one); });", false)]
     [InlineData("await RunAsync(\"Liking\", Task.Yield); await Things.LikeAsync(1);", true)]
     [InlineData("await Things.GetAllAsync();", false)]
     public void TheScanSeesASecondPressTaken(string body, bool found) =>
@@ -134,12 +106,16 @@ public class SecondPressTests
 
         foreach ((string name, string body) in methods)
             if (write.Match(body) is { Success: true } call && body[..call.Index] is var above
-                && !ReturnsOnWhatItSets(above) && !checking.Any(m => m != name && Regex.IsMatch(above, $@"\b{m}\([^;]*$"))
+                && !ReturnsOnWhatItSets(above) && !checking.Any(m => m != name && IsStillOpen(above, m))
                 && !(Regex.IsMatch(markup, $@"(?s)<ConfirmDialog\b(?:(?!/>).)*?\bOnConfirm=""{name}""") && Regex.Count(source, $@"\b{name}\b") == 2))
                 yield return name;
 
+        // Whether a call of the method has its arguments still going on where the text ends.
+        static bool IsStillOpen(string text, string method) => Regex.Matches(text, $@"\b{method}\(")
+            .Any(call => text[call.Index..] is var from && from.Count(c => c == '(') > from.Count(c => c == ')'));
+
         // A field its own condition reads, or a property there does.
-        bool ReturnsOnWhatItSets(string text) => Regex.Matches(text, @"\bif \(([^;]*?)\)\s*(?:\{(?:(?!\bif\b)[^{}])*)?return;")
+        bool ReturnsOnWhatItSets(string text) => Regex.Matches(text, @"\bif \(([^;]*?)\)\s*(?:\{(?:(?!\bif\b)[^{}])*)?return(?: false)?;")
             .Select(returns => returns.Groups[1].Value)
             .Select(condition => condition + string.Concat(methods.Where(m => Regex.IsMatch(condition, $@"\b{m.Name}\b")).Select(m => m.Body)))
             .SelectMany(condition => Regex.Matches(condition, @"\b_\w+(?:\.IsLoading)?"))

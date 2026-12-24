@@ -1,7 +1,9 @@
+using System.Reflection;
 using AngleSharp.Dom;
 using Bunit;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 using static TheCanalaveLibrary.Tests.RazorComponents.LateAnswerTests;
@@ -21,6 +23,9 @@ public class SecondPressTests
     public sealed record Case(Type Component, Route Parameters, string Write, Action<IRenderedComponent<DynamicComponent>> Act,
         params Action<IRenderedComponent<DynamicComponent>>[] Before)
     {
+        /// <summary>What the page says once it is saved, where it says so.</summary>
+        public string? Saved { get; init; }
+
         public override string ToString() => $"{Component.Name} {Write}";
     }
 
@@ -39,6 +44,11 @@ public class SecondPressTests
     };
 
     private static readonly Action<IRenderedComponent<DynamicComponent>> MarkFirst = Click("[aria-label='Mark read or unread']");
+    private static readonly Action<IRenderedComponent<DynamicComponent>> GiveReason = cut => cut.Find("textarea").Change("A reason");
+    private static readonly Action<IRenderedComponent<DynamicComponent>> PickUser =
+        Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(42, "Someone", null, null, [])));
+    private static readonly Action<IRenderedComponent<DynamicComponent>> AsAnothersList =
+        Change<CustomListPage>(p => p.Detail = p.Detail! with { OwnerUserId = AnswerDesk.Viewer + 1 });
 
     public static TheoryData<Case> Cases()
     {
@@ -59,6 +69,41 @@ public class SecondPressTests
 
         return
         [
+            new(typeof(SettingsPage), [], "RemoveAsync", Raise<RevealManagementList>(l => l.OnRemove.InvokeAsync(l.Items[0])))
+                { Saved = "Removed. It will ask again next time." },
+            new(typeof(SettingsPage), [], "UpdateProfileAsync", Raise<ProfileSettingsForm>(f => f.OnSaveProfile.InvokeAsync(new("A tagline", null))))
+                { Saved = "Profile saved." },
+            new(typeof(SettingsPage), [], "UploadProfilePictureAsync", Raise<ProfileSettingsForm>(f => f.OnPictureSelected.InvokeAsync(new Picture())))
+                { Saved = "Profile picture updated." },
+            new(typeof(SettingsPage), [], "UpdateReaderSettingsAsync", Raise<ReaderSettingsForm>(f => f.OnSave.InvokeAsync(f.Initial)))
+                { Saved = "Reader preferences saved." },
+            new(typeof(SettingsPage), [], "UpdatePrivacySettingsAsync", Raise<PrivacySettingsForm>(f => f.OnSave.InvokeAsync(f.Initial)))
+                { Saved = "Privacy settings saved." },
+            new(typeof(SettingsPage), [], "UpdateAuthorSettingsAsync", Raise<AuthorSettingsForm>(f => f.OnSave.InvokeAsync(f.Initial)))
+                { Saved = "Author preferences saved." },
+            new(typeof(SettingsPage), [], "UpdateAppearanceAsync", Raise<AppearanceSettingsForm>(f => f.OnSave.InvokeAsync(new(1, true))))
+                { Saved = "Appearance saved." },
+            new(typeof(SettingsPage), [], "SetDisplayOrderAsync", Raise<BadgeSettingsForm>(f => f.OnSave.InvokeAsync(new([], []))))
+                { Saved = "Badge display saved." },
+            new(typeof(SettingsPage), [], "SubmitAccountForVerificationAsync",
+                Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me"))))
+                { Saved = "Verification requested — a moderator will review it soon." },
+            new(typeof(ModSubmissionsPage), [], "ApproveStoryAsync", Press("Approve")),
+            new(typeof(ModSubmissionsPage), [], "RejectStoryAsync", Press("Confirm reject"), Press("Reject"), GiveReason),
+            new(typeof(ModSubmissionsPage), [], "ApproveAccountVerificationAsync", Press("Approve"), Press("Imports")),
+            new(typeof(ModSubmissionsPage), [], "RejectAccountVerificationAsync", Press("Confirm reject"), Press("Imports"), Press("Reject"), GiveReason),
+            new(typeof(ModSubmissionsPage), [], "ApproveLinkVerificationAsync", PressNth("Approve", 2), Press("Imports")),
+            new(typeof(ModSubmissionsPage), [], "RejectLinkVerificationAsync", Press("Confirm reject"), Press("Imports"), PressNth("Reject", 2), GiveReason),
+            new(typeof(MyAcknowledgmentsPage), [], "RequestAcknowledgmentAsync", PressSave("Send Credit"), Choose("#ack-story"), Choose("#ack-role"), PickUser),
+            new(typeof(MyAcknowledgmentsPage), [], "AcceptAsync", Press("Accept")),
+            new(typeof(MyAcknowledgmentsPage), [], "DeclineAsync", Press("Decline")),
+            new(typeof(MyAcknowledgmentsPage), [], "RevokeAsync", Press("Revoke")),
+            new(typeof(MyStoryLineagesPage), [], "RequestLineageAsync", PressSave("Request Link"), Choose("#lineage-source-story"), Choose("#lineage-type"), pickStory),
+            new(typeof(MyStoryLineagesPage), [], "ApproveLineageAsync", Press("Approve")),
+            new(typeof(MyStoryLineagesPage), [], "RejectLineageAsync", Press("Reject")),
+            new(typeof(MyStoryLineagesPage), [], "DeleteLineageAsync", Press("Remove")),
+            new(typeof(GroupAdminRescuePanel), group, "AssignGroupAdminAsync", Press("Assign as admin"),
+                Choose("select"), cut => cut.Find("textarea").Input("Asked by mail")),
             new(typeof(ChapterList), Chapters, "SetChapterReadAsync", MarkFirst),
             new(typeof(ChapterList), Chapters, "SetAllChaptersReadAsync", Press("Mark all read")),
             new(typeof(ChapterEditorPage), chapter, "SetPublishedAsync", Press("Publish")),
@@ -82,8 +127,7 @@ public class SecondPressTests
             new(typeof(CustomListPage), list, "SetListVisibilityAsync", Press("Make public")),
             new(typeof(CustomListPage), list, "AddStoryAsync", pickStory),
             new(typeof(CustomListPage), list, "RemoveStoryAsync", Press("✕ Remove")),
-            new(typeof(CustomListPage), list, "CloneListAsync", Press("Clone to my lists"),
-                Change<CustomListPage>(p => p.Detail = p.Detail! with { OwnerUserId = AnswerDesk.Viewer + 1 })),
+            new(typeof(CustomListPage), list, "CloneListAsync", Press("Clone to my lists"), AsAnothersList),
             new(typeof(MyListsPage), [], "CreateListAsync", Press("Create list"), Type("[aria-label='New list name']", "A list")),
             new(typeof(FanonAxisPage), new() { ["AxisSlug"] = "characters" }, "NotifyNewAuthorsAsync", Press("Notify 100 new authors")),
             new(typeof(FanonAxisPage), new() { ["AxisSlug"] = "characters" }, "LinkGroupAsync", Press("Create “A name” and notify"),
@@ -158,6 +202,15 @@ public class SecondPressTests
         new(typeof(SelectionAdoptButton), new() { ["SelectionId"] = 7 }, "CopyPublicSelectionAsync", Click("button")),
     ];
 
+    private sealed class Picture : IBrowserFile
+    {
+        public string Name => "me.png";
+        public DateTimeOffset LastModified => default;
+        public long Size => 1;
+        public string ContentType => "image/png";
+        public Stream OpenReadStream(long maxAllowedSize, CancellationToken cancellationToken) => new MemoryStream([1]);
+    }
+
     private static readonly Action<IRenderedComponent<DynamicComponent>> SubmitBlogPost = Raise<BlogPostPropertiesForm>(f => f.OnValidSubmit.InvokeAsync());
     private static readonly Action<IRenderedComponent<DynamicComponent>> SubmitAnnouncement = Raise<SiteAnnouncementPropertiesForm>(f => f.OnValidSubmit.InvokeAsync());
     private static readonly Action<IRenderedComponent<DynamicComponent>> SubmitChapter = Raise<ChapterPropertiesForm>(f => f.OnValidSubmit.InvokeAsync());
@@ -219,7 +272,7 @@ public class SecondPressTests
         @case.Act(cut);
         await desk.SettleAsync();
         sent().Should().Be(2);
-        cut.FindAll("[role='alert']").Should().BeEmpty("it is saved now");
+        cut.FindAll("[role='alert']").Select(a => a.TextContent.Trim()).Should().Equal(@case.Saved is null ? [] : [@case.Saved], "it is saved now");
     }
 
     // A page is still there to be pressed until the browser has left it, and a button until the browser has the answer.
@@ -244,6 +297,250 @@ public class SecondPressTests
 
         desk.Calls.Should().ContainSingle(c => c.StartsWith($"{@case.Write}("));
         cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    /// <summary>A write whose answer ends what its button was for.</summary>
+    /// <param name="Handler">The button's: once the answer has taken the button away, the browser of a circuit still sends a
+    /// press of it, for as long as the answer is on its way, and bUnit has no button left to press.</param>
+    /// <param name="On">What the button hands it, from the component as it stands before the first press.</param>
+    /// <param name="Then">What a method is answered with from the first press on, the write itself or the read after it.</param>
+    public sealed record Ended(Type Component, Route Parameters, string Write, string Handler, Func<object, object?[]> On,
+        (string Method, object? Answer)? Then, params Action<IRenderedComponent<DynamicComponent>>[] Before)
+    {
+        public override string ToString() => $"{Component.Name} {Handler} {Then?.Answer}";
+    }
+
+    public static TheoryData<Ended> Endeds()
+    {
+        static T of<T>(object component) => (T)component;
+        static object?[] nothing(object component) => [];
+        static object?[] firstArc(object component) =>
+            [((System.Collections.IList)component.GetType().GetField("_rows", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(component)!)[0]];
+        static GroupDetailDto withFolders(params int[] ids) => new(7, "A group", null, GroupAudienceType.Standard, Rating.M, AnswerDesk.Viewer, null, 1,
+            new(2026, 1, 1), [.. ids.Select(id => new GroupFolderDto(id, 7, null, $"Folder {id}", Rating.M, id, [], []))], [], 1);
+        (string, object?) noCredits = ("GetManageDataForUserAsync", new StoryAcknowledgmentManageDto([], []));
+        (string, object?) noLineage = ("GetManageDataForUserAsync", new StoryLineageManageDto([], []));
+        (string, object?) noStories = ("GetPendingSubmissionsAsync", Array.Empty<StorySubmissionQueueItemDto>());
+        (string, object?) noAccounts = ("GetPendingAccountVerificationsAsync", Array.Empty<PendingAccountVerificationDto>());
+        (string, object?) noLinks = ("GetPendingLinkVerificationsAsync", Array.Empty<PendingLinkVerificationDto>());
+        (string, object?) adopted = ("GetMyAdoptionPageAsync", new TagAdoptionPageDto(new TagChipDto { TagId = 7, TagName = "A tag" }, false, []));
+        PollDto poll = new(7, "A poll", null, new(2026, 1, 1), null, false, PollResultsVisibility.Always, PollAnonymityMode.Public, 1, "author",
+            false, 3, PollStatus.Open, true, true, [], false, 0, []);
+
+        return
+        [
+            new(typeof(ModSubmissionsPage), [], "ApproveStoryAsync", "ApproveAsync", c => [of<ModSubmissionsPage>(c).Submissions![0].StoryId], noStories),
+            new(typeof(ModSubmissionsPage), [], "RejectStoryAsync", "ConfirmRejectAsync", c => [of<ModSubmissionsPage>(c).Submissions![0].StoryId], noStories,
+                Press("Reject"), GiveReason),
+            new(typeof(ModSubmissionsPage), [], "ApproveAccountVerificationAsync", "ApproveAccountAsync",
+                c => [of<ModSubmissionsPage>(c).PendingAccounts![0].UserExternalIdentityId], noAccounts, Press("Imports")),
+            new(typeof(ModSubmissionsPage), [], "RejectAccountVerificationAsync", "ConfirmRejectAccountAsync",
+                c => [of<ModSubmissionsPage>(c).PendingAccounts![0].UserExternalIdentityId], noAccounts, Press("Imports"), Press("Reject"), GiveReason),
+            new(typeof(ModSubmissionsPage), [], "ApproveLinkVerificationAsync", "ApproveLinkAsync",
+                c => [of<ModSubmissionsPage>(c).PendingLinks![0].StoryExternalLinkId], noLinks, Press("Imports")),
+            new(typeof(ModSubmissionsPage), [], "RejectLinkVerificationAsync", "ConfirmRejectLinkAsync",
+                c => [of<ModSubmissionsPage>(c).PendingLinks![0].StoryExternalLinkId], noLinks, Press("Imports"), PressNth("Reject", 2), GiveReason),
+            new(typeof(MyAcknowledgmentsPage), [], "RequestAcknowledgmentAsync", "HandleRequestAsync", nothing, null, Choose("#ack-story"), Choose("#ack-role"), PickUser),
+            new(typeof(MyAcknowledgmentsPage), [], "AcceptAsync", "HandleAcceptAsync", c => [of<MyAcknowledgmentsPage>(c).ManageData!.IncomingRequests[0]], noCredits),
+            new(typeof(MyAcknowledgmentsPage), [], "DeclineAsync", "HandleDeclineAsync", c => [of<MyAcknowledgmentsPage>(c).ManageData!.IncomingRequests[0]], noCredits),
+            new(typeof(MyAcknowledgmentsPage), [], "RevokeAsync", "HandleRevokeAsync", c => [of<MyAcknowledgmentsPage>(c).ManageData!.Outgoing[0]], noCredits),
+            new(typeof(MyStoryLineagesPage), [], "RequestLineageAsync", "HandleRequestAsync", nothing, null, Choose("#lineage-source-story"), Choose("#lineage-type"),
+                Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author")))),
+            new(typeof(MyStoryLineagesPage), [], "ApproveLineageAsync", "HandleApproveAsync", c => [of<MyStoryLineagesPage>(c).ManageData!.IncomingRequests[0]], noLineage),
+            new(typeof(MyStoryLineagesPage), [], "RejectLineageAsync", "HandleRejectAsync", c => [of<MyStoryLineagesPage>(c).ManageData!.IncomingRequests[0]], noLineage),
+            new(typeof(MyStoryLineagesPage), [], "DeleteLineageAsync", "HandleRemoveAsync", c => [of<MyStoryLineagesPage>(c).ManageData!.Outgoing[0]], noLineage),
+            new(typeof(GroupAdminRescuePanel), new() { ["GroupId"] = 7 }, "AssignGroupAdminAsync", "AssignAsync", nothing, null,
+                Choose("select"), cut => cut.Find("textarea").Input("Asked by mail")),
+            new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "CloneListAsync", "CloneAsync", nothing, null, AsAnothersList),
+            new(typeof(MyListsPage), [], "CreateListAsync", "CreateListAsync", nothing, null, Type("[aria-label='New list name']", "A list")),
+            new(typeof(AddToCustomListMenuInner), new() { ["StoryId"] = 7 }, "CreateListAsync", "CreateAndAddAsync", nothing, null,
+                Click("[aria-label='Add to list']"), Click("[aria-label='New list']"), Type("[aria-label='New list name']", "A list")),
+            new(typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "tag-selections" }, "CopyPublicSelectionAsync", "HandleCopyTagSelectionAsync",
+                c => [of<ProfilePage>(c).TagSelectionItems![0].Id], null),
+            new(typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "StartConversationAsync", "HandleSubmitComposeAsync",
+                _ => [("Someone", "A subject", "<p>Text</p>")], null, Press("New")),
+            new(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, "UnblockAsync", "HandleUnblockAsync",
+                c => [of<RecommendationSection>(c).Recs![0].RecommendationId],
+                ("GetForStoryAsync", new List<RecommendationDto> { Rec with { Status = RecommendationStatusEnum.Approved } }),
+                AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Rejected)),
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [StoryStatusEnum.PendingApproval],
+                ("TransitionStatusAsync", StoryStatusEnum.PendingApproval)),
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [StoryStatusEnum.PendingApproval],
+                ("TransitionStatusAsync", StoryStatusEnum.InProgress)), // a trusted author's
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "RequestLinkVerificationAsync", "HandleRequestLinkVerification", _ => [71],
+                ("GetStoryForEditAsync", new StoryEditDTO { ExternalLinks = [new() { StoryExternalLinkId = 71, VerificationRequested = true }] })),
+            new(typeof(StoryArcManagerPanel), new() { ["StoryId"] = 7 }, "DeleteArcAsync", "DeleteRowAsync", firstArc, ("GetArcsForStoryAsync", Array.Empty<StoryArcDto>())),
+            new(typeof(ModSpotlightPage), [], "RevokeSlotAsync", "RevokeAsync", c => [of<ModSpotlightPage>(c).RecentGrants![0].SlotId],
+                ("GetRecentGrantsAsync", Array.Empty<SpotlightSlotAdminDto>())),
+            new(typeof(PollView), new() { ["Poll"] = poll, ["CanManage"] = true }, "ClosePollAsync", "CloseAsync", nothing,
+                ("GetPollAsync", poll with { Status = PollStatus.Closed })),
+            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAsync", "AdoptOneAsync", c => [of<TagAdoptionDetailPage>(c).Page!.Rows[0].StoryId], adopted),
+            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAllAsync", "AdoptAllAsync", nothing, adopted),
+            new(typeof(SettingsPage), [], "SubmitAccountForVerificationAsync", "HandleSubmitExternalAccountAsync",
+                _ => [new AddExternalAccountRequest(1, "https://example.org/me", "me")], ("GetMyExternalAccountsAsync", AnAccount(VerificationStatusEnum.Unverified))),
+            new(typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "SwapStoriesAsync", "HandleSwapAsync",
+                c => [of<SeriesCreateEditPage>(c).Members![0].StoryId, of<SeriesCreateEditPage>(c).Members![1].StoryId], null),
+            new(typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "SwapFoldersAsync", "HandleSwapAsync",
+                c => [of<GroupFolderManagementPage>(c).Group!.FolderTree[0], of<GroupFolderManagementPage>(c).Group!.FolderTree[1]],
+                ("GetByIdAsync", withFolders(2, 1, 3)), Change<GroupFolderManagementPage>(p => p.Group = withFolders(1, 2, 3))),
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(Endeds), DisableDiscoveryEnumeration = true)]
+    public async Task APressAfterItsAnswer_SendsNothing_AndLeavesWhatTheFirstOneDid(Ended ended)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(ended.Component, ended.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in ended.Before)
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+        object component = cut.Instance.Instance!;
+        Func<Task> pressAsync = Pressing(desk, cut, component, ended.Handler, ended.On(component));
+        if (ended.Then is { } then) desk.Answers[then.Method] = then.Answer;
+
+        await pressAsync();
+        desk.Calls.Should().ContainSingle(c => c.StartsWith($"{ended.Write}("));
+        string shown = AnswerDesk.Shows(cut);
+
+        await pressAsync();
+        desk.Calls.Should().ContainSingle(c => c.StartsWith($"{ended.Write}("));
+        AnswerDesk.Shows(cut).Should().Be(shown);
+        string[] confirmations = ["Submitted", "Published", "Verification requested"];
+        cut.FindAll("[role='alert']").Where(a => !confirmations.Any(a.TextContent.Contains)).Should().BeEmpty();
+    }
+
+    private static ExternalAccountDto[] AnAccount(VerificationStatusEnum status) => [new(1, "A site", "https://example.org/me", "me", status, null)];
+
+    // The page may have been open since before the moderator's answer.
+    [Fact]
+    public async Task AnAccountShownAsPending_ButRejectedSince_IsRequestedAgain()
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers["GetMyExternalAccountsAsync"] = AnAccount(VerificationStatusEnum.Unverified);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SettingsPage), new Route());
+        await desk.SettleAsync();
+
+        desk.Answers["GetMyExternalAccountsAsync"] = AnAccount(VerificationStatusEnum.Rejected);
+        cut.Find("[aria-label^='Request review for']").Click();
+        await desk.SettleAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("SubmitAccountForVerificationAsync("));
+    }
+
+    // The reply's box goes with its answer, and what the browser is then asked for is not there: a fault in the log.
+    [Fact]
+    public async Task APressOnAReplysButton_OnceTheReplyIsPosted_ReadsNothing()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), new Route { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        JSRuntimeInvocationHandler<string> read = desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true);
+        read.SetResult("<p>A reply</p>");
+        Raise<CommentItem>(c => c.OnReply.InvokeAsync(c.Comment.CommentId))(cut);
+        Func<Task> pressAsync = Pressing(desk, cut, cut.FindComponents<CommentEditor>().Single(e => e.Instance.SaveLabel == "Reply").Instance, "HandleSaveAsync");
+
+        await pressAsync();
+        cut.FindComponents<CommentEditor>().Should().ContainSingle("the reply's box is gone");
+        await pressAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("PostGroupCommentAsync("));
+        read.Invocations.Should().ContainSingle();
+    }
+
+    private static Func<Task> Pressing(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut, object component, string handler, params object?[] on)
+    {
+        MethodInfo method = component.GetType().GetMethod(handler, BindingFlags.NonPublic | BindingFlags.Instance)!;
+        EventCallback press = EventCallback.Factory.Create(component, () => (Task)method.Invoke(component, on)!);
+        return async () =>
+        {
+            _ = cut.InvokeAsync(press.InvokeAsync);
+            await desk.SettleAsync();
+        };
+    }
+
+    // The copy opens in the page of the list it was made of, whose button the browser still has for a moment.
+    [Fact]
+    public async Task AListsCopy_OnceItIsOpen_IsNotClonedByAnotherPressOnTheList_WhichCanBeClonedAgain()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CustomListPage), new Route { ["ListId"] = 7 });
+        await desk.SettleAsync();
+        AsAnothersList(cut);
+        CustomListDetailDto list = cut.FindComponent<CustomListPage>().Instance.Detail!;
+        Func<Task> pressAsync = Pressing(desk, cut, cut.Instance.Instance!, "CloneAsync");
+        int cloned() => desk.Calls.Count(c => c.StartsWith("CloneListAsync("));
+        await pressAsync();
+
+        AnswerDesk.Move(cut, new Route { ["ListId"] = 8 });
+        await pressAsync();
+        await pressAsync();
+        cloned().Should().Be(1);
+
+        desk.Answers["GetListDetailAsync"] = list;
+        AnswerDesk.Move(cut, new Route { ["ListId"] = 7 });
+        await desk.SettleAsync();
+        await pressAsync();
+        cloned().Should().Be(2, "the viewer has come back to the list");
+    }
+
+    // Only once the browser has handed over the text does the page learn of the press.
+    [Theory]
+    [InlineData(typeof(CommentEditor), "OnSave", "Save")]
+    [InlineData(typeof(MessageComposer), "OnSend", "Send")]
+    [InlineData(typeof(RecommendationEditor), "OnSave", "Submit Recommendation")]
+    public async Task APressWhileTheTextOfTheFirstIsRead_ReadsNothing_AndTheNextOneIsSent(Type editor, string callback, string button)
+    {
+        await using AnswerDesk desk = new();
+        JSRuntimeInvocationHandler<string> read = desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true);
+        List<string> sent = [];
+        IRenderedComponent<DynamicComponent> cut = desk.Open(editor, new Route { [callback] = EventCallback.Factory.Create<string>(this, sent.Add) });
+        // On the dispatcher, where the recommendation's meter, which reads the text too, waits its turn.
+        Task<int> pressAsync() => cut.InvokeAsync(() =>
+        {
+            int before = read.Invocations.Count;
+            AsStillEnabled(cut);
+            cut.Find($"[aria-label='{button}']").Click();
+            return read.Invocations.Count - before;
+        });
+
+        (await pressAsync()).Should().Be(1);
+        (await pressAsync()).Should().Be(0);
+        read.SetResult("<p>A text</p>");
+        cut.WaitForAssertion(() => sent.Should().Equal("<p>A text</p>"), TimeSpan.FromSeconds(10));
+
+        await pressAsync();
+        cut.WaitForAssertion(() => sent.Should().HaveCount(2), TimeSpan.FromSeconds(10));
+    }
+
+    // The box is empty once its text is sent, and a second click on it was refused for that, over what the first had sent.
+    [Theory]
+    [InlineData(typeof(CommentSection), "GroupId", "Post Comment", "PostGroupCommentAsync")]
+    [InlineData(typeof(MessagesPage), "ConversationId", "Send Reply", "SendMessageAsync")]
+    public async Task APressOnTheBoxThatASendHasEmptied_SendsNothing_UntilItHoldsATextAgain(Type component, string id, string button, string write)
+    {
+        await using AnswerDesk desk = new();
+        Route parameters = new() { [id] = 7 };
+        if (component == typeof(CommentSection)) parameters["CurrentUserId"] = AnswerDesk.Viewer;
+        IRenderedComponent<DynamicComponent> cut = desk.Open(component, parameters);
+        await desk.SettleAsync();
+        async Task<int> sentAsync(string html)
+        {
+            desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult(html);
+            cut.Find($"[aria-label='{button}']").Click();
+            await desk.SettleAsync();
+            return desk.Calls.Count(c => c.StartsWith($"{write}("));
+        }
+        const string empty = "<p><br></p>";
+
+        (await sentAsync(empty)).Should().Be(1, "nothing was sent before it, so its refusal is owed");
+        (await sentAsync("<p>A text</p>")).Should().Be(2);
+        (await sentAsync(empty)).Should().Be(2);
+        (await sentAsync(empty)).Should().Be(2);
+        (await sentAsync("<p>Another</p>")).Should().Be(3);
     }
 
     [Fact]

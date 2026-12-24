@@ -432,6 +432,8 @@ else
     {
         // Never start a second write under one in flight (see CoverChangeBlocked).
         if (!StoryId.HasValue || CoverChangeBlocked) return;
+        // Moved already: the browser may not have the answer yet, and a second submit would be refused over it.
+        if (target == _currentStatus || (target == StoryStatusEnum.PendingApproval && _currentStatus != StoryStatusEnum.Draft)) return;
 
         bool wasPublished = StoryLifecycle.IsPublished(_currentStatus);
         _transitioning = true;
@@ -767,10 +769,12 @@ else
     /// <summary>Author requests per-link review (WU39) — refreshes only the status of the links asked about, so unsaved edits survive, those to the links included.</summary>
     private async Task HandleRequestLinkVerification(int storyExternalLinkId)
     {
-        if (!StoryId.HasValue || !_linksInFlight.Add(storyExternalLinkId)) return;
-
         // Found before the request: a row changed meanwhile has no id, and shows its status again once changed back.
         StoryExternalLinkEditDto? row = _viewModel.ExternalLinks.Find(l => l.StoryExternalLinkId == storyExternalLinkId);
+        // Asked for already: the browser may not have the answer yet, and asking again puts the link last in the review queue.
+        if (row is not null && LinkVerificationStatusHelper.GetDisplayStatus(row.VerificationStatus, row.VerificationRequested)
+                is LinkVerificationDisplayStatus.PendingReview) return;
+        if (!StoryId.HasValue || !_linksInFlight.Add(storyExternalLinkId)) return;
         _viewModel.ClearServerErrors();
         try
         {

@@ -243,7 +243,9 @@
                         @if (link.VerificationStatus != VerificationStatusEnum.Verified)
                         {
                             bool canRequest = VerifiedPlatformIds.Contains(link.ExternalPlatformId);
-                            <button type="button" disabled="@(!canRequest)"
+                            bool isRequested = LinkVerificationStatusHelper.GetDisplayStatus(link.VerificationStatus, link.VerificationRequested)
+                                is LinkVerificationDisplayStatus.PendingReview;
+                            <button type="button" disabled="@(!canRequest || isRequested)"
                                     aria-label="Request verification"
                                     @onclick="() => OnRequestLinkVerification.InvokeAsync(link.StoryExternalLinkId)"
                                     class="text-(--color-action-ink) hover:underline disabled:cursor-not-allowed disabled:text-(--color-text-muted) disabled:no-underline">

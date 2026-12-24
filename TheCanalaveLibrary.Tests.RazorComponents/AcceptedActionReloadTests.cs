@@ -679,8 +679,6 @@ public class AcceptedActionReloadTests
                 [], Press("Not my character/setting — dismiss (reversible)"), PressNth("Adopt", 0), PressNth("Adopt", 1)),
             new(typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "lists" }, "RemoveVouchAsync", "RemoveVouchAsync", "GetProfileHeaderAsync",
                 "[aria-label='Profile tabs']", [], RemoveAVouch(8), RemoveAVouch(9), RemoveAVouch(10)),
-            new(typeof(SettingsPage), [], "RemoveAsync", "SubmitAccountForVerificationAsync", "GetMyExternalAccountsAsync", "h1",
-                [], RemoveAReveal, RequestAnAccount, RequestAnAccount),
             new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "RemoveCoverArtAsync", "RequestLinkVerificationAsync", "GetStoryForEditAsync", "#story-title",
                 [cut => cut.Find("#story-title").Change("typed")], Raise<StoryPropertiesForm>(f => f.OnRemoveCover.InvokeAsync()), RequestReview(71), RequestReview(72)),
             new(typeof(ChapterEditorPage), OnAChapter, "SetPublishedAsync", "AddAlternateVersionAsync", "GetChapterForEditAsync", "#chapter-title",
@@ -727,6 +725,32 @@ public class AcceptedActionReloadTests
         cut.SignInLinks().Should().Be(0);
         cut.FindAll(overlap.Typed).Should().ContainSingle("what was refused is still open")
             .Which.GetAttribute("value").Should().BeOneOf("typed", null);
+    }
+
+    // Only a request reads the accounts again, and the settings page takes the next one once the last is answered.
+    [Fact]
+    public async Task ARefusedReveal_OutlastsTheReloadOfARequestAcceptedAfterIt_WhetherOrNotThatFails()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SettingsPage), new Route());
+        await desk.SettleAsync();
+        string alerts() => string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+
+        desk.RefuseNext("RemoveAsync", new InvalidOperationException("A fault."));
+        RemoveAReveal(cut);
+        desk.RefuseNext("GetMyExternalAccountsAsync", new SessionExpiredException());
+        RequestAnAccount(cut);
+        await desk.SettleAsync();
+        alerts().Should().Contain(ExceptionPresenter.GenericMessage).And.Contain("out of date");
+        cut.SignInLinks().Should().Be(1, "the reload's session had expired, not the action's");
+
+        desk.RefuseNext("RemoveAsync", new InvalidOperationException("A fault."));
+        RemoveAReveal(cut);
+        RequestAnAccount(cut);
+        await desk.SettleAsync();
+        alerts().Should().Contain(ExceptionPresenter.GenericMessage).And.Contain("Verification requested")
+            .And.NotContain("out of date", "they have been read again");
+        cut.SignInLinks().Should().Be(0);
     }
 
     [Fact]

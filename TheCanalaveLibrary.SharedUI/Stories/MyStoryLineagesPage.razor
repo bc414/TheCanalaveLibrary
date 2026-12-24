@@ -246,9 +246,12 @@
 
     private void HandleTargetSelected(StoryTitleSearchDto story) => _targetStory = story;
 
+    // Each action asks whether another is on its way, and whether what its button was for is still there: `disabled`, and
+    // the answer that takes the button away, reach a circuit's browser a round trip late, and a second press would be
+    // refused over what the first has done.
     private async Task HandleRequestAsync()
     {
-        if (_sourceStoryId is null || _typeId is null || _targetStory is null) return;
+        if (_busy || _sourceStoryId is null || _typeId is null || _targetStory is null) return;
         _createErrors.Clear();
         _createErrorsIsSessionExpired = false;
         _busy = true;
@@ -283,6 +286,7 @@
 
     private async Task HandleApproveAsync(StoryLineageIncomingRequestDto req)
     {
+        if (_busy || ManageData?.IncomingRequests.Contains(req) is not true) return;
         _incomingError = null;
         _incomingErrorIsSessionExpired = false;
         _busy = true;
@@ -306,6 +310,7 @@
 
     private async Task HandleRejectAsync(StoryLineageIncomingRequestDto req)
     {
+        if (_busy || ManageData?.IncomingRequests.Contains(req) is not true) return;
         _incomingError = null;
         _incomingErrorIsSessionExpired = false;
         _busy = true;
@@ -336,6 +341,7 @@
 
     private async Task HandleRemoveAsync(StoryLineageOutgoingDto link)
     {
+        if (_busy || ManageData?.Outgoing.Contains(link) is not true) return;
         _outgoingError = null;
         _outgoingErrorIsSessionExpired = false;
         _busy = true;

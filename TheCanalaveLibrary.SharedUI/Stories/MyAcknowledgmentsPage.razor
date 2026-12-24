@@ -236,9 +236,12 @@
 
     private void HandleUserSelected(UserCardDto user) => _pickedUser = user;
 
+    // Each action asks whether another is on its way, and whether what its button was for is still there: `disabled`, and
+    // the answer that takes the button away, reach a circuit's browser a round trip late, and a second press would be
+    // refused over what the first has done.
     private async Task HandleRequestAsync()
     {
-        if (_storyId is null || _roleId is null || _pickedUser is null) return;
+        if (_busy || _storyId is null || _roleId is null || _pickedUser is null) return;
         _createErrors.Clear();
         _createErrorsIsSessionExpired = false;
         _busy = true;
@@ -273,6 +276,7 @@
 
     private async Task HandleAcceptAsync(StoryAcknowledgmentIncomingRequestDto req)
     {
+        if (_busy || ManageData?.IncomingRequests.Contains(req) is not true) return;
         _incomingError = null;
         _incomingErrorIsSessionExpired = false;
         _busy = true;
@@ -296,6 +300,7 @@
 
     private async Task HandleDeclineAsync(StoryAcknowledgmentIncomingRequestDto req)
     {
+        if (_busy || ManageData?.IncomingRequests.Contains(req) is not true) return;
         _incomingError = null;
         _incomingErrorIsSessionExpired = false;
         _busy = true;
@@ -319,6 +324,7 @@
 
     private async Task HandleRevokeAsync(StoryAcknowledgmentOutgoingDto credit)
     {
+        if (_busy || ManageData?.Outgoing.Contains(credit) is not true) return;
         _outgoingError = null;
         _outgoingErrorIsSessionExpired = false;
         _busy = true;

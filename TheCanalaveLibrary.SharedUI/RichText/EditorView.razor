@@ -2,6 +2,7 @@
 @using Microsoft.Extensions.Logging
 @using Microsoft.JSInterop
 @using Microsoft.JSInterop.Infrastructure
+@implements IDisposable
 @inject IJSRuntime JS
 @inject ILogger<EditorView> Logger
 
@@ -119,6 +120,7 @@
     private string? _previewHtml;
     private string? _readError;
     private int _reads;
+    private bool _hasLeft; // the page: the browser of a circuit still sends a press of the button beside it for a moment
 
     // Quill owns the editor DOM from the first render on: its constructor moves the markup rendered
     // into EditorContent into its own .ql-editor root and detaches the original nodes. If a later
@@ -163,10 +165,12 @@
 
     /// <summary>
     /// <see cref="GetHtmlAsync"/> for a press whose handler catches nothing itself: null when the text could not be
-    /// read, which the editor then says under itself, keeping what was typed.
+    /// read, which the editor then says under itself, keeping what was typed, and once the editor has left the page, as a
+    /// reply's does when it is posted: nothing is left to read or to say it in.
     /// </summary>
     public async Task<string?> TryGetHtmlAsync()
     {
+        if (_hasLeft) return null;
         int read = ++_reads;
         _readError = null;
         string? html = null;
@@ -200,4 +204,6 @@
     }
 
     private void ClosePreview() => _isPreviewMode = false;
+
+    public void Dispose() => _hasLeft = true;
 }

@@ -54,6 +54,7 @@
     public bool IsSending { get; private set; }
 
     private EditorView? _editor;
+    private bool _emptied; // by ClearAsync, and no text sent since
 
     private async Task HandleSendAsync()
     {
@@ -62,6 +63,8 @@
         try
         {
             if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
+            if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was sent
+            _emptied = false;
             await OnSend.InvokeAsync(html);
         }
         finally
@@ -79,7 +82,8 @@
     /// </summary>
     public async Task ClearAsync()
     {
-        if (_editor is not null)
-            await _editor.SetHtmlAsync(string.Empty);
+        if (_editor is null) return;
+        await _editor.SetHtmlAsync(string.Empty);
+        _emptied = true;
     }
 }

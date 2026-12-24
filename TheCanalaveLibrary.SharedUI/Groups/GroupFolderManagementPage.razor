@@ -417,27 +417,23 @@
     }
 
     /// <summary>
-    /// Moves a folder one slot among its siblings; <paramref name="direction"/> is -1 (up) or +1 (down).
-    /// Names the two folders that change places and nothing else: this page's order may be older than
-    /// another admin's move. A second click sent before the buttons were disabled is dropped, since its
-    /// pair no longer stands so once the first is saved.
+    /// Exchanges two sibling folders, the first listed right above the second. Names that pair and nothing
+    /// else: this page's order may be older than another admin's move. A second click sent before the browser
+    /// had the new order is dropped, since the pair its button was drawn for no longer stands so.
     /// </summary>
-    private async Task HandleMoveAsync(GroupFolderDto folder, int direction)
+    private async Task HandleSwapAsync(GroupFolderDto upper, GroupFolderDto lower)
     {
         if (_busy) return;
-        List<GroupFolderDto> siblings = FindSiblings(folder).ToList();
-        int index = siblings.FindIndex(f => f.GroupFolderId == folder.GroupFolderId);
-        int swapIndex = index + direction;
-        if (index < 0 || swapIndex < 0 || swapIndex >= siblings.Count) return;
-
-        int upper = Math.Min(index, swapIndex);
+        List<GroupFolderDto> siblings = [.. FindSiblings(upper)];
+        int index = siblings.FindIndex(f => f.GroupFolderId == upper.GroupFolderId);
+        if (index < 0 || siblings.ElementAtOrDefault(index + 1)?.GroupFolderId != lower.GroupFolderId) return;
 
         int load = _loads;
         ClearErrors();
         _busy = true;
         try
         {
-            await GroupService.SwapFoldersAsync(siblings[upper].GroupFolderId, siblings[upper + 1].GroupFolderId);
+            await GroupService.SwapFoldersAsync(upper.GroupFolderId, lower.GroupFolderId);
             if (load == _loads) await Loader.ReloadAsync(ReadFoldersAsync);
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Moving a folder"); }
@@ -452,7 +448,7 @@
             _errors.Add("That folder no longer exists.");
             await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
         }
-        catch (Exception ex) { ShowFailure(ex, "Moving a folder", folder.GroupFolderId); }
+        catch (Exception ex) { ShowFailure(ex, "Moving a folder", upper.GroupFolderId); }
         finally { if (load == _loads) _busy = false; }
     }
 
@@ -464,10 +460,10 @@
 
     private RenderFragment RenderFolderTree(IReadOnlyList<GroupFolderDto> folders) =>
         @<ul class="flex flex-col gap-2">
-            @foreach (GroupFolderDto folder in folders)
+            @for (int i = 0; i < folders.Count; i++)
             {
-                bool isFirst = folder.GroupFolderId == folders[0].GroupFolderId;
-                bool isLast = folder.GroupFolderId == folders[^1].GroupFolderId;
+                int index = i;
+                GroupFolderDto folder = folders[index];
                 <li @key="folder.GroupFolderId" class="flex flex-col gap-1">
                     <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
                         @if (_editingFolderId == folder.GroupFolderId)
@@ -492,12 +488,12 @@
                             {
                                 <span class="text-xs text-(--color-text-muted)">(@folder.MaxRating)</span>
                             }
-                            <button type="button" @onclick="() => HandleMoveAsync(folder, -1)" disabled="@(_busy || isFirst)"
+                            <button type="button" @onclick="() => HandleSwapAsync(folders[index - 1], folder)" disabled="@(_busy || index == 0)"
                                     aria-label="@($"Move {folder.Name} up")"
                                     class="inline-grid size-8 shrink-0 place-items-center rounded-md border border-(--color-border) bg-(--color-surface) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50 disabled:cursor-not-allowed">
                                 &uarr;
                             </button>
-                            <button type="button" @onclick="() => HandleMoveAsync(folder, 1)" disabled="@(_busy || isLast)"
+                            <button type="button" @onclick="() => HandleSwapAsync(folder, folders[index + 1])" disabled="@(_busy || index == folders.Count - 1)"
                                     aria-label="@($"Move {folder.Name} down")"
                                     class="inline-grid size-8 shrink-0 place-items-center rounded-md border border-(--color-border) bg-(--color-surface) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50 disabled:cursor-not-allowed">
                                 &darr;

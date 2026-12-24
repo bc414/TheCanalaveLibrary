@@ -94,11 +94,16 @@ public class SettingsPageTests : BunitContext
     /// <summary>On a circuit the second click of a double click can be on its way before the first has
     /// disabled the checkbox, and reaches the page during the first write or just after it.</summary>
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task ARefusedSecondClick_LeavesTheRowAtTheStoredValue(bool firstIsSaved, bool secondArrivesAfterTheFirstWrite)
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public async Task ASecondClick_IsSavedAfterTheFirst_AndSaysWhatBecameOfItself(
+        bool firstIsSaved, bool secondArrivesAfterTheFirstWrite, bool secondIsSaved)
     {
         TaskCompletionSource first = new(), second = new();
         Queue<Task> writes = new([first.Task, second.Task]);
@@ -110,13 +115,16 @@ public class SettingsPageTests : BunitContext
 
         Task firstClick = click(true);
         Task? secondClick = secondArrivesAfterTheFirstWrite ? null : click(false);
+        if (secondClick is not null) States(cut).Should().Equal([false, true, false, true], "the box shows the last click");
+        writes.Should().ContainSingle("one write is sent at a time");
         if (firstIsSaved) first.SetResult(); else first.SetException(new SessionExpiredException());
-        await firstClick;
         secondClick ??= click(false);
-        second.SetException(new SessionExpiredException());
-        await secondClick;
+        if (secondIsSaved) second.SetResult(); else second.SetException(new SessionExpiredException());
+        await Task.WhenAll(firstClick, secondClick);
 
-        States(cut).Should().Equal(false, true, firstIsSaved, true);
+        States(cut).Should().Equal(false, true, firstIsSaved && !secondIsSaved, true);
+        cut.FindAll("[role='alert']").Should().ContainSingle()
+            .Which.TextContent.Should().Contain(secondIsSaved ? "Discovery default saved." : "session has expired");
     }
 
     [Fact]
