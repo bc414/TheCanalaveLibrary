@@ -131,6 +131,8 @@ else
     /// </summary>
     [SupplyParameterFromQuery] private string? ComposeForUsername { get; set; }
 
+    [CascadingParameter] private SaveBroadcast? Saves { get; set; }
+
     // ── Conversation list ─────────────────────────────────────────────────────
 
     private enum MessageTab { Inbox, Archived }
@@ -288,6 +290,7 @@ else
 
             // Mark read + refresh list (updates unread counts in sidebar).
             await WriteService.MarkConversationReadAsync(conversationId);
+            Saves?.Announce(this, new ConversationRead());
             await RefreshListsAsync();
         }
         catch (KeyNotFoundException)
@@ -349,6 +352,7 @@ else
         try
         {
             MessageDto sent = await WriteService.SendMessageAsync(ConversationId.Value, html);
+            Saves?.Announce(this, new ConversationRead()); // a reply marks what came in before it read
             if (load == _loads)
             {
                 // Prepend newest message at index 0 — appears at bottom in flex-col-reverse.

@@ -16,7 +16,8 @@
    IActiveUserContext via DI) so we avoid double-injection.
 
    No live push, by design: no app-defined SignalR hub exists or is planned (cross-cutting.md
-   §"Stateless, permanently"; Layer 7 was dissolved 2026-07-06). Count and preview refresh on
+   §"Stateless, permanently"; Layer 7 was dissolved 2026-07-06). Count and preview follow what the
+   notifications page marks read (SaveBroadcast), and refresh on
    mount / navigation — genuinely true as of WU-AccountEnforcement (2026-07-30): this component previously claimed the "/ navigation"
    half but never subscribed to LocationChanged, so a notification landing mid-session (e.g. the
    account-status moderator notifications AccountStatusBanner now surfaces alongside) stayed
@@ -107,10 +108,14 @@
     private NotificationDto[] _preview = [];
     private string? _error;
     private bool _errorIsSessionExpired;
+    private long _refused; // the notification _error is about, 0 for Mark all read
 
     // Notifications being marked read, 0 for Mark all read. A second press for one is ignored, so no refusal answered
-    // late stays over what the other press saved.
+    // late stays over what the other press saved. One that the notifications page has marked meanwhile leaves it.
     private readonly HashSet<long> _marksInFlight = [];
+    private int _marksSaved; // counts what is shown read without a refresh
+
+    [CascadingParameter] private SaveBroadcast? Saves { get; set; }
 
     /// <summary>Persisted across the prerender→interactive handoff (manual API — see header) so
     /// the badge hydrates without a refetch/flash. The flyout preview stays ephemeral — it isn't
@@ -123,6 +128,7 @@
     protected override async Task OnInitializedAsync()
     {
         Nav.LocationChanged += OnLocationChangedAsync;
+        Saves?.Saved += OnSavedAsync;
 
         // Register first (the explicit render mode is what makes this legal on static-SSR
         // renders too); restore below. Disposal ends the subscription.
@@ -139,6 +145,7 @@
         var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
         UnreadCount ??= await NotificationService.GetUnreadCountAsync();
         _preview      = await previewTask;
+        if (_marksSaved > 0) await RefreshAsync(); // marked while these were on their way, so they may be older
     }
 
     private Task PersistCountAsync()
@@ -158,24 +165,59 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    // The notifications page has marked one read, or all of them.
+    private async void OnSavedAsync(object? sender, object save)
+    {
+        if (sender == this || save is not NotificationRead(long id)) return;
+        if (id == 0) _marksInFlight.Clear(); else _marksInFlight.Remove(id);
+        if (id == 0 || id == _refused) ClearError();
+        ShowRead(id);
+        // One older than the preview: only the server knows whether the count shown still holds it.
+        if (id != 0 && _preview.All(n => n.NotificationId != id)) await RefreshAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
     private async Task RefreshAsync()
     {
         try
         {
-            // Parallel loads are safe — see the OnInitializedAsync comment above. Both re-fetch
-            // fresh here (no ??= — a navigation-triggered refresh must reflect the current count,
-            // not restore a stale persisted one).
-            var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
-            int count   = await NotificationService.GetUnreadCountAsync();
-            _preview    = await previewTask;
-            UnreadCount = count; // with its preview: ActivateAsync takes one off the count by what the preview shows
+            int marks, count;
+            NotificationDto[] preview;
+            do
+            {
+                marks = _marksSaved;
+                // Parallel loads are safe — see the OnInitializedAsync comment above. Both re-fetch
+                // fresh here (no ??= — a navigation-triggered refresh must reflect the current count,
+                // not restore a stale persisted one).
+                var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
+                count   = await NotificationService.GetUnreadCountAsync();
+                preview = await previewTask;
+            } while (marks != _marksSaved); // the answers may be older than one marked read meanwhile
+            (_preview, UnreadCount) = (preview, count); // together: ShowRead takes one off the count by what the preview shows
         }
         catch (Exception ex)
         {
             // Degraded but continuing — keeps whatever was last shown; a real query bug must
             // still leave a trace (logging.md §"No silent catches").
-            Logger.LogWarning(ex, "Notification refresh on navigation failed — showing last-known state");
+            Logger.LogWarning(ex, "Notification refresh failed — showing last-known state");
         }
+    }
+
+    // Shows one read, or all with 0, only once that is accepted, so a refusal has nothing to put back.
+    private void ShowRead(long id)
+    {
+        _marksSaved++;
+        if (id == 0)
+        {
+            (_preview, UnreadCount) = ([.. _preview.Select(n => n with { IsRead = true })], 0);
+            return;
+        }
+
+        // A refresh or Mark all read may have shown it, and counted it, already.
+        int i = Array.FindIndex(_preview, x => x.NotificationId == id && !x.IsRead);
+        if (i < 0) return;
+        _preview[i] = _preview[i] with { IsRead = true };
+        UnreadCount = Math.Max(0, UnreadCount.GetValueOrDefault() - 1);
     }
 
     private void Toggle()
@@ -200,10 +242,14 @@
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
             }
+            catch (Exception ex) when (!_marksInFlight.Contains(n.NotificationId))
+            {
+                Logger.LogUnshown(ex, "Marking notification {NotificationId} read failed after its page had marked it", n.NotificationId);
+            }
             catch (Exception ex)
             {
                 // Refused: the flyout stays open to say why — never the header's chrome boundary.
-                ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
+                ShowError(n.NotificationId, ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
                 return;
             }
             finally
@@ -211,14 +257,8 @@
                 _marksInFlight.Remove(n.NotificationId);
             }
 
-            // Shown only once accepted, so a refusal has nothing to put back. A refresh or Mark all read may have
-            // shown it, and counted it, already.
-            int i = Array.FindIndex(_preview, x => x.NotificationId == n.NotificationId && !x.IsRead);
-            if (i >= 0)
-            {
-                _preview[i] = _preview[i] with { IsRead = true };
-                UnreadCount = Math.Max(0, UnreadCount.GetValueOrDefault() - 1);
-            }
+            ShowRead(n.NotificationId);
+            Saves?.Announce(this, new NotificationRead(n.NotificationId));
         }
         _open = false;
         if (n.TargetUrl is not null)
@@ -233,21 +273,27 @@
         {
             await NotificationService.MarkAllAsReadAsync();
         }
+        catch (Exception ex) when (!_marksInFlight.Contains(0))
+        {
+            Logger.LogUnshown(ex, "Marking all notifications read failed after their page had marked them");
+            return;
+        }
         catch (Exception ex)
         {
-            ShowError(ex, "Marking all notifications read failed unexpectedly");
+            ShowError(0, ex, "Marking all notifications read failed unexpectedly");
             return;
         }
         finally
         {
             _marksInFlight.Remove(0);
         }
-        _preview    = [.. _preview.Select(n => n with { IsRead = true })];
-        UnreadCount = 0;
+        ShowRead(0);
+        Saves?.Announce(this, new NotificationRead(0));
     }
 
-    private void ShowError(Exception ex, string unexpectedTemplate, params object?[] args)
+    private void ShowError(long refused, Exception ex, string unexpectedTemplate, params object?[] args)
     {
+        _refused = refused;
         _error = Logger.UserMessageFor(ex, unexpectedTemplate, args);
         _errorIsSessionExpired = ex is SessionExpiredException;
     }
@@ -261,6 +307,7 @@
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChangedAsync;
+        Saves?.Saved -= OnSavedAsync;
         _persistSub.Dispose();
     }
 }

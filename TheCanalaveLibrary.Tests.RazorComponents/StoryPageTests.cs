@@ -377,6 +377,57 @@ public class StoryPageTests : BunitContext
             cut.Find("[aria-label='Save this story to Read It Later']").HasAttribute("disabled").Should().BeFalse());
     }
 
+    [Theory]
+    [InlineData("Mark all read")]
+    [InlineData("")] // the chapter's own button
+    public async Task StoryPage_AChapterMarkedRead_WhichCompletedTheStory_ShowsItInThePanel(string button)
+    {
+        Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
+        _auth.SignInAs(7);
+        IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(status: StoryStatusEnum.Completed), [MakeChapter()]);
+        CompletedIsLit(cut).Should().BeFalse();
+
+        _fakeInteractions.States[1] = UserStoryInteractionStateDto.AllFalse(1) with { HasStarted = true, IsCompleted = true }; // the server after the mark
+        await cut.FindComponent<ChapterList>().FindButton(button).ClickAsync(new());
+
+        CompletedIsLit(cut).Should().BeTrue();
+    }
+
+    private static bool CompletedIsLit(IRenderedComponent<StoryPage> cut) =>
+        cut.Find("button[aria-label='Completed']").HasAttribute("aria-pressed");
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task StoryPage_AStateReadBeforeALaterSave_NeverHidesThatSave_NorSpeaksOfItsFailure(bool savedByThePanel, bool fails)
+    {
+        Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeInteractions);
+        _auth.SignInAs(7);
+        IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(status: StoryStatusEnum.Completed), [MakeChapter(1), MakeChapter(2)]);
+        UserStoryInteractionStateDto old = UserStoryInteractionStateDto.AllFalse(1), completed = old with { IsCompleted = true };
+        TaskCompletionSource first = new(), again = new();
+        _fakeInteractions.StateReads.Enqueue(first.Task);
+        Task mark = cut.FindAll("[aria-label='Mark read or unread']")[0].ClickAsync(new());
+
+        _fakeInteractions.States[1] = completed;
+        if (savedByThePanel)
+            await cut.InvokeAsync(() => cut.FindComponent<UserStoryInteractionPanel>().Instance.OnStateSaved.InvokeAsync(completed));
+        else
+            await cut.FindAll("[aria-label='Mark read or unread']")[1].ClickAsync(new());
+        CompletedIsLit(cut).Should().BeTrue();
+        _fakeInteractions.States[1] = old; // what the first read saw
+        _fakeInteractions.StateReads.Enqueue(again.Task);
+        await cut.InvokeAsync(() => { if (fails) first.SetException(new TimeoutException()); else first.SetResult(); });
+
+        CompletedIsLit(cut).Should().BeTrue();
+        _fakeInteractions.States[1] = completed;
+        await cut.InvokeAsync(again.SetResult);
+        await mark;
+        CompletedIsLit(cut).Should().BeTrue();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
     [Fact]
     public async Task StoryPage_AFlushAnsweredAfterMovingToAnotherStory_MarksNothingThere()
     {

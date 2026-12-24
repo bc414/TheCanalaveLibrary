@@ -214,7 +214,8 @@ else
                 <div class="rounded-xl border border-(--color-border) bg-(--color-surface) overflow-hidden">
                     <ChapterList Chapters="@(Chapters ?? [])" StoryId="Story.StoryId" ShowDrafts="_isAuthor"
                                  Arcs="_arcs" ViewerWatermarkUtc="_viewerWatermarkUtc"
-                                 CanMarkRead="_currentUserId is not null" OnStale="ReloadChaptersAsync" />
+                                 CanMarkRead="_currentUserId is not null" OnStale="ReloadChaptersAsync"
+                                 OnMarkedRead="@(() => ReloadInteractionStateAsync())" />
                 </div>
             </section>
         }
@@ -233,7 +234,7 @@ else
                                        StoryAuthorId="Story.AuthorId"
                                        CurrentUserId="_currentUserId"
                                        StoryIsReadItLater="@(_usiState?.IsReadItLater ?? false)"
-                                       OnReadItLaterSaved="ReloadInteractionStateAsync" />
+                                       OnReadItLaterSaved="@(() => ReloadInteractionStateAsync(readItLaterSaved: true))" />
             </CanalaveErrorBoundary>
         </section>
 
@@ -378,17 +379,34 @@ else
         if (!restore) _pingRegistered = false;
     }
 
-    // After a recommendation card's Read It Later: hand the panel the server's view of the six bits
-    // (it adopts a changed State) so its button shows the save.
-    private async Task ReloadInteractionStateAsync()
+    private int _stateSaves; // counts what is saved of the viewer's state, by the panel or beside it
+
+    // After a recommendation card's Read It Later, or a chapter marked read, which can complete the story: hand the panel
+    // the server's view of the six bits (it adopts a changed State) so its button shows the save.
+    private async Task ReloadInteractionStateAsync(bool readItLaterSaved = false)
     {
         if (_currentUserId is null) return;
-        int storyId = StoryId;
-        UserStoryInteractionStateDto? reread = await UsiReadService.GetStateOrUnmarkedAsync(storyId, Logger);
-        if (storyId != StoryId) return; // answered after the page moved to another story
-        // Without the row, an expired session's refusal, the save is still known, so the page's copy is marked
+        int storyId = StoryId, load = _loads, saves;
+        UserStoryInteractionStateDto? reread = null;
+        _stateSaves++;
+        do
+        {
+            saves = _stateSaves;
+            try
+            {
+                reread = await UsiReadService.GetStateOrUnmarkedAsync(storyId, Logger);
+            }
+            catch (Exception ex) when (load != _loads || saves != _stateSaves)
+            {
+                Logger.LogUnshown(ex, "Reading the marks of story {StoryId} again failed after a later save of them or a move to another story", storyId);
+            }
+            if (load != _loads) return; // the page has moved to another story
+        } while (saves != _stateSaves); // the answer may be older than what was saved meanwhile
+        // Without the row, an expired session's refusal, Read It Later is still known, so the page's copy is marked
         // with it, as UserStoryInteractionStateMap does for the discovery hosts.
-        _usiState = reread ?? (_usiState ?? UserStoryInteractionStateDto.AllFalse(storyId)) with { IsReadItLater = true };
+        _usiState = reread ?? (readItLaterSaved
+            ? (_usiState ?? UserStoryInteractionStateDto.AllFalse(storyId)) with { IsReadItLater = true }
+            : _usiState);
     }
 
     // The chapter list found a chapter gone, and a deleted one renumbers the rest and shifts the arcs. From then
@@ -412,7 +430,9 @@ else
     // moved to another story reports the story it left.
     private void HandleInteractionStateSaved(UserStoryInteractionStateDto saved)
     {
-        if (saved.StoryId == StoryId) _usiState = saved;
+        if (saved.StoryId != StoryId) return;
+        _stateSaves++;
+        _usiState = saved;
     }
 
     // The six supplementary loads are mutually independent, so they run under Task.WhenAll

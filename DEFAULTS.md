@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0060
+next id: DF-0061
 
 ## Entries
 
@@ -43,7 +43,7 @@ next id: DF-0060
 ### DF-0006 · convention · Who holds a story's interaction bits when the interaction panel and other components show them
 - default: the host that renders a `UserStoryInteractionPanel` holds the one copy of the viewer's interaction state: it updates that copy from the panel's `OnStateSaved` after every flush the server accepted, re-reads it and passes the panel the new `State` after another component writes one of the panel's bits, and every sibling that derives from those bits reads the host's copy and never latches its own copy of a bit the panel can change
 - why: the panel shows and reports back the state its host hands it, so a copy kept anywhere else shows a bit the panel has since changed, or, handed back to the panel, hides a newer save, and nothing fails when a new host or sibling keeps its own copy
-- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
 - taken: 2026-12-01
 
 ### DF-0007 · convention · Who keeps an anonymous viewer from calling a durable write whose service treats an anonymous call as a no-op
@@ -221,10 +221,10 @@ next id: DF-0060
 - taken: 2026-12-22
 
 ### DF-0037 · convention · When a control's refusal goes once another control has saved the same thing
-- default: where two controls on a page can save the same thing, as a story's own buttons and a recommendation card's Read It Later can, a refusal of either goes as soon as the other has saved it, and one that is answered only after that is logged and not shown; two controls of one component clear each other's message when pressed, and neither takes a press while the other's is on its way
+- default: where two controls on a page can save the same thing, as a story's own buttons and a recommendation card's Read It Later can, a refusal of either goes as soon as the other has saved it, or, where the other tells of its saves only once it has closed (DF-0060), as soon as it has, and one that is answered only after that is logged and not shown; two controls of one component clear each other's message when pressed, and neither takes a press while the other's is on its way
 - why: a control clears its message on its own press, so left alone it stays over what another has saved and reads as if it had not been; `SecondPressTests` of the unit tests finds a handler that takes a second press of its own control, not two controls that save one thing
-- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/ReadItLaterRecommendationCard.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Tests.Unit/SecondPressTests.cs, TheCanalaveLibrary.Tests.RazorComponents/SecondPressTests.cs
-- taken: 2026-12-22
+- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/ReadItLaterRecommendationCard.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.Tests.Unit/SecondPressTests.cs, TheCanalaveLibrary.Tests.RazorComponents/SecondPressTests.cs
+- taken: 2026-12-24
 
 ### DF-0038 · unseen · Whether a typed email shows a stranger that it has an account with a passkey
 - default: the passkey sign-in answers whoever sends an email with the ids of its account's passkeys, so a stranger can learn that the address has an account here and a passkey; an email with no account gets the empty list an empty field gets
@@ -350,4 +350,10 @@ next id: DF-0060
 - default: a scroll margin on the place itself, sized to the bar at its tallest, as on the main content and the sections of /tags; never a scroll padding on the page
 - why: the bar is sticky, so a padding on the page moves it up each time the keyboard's focus reaches a link or button of the bar; nothing fails when a new place that a link scrolls to has no margin, and its heading stops under the bar
 - code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/in-page-link.js
+- taken: 2026-12-24
+
+### DF-0060 · convention · How a control tells another part of the screen, which reads for itself, what it has saved
+- default: where one component holds what both show and hands it down, as a story's page holds the interaction state, the save goes to it by a callback; where each part reads for itself, as the header and a page do, or a card's Add to list and the list's page around it, the control announces the save through `SaveBroadcast` once the write is accepted, saying what is stored now, and the other part takes it up; a control that the other part would take off the screen for it, as that menu, announces it only once it has closed, so that nothing typed, on its way or refused in it is lost
+- why: each such part went on showing what it had read, so the header's bell counted what the notifications page had marked read, the messages badge the conversation being read, and a list's page kept a story that its own card had taken off; `SaveBroadcastTests` of the component tests holds these pairs, and nothing fails when a new control marks a notification or a conversation read, or changes a list, without announcing it
+- code: TheCanalaveLibrary.SharedUI/Layout/SaveBroadcast.cs, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesNavLink.razor, TheCanalaveLibrary.Tests.RazorComponents/SaveBroadcastTests.cs, .claude/skills/canalave-conventions/render-and-layout.md
 - taken: 2026-12-24

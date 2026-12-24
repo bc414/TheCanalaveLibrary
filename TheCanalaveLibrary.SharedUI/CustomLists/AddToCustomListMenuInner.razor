@@ -1,4 +1,5 @@
 @namespace TheCanalaveLibrary.SharedUI
+@implements IDisposable
 @inject ICustomListWriteService CustomListService
 @inject ILogger<AddToCustomListMenuInner> Logger
 @using Microsoft.Extensions.Logging
@@ -72,11 +73,51 @@
     private List<CustomListMembershipDto>? _memberships;
     private IReadOnlyList<string>? _errors;
     private bool _errorsIsSessionExpired;
+    private (int ListId, bool OnList)? _refused; // the tick _errors is about
 
     // Lists whose tick is being written, and whether a new list is. A second press meanwhile is ignored, so no list is
     // made twice and no refusal answered late stays over what the other press saved.
     private readonly HashSet<int> _ticksInFlight = [];
     private bool _savingNewList;
+
+    [CascadingParameter] private SaveBroadcast? Saves { get; set; }
+
+    // The ticks saved here, by list, and announced only once the menu has closed: the page of a list the story is taken
+    // off then takes its card away, and an open menu, with what is typed, on its way or refused in it, would go with it.
+    private readonly Dictionary<int, bool> _unannounced = [];
+    private bool _closed;
+
+    protected override void OnInitialized() => Saves?.Saved += OnSaved;
+
+    public void Dispose()
+    {
+        Saves?.Saved -= OnSaved;
+        _closed = true;
+        AnnounceSaves();
+    }
+
+    private void AnnounceSaves()
+    {
+        foreach ((int listId, bool onList) in _unannounced) Saves?.Announce(this, new ListEntrySaved(listId, StoryId, onList));
+        _unannounced.Clear();
+    }
+
+    // The page of one of the lists, below this menu, has put the story on it or taken it off.
+    private void OnSaved(object? sender, object save)
+    {
+        if (save is not ListEntrySaved(int listId, int storyId, bool onList) || storyId != StoryId) return;
+        _unannounced.Remove(listId);
+        ShowTick(listId, onList);
+        if (_refused == (listId, onList)) (_errors, _errorsIsSessionExpired) = (null, false);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // The row is found by its id: a list added meanwhile may have moved it, or a reload dropped it.
+    private void ShowTick(int listId, bool onList)
+    {
+        int i = _memberships?.FindIndex(l => l.CustomListId == listId) ?? -1;
+        if (i >= 0) _memberships![i] = _memberships[i] with { ContainsStory = onList };
+    }
 
     private async Task ToggleAsync()
     {
@@ -100,10 +141,12 @@
         Logger.LogUnexpected(ex, unexpectedTemplate, args);
         _errors = ExceptionPresenter.GetUserMessages(ex);
         _errorsIsSessionExpired = ex is SessionExpiredException;
+        _refused = null;
     }
 
     private async Task ToggleMembershipAsync(CustomListMembershipDto list)
     {
+        bool onList = !list.ContainsStory;
         if (!_ticksInFlight.Add(list.CustomListId)) return;
         _errors = null;
         _errorsIsSessionExpired = false;
@@ -115,20 +158,25 @@
                 await CustomListService.AddStoryAsync(list.CustomListId, StoryId);
 
             // Local state flip — no refetch; the write is idempotent and this row is the truth
-            // for this story×list pair. Found by its id: a list added meanwhile may have moved the row,
-            // or a reload dropped it.
-            int i = _memberships!.FindIndex(l => l.CustomListId == list.CustomListId);
-            if (i >= 0) _memberships[i] = _memberships[i] with { ContainsStory = !list.ContainsStory };
+            // for this story×list pair.
+            ShowTick(list.CustomListId, onList);
+            _unannounced[list.CustomListId] = onList;
+        }
+        catch (Exception ex) when (_memberships!.Find(l => l.CustomListId == list.CustomListId)?.ContainsStory == onList)
+        {
+            Logger.LogUnshown(ex, "Putting story {StoryId} on list {ListId}, or taking it off, failed after the list's page had done it", StoryId, list.CustomListId);
         }
         catch (Exception ex)
         {
             ShowFailure(ex, "Putting story {StoryId} on list {ListId}, or taking it off, failed unexpectedly", StoryId, list.CustomListId);
+            _refused = (list.CustomListId, onList);
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         finally
         {
             _ticksInFlight.Remove(list.CustomListId);
         }
+        if (_closed) AnnounceSaves(); // answered after it
     }
 
     // The list is gone since the flyout loaded: reload, so its row goes. A failed reload is added after the

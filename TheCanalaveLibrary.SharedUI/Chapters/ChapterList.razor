@@ -129,6 +129,10 @@
     /// (a deleted chapter renumbers the rest). The refusal stays here.</summary>
     [Parameter] public EventCallback OnStale { get; set; }
 
+    /// <summary>Raised once a mark as read is accepted, which may have stored the story as completed too, so the host
+    /// reads the viewer's state of it again. A failure of that is told here, beside the mark.</summary>
+    [Parameter] public EventCallback OnMarkedRead { get; set; }
+
     // ── Ephemeral view-state (deterministically re-derived defaults on a fresh load) ──
     private readonly Dictionary<int, bool> _arcToggles = [];       // user overrides of DefaultCollapsed
     private readonly HashSet<string> _revealedRuns = [];           // expander keys shown in place
@@ -179,10 +183,27 @@
             _errorMessage = Logger.UserMessageFor(ex, "Marking chapter {ChapterId} read={IsRead} failed unexpectedly", entry.ChapterId, target);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+            return;
         }
         finally
         {
             _marksInFlight.Remove(entry.ChapterId);
+        }
+        if (target) await RaiseMarkedReadAsync();
+    }
+
+    // A failure here is the host's read, never the refusal of the mark, and is added after one shown meanwhile.
+    private async Task RaiseMarkedReadAsync()
+    {
+        try
+        {
+            await OnMarkedRead.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"{_errorMessage} The mark was saved, but the story's buttons on this page are out of date. ".TrimStart()
+                + Logger.ReloadMessageFor(ex, "Reloading the marks of story {StoryId} after a chapter was marked read failed unexpectedly", StoryId);
+            _errorMessageIsSessionExpired |= ex is SessionExpiredException;
         }
     }
 
@@ -217,11 +238,13 @@
         {
             _errorMessage = Logger.UserMessageFor(ex, "Marking every chapter of story {StoryId} read={IsRead} failed unexpectedly", StoryId, isRead);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
+            return;
         }
         finally
         {
             _marksInFlight.Remove(0);
         }
+        if (isRead) await RaiseMarkedReadAsync();
     }
 
     private bool EffectiveIsRead(ChapterListEntryDto entry) =>

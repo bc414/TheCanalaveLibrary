@@ -190,13 +190,18 @@ public class ChapterReadingPageAttributionTests : BunitContext
         SignIn();
         _chapters.FinalChapterOfACompletedStory = true;
         IRenderedComponent<ChapterReadingPage> cut = RenderChapterOne("/story/1/1");
+        CommentsKnowTheStoryIsFinished(cut).Should().BeFalse();
 
         await ScrollTo(cut, 0.95f);
         await ScrollTo(cut, 0.97f);
 
         _interactions.MarkStartedCalls.Should().Equal([(1, (int?)null)]);
         _interactions.MarkCompletedCalls.Should().Equal([1], "once per page visit");
+        CommentsKnowTheStoryIsFinished(cut).Should().BeTrue("a spoiler would still warn that the story is not finished");
     }
+
+    private static bool CommentsKnowTheStoryIsFinished(IRenderedComponent<ChapterReadingPage> cut) =>
+        cut.FindComponent<Stub<CommentSection>>().Instance.Parameters.Get(c => c.UserHasCompletedStory);
 
     // Not the attribution flow, but the same page. The link took version 0, the first one made, for the default and left
     // its number out, so the editor opened whichever version was the default.

@@ -480,6 +480,43 @@ public class ChapterListTests : BunitContext
         cut.SignInLinks().Should().Be(1);
     }
 
+    [Theory]
+    [InlineData("Mark all read")]
+    [InlineData("")] // the row's own button
+    public async Task AMarkAsRead_WhoseHostCannotReadTheStateAgain_IsStillShownAsSaved(string button)
+    {
+        IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
+            .Add(c => c.Chapters, [MakeChapter()])
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.CanMarkRead, true)
+            .Add(c => c.OnMarkedRead, () => throw new TimeoutException()));
+
+        await cut.FindButton(button).ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should()
+            .Contain("The mark was saved, but the story's buttons on this page are out of date. Something went wrong on our end. Reload");
+        cut.Find("[aria-label='Mark read or unread']").GetAttribute("aria-pressed").Should().Be("true");
+        cut.FindAll("button:disabled").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task OnlyAnAcceptedMarkAsRead_IsRaised()
+    {
+        int raised = 0;
+        IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
+            .Add(c => c.Chapters, [MakeChapter(isRead: true)])
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.CanMarkRead, true)
+            .Add(c => c.OnMarkedRead, () => raised++));
+
+        await cut.Find("[aria-label='Mark read or unread']").ClickAsync(new());
+        await cut.FindButton("Mark all unread").ClickAsync(new());
+        _fakeReadMarks.ChapterRefusal = new SessionExpiredException();
+        await cut.Find("[aria-label='Mark read or unread']").ClickAsync(new());
+
+        raised.Should().Be(0);
+    }
+
     [Fact]
     public void Wu45_DownloadMenu_LinksToChapterExportEndpoint_PublishedOnly()
     {

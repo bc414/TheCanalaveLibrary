@@ -427,7 +427,11 @@ else
             marks.Completed = true;
             // Signed-in readers only — the same caller gate as MarkStarted above.
             if (_currentUserId.HasValue)
+            {
                 await UserStoryInteractionWriteService.MarkCompletedAsync(storyId);
+                // The comments below ask whoever has not finished the story before they show a spoiler.
+                if (load == _loads) Chapter = chapter with { ViewerHasCompletedStory = true };
+            }
             await InvokeAsync(StateHasChanged);
         }
     }

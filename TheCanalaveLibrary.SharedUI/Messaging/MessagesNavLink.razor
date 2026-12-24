@@ -7,7 +7,8 @@
 @inject ILogger<MessagesNavLink> Logger
 
 @* Layout chrome — unread badge beside LoginDisplay. Refreshes on every navigation via
-   LocationChanged subscription. Only visible to authenticated users (AuthorizeView).
+   LocationChanged subscription, and once the messages page has marked a conversation read, which it does
+   after the navigation. Only visible to authenticated users (AuthorizeView).
 
    Persistence uses the MANUAL PersistentComponentState API, deliberately NOT [PersistentState]
    (see layer5-wasm.md "Components that ALSO render on static-SSR pages"). MainLayout is the
@@ -57,6 +58,7 @@
     protected override async Task OnInitializedAsync()
     {
         Nav.LocationChanged += OnLocationChangedAsync;
+        Saves?.Saved += OnSavedAsync;
 
         // Register first (the explicit render mode is what makes this legal on static-SSR
         // renders too); restore-or-fetch below. Disposal ends the subscription.
@@ -89,10 +91,22 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    private async void OnSavedAsync(object? sender, object save)
+    {
+        if (save is not ConversationRead) return;
+        await RefreshCountAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    [CascadingParameter] private SaveBroadcast? Saves { get; set; }
+
+    private int _refreshes;
 
     private async Task RefreshCountAsync()
     {
+        int refresh = ++_refreshes; // only the last one's answer is shown: an older one may still count what was read since
+
         // Anonymous viewers render nothing (AuthorizeView) — skip the query outright instead of
         // relying on the service throwing, so the catch below only sees genuine failures.
         if (AuthState is not null)
@@ -105,22 +119,24 @@
             }
         }
 
+        int count = 0;
         try
         {
-            UnreadCount = await ReadService.GetUnreadConversationCountAsync();
+            count = await ReadService.GetUnreadConversationCountAsync();
         }
         catch (Exception ex)
         {
             // Degraded but continuing — badge shows 0; a real query bug must leave a trace
             // (logging.md §"No silent catches").
             Logger.LogWarning(ex, "Unread-conversation count refresh failed — badge shows 0");
-            UnreadCount = 0;
         }
+        if (refresh == _refreshes) UnreadCount = count;
     }
 
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChangedAsync;
+        Saves?.Saved -= OnSavedAsync;
         _persistSub.Dispose();
     }
 }

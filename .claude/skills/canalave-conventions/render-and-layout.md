@@ -122,12 +122,22 @@ Rules for this component:
 - **UserCard caret pattern** flyout, NOT the `fixed inset-0` modal pattern (notifications are a
   glanceable peripheral feed, not a blocking action).
 - No live push (the app has zero app-defined Hubs, permanently — see `cross-cutting.md`
-  §"Private Messaging Architecture"); count refreshes on render/navigation.
+  §"Private Messaging Architecture"); count refreshes on render/navigation, and follows what the
+  notifications page marks read (`SaveBroadcast` below).
 
 **Messages nav link** (`SharedUI/Messaging/MessagesNavLink.razor`) — the second legitimate
 cross-cutting layout injection, parallel to the bell: injects `IMessagingReadService` for the unread
 badge, wrapped in `<AuthorizeView>`, refreshes on every navigation via a `LocationChanged`
-subscription.
+subscription, and once the messages page has marked a conversation read, which it does after that
+navigation.
+
+**What one part of the screen saves and another, which reads for itself, shows**
+(`SharedUI/Layout/SaveBroadcast.cs`; its line in `DEFAULTS.md` says when it is used rather than a
+callback, and when a save is told): the control calls `Saves?.Announce(this, …)` with a record that says
+what is stored now; whoever shows the same thing subscribes in its initialization, unsubscribes on
+disposal, and leaves what it announced itself alone. `MainLayout` cascades it once interactive, so it is
+null while prerendering and in a component test that does not cascade one; a pair of such components is
+tested in `SaveBroadcastTests`.
 
 **Layout-chrome concurrency (applies to both, and to any future chrome component):** these
 components render on *every* authenticated page and initialize/refresh **concurrently with each

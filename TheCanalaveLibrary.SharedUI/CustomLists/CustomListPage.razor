@@ -1,5 +1,6 @@
 @page "/lists/{ListId:int}"
 @namespace TheCanalaveLibrary.SharedUI
+@implements IDisposable
 @inject ICustomListWriteService CustomListService
 @inject IStoryReadService StoryReadService
 @inject IUserStoryInteractionReadService InteractionReadService
@@ -154,6 +155,7 @@ else
 @code {
     [Parameter] public int ListId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    [CascadingParameter] private SaveBroadcast? Saves { get; set; }
 
     private const int PageSize = 20;
 
@@ -180,7 +182,7 @@ else
     private int? _currentUserId;
     private IReadOnlyList<string>? _errors;
     private bool _errorsIsSessionExpired;
-    private bool _errorsAreRenames; // Cancel takes a refused rename's away, never another action's
+    private string? _refused; // the action _errors is about, as _inFlight names it, where something but the next press takes it away
     private string? _loadError; // a failed sort or page turn's own, which only the next page read takes away
     private bool _loadErrorIsSessionExpired;
     private bool _loadErrorIsPagers; // shown at the pager, a full page of cards below the sort menu
@@ -196,6 +198,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Saves?.Saved += OnSavedAsync;
         _currentUserId = (await AuthState).User.GetUserId();
 
         _initialized = true; // before the load, so that a move during it starts its own
@@ -301,6 +304,7 @@ else
 
     // The writes still on their way, by the list they were made on, but for the delete, which its dialog sends. A second
     // press of one is ignored, so no list is cloned twice and no refusal answered late stays over what the other saved.
+    // An add or a remove that a card's own menu has saved meanwhile leaves it.
     private readonly HashSet<(int ListId, string Action)> _inFlight = [];
 
     // ── Owner actions ─────────────────────────────────────────────────────────────
@@ -316,7 +320,7 @@ else
     private void CancelRename()
     {
         _renaming = false;
-        if (_errorsAreRenames) (_errors, _errorsIsSessionExpired) = (null, false);
+        if (_refused == "rename") (_errors, _errorsIsSessionExpired) = (null, false);
     }
 
     private async Task SaveRenameAsync()
@@ -338,7 +342,7 @@ else
         catch (Exception ex)
         {
             ShowFailure(ex, "Renaming list {ListId} failed unexpectedly", listId);
-            _errorsAreRenames = true;
+            _refused = "rename";
             await ReloadAfterRefusalAsync(ex);
         }
         finally { _inFlight.Remove((listId, "rename")); }
@@ -393,12 +397,15 @@ else
         try
         {
             await CustomListService.AddStoryAsync(listId, story.StoryId);
+            Saves?.Announce(this, new ListEntrySaved(listId, story.StoryId, true));
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (!_inFlight.Contains((listId, action))) { LogSavedByMenu(ex, action, listId); }
         catch (Exception ex)
         {
             ShowFailure(ex, "Adding story {StoryId} to list {ListId} failed unexpectedly", story.StoryId, listId);
+            _refused = action;
             await ReloadAfterRefusalAsync(ex);
         }
         finally { _inFlight.Remove((listId, action)); }
@@ -414,27 +421,46 @@ else
         try
         {
             await CustomListService.RemoveStoryAsync(listId, storyId);
+            Saves?.Announce(this, new ListEntrySaved(listId, storyId, false));
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
+        catch (Exception ex) when (!_inFlight.Contains((listId, action))) { LogSavedByMenu(ex, action, listId); }
         catch (Exception ex)
         {
             ShowFailure(ex, "Removing story {StoryId} from list {ListId} failed unexpectedly", storyId, listId);
+            _refused = action;
             await ReloadAfterRefusalAsync(ex);
         }
         finally { _inFlight.Remove((listId, action)); }
     }
 
+    // A card's Add to list, closed since, has put a story on a list or taken it off.
+    private async void OnSavedAsync(object? sender, object save)
+    {
+        if (sender == this || save is not ListEntrySaved(int listId, int storyId, bool onList) || listId != ListId) return;
+        string action = $"{(onList ? "add" : "remove")} {storyId}";
+        _inFlight.Remove((listId, action));
+        if (_refused == action) (_errors, _errorsIsSessionExpired) = (null, false);
+        await RefreshAfterEntryChangeAsync(listId);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Saves?.Saved -= OnSavedAsync;
+
     // A write whose page has moved on to another list has nowhere left to show its refusal.
     private void LogLeftBehind(Exception ex, int listId) =>
         Logger.LogUnshown(ex, "A write on list {ListId} failed after its page was left", listId);
+
+    private void LogSavedByMenu(Exception ex, string action, int listId) =>
+        Logger.LogUnshown(ex, "{Action} on list {ListId} failed after the story's own menu had saved the same", action, listId);
 
     private void ShowFailure(Exception ex, string unexpectedTemplate, params object?[] args)
     {
         Logger.LogUnexpected(ex, unexpectedTemplate, args);
         _errors = ExceptionPresenter.GetUserMessages(ex);
         _errorsIsSessionExpired = ex is SessionExpiredException;
-        _errorsAreRenames = false;
+        _refused = null;
     }
 
     // The list may be gone since it was read, or no longer the viewer's to see: read again, the page then offers nothing

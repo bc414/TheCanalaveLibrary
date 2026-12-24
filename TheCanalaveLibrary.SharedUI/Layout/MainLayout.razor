@@ -6,6 +6,8 @@
    widths via flex-wrap. A bottom nav bar is the canonical rung-3 cascade trigger and is
    deliberately NOT built — that's a future mobile-phase decision. *@
 
+@* None while prerendering, where the read a save would start outlives the request. *@
+<CascadingValue Value="@(RendererInfo.IsInteractive ? _saves : null)" IsFixed="true">
 <div class="flex min-h-screen flex-col">
     <a href="#main-content"
        class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-(--z-sticky) focus:rounded-md focus:bg-(--color-surface-raised) focus:px-3 focus:py-2 focus:text-sm focus:shadow-medium">
@@ -73,8 +75,11 @@
 
     <ToastHost />
 </div>
+</CascadingValue>
 
 @code {
+    private readonly SaveBroadcast _saves = new();
+
     /// <summary>The type of the page the router shows (<c>Routes.razor</c>).</summary>
     [CascadingParameter] public Func<Type?>? PageType { get; set; }
 }

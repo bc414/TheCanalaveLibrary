@@ -2,6 +2,7 @@
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
+@implements IDisposable
 @inject INotificationWriteService NotificationService
 @inject NavigationManager Nav
 @inject ILogger<NotificationsPage> Logger
@@ -168,10 +169,13 @@ else
     private (NotifView View, NotificationFeedOrder Order, int Page) _shown = (NotifView.Date, NotificationFeedOrder.NewestFirst, 1);
     private string? _error;
     private bool _errorIsSessionExpired;
+    private long? _refused; // the notification _error is about, 0 for Mark all read, null for the feed's own reading
 
     // Notifications being marked read, 0 for Mark all read. A second press for one is ignored, so no refusal answered
-    // late stays over what the other press saved.
+    // late stays over what the other press saved. One that the header's bell has marked meanwhile leaves it.
     private readonly HashSet<long> _marksInFlight = [];
+
+    [CascadingParameter] private SaveBroadcast? Saves { get; set; }
 
     // Persisted across the prerender→interactive handoff — the initial feed page + total count
     // hydrate from the prerender payload instead of refetching ([PersistentState] requires
@@ -181,6 +185,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Saves?.Saved += OnSaved;
+
         // Restore-or-fetch: skip the initial query when [PersistentState] restored the
         // prerendered page 1 (default view/sort — the only state a fresh document load has).
         if (Notifications is null || TotalCount is null) await Loader.ShowAsync(ReadFeedAsync);
@@ -189,7 +195,24 @@ else
 
     private PageLoader Loader => field ??= new(Logger, "the notification feed", () => []);
 
-    private int _marksSaved; // counts the notifications marked read one at a time, which the feed shows without a read
+    // The bell has marked one read, or all of them.
+    private void OnSaved(object? sender, object save)
+    {
+        if (sender == this || save is not NotificationRead(long id)) return;
+        if (id == 0) _marksInFlight.Clear(); else _marksInFlight.Remove(id);
+        if (_refused == id || (id == 0 && _refused is not null)) ClearError();
+        ShowRead(id);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private int _marksSaved; // counts what the feed shows read without a read of its own
+
+    // Shows one read, or all with 0, only once that is accepted, so a refusal puts nothing back over what a reload brought.
+    private void ShowRead(long id)
+    {
+        _marksSaved++;
+        Notifications = [.. (Notifications ?? []).Select(n => id == 0 || n.NotificationId == id ? n with { IsRead = true } : n)];
+    }
 
     private async Task<Action> ReadFeedAsync()
     {
@@ -233,7 +256,7 @@ else
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Loading the notification feed failed unexpectedly");
+            ShowError(null, ex, "Loading the notification feed failed unexpectedly");
         }
         (_view, _order, _page) = _shown; // where the last read failed, the controls stay on the feed still shown
         _isLoading = false;
@@ -249,10 +272,14 @@ else
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
             }
+            catch (Exception ex) when (!_marksInFlight.Contains(n.NotificationId))
+            {
+                Logger.LogUnshown(ex, "Marking notification {NotificationId} read failed after the bell had marked it", n.NotificationId);
+            }
             catch (Exception ex)
             {
                 // Refused: the page stays put to say why.
-                ShowError(ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
+                ShowError(n.NotificationId, ex, "Marking notification {NotificationId} read failed unexpectedly", n.NotificationId);
                 return;
             }
             finally
@@ -260,10 +287,8 @@ else
                 _marksInFlight.Remove(n.NotificationId);
             }
 
-            _marksSaved++;
-            // Shown only once accepted, so a refusal puts nothing back over what a reload brought meanwhile.
-            Notifications = [.. (Notifications ?? []).Select(x =>
-                x.NotificationId == n.NotificationId ? x with { IsRead = true } : x)];
+            ShowRead(n.NotificationId);
+            Saves?.Announce(this, new NotificationRead(n.NotificationId));
         }
         if (n.TargetUrl is not null)
             Nav.NavigateTo(n.TargetUrl);
@@ -276,11 +301,16 @@ else
         try
         {
             await NotificationService.MarkAllAsReadAsync();
+            Saves?.Announce(this, new NotificationRead(0));
             await Loader.ReloadAsync(ReadFeedAsync);
+        }
+        catch (Exception ex) when (!_marksInFlight.Contains(0))
+        {
+            Logger.LogUnshown(ex, "Marking all notifications read failed after the bell had marked them");
         }
         catch (Exception ex)
         {
-            ShowError(ex, "Marking all notifications read failed unexpectedly");
+            ShowError(0, ex, "Marking all notifications read failed unexpectedly");
         }
         finally
         {
@@ -288,8 +318,11 @@ else
         }
     }
 
-    private void ShowError(Exception ex, string unexpectedTemplate, params object?[] args)
+    public void Dispose() => Saves?.Saved -= OnSaved;
+
+    private void ShowError(long? refused, Exception ex, string unexpectedTemplate, params object?[] args)
     {
+        _refused = refused;
         _error = Logger.UserMessageFor(ex, unexpectedTemplate, args);
         _errorIsSessionExpired = ex is SessionExpiredException;
     }
