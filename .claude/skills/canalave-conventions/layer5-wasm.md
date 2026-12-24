@@ -73,7 +73,9 @@ Minimal-API endpoints in a feature-cluster extension class —
   WASM API calls fail cleanly.
 - **Read auth is a per-endpoint judgment call, not mechanical.** Public iff the page(s) consuming
   the read are public (mirror the existing page's `[Authorize]`/anonymous status); otherwise
-  `RequireAuthorization()`. **A write whose service enforces a token bucket takes no
+  `RequireAuthorization()`. A read of the viewer's own state that a public page makes only when signed
+  in is gated too (`FollowingEndpoints`): public, it tells a tab whose session has ended that the state
+  is gone. **A write whose service enforces a token bucket takes no
   `RequireRateLimiting(...)`**: the service bucket already covers both transports, and an edge
   policy would limit WASM callers twice. Edge policies are for
   plain-HTTP surfaces (the `/Account` windows, `Unsubscribe`, the `ImportParse` / `ExportGenerate`

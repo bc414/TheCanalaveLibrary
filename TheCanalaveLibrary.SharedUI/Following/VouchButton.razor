@@ -6,7 +6,8 @@
 @* Self-contained-write composite. Visible only when the viewer already follows TargetUserId
    (settled WU21 — vouching is a follow-gated action). The vouch note is rich HTML authored in
    EditorView; VouchAsync sanitizes it on save. At the 5-vouch limit (AtVouchLimit = true) and not
-   already vouched, the button renders disabled with an explanatory tooltip (settled UX, WU21).
+   already vouched, the button says so in its tooltip and takes a press all the same, which has the
+   host read the count again: a vouch may have been removed in another tab, as the refusal asks.
    ConfirmDialog is reused (WU9) with ChildContent holding the EditorView for the note.
    A refused write (the profile went Private after the page loaded, the vouch limit was reached in
    another tab, a throttle / expired session) shows inline, a vouch's in its dialog, which stays open with
@@ -16,7 +17,7 @@
 
 @if (IsFollowing)
 {
-    <div class="inline-flex flex-col gap-2">
+    <div class="inline-flex flex-col items-start gap-2">
         @if (_isVouched)
         {
             <button type="button"
@@ -26,21 +27,11 @@
                 ✓ Vouched
             </button>
         }
-        else if (_atVouchLimit)
-        {
-            <span title="You've used all @FollowingConstants.MaxVouchesPerUser vouches. Remove one to add another.">
-                <button type="button"
-                        class="rounded-lg border border-(--color-border) px-3 py-1.5 text-sm font-medium text-(--color-text-muted) cursor-not-allowed opacity-50"
-                        disabled="true"
-                        aria-disabled="true">
-                    Vouch
-                </button>
-            </span>
-        }
         else
         {
             <button type="button"
-                    class="rounded-lg border border-(--color-mission) px-3 py-1.5 text-sm font-medium text-(--color-mission) hover:bg-(--color-mission)/10 disabled:opacity-50"
+                    class="@VouchButtonClass"
+                    title="@(_atVouchLimit ? $"You've used all {FollowingConstants.MaxVouchesPerUser} vouches. Remove one to add another." : null)"
                     @onclick="OpenDialog"
                     disabled="@_busy">
                 Vouch
@@ -81,6 +72,14 @@
     [Parameter] public bool AtVouchLimit { get; set; }
     [Parameter] public int OutgoingVouchCount { get; set; }
 
+    /// <summary>
+    /// Raised once a vouch or its removal is accepted, and when a refusal says the vouches are used up, with what that
+    /// makes of the relationship, and with it unchanged to have it read again. The host holds it and passes it down.
+    /// </summary>
+    [Parameter] public EventCallback<RelationshipChange> OnChanged { get; set; }
+
+    private static readonly string LimitRefusal = new VouchLimitException().Message;
+
     private bool _isVouched;
     private bool _atVouchLimit;
     private bool _busy;
@@ -95,12 +94,17 @@
     {
         _isVouched = IsVouched;
         _atVouchLimit = AtVouchLimit;
+        // Read again and no longer so. In the dialog it stays: it is why the note there was not sent.
+        if (_error == LimitRefusal && !_dialogOpen && (_isVouched || !_atVouchLimit)) ClearError();
     }
 
-    private void OpenDialog()
+    private async Task OpenDialog()
     {
         ClearError();
-        _dialogOpen = true;
+        if (_atVouchLimit) await OnChanged.InvokeAsync(new(r => r, "No vouch was given."));
+        if (!IsFollowing || _isVouched) return; // as read just now: the follow ended, or the vouch was given, in another tab
+        if (_atVouchLimit) _error = LimitRefusal;
+        else _dialogOpen = true;
     }
 
     private void CancelDialog()
@@ -124,11 +128,16 @@
             if (noteSaved) _dialogOpen = false;
             else _error = "You have already vouched for this user, so this note was not saved. "
                 + "To use it, copy it, then remove your vouch and vouch again.";
+            await OnChanged.InvokeAsync(new(r => r with { IsVouched = true, OutgoingVouchCount = r.OutgoingVouchCount + 1 }, _error));
         }
         catch (Exception ex)
         {
             ShowError(ex, "Vouch");
-            if (ex is VouchLimitException) _atVouchLimit = true;
+            if (ex is VouchLimitException)
+            {
+                _atVouchLimit = true;
+                await OnChanged.InvokeAsync(new(r => r with { OutgoingVouchCount = FollowingConstants.MaxVouchesPerUser }, _error));
+            }
         }
         finally
         {
@@ -145,6 +154,7 @@
         {
             await FollowingService.RemoveVouchAsync(TargetUserId);
             _isVouched = false;
+            await OnChanged.InvokeAsync(new(r => r with { IsVouched = false, OutgoingVouchCount = r.OutgoingVouchCount - 1 }, _error));
         }
         catch (Exception ex)
         {
@@ -167,4 +177,8 @@
         _error = Logger.UserMessageFor(ex, "{Action} for user {TargetUserId} failed unexpectedly", action, TargetUserId);
         _errorIsSessionExpired = ex is SessionExpiredException;
     }
+
+    private string VouchButtonClass => _atVouchLimit
+        ? "rounded-lg border border-(--color-border) px-3 py-1.5 text-sm font-medium text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-50"
+        : "rounded-lg border border-(--color-mission) px-3 py-1.5 text-sm font-medium text-(--color-mission) hover:bg-(--color-mission)/10 disabled:opacity-50";
 }

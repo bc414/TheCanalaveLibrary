@@ -167,18 +167,18 @@ public class FollowButtonTests : BunitContext
     public async Task FollowButton_RefusedFollow_ShowsTheRefusal_AndStaysUnfollowed()
     {
         _fakeService.WriteThrows = new KeyNotFoundException();
-        bool? raised = null;
+        bool raised = false;
         IRenderedComponent<FollowButton> cut = Render<FollowButton>(p => p
             .Add(c => c.TargetUserId, 99)
             .Add(c => c.IsFollowing, false)
-            .Add(c => c.OnFollowChanged, (bool v) => raised = v));
+            .Add(c => c.OnChanged, _ => raised = true));
 
         Func<Task> click = () => cut.Find("button")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         await click.Should().NotThrowAsync();
 
         cut.Find("button").TextContent.Trim().Should().Be("Follow");
-        raised.Should().BeNull("a refused follow changes nothing a sibling should react to");
+        raised.Should().BeFalse("a refused follow changes nothing the host holds");
         cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
 
         // The next attempt starts clean.

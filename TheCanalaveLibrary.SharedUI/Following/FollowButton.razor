@@ -4,10 +4,10 @@
 @inject ILogger<FollowButton> Logger
 
 @* Self-contained-write composite (layer3-logic.md "Self-contained writes"). Owns the follow/unfollow
-   toggle and the per-follow alert-bell toggle for TargetUserId. Injects IFollowingWriteService —
-   legitimate because the parent (profile dispatcher) does not need the result. Renders nothing for
-   the active user viewing their own profile (same TargetUserId as the acting user is prevented at the
-   service layer, but hiding the button is the correct UX). A refused write (the profile went Private
+   toggle and the per-follow alert-bell toggle for TargetUserId, and raises what each made of the
+   relationship to the host, which holds it. Renders nothing for the active user viewing their own
+   profile (same TargetUserId as the acting user is prevented at the service layer, but hiding the
+   button is the correct UX). A refused write (the profile went Private
    after the page loaded — follow and alerts-on are guarded raises, owner ruling — or a throttle /
    expired session) shows inline and leaves the buttons as they were, unless what it says is that the
    follow is gone; it never escapes the handler (WU-AccessGateSweep2 browser pass). *@
@@ -56,11 +56,10 @@
     [Parameter] public bool ReceiveAlerts { get; set; }
 
     /// <summary>
-    /// Raised with the new state after a successful follow/unfollow, and when a refusal says the follow
-    /// is gone. The parent doesn't need the result to render this button (it owns its own state), but
-    /// sibling affordances gated on following — VouchButton — do, or they stay stale until a reload.
+    /// Raised once a press is accepted, and when a refusal says the follow is gone, with what that makes of the
+    /// relationship. The host holds it, so that whatever it draws next, this button again included, shows it.
     /// </summary>
-    [Parameter] public EventCallback<bool> OnFollowChanged { get; set; }
+    [Parameter] public EventCallback<RelationshipChange> OnChanged { get; set; }
 
     private bool _isFollowing;
     private bool _receiveAlerts;
@@ -93,7 +92,7 @@
                 _isFollowing = true;
             }
 
-            await OnFollowChanged.InvokeAsync(_isFollowing);
+            await RaiseChangedAsync();
         }
         catch (Exception ex)
         {
@@ -115,6 +114,7 @@
             bool next = !_receiveAlerts;
             await FollowingService.SetReceiveAlertsAsync(TargetUserId, next);
             _receiveAlerts = next;
+            await RaiseChangedAsync();
         }
         catch (FollowingValidationException ex)
         {
@@ -122,7 +122,7 @@
             ShowError(ex, "Alert toggle");
             _isFollowing = false;
             _receiveAlerts = false;
-            await OnFollowChanged.InvokeAsync(false);
+            await RaiseChangedAsync();
         }
         catch (Exception ex)
         {
@@ -133,6 +133,9 @@
             _busy = false;
         }
     }
+
+    private Task RaiseChangedAsync() =>
+        OnChanged.InvokeAsync(new(r => r with { IsFollowing = _isFollowing, ReceiveAlerts = _receiveAlerts }, _error));
 
     private void ClearError()
     {

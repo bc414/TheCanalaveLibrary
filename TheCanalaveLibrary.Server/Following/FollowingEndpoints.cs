@@ -11,8 +11,10 @@ namespace TheCanalaveLibrary.Server;
 /// shared <see cref="EndpointHelpers.ExecuteAsync"/> for exception→status translation
 /// (layer5-wasm.md §"The Error-Translation Contract").
 /// <para>
-/// Read auth: <see cref="IFollowingReadService.GetRelationshipStateAsync"/> is public — it
-/// degrades to a zero-state DTO for anonymous callers rather than throwing.
+/// Read auth: <c>RequireAuthorization()</c> on <see cref="IFollowingReadService.GetRelationshipStateAsync"/>
+/// although the profile is public: the page asks for it only for a signed-in viewer, so a call without a
+/// session is a WASM tab whose session has ended, and the service's zero-state would tell it that its
+/// follow and its vouches are gone.
 /// </para>
 /// <para>
 /// Write auth: <c>RequireAuthorization()</c> on every write — every
@@ -42,8 +44,9 @@ public static class FollowingEndpoints
         // ── Reads ──
 
         group.MapGet("/relationship/{targetUserId:int}",
-            async (IFollowingReadService following, int targetUserId) =>
-                Results.Ok(await following.GetRelationshipStateAsync(targetUserId)));
+                async (IFollowingReadService following, int targetUserId) =>
+                    Results.Ok(await following.GetRelationshipStateAsync(targetUserId)))
+            .RequireAuthorization();
 
         // ── Writes (authenticated — business-rule rejections are 400 via FollowingValidationException;
         //    see class summary "Status-code seam resolved") ──

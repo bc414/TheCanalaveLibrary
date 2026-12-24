@@ -10,8 +10,10 @@ public interface IFollowingReadService
 {
     /// <summary>
     /// The current viewer's relationship state toward <paramref name="targetUserId"/>. Returns a
-    /// zero-state (not following, not vouched, 0 outgoing vouches) for anonymous callers or when no
-    /// row exists. Used by the profile dispatcher to initialise FollowButton and VouchButton.
+    /// zero-state (not following, not vouched, 0 outgoing vouches) when no row exists, and in process
+    /// for anonymous callers; over HTTP a call without a session throws
+    /// <see cref="SessionExpiredException"/>. Used by the profile dispatcher for FollowButton and
+    /// VouchButton.
     /// </summary>
     Task<UserRelationshipStateDto> GetRelationshipStateAsync(int targetUserId);
 }

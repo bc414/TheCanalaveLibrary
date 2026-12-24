@@ -86,12 +86,13 @@
                     <FollowButton TargetUserId="@Header.UserId"
                                   IsFollowing="@RelationshipState.IsFollowing"
                                   ReceiveAlerts="@RelationshipState.ReceiveAlerts"
-                                  OnFollowChanged="HandleFollowChanged" />
+                                  OnChanged="OnRelationshipChanged" />
                     <VouchButton TargetUserId="@Header.UserId"
-                                 IsFollowing="@_isFollowing"
+                                 IsFollowing="@RelationshipState.IsFollowing"
                                  IsVouched="@RelationshipState.IsVouched"
                                  AtVouchLimit="@(RelationshipState.OutgoingVouchCount >= FollowingConstants.MaxVouchesPerUser)"
-                                 OutgoingVouchCount="@RelationshipState.OutgoingVouchCount" />
+                                 OutgoingVouchCount="@RelationshipState.OutgoingVouchCount"
+                                 OnChanged="OnRelationshipChanged" />
                 }
             </div>
         </div>
@@ -103,6 +104,8 @@
         <UserStatsBlock Stats="@Header.Stats" />
     }
 
+    <ErrorAlert Message="@RemoveVouchError" Messages="@OutOfDate" ShowSignIn="@OffersSignIn" />
+
     @* ── Outgoing vouches ──────────────────────────────────────────────────────── *@
     @if (Header.OutgoingVouches.Count > 0)
     {
@@ -112,8 +115,7 @@
                 <span class="group-open:hidden text-(--color-text-muted)">▸</span>
                 <span class="hidden group-open:inline text-(--color-text-muted)">▾</span>
             </summary>
-            <div class="mt-3 flex flex-col gap-2">
-                <ErrorAlert Message="@RemoveVouchError" Messages="@VouchesOutOfDate" ShowSignIn="@VouchesOfferSignIn" />
+            <div class="mt-3">
                 <VouchList Vouches="@Header.OutgoingVouches"
                            IsEditable="@IsOwner"
                            CurrentUserId="@CurrentUserId"
@@ -142,19 +144,25 @@
     [Parameter] public UserRelationshipStateDto? RelationshipState { get; set; }
 
     /// <summary>
+    /// Raised with what a press of Follow or Vouch made of <see cref="RelationshipState"/>. The dispatcher holds it,
+    /// since each change of tab draws a new banner.
+    /// </summary>
+    [Parameter] public EventCallback<RelationshipChange> OnRelationshipChanged { get; set; }
+
+    /// <summary>
     /// Raised when the owner clicks Remove on a vouch. Bubbles to the dispatcher which calls
     /// IFollowingWriteService.RemoveVouchAsync. Only raised when IsOwner = true.
     /// </summary>
     [Parameter] public EventCallback<int> OnRemoveVouch { get; set; }
 
-    /// <summary>The dispatcher's refusal of the last Remove, shown above the vouch list.</summary>
+    /// <summary>The dispatcher's refusal of the last Remove.</summary>
     [Parameter] public string? RemoveVouchError { get; set; }
 
-    /// <summary>That the vouches could not be read again after a Remove, shown beside its refusal.</summary>
-    [Parameter] public IReadOnlyList<string>? VouchesOutOfDate { get; set; }
+    /// <summary>That the banner could not be read again after a Remove, a follow or a vouch.</summary>
+    [Parameter] public IReadOnlyList<string>? OutOfDate { get; set; }
 
     /// <summary>True when either of these two came from an expired session: offers Sign in.</summary>
-    [Parameter] public bool VouchesOfferSignIn { get; set; }
+    [Parameter] public bool OffersSignIn { get; set; }
 
     /// <summary>
     /// Raised when a viewer picks "Report" on a vouched user's card. Pass-through to the dispatcher,
@@ -162,17 +170,4 @@
     /// item hidden through UserCard's HasDelegate gate.
     /// </summary>
     [Parameter] public EventCallback<int> OnReportUser { get; set; }
-
-    /// <summary>
-    /// Local mirror of <c>RelationshipState.IsFollowing</c>. Vouching is follow-gated and
-    /// FollowButton owns its own toggle (self-contained write), so the vouch affordance has to hear
-    /// about a follow made in this same visit — otherwise it only appears after a reload.
-    /// Re-seeded from the parameter exactly like
-    /// FollowButton re-seeds its own state, so a fresh RelationshipState from the dispatcher wins.
-    /// </summary>
-    private bool _isFollowing;
-
-    protected override void OnParametersSet() => _isFollowing = RelationshipState?.IsFollowing ?? false;
-
-    private void HandleFollowChanged(bool isFollowing) => _isFollowing = isFollowing;
 }

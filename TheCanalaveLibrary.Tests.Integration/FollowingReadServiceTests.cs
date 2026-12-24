@@ -74,6 +74,17 @@ public class FollowingReadServiceTests(PostgresFixture postgres) : IntegrationTe
         state.OutgoingVouchCount.Should().Be(0);
     }
 
+    [Fact]
+    public async Task RelationshipEndpoint_WithoutASession_Returns401_NotTheZeroState()
+    {
+        SetActiveUser(FakeActiveUserContext.Anonymous());
+
+        HttpResponseMessage response = await Factory.CreateClient().GetAsync($"/api/following/relationship/{_targetId}");
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized,
+            "only a page opened while signed in asks, and it would show its follow and vouches as gone");
+    }
+
     // ── Outgoing vouches: the profile header's list ──────────────────────────────
 
     [Fact]

@@ -2,7 +2,7 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// Shared constants for the Following/Vouches feature cluster. Values are used by both the service
-/// layer (enforcement) and UI components (display — e.g. disabling VouchButton at limit).
+/// layer (enforcement) and UI components (display — e.g. VouchButton at the limit).
 /// </summary>
 public static class FollowingConstants
 {

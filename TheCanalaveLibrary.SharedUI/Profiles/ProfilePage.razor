@@ -49,6 +49,10 @@ else if (Header is null)
 {
     @* Honest hidden states (WU-AccessGate Phase 1). A page opened on, or moved to, a missing user is the styled 404
        page (LoadRouteAsync), so the last of these stays only where the account went while its profile was shown. *@
+    @if (_pressOutcome is not null)
+    {
+        <div class="px-4 pt-4"><ErrorAlert Message="@_pressOutcome" /></div>
+    }
     @if (_accessState == ProfileAccessState.SignInRequired)
     {
         <PageTitle>Sign in to view this profile</PageTitle>
@@ -72,6 +76,7 @@ else if (Header is null)
 }
 else
 {
+    int bannersUserId = Header.UserId; // a Follow pressed on this banner may be answered once another profile is shown
     <PageTitle>@Header.Username &mdash; Profile</PageTitle>
     <SocialMetaTags Title="@OgTitle" Description="@OgDescription" ImageUrl="@OgImageUrl" Url="@OgUrl" OgType="profile"/>
 
@@ -97,10 +102,11 @@ else
                                IsOwner="@_isOwner"
                                CurrentUserId="@_currentUserId"
                                RelationshipState="@_relationship"
+                               OnRelationshipChanged="@(change => HandleRelationshipChangedAsync(bannersUserId, change))"
                                OnRemoveVouch="@HandleRemoveVouchAsync"
                                RemoveVouchError="@_removeVouchError"
-                               VouchesOutOfDate="@(BannerLoader.OutOfDateAs("the list below is"))"
-                               VouchesOfferSignIn="@(_removeVouchErrorIsSessionExpired || BannerLoader.OutOfDateIsSessionExpired)"
+                               OutOfDate="@(BannerLoader.OutOfDateAs("what is shown above the tabs is"))"
+                               OffersSignIn="@(_removeVouchErrorIsSessionExpired || BannerLoader.OutOfDateIsSessionExpired)"
                                OnReportUser="@(_currentUserId is null ? default : EventCallback.Factory.Create<int>(this, HandleReportUser))" />
 
                 @* Reporting a user was unreachable until WU-UserModeration: ReportedEntityType.User
@@ -390,8 +396,18 @@ else
     // renders on a full document load, no superset. Only the initial load restores; tab clicks
     // and UserId changes are internal SPA navigations (never prerendered), so those paths fetch
     // plain: the tab payload is cleared first, while Header is never cleared, only reassigned,
-    // since the page title still reads it during the reload.
-    [PersistentState] public ProfileHeaderDto? Header { get; set; }
+    // since the page title still reads it during the reload. The setter takes a value only until
+    // initialization ends, since .NET 10 supplies the restored snapshot once more on the first
+    // change of tab, over the header read again after a follow or a vouch's removal; every read
+    // writes the field.
+    [PersistentState]
+    public ProfileHeaderDto? Header
+    {
+        get => _header;
+        set { if (!_initialized) _header = value; }
+    }
+
+    private ProfileHeaderDto? _header;
 
     // Profile tab. Null is ambiguous here (a legitimately-empty bio is also null), so a restore
     // miss just refetches — harmless and flicker-free either way.
@@ -424,6 +440,10 @@ else
     // Inline refusals: the banner's vouch removal, and the Tag Selections card whose copy was refused.
     private string? _removeVouchError;
     private bool _removeVouchErrorIsSessionExpired;
+    // What the last press of Follow, Vouch or a vouch's Remove came to, said only once the read after it has found this
+    // profile gone, and the banner with it, whose buttons say it otherwise.
+    private string? _pressOutcome;
+    private const string WentThrough = "Your action went through, but this profile can no longer be shown.";
     private int? _copyErrorSelectionId;
     private string? _copyError;
     private bool _copyErrorIsSessionExpired;
@@ -559,7 +579,7 @@ else
         // Banner + relationship are tied to UserId: a move between two tabs of one user keeps them, and
         // reloads the payload only. Header stays until the plain fetch replaces it: a PageTitle render queued
         // earlier in this batch still reads Header.Username after this method yields.
-        if (UserId != _loadedUserId) _loadedUserId = int.MinValue; // a move back before this banner is here reads the other one again
+        if (UserId != _loadedUserId) (_loadedUserId, _pressOutcome) = (int.MinValue, null); // a move back before this banner is here reads the other one again
         while (UserId != _loadedUserId) // twice only where the read after a removal overtook this one and failed
         {
             await BannerLoader.ShowAsync(() => ReadBannerAsync(restore));
@@ -582,9 +602,21 @@ else
         (int userId, bool isOwner) = (UserId, _isOwner);
         ProfileHeaderDto? header = (restore ? Header : null)
             ?? await ProfileReadService.GetProfileHeaderAsync(userId, includePrivate: isOwner);
-        UserRelationshipStateDto? relationship = header is not null && _currentUserId.HasValue && !isOwner
-            ? await FollowingReadService.GetRelationshipStateAsync(userId)
-            : null;
+        UserRelationshipStateDto? relationship = null;
+        if (header is not null && _currentUserId.HasValue && !isOwner)
+        {
+            try
+            {
+                relationship = await FollowingReadService.GetRelationshipStateAsync(userId);
+            }
+            // A WASM tab whose session has ended still reads as signed in. A profile it opens is shown all the same, with
+            // a Follow whose refusal offers Sign in; one it shows already keeps what it holds, and is out of date.
+            catch (SessionExpiredException ex) when (userId != _loadedUserId)
+            {
+                Logger.LogWarning(ex, "Relationship read refused for user {UserId} — the profile renders as if not followed", userId);
+                relationship = new(false, false, false, 0);
+            }
+        }
         // Honest empty states (WU-AccessGate Phase 1): the header read conflates missing,
         // Private, and UsersOnly-as-anonymous into null — a second, null-path-only read
         // distinguishes them so a missing user is a real 404 while a hidden profile says why.
@@ -592,7 +624,7 @@ else
             ? await ProfileReadService.GetProfileAccessStateAsync(userId)
             : ProfileAccessState.Visible;
 
-        return () => (Header, _relationship, _accessState, _loadedUserId) = (header, relationship, accessState, userId);
+        return () => (_header, _relationship, _accessState, _loadedUserId) = (header, relationship, accessState, userId);
     }
 
     // Clears every persisted tab payload — called before any non-initial reload so the loaders'
@@ -756,6 +788,19 @@ else
     private Task HandleReportUser(int userId) =>
         _reportDialog.OpenAsync(ReportedEntityType.User, userId);
 
+    // ── Follow and Vouch (a visitor's, whose buttons save for themselves) ─────────
+
+    // What the button knows to be stored now is kept here, since a change of tab draws a new banner from it, and the
+    // banner is read again for what it does not know: the followers, and vouches given or removed in another tab. The
+    // button shows what went through, so a failed read says only that the banner is out of date.
+    private async Task HandleRelationshipChangedAsync(int userId, RelationshipChange change)
+    {
+        if (userId != UserId) return; // read anew when the page comes back to it
+        if (_relationship is not null) _relationship = change.Apply(_relationship);
+        _pressOutcome = change.Refusal ?? WentThrough;
+        await BannerLoader.ReloadAsync(() => ReadBannerAsync(restore: false), refused: true);
+    }
+
     // ── Remove vouch (owner action — bubbled from VouchList) ──────────────────────
 
     private async Task HandleRemoveVouchAsync(int vouchedUserId)
@@ -768,7 +813,9 @@ else
         {
             await FollowingWriteService.RemoveVouchAsync(vouchedUserId);
             // The vouch list comes with the banner, which is read anew when the page comes back to a profile it has left.
-            if (userId == UserId) await BannerLoader.ReloadAsync(() => ReadBannerAsync(restore: false));
+            if (userId != UserId) return;
+            _pressOutcome = WentThrough;
+            await BannerLoader.ReloadAsync(() => ReadBannerAsync(restore: false));
         }
         catch (Exception ex) when (userId != UserId)
         {

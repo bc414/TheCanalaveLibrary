@@ -12,7 +12,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// Render tests for <see cref="VouchButton"/> (WU21). Covers: invisible when not following;
-/// vouch-button renders when following and not yet vouched; disabled+tooltip when at the vouch
+/// vouch-button renders when following and not yet vouched; tooltip and refusal when at the vouch
 /// limit; "✓ Vouched" state when already vouched; dialog opens on click; a refused vouch keeps its
 /// dialog and note until it is accepted or cancelled.
 ///
@@ -66,7 +66,7 @@ public class VouchButtonTests : BunitContext
     // ── at-limit state ────────────────────────────────────────────────────────────
 
     [Fact]
-    public void VouchButton_WhenAtVouchLimit_RendersDisabledButton()
+    public async Task VouchButton_PressedAtTheVouchLimit_SaysSo_AndOpensNoDialog()
     {
         IRenderedComponent<VouchButton> cut = Render<VouchButton>(p => p
             .Add(c => c.TargetUserId, 42)
@@ -74,9 +74,10 @@ public class VouchButtonTests : BunitContext
             .Add(c => c.IsVouched, false)
             .Add(c => c.AtVouchLimit, true));
 
-        IElement button = cut.Find("button");
-        button.HasAttribute("disabled").Should().BeTrue(
-            "VouchButton must be disabled when at the vouch limit");
+        await cut.Find("button").ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should().Contain(new VouchLimitException().Message);
+        cut.FindAll("[role=dialog]").Should().BeEmpty("a note typed now would be refused");
     }
 
     [Fact]
@@ -88,11 +89,7 @@ public class VouchButtonTests : BunitContext
             .Add(c => c.IsVouched, false)
             .Add(c => c.AtVouchLimit, true));
 
-        // The disabled button is wrapped in a <span title="..."> tooltip.
-        IElement? tooltipSpan = cut.FindAll("span[title]").FirstOrDefault();
-        tooltipSpan.Should().NotBeNull("the disabled button must have an explanatory tooltip span");
-        tooltipSpan!.GetAttribute("title").Should().Contain("5 vouches",
-            "the tooltip must explain the limit");
+        cut.Find("button").GetAttribute("title").Should().Contain("5 vouches", "the tooltip must explain the limit");
     }
 
     // ── already-vouched state ─────────────────────────────────────────────────────
@@ -172,7 +169,7 @@ public class VouchButtonTests : BunitContext
         cut.FindAll("[role=alert]").Should().ContainSingle().Which.TextContent.Should().Contain(refusal.Message);
         cut.Find("[role=dialog]").TextContent.Should().Contain(refusal.Message)
             .And.Contain(atLimit ? "You have 0 vouch slots" : "You have 1 vouch slot ");
-        cut.FindButton("Vouch").HasAttribute("disabled").Should().Be(atLimit);
+        cut.FindButton("Vouch").HasAttribute("title").Should().Be(atLimit);
 
         _fakeService.WriteThrows = null;
         await cut.FindButton("Submit vouch").ClickAsync(new());

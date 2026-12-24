@@ -41,7 +41,8 @@ pre-loaded data must never inject read services** (prevents N+1 in lists).
 Legitimate non-page injection:
 - Cross-cutting layout elements (notification bell — no parent dispatcher owns this data)
 - User-input-driven queries (tag typeahead — bubbling keystrokes to parent is absurd)
-- Self-contained writes (follow button, comment like — parent doesn't need the result)
+- Self-contained writes (follow button: it makes the write and shows its refusal itself, and raises what
+  it saved to the host, which holds the state it hands down, `DEFAULTS.md` DF-0060)
 - **Coordinated paginated regions** (`CommentSection` pattern — the composite injects
   `ICommentWriteService : ICommentReadService` to own its own paginated load + all writes
   in one independent region; this is not an N+1 violation because the component is a single

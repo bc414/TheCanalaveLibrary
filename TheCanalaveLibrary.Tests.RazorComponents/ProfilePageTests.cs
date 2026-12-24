@@ -3,9 +3,12 @@ using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.LateAnswerTests;
+using Route = System.Collections.Generic.Dictionary<string, object?>;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
@@ -27,7 +30,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// the Tab route parameter changes.
 ///
 /// <b>Not tested here:</b>  ChapterReadingPage (JS-interop + multi-service; covered by manual
-/// boot gate), Tailwind layout (human sign-off), ProfileBanner/FollowButton interactions
+/// boot gate), Tailwind layout (human sign-off), what FollowButton and VouchButton do by themselves
 /// (see FollowButtonTests / VouchButtonTests).
 ///
 /// <b>Tier:</b> RazorComponents (bUnit, no host or DB).
@@ -199,6 +202,235 @@ public class ProfilePageTests : BunitContext
         cut.FindAll("[role=alert]").Should().ContainSingle().Which.TextContent.Should().Contain(refused);
         cut.SignInLinks().Should().Be(reloadFails ? 1 : 0);
         cut.FindAll("button").Count(b => b.TextContent.Trim() == "Add to my filters").Should().Be(reloadFails ? 1 : 0);
+    }
+
+    // ── Follow and Vouch, which the page holds for a banner that each tab draws anew ───────────
+
+    private static readonly UserRelationshipStateDto Followed = new(true, true, false, 4), Vouched = new(true, true, true, 5);
+    private const string AtTheLimit = "Vouch, at the limit";
+
+    private static Route Profile(string tab, int userId = 7) => new() { ["UserId"] = userId, ["Tab"] = tab };
+
+    /// <summary>The banner's Follow, bell and Vouch, by what each says.</summary>
+    private static string[] Controls(IRenderedComponent<DynamicComponent> cut) =>
+        [.. cut.FindAll("h1 ~ div button").Where(b => b.Closest("[role=dialog]") is null).Select(b => b.HasAttribute("title") && b.TextContent.Trim() == "Vouch"
+            ? AtTheLimit : b.GetAttribute("aria-label") ?? b.TextContent.Trim())];
+
+    public sealed record Change(string Name, UserRelationshipStateDto Opened, string Write, Exception? Refusal, string[] Shown,
+        params Action<IRenderedComponent<DynamicComponent>>[] Act)
+    {
+        public override string ToString() => Name;
+    }
+
+    public static TheoryData<Change> Changes()
+    {
+        Action<IRenderedComponent<DynamicComponent>> bell = cut => cut.Find("[aria-label='Disable alerts']").Click();
+        return
+        [
+            new("follow", new(false, false, false, 4), "FollowAsync", null, ["Following", "Disable alerts", "Vouch"], Press("Follow")),
+            new("unfollow", Followed, "UnfollowAsync", null, ["Follow"], Press("Following")),
+            new("alerts off", Followed, "SetReceiveAlertsAsync", null, ["Following", "Enable alerts", "Vouch"], bell),
+            new("alerts refused, the follow gone", Followed, "SetReceiveAlertsAsync", new FollowingValidationException(["Gone."]), ["Follow"], bell),
+            new("vouch", Followed, "VouchAsync", null, ["Following", "Disable alerts", "✓ Vouched"], Press("Vouch"), Press("Submit vouch")),
+            new("vouch refused at the limit", Followed, "VouchAsync", new VouchLimitException(), ["Following", "Disable alerts", AtTheLimit],
+                Press("Vouch"), Press("Submit vouch")),
+            new("vouch removed at the limit", Vouched, "RemoveVouchAsync", null, ["Following", "Disable alerts", "Vouch"], Press("✓ Vouched")),
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(Changes), DisableDiscoveryEnumeration = true)]
+    public async Task WhatAPressMadeOfTheRelationship_IsShownOnEveryTab_ThoughItCannotBeReadAgain(Change change)
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = change.Opened;
+        desk.Answers[nameof(IFollowingWriteService.FollowAsync)] = desk.Answers[nameof(IFollowingWriteService.VouchAsync)] = true;
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists"));
+        await desk.SettleAsync();
+        desk.HoldNext(change.Write, change.Refusal);
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in change.Act) step(cut);
+        desk.RefuseNext(nameof(IFollowingReadService.GetRelationshipStateAsync), new InvalidOperationException("A fault."));
+
+        await desk.ReleaseAsync();
+
+        Controls(cut).Should().Equal(change.Shown);
+        string alerts = string.Join(' ', cut.FindAll("[role=alert]").Select(a => a.TextContent));
+        alerts.Should().Contain("What is shown above the tabs is out of date.");
+        if (change.Refusal is not null) alerts.Should().Contain(change.Refusal.Message);
+
+        AnswerDesk.Move(cut, Profile("blog"));
+        await desk.SettleAsync();
+        Controls(cut).Should().Equal(change.Shown);
+    }
+
+    // The last vouch was given in another tab, and other members followed, since the page was opened.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // after a full load, whose snapshot the framework supplies again on the first change of tab
+    public async Task AfterAFollow_EveryTabShowsWhatIsStored_TheFollowersIncluded(bool restored)
+    {
+        ProfileHeaderDto header(int followers) => _profileService.Header! with { UserId = 7, Stats = new(0, 0, followers, 0, 0, 0, 0, 0, 0, 0, 0) };
+        await using AnswerDesk desk = new(services => services.AddSupplyValueFromPersistentComponentStateProvider());
+        desk.Answers[nameof(IUserProfileReadService.GetProfileHeaderAsync)] = header(5);
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = new UserRelationshipStateDto(false, false, false, 4);
+        if (restored) await desk.RestoreDeclarativeStateAsync(new ProfilePage { Header = header(5) });
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists"));
+        await desk.SettleAsync();
+        cut.Find("h1").Closest("div.px-4")!.TextContent.Should().Contain("5 followers");
+
+        desk.Answers[nameof(IUserProfileReadService.GetProfileHeaderAsync)] = header(8);
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = Followed with { OutgoingVouchCount = 5 };
+        Press("Follow")(cut);
+        await desk.SettleAsync();
+
+        foreach (string tab in new[] { "lists", "blog", "series" })
+        {
+            AnswerDesk.Move(cut, Profile(tab));
+            await desk.SettleAsync();
+            Controls(cut).Should().Equal("Following", "Disable alerts", AtTheLimit);
+            cut.Find("h1").Closest("div.px-4")!.TextContent.Should().Contain("8 followers");
+        }
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AVouchPressedAtTheLimit_OpensItsDialog_OnceAnotherTabHasRemovedOne()
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = Followed with { OutgoingVouchCount = 5 };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists"));
+        await desk.SettleAsync();
+
+        Press("Vouch")(cut);
+        await desk.SettleAsync();
+        cut.Find("[role=alert]").TextContent.Should().Contain(new VouchLimitException().Message);
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = Followed;
+        Press("Vouch")(cut);
+        await desk.SettleAsync();
+        cut.Find("[role=dialog]").TextContent.Should().Contain("You have 1 vouch slot remaining");
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    // As the refusal asks, one was removed in another tab, where this member may have been given its place.
+    [Theory]
+    [InlineData(false, "Disable alerts")]
+    [InlineData(true, "Disable alerts")]
+    [InlineData(true, "Vouch")]
+    public async Task TheLimitsRefusal_GoesOnceItIsReadThatItIsNoLongerSo(bool vouchedThere, string pressed)
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = Followed with { OutgoingVouchCount = 5 };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists"));
+        await desk.SettleAsync();
+        Press("Vouch")(cut);
+        await desk.SettleAsync();
+        cut.Find("[role=alert]").TextContent.Should().Contain(new VouchLimitException().Message);
+
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = vouchedThere ? Vouched : Followed;
+        cut.FindAll("h1 ~ div button").First(b => (b.GetAttribute("aria-label") ?? b.TextContent.Trim()) == pressed).Click();
+        await desk.SettleAsync();
+
+        Controls(cut).Should().Equal("Following", "Disable alerts", vouchedThere ? "✓ Vouched" : "Vouch");
+        cut.FindAll("[role=alert], [role=dialog]").Should().BeEmpty();
+    }
+
+    // A WASM tab whose session ended since it was opened: the relationship's read answers 401.
+    [Fact]
+    public async Task AVouchPressedAtTheLimit_OnceTheSessionHasEnded_KeepsTheControls_AndOffersSignIn()
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = Followed with { OutgoingVouchCount = 5 };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists"));
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IFollowingReadService.GetRelationshipStateAsync), new SessionExpiredException());
+
+        Press("Vouch")(cut);
+        await desk.SettleAsync();
+
+        Controls(cut).Should().Equal("Following", "Disable alerts", AtTheLimit);
+        string.Join(' ', cut.FindAll("[role=alert]").Select(a => a.TextContent)).Should()
+            .Contain("What is shown above the tabs is out of date.").And.Contain(new SessionExpiredException().Message);
+        cut.SignInLinks().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AProfileOpened_OnceTheSessionHasEnded_IsShown()
+    {
+        await using AnswerDesk desk = new();
+        desk.RefuseNext(nameof(IFollowingReadService.GetRelationshipStateAsync), new SessionExpiredException());
+
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists"));
+        await desk.SettleAsync();
+
+        Controls(cut).Should().Equal("Follow");
+    }
+
+    public static TheoryData<Change> LastWords()
+    {
+        Action<IRenderedComponent<DynamicComponent>> bell = cut => cut.Find("[aria-label='Disable alerts']").Click();
+        const string wentThrough = "Your action went through";
+        return
+        [
+            new("unfollow", Followed, "UnfollowAsync", null, [wentThrough], Press("Following")),
+            new("alerts refused, the follow gone", Followed, "SetReceiveAlertsAsync", new FollowingValidationException(["Gone."]), ["Gone."], bell),
+            new("vouch removed", Vouched, "RemoveVouchAsync", null, [wentThrough], Press("✓ Vouched")),
+            new("vouch at the limit", Followed with { OutgoingVouchCount = 5 }, "GetProfileAccessStateAsync", null, ["No vouch was given."], Press("Vouch")),
+            new("the owner's vouch removed", Followed, "RemoveVouchAsync", null, [wentThrough],
+                cut => cut.FindComponent<ProfileBanner>().Instance.OnRemoveVouch.InvokeAsync(9)),
+        ];
+    }
+
+    /// <summary>The profile went Private since it was opened, so the read after the press takes the banner away.</summary>
+    [Theory]
+    [MemberData(nameof(LastWords), DisableDiscoveryEnumeration = true)]
+    public async Task WhatAPressCameTo_IsSaid_WhereTheProfileIsFoundGone(Change press)
+    {
+        int userId = press.Name.StartsWith("the owner's") ? AnswerDesk.Viewer : 7;
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = press.Opened;
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists", userId));
+        await desk.SettleAsync();
+        desk.Answers[nameof(IUserProfileReadService.GetProfileHeaderAsync)] = null;
+        desk.Answers[nameof(IUserProfileReadService.GetProfileAccessStateAsync)] = ProfileAccessState.Private;
+        desk.HoldNext(press.Write, press.Refusal);
+
+        await cut.InvokeAsync(() => press.Act[0](cut));
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role=alert]").Should().ContainSingle().Which.TextContent.Should().Contain(press.Shown[0]);
+        cut.Markup.Should().Contain("This profile is private.");
+        desk.NotFounds.Should().Be(0);
+
+        desk.Answers.Clear();
+        AnswerDesk.Move(cut, Profile("lists", 8));
+        await desk.SettleAsync();
+        cut.Find("h1").Should().NotBeNull();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(7, new[] { "Following", "Disable alerts", "Vouch" })]
+    [InlineData(8, new[] { "Follow" })]
+    public async Task AFollow_AnsweredOnAnotherTabOrProfile_ChangesItsOwnProfilesControlsAlone(int movedTo, string[] shown)
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = new UserRelationshipStateDto(false, false, false, 4);
+        desk.Answers[nameof(IFollowingWriteService.FollowAsync)] = true;
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists"));
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(IFollowingWriteService.FollowAsync));
+        Press("Follow")(cut);
+        AnswerDesk.Move(cut, Profile("blog", movedTo));
+        await desk.SettleAsync();
+        Controls(cut).Should().Equal("Follow");
+
+        if (movedTo == 7) desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = Followed;
+        await desk.ReleaseAsync();
+
+        Controls(cut).Should().Equal(shown);
     }
 
     // ── Story-tab page size ──────────────────────────────────────────────────────────────────
