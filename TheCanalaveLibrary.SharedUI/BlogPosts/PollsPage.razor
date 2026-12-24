@@ -31,7 +31,9 @@
             <h2 class="mb-3 text-sm font-semibold text-(--color-text)">
                 @(_editingPollId is null ? "New site poll" : "Edit poll")
             </h2>
-            <PollEditorForm Model="_editing"
+            @* Keyed, so that the question a save asks about one poll's votes is never answered for another's. *@
+            <PollEditorForm @key="_editing" Model="_editing"
+                            Stored="@Polls?.FirstOrDefault(p => p.PollId == _editingPollId)"
                             ConfigLocked="@_editingConfigLocked"
                             SubmitLabel="@(_editingPollId is null ? "Create Poll" : "Save Changes")"
                             IsBusy="@_saving"

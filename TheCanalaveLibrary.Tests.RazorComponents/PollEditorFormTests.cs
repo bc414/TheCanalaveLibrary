@@ -80,6 +80,6 @@ public class PollEditorFormTests : BunitContext
         cut.FindAll("button[title='Remove option']")[1].Click();
 
         model.Options.Select(o => o.PollOptionId).Should().Equal(70, 72);
-        model.RemovedOptionIds.Should().Equal(71);
+        model.RemovedOptionVotes.Keys.Should().Equal(71);
     }
 }

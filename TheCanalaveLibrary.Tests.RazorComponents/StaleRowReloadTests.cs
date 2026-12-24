@@ -767,4 +767,62 @@ public class StaleRowReloadTests : BunitContext
         sent[1].ResultsVisibility.Should().Be(votedOn ? PollResultsVisibility.Always : PollResultsVisibility.AfterClose, "only a vote locks it");
         sent[1].Options.Select(o => o.PollOptionId).Should().Equal(votedOn ? [70, 71, 72] : [70, 71]);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheVotesOfARemovedOption_AreAskedAboutBeforeTheSave_AlsoThoseCastSince(bool inABlogPost)
+    {
+        PollOptionResultDto sinnoh = new(70, "Sinnoh", 0, 0, []), johto = new(71, "Johto", 1, 0, []), kanto = new(72, "Kanto", 2, 1, []),
+            hoenn = new(73, "Hoenn", 3, 0, []);
+        PollDto stored = Poll(PollStatus.Open) with { Options = [sinnoh, johto, kanto, hoenn] }, other = Poll(PollStatus.Open) with { PollId = 8 };
+        List<Dictionary<int, int>> sent = [];
+        Script<IPollWriteService>()
+            .On(nameof(IPollReadService.GetSitePollsAsync), Read<PollDto[]>(() => [stored, other]))
+            .On(nameof(IPollReadService.GetPollsForBlogPostAsync), Read<PollDto[]>(() => [stored, other]))
+            .On(nameof(IPollWriteService.UpdatePollAsync), args =>
+            {
+                sent.Add(new(((PollEditDto)args[1]!).RemovedOptionVotes));
+                return sent.Count < 3 ? Task.FromException(new PollValidationException(Refused)) : Task.CompletedTask;
+            });
+        Script<IBlogPostWriteService>().On(nameof(IBlogPostWriteService.GetForEditAsync), _ => Task.FromResult<BlogPostEditDto?>(
+            new BlogPostEditDto(9, 3, "A post", "<p>Body.</p>", Rating.E, HasSpoilers: false, StoryId: null, IsPublished: true)));
+        Services.AddScoped<DeviceStore>();
+        IRenderedComponent<DynamicComponent> cut = Render<DynamicComponent>(p => p
+            .Add(c => c.Type, inABlogPost ? typeof(BlogPostEditorPage) : typeof(PollsPage))
+            .Add(c => c.Parameters, inABlogPost ? new Dictionary<string, object> { ["BlogPostId"] = 9 } : null));
+        async Task<IRenderedComponent<PollEditorForm>> SaveWithoutTwoAsync()
+        {
+            await ClickAsync(cut, "Edit");
+            IRenderedComponent<PollEditorForm> opened = cut.FindComponent<PollEditorForm>();
+            await opened.FindAll("button[title='Remove option']")[2].ClickAsync(new());
+            await opened.FindAll("button[title='Remove option']")[1].ClickAsync(new());
+            await ClickAsync(opened, "Save Changes");
+            return opened;
+        }
+
+        IRenderedComponent<PollEditorForm> form = await SaveWithoutTwoAsync();
+        form.Find("[role=dialog] p").TextContent.Should().Be("\"Kanto\" and its 1 vote will be deleted. This cannot be undone.");
+        await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Edit").ClickAsync(new());
+        cut.FindAll("[role=dialog]").Should().BeEmpty("the other poll's editor asks nothing about this one's votes");
+
+        form = await SaveWithoutTwoAsync();
+        await form.FindAll("[role=dialog] button")[0].ClickAsync(new()); // Cancel
+        form.FindAll("[role=dialog]").Should().BeEmpty();
+        sent.Should().BeEmpty("the save was not agreed to");
+
+        stored = stored with { Options = [sinnoh, johto with { VoteCount = 2 }, kanto, hoenn] };
+        await ClickAsync(form, "Save Changes");
+        await ClickAsync(form, "Remove and save");
+        AssertShown(cut, Refused, reloadFails: false);
+        await ClickAsync(form, "Save Changes");
+        form.Find("[role=dialog] p").TextContent.Should().StartWith("\"Johto\" and its 2 votes, \"Kanto\" and its 1 vote will be deleted.");
+        stored = stored with { Options = [sinnoh, johto, kanto with { VoteCount = 0 }, hoenn] };
+        await ClickAsync(form, "Remove and save");
+        await ClickAsync(form, "Save Changes");
+
+        sent.Should().BeEquivalentTo([new Dictionary<int, int> { [71] = 0, [72] = 1 }, new() { [71] = 2, [72] = 1 }, new() { [71] = 0, [72] = 0 }],
+            "the votes withdrawn since the refused save were not agreed to for the next");
+        cut.FindComponents<PollEditorForm>().Should().BeEmpty("the third save was accepted");
+    }
 }

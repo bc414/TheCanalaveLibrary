@@ -1274,12 +1274,6 @@ next id: TA-0449
 - code: TheCanalaveLibrary.Server/Security/ServerWriteRateLimitService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-24
 
-### TA-0429 · bug · Taking an option out of a poll throws its votes away unasked
-- do: a poll's editor asks before a save that takes off an option with votes, naming the option and how many votes go with it, and the save tells the server which votes were agreed to, so that one cast since is asked about too
-- why: an open poll's options stay editable by ruling, and the votes go with the option for good, while the same form says that the voting settings are locked because the poll has votes; seen twice by the author of the use pass of 2026-12-24, `1 voter` becoming `0 voters` with no word
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
-- added: 2026-12-24
-
 ### TA-0430 · bug · A closed poll tells those who did not vote that they will see its results after they vote
 - do: a poll whose results are shown after voting shows them to everyone who may see the poll once it has closed
 - why: whoever has no vote by then can never cast one, so the results stay hidden from them for good under `Results are shown after you vote.`; seen by the author of the use pass of 2026-12-24 with two other accounts on two polls

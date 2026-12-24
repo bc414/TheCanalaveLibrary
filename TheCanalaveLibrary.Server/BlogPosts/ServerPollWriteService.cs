@@ -165,7 +165,7 @@ public class ServerPollWriteService(
 
         // An option the edit neither lists nor removes, one added since the editor was opened, stays with its votes.
         List<PollOption> unretained = poll.PollOptions.Where(o => !retainedIds.Contains(o.PollOptionId)).ToList();
-        List<PollOption> removed = unretained.Where(o => dto.RemovedOptionIds.Contains(o.PollOptionId)).ToList();
+        List<PollOption> removed = unretained.Where(o => dto.RemovedOptionVotes.ContainsKey(o.PollOptionId)).ToList();
         List<PollOption> unlisted = unretained.Except(removed).OrderBy(o => o.SortOrder).ToList();
         if (unlisted.Find(u => dto.Options.Any(o => o.Text.Trim() == u.Text)) is PollOption taken)
             throw new PollValidationException(
@@ -225,6 +225,21 @@ public class ServerPollWriteService(
         // temporary text, two options trading texts is a cycle that EF refuses to save.
         if (removed.Count > 0)
         {
+            // Locked before their votes are counted: a vote being cast is counted here, or finds its option gone.
+            int[] removedIds = [.. removed.Select(o => o.PollOptionId)];
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM poll_options WHERE poll_option_id = ANY({removedIds}) ORDER BY poll_option_id FOR UPDATE");
+            var voted = await writeDb.PollOptions
+                .Where(o => removedIds.Contains(o.PollOptionId))
+                .OrderBy(o => o.SortOrder)
+                .Select(o => new { o.PollOptionId, o.Text, Votes = o.Votes.Count() })
+                .ToListAsync();
+            List<string> notAgreedTo = [.. voted
+                .Where(o => o.Votes > dto.RemovedOptionVotes[o.PollOptionId])
+                .Select(o => $"The option \"{o.Text}\" has {o.Votes} {(o.Votes == 1 ? "vote" : "votes")} by now, which would be "
+                    + "deleted with it. Save again to remove it all the same.")];
+            if (notAgreedTo.Count > 0) throw new PollValidationException(notAgreedTo);
+
             writeDb.PollOptions.RemoveRange(removed);   // votes cascade
             await writeDb.SaveChangesAsync();
         }

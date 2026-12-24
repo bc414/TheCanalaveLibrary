@@ -54,16 +54,6 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
             (int pollId, int option) = await CreatePollAsync(s);
             await Get<IPollWriteService>(s).UpdatePollAsync(pollId, Poll(new(option, "Yes"), new(option, "Yes")));
         }),
-        ["IPollWriteService.CreateSitePollAsync.dto.RemovedOptionIds"] = (null, (_, s) =>
-            Get<IPollWriteService>(s).CreateSitePollAsync(PollWithout(1, new(null, "Yes"), new(null, "No")))),
-        ["IPollWriteService.CreateBlogPostPollAsync.dto.RemovedOptionIds"] = (null, async (t, s) =>
-            await Get<IPollWriteService>(s).CreateBlogPostPollAsync(
-                await t.SeedProfileBlogPostAsync(t._userId), PollWithout(1, new(null, "Yes"), new(null, "No")))),
-        ["IPollWriteService.UpdatePollAsync.dto.RemovedOptionIds"] = (null, async (_, s) =>
-        {
-            (int pollId, int option) = await CreatePollAsync(s);
-            await Get<IPollWriteService>(s).UpdatePollAsync(pollId, PollWithout(option, new(null, "Maybe"), new(null, "Later")));
-        }),
         ["IPollWriteService.VoteAsync.optionIds"] = (null, async (_, s) =>
         {
             (int pollId, int option) = await CreatePollAsync(s);
@@ -131,6 +121,7 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
 
         void Collect(Type type, string name)
         {
+            if (type.IsAssignableTo(typeof(IDictionary))) type = type.GetGenericArguments()[1]; // holds a key once
             if (type != typeof(string) && type.IsAssignableTo(typeof(IEnumerable)))
             {
                 lists.Add(name);
@@ -145,9 +136,6 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
     private static T Get<T>(IServiceProvider services) where T : notnull => services.GetRequiredService<T>();
 
     private static PollEditDto Poll(params PollOptionEditDto[] options) => new() { PollName = "Poll", Options = [.. options] };
-
-    private static PollEditDto PollWithout(int removedTwice, params PollOptionEditDto[] options) =>
-        new() { PollName = "Poll", Options = [.. options], RemovedOptionIds = [removedTwice, removedTwice] };
 
     private static async Task<(int PollId, int OptionId)> CreatePollAsync(IServiceProvider services)
     {

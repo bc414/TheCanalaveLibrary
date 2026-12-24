@@ -115,8 +115,20 @@
     </div>
 </div>
 
+<ConfirmDialog IsOpen="@(_votedAndRemoved.Length > 0)"
+               Title="Remove options with votes?"
+               Message="@RemovalMessage"
+               ConfirmText="Remove and save"
+               IsDestructive="true"
+               OnConfirm="SubmitRemovalAsync"
+               OnCancel="() => _votedAndRemoved = []" />
+
 @code {
     [Parameter, EditorRequired] public PollEditDto Model { get; set; } = null!;
+
+    /// <summary>The poll being edited as it was last read, whose votes a save asks about before it deletes them; null for a
+    /// new one.</summary>
+    [Parameter] public PollDto? Stored { get; set; }
 
     /// <summary>True when the poll already has votes — the three config fields + open date freeze.</summary>
     [Parameter] public bool ConfigLocked { get; set; }
@@ -171,6 +183,24 @@
             Model.DateOpened = DateTime.SpecifyKind(opened, DateTimeKind.Utc);
         if (Model.DateClosed is DateTime closed)
             Model.DateClosed = DateTime.SpecifyKind(closed, DateTimeKind.Utc);
+        // Votes are agreed to for one save alone: one cast after a refused save is asked about too.
+        Model.RemovedOptionVotes = Model.RemovedOptionVotes.Keys.ToDictionary(id => id, _ => 0);
+        _votedAndRemoved = Stored?.Options
+            .Where(o => o.VoteCount > 0 && Model.RemovedOptionVotes.ContainsKey(o.PollOptionId)).ToArray() ?? [];
+        return _votedAndRemoved.Length > 0 ? Task.CompletedTask : OnSubmit.InvokeAsync();
+    }
+
+    // What the open dialog asks about, kept as it was asked: the votes agreed to are those the dialog names.
+    private PollOptionResultDto[] _votedAndRemoved = [];
+
+    private string RemovalMessage => string.Join(", ", _votedAndRemoved.Select(o =>
+        $"\"{o.Text}\" and its {o.VoteCount} {(o.VoteCount == 1 ? "vote" : "votes")}")) + " will be deleted. This cannot be undone.";
+
+    private Task SubmitRemovalAsync()
+    {
+        foreach (PollOptionResultDto option in _votedAndRemoved)
+            Model.RemovedOptionVotes[option.PollOptionId] = option.VoteCount;
+        _votedAndRemoved = [];
         return OnSubmit.InvokeAsync();
     }
 
@@ -185,7 +215,7 @@
     private void RemoveOption(int index)
     {
         if (Model.Options.Count <= 2) return;
-        if (Model.Options[index].PollOptionId is int stored) Model.RemovedOptionIds.Add(stored);
+        if (Model.Options[index].PollOptionId is int stored) Model.RemovedOptionVotes[stored] = 0;
         Model.Options.RemoveAt(index);
     }
 

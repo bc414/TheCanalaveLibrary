@@ -475,7 +475,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
             new PollOptionEditDto(poll.Options[1].PollOptionId, "Chimchar"),
             new PollOptionEditDto(keepId, "Turtwig (the best)"),        // renamed, moved last
         ];
-        dto.RemovedOptionIds = [dropId];
+        dto.RemovedOptionVotes = new() { [dropId] = 1 };
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using (IServiceScope scope = NewScope())
@@ -493,6 +493,43 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         updated.TotalVoterCount.Should().Be(1);   // voter2's vote cascaded away with Piplup
     }
 
+    /// <summary>The editor was asked about one vote on the option it removes, and a second was cast before its save, or is
+    /// being cast beside it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Update_RemovingAnOptionWithMoreVotesThanAgreedTo_IsRefusedWhole_NamingThem(bool castBesideTheSave)
+    {
+        int pollId = await CreateSitePollAsync();   // Turtwig, Chimchar, Piplup
+        int[] ids = (await GetPollAsync(pollId, _voterId)).Options.Select(o => o.PollOptionId).ToArray();
+        await VoteAsync(pollId, _voterId, [ids[2]]);
+        if (!castBesideTheSave) await VoteAsync(pollId, _voter2Id, [ids[2]]);
+        PollEditDto dto = NewDto(name: "Renamed");
+        dto.Options = [new(ids[0], "Turtwig"), new(ids[1], "Chimchar")];
+        dto.RemovedOptionVotes = new() { [ids[2]] = 1 };
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using IServiceScope scope = NewScope();
+        IPollWriteService polls = scope.ServiceProvider.GetRequiredService<IPollWriteService>();
+        async Task RefusedAsync() => (await polls.Awaiting(p => p.UpdatePollAsync(pollId, dto)).Should().ThrowAsync<PollValidationException>())
+            .Which.Errors.Should().ContainSingle(e => e.Contains("\"Piplup\" has 2 votes"));
+        if (castBesideTheSave)
+            await WhileUncommittedAsync($"""
+                INSERT INTO poll_votes (poll_id, poll_option_id, user_id, allow_multiple, is_anonymous)
+                VALUES ({pollId}, {ids[2]}, {_voter2Id}, FALSE, FALSE)
+                """, RefusedAsync);
+        else
+            await RefusedAsync();
+
+        PollDto kept = (await polls.GetPollAsync(pollId))!;
+        kept.PollName.Should().Be("Favorite starter?");
+        kept.Options.Select(o => o.VoteCount).Should().Equal(0, 0, 2);
+
+        dto.RemovedOptionVotes[ids[2]] = 2;
+        await polls.UpdatePollAsync(pollId, dto);
+        (await polls.GetPollAsync(pollId))!.Options.Select(o => o.Text).Should().Equal("Turtwig", "Chimchar");
+    }
+
     [Fact]
     public async Task Update_AnOptionAddedSinceTheEditorWasOpened_StaysWithItsVotes_AfterTheListedOnes()
     {
@@ -501,10 +538,10 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         // Two editors opened on the same three options, and both take Piplup off.
         PollEditDto stale = NewDto();
         stale.Options = [new(ids[1], "Chimchar"), new(null, "Eevee"), new(ids[0], "Turtwig")];
-        stale.RemovedOptionIds = [ids[2]];
+        stale.RemovedOptionVotes = new() { [ids[2]] = 0 };
         PollEditDto other = NewDto();
         other.Options = [new(ids[0], "Turtwig"), new(null, "Buneary"), new(null, "Shinx"), new(ids[1], "Chimchar")];
-        other.RemovedOptionIds = [ids[2]];
+        other.RemovedOptionVotes = new() { [ids[2]] = 0 };
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using (IServiceScope scope = NewScope())
@@ -647,7 +684,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
             new PollOptionEditDto(null, "Eevee"),
             new PollOptionEditDto(poll.Options[0].PollOptionId, "Turtwig (the best)"),
         ];
-        dto.RemovedOptionIds = [poll.Options[2].PollOptionId];
+        dto.RemovedOptionVotes = new() { [poll.Options[2].PollOptionId] = 0 };
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using (IServiceScope scope = NewScope())
