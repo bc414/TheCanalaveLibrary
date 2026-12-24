@@ -40,7 +40,8 @@ else
            the error slot uses ErrorAlert so an expired session offers a Sign in link. A refused
            discovery toggle's message shows beside its row instead. *@
         <InlineAlert Message="@_successMessage" Variant="InlineAlertVariant.Success" />
-        <ErrorAlert Message="@(_refusedDiscoveryRow is null ? _errorMessage : null)" ShowSignIn="@_errorMessageIsSessionExpired" />
+        <ErrorAlert Message="@(_refusedDiscoveryRow is null ? _errorMessage : null)" Messages="@AccountsOutOfDate"
+                    ShowSignIn="@((_refusedDiscoveryRow is null && _errorMessageIsSessionExpired) || AccountsLoader.OutOfDateIsSessionExpired)" />
 
         @* Profile sub-form *@
         <ProfileSettingsForm
@@ -313,27 +314,25 @@ else
             async () =>
             {
                 await ExternalVerificationWriteService.SubmitAccountForVerificationAsync(request);
-                await ReloadExternalAccountsAsync();
+                await AccountsLoader.ReloadAsync(ReadAccountsAsync);
+                // Once: where the reload failed, its message confirms the request.
+                if (AccountsLoader.OutOfDate is null) _successMessage = "Verification requested — a moderator will review it soon.";
             },
             v => _externalAccountBusy = v,
             successMsg: null);
     }
 
-    // Confirms the request, once: a failed reload is the accounts', never its refusal, and says that it was sent.
-    private async Task ReloadExternalAccountsAsync()
+    // The accounts are all that an action here reads again; the page's own first load is made once.
+    private PageLoader AccountsLoader => field ??= new(Logger, "a member's external accounts", () => []);
+
+    private async Task<Action> ReadAccountsAsync()
     {
-        try
-        {
-            ExternalAccounts = await ExternalVerificationReadService.GetMyExternalAccountsAsync();
-            _successMessage = "Verification requested — a moderator will review it soon.";
-        }
-        catch (Exception ex)
-        {
-            _errorMessage = "Your request was sent, but the accounts below are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the external accounts after a verification request failed unexpectedly");
-            _errorMessageIsSessionExpired = ex is SessionExpiredException;
-        }
+        IReadOnlyList<ExternalAccountDto> accounts = await ExternalVerificationReadService.GetMyExternalAccountsAsync();
+        return () => ExternalAccounts = accounts;
     }
+
+    private IReadOnlyList<string> AccountsOutOfDate => [.. AccountsLoader.OutOfDateAs("the accounts below are")
+        .Select(message => message.Replace("Your action went through", "Your request was sent"))];
 
     private async Task HandleToggleDiscoveryFilterAsync(
         (string SearchModeKey, string FilterKey, bool IsEnabled) args)

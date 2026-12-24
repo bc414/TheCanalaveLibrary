@@ -431,7 +431,27 @@ public class AcceptedActionReloadTests
         new("a series' removal", typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "GetSeriesByIdAsync", Press("Remove")),
         new("an Author's Pick", typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", Cards(RecommendationStatusEnum.Approved), Highlight(0)),
         new("a selection's sharing", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync", Press("Load saved"), Share(0)),
+        new("a selection's copy", typeof(ProfilePage), OnTheSelectionsTab, "GetPublicSelectionsByUserAsync", Press("Add to my filters")),
+        new("a story's status", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetStoryForEditAsync",
+            Raise<StoryLifecyclePanel>(p => p.OnTransition.InvokeAsync(StoryStatusEnum.PendingApproval))),
+        new("a link's review", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetMyExternalAccountsAsync", RequestReview(71)),
+        new("a default version", typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", Press("Set as default")),
     ];
+
+    private static Route OnTheSelectionsTab => new() { ["UserId"] = 7, ["Tab"] = "tag-selections" };
+    private static Route OnAChapter => new() { ["StoryId"] = 7, ["ChapterNumber"] = 1, ["VersionOrder"] = 1 };
+
+    /// <summary>Asks for the review of one of a story's links, 71 or 72.</summary>
+    private static Action<IRenderedComponent<DynamicComponent>> RequestReview(int linkId) =>
+        Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(linkId));
+
+    private static Action<IRenderedComponent<DynamicComponent>> RemoveAVouch(int userId) => Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(userId));
+
+    private static readonly Action<IRenderedComponent<DynamicComponent>> RequestAnAccount =
+        Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me")));
+
+    private static readonly Action<IRenderedComponent<DynamicComponent>> RemoveAReveal =
+        Raise<RevealManagementList>(l => l.OnRemove.InvokeAsync(l.Items[0]));
 
     [Theory]
     [MemberData(nameof(Refused), DisableDiscoveryEnumeration = true)]
@@ -451,6 +471,10 @@ public class AcceptedActionReloadTests
             nameof(SeriesCreateEditPage) => new SeriesValidationException(["Refused."]),
             nameof(RecommendationSection) => new RecommendationValidationException(["Refused."]),
             nameof(SavedTagSelectionLoadFlyout) => new KeyNotFoundException(), // the one refusal it reads again after
+            nameof(ProfilePage) => new SavedTagSelectionValidationException(["Refused."]),
+            nameof(StoryEditorPage) when @case.Action == "a story's status" => new StoryValidationException(["Refused."]),
+            nameof(StoryEditorPage) => new ExternalVerificationValidationException(["Refused."]),
+            nameof(ChapterEditorPage) => new ChapterValidationException(["Refused."]),
             _ => new ModerationValidationException(["Refused."]),
         };
         desk.HoldCall(1, refusal);
@@ -545,6 +569,41 @@ public class AcceptedActionReloadTests
         cut.FindAll("[role='alert']").Should().BeEmpty();
     }
 
+    // The reload after the refusal took the word away as it began, and failed.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FanonGroupsLeftOutOfDate_AreSaidToBe_AfterARefusalWhoseReloadFailsToo_UntilTheyAreReadOrLeft(bool left)
+    {
+        const string notify = "Notify 100 new authors";
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(FanonAxisPage), new Route { ["AxisSlug"] = "characters" });
+        await desk.SettleAsync();
+        string alerts() => string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+        desk.RefuseNext(nameof(IFanonReadService.GetGroupsAsync), new InvalidOperationException("A fault."));
+        PressNth(notify, 0)(cut);
+        await desk.SettleAsync();
+        alerts().Should().Contain("the groups below are out of date");
+
+        desk.HoldNext(nameof(IFanonWriteService.NotifyNewAuthorsAsync), new KeyNotFoundException());
+        PressNth(notify, 1)(cut);
+        desk.RefuseNext(nameof(IFanonReadService.GetGroupsAsync), new InvalidOperationException("A fault."));
+        await desk.ReleaseAsync();
+        alerts().Should().Contain("the groups below are out of date").And.Contain(ExceptionPresenter.NotFoundMessage);
+
+        if (left)
+        {
+            desk.RefuseNext(nameof(IFanonReadService.GetGroupsAsync), new InvalidOperationException("A fault."));
+            AnswerDesk.Move(cut, new Route { ["AxisSlug"] = "settings" });
+        }
+        else
+        {
+            PressNth(notify, 1)(cut);
+        }
+        await desk.SettleAsync();
+        alerts().Should().NotContain("out of date");
+    }
+
     // The second action is answered while the first one's reload is still on its way, and its refusal shows in the same place.
     [Fact]
     public Task AReloadThatSucceeds_LeavesTheRefusalOfAStoryAddedMeanwhile() =>
@@ -618,6 +677,14 @@ public class AcceptedActionReloadTests
                 Press("Leave"), Press("×")),
             new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "SetDismissedAsync", "AdoptAsync", "GetMyAdoptionPageAsync", "h1",
                 [], Press("Not my character/setting — dismiss (reversible)"), PressNth("Adopt", 0), PressNth("Adopt", 1)),
+            new(typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "lists" }, "RemoveVouchAsync", "RemoveVouchAsync", "GetProfileHeaderAsync",
+                "[aria-label='Profile tabs']", [], RemoveAVouch(8), RemoveAVouch(9), RemoveAVouch(10)),
+            new(typeof(SettingsPage), [], "RemoveAsync", "SubmitAccountForVerificationAsync", "GetMyExternalAccountsAsync", "h1",
+                [], RemoveAReveal, RequestAnAccount, RequestAnAccount),
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "RemoveCoverArtAsync", "RequestLinkVerificationAsync", "GetStoryForEditAsync", "#story-title",
+                [cut => cut.Find("#story-title").Change("typed")], Raise<StoryPropertiesForm>(f => f.OnRemoveCover.InvokeAsync()), RequestReview(71), RequestReview(72)),
+            new(typeof(ChapterEditorPage), OnAChapter, "SetPublishedAsync", "AddAlternateVersionAsync", "GetChapterForEditAsync", "#chapter-title",
+                [cut => cut.Find("#chapter-title").Change("typed")], Press("Publish"), Press("Set as default"), Press("+ Add alternate version")),
         ];
     }
 
@@ -842,6 +909,14 @@ public class AcceptedActionReloadTests
                 Raise<NotificationItem>(n => n.OnActivate.InvokeAsync()), "the other view", Press("By category")),
             new(typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync", "UpdateAsync", Share(0), Share(1),
                 "a sort", cut => cut.Find("select").Change("2"), Press("Load saved"), "but the selections below are out of date"),
+            new(typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "lists" }, "GetProfileHeaderAsync", "RemoveVouchAsync", RemoveAVouch(8), RemoveAVouch(9),
+                "a removal", RemoveAVouch(9), Says: "but the list below is out of date"),
+            new(typeof(SettingsPage), [], "GetMyExternalAccountsAsync", "RemoveAsync", RequestAnAccount, RemoveAReveal, "a request", RequestAnAccount,
+                Says: "Your request was sent, but the accounts below are out of date"),
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetStoryForEditAsync", "RemoveCoverArtAsync", RequestReview(71),
+                Raise<StoryPropertiesForm>(f => f.OnRemoveCover.InvokeAsync()), "a request", RequestReview(72), Says: "but the links shown here are out of date"),
+            new(typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", "SetPublishedAsync", Press("Set as default"), Press("Publish"),
+                "a publish", Press("Publish"), Says: "but the chapter number and versions shown on this page are out of date"),
         ];
     }
 
@@ -882,6 +957,26 @@ public class AcceptedActionReloadTests
         cut.Markup.Should().Contain(said);
         if (page == typeof(GroupFolderManagementPage)) cut.FindAll("button, select, input").Should().BeEmpty("nothing is offered on a group that is gone");
         desk.NotFounds.Should().Be(0);
+    }
+
+    // A vouch's removal is accepted whether or not the vouch was there, so also once the account is gone.
+    [Fact]
+    public async Task AProfileFoundGoneByARemovalsReload_SaysSoInPlace_AndAMoveToOneAnswersNotFound()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), new Route { ["UserId"] = 7, ["Tab"] = "lists" });
+        await desk.SettleAsync();
+        desk.NothingThere = true;
+
+        RemoveAVouch(8)(cut);
+        await desk.SettleAsync();
+
+        cut.Markup.Should().Contain("This profile doesn't exist.");
+        desk.NotFounds.Should().Be(0);
+
+        AnswerDesk.Move(cut, new Route { ["UserId"] = 8, ["Tab"] = "lists" });
+        await desk.SettleAsync();
+        desk.NotFounds.Should().Be(1);
     }
 
     // The save is accepted first, and the other poll's action while the polls are read again, which may still answer
@@ -1207,6 +1302,33 @@ public class AcceptedActionReloadTests
         left.ReadAgain(cut);
         await desk.SettleAsync();
         alerts().Should().NotContain("out of date");
+    }
+
+    // A copy reads nothing again, so an accepted one after the refused one leaves the cards as old as they were.
+    [Fact]
+    public async Task AProfilesSelectionsLeftOutOfDate_AreSaidToBe_AfterAnotherIsCopied_UntilTheTabIsOpenedAnew()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), OnTheSelectionsTab);
+        await desk.SettleAsync();
+        desk.HoldCall(1, new SavedTagSelectionValidationException(["Refused."]));
+        PressNth("Add to my filters", 0)(cut);
+        desk.RefuseNext(nameof(ISavedTagSelectionReadService.GetPublicSelectionsByUserAsync), new SessionExpiredException());
+        await desk.ReleaseAsync();
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain("Refused.");
+
+        PressNth("Add to my filters", 1)(cut);
+        await desk.SettleAsync();
+
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should()
+            .Contain("What this page shows is out of date").And.NotContain("Refused.");
+        cut.SignInLinks().Should().Be(1);
+
+        AnswerDesk.Move(cut, new Route { ["UserId"] = 7, ["Tab"] = "lists" });
+        await desk.SettleAsync();
+        AnswerDesk.Move(cut, OnTheSelectionsTab);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().BeEmpty();
     }
 
     // The header's count is of the stories the list held when it was last read.

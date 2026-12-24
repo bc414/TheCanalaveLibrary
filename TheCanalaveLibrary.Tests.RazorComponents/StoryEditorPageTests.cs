@@ -231,6 +231,27 @@ public class StoryEditorPageTests : BunitContext
     }
 
     [Fact]
+    public async Task AStatusThatCouldNotBeReadAgain_IsSaidToBeOutOfDate_UntilAnAcceptedMoveHasItRead()
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        _writes.Failure = new StoryValidationException(["Refused by the server."]);
+        _reads.EditFailure = new InvalidOperationException("A fault.");
+        await ClickAsync(cut, "Submit for publication");
+        cut.Markup.Should().Contain("Refused by the server.").And.Contain("The status shown here is out of date.");
+
+        _writes.Failure = new SessionExpiredException(); // reads nothing again
+        await ClickAsync(cut, "Submit for publication");
+        cut.Markup.Should().NotContain("Refused by the server.").And.Contain("The status shown here is out of date.");
+
+        _writes.Failure = null;
+        _writes.Result = StoryStatusEnum.PendingApproval;
+        _reads.EditFailure = null;
+        _reads.EditDto!.StoryStatusId = StoryStatusEnum.PendingApproval;
+        await ClickAsync(cut, "Submit for publication");
+        cut.Markup.Should().Contain("Submitted for review.").And.NotContain("out of date");
+    }
+
+    [Fact]
     public async Task ForbiddenTransition_RendersTheForbiddenState()
     {
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
@@ -1253,6 +1274,38 @@ public class StoryEditorPageTests : BunitContext
             ("https://a.test/asked", VerificationStatusEnum.Unverified, true, null),
             ("https://a.test/unsaved", VerificationStatusEnum.Unverified, false, null));
         cut.Markup.Should().Contain("Pending moderator review").And.NotContain("Not yours.");
+    }
+
+    // The first request's answer could not be read, so the second's read shows the new status of both.
+    [Fact]
+    public async Task TwoVerificationRequests_OfWhichTheSecondCanBeReadAgain_ShowTheNewStatusOfBothLinks()
+    {
+        IExternalVerificationWriteService verification =
+            ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync),
+                _ => Task.FromResult<IReadOnlyList<ExternalAccountDto>>([]))
+            .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync), _ => Task.CompletedTask);
+        Services.AddSingleton<IExternalVerificationReadService>(verification);
+        Services.AddSingleton(verification);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        StoryPropertiesForm form = cut.FindComponent<StoryPropertiesForm>().Instance;
+        static List<StoryExternalLinkEditDto> links(bool requested) =>
+        [
+            new() { StoryExternalLinkId = 11, Url = "https://a.test/one", VerificationRequested = requested },
+            new() { StoryExternalLinkId = 12, Url = "https://a.test/two", VerificationRequested = requested },
+        ];
+        form.ViewModel.ExternalLinks = links(requested: false);
+        _reads.EditDto!.ExternalLinks = links(requested: true);
+
+        _reads.EditFailure = new SessionExpiredException();
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(11));
+        cut.Markup.Should().Contain("the links shown here are out of date");
+        _reads.EditFailure = null;
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+
+        form.ViewModel.ExternalLinks.Should().OnlyContain(l => l.VerificationRequested);
+        cut.Markup.Should().NotContain("out of date");
     }
 
     [Fact]

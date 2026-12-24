@@ -23,7 +23,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// be missing.
 ///
 /// <b>Services under test:</b> The lifecycle reload path in <see cref="ProfilePage"/> — specifically
-/// that <c>OnParametersSetAsync</c> calls <c>LoadHeaderAsync</c> + <c>LoadTabPayloadAsync</c> when
+/// that <c>OnParametersSetAsync</c> calls <c>ReadBannerAsync</c> + <c>LoadTabPayloadAsync</c> when
 /// the Tab route parameter changes.
 ///
 /// <b>Not tested here:</b>  ChapterReadingPage (JS-interop + multi-service; covered by manual

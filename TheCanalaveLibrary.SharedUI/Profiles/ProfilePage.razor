@@ -47,8 +47,8 @@
 }
 else if (Header is null)
 {
-    @* Honest hidden states (WU-AccessGate Phase 1). A missing user never reaches here —
-       LoadHeaderAsync routes NotFound to the styled 404 page via Nav.NotFound(). *@
+    @* Honest hidden states (WU-AccessGate Phase 1). A page opened on, or moved to, a missing user is the styled 404
+       page (LoadRouteAsync), so the last of these stays only where the account went while its profile was shown. *@
     @if (_accessState == ProfileAccessState.SignInRequired)
     {
         <PageTitle>Sign in to view this profile</PageTitle>
@@ -59,10 +59,15 @@ else if (Header is null)
             <p><a class="underline text-(--color-action-ink)" href="@Nav.SignInHref()">Sign in to view this profile</a></p>
         </div>
     }
-    else
+    else if (_accessState == ProfileAccessState.Private)
     {
         <PageTitle>Private profile</PageTitle>
         <p class="p-4 text-(--color-text-muted)">This profile is private.</p>
+    }
+    else
+    {
+        <PageTitle>Not Found</PageTitle>
+        <p class="p-4 text-(--color-text-muted)">This profile doesn't exist.</p>
     }
 }
 else
@@ -94,7 +99,8 @@ else
                                RelationshipState="@_relationship"
                                OnRemoveVouch="@HandleRemoveVouchAsync"
                                RemoveVouchError="@_removeVouchError"
-                               RemoveVouchErrorIsSessionExpired="@_removeVouchErrorIsSessionExpired"
+                               VouchesOutOfDate="@(BannerLoader.OutOfDateAs("the list below is"))"
+                               VouchesOfferSignIn="@(_removeVouchErrorIsSessionExpired || BannerLoader.OutOfDateIsSessionExpired)"
                                OnReportUser="@(_currentUserId is null ? default : EventCallback.Factory.Create<int>(this, HandleReportUser))" />
 
                 @* Reporting a user was unreachable until WU-UserModeration: ReportedEntityType.User
@@ -233,10 +239,12 @@ else
                    browse/gallery surface: this tab lists a given owner's selections, and each card
                    links to that selection's own permalink (owner ruling), which is what makes a
                    shared selection runnable rather than merely visible. *@
-                @* The refusal of a copy whose card went with the reload after it. *@
-                @if (_copyErrorSelectionId is not null && TagSelectionItems?.Any(s => s.Id == _copyErrorSelectionId) != true)
+                @* The refusal of a copy whose card went with the reload after it, and the word that the cards could
+                   not be read again, which outlasts the refusal it came with. *@
+                @if ((_copyError is not null || SelectionsLoader.OutOfDate is not null)
+                    && TagSelectionItems?.Any(s => s.Id == _copyErrorSelectionId) != true)
                 {
-                    <div class="mb-4"><ErrorAlert Message="@_copyError" ShowSignIn="@_copyErrorIsSessionExpired" /></div>
+                    <div class="mb-4">@CopyAlert</div>
                 }
                 @if (TagSelectionItems is null || TagSelectionItems.Count == 0)
                 {
@@ -263,7 +271,7 @@ else
                                 </div>
                                 @if (_copyErrorSelectionId == selection.Id)
                                 {
-                                    <ErrorAlert Message="@_copyError" ShowSignIn="@_copyErrorIsSessionExpired" />
+                                    @CopyAlert
                                 }
                                 @if (!string.IsNullOrWhiteSpace(selection.Description))
                                 {
@@ -537,7 +545,7 @@ else
         _isOwner = _currentUserId.HasValue && _currentUserId.Value == UserId;
         _removeVouchError = null;
         _removeVouchErrorIsSessionExpired = false;
-        _copyErrorSelectionId = null;
+        ClearCopyRefusal();
         _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
         _blogPage = 1;
 
@@ -549,38 +557,40 @@ else
         // Banner + relationship are tied to UserId: a move between two tabs of one user keeps them, and
         // reloads the payload only. Header stays until the plain fetch replaces it: a PageTitle render queued
         // earlier in this batch still reads Header.Username after this method yields.
-        if (UserId != _loadedUserId)
+        if (UserId != _loadedUserId) _loadedUserId = int.MinValue; // a move back before this banner is here reads the other one again
+        while (UserId != _loadedUserId) // twice only where the read after a removal overtook this one and failed
         {
-            await LoadHeaderAsync(restore, load);
+            await BannerLoader.ShowAsync(() => ReadBannerAsync(restore));
             if (load != _loads) return;
         }
         if (Header is not null)
             await LoadTabPayloadAsync(load);
+        else if (_accessState is ProfileAccessState.NotFound or ProfileAccessState.Visible)
+            Nav.NotFound(); // Visible-but-null-header is unreachable; treat as not-found.
         if (load == _loads) _isLoading = false;
     }
 
-    // Loads the tab-independent banner and relationship state. Restore-or-fetch on Header
+    private PageLoader BannerLoader => field ??= new(Logger, "the banner of user {UserId}", () => [UserId]);
+
+    // Reads the tab-independent banner and relationship state. Restore-or-fetch on Header
     // for the initial load, which may restore it from the prerender payload; a move to another user
     // fetches plain. The relationship overlay is per-viewer ephemeral and always fetches.
-    private async Task LoadHeaderAsync(bool restore, int load)
+    private async Task<Action> ReadBannerAsync(bool restore)
     {
+        (int userId, bool isOwner) = (UserId, _isOwner);
         ProfileHeaderDto? header = (restore ? Header : null)
-            ?? await ProfileReadService.GetProfileHeaderAsync(UserId, includePrivate: _isOwner);
-        if (load != _loads) return;
-        UserRelationshipStateDto? relationship = header is not null && _currentUserId.HasValue && !_isOwner
-            ? await FollowingReadService.GetRelationshipStateAsync(UserId)
+            ?? await ProfileReadService.GetProfileHeaderAsync(userId, includePrivate: isOwner);
+        UserRelationshipStateDto? relationship = header is not null && _currentUserId.HasValue && !isOwner
+            ? await FollowingReadService.GetRelationshipStateAsync(userId)
             : null;
         // Honest empty states (WU-AccessGate Phase 1): the header read conflates missing,
         // Private, and UsersOnly-as-anonymous into null — a second, null-path-only read
         // distinguishes them so a missing user is a real 404 while a hidden profile says why.
         ProfileAccessState accessState = header is null
-            ? await ProfileReadService.GetProfileAccessStateAsync(UserId)
+            ? await ProfileReadService.GetProfileAccessStateAsync(userId)
             : ProfileAccessState.Visible;
-        if (load != _loads) return;
 
-        (Header, _relationship, _accessState, _loadedUserId) = (header, relationship, accessState, UserId);
-        if (Header is null && _accessState is ProfileAccessState.NotFound or ProfileAccessState.Visible)
-            Nav.NotFound(); // Visible-but-null-header is unreachable; treat as not-found.
+        return () => (Header, _relationship, _accessState, _loadedUserId) = (header, relationship, accessState, userId);
     }
 
     // Clears every persisted tab payload — called before any non-initial reload so the loaders'
@@ -603,7 +613,7 @@ else
         ProfileTab.Profile       => LoadBioAsync(load),
         ProfileTab.Blog          => LoadBlogAsync(load),
         ProfileTab.Series        => LoadSeriesAsync(load),
-        ProfileTab.TagSelections => LoadTagSelectionsAsync(load),
+        ProfileTab.TagSelections => LoadTagSelectionsAsync(),
         ProfileTab.Lists         => LoadPublicListsAsync(load),
         _                        => LoadStoryTabAsync(load),
     };
@@ -681,11 +691,22 @@ else
         if (load == _loads) SeriesItems = series;
     }
 
-    private async Task LoadTagSelectionsAsync(int load)
+    // The one tab that an action has read again, so the one whose read is a loader's: the others' go with the route's load.
+    private PageLoader SelectionsLoader => field ??= new(Logger, "the public tag selections of user {UserId}", () => [UserId]);
+
+    private async Task LoadTagSelectionsAsync()
     {
-        IReadOnlyList<SavedTagSelectionDetailDto> selections =
-            TagSelectionItems ?? await TagSelectionReadService.GetPublicSelectionsByUserAsync(UserId);
-        if (load == _loads) TagSelectionItems = selections;
+        if (TagSelectionItems is null) await SelectionsLoader.ShowAsync(ReadTagSelectionsAsync); // restore-or-fetch
+    }
+
+    private async Task<Action> ReadTagSelectionsAsync()
+    {
+        int userId = UserId;
+        IReadOnlyList<SavedTagSelectionDetailDto> selections = await TagSelectionReadService.GetPublicSelectionsByUserAsync(userId);
+        return () =>
+        {
+            if (userId == UserId) TagSelectionItems = selections;
+        };
     }
 
     private async Task LoadPublicListsAsync(int load)
@@ -744,7 +765,8 @@ else
         try
         {
             await FollowingWriteService.RemoveVouchAsync(vouchedUserId);
-            await ReloadVouchesAfterRemovalAsync(userId);
+            // The vouch list comes with the banner, which is read anew when the page comes back to a profile it has left.
+            if (userId == UserId) await BannerLoader.ReloadAsync(() => ReadBannerAsync(restore: false));
         }
         catch (Exception ex) when (userId != UserId)
         {
@@ -761,38 +783,6 @@ else
         }
     }
 
-    // Counts the reloads after a removal: every vouch's Remove stays open to a click during one, so only the last
-    // one's list is shown.
-    private int _vouchReloads;
-
-    // A failed reload is the list's, never the removal's refusal.
-    private async Task ReloadVouchesAfterRemovalAsync(int userId)
-    {
-        try
-        {
-            await ReloadVouchesAsync(userId).UnlessOvertaken(() => _vouchReloads, Logger);
-        }
-        catch (Exception ex) when (userId != UserId)
-        {
-            Logger.LogUnshown(ex, "Reloading the vouches after a removal failed after the profile was left");
-        }
-        catch (Exception ex)
-        {
-            _removeVouchError = "The vouch was removed, but the list below is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the vouches after a removal failed unexpectedly");
-            _removeVouchErrorIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
-
-    // The vouch list comes with the banner's header (plain assignment: this is a post-write refresh, never a
-    // restore site). Only the owner is offered the removal.
-    private async Task ReloadVouchesAsync(int userId)
-    {
-        int reload = ++_vouchReloads;
-        ProfileHeaderDto? header = await ProfileReadService.GetProfileHeaderAsync(userId, includePrivate: true);
-        if (reload == _vouchReloads && userId == _loadedUserId) Header = header;
-    }
-
     // ── Tag Selections tab — copy-on-write share (WU43) ───────────────────────────
 
     /// <summary>
@@ -806,9 +796,7 @@ else
     {
         if (!_copiesInFlight.Add(sourceId)) return;
         int userId = UserId;
-        _copyErrorSelectionId = null;
-        _copyError = null;
-        _copyErrorIsSessionExpired = false;
+        ClearCopyRefusal();
         try
         {
             await TagSelectionWriteService.CopyPublicSelectionAsync(sourceId);
@@ -823,7 +811,10 @@ else
             _copyErrorSelectionId = sourceId;
             _copyError = Logger.UserMessageFor(ex, "Copying saved tag selection {SelectionId} failed unexpectedly", sourceId);
             _copyErrorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is SavedTagSelectionValidationException) await ReloadTagSelectionsAfterRefusalAsync();
+            // The owner deleted the selection or made it private: reload, so its card goes. Cards that are not there are
+            // being read, or are of a tab that was left.
+            if (ex is SavedTagSelectionValidationException && TagSelectionItems is not null)
+                await SelectionsLoader.ReloadAsync(ReadTagSelectionsAsync, refused: true);
         }
         finally
         {
@@ -831,25 +822,8 @@ else
         }
     }
 
-    // The owner deleted the selection or made it private: reload, so its card goes. A failed reload is added
-    // after the refusal, never instead of it.
-    private async Task ReloadTagSelectionsAfterRefusalAsync()
-    {
-        int userId = UserId;
-        try
-        {
-            IReadOnlyList<SavedTagSelectionDetailDto> selections =
-                await TagSelectionReadService.GetPublicSelectionsByUserAsync(userId);
-            if (userId == UserId) TagSelectionItems = selections;
-        }
-        catch (Exception ex) when (userId != UserId)
-        {
-            Logger.LogUnshown(ex, "Reloading the tag selections of user {UserId} failed after the profile was left", userId);
-        }
-        catch (Exception ex)
-        {
-            _copyError += " " + Logger.UserMessageFor(ex, "Reloading the tag selections of user {UserId} after a refusal failed unexpectedly", userId);
-            _copyErrorIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
+    private void ClearCopyRefusal() => (_copyErrorSelectionId, _copyError, _copyErrorIsSessionExpired) = (null, null, false);
+
+    private RenderFragment CopyAlert => @<ErrorAlert Message="@_copyError" Messages="@SelectionsLoader.OutOfDate"
+                                                     ShowSignIn="@(_copyErrorIsSessionExpired || SelectionsLoader.OutOfDateIsSessionExpired)" />;
 }

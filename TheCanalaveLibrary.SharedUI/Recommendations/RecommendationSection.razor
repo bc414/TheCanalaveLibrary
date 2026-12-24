@@ -162,7 +162,7 @@ else
 @if (_error is not null || _editorError is not null || _readItLaterError is not null || _reloadError is not null || Loader.OutOfDate is not null)
 {
     <div class="mt-2">
-        <ErrorAlert Message="@_error" Messages="@([_editorError ?? "", _readItLaterError ?? "", _reloadError ?? "", .. OutOfDate])"
+        <ErrorAlert Message="@_error" Messages="@([_editorError ?? "", _readItLaterError ?? "", _reloadError ?? "", .. Loader.OutOfDateAs("the recommendations above are")])"
                     ShowSignIn="@(_errorIsSessionExpired || _editorErrorIsSessionExpired || _readItLaterErrorIsSessionExpired
                                   || _reloadErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
     </div>
@@ -255,11 +255,6 @@ else
     }
 
     private PageLoader Loader => field ??= new(Logger, "the recommendations of story {StoryId}", () => [StoryId]);
-
-    // The loader speaks of the whole page, and these are one section of it.
-    private IEnumerable<string> OutOfDate => (Loader.OutOfDate ?? []).Select(message => message
-        .Replace("What this page shows is", "The recommendations above are")
-        .Replace("what this page shows is", "the recommendations above are"));
 
     // Caught here and not by the section's boundary: a recommendation may be typed below by the time this fails.
     private async Task LoadFirstAsync()

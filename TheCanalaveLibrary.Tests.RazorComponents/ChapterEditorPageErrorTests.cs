@@ -37,6 +37,8 @@ public class ChapterEditorPageErrorTests : BunitContext
     };
 
     private Exception? _publishException;
+    private Exception? _defaultException;
+    private Exception? _saveException;
     private Exception? _chapterReadFailure;
     private bool _published;
     private readonly List<(int ChapterId, bool Publish)> _publishCalls = [];
@@ -79,11 +81,13 @@ public class ChapterEditorPageErrorTests : BunitContext
             .On(nameof(IChapterWriteService.CreateChapterAsync), _ => Task.FromResult(ChapterId))
             .On(nameof(IChapterWriteService.SetPrimaryVersionAsync), args =>
             {
+                if (_defaultException is not null) return Task.FromException(_defaultException);
                 _default = (long)args[1]!;
                 return Task.CompletedTask;
             })
             .On(nameof(IChapterWriteService.UpdateChapterContentAsync), args =>
             {
+                if (_saveException is not null) return Task.FromException(_saveException);
                 UpdateChapterContentDto dto = (UpdateChapterContentDto)args[0]!;
                 dto.ChapterText = "<p>Text.</p>"; // no browser holds the editor's here
                 if (dto.CanSave(_storyRating, _default == ContentId) is { Count: > 0 } errors)
@@ -238,6 +242,88 @@ public class ChapterEditorPageErrorTests : BunitContext
 
         navigation.Uri.Should().Be(expected);
         cut.Find("a[href^='/story/7/']").GetAttribute("href").Should().Be(new Uri(expected).AbsolutePath, "the back link goes where the save does");
+    }
+
+    // The save was stored while the page stayed and said nothing, since another action had read the chapter again before it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASaveOfAPublishedChapter_OvertakenByAnotherAction_LandsOnIt_OrSaysThatItWentThrough(bool laterReadFails)
+    {
+        _published = true;
+        _addedVersion = new CreateChapterDto();
+        _default = ContentId + 1;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+        TaskCompletionSource<IReadOnlyList<ChapterVersionDto>> saves = new();
+        _heldVersions = saves.Task;
+        cut.Find("form").Submit();
+        _saved.Should().NotBeNull();
+        _heldVersions = null;
+        if (laterReadFails) _chapterReadFailure = new InvalidOperationException("A fault.");
+        await cut.FindButton("Set as default").ClickAsync(new MouseEventArgs());
+
+        await cut.InvokeAsync(() => saves.SetResult(Versions()));
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(laterReadFails ? "http://localhost/" : "http://localhost/story/7/1");
+        cut.FindAll("[role='alert']").Select(a => a.TextContent.Contains("Your action went through")).Should().Equal(laterReadFails ? [true] : []);
+    }
+
+    // Leaving would take the refusal away before its author has read it. Only the one of a new default is read again after.
+    [Theory]
+    [InlineData("Publish", false, false)]
+    [InlineData("Unpublish", true, false)]
+    [InlineData("Set as default", true, false)]
+    [InlineData("Set as default", true, true)]
+    public async Task ASave_WithAnotherActionRefusedMeanwhile_StaysWithTheRefusal_AndSaysOnceThatItWentThrough(
+        string refused, bool published, bool laterReadFails)
+    {
+        _published = published;
+        _addedVersion = new CreateChapterDto();
+        _default = ContentId + 1;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+        TaskCompletionSource<IReadOnlyList<ChapterVersionDto>> saves = new();
+        _heldVersions = saves.Task;
+        cut.Find("form").Submit();
+        _saved.Should().NotBeNull();
+        _heldVersions = null;
+        _publishException = _defaultException = new ChapterValidationException(["Refused."]);
+        if (laterReadFails) _chapterReadFailure = new InvalidOperationException("A fault.");
+        await cut.FindButton(refused).ClickAsync(new MouseEventArgs());
+
+        await cut.InvokeAsync(() => saves.SetResult(Versions()));
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/");
+        string alert = cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent;
+        alert.Should().Contain("Refused.");
+        (alert.Contains("The chapter was saved."), alert.Contains("Your action went through")).Should().Be((!laterReadFails, laterReadFails));
+    }
+
+    [Fact]
+    public async Task AVersionAdded_WithASaveRefusedMeanwhile_StaysWithTheRefusal_AndSaysThatItWasAdded()
+    {
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        cut.Find("#chapter-title").Change("Typed");
+        TaskCompletionSource<IReadOnlyList<ChapterVersionDto>> versions = new();
+        _heldVersions = versions.Task;
+        cut.FindButton("+ Add alternate version").Click();
+        _heldVersions = null;
+        _saveException = new ChapterValidationException(["Refused."]);
+        await cut.Find("form").SubmitAsync();
+
+        await cut.InvokeAsync(() => versions.SetResult(Versions()));
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/");
+        cut.Find("[role='alert']").TextContent.Should().Contain("Refused.").And.Contain("The new version was added.");
+        cut.Find("#chapter-title").GetAttribute("value").Should().Be("Typed");
+        cut.FindAll("a[href='/story/7/chapter/1/2/edit']").Should().ContainSingle();
     }
 
     [Theory]

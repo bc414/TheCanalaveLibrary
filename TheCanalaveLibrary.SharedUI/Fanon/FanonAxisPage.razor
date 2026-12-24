@@ -213,7 +213,7 @@
     // late stays over what the other press sent.
     private readonly HashSet<string> _inFlight = [];
 
-    // The page's own slot, for a reload that fails once an accepted link has closed its panel.
+    // The page's own slot, for a reload that fails once an accepted link has closed its panel, until the groups are read.
     private string? _reloadError;
     private bool _reloadErrorIsSessionExpired;
 
@@ -242,6 +242,7 @@
         _page = 1;
         _linkingGroupKey = null;
         _notifyGroupKey = null;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
 
         _axis = AxisSlug switch
         {
@@ -281,12 +282,12 @@
     private async Task ReadGroupsAsync()
     {
         int load = ++_loads;
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         (_loadError, _loadErrorIsSessionExpired) = (null, false);
         TagTypeEnum axis = _axis; // a move mid-load may set _axis to -1, which the count read must not send
         List<FanonGroupDto> groups = (await FanonService.GetGroupsAsync(axis, _search, _page, PageSize)).ToList();
         int total = await FanonService.GetGroupCountAsync(axis, _search);
         if (load != _loads) return;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         Groups = groups;
         TotalCount = total;
         _expanded.Clear();

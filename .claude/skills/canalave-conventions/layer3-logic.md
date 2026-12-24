@@ -415,7 +415,7 @@ for anti-flicker (e.g. `Story ??= await Service.GetAsync(StoryId);`), the `??=` 
 `OnInitializedAsync` (where prerender state may already populate the field), but a **plain assignment**
 (`Story = await Service.GetAsync(StoryId);`) is required in `OnParametersSetAsync` for a new key —
 otherwise the non-null persisted field short-circuits the reload. Give the loader a `restore` flag
-(`StoryPage.LoadStoryAsync`, `ProfilePage.LoadHeaderAsync`) rather than nulling the field first.
+(`StoryPage.LoadStoryAsync`, `ProfilePage.ReadBannerAsync`) rather than nulling the field first.
 
 **Never null a model the markup dereferences before the reload replaces it.** When the router
 navigates in place, the page renders once earlier in the same batch (the auth cascade re-supplies

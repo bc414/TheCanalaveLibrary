@@ -122,15 +122,6 @@ public class AcceptedActionReloadTests
             .Should().BeEmpty("a load no write leads to is a click's own");
     }
 
-    // Still to be corrected: another action can be refused in that place while the reload is on its way. A page that gets
-    // its own place for the message, or adds it, leaves this list, and none joins it.
-    private static readonly string[] ReplacingAnActionsMessage =
-    [
-        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync",
-        "ProfilePage.razor ReloadVouchesAfterRemovalAsync", "SettingsPage.razor ReloadExternalAccountsAsync",
-        "StoryEditorPage.razor ReloadLinkStatusAfterRequestAsync",
-    ];
-
     // This one takes no other action of that place while one is on its way, so nothing stands there.
     private static readonly string[] ReplacingNothing = ["ReadItLaterRecommendationCard.razor RaiseSavedAsync"];
 
@@ -138,7 +129,7 @@ public class AcceptedActionReloadTests
     public void NoFailedReloadsMessageReplacesAnActions() =>
         UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
             .SelectMany(f => ReloadMessagesReplacingAnActions(f.Text).Select(method => $"{f.Name} {method}"))
-            .Should().BeEquivalentTo([.. ReplacingAnActionsMessage, .. ReplacingNothing],
+            .Should().BeEquivalentTo(ReplacingNothing,
                 "a refusal shown meanwhile stays, beside the word that what is shown is out of date");
 
     [Theory]

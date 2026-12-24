@@ -135,6 +135,75 @@ public class LateAnswerTests
         }
     }
 
+    // The page has come back to the profile by then, and has the other one's banner until its own is read, which may be
+    // as it was before the removal: so it is read once more after it, and again where that fails.
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 4)]
+    public async Task AVouchsRemoval_AnsweredWhileItsProfileIsOpenedAnew_HasItsBannerReadOnceMore(bool fails, int reads)
+    {
+        await using AnswerDesk desk = new();
+        Route profile(int id) => new() { ["UserId"] = id, ["Tab"] = "lists" };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), profile(Shown));
+        await desk.SettleAsync();
+        string shown = AnswerDesk.Shows(cut);
+        desk.HoldNext(nameof(IFollowingWriteService.RemoveVouchAsync));
+        Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(9))(cut);
+        AnswerDesk.Move(cut, profile(LeftBehind));
+        await desk.SettleAsync();
+
+        AnswerDesk.Move(cut, profile(Shown));
+        if (fails) desk.RefuseNext(nameof(IUserProfileReadService.GetProfileHeaderAsync), new InvalidOperationException("A fault."));
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(shown);
+        desk.Calls.Count(c => c.StartsWith($"GetProfileHeaderAsync({Shown}")).Should().Be(reads);
+    }
+
+    // The next profile's banner is still being read when they come, and its own selections are read after it.
+    [Fact]
+    public async Task SelectionsReadAgainAfterARefusedCopy_AnsweredOnAnotherProfile_AreNotShownThere()
+    {
+        Route selections(int id) => new() { ["UserId"] = id, ["Tab"] = "tag-selections" };
+        await using AnswerDesk undisturbed = new();
+        IRenderedComponent<DynamicComponent> direct = undisturbed.Open(typeof(ProfilePage), selections(Shown));
+        await undisturbed.SettleAsync();
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), selections(LeftBehind));
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(ISavedTagSelectionWriteService.CopyPublicSelectionAsync), new SavedTagSelectionValidationException(["Refused."]));
+        desk.HoldNext(nameof(ISavedTagSelectionReadService.GetPublicSelectionsByUserAsync));
+        Press("Add to my filters")(cut);
+        await desk.SettleAsync();
+        desk.Held.Should().NotBeNull();
+
+        AnswerDesk.Move(cut, selections(Shown));
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(AnswerDesk.Shows(direct));
+    }
+
+    // The cards are being read by then. Read once more after the refusal, and that read failing, there would be none.
+    [Fact]
+    public async Task ACopy_RefusedWhileItsTabIsOpenedAnew_LeavesThatReadToShowTheCards()
+    {
+        await using AnswerDesk desk = new();
+        Route tab(string name) => new() { ["UserId"] = Shown, ["Tab"] = name };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), tab("tag-selections"));
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(ISavedTagSelectionWriteService.CopyPublicSelectionAsync), new SavedTagSelectionValidationException(["Refused."]));
+        Press("Add to my filters")(cut);
+        AnswerDesk.Move(cut, tab("lists"));
+        await desk.SettleAsync();
+
+        AnswerDesk.Move(cut, tab("tag-selections"));
+        desk.RefuseNext(nameof(ISavedTagSelectionReadService.GetPublicSelectionsByUserAsync), new InvalidOperationException("A fault."));
+        await desk.ReleaseAsync();
+
+        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Add to my filters").Should().HaveCount(2);
+        cut.Find("[role='alert']").TextContent.Should().Contain("Refused.").And.NotContain("out of date");
+    }
+
     [Theory]
     [InlineData(nameof(IReadingProgressWriteService.RecordProgressAsync))]
     [InlineData(nameof(IUserStoryInteractionWriteService.MarkStartedAsync))]

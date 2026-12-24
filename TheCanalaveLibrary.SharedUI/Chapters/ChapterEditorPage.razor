@@ -148,6 +148,8 @@ else
                                StoryRating="@(EditSource?.StoryRating ?? StoryRating ?? Rating.E)"
                                IsPrimary="@(_currentVersion?.IsPrimary ?? true)"
                                VersionCount="@_versionCount"
+                               OutOfDate="@(VersionsLoader.OutOfDateAs("the chapter number and versions shown on this page are"))"
+                               OutOfDateIsSessionExpired="@VersionsLoader.OutOfDateIsSessionExpired"
                                SubmitLabel="@(_isNew ? "Create Chapter" : "Save Changes")"
                                OnValidSubmit="HandleValidSubmit" />
 
@@ -386,10 +388,12 @@ else
                     VersionName       = _viewModel.VersionName
                 });
                 if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-                // A draft, before the read or by now, leaves though the read failed or another action overtook it: the
-                // story's editor always opens, and so does the reading page of a chapter this page has just published.
+                // A draft, before the read or by now, leaves though the read failed: the story's editor always opens, and
+                // so does the reading page of a chapter this page has just published.
                 bool wasDraft = !IsPublished;
-                if (await ReloadVersionsAfterActionAsync() || ((wasDraft || !IsPublished) && !_reloading)) NavigationManager.NavigateTo(ReturnUrl);
+                bool read = await ReloadVersionsAfterActionAsync();
+                if (StaysForARefusal("The chapter was saved.")) return;
+                if (read || ((wasDraft || !IsPublished) && !_reloading)) NavigationManager.NavigateTo(ReturnUrl);
             }
         }
         catch (UnauthorizedAccessException)
@@ -614,7 +618,9 @@ else
                 Rating      = EditSource.RawRating < EditSource.StoryRating ? null : EditSource.RawRating
             });
             // The new version's order builds its edit URL.
-            if (await ReloadVersionsAfterActionAsync() && Versions?.FirstOrDefault(v => v.ChapterContentId == altContentId) is { } added)
+            bool read = await ReloadVersionsAfterActionAsync();
+            if (StaysForARefusal("The new version was added.")) return;
+            if (read && Versions?.FirstOrDefault(v => v.ChapterContentId == altContentId) is { } added)
                 // forceLoad: same-component version-switch redirect — Quill diff hazard, see the
                 // create path's comment above.
                 NavigationManager.NavigateTo(VersionEditUrl(added), forceLoad: true);
@@ -631,52 +637,50 @@ else
         }
     }
 
-    // Counts the reloads below: the page stays open to a click during one, so what a later one overtook is dropped.
-    private int _versionReads;
+    // For the reloads after an action. The page's first load is made once and nothing can overtake it, so it keeps its own code.
+    private PageLoader VersionsLoader => field ??= new(Logger, "the versions of chapter {ChapterId}", () => [_chapterId]);
 
     // A version's rating is judged by the story's, and by whether the version is the default: either may have changed
     // since the page read it, so both are read again for the next press.
     private async Task ReloadVersionsAfterRefusalAsync(Exception refusal)
     {
-        if (refusal is ChapterValidationException && !_isNew) await ReloadVersionsAfterActionAsync(refused: true);
+        if (refusal is ChapterValidationException && !_isNew) await VersionsLoader.ReloadAsync(ReadVersionsAsync, refused: true);
     }
 
-    // Shows the chapter's number, whether it is published and its versions as a change left them, the editor and what
-    // is typed in it staying as they are, but for a rating the version may no longer have. A failure is the reload's,
-    // never the refusal of an accepted change, and follows that of a refused one. True when the page may go on from
-    // what was read: it was read, and neither the page nor a later action has moved on meanwhile.
-    private async Task<bool> ReloadVersionsAfterActionAsync(bool refused = false)
+    // For an accepted action. True when the page may go on from what was read, by the action's own read or by a later
+    // one's. Its own is answered by then too, so that the page is not left with a read still on its way.
+    private async Task<bool> ReloadVersionsAfterActionAsync()
     {
-        int read = ++_versionReads;
-        try
+        Task<Action>? own = null;
+        await VersionsLoader.ReloadAsync(() => own = ReadVersionsAsync());
+        await Task.WhenAny(own!); // throws nothing: the loader has said or logged its failure
+        return VersionsLoader.OutOfDate is null && !_reloading;
+    }
+
+    // For an accepted action that would leave the page, and with it the refusal of another made meanwhile. True where
+    // there is one: the page stays and says that this action went through, which a failed read's message says already.
+    private bool StaysForARefusal(string accepted)
+    {
+        if (_viewModel.ServerValidationErrors.Count == 0) return false;
+        if (VersionsLoader.OutOfDate is null) _viewModel.ServerValidationErrors.Add(accepted);
+        return true;
+    }
+
+    // Reads the chapter's number, whether it is published and its versions, the editor and what is typed in it staying
+    // as they are, but for a rating the version may no longer have.
+    private async Task<Action> ReadVersionsAsync()
+    {
+        // Plain assignment — post-mutation refresh must re-fetch, never restore.
+        ChapterReadingDto source = await ChapterService.GetChapterForEditAsync(_contentId!.Value) ?? throw new KeyNotFoundException();
+        ChapterVersionDto[] versions = (await ChapterService.GetChapterVersionsAsync(StoryId, source.ChapterNumber)).ToArray();
+        // First throws when a renumbering came between the two reads: these are then another chapter's versions.
+        ChapterVersionDto current = versions.First(v => v.ChapterContentId == _contentId);
+        return () =>
         {
-            // Plain assignment — post-mutation refresh must re-fetch, never restore.
-            ChapterReadingDto source = await ChapterService.GetChapterForEditAsync(_contentId!.Value) ?? throw new KeyNotFoundException();
-            ChapterVersionDto[] versions = (await ChapterService.GetChapterVersionsAsync(StoryId, source.ChapterNumber)).ToArray();
-            // First throws when a renumbering came between the two reads: these are then another chapter's versions.
-            ChapterVersionDto current = versions.First(v => v.ChapterContentId == _contentId);
-            if (read != _versionReads) return false;
-            _currentVersion = current;
-            EditSource = source;
-            Versions = versions;
-            _versionCount = versions.Length;
+            (_currentVersion, EditSource, Versions, _versionCount) = (current, source, versions, versions.Length);
             if (current.IsPrimary ? _viewModel.Rating != source.StoryRating : _viewModel.Rating < source.StoryRating)
                 _viewModel.Rating = null; // inherits the story's
-            return !_reloading;
-        }
-        catch (Exception ex) when (read != _versionReads)
-        {
-            Logger.LogUnshown(ex, "Reloading the versions of chapter {ChapterId} failed after a later reload had begun", _chapterId);
-            return false;
-        }
-        catch (Exception ex)
-        {
-            List<string> refusal = refused ? _viewModel.ServerValidationErrors : [];
-            _viewModel.ShowServerError(ex, (refused ? "The" : "Your action went through, but the") + " chapter number and versions shown on this page are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the versions of chapter {ChapterId} after an action failed unexpectedly", _chapterId));
-            _viewModel.ServerValidationErrors.InsertRange(0, refusal);
-            return false;
-        }
+        };
     }
 
     // The reading page answers not found for an unpublished chapter, even to its author, and an Unpublish still on its

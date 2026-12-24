@@ -33,7 +33,7 @@
                 @if (_errors.Count > 0 || _loadError is not null || Loader.OutOfDate is not null)
                 {
                     <div class="mb-3">
-                        <ErrorAlert Messages="@([.. _errors, _loadError ?? "", .. OutOfDate])"
+                        <ErrorAlert Messages="@([.. _errors, _loadError ?? "", .. Loader.OutOfDateAs("the selections below are")])"
                                     ShowSignIn="@(_errorsIsSessionExpired || _loadErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
                     </div>
                 }
@@ -230,11 +230,6 @@
     }
 
     private PageLoader Loader => field ??= new(Logger, "the saved tag selections", () => []);
-
-    // The loader speaks of the whole page, and this is a flyout over it.
-    private IEnumerable<string> OutOfDate => (Loader.OutOfDate ?? []).Select(message => message
-        .Replace("What this page shows is", "The selections below are")
-        .Replace("what this page shows is", "the selections below are"));
 
     // For the flyout as it opens and for another sort. After an action the list is read again without `Loading…`.
     private async Task LoadAsync()

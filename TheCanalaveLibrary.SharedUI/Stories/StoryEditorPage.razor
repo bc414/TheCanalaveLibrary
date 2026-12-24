@@ -85,7 +85,8 @@ else
             {
                 <div class="mb-6 flex flex-col gap-2">
                     <InlineAlert Message="@_lifecycleNotice" Variant="InlineAlertVariant.Success" />
-                    <ErrorAlert Messages="_lifecycleErrors" ShowSignIn="_lifecycleErrorIsSessionExpired" />
+                    <ErrorAlert Messages="@([.. _lifecycleErrors, .. StatusLoader.OutOfDateAs("the status shown here is")])"
+                                ShowSignIn="@(_lifecycleErrorIsSessionExpired || StatusLoader.OutOfDateIsSessionExpired)" />
                     @if (!_statusFrozen)
                     {
                         <StoryLifecyclePanel CurrentStatus="_currentStatus"
@@ -94,6 +95,14 @@ else
                                              IsBusy="@(_transitioning || _coverUploadBusy || _viewModel.IsLoading || _deleting)"
                                              OnTransition="HandleTransitionAsync" />
                     }
+                </div>
+            }
+
+            @* Just over the form's own messages, which each action replaces. *@
+            if (LinksLoader.OutOfDate is not null)
+            {
+                <div class="mb-6">
+                    <ErrorAlert Messages="@(LinksLoader.OutOfDateAs("the links shown here are"))" ShowSignIn="@LinksLoader.OutOfDateIsSessionExpired" />
                 </div>
             }
 
@@ -443,6 +452,9 @@ else
                 _ when wasPublished => $"Status updated to {StoryDisplayFormat.StatusLabel(result)}.",
                 _ => "Published.",
             };
+            // The status is known without a read, but an earlier refusal's that failed is made again, so that its message goes.
+            // As after a refusal: the notice has said that this move went through.
+            if (StatusLoader.OutOfDate is not null) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
         }
         catch (UnauthorizedAccessException)
         {
@@ -453,7 +465,7 @@ else
             Logger.LogUnexpected(ex, "Changing the status of story {StoryId} failed unexpectedly", StoryId);
             _lifecycleErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is StoryValidationException or KeyNotFoundException) await ReloadStatusAfterRefusalAsync(StoryId.Value);
+            if (ex is StoryValidationException or KeyNotFoundException) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
         }
         finally
         {
@@ -461,24 +473,21 @@ else
         }
     }
 
+    private PageLoader StatusLoader => field ??= new(Logger, "the status of story {StoryId}", () => [StoryId]);
+
     // Another tab or a moderator moved the story on since the page loaded: show its status as it is now, and only
-    // that, since the form may hold unsaved edits. A failed reload is added after the refusal, never instead of it.
-    private async Task ReloadStatusAfterRefusalAsync(int storyId)
+    // that, since the form may hold unsaved edits.
+    private async Task<Action> ReadStatusAsync()
     {
-        try
+        StoryEditDTO? current = await StoryReadService.GetStoryForEditAsync(StoryId!.Value);
+        return () =>
         {
-            StoryEditDTO? current = await StoryReadService.GetStoryForEditAsync(storyId);
             _statusFrozen = current is null or { IsTakenDown: true };
             if (current is null) return;
             _currentStatus = current.StoryStatusId;
             _savedPostApprovalStatus = current.PostApprovalStatus;
             _rejectionReason = current.RejectionReason;
-        }
-        catch (Exception ex)
-        {
-            _lifecycleErrors.Add(Logger.UserMessageFor(ex, "Reloading the status of story {StoryId} after a refusal failed unexpectedly", storyId));
-            _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
-        }
+        };
     }
 
     private async Task HandleValidSubmit()
@@ -758,7 +767,7 @@ else
     // what the other press sent.
     private readonly HashSet<int> _linksInFlight = [];
 
-    /// <summary>Author requests per-link review (WU39) — refreshes only that link's status, so unsaved edits survive, those to the links included.</summary>
+    /// <summary>Author requests per-link review (WU39) — refreshes only the status of the links asked about, so unsaved edits survive, those to the links included.</summary>
     private async Task HandleRequestLinkVerification(int storyExternalLinkId)
     {
         if (!StoryId.HasValue || !_linksInFlight.Add(storyExternalLinkId)) return;
@@ -769,7 +778,8 @@ else
         try
         {
             await ExternalVerificationWriteService.RequestLinkVerificationAsync(storyExternalLinkId);
-            await ReloadLinkStatusAfterRequestAsync(StoryId.Value, storyExternalLinkId, row);
+            if (row is not null) _linksAsked[storyExternalLinkId] = row;
+            await LinksLoader.ReloadAsync(ReadLinksAsync);
         }
         catch (Exception ex)
         {
@@ -778,8 +788,9 @@ else
             // Another tab removed the link. Only its row goes: a re-read would drop the form's unsaved links.
             if (ex is KeyNotFoundException)
                 _viewModel.ExternalLinks.RemoveAll(l => l.StoryExternalLinkId == storyExternalLinkId);
+            // The account is no longer verified, re-submitted in another tab: that platform's links stop offering the request.
             if (ex is ExternalVerificationValidationException)
-                await ReloadVerifiedPlatformsAfterRefusalAsync();
+                await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
         }
         finally
         {
@@ -787,38 +798,24 @@ else
         }
     }
 
-    // A failed reload is the link's, never the refusal of the request before it.
-    private async Task ReloadLinkStatusAfterRequestAsync(int storyId, int storyExternalLinkId, StoryExternalLinkEditDto? row)
-    {
-        try
-        {
-            StoryUpdateDTO? saved = await StoryReadService.GetStoryForEditAsync(storyId);
-            if (row is not null && saved?.ExternalLinks.Find(l => l.StoryExternalLinkId == storyExternalLinkId) is { } link)
-                (row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
-                    (link.VerificationStatus, link.VerificationRequested, link.RejectionReason);
-        }
-        catch (Exception ex)
-        {
-            _viewModel.ShowServerError(ex, "The review was requested, but the links shown here are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the links of story {StoryId} after a verification request failed unexpectedly", storyId));
-        }
-    }
+    private PageLoader LinksLoader => field ??= new(Logger, "the links of story {StoryId}", () => [StoryId]);
 
-    // The account is no longer verified, re-submitted in another tab: reload which ones are, so that platform's
-    // links stop offering the request. A failed reload is added after the refusal, never instead of it.
-    private async Task ReloadVerifiedPlatformsAfterRefusalAsync()
+    // The rows whose review was asked for, by their link: a read may have to show the new status of more than one.
+    private readonly Dictionary<int, StoryExternalLinkEditDto> _linksAsked = [];
+
+    // What the requests change or are refused for, and nothing else of the form, which may hold unsaved edits.
+    private async Task<Action> ReadLinksAsync()
     {
-        try
+        StoryUpdateDTO? saved = await StoryReadService.GetStoryForEditAsync(StoryId!.Value);
+        HashSet<short> verified = await LoadVerifiedPlatformIdsAsync();
+        return () =>
         {
-            VerifiedPlatformIds = await LoadVerifiedPlatformIdsAsync();
-        }
-        catch (Exception ex)
-        {
-            List<string> refusal = _viewModel.ServerValidationErrors;
-            Logger.LogUnexpected(ex, "Reloading the verified accounts after a refusal failed unexpectedly");
-            _viewModel.ShowServerError(ex);
-            _viewModel.ServerValidationErrors.InsertRange(0, refusal);
-        }
+            VerifiedPlatformIds = verified;
+            foreach ((int id, StoryExternalLinkEditDto row) in _linksAsked)
+                if (saved?.ExternalLinks.Find(l => l.StoryExternalLinkId == id) is { } link)
+                    (row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
+                        (link.VerificationStatus, link.VerificationRequested, link.RejectionReason);
+        };
     }
 
     // ── Draft safety (DraftAutosave contract). Prose fields only — structured tag/character
