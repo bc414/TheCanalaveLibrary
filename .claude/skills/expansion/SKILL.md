@@ -8,13 +8,18 @@ description: The Canalave Library's expansion pass, for the agents of the TCL ru
 The plugin's `Kinds of work`, `TODO-AGENT.md` and `Doing a piece of work` hold how an entry is
 built; this file adds how TCL runs the pass.
 
-- **The queue:** the corrective work comes first, in rounds. A triage groups the open bugs by root
-  cause, orders the groups foundations first and finds the same mistake's other places; the round
-  works those groups. A bug found meanwhile is written down and waits for the next round's triage,
-  unless it can lose or corrupt stored data or expose private content: that one is worked next. When
-  a round leaves no bug, a use pass checks the fixed site before the rulings, features and polish
-  follow in the plugin's kind order; the bugs found while they are built make a last round, and
-  another use pass ends the pass.
+- **The queue:** the corrective work comes first, from one running list. A triage groups the open bugs
+  by root cause, orders the groups, what can lose or expose data first and then foundations first, and
+  finds the same mistake's other places. A bug found meanwhile is written down and comes after those in
+  order, unless it can lose or corrupt stored data or expose private content: that one is worked next.
+  Once enough have come in, all are triaged anew. When no bug is left, a use pass checks the fixed site
+  before the rulings, features and polish follow in the plugin's kind order, and another use pass ends
+  the pass. The session can ask for a use pass sooner, which then comes before the next item.
+- **What is a `bug`:** something built does the wrong thing and the right answer is clear, wherever
+  the entry came from. So is a page or an action that is built and that nothing on the site leads to,
+  and what a person cannot do at all by the keyboard or a screen reader; any other fault of
+  accessibility is `polish`. A `ruling` or a `feature` is new behaviour (incident 2026-12-24: thirteen
+  faults, listed as rulings and features by their source, stood behind the hold on those kinds).
 - **A defect is fixed at its root cause, everywhere it is:** where every path sharing the defect
   already goes through one piece of code, the fix goes there. Before fixing, search the codebase for
   every other place with the same mistake and correct them all in the item; its commit names the

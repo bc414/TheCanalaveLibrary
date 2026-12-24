@@ -19,11 +19,19 @@ async function launch(args, answer) {
   return { result, calls, labels: calls.map((c) => c.label), prompt: (label) => calls.find((c) => c.label === label)?.prompt };
 }
 
+/** Launches once, and again through the checkpoints of a use pass under way: all of it as one launch. */
+async function launchPass(args, answer) {
+  const l = await launch(args, answer);
+  if (!l.result.reason.startsWith('the use pass: still to go')) return l;
+  const rest = await launchPass({ ...l.result.next }, answer);
+  return { ...rest, labels: [...l.labels, ...rest.labels], prompt: (label) => l.prompt(label) ?? rest.prompt(label) };
+}
+
 /** Relaunches from each result's `next`, as the session does at a checkpoint, until the phase leaves `expand`. */
 async function untilPhaseEnds(args, answer) {
   const labels = [];
   let next = args, result;
-  for (let i = 0; i < 10 && next.phase === 'expand'; i++) {
+  for (let i = 0; i < 20 && next.phase === 'expand'; i++) {
     const l = await launch(next, answer);
     labels.push(...l.labels);
     result = l.result;
@@ -40,9 +48,11 @@ const healthy = (label) => {
   if (label.startsWith('review:')) return { findings: [], skipped: '' };
   if (label.startsWith('finish:')) return { outcome: 'committed', note: '', commit: 'c1', skipped: '' };
   if (label.startsWith('second:')) return { pass: true, mustFix: [], outside: [], skipped: '' };
+  if (label.startsWith('mend:')) return { outcome: 'failed', note: 'it reaches further', commit: '', outside: [], urgent: [], skipped: '' };
   if (label.startsWith('revert:')) return { outcome: 'reverted', note: '', commit: 'r1', skipped: '' };
   if (label.startsWith('pair:')) return { stop: false, beside: '', why: '', skipped: '' };
-  if (label.startsWith('use:')) return { entries: [], commit: '', skipped: '' };
+  if (label.startsWith('use:')) return { entries: [], commit: '', urgent: [], skipped: '' };
+  if (label.startsWith('visit:')) return { defects: [], skipped: '' };
   if (label === 'triage') return { groups: [], skipped: '' };
   throw new Error(`no stub for ${label}`);
 };
@@ -95,7 +105,7 @@ test('expansion is triaged, fixes its root-cause groups and bugs, checks the fix
   assert.deepEqual(triaged.result.next.priority.map((g) => g.ids), [['TA-0005', 'TA-0002']]);
   assert.ok(!triaged.labels.some((l) => l.startsWith('build:')), 'nothing is built before the order is written down');
 
-  const fixed = await launch({ ...triaged.result.next }, answer);
+  const fixed = await launchPass({ ...triaged.result.next }, answer);
   assert.equal(fixed.result.status, 'checkpoint', "a use pass's flags are written down as soon as it ends");
   assert.deepEqual(fixed.labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')),
     ['build:TA-0005', 'build:TA-0002', 'build:TA-0004', 'build:TA-0007', 'use:expand:fixed']);
@@ -148,7 +158,54 @@ test('a use pass that adds entries sends them to the triage; a lone pass on an e
   assert.deepEqual(finds.labels.filter((l) => l.startsWith('build:') || l.startsWith('use:')), ['use:expand:fixed', 'build:TA-0011', 'use:expand']);
 });
 
-test('bugs are worked in rounds: one found meanwhile waits for the next triage, an urgent one goes first, and a hold stops before the rulings', async () => {
+test('a use pass the session asks for comes before any item, two visitors to a launch in places of their own, and sends every bug back to the triage', async () => {
+  const seen = { where: '/tags', did: 'd', expected: 'e', happened: 'nothing' };
+  const args = { phase: 'expand', useDue: '2026-12-24', hold: true, priority: [{ cause: 'c', ids: ['TA-0001'], sites: [] }], sorted: ['TA-0001'] };
+  let dying = [], scribe = { entries: ['TA-0009'], commit: 'u1', urgent: ['TA-0009'], skipped: '' };
+  const answer = (label) => {
+    if (dying.includes(label)) return null;
+    if (label.startsWith('visit:')) return { defects: label === 'visit:reader' ? [seen] : [], skipped: '' };
+    return label === 'use:expand:asked' ? scribe : healthy(label);
+  };
+  const one = await launch(args, answer);
+  assert.equal(one.result.status, 'checkpoint', 'what two visitors saw is written down before the next two go');
+  assert.deepEqual(one.labels, ['preflight', 'visit:newcomer', 'visit:reader']);
+  assert.deepEqual(one.calls.slice(1).map((c) => c.type), ['run-browser-agent', 'browser-agent']);
+  assert.match(one.prompt('visit:newcomer'), /on port 5028[^]*use-2026-12-24-newcomer/);
+  assert.match(one.prompt('visit:newcomer'), /none of the lists \(TODO-AGENT/, 'a visitor sorts nothing by what is known');
+  assert.match(one.prompt('visit:reader'), /TheCanalaveLibraryDB_B[^]*lanes\/b switch --detach master[^]*a member who reads/);
+
+  dying = ['visit:author'];
+  const cut = await launch({ ...one.result.next }, answer);
+  assert.equal(cut.result.status, 'halted');
+  assert.deepEqual(cut.labels, ['preflight', 'visit:author', 'visit:moderator']);
+  const again = await launch({ ...cut.result.next }, answer);
+  assert.deepEqual(again.labels, ['preflight', 'visit:author', 'visit:phone'], 'who has reported is not sent again');
+  const third = await launch({ ...again.result.next }, answer);
+  assert.deepEqual([third.labels.slice(1), third.result.status], [['visit:author'], 'halted'], 'the keyboard waits for the fixed site; a death halts, so that the app it left is stopped');
+
+  scribe = { ...scribe, commit: '' };
+  const lost = await launch({ ...third.result.next }, answer);
+  assert.deepEqual(lost.labels, ['preflight', 'use:expand:asked'], 'a visitor that died three times holds nothing up');
+  assert.deepEqual([lost.result.status, lost.result.next.visits.reader], ['halted', [seen]], 'entries that were not committed count as none');
+  const twice = await launch({ ...lost.result.next }, answer), thrice = await launch({ ...twice.result.next }, answer);
+  assert.equal(twice.result.reason, 'dead agent: the use pass');
+  assert.equal(thrice.result.reason, 'three scribes of the use pass in a row gave nothing');
+  scribe = { ...scribe, commit: 'u1' };
+  const last = await launch({ ...lost.result.next }, answer);
+  assert.deepEqual(last.labels, ['preflight', 'use:expand:asked']);
+  assert.match(last.prompt('use:expand:asked'), /before its known bugs are all fixed/);
+  assert.match(last.prompt('use:expand:asked'), /"reader": \[\s+\{\s+"where": "\/tags"/, 'the scribe reads what an earlier launch heard');
+  assert.match(last.prompt('use:expand:asked'), /The author died before reporting[^\n]*use-2026-12-24-author\/report\.md/);
+  assert.equal(last.result.status, 'checkpoint');
+  const { useDue, priority, visits, urgent, deaths } = last.result.next;
+  assert.deepEqual({ useDue, priority, visits, urgent, deaths }, { useDue: null, priority: null, visits: {}, urgent: ['TA-0009'], deaths: {} });
+
+  const alone = await launch({ ...args, pairs: false }, answer);
+  assert.deepEqual(alone.labels, ['preflight', 'visit:newcomer'], 'without the copies there is one place to go');
+});
+
+test('bugs come from one running list: one found meanwhile comes after those in order, an urgent one next, and a hold stops before the rulings', async () => {
   const bug = (id) => ({ id, kind: 'bug', title: 'b', blocked: false });
   const start = () => [{ id: 'TA-0002', kind: 'ruling', title: 'r', blocked: false }, bug('TA-0004'), bug('TA-0005'), bug('TA-0006')];
   const stub = () => {
@@ -171,13 +228,13 @@ test('bugs are worked in rounds: one found meanwhile waits for the next triage, 
     while (l.result.status === 'checkpoint' && next.phase === 'expand');
     return { labels: work(labels), result: l.result, answer };
   };
-  const round = ['triage', 'build:TA-0006', 'build:TA-0008', 'build:TA-0004', 'build:TA-0005', 'triage', 'build:TA-0007', 'use:expand:fixed'];
+  const round = ['triage', 'build:TA-0006', 'build:TA-0008', 'build:TA-0004', 'build:TA-0005', 'build:TA-0007', 'use:expand:fixed'];
 
   const held = await runAll({ phase: 'expand', hold: true });
   assert.deepEqual(held.labels, round, 'the ruling is not built, not even from a group');
   assert.equal(held.result.status, 'stopped');
   assert.match(held.result.reason, /the rulings are held/);
-  const freed = await launch({ ...held.result.next, hold: false }, held.answer);
+  const freed = await launchPass({ ...held.result.next, hold: false }, held.answer);
   assert.deepEqual(work(freed.labels), ['build:TA-0002', 'use:expand']);
 
   const free = await runAll({ phase: 'expand' });
@@ -185,7 +242,7 @@ test('bugs are worked in rounds: one found meanwhile waits for the next triage, 
   assert.equal(free.result.next.phase, 'consolidate-2');
 });
 
-test('a bug found while the rulings are built waits for one last round at the end', async () => {
+test('a bug found while the rulings are built comes before the next of them', async () => {
   let entries = [{ id: 'TA-0002', kind: 'ruling', title: 'r', blocked: false }, { id: 'TA-0003', kind: 'feature', title: 'f', blocked: false }];
   const answer = (label) => {
     if (label === 'queue') return { entries, skipped: '' };
@@ -193,9 +250,76 @@ test('a bug found while the rulings are built waits for one last round at the en
     if (label === 'finish:TA-0002') entries = [...entries, { id: 'TA-0009', kind: 'bug', title: 'b', blocked: false }];
     return healthy(label);
   };
-  const { labels, result } = await untilPhaseEnds({ phase: 'expand', priority: [], batch: [], fixedPassDone: true }, answer);
-  assert.deepEqual(labels.filter((l) => /^(build:|use:|triage)/.test(l)), ['build:TA-0002', 'build:TA-0003', 'triage', 'build:TA-0009', 'use:expand']);
+  const { labels, result } = await untilPhaseEnds({ phase: 'expand', priority: [], sorted: [], fixedPassDone: true }, answer);
+  assert.deepEqual(labels.filter((l) => /^(build:|use:|triage)/.test(l)), ['build:TA-0002', 'build:TA-0009', 'build:TA-0003', 'use:expand']);
   assert.equal(result.next.phase, 'consolidate-2');
+});
+
+test("enough new bugs send the whole list back to the triage, at a launch's start alone", async () => {
+  const bug = (n) => ({ id: `TA-${String(n).padStart(4, '0')}`, kind: 'bug', title: 'b', blocked: false });
+  let entries = [bug(1), bug(2), bug(3)];
+  const answer = (label) => {
+    if (label === 'queue') return { entries, skipped: '' };
+    if (label.startsWith('finish:')) entries = entries.filter((e) => !label.endsWith(e.id));
+    if (label === 'finish:TA-0001') entries = [...entries, ...Array.from({ length: 19 }, (_, i) => bug(10 + i))];
+    return healthy(label);
+  };
+  const args = { phase: 'expand', pairs: false, priority: [{ cause: 'c', ids: ['TA-0003'], sites: [] }] };
+  const first = await launch(args, answer);
+  assert.deepEqual(first.labels.filter((l) => /^(build|triage)/.test(l)).slice(0, 4), ['build:TA-0003', 'build:TA-0001', 'build:TA-0002', 'build:TA-0010'], 'what came in waits behind what is in order, and stops nothing');
+  assert.deepEqual(first.result.next.sorted, ['TA-0003', 'TA-0001', 'TA-0002']);
+  const few = await launch({ ...first.result.next }, answer);
+  assert.ok(!few.labels.includes('triage'), 'a dozen new ones do not');
+
+  entries = Array.from({ length: 20 }, (_, i) => bug(40 + i));
+  const many = await launch({ ...first.result.next }, answer);
+  assert.deepEqual(many.labels, ['preflight', 'queue', 'triage']);
+  assert.deepEqual([many.result.status, many.result.next.sorted], ['checkpoint', null]);
+  const after = await launch({ ...many.result.next }, answer);
+  assert.equal(after.labels[2], 'build:TA-0040');
+  assert.equal(after.result.next.sorted.length, 20);
+});
+
+test('what a second look finds is mended on master and looked at again; only a mend that fails undoes the item', async () => {
+  const queue = [{ ...finding('merge A into B'), slice: 'core', id: 'C1R1-01' }];
+  const wrong = (text) => ({ pass: false, mustFix: [{ file: 'A.cs', finding: text, evidence: 'e' }], outside: [], skipped: '' });
+  const ofItem = (labels) => labels.filter((l) => /^(build|mend|second|revert):/.test(l)).map((l) => l.split(':')[0]);
+  const run = (looks, over = () => undefined) => launch({ queue, base: 'h0' }, (l) => (over(l) !== undefined ? over(l)
+    : l.startsWith('second:') && looks.length ? looks.shift() : l.startsWith('mend:') ? { outcome: 'committed', note: '', commit: 'm1', outside: [], urgent: [], skipped: '' } : healthy(l)));
+
+  const mended = await run([wrong('the page jumps')]);
+  assert.deepEqual(ofItem(mended.labels), ['build', 'second', 'mend', 'second']);
+  assert.match(mended.prompt('mend:C1R1-01'), /committed to master as `c1`[^]*the page jumps[^]*Drive what was found/);
+  const again = nth(mended, 'second:C1R1-01', 1);
+  assert.match(again, /found what is below in `c1`, and a mender answered it on master in `m1`[^]*the page jumps[^]*Look only at the mend: `git -C R show m1`/);
+  assert.doesNotMatch(again, /diff t1/);
+  assert.deepEqual([mended.result.next.outcomes['C1R1-01'], mended.result.next.pending], ['committed', {}]);
+  assert.equal(mended.result.accounted[0].commit, 'm1');
+
+  const twice = await run([wrong('the page jumps'), wrong('now it stands still')]);
+  assert.deepEqual(ofItem(twice.labels), ['build', 'second', 'mend', 'second', 'revert', 'build', 'second'], 'one mend to an attempt');
+  assert.match(twice.prompt('revert:C1R1-01'), /`c1` failed its second look, and so did the mend `m1`[^]*after `t1\^1`[^]*that is m1, c1 and any/);
+  assert.match(nth(twice, 'build:C1R1-01', 1), /attempt 2 of 2[^]*the page jumps[^]*now it stands still/);
+
+  const beyond = await run([wrong('the approach fails')], (l) => (l.startsWith('mend:') ? { outcome: 'failed', note: 'n', commit: '', outside: [], urgent: [], skipped: '' } : undefined));
+  assert.deepEqual(ofItem(beyond.labels), ['build', 'second', 'mend', 'revert', 'build', 'second']);
+
+  assert.match(again, /finisher then answered their findings and committed `c1`/);
+  assert.match(nth(beyond, 'build:C1R1-01', 1), /the approach fails[^]*"the mender"[^]*"finding": "n"/, 'the next builder hears why');
+
+  const none = { outcome: 'refuted', note: 'it stands still', commit: '', outside: [], urgent: [], skipped: '' };
+  const refuted = await run([wrong('the page jumps')], (l) => (l.startsWith('mend:') ? none : undefined));
+  assert.deepEqual(ofItem(refuted.labels), ['build', 'second', 'mend', 'second'], 'a finding that does not hold undoes nothing');
+  assert.match(nth(refuted, 'second:C1R1-01', 1), /found "the page jumps", and a mender could confirm none of it: it stands still[^]*diff t1 c1/);
+  const stands = await run([wrong('the page jumps'), wrong('it does jump')], (l) => (l.startsWith('mend:') ? none : undefined));
+  assert.deepEqual(ofItem(stands.labels), ['build', 'second', 'mend', 'second', 'mend', 'revert', 'build', 'second'], 'one that is found again, and refuted again, does');
+  assert.equal(refuted.result.next.outcomes['C1R1-01'], 'committed');
+
+  const dead = await run([wrong('the page jumps')], (l) => (l.startsWith('mend:') ? null : undefined));
+
+  assert.deepEqual([dead.result.status, dead.result.reason], ['halted', 'dead agent: the mender, on C1R1-01']);
+  const resumed = await launch({ ...dead.result.next }, (l) => (l.startsWith('mend:') ? { outcome: 'committed', note: '', commit: 'm1', outside: [], urgent: [], skipped: '' } : healthy(l)));
+  assert.deepEqual(ofItem(resumed.labels), ['mend', 'second'], 'a dead mender is followed by another');
 });
 
 /** A round of bugs, four unless `count` says otherwise, each paired with the first candidate offered; `over` answers a label before the healthy stubs do. */
@@ -433,7 +557,7 @@ test("a second look reads the finisher's changes alone; a failed one is reverted
     : reviewed(label));
   const retried = await launch({ queue, base: 'h0' }, failsOnce);
   assert.deepEqual(ofItem(retried.labels),
-    ['build:C1R1-01', ...reviews, 'finish:C1R1-01', 'second:C1R1-01', 'revert:C1R1-01', 'build:C1R1-01', ...reviews, 'finish:C1R1-01', 'second:C1R1-01']);
+    ['build:C1R1-01', ...reviews, 'finish:C1R1-01', 'second:C1R1-01', 'mend:C1R1-01', 'revert:C1R1-01', 'build:C1R1-01', ...reviews, 'finish:C1R1-01', 'second:C1R1-01']);
   assert.match(retried.prompt('revert:C1R1-01'), /c1[\s\S]*the fix left the title empty/);
   const rebuild = retried.calls.filter((c) => c.label === 'build:C1R1-01')[1].prompt;
   assert.match(rebuild, /none of the earlier change is in it[\s\S]*the page lost its title[\s\S]*the fix left the title empty/);
@@ -507,8 +631,9 @@ test('a stop request, a dead preflight and a failed preflight each end the launc
 
   const last = await launch({ phase: 'consolidate-2', round: 3, usePassDone: true }, healthy);
   assert.equal(last.result.status, 'done');
-  const closing = await launch({ phase: 'consolidate-2', round: 3 }, healthy);
+  const closing = await launchPass({ phase: 'consolidate-2', round: 3 }, healthy);
   assert.ok(closing.labels.includes('use:consolidate-2'), 'the last consolidation still ends with a use pass');
+  assert.ok(closing.labels.includes('visit:keyboard'), 'by the keyboard too');
 
   const bare = await workflow(async () => assert.fail('no agent starts without args'), async () => [], () => {}, undefined);
   assert.equal(bare.status, 'refused');

@@ -7,8 +7,8 @@ export const meta = {
     { title: 'Queue', detail: "the expansion's root-cause groups, then the next TODO-AGENT.md entry in kind order" },
     { title: 'Build', detail: 'one builder per item, two items side by side where they can share a step' },
     { title: 'Review', detail: 'correctness, fidelity and lean, read-only, in parallel; then a second look at what the finisher changed' },
-    { title: 'Finish', detail: 'confirm and fix the findings, run the checks, commit; a pair is combined and checked once; a revert when the second look fails' },
-    { title: 'Use', detail: "a stand-in use pass once expansion's fixes are done, at its end, and after the last consolidation" },
+    { title: 'Finish', detail: 'confirm and fix the findings, run the checks, commit; a pair is combined and checked once; what a second look finds is mended, and undone when a second one fails' },
+    { title: 'Use', detail: "stand-in use passes by several kinds of visitor: when the session asks for one, once expansion's fixes are done, at its end, and after the last consolidation" },
   ],
 }
 // CLAUDE.md points here. The launching session, left open, runs this script and keeps its state, since the script
@@ -31,7 +31,7 @@ export const meta = {
 //   `started` label in the folder's journal.jsonl with no `result`, its id after the role, as in `build:C1R1-03`; a
 //   `land:` label adds none), and handle it as a halt by a dead agent. A launch that ended in an error, with no result, is a halt by a dead agent
 //   too; its args stay as they were, and the work since its last checkpoint is found again through git or redone: an
-//   item it committed and did not revert goes in the args' `pending`, as { item: { id, kind, title }, tree: '<commit>^', commit, note,
+//   item it committed and did not revert goes in the args' `pending` by its own commit, never by a `mend:` after it, as { item: { id, kind, title }, tree: '<commit>^', commit, note,
 //   findings: [] }, for the second look it may not have had. An
 //   output file holding the result: handle the return. No launch active and the last return a halt the watchdog
 //   relaunches: launch.
@@ -45,14 +45,17 @@ export const meta = {
 //     until it resets and a relaunch before then dies the same way. An agent whose transcript ends in `Prompt is too
 //     long` died of its item's size instead: its change is in its copy, or in the stash the next agent there made. Put
 //     what it finished and that stash's commit id in the args' `earlier` for the item, for the next builder to take up.
-//   - `halted` by items blocked in a row, by three landers in a row or by a revert, `stopped` or `done`: no relaunch; delete the watchdog job. For `done`, end
+//   - `halted` by items blocked in a row, by three landers in a row, by three scribes of a use pass in a row or by a revert, `stopped` or `done`: no relaunch; delete the watchdog job. For `done`, end
 //     log.md with the run's report: the commits, the TODO-AGENT.md and TODO-OWNER.md entries and DEFAULTS.md lines the
 //     run added, and the items blocked.
 // - A stop: when Brian asks the session to stop the run, it creates `stop`, and the run stops before its next item.
 //   Resuming deletes it, launches and creates the watchdog again.
-// - `hold` in state.json's args: while it is set, expansion works only its bugs, round after round, and returns
+// - `hold` in state.json's args: while it is set, expansion works only its bugs, and returns
 //   `stopped` once none is left; clearing it lets the rulings, features and polish begin, on Brian's word alone. At that
 //   stop the session works the entries `blocked: small, for the batch outside the run` (process.md).
+// - `useDue` in state.json's args: the day the session asks for a use pass, in expansion alone. The next launches make
+//   it once nothing is left to land or to look at, two visitors to a launch and each launch a checkpoint; then every open
+//   bug is triaged anew.
 // - `pairs` in state.json's args: unless it is false, expansion works two items in one step wherever two can share it
 //   (owner ruling, 2026-12-22). Each is built, reviewed and fixed in a git worktree of its own, lanes/a and lanes/b in
 //   the state folder, with its own app port, database and browsers; one lander then combines them on master, runs one
@@ -86,8 +89,10 @@ const next = {
   blocksInARow: A.blocksInARow ?? 0,
   outcomes: { ...A.outcomes }, attempts: { ...A.attempts }, deaths: { ...A.deaths }, earlier: { ...A.earlier },
   pending: { ...A.pending },
-  // The bugs of the round being worked, those worked at once whatever the round, and Brian's hold on the rulings.
-  batch: A.batch ?? null, urgent: A.urgent ?? [], hold: A.hold ?? false,
+  // A use pass the session asks for, and what the visitors of the pass under way have reported.
+  useDue: A.useDue ?? null, visits: { ...A.visits },
+  // The bugs the last triage put in order, those worked before any other, and Brian's hold on the rulings.
+  sorted: A.sorted ?? null, urgent: A.urgent ?? [], hold: A.hold ?? false,
   // Pairs: whether they are made, the items that cannot share a step, and a pair on its way from its copies to master.
   pairs: A.pairs ?? true, alone: A.alone ?? [], landing: A.landing ?? null,
 }
@@ -95,6 +100,9 @@ const accounted = [], steps = []
 // A launch returns a checkpoint after this many items, which bounds what a stopped launch loses and keeps every launch
 // far below the runtime's limit on agents.
 const ITEMS_PER_LAUNCH = 10
+// This many bugs come in since the last triage have a launch start with the next: it takes about ten minutes, and a bug
+// waits for it no longer than a launch or two.
+const NEW_BUGS_PER_TRIAGE = 20
 let worked = 0
 const end = (status, reason) => ({ status, reason, steps, accounted, next })
 const call = (label, prompt, opts) => {
@@ -115,8 +123,9 @@ const TREE = { type: 'string', description: 'for built: the id `git stash create
 const FAULTS = { type: 'array', items: obj({ finding: S, entry: { type: 'string', description: 'the TA- id of the TODO-AGENT.md entry that covers it, or the NEW- number of its draft in lists.md' } }) }
 const BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'queued', 'parked', 'failed', 'stop-requested'), note: S, commit: S, tree: TREE })
 const REVIEW = report({ findings: { type: 'array', items: obj({ severity: oneOf('must-fix', 'should-fix', 'note'), file: S, finding: S, evidence: S }) } })
-const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S, outside: FAULTS,
-  urgent: { type: 'array', items: S, description: 'of the entries you wrote, the ids of the bugs that can lose or corrupt stored data or show private content to someone who may not see it' } })
+const URGENT = { type: 'array', items: S, description: 'of the entries you wrote, the ids of the bugs that can lose or corrupt stored data or show private content to someone who may not see it' }
+const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S, outside: FAULTS, urgent: URGENT })
+const MEND = report({ ...FINISH.properties, outcome: oneOf('committed', 'refuted', 'failed') })
 const SECOND = report({ pass: B, mustFix: { type: 'array', items: obj({ file: S, finding: S, evidence: S }) }, outside: FAULTS })
 const PAIR = report({ stop: B, beside: { type: 'string', description: 'the id of the item to work beside it, or empty' }, why: S })
 const LANE_BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'alone', 'failed'), note: S,
@@ -126,18 +135,19 @@ const LAND = report({ outside: FAULTS,
   items: { type: 'array', items: obj({ id: S, outcome: oneOf('committed', 'conflict', 'failed'), commit: S, note: S }) },
   added: { type: 'array', items: obj({ item: S, draft: { type: 'string', description: 'its NEW- number in that item\'s lists.md' }, id: { type: 'string', description: 'the TA- id it got' } }) } })
 const REVERT = report({ outcome: oneOf('reverted', 'failed'), note: S, commit: S })
-const USE = report({ entries: L, commit: S })
+const VISIT = report({ defects: { type: 'array', items: obj({ where: S, did: S, expected: S, happened: S }) } })
+const USE = report({ entries: L, commit: S, urgent: URGENT })
 
 const common = (w = MAIN) => `
 ## The run
-- Repo ${R}, on master. You are one agent of The Canalave Library's run (.claude/workflows/tcl-run.js), which works one item, or one pair of items, at a time; only an item's builder, finisher and reverter, a pair's lander, or the use pass, write to the repo.${w.lane ? `
-- Your item is one of a pair. Each is worked in a git worktree of its own, on no branch: yours is ${w.dir}. Every file you read, change, build, test or run is your copy's, by its full path, and every command starts with \`cd "${w.dir}" &&\`, since your shell starts in ${R} each time; only a commit does not, which the commit guard wants as a command of its own: \`git -C "${w.dir}" commit -F <message file>\`. A path under ${R} that an entry, a finding or a rule names means the same path in your copy. Write nowhere else but ${STATE}/scratch/<item id>/.
+- Repo ${R}, on master. You are one agent of The Canalave Library's run (.claude/workflows/tcl-run.js), which works one item, or one pair of items, at a time; only an item's builder, finisher, mender and reverter, a pair's lander, or the use pass, write to the repo.${w.lane ? `
+- You work beside another agent, each in a git worktree of its own, yours on no branch: ${w.dir}. Every file you read, change, build, test or run is your copy's, by its full path, and every command starts with \`cd "${w.dir}" &&\`, since your shell starts in ${R} each time; only a commit does not, which the commit guard wants as a command of its own: \`git -C "${w.dir}" commit -F <message file>\`. A path under ${R} that an entry, a finding or a rule names means the same path in your copy. Write nowhere else but ${STATE}/scratch/<item id>/.
 - Some rule files (.claude/rules/) load by path for ${R} alone. Before you change or review a file, Read the first line of the same path under ${R}, or of a file beside it if yours is new: that brings the rules which govern it.
 - The stash is shared with every other tree: name what you push, and never pop, apply or drop.` : `
 - Before every commit, CLAUDE.md's checks pass; the plugin's list check is \`node "C:/Users/Brian/Documents/GitHub/brians-claude-code-plugin/scripts/check-lists.mjs"\`.`}
 - Commits, from a message file in ${STATE}/scratch/<item id>/ as CLAUDE.md says: the subject starts with the item's id; never quote Brian; end with a blank line and \`Co-Authored-By: ${MODEL} <noreply@anthropic.com>\`.
 - The app, by the run-server skill's server-only path on port ${w.port}${w.lane ? ` with database ${w.db}: \`scripts/start-dev-server.ps1 -Background -Port ${w.port} -Database ${w.db}\` starts it, \`scripts/stop-dev-server.ps1 -Port ${w.port}\` stops it, and never without those arguments, since the other copy runs its own; where a skill or a rule names port 5028 or another database, yours are these` : ''}: stop it before any build or test, since the running app locks the build output. Wipe and reseed its database (\`scripts/reset-dev-db.ps1${w.lane ? ` -ServerPort ${w.port} -Database ${w.db}` : ''}\`) whenever your work needs a fresh seed, without asking: Brian backed his workbench up before the run, so the skill's ask-before-wiping does not apply to the run.
-- Browsers: only the preflight, an item's builder, correctness reviewer and second look, and the use pass drive one, and only \`${w.browsers[0]}\` and \`${w.browsers[1]}\`; every other agent drives none. Whatever a \`browser_evaluate\` awaits is raced against a timer of its own of at most 60 seconds, since nothing else ends the call (incident 2026-12-23: a promise that never settled held a second look for a quarter of an hour, until its tab was closed from outside).
+- Browsers: only the preflight, an item's builder, correctness reviewer, second look and mender, and the use pass drive one, and only \`${w.browsers[0]}\` and \`${w.browsers[1]}\`; every other agent drives none. Whatever a \`browser_evaluate\` awaits is raced against a timer of its own of at most 60 seconds, since nothing else ends the call (incident 2026-12-23: a promise that never settled held a second look for a quarter of an hour, until its tab was closed from outside).
 - Wait for a long command in the foreground, never by ending your turn: your turn is your whole run, and ending it returns your result. Never let one tool call wait more than 4 minutes, since your prompt cache lapses after 5 minutes without a request and rewriting it costs far more than a check-in: start a long command, such as a full \`node scripts/check.mjs\`, in the background with its output in a log, then block on that log in foreground calls of at most 240000 ms each until it exits.
 - Files of your own, such as logs, probes and copies of the code, go in ${STATE}/scratch/<item id>/. The session's scratchpad is one folder for every agent and for the session that launched you, whatever you are told of it, so take nothing out of it. Delete only what you made yourself, each by its full path, never by a wildcard or a folder others use (incident 2026-12-23: a reviewer emptied the scratchpad, and with it the session's own scripts).
 - Never wait for Brian: what only he could settle takes a default, recorded, or is parked as your mode's skill says. Never touch another repo.
@@ -169,8 +179,8 @@ const auditPrompt = (slice, P) => `You are the read-only audit of the \`${slice}
 Read ${skill('consolidation')} whole: its audit section is your brief.${next.round === 2 ? ` The first round's commits follow ${next.base}, and your slice's first audit ${next.leftOut.includes(slice) ? 'left findings out' : 'left nothing out'}. The first round already reported these in your slice, with what came of each; report none of them again:
 ${JSON.stringify(next.reported.filter(f => f.slice === slice).map(({ finding, outcome }) => ({ finding, outcome })), null, 1)}` : ''}`
 
-const TRIAGE_PROMPT = `You are the read-only triage of the expansion phase's queue, at its start or after a use pass added to it, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
-Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the open bugs, and any polish entry with the same cause, by root cause: a defect or a missing control that one fix would settle, in code all of them go through or by the same correction in each place. Read the code each entry names to confirm the cause is shared, and keep apart an entry that only looks like the others. For each cause, search the whole codebase for every other place with the same mistake, and confirm each by reading it: the same correction must apply there. Leave out every ruling, every feature and every entry with a \`blocked:\` line. Order the groups foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first. An entry is in at most one group, and a bug that shares its cause with none is a group of its own. For each group give its cause in one sentence, its entries' ids, the most foundational first, and the other places you confirmed.`
+const TRIAGE_PROMPT = `You are the read-only triage of the expansion phase's queue, at its start or once enough has been added to it, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
+Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the open bugs, and any polish entry with the same cause, by root cause: a defect or a missing control that one fix would settle, in code all of them go through or by the same correction in each place. Read the code each entry names to confirm the cause is shared, and keep apart an entry that only looks like the others. For each cause, search the whole codebase for every other place with the same mistake, and confirm each by reading it: the same correction must apply there. Leave out every ruling, every feature and every entry with a \`blocked:\` line. Order the groups so: first those that can lose or corrupt stored data or show someone what they may not see; then foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first, and of two alike the one people meet in normal use before the one that needs bad timing or a fault around them, and otherwise the older. An entry is in at most one group, and a bug that shares its cause with none is a group of its own. For each group give its cause in one sentence, its entries' ids, the most foundational first, and the other places you confirmed.`
 
 const QUEUE_PROMPT = `Read ${R}/TODO-AGENT.md's entry headings and \`blocked:\` lines (\`grep -n -e '^### TA-' -e '^- blocked:' TODO-AGENT.md\`) and return every entry: its id, its kind (the heading's second field), its title, and whether it has a \`blocked:\` line. Edit nothing.`
 
@@ -234,7 +244,7 @@ ${JSON.stringify(findings, null, 1)}${earlier.length ? `
 ## Findings from an earlier attempt or launch on this item, which the change may since have fixed
 ${JSON.stringify(earlier, null, 1)}` : ''}
 ## Do
-1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed, and with it every other place with the item's own mistake that the change missed, as the mode's skill says${mode === 'expansion' ? `: count first the product files these places would add to the reviewed change, and where they are more than about five, correct none of them and put them all in one entry, though a reviewer calls each a must-fix` : ''}; a confirmed finding outside the item becomes a TODO-AGENT.md entry, ${mate ? 'drafted in lists.md under its NEW- number' : "committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own"}. Every fault outside the item that you or a reviewer saw and you confirmed, however small, goes in \`outside\` with the id of the entry that covers it: one you wrote, or one already in the list. In \`urgent\`, name those of the entries you wrote that cannot wait for the next grouping round.
+1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed, and with it every other place with the item's own mistake that the change missed, as the mode's skill says${mode === 'expansion' ? `: count first the product files these places would add to the reviewed change, and where they are more than about five, correct none of them and put them all in one entry, though a reviewer calls each a must-fix` : ''}; a confirmed finding outside the item becomes a TODO-AGENT.md entry, ${mate ? 'drafted in lists.md under its NEW- number' : "committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own"}. Every fault outside the item that you or a reviewer saw and you confirmed, however small, goes in \`outside\` with the id of the entry that covers it: one you wrote, or one already in the list. In \`urgent\`, name those of the entries you wrote that cannot wait for the next triage.
 ${mate ? `2. Verify: after your last edit, build the solution and run the tests that cover the change, picked by class. The full check and the list check are the lander's, on both items together: run neither, though CLAUDE.md asks for them before a commit. Drive no app: a second look in a fresh context reads what you changed and drives it before the item counts as done.
 3. Commit the item in your copy, in one commit, from ${STATE}/scratch/${item.id}/message.txt, written afresh, listing the findings you refuted and why. It carries the change to the lander, who writes it to master under the same message once the full check has passed on the pair: say nothing in it of a full check. ${STATE}/scratch/${item.id}/lists.md is final too.
 4. Your outcome: committed, with your copy's commit; or failed, no passing and verified change after real effort: set the changes aside with \`git -C ${w.dir} stash push -u -m "tcl-run ${item.id} finisher, ${D}"\`. Your copy is clean when you return.` : `2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, after your last edit. It is usually the first full check this change meets, so a failure far from the change may still be the change's: read it before calling it random. ${RANDOM} Drive no app: a second look in a fresh context reads what you changed and drives it before the item counts as done.
@@ -258,23 +268,61 @@ Return every item: committed, with its commit on master; or conflict or failed, 
 // The finisher's changes get an independent look, since agents judging their own work skew positive (owner ruling).
 const secondPrompt = (item, mode, p, w) => `You are the read-only SECOND LOOK at ${item.id}, in a fresh context: edit nothing and commit nothing. ${common(w)}
 ## What happened
-The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}. The reviewers read its builder's change as the tree \`${p.tree}\`. Its finisher then answered their findings, below, and committed \`${p.fixed ?? p.commit}\`; the commit's message lists the findings it refuted and why.${p.fixed ? ` A lander then wrote it to master as \`${p.commit}\`, where it may stand beside another item's change.` : ''}
-${JSON.stringify(p.findings, null, 1)}
+The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}. The reviewers read its builder's change as the tree \`${p.tree}\`. Its finisher then answered their findings${p.mended ? '' : ', below,'} and committed \`${p.fixed ?? p.mended ?? p.commit}\`; the commit's message lists the findings it refuted and why.${p.mended ? ` An earlier second look found what is below in \`${p.mended}\`, and a mender answered it on master in \`${p.commit}\`.` : ''}${p.refuted ? ` An earlier second look found "${p.asked.map(m => m.finding).join(' | ')}", and a mender could confirm none of it: ${p.refuted} Judge that afresh with the rest.` : ''}${p.fixed && !p.mended ? ` A lander then wrote it to master as \`${p.commit}\`, where it may stand beside another item's change.` : ''}
+${JSON.stringify(p.mended ? p.asked : p.findings, null, 1)}
 ## Do
 ${w.lane ? `First: ${toMaster(w)}
-` : ''}Look only at what changed after the review: \`git -C ${R} diff ${p.tree} ${p.fixed ?? p.commit}\`${p.fixed ? `, the finisher's; and what the lander made of it, its mends and the lines in the lists: \`cd "${R}" && git diff ${p.fixed} ${p.commit} -- $(git diff --name-only --no-renames ${p.fixed}^ ${p.fixed}; git diff --name-only --no-renames ${p.commit}^ ${p.commit})\`. A line there that neither \`git -C ${R} show ${p.commit}\` nor \`git -C ${R} show ${p.fixed}\` has is another item's` : ''}.
-1. Read the diff against the findings: does each fix do what its finding asked, does any change break behaviour, a check, a ruling of Brian's (.claude/rules/) or a DEFAULTS.md line, and was any must-fix refuted wrongly?${p.fixed ? ' A place left in a file of the item it landed with, an entry listing it, was rightly left. Is the item whole on master, its entry gone and its lines in the lists there?' : ''}
+` : ''}${p.mended ? `Look only at the mend: \`git -C ${R} show ${p.commit}\`` : `Look only at what changed after the review: \`git -C ${R} diff ${p.tree} ${p.fixed ?? p.commit}\`${p.fixed ? `, the finisher's; and what the lander made of it, its mends and the lines in the lists: \`cd "${R}" && git diff ${p.fixed} ${p.commit} -- $(git diff --name-only --no-renames ${p.fixed}^ ${p.fixed}; git diff --name-only --no-renames ${p.commit}^ ${p.commit})\`. A line there that neither \`git -C ${R} show ${p.commit}\` nor \`git -C ${R} show ${p.fixed}\` has is another item's` : ''}`}.
+1. Read the diff against the findings: does each fix do what its finding asked, does any change break behaviour, a check, a ruling of Brian's (.claude/rules/) or a DEFAULTS.md line, and was any must-fix refuted wrongly?${p.fixed && !p.mended ? ' A place left in a file of the item it landed with, an entry listing it, was rightly left. Is the item whole on master, its entry gone and its lines in the lists there?' : ''}
 2. Run the tests that cover the changed code. If the diff changes what the app does, start the app, drive the surfaces it touches with your own browsers as the users they serve, in server and WebAssembly mode as the run-server skill says, and stop the app.
 3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. Every other fault you saw, however small, goes in \`outside\` with the id of the TODO-AGENT.md entry that covers it, or none; the item's own among them when you pass it, since a failed one is undone.`
 
-const revertPrompt = (item, mode, attempt, p) => `You are the reverter of ${item.id}, attempt ${attempt} of 2. ${COMMON}
-${describe(item, mode)}. Its commit \`${p.commit}\` failed its second look:
+const mendPrompt = (item, mode, p) => `You are the mender of ${item.id}, in a fresh context. ${COMMON}
+${describe(item, mode)}. The mode's rules: ${skill(mode)}. It was built, reviewed, corrected and committed to master as \`${p.commit}\`, and its second look found this:
 ${JSON.stringify(p.mustFix, null, 1)}
-Undo the item's own commits so that it can be built afresh: those after \`${p.tree}^1\` whose subject starts with ${item.id}, that is ${p.commit} and any \`move only:\` commit before it, but no commit that only adds TODO-AGENT.md entries. Revert them newest first with \`git -C ${R} revert --no-commit\`, keeping what later commits changed, run CLAUDE.md's checks, then commit once from a message file, its subject starting with "${item.id} revert:" and naming the must-fix findings${lastTry(mode, attempt)}. Your outcome: reverted, with the revert's commit; or failed, the tree clean.`
+Its reviewers had found this before, which its finisher answered:
+${JSON.stringify(p.findings, null, 1)}
+If \`git -C ${R} log --oneline ${p.commit}..HEAD --grep "^${item.id} mend:"\` shows a commit, an earlier mender made it: report it as yours.
+1. Read the change, \`git -C ${R} show ${p.commit}\`, and confirm each thing the second look found against the tree and, where it shows there, on the running app: it can be wrong. Name one that does not hold in the commit's message, with why; where none holds, change nothing: your outcome is refuted.
+2. Correct what was found where it stands, by the smallest change that does it without bringing back what the item corrected, with a test that fails without it wherever a tier can see it. Change nothing else. Where the item's approach itself is what fails, or the correction reaches more than about three product files, change nothing: your outcome is failed, and the item is undone and built afresh.
+3. Drive what was found, as its evidence describes it, on the running app, and see that it no longer happens; then stop the app and run every check, \`node scripts/check.mjs\` without \`--full\`. ${RANDOM}
+4. Commit in one commit, its subject starting with "${item.id} mend:".
+Your outcome: committed, with the commit; refuted, your note saying why each finding does not hold; or failed, your note saying why for the next builder. The tree is clean when you return. A fault outside the finding goes in \`outside\` with the id of the entry that covers it, or none.`
+const revertPrompt = (item, mode, attempt, p) => `You are the reverter of ${item.id}, attempt ${attempt} of 2. ${COMMON}
+${describe(item, mode)}. Its commit \`${p.mended ?? p.commit}\` failed its second look${p.mended ? `, and so did the mend \`${p.commit}\`` : ''}:
+${JSON.stringify(p.mustFix, null, 1)}
+Undo the item's own commits so that it can be built afresh: those after \`${p.tree}^1\` whose subject starts with ${item.id}, that is ${p.mended ? `${p.commit}, ${p.mended}` : p.commit} and any \`move only:\` commit before it, but no commit that only adds TODO-AGENT.md entries. Revert them newest first with \`git -C ${R} revert --no-commit\`, keeping what later commits changed, run CLAUDE.md's checks, then commit once from a message file, its subject starting with "${item.id} revert:" and naming the must-fix findings${lastTry(mode, attempt)}. Your outcome: reverted, with the revert's commit; or failed, the tree clean.`
 
-const usePrompt = stage => `You are the stand-in use pass ${stage ? `of phase ${next.phase}, once its root-cause groups and its bugs are fixed and before its rulings, features and polish` : `at the end of phase ${next.phase}`}, in a fresh context. ${COMMON}
-Use the site the way its people would, beyond any diff: start the app and, with your own browsers, as a reader signed out and as the seeded member, author and moderator (signed in through /dev/wu12/login-as/<user>), do what each comes to the site to do: find and read stories, follow, comment, write and publish, moderate, in both render modes. Note every defect you meet: what you did, what you expected, what happened. Stop the app.
-For each defect that happens again when you repeat it, write one TODO-AGENT.md entry, kind bug or polish, by the plugin's TODO-AGENT.md rules, unless an entry already covers it; commit the entries in one commit, its subject starting with "use ${next.phase}${stage ? ` ${stage}` : ''}". Report each entry's id.`
+// Who uses the site in a use pass, each an agent of its own.
+const VISITORS = [
+  { key: 'newcomer', as: 'someone who has never seen the site: look around signed out, register, confirm the address, fill in the profile and the settings, sign out and in again, and recover a forgotten password' },
+  { key: 'reader', as: 'a member who reads: find stories by Discover, the search, its filters, the tags and the tree search; read chapters; keep marks, bookshelves and lists; comment, reply and recommend; follow and vouch for people; read the notifications; write messages with another member; join a group and take part' },
+  { key: 'author', as: 'a member who writes: make a story with its tags, characters, pairings and cover, write chapters on the site and import some from a file, keep drafts and versions, put chapters in arcs, publish; make a series, a blog post with a poll and a group with folders; answer comments and recommendations; then change and delete what was made' },
+  { key: 'moderator', as: 'a moderator, and an admin where only one can: the submissions, the reports, the members and their accounts, the tags and custom names, the spotlight, the announcements and the removal of content, each seen afterwards by the member it is about' },
+  { key: 'phone', as: 'a reader and then an author on a phone: a window of 375 by 667 pixels, then one 320 wide, then one on its side, with long names, titles and texts among what you read and write' },
+  { key: 'keyboard', as: 'a reader and then an author who uses the keyboard alone and hears the page through a screen reader: only real key presses, never a click; at each step where the focus is, where it goes, and what the accessibility tree calls the control, the message or the dialog' },
+]
+// The keyboard waits for the pass on the fixed site: until the dialogs and menus all pages share are right, it would
+// report those again on every page (chosen by the owner, 2026-12-24).
+const visitors = stage => VISITORS.filter(v => v.key !== 'keyboard' || stage !== 'asked')
+const visitId = (v, stage) => `use-${next.useDue ?? `${next.phase}${stage ? `-${stage}` : ''}`}-${v.key}`
+const visitPrompt = (v, stage, w) => `You are one visitor of a stand-in use pass of The Canalave Library, in a fresh context: edit no file of the repo and commit nothing. ${common(w)}
+Your item id, for the name of your folder, is ${visitId(v, stage)}. Note in report.md there each part of the site you have done and each defect as you meet it, since a visitor who dies has told no one else. If that file is there already, one of your kind has died: go on from where it stopped, and report its defects with yours.
+## Do
+${w.lane ? `First: ${toMaster(w)}
+` : ''}Start the app on a fresh seed and, with your own browsers, use the site as ${v.as}. The seeded people sign in through /dev/wu12/login-as/<user>, as the run-server skill says. No mail is sent here: registering shows its confirmation link on the page, and what any other page says was mailed goes no further.
+1. Look at no code, no test and none of the lists (TODO-AGENT.md, TODO-OWNER.md, DEFAULTS.md): they would lead you past what a person meets. The site has known faults and you will meet some; whether one is known is for the scribe, who reads every report, never for you.
+2. Go everywhere by what the pages show, starting from the home page. What this visitor comes to do and finds no way to is a defect, though its page opens at an address typed in; type it then, and go on from there.
+3. Do each thing to its end, and look at what came of it: on the page, wherever else it shows, and after a reload; what the pages show counts here, not the database. Make the ordinary slips too: a field left empty, a wrong value, the back button, a second try. Do some of it in server mode and some in WebAssembly mode, as the run-server skill says.
+4. Repeat a defect once and keep it, in a few lines, only if it happens again. Look for no cause, get past it by whatever way a person would find, and go on: how much of the site you use counts for more than how well one defect is described.
+5. Whether a page is confusing or pleasing is for people to judge: leave it out.
+6. Stop the app.
+Report each defect: where, as whom and in which mode; what you did; what you expected; what happened.`
+
+const usePrompt = stage => `You are the scribe of a stand-in use pass ${stage === 'asked' ? `in the middle of phase ${next.phase}, before its known bugs are all fixed` : stage ? `of phase ${next.phase}, once its root-cause groups and its bugs are fixed and before its rulings, features and polish` : `at the end of phase ${next.phase}`}, in a fresh context. ${COMMON}
+Agents have used the site as several kinds of visitor and reported these defects:
+${JSON.stringify(next.visits, null, 1)}
+${visitors(stage).filter(v => !next.visits[v.key]).map(v => `The ${v.key} died before reporting; what it noted is in ${STATE}/scratch/${visitId(v, stage)}/report.md, if anywhere.\n`).join('')}The visitors read none of the lists, so much of this is known. Take one visitor's reports at a time, each defect together with what the others say of it, and commit after each visitor; what a commit of this pass has already settled, a scribe who died had done. Where an entry covers a defect, its \`why:\` says in a few words that this use pass met it, which the triage goes by, what the reports show beyond the entry is added, and its kind is corrected where the expansion skill's test gives another between \`bug\` and \`polish\`. For each other one, read the code it comes from, and drop it, saying why in the commit's body, if a ruling in .claude/rules/ or a DEFAULTS.md line asks for what happened, it is a feature the site does not have, or the code no longer does it; otherwise write one TODO-AGENT.md entry by the plugin's rules: a \`bug\` or \`polish\`, as the expansion skill (${skill('expansion')}) tells them apart; its \`why:\` says who saw it and how. Each commit's subject starts with "use ${next.phase}${stage ? ` ${stage}` : ''}". Report each new entry's id, a dead scribe's included, and the last commit.`
 
 // What the run keeps of one item: its outcome, its attempts and deaths, and the findings its next attempt starts from.
 const tracker = item => {
@@ -305,7 +353,9 @@ const tracker = item => {
   return { id, attempt, account, block, setApart, died, failed }
 }
 
-// A commit counts once its second look passes; one that fails is reverted, and the item goes to its next attempt.
+// A commit counts once its second look passes. What one finds is mended on master, once, and looked at again; when that
+// fails too, or cannot be mended, the item is reverted and goes to its next attempt (owner ruling, 2026-12-24: two
+// items undone in a night for one line each took 27 dollars and an hour and a half to build again).
 async function look(item, mode, w = MAIN) {
   const { id, attempt } = tracker(item), p = next.pending[id]
   if (p.passed || p.mustFix || next.deaths[id] >= 3) return
@@ -321,19 +371,36 @@ async function settle(item, mode) {
   if (p.passed) { delete next.pending[id]; delete next.earlier[id]; account('committed', p.note, p.commit); return null }
   if (next.deaths[id] >= 3) {
     // Its entry went with its commit, so a fault its look found is written down anew or it is lost.
-    flagLoose(id, p.mustFix ?? [])
+    flagLoose(id, p.mustFix ?? p.asked ?? [])
     delete next.pending[id]
     account('blocked', `three launches died on it; its commit ${p.commit} stays on master ${p.mustFix ? 'though its second look failed' : 'with no second look'}`, p.commit)
     return block()
   }
   if (!p.mustFix) return died('the second look', [])
   phase('Finish')
+  const said = []
+  if (!p.mended) {
+    const m = await call(`mend:${id}`, mendPrompt(item, mode, p), { phase: 'Finish', schema: MEND, effort: 'xhigh' })
+    steps.push(`mend ${id}#${attempt}: ${m ? m.outcome : 'no result'}`)
+    if (!m || (m.outcome === 'committed' && !m.commit)) return died('the mender', [])
+    flagLoose(id, (m.outside ?? []).filter(o => !hasEntry(o)))
+    queueUrgent(m.urgent ?? [])
+    // What a mender refutes is judged by another look, once: one that finds it again undoes the item.
+    if (m.outcome === 'committed' || (m.outcome === 'refuted' && !p.refuted)) {
+      const { mustFix, ...rest } = p
+      next.pending[id] = { ...rest, asked: mustFix, ...(m.outcome === 'committed' ? { mended: p.commit, commit: m.commit, refuted: undefined } : { refuted: m.note }) }
+      phase('Review')
+      await look(item, mode)
+      return settle(item, mode)
+    }
+    said.push({ severity: 'note', reviewer: 'the mender', file: 'the whole change', finding: m.note, evidence: '' })
+  }
   const r = await call(`revert:${id}`, revertPrompt(item, mode, attempt, p), { phase: 'Finish', schema: REVERT, effort: 'low' })
   steps.push(`revert ${id}#${attempt}: ${r ? r.outcome : 'no result'}`)
   if (!r) return died('the reverter', [])
   if (r.outcome !== 'reverted') return end('halted', `the revert of ${id} failed: ${r.note}`)
   delete next.pending[id]
-  return failed(`second look: ${p.mustFix.map(m => m.finding).join(' | ')}`, [...p.findings, ...p.mustFix])
+  return failed(`second look: ${p.mustFix.map(m => m.finding).join(' | ')}`, [...p.findings, ...(p.asked ?? []), ...p.mustFix, ...said])
 }
 
 async function review(item, mode, w, mate) {
@@ -482,7 +549,7 @@ async function work(item, mode) {
 const canPair = e => next.pairs && !next.attempts[e.id] && (next.deaths[e.id] ?? 0) < 2 && !next.alone.includes(e.id)
 async function step(item, rest) {
   const mates = groupOf(item.id)?.ids ?? []
-  const others = canPair(item) ? rest.filter(e => canPair(e) && !mates.includes(e.id)).slice(0, 8) : []
+  const others = canPair(item) ? rest.filter(e => canPair(e) && !mates.includes(e.id)).slice(0, 20) : []
   if (!others.length) return work(item, 'expansion')
   phase('Queue')
   const c = await call(`pair:${item.id}`, pairPrompt(item, others), { phase: 'Queue', schema: PAIR, model: 'fable', effort: 'medium' })
@@ -496,9 +563,32 @@ async function step(item, rest) {
 async function usePass(stage) {
   phase('Use')
   const label = `use:${next.phase}${stage ? `:${stage}` : ''}`
+  // Two visitors at a time where the pair's copies are there: each needs an app, a database and browsers of its own.
+  const places = next.pairs && next.phase === 'expand' ? [MAIN, LANES[1]] : [MAIN]
+  // A visitor that died three times is gone on without.
+  const missing = () => visitors(stage).filter(v => !next.visits[v.key] && (next.deaths[v.key] ?? 0) < 3)
+  const now = missing().slice(0, places.length)
+  await parallel(now.map((v, i) => async () => {
+    const r = await call(`visit:${v.key}`, visitPrompt(v, stage, places[i]), { phase: 'Use', schema: VISIT, effort: 'xhigh', agentType: places[i].type })
+    steps.push(`visit ${v.key}: ${r ? `${r.defects.length} defects` : 'no result'}`)
+    if (r) next.visits[v.key] = r.defects
+    else next.deaths[v.key] = (next.deaths[v.key] ?? 0) + 1
+  }))
+  if (now.some(v => !next.visits[v.key])) return end('halted', 'dead agent: a visitor of the use pass')
+  // The session writes the reports down before the next two go: a stop is heard, and a lost launch loses little.
+  if (missing().length) return end('checkpoint', `the use pass: still to go ${missing().map(v => v.key).join(', ')}`)
   const u = await call(label, usePrompt(stage), { phase: 'Use', schema: USE, effort: 'xhigh' })
   steps.push(`${label}: ${u ? `entries ${u.entries.join(', ') || 'none'}, commit ${u.commit || 'none'}` : 'no result'}`)
-  if (!u) return end('halted', 'dead agent: the use pass')
+  const scribe = label.slice('use:'.length)
+  if (!u || (u.entries.length && !u.commit)) {
+    next.deaths[scribe] = (next.deaths[scribe] ?? 0) + 1
+    if (next.deaths[scribe] < 3) return end('halted', 'dead agent: the use pass')
+    delete next.deaths[scribe]
+    return end('halted', 'three scribes of the use pass in a row gave nothing')
+  }
+  next.visits = {}
+  for (const id of [scribe, ...VISITORS.map(v => v.key)]) delete next.deaths[id]
+  queueUrgent(u.urgent ?? [])
   // A pass that adds entries sends expansion's queue back to the triage, so its findings join a root-cause group too.
   if (next.phase === 'expand' && u.entries.length) next.priority = null
   return null
@@ -537,11 +627,11 @@ async function consolidate(head) {
   return r
 }
 
-// The corrective work comes first, in rounds (owner ruling, 2026-12-22): a triage groups every open bug by root cause,
-// foundations first, and finds the same mistake's other places; the round works those groups, each cause fixed once. A
-// bug found meanwhile is collected for the next round, unless it is urgent. When a round leaves no bug, a use pass checks
-// the fixed site before the rulings, features and polish build on it. Bugs found while those are built make a last round,
-// and another use pass ends the phase.
+// The corrective work comes first, from one running list (owner ruling, 2026-12-24): a triage groups every open bug by
+// root cause, what can lose or expose data and then the foundations first, and finds the same mistake's other places; each
+// cause is fixed once. A bug found meanwhile comes after those in order, unless it is urgent, and once enough have come in
+// the next launch triages them all anew. When no bug is left, a use pass checks the fixed site before the rulings, features
+// and polish build on it, and another ends the phase. The session can ask for one sooner.
 async function expand() {
   // What an ended launch left between its copies and master, or between a commit and its second look: the entry of a
   // committed item is gone from the list, so the queue would never bring it back.
@@ -550,6 +640,14 @@ async function expand() {
     await look(item, 'expansion')
     const r = await settle(item, 'expansion')
     if (r) return r
+  }
+  // Asked for by the session: what people would meet is known before the next triage orders it with the rest.
+  if (next.useDue) {
+    const r = await usePass('asked')
+    if (r) return r
+    next.useDue = null
+    next.priority = null
+    return end('checkpoint', 'the use pass the session asked for')
   }
   for (;;) {
     if (!next.priority) {
@@ -560,7 +658,7 @@ async function expand() {
       steps.push(`triage: ${t ? `${t.groups.length} root-cause groups` : 'no result'}`)
       if (!t) return end('halted', 'dead agent: the triage')
       next.priority = t.groups
-      next.batch = null
+      next.sorted = null
       // The order lives only in the result until the session writes it down: return it before working by it.
       return end('checkpoint', `the expansion order: ${t.groups.length} root-cause groups`)
     }
@@ -574,16 +672,16 @@ async function expand() {
     const open = q.entries.filter(e => !e.blocked && !next.outcomes[e.id])
       .sort((a, b) => isUrgent(b) - isUrgent(a) || rank(a.id) - rank(b.id) || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.id.localeCompare(b.id))
     const bugs = open.filter(e => e.kind === 'bug')
-    next.batch ??= bugs.map(e => e.id)
-    const due = open.filter(e => isUrgent(e) || next.batch.includes(e.id) || (order.includes(e.id) && !(next.hold && ['ruling', 'feature'].includes(e.kind))))
+    next.sorted ??= bugs.map(e => e.id)
+    if (!worked && bugs.filter(e => !next.sorted.includes(e.id)).length >= NEW_BUGS_PER_TRIAGE) { next.priority = null; continue }
+
+    const due = open.filter(e => isUrgent(e) || e.kind === 'bug' || (order.includes(e.id) && !(next.hold && ['ruling', 'feature'].includes(e.kind))))
     const [item, ...rest] = due.length ? due : next.fixedPassDone && !next.hold ? open.filter(e => e.kind !== 'bug') : []
     if (item) {
       const r = await step(item, rest)
       if (r) return r
       continue
     }
-    // The round is worked: the bugs collected during it make the next one.
-    if (bugs.length) { next.priority = null; continue }
     if (next.fixedPassDone && next.hold) return end('stopped', 'no bug is left, and the rulings are held until Brian clears `hold`')
     if (next.fixedPassDone && next.usePassDone) return null
     const stage = next.fixedPassDone ? '' : 'fixed'
@@ -593,7 +691,7 @@ async function expand() {
     // site is also the phase's last.
     if (next.fixedPassDone || (!open.length && next.priority)) next.usePassDone = true
     next.fixedPassDone = true
-    // A pass is an hour's work: its flags are written down at once, so a launch that dies later never repeats it.
+    // A pass is hours of work: its flags are written down at once, so a launch that dies later never repeats it.
     return end('checkpoint', `use pass ${stage || 'at the end'} of phase expand`)
   }
 }
@@ -608,6 +706,6 @@ if (next.phase === 'done') return end('done', 'the run is done')
 const r = next.phase === 'expand' ? await expand() : await consolidate(pre.head)
 if (r) return r
 next.phase = { 'consolidate-1': 'expand', expand: 'consolidate-2', 'consolidate-2': 'done' }[next.phase]
-Object.assign(next, { round: 1, base: null, queue: null, priority: null, batch: null, urgent: [], alone: [], landing: null, leftOut: [], reported: [], usePassDone: false, fixedPassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {}, pending: {} })
+Object.assign(next, { round: 1, base: null, queue: null, priority: null, sorted: null, urgent: [], alone: [], landing: null, leftOut: [], reported: [], usePassDone: false, fixedPassDone: false, outcomes: {}, attempts: {}, deaths: {}, earlier: {}, pending: {}, useDue: null, visits: {} })
 // A phase starts in a launch of its own, so the preflight's head is the base its first audits diff from.
 return end(next.phase === 'done' ? 'done' : 'checkpoint', next.phase === 'done' ? 'the run is done' : `phase ${next.phase} begins`)

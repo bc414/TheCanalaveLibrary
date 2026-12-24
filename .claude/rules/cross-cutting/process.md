@@ -24,11 +24,22 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   and the first commit rests on a check that also held the second. Two independent lanes, each landing
   by itself, were put to him and not taken (typed 2026-12-22: "What about if it's still single threaded
   workflow but the agents are duplicated and the full check is shared and two commits back to back?").
-- **The site is made as sound as agents alone can make it before people try it:** the bug rounds go on
+- **The site is made as sound as agents alone can make it before people try it:** the bug fixing goes on
   until no bug that can be worked is left but those the next line lets stand, and no date is set by
-  which the site must be shown. Ending the rounds once one finds nothing serious was put to him and not
+  which the site must be shown. Ending it once a round finds nothing serious was put to him and not
   taken, since in hands-on use "all the hidden bugs will arise" (typed 2026-12-22: "I want as much done
   autonomously as possible before humans spend their precious volunteer time using it").
+- **Bugs are worked from one running list, never in closed rounds:** all of them are put in order anew once
+  enough have come in. A round's fixed list had a bug that stops people wait until the round was worked, and
+  ended on a few wide items that could share no step; the sorting was what it was worth, not the waiting
+  (chosen 2026-12-24).
+- **A use pass comes while bugs are still open, and the order stays foundations first:** agents use the
+  site as several kinds of visitor would, so that what people meet in normal use is known before the rest
+  is put in order. Foundations first has two exceptions: a bug that can lose or expose data goes before
+  them, and of two groups alike the one people meet in normal use goes ahead. Waiting with the pass until
+  no bug is left, which a list that grows may never reach, and working what people meet first throughout,
+  which would leave to the live site the faults that are hardest to see and to report, were put to him and
+  not taken (chosen 2026-12-24).
 - **A bug may be left unfixed for who causes it and whom it harms, never for being rare or small:** the
   three conditions are the expansion skill's (chosen 2026-12-22).
 - **What a person meets in normal use, and what they meet when something goes wrong around them, a slow
@@ -38,7 +49,7 @@ What the units and skills cannot say because it is a rejection or a reason, and 
 - **Small fixes are made outside the run,** whose reviews and handovers cost several times the fix: one or two
   product files, the right answer plain from the entry, nothing of stored data, sign-in, permissions or the
   safety of links, and no code that other pages rest on. The session marks such an entry
-  `blocked: small, for the batch outside the run`, works them all once the bug rounds are done, one commit each
+  `blocked: small, for the batch outside the run`, works them all once the bug fixing is done, one commit each
   on one full check and one fresh review, and gives one that turns out larger back to the run (typed
   2026-12-23: "I mean we can put trivials outside the workflow").
 - **The run's skills and workflow are TCL's own:** expansion, consolidation and the run's workflow
