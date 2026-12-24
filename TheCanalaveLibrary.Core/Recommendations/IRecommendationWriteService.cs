@@ -87,12 +87,12 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// <summary>
     /// Toggles a like on a recommendation. Returns the updated denormalized count and the
     /// caller's new like state. No notification — anti-addictive design (§6.11).
-    /// A new like requires the recommendation's story to be visible to the caller; an unlike (the
-    /// caller already holds a like row) is a clear and always succeeds, even when the story is now
-    /// hidden (owner ruling). The response is a read and stays gated: an unlike under a hidden
-    /// story returns <c>(LikeCount: 0, IsLiked: false)</c>.
+    /// A new like requires the recommendation to be visible to the caller; an unlike (the
+    /// caller already holds a like row) is a clear and always succeeds, even when it or its story is
+    /// now hidden (owner ruling). The response is a read and stays gated: an unlike of a hidden
+    /// one returns <c>(LikeCount: 0, IsLiked: false)</c>.
     /// </summary>
-    /// <exception cref="KeyNotFoundException">Recommendation not found, or (liking only) its story is not visible to the caller.</exception>
+    /// <exception cref="KeyNotFoundException">Recommendation not found, or (liking only) not visible to the caller.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task<LikeResultDto> ToggleLikeAsync(int recommendationId);
 

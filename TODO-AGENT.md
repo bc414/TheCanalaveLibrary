@@ -1381,12 +1381,6 @@ next id: TA-0455
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Profiles/ProfileVisibilityGuard.cs
 - added: 2026-12-24
 
-### TA-0451 · bug · A comment or a recommendation can be reported by someone who may not see it
-- do: a report on a comment or a recommendation is refused as not found where the reporter may not see what it stands on (a wall that is off, a private profile, a story, chapter or post readers cannot open, a group or a story hidden by its rating), as a report on a story, a post, a profile and a private message is, and is still taken on one that a moderator has removed
-- why: `RequireReportableTargetAsync` says that everything hidden but for a takedown is refused, and for these two asks only whether the row exists, so any signed-in caller who counts up the ids can put a private wall's comments in front of the moderators and learn which ids exist, the mistake corrected for private messages on 2026-10-13; found by reading by TA-0058's builder on 2026-12-24 and seen that day by its correctness reviewer, whose report as another member on the owner's own note on a wall that is off was accepted while one on an id that does not exist answered 404, the recommendation by reading; older than that item; the like's guard, `IsCommentContextVisibleAsync`, already answers the question for a comment
-- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Tests.Integration/ParentVisibilityContractTests.cs
-- added: 2026-12-24
-
 ### TA-0452 · polish · The site's own words stand straight on the page background in some places
 - do: no line of the site's own text stands straight on the page background, as `.claude/rules/layers/style.md` has it for wayfinding and empty states: the profile page's empty tabs and its `Verify me elsewhere` line, the comment section's and the recommendation section's loading and empty lines, and the others a search of the pages finds, sit on a plaque or in a container
 - why: these are bare paragraphs in a tab body or section that has no surface of its own; found by TA-0058's fidelity reviewer on 2026-12-24, the profile page's by its markup and the two sections' by its finisher's reading, older than that item, whose own notice stands in a container

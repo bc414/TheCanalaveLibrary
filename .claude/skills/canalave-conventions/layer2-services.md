@@ -1941,8 +1941,9 @@ increment or decrement at a call site.
   report is resolved the reporter may file again. Anonymous reports are not deduped: a NULL reporter
   is distinct in the index. The index is also what makes the sibling-report ruling's "notify every sibling reporter"
   exactly-once by construction.
-- **A `Message` target is visible only to a participant of its conversation** (kind (g)):
-  `.claude/rules/features/moderation.md`.
+- **A target is reportable only by someone who may see it, a takedown apart** (kind (g)): each type's
+  arm asks that type's guard (`identity-and-authorization.md` §"Parent-visibility guards"). A `Message`
+  is visible only to a participant of its conversation: `.claude/rules/features/moderation.md`.
 
 **Report entry points.** Every type in `AllowedReportTargets` has at least one UI entry point that
 opens the page's `ReportDialog`. The rules for every wiring:

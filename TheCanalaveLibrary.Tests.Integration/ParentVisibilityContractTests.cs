@@ -770,6 +770,307 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
             .Should().BeFalse("nothing reached the moderator queue");
     }
 
+    // Comment, recommendation and post ids are sequential too: only one who may see the thing may report it, a
+    // takedown of it or of what it stands on apart.
+
+    /// <summary>Inserts a comment of the author's, whatever hides what it stands on.</summary>
+    private async Task<long> SeedCommentAsync(BaseComment comment)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
+        comment.UserId = _authorId;
+        comment.CommentText = "<p>a note</p>";
+        db.BaseComments.Add(comment);
+        await db.SaveChangesAsync();
+        return comment.CommentId;
+    }
+
+    private async Task<long> SeedStoryCommentAsync(int storyId, bool chapterIsPublished = true) =>
+        await SeedCommentAsync(new ChapterComment
+        {
+            ChapterId = await SeedChapterAsync(storyId, isPublished: chapterIsPublished), DatePosted = DateTime.UtcNow,
+        });
+
+    private Task<long> SeedPostCommentAsync(int postId) =>
+        SeedCommentAsync(new BlogPostComment { BlogPostId = postId, DatePosted = DateTime.UtcNow });
+
+    private Task<long> SeedGroupCommentAsync(int groupId) =>
+        SeedCommentAsync(new GroupComment { GroupId = groupId, DatePosted = DateTime.UtcNow });
+
+    private Task<long> SeedWallCommentAsync(long? parentId = null) =>
+        SeedCommentAsync(new UserProfileComment { ProfileUserId = _authorId, ParentCommentId = parentId, DatePosted = DateTime.UtcNow });
+
+    private async Task<int> SeedGroupPostAsync(int groupId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
+        GroupBlogPost post = new()
+        {
+            GroupId = groupId, AuthorId = _authorId, Title = "Post", Content = "<p>body</p>", IsPublished = true,
+            DateCreated = DateTime.UtcNow, LastUpdatedDate = DateTime.UtcNow,
+        };
+        db.Set<GroupBlogPost>().Add(post);
+        await db.SaveChangesAsync();
+        return post.BlogPostId;
+    }
+
+    private async Task<long> TakeDownCommentAsync(long commentId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await Resolve<ApplicationDbContext>(scope).BaseComments.Where(c => c.CommentId == commentId)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.IsTakenDown, true));
+        return commentId;
+    }
+
+    private async Task<int> TakeDownPostAsync(int postId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await Resolve<ApplicationDbContext>(scope).BlogPosts.Where(p => p.BlogPostId == postId)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.IsTakenDown, true));
+        return postId;
+    }
+
+    /// <summary>A recommendation of the story by a third member, then hidden as asked.</summary>
+    private async Task<int> SeedRecommendationOfAsync(
+        int storyId, bool takenDown = false, RecommendationStatusEnum status = RecommendationStatusEnum.Approved)
+    {
+        int recId = await SeedRecommendationAsync(await SeedUserAsync("pv-recommender"), storyId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await Resolve<ApplicationDbContext>(scope).Recommendations.Where(r => r.RecommendationId == recId)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.IsTakenDown, takenDown).SetProperty(r => r.StatusId, (short)status));
+        return recId;
+    }
+
+    /// <summary>A story hidden by its rating that the stranger has chosen to view.</summary>
+    private async Task<int> SeedRevealedStoryAsync()
+    {
+        int storyId = await SeedStoryAsync(_authorId, rating: Rating.M);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Resolve<ApplicationDbContext>(scope);
+        db.UserContentReveals.Add(new UserContentReveal
+        {
+            UserId = _strangerId, EntityType = RevealedEntityType.Story, EntityId = storyId, DateRevealed = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return storyId;
+    }
+
+    private async Task ReportAsync(ReportedEntityType type, long id)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await Resolve<IReportSubmissionService>(scope).SubmitReportAsync(new SubmitReportRequest(type, id, 1, null));
+    }
+
+    private static readonly Dictionary<string, Func<ParentVisibilityContractTests, Task<(ReportedEntityType, long)>>>
+        HiddenReportTargets = new()
+        {
+            ["comment · wall that is off"] = async t =>
+            {
+                await t.SetAllowProfileCommentsAsync(t._authorId, SocialInteractionPermission.Nobody);
+                return (ReportedEntityType.Comment, await t.SeedWallCommentAsync());
+            },
+            ["comment · private profile"] = async t =>
+            {
+                await t.SetProfileVisibilityAsync(t._authorId, ProfileVisibility.Private);
+                return (ReportedEntityType.Comment, await t.SeedWallCommentAsync());
+            },
+            ["comment · draft story"] = async t => (ReportedEntityType.Comment,
+                await t.SeedStoryCommentAsync(await t.SeedStoryAsync(t._authorId, status: StoryStatusEnum.Draft))),
+            ["comment · draft chapter"] = async t => (ReportedEntityType.Comment,
+                await t.SeedStoryCommentAsync(await t.SeedStoryAsync(t._authorId), chapterIsPublished: false)),
+            ["comment · story hidden by its rating"] = async t => (ReportedEntityType.Comment,
+                await t.SeedStoryCommentAsync(await t.SeedStoryAsync(t._authorId, rating: Rating.M))),
+            ["comment · unpublished post"] = async t => (ReportedEntityType.Comment,
+                await t.SeedPostCommentAsync(await t.SeedProfileBlogPostAsync(isPublished: false))),
+            ["comment · group hidden by its audience"] = async t => (ReportedEntityType.Comment,
+                await t.SeedGroupCommentAsync(await t.SeedGroupAsync(Rating.M))),
+            ["removed comment · private profile"] = async t =>
+            {
+                await t.SetProfileVisibilityAsync(t._authorId, ProfileVisibility.Private);
+                return (ReportedEntityType.Comment, await t.TakeDownCommentAsync(await t.SeedWallCommentAsync()));
+            },
+            ["recommendation · draft story"] = async t => (ReportedEntityType.Recommendation,
+                await t.SeedRecommendationOfAsync(await t.SeedStoryAsync(t._authorId, status: StoryStatusEnum.Draft))),
+            ["recommendation · story hidden by its rating"] = async t => (ReportedEntityType.Recommendation,
+                await t.SeedRecommendationOfAsync(await t.SeedStoryAsync(t._authorId, rating: Rating.M))),
+            ["recommendation · removed by the story's author"] = async t => (ReportedEntityType.Recommendation,
+                await t.SeedRecommendationOfAsync(await t.SeedStoryAsync(t._authorId), status: RecommendationStatusEnum.Rejected)),
+            ["removed recommendation · draft story"] = async t => (ReportedEntityType.Recommendation,
+                await t.SeedRecommendationOfAsync(await t.SeedStoryAsync(t._authorId, status: StoryStatusEnum.Draft), takenDown: true)),
+            ["removed post · private profile"] = async t =>
+            {
+                await t.SetProfileVisibilityAsync(t._authorId, ProfileVisibility.Private);
+                return (ReportedEntityType.BlogPost, await t.TakeDownPostAsync(await t.SeedProfileBlogPostAsync(isPublished: true)));
+            },
+            ["removed post · unpublished"] = async t => (ReportedEntityType.BlogPost,
+                await t.TakeDownPostAsync(await t.SeedProfileBlogPostAsync(isPublished: false))),
+            ["removed story · draft"] = async t =>
+            {
+                int storyId = await t.SeedStoryAsync(t._authorId, status: StoryStatusEnum.Draft);
+                await t.TakeDownStoryAsync(storyId);
+                return (ReportedEntityType.Story, storyId);
+            },
+            ["account · private profile"] = async t =>
+            {
+                await t.SetProfileVisibilityAsync(t._authorId, ProfileVisibility.Private);
+                return (ReportedEntityType.User, t._authorId);
+            },
+        };
+
+    public static TheoryData<string> HiddenReportTargetNames => new(HiddenReportTargets.Keys);
+
+    [Theory]
+    [MemberData(nameof(HiddenReportTargetNames))]
+    public async Task Report_WhatTheReporterMayNotSee_IsRefusedLikeAMissingId(string name)
+    {
+        (ReportedEntityType type, long id) = await HiddenReportTargets[name](this);
+        SetActiveUser(_strangerId);
+
+        string hidden = (await FluentActions.Awaiting(() => ReportAsync(type, id))
+            .Should().ThrowAsync<KeyNotFoundException>()).Which.Message;
+        string missing = (await FluentActions.Awaiting(() => ReportAsync(type, 999_999))
+            .Should().ThrowAsync<KeyNotFoundException>()).Which.Message;
+
+        hidden.Should().Be(missing, "the answer must not tell that the id exists");
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (await Resolve<ApplicationDbContext>(scope).Reports.AnyAsync()).Should().BeFalse("nothing reached the moderator queue");
+    }
+
+    private static readonly Dictionary<string, Func<ParentVisibilityContractTests, Task<(ReportedEntityType, long)>>>
+        VisibleReportTargets = new()
+        {
+            ["comment"] = async t => (ReportedEntityType.Comment,
+                await t.SeedStoryCommentAsync(await t.SeedStoryAsync(t._authorId))),
+            ["comment · story revealed to the reporter"] = async t => (ReportedEntityType.Comment,
+                await t.SeedStoryCommentAsync(await t.SeedRevealedStoryAsync())),
+            ["removed comment"] = async t => (ReportedEntityType.Comment,
+                await t.TakeDownCommentAsync(await t.SeedWallCommentAsync())),
+            ["reply · removed comment"] = async t => (ReportedEntityType.Comment,
+                await t.SeedWallCommentAsync(parentId: await t.TakeDownCommentAsync(await t.SeedWallCommentAsync()))),
+            ["comment · removed story"] = async t =>
+            {
+                int storyId = await t.SeedStoryAsync(t._authorId);
+                await t.TakeDownStoryAsync(storyId);
+                return (ReportedEntityType.Comment, await t.SeedStoryCommentAsync(storyId));
+            },
+            ["comment · removed post"] = async t => (ReportedEntityType.Comment,
+                await t.SeedPostCommentAsync(await t.TakeDownPostAsync(await t.SeedProfileBlogPostAsync(isPublished: true)))),
+            ["comment · removed group post"] = async t => (ReportedEntityType.Comment,
+                await t.SeedPostCommentAsync(await t.TakeDownPostAsync(await t.SeedGroupPostAsync(await t.SeedGroupAsync(Rating.E))))),
+            ["recommendation"] = async t => (ReportedEntityType.Recommendation,
+                await t.SeedRecommendationOfAsync(await t.SeedStoryAsync(t._authorId))),
+            ["removed recommendation"] = async t => (ReportedEntityType.Recommendation,
+                await t.SeedRecommendationOfAsync(await t.SeedStoryAsync(t._authorId), takenDown: true)),
+            ["recommendation · removed story revealed to the reporter"] = async t =>
+            {
+                int storyId = await t.SeedRevealedStoryAsync();
+                await t.TakeDownStoryAsync(storyId);
+                return (ReportedEntityType.Recommendation, await t.SeedRecommendationOfAsync(storyId));
+            },
+            ["removed post"] = async t => (ReportedEntityType.BlogPost,
+                await t.TakeDownPostAsync(await t.SeedProfileBlogPostAsync(isPublished: true))),
+        };
+
+    public static TheoryData<string> VisibleReportTargetNames => new(VisibleReportTargets.Keys);
+
+    [Theory]
+    [MemberData(nameof(VisibleReportTargetNames))]
+    public async Task Report_WhatOnlyATakedownHides_IsAccepted(string name)
+    {
+        (ReportedEntityType type, long id) = await VisibleReportTargets[name](this);
+        SetActiveUser(_strangerId);
+
+        await ReportAsync(type, id);
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (await Resolve<ApplicationDbContext>(scope).Reports.CountAsync(r =>
+            r.ReportedEntityType == type && r.ReportedEntityId == id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Report_WhatOnlyTheOwnerSees_IsAcceptedFromTheOwner()
+    {
+        long commentId = await SeedWallCommentAsync();
+        await SetAllowProfileCommentsAsync(_authorId, SocialInteractionPermission.Nobody);
+        int recId = await SeedRecommendationOfAsync(await SeedStoryAsync(_authorId, rating: Rating.M), status: RecommendationStatusEnum.Rejected);
+
+        SetActiveUser(_authorId);
+        await ReportAsync(ReportedEntityType.Comment, commentId);
+        await ReportAsync(ReportedEntityType.Recommendation, recId);
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (await Resolve<ApplicationDbContext>(scope).Reports.CountAsync()).Should().Be(2,
+            "the wall's owner and the story's author still see what they have hidden from everyone else");
+    }
+
+    [Theory]
+    [InlineData(true, RecommendationStatusEnum.Approved)]
+    [InlineData(false, RecommendationStatusEnum.Rejected)]
+    public async Task Recommendations_ToggleLike_RemovedOne_Refused(bool takenDown, RecommendationStatusEnum status)
+    {
+        int recId = await SeedRecommendationOfAsync(await SeedStoryAsync(_authorId), takenDown, status);
+
+        SetActiveUser(_strangerId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        Func<Task> act = () => Resolve<IRecommendationWriteService>(scope).ToggleLikeAsync(recId);
+
+        await act.Should().ThrowAsync<KeyNotFoundException>("its story is visible, but the recommendation is not");
+    }
+
+    [Theory]
+    [InlineData("chapter")]
+    [InlineData("post")]
+    [InlineData("group")]
+    [InlineData("wall")]
+    public async Task Comments_Reply_ToARemovedComment_Refused(string context)
+    {
+        int storyId = await SeedStoryAsync(_authorId);
+        int chapterId = await SeedChapterAsync(storyId);
+        int postId = await SeedProfileBlogPostAsync(isPublished: true);
+        int groupId = await SeedGroupAsync(Rating.E);
+        long parentId = await TakeDownCommentAsync(context switch
+        {
+            "chapter" => await SeedCommentAsync(new ChapterComment { ChapterId = chapterId, DatePosted = DateTime.UtcNow }),
+            "post" => await SeedPostCommentAsync(postId),
+            "group" => await SeedGroupCommentAsync(groupId),
+            _ => await SeedWallCommentAsync(),
+        });
+
+        SetActiveUser(_strangerId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ICommentWriteService comments = Resolve<ICommentWriteService>(scope);
+        const string text = "<p>a reply</p>";
+        Func<Task> act = () => context switch
+        {
+            "chapter" => comments.PostChapterCommentAsync(new() { ChapterId = chapterId, ParentCommentId = parentId, CommentText = text }),
+            "post" => comments.PostBlogPostCommentAsync(new() { BlogPostId = postId, ParentCommentId = parentId, CommentText = text }),
+            "group" => comments.PostGroupCommentAsync(new() { GroupId = groupId, ParentCommentId = parentId, CommentText = text }),
+            _ => comments.PostUserProfileCommentAsync(new(_authorId, parentId, text)),
+        };
+
+        await act.Should().ThrowAsync<KeyNotFoundException>("a removed comment is as a deleted one to whoever would reply");
+    }
+
+    [Fact]
+    public async Task Comments_ToggleLike_ReplyToARemovedComment_Refused()
+    {
+        long parentId = await SeedWallCommentAsync();
+        long replyId = await SeedWallCommentAsync(parentId);
+
+        async Task<LikeResultDto> LikeAsync(int userId)
+        {
+            SetActiveUser(userId);
+            using IServiceScope scope = Factory.Services.CreateScope();
+            return await Resolve<ICommentWriteService>(scope).ToggleLikeAsync(replyId);
+        }
+
+        (await LikeAsync(_authorId)).Should().Be(new LikeResultDto(1, true), "the comment it answers is shown");
+
+        await TakeDownCommentAsync(parentId);
+        await FluentActions.Awaiting(() => LikeAsync(_strangerId))
+            .Should().ThrowAsync<KeyNotFoundException>("no read shows a reply to a removed comment");
+    }
+
     // ══ Coverage-gap closure (2026-07-26) ════════════════════════════════════════
     // The nine surfaces below were governed by the sweep but had no test in this suite's first
     // draft, while its doc comment already claimed full enrolment. See the note in that comment.

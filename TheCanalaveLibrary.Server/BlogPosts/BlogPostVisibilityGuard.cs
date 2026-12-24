@@ -46,7 +46,8 @@ public readonly record struct BlogPostVisibilityFacts(
 /// post's M rating gates on its own per-post reveal; verified bots bypass consent but <b>not</b>
 /// profile privacy (Class B vs Class A, so the bot check sits below the profile check); and a
 /// taken-down post is hidden from <b>everyone including its author</b> (the <c>IsTakenDown</c> filter
-/// is not author-conditional, so a taken-down row simply never loads here).
+/// is not author-conditional, so a taken-down row never loads here, the report submission's
+/// <c>liftTakedown</c> apart).
 /// </para>
 /// <para>
 /// A missing post returns false — the caller's own query would return empty for it anyway, and
@@ -57,12 +58,12 @@ public static class BlogPostVisibilityGuard
 {
     /// <summary>
     /// Loads the post's facts and decides. For callers holding only an id (poll reads, comment
-    /// reads, the child write paths).
+    /// reads, the child write paths). <paramref name="liftTakedown"/> is the report submission's alone.
     /// </summary>
     public static async Task<bool> IsBlogPostVisibleAsync(
-        ReadOnlyApplicationDbContext readDb, IActiveUserContext viewer, int blogPostId)
+        ReadOnlyApplicationDbContext readDb, IActiveUserContext viewer, int blogPostId, bool liftTakedown = false)
     {
-        BlogPostVisibilityFacts? facts = await LoadFactsAsync(readDb, blogPostId);
+        BlogPostVisibilityFacts? facts = await LoadFactsAsync(readDb, blogPostId, liftTakedown);
         return facts is BlogPostVisibilityFacts row && await IsVisibleAsync(readDb, viewer, row);
     }
 
@@ -92,16 +93,19 @@ public static class BlogPostVisibilityGuard
     }
 
     /// <summary>
-    /// Loads the two-branch TPT projection the decision needs. Returns null when the post does not
+    /// Loads the TPT projection the decision needs. Returns null when the post does not
     /// exist or is taken down (the <c>IsTakenDown</c> filter on <c>BaseBlogPost</c> applies through
-    /// both child DbSets).
+    /// each child DbSet, unless <paramref name="liftTakedown"/>).
     /// </summary>
     public static async Task<BlogPostVisibilityFacts?> LoadFactsAsync(
-        ReadOnlyApplicationDbContext readDb, int blogPostId)
+        ReadOnlyApplicationDbContext readDb, int blogPostId, bool liftTakedown)
     {
+        string[] lifted = liftTakedown ? ["IsTakenDown"] : []; // elevated read: only when asked for
+
         // Profile branch: carries the author's ProfileVisibility (jsonb, projected through the
         // Author navigation) — the Class-A half of the decision.
         BlogPostVisibilityFacts? row = await readDb.ProfileBlogPosts
+            .IgnoreQueryFilters(lifted)
             .Where(p => p.BlogPostId == blogPostId)
             .Select(p => (BlogPostVisibilityFacts?)new BlogPostVisibilityFacts(
                 p.BlogPostId, p.AuthorId, p.IsPublished, p.Rating, false, null, null,
@@ -114,7 +118,7 @@ public static class BlogPostVisibilityGuard
         // reveal-aware in IsVisible — the filtered navigation join would drop the row before we
         // could ask. Mirrors ServerBlogPostReadService.GetByIdAsync.
         row = await readDb.GroupBlogPosts
-            .IgnoreQueryFilters(["GroupAudience"]) // elevated read: audience decided post-load (reveal-aware)
+            .IgnoreQueryFilters(["GroupAudience", .. lifted]) // elevated read: audience decided post-load (reveal-aware)
             .Where(p => p.BlogPostId == blogPostId)
             .Select(p => (BlogPostVisibilityFacts?)new BlogPostVisibilityFacts(
                 p.BlogPostId, p.AuthorId, p.IsPublished, p.Rating, true, p.GroupId,
@@ -130,6 +134,7 @@ public static class BlogPostVisibilityGuard
         // SiteBlogPost visible at all — omitting it would silently hide them, not just skip a
         // feature (identity-and-authorization.md §"Parent-visibility guards").
         return await readDb.SiteBlogPosts
+            .IgnoreQueryFilters(lifted)
             .Where(p => p.BlogPostId == blogPostId)
             .Select(p => (BlogPostVisibilityFacts?)new BlogPostVisibilityFacts(
                 p.BlogPostId, p.AuthorId, p.IsPublished, p.Rating, false, null, null,

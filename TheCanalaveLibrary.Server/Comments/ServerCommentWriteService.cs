@@ -23,40 +23,6 @@ public class ServerCommentWriteService(
     : ServerCommentReadService(readDbFactory, activeUser), ICommentWriteService
 {
     /// <summary>
-    /// Kind (g) for comment likes, which are context-agnostic at the call site: resolves which of
-    /// the four TPT contexts owns this comment and applies that context's guard. A hidden context, a
-    /// taken-down comment and an absent one all answer false (non-disclosure).
-    /// <para>
-    /// Resolution runs on the <b>read</b> context, which also applies <c>BaseComment</c>'s
-    /// <c>IsTakenDown</c> filter — so a moderator-removed comment resolves to no context and counts
-    /// as hidden here. <c>writeDb</c> sees it and would have let the like through.
-    /// </para>
-    /// </summary>
-    private async Task<bool> IsCommentContextVisibleAsync(long commentId)
-    {
-        await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
-
-        if (await readDb.ChapterComments.Where(c => c.CommentId == commentId)
-                .Select(c => (int?)c.ChapterId).FirstOrDefaultAsync() is int chapterId)
-            return await StoryVisibilityGuard.IsChapterVisibleAsync(readDb, ActiveUser, chapterId);
-
-        if (await readDb.BlogPostComments.Where(c => c.CommentId == commentId)
-                .Select(c => (int?)c.BlogPostId).FirstOrDefaultAsync() is int blogPostId)
-            return await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, blogPostId);
-
-        if (await readDb.GroupComments.Where(c => c.CommentId == commentId)
-                .Select(c => (int?)c.GroupId).FirstOrDefaultAsync() is int groupId)
-            return await GroupVisibilityGuard.IsGroupVisibleAsync(readDb, ActiveUser, groupId);
-
-        if (await readDb.UserProfileComments.Where(c => c.CommentId == commentId)
-                .Select(c => (int?)c.ProfileUserId).FirstOrDefaultAsync() is int profileUserId)
-            return await ProfileVisibilityGuard.IsCommentWallVisibleAsync(readDb, ActiveUser, profileUserId);
-
-        // No context resolved: the comment is absent or taken down. Both are "not visible".
-        return false;
-    }
-
-    /// <summary>
     /// Kind (g) enforcement for every comment write: you cannot comment on content you cannot see.
     /// <paramref name="isVisibleAsync"/> receives a read context, since <c>writeDb</c> carries none
     /// of the visibility filters and every existence check in this file therefore proves only that a
@@ -190,13 +156,14 @@ public class ServerCommentWriteService(
             readDb => StoryVisibilityGuard.IsChapterVisibleAsync(readDb, ActiveUser, dto.ChapterId),
             $"Chapter {dto.ChapterId} not found.");
 
-        // If replying, verify the parent belongs to the same chapter.
+        // If replying, verify the parent belongs to the same chapter and no moderator has removed it.
         if (dto.ParentCommentId.HasValue)
         {
             bool parentOnSameChapter = await writeDb.ChapterComments
                 .AnyAsync(cc =>
                     cc.CommentId == dto.ParentCommentId.Value
-                    && cc.ChapterId == dto.ChapterId);
+                    && cc.ChapterId == dto.ChapterId
+                    && !cc.IsTakenDown);
             if (!parentOnSameChapter)
                 throw new KeyNotFoundException(
                     $"Parent comment {dto.ParentCommentId} not found on chapter {dto.ChapterId}.");
@@ -270,13 +237,14 @@ public class ServerCommentWriteService(
             readDb => BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, dto.BlogPostId),
             $"Blog post {dto.BlogPostId} not found.");
 
-        // If replying, verify the parent belongs to the same blog post.
+        // If replying, verify the parent belongs to the same blog post and no moderator has removed it.
         if (dto.ParentCommentId.HasValue)
         {
             bool parentOnSamePost = await writeDb.BlogPostComments
                 .AnyAsync(bc =>
                     bc.CommentId == dto.ParentCommentId.Value
-                    && bc.BlogPostId == dto.BlogPostId);
+                    && bc.BlogPostId == dto.BlogPostId
+                    && !bc.IsTakenDown);
             if (!parentOnSamePost)
                 throw new KeyNotFoundException(
                     $"Parent comment {dto.ParentCommentId} not found on blog post {dto.BlogPostId}.");
@@ -351,13 +319,14 @@ public class ServerCommentWriteService(
             readDb => GroupVisibilityGuard.IsGroupVisibleAsync(readDb, ActiveUser, dto.GroupId),
             $"Group {dto.GroupId} not found.");
 
-        // If replying, verify the parent belongs to the same group.
+        // If replying, verify the parent belongs to the same group and no moderator has removed it.
         if (dto.ParentCommentId.HasValue)
         {
             bool parentOnSameGroup = await writeDb.GroupComments
                 .AnyAsync(gc =>
                     gc.CommentId == dto.ParentCommentId.Value
-                    && gc.GroupId == dto.GroupId);
+                    && gc.GroupId == dto.GroupId
+                    && !gc.IsTakenDown);
             if (!parentOnSameGroup)
                 throw new KeyNotFoundException(
                     $"Parent comment {dto.ParentCommentId} not found on group {dto.GroupId}.");
@@ -428,13 +397,14 @@ public class ServerCommentWriteService(
         if (userId != dto.ProfileUserId)
             await EnforceProfileCommentPermissionAsync(dto.ProfileUserId, userId);
 
-        // If replying, verify the parent belongs to the same profile wall.
+        // If replying, verify the parent belongs to the same profile wall and no moderator has removed it.
         if (dto.ParentCommentId.HasValue)
         {
             bool parentOnSameProfile = await writeDb.UserProfileComments
                 .AnyAsync(uc =>
                     uc.CommentId == dto.ParentCommentId.Value
-                    && uc.ProfileUserId == dto.ProfileUserId);
+                    && uc.ProfileUserId == dto.ProfileUserId
+                    && !uc.IsTakenDown);
             if (!parentOnSameProfile)
                 throw new KeyNotFoundException(
                     $"Parent comment {dto.ParentCommentId} not found on profile {dto.ProfileUserId}.");
@@ -586,7 +556,9 @@ public class ServerCommentWriteService(
         // comment itself has been removed by a moderator. An existing like row makes this call an
         // unlike, a clear on the caller's own row, which is never guarded (owner ruling); there
         // the answer decides only what the response may carry (below).
-        bool contextVisible = await IsCommentContextVisibleAsync(commentId);
+        bool contextVisible;
+        await using (ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync())
+            contextVisible = await CommentVisibilityGuard.IsCommentVisibleAsync(readDb, ActiveUser, commentId);
         if (existingLike is null && !contextVisible)
             throw new KeyNotFoundException($"Comment {commentId} not found.");
 

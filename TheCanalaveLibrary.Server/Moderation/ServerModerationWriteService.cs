@@ -1015,68 +1015,33 @@ public class ServerModerationWriteService(
     }
 
     /// <summary>
-    /// Kind (g) for report submission (settled 2026-07-26). Two rules, deliberately different:
-    /// <list type="bullet">
-    /// <item><b>Existence is always required</b> — checked on the unfiltered write context, so a
-    /// taken-down target still counts as existing.</item>
-    /// <item><b>Visibility is required except for takedown</b> — a reporter who legitimately opened
-    /// content that a moderator removed a moment later must still be able to file. Everything else
-    /// (draft/unpublished, non-public story status, rating without consent, Private profile,
-    /// M-audience group) must be refused.</item>
-    /// </list>
-    /// Throws <see cref="KeyNotFoundException"/> either way so a hidden target and an absent one are
-    /// indistinguishable. A <c>Message</c> is visible only to a participant of its conversation, so
-    /// a non-participant (or an anonymous reporter) is refused like an absent id.
+    /// Kind (g) for report submission: the reporter must be able to see the target, a takedown of it or
+    /// of what it stands on apart, since one who legitimately opened content that a moderator removed a
+    /// moment later must still be able to file. Each type's own guard decides, with the takedown lifted.
+    /// Throws <see cref="KeyNotFoundException"/> for a hidden target and an absent one alike, so the two
+    /// are indistinguishable.
+    /// <para>CORRECTION (2026-12-24): this used to claim that everything hidden but for a takedown was
+    /// refused. A comment and a recommendation were only checked for existence, and a removed target was
+    /// accepted whatever else hid it, such as its author's private profile.</para>
     /// </summary>
     private async Task RequireReportableTargetAsync(ReportedEntityType type, long id)
     {
-        KeyNotFoundException NotFound() =>
-            new($"The reported {type} could not be found.");
-
-        // Existence on the unfiltered write context — a taken-down row is still a real row.
-        bool exists = type switch
-        {
-            ReportedEntityType.Story => await writeDb.Stories.AnyAsync(s => s.StoryId == (int)id),
-            ReportedEntityType.User => await writeDb.Users.AnyAsync(u => u.Id == (int)id),
-            ReportedEntityType.Comment => await writeDb.BaseComments.AnyAsync(c => c.CommentId == id),
-            ReportedEntityType.BlogPost => await writeDb.BlogPosts.AnyAsync(b => b.BlogPostId == (int)id),
-            ReportedEntityType.Recommendation =>
-                await writeDb.Recommendations.AnyAsync(r => r.RecommendationId == (int)id),
-            ReportedEntityType.Message => await writeDb.PrivateMessages.AnyAsync(m => m.MessageId == id),
-            _ => false,
-        };
-        if (!exists) throw NotFound();
-
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
-
-        // Takedown exemption: if the row is gone from the read context purely because IsTakenDown is
-        // set, the report is still legitimate. Probing with that one filter lifted separates
-        // "removed by a moderator" from every other reason the target might be hidden.
-        bool takenDownOnly = type switch
-        {
-            ReportedEntityType.Story => await readDb.Stories
-                .IgnoreQueryFilters(["IsTakenDown"]).AnyAsync(s => s.StoryId == (int)id && s.IsTakenDown),
-            ReportedEntityType.Comment => await readDb.BaseComments
-                .IgnoreQueryFilters(["IsTakenDown"]).AnyAsync(c => c.CommentId == id && c.IsTakenDown),
-            ReportedEntityType.BlogPost => await readDb.BlogPosts
-                .IgnoreQueryFilters(["IsTakenDown"]).AnyAsync(b => b.BlogPostId == (int)id && b.IsTakenDown),
-            ReportedEntityType.Recommendation => await readDb.Recommendations
-                .IgnoreQueryFilters(["IsTakenDown"]).AnyAsync(r => r.RecommendationId == (int)id && r.IsTakenDown),
-            _ => false,
-        };
-        if (takenDownOnly) return;
 
         bool visible = type switch
         {
             ReportedEntityType.Story =>
-                await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, (int)id),
+                await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, (int)id, liftTakedown: true),
             ReportedEntityType.BlogPost =>
-                await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, (int)id),
+                await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, (int)id, liftTakedown: true),
+            // The guard passes an account that does not exist.
             ReportedEntityType.User =>
-                await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, (int)id),
-            ReportedEntityType.Comment => await readDb.BaseComments.AnyAsync(c => c.CommentId == id),
+                await readDb.Users.AnyAsync(u => u.Id == (int)id)
+                && await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, (int)id),
+            ReportedEntityType.Comment =>
+                await CommentVisibilityGuard.IsCommentVisibleAsync(readDb, ActiveUser, id, liftTakedown: true),
             ReportedEntityType.Recommendation =>
-                await readDb.Recommendations.AnyAsync(r => r.RecommendationId == (int)id),
+                await RecommendationVisibilityGuard.IsRecommendationVisibleAsync(readDb, ActiveUser, (int)id, liftTakedown: true),
             // Messages are participant-scoped: "visible" means the reporter is a participant of the
             // message's conversation. Message ids are sequential longs, so without this
             // any signed-in user could put a stranger's private message in front of moderators. A
@@ -1087,7 +1052,7 @@ public class ServerModerationWriteService(
                     p.ConversationId == m.ConversationId && p.UserId == ActiveUser.UserId)),
             _ => false,
         };
-        if (!visible) throw NotFound();
+        if (!visible) throw new KeyNotFoundException($"The reported {type} could not be found.");
     }
 
     /// <summary>

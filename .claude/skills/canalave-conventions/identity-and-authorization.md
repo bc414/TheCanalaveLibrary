@@ -181,7 +181,9 @@ differ in columns and in reveal target: `BlogPostVisibilityGuard`, `StoryVisibil
 `IsChapterVisibleAsync` for a chapter), `GroupVisibilityGuard`, `ProfileVisibilityGuard`.
 `BlogPostVisibilityGuard` also hides a **profile post whose author's `ProfileVisibility` hides it from
 this viewer** (Class A — a blog post is profile-tab data, so it is not bot-bypassable; group and site
-posts carry no profile check).
+posts carry no profile check). A like or a report of a comment or a recommendation, given its id and
+not its parent's, asks `CommentVisibilityGuard` or `RecommendationVisibilityGuard`, which find the
+parent and ask its guard.
 
 The contract shape (the pattern is `BlogPostVisibilityGuard`): the **pure overload owns the rule**; the
 id overload loads the facts and delegates. Callers that already project the parent's columns (e.g.
@@ -197,7 +199,8 @@ use the loader. One copy of the rule, no forced round-trip.
 - **Authors keep their drafts.** The author of an unpublished parent always passes. An over-broad guard
   that breaks the blog editor's poll panel or a chapter draft flow is a worse bug than the leak.
 - **Takedown outranks authorship.** A taken-down parent hides from its author too — `IsTakenDown` is
-  not author-conditional.
+  not author-conditional. Report submission alone lifts it (the guards' `liftTakedown`): one who opened
+  what a moderator removed a moment later may still report it, and nothing else that hides it is lifted.
 - **Exemptions are narrow.** Moderator work surfaces bypass this entirely (`content-safety.md`
   §"Moderator review surfaces are work surfaces"); verified bots follow the existing `IsVerifiedBot`
   elevation. Buffered lossy writes (view counts, reading progress) validate at **drain time** in the

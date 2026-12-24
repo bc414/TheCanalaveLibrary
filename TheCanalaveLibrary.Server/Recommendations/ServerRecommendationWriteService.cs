@@ -67,25 +67,6 @@ public class ServerRecommendationWriteService(
     }
 
     /// <summary>
-    /// Kind (g) keyed by recommendation id: resolves the rec's parent story and applies
-    /// <see cref="RequireStoryVisibleAsync"/>. Used by the paths a non-owner can reach.
-    /// </summary>
-    private async Task RequireRecommendationVisibleAsync(int recommendationId)
-    {
-        int? storyId = await writeDb.Recommendations
-            .Where(r => r.RecommendationId == recommendationId)
-            .Select(r => (int?)r.StoryId)
-            .FirstOrDefaultAsync();
-
-        if (storyId is not int parentStoryId)
-            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
-
-        await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
-        if (!await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, parentStoryId))
-            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
-    }
-
-    /// <summary>
     /// Loads a recommendation and authorizes the caller as the author of its story. Co-authors
     /// deliberately excluded until the dormant CoAuthor feature is built.
     /// </summary>
@@ -289,16 +270,14 @@ public class ServerRecommendationWriteService(
 
         RecommendationLike? existing = rec.Likes.FirstOrDefault();
 
-        // Kind (g), raise only: liking requires seeing. writeDb also bypasses the Recommendation
-        // IsTakenDown filter, so without this a moderator-removed rec on a hidden story stayed
-        // likeable. An existing like row makes this call an unlike, a clear on the caller's own
-        // row, which is never guarded (owner ruling); there the answer decides only what the
-        // response may carry (below). Same predicate as RequireRecommendationVisibleAsync — the
-        // rec's StoryId is already loaded.
-        bool storyVisible;
+        // Kind (g), raise only: liking requires seeing. writeDb bypasses the Recommendation
+        // IsTakenDown filter, so without this a removed rec stayed likeable. An existing like row makes
+        // this call an unlike, a clear on the caller's own row, which is never guarded (owner ruling);
+        // there the answer decides only what the response may carry (below).
+        bool visible;
         await using (ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync())
-            storyVisible = await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, rec.StoryId);
-        if (existing is null && !storyVisible)
+            visible = await RecommendationVisibilityGuard.IsRecommendationVisibleAsync(readDb, ActiveUser, recommendationId);
+        if (existing is null && !visible)
             throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
         // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
@@ -332,8 +311,8 @@ public class ServerRecommendationWriteService(
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount + delta)));
 
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
-        // clears"): the unlike under a now-hidden story has landed, but its aggregate is not disclosed.
-        if (!storyVisible)
+        // clears"): the unlike on a now-hidden rec has landed, but its aggregate is not disclosed.
+        if (!visible)
             return new LikeResultDto(0, false);
 
         // Re-read the landed value (layer2-services.md §"Counter mutation rule"): "loaded value +
@@ -503,8 +482,12 @@ public class ServerRecommendationWriteService(
             throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
         // Kind (g): this method awards real site badges off a parent the caller might not be able to
-        // see, so the visibility guard stays even though the attribution gate below is stricter.
-        await RequireRecommendationVisibleAsync(recommendationId);
+        // see, so the visibility guard stays even though the attribution gate below is stricter. The
+        // story's guard alone, not RecommendationVisibilityGuard: a Yes retried on a rec removed since is
+        // answered below as already recorded, and the credit gate asks the rec's own state for a new one.
+        await using (ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync())
+            if (!await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, rec.StoryId))
+                throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
         // Idempotent — composite PK prevents duplicates. A lingering attribution for this rec (a Yes
         // retried after its first save) is still consumed, so the prompt can never come back.
