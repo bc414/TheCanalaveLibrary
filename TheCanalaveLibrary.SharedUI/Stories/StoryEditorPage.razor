@@ -2,6 +2,7 @@
 @page "/story/{StoryId:int}/edit"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@implements IDisposable
 @inject IStoryReadService StoryReadService
 @inject IStoryWriteService StoryWriteService
 @inject IExternalVerificationReadService ExternalVerificationReadService
@@ -301,8 +302,21 @@ else
         NavigationManager.Refresh(forceReload: true);
     }
 
+    // A link to the address the page already has sets no parameter, so OnParametersSet never sees "New Story" followed
+    // from the message that stands in place of the create form. A form still open keeps what is typed.
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (_createdStoryId is null || _reloading || NavigationManager.ToBaseRelativePath(e.Location) != "story/new") return;
+        _reloading = true;
+        StateHasChanged();
+        NavigationManager.Refresh(forceReload: true);
+    }
+
+    public void Dispose() => NavigationManager.LocationChanged -= HandleLocationChanged;
+
     protected override async Task OnInitializedAsync()
     {
+        NavigationManager.LocationChanged += HandleLocationChanged;
         _loadedStoryId = StoryId;
 
         // Seeded platform lookup for the "Also posted on" section (WU38d) — needed in both modes.
@@ -571,7 +585,7 @@ else
                 string refusal = "Your story was created, but its cover was not saved. "
                     + Logger.UserMessageFor(ex, "Uploading the cover of the new story {StoryId} failed unexpectedly", storyId)
                         .Replace(ExceptionPresenter.GenericMessage, "Something went wrong on our end.");
-                (_loadError, _loadErrorIsSessionExpired, _createdStoryId) = (refusal, ex is SessionExpiredException, storyId);
+                (_loadError, _loadErrorIsSessionExpired) = (refusal, ex is SessionExpiredException);
                 try
                 {
                     if (await DeviceStore.SaveAsync(CoverRefusalKey(storyId), refusal)) _loadError = null;
@@ -586,6 +600,8 @@ else
         if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
         // forceLoad: same-component create→edit redirect — see the update path's comment.
         if (_loadError is null) NavigationManager.NavigateTo($"/story/{storyId}/edit", forceLoad: true);
+        // Last: "New Story" reloads the page from here on, which would lose the message while a call above is unanswered.
+        else _createdStoryId = storyId;
     }
 
     private static string CoverRefusalKey(int storyId) => $"cover-refusal:story:{storyId}";

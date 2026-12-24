@@ -471,12 +471,6 @@ next id: TA-0368
 - blocked: settled page by page as the shared loader reaches its pages, by TA-0319, 2026-12-23
 - added: 2026-12-22
 
-### TA-0252 · bug · New story opened from a refused cover's message shows that message again
-- do: a link to /story/new followed while the message of a refused cover stands in place of the create form opens an empty create form
-- why: the page takes the same address for nothing having changed and keeps what it shows, so a second story needs a page reload; it happens only where the browser could not keep the message for the story's editor; found by TA-0193's second look's reading on 2026-12-22, not driven
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
-- added: 2026-12-22
-
 ### TA-0258 · bug · A refused action takes away the word that the page is out of date
 - do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation
 - why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven; the story and chapter editors' own handlers, which each start with `ClearServerErrors`, by the reading of TA-0255's fidelity reviewer on 2026-12-23; it shares its cause with TA-0246, one place for two kinds of message
@@ -739,9 +733,9 @@ next id: TA-0368
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.Tests.Unit/StaleRowRefusalTests.cs
 - added: 2026-12-23
 
-### TA-0324 · bug · A blog post that links a story deleted meanwhile is taken away with its text when it is saved
+### TA-0324 · bug · An edited blog post that links a story deleted meanwhile is taken away with its text when it is saved
 - do: saving a blog post whose linked story the author has deleted since the page loaded is refused with a message that names the linked story, the form keeps everything typed and picked but that link, and the list of stories to link no longer offers it, so that the next save goes through
-- why: the save answers a missing linked story as one that is not the author's, a permission refusal, which the page takes for not being the post's author: it shows `You don't have permission to edit this post.` in place of the form, and what was typed since the last local backup is gone; seen by TA-0238's builder in WebAssembly on 2026-12-23 on a new post, the edit by reading
+- why: the save answers a missing linked story as one that is not the author's, a permission refusal; an edit's page takes it for not being the post's author and shows `You don't have permission to edit this post.` in place of the form, and what was typed since the last local backup is gone; a new post's form stays since TA-0252, but says only `You don't have permission to do that.` and goes on offering the story; seen by TA-0238's builder in WebAssembly on 2026-12-23 on a new post, the edit by reading
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs
 - added: 2026-12-23
 

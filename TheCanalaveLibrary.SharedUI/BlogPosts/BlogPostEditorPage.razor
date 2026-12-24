@@ -380,7 +380,9 @@
                 NavigationManager.NavigateTo($"/blog/{newId}");
             }
         }
-        catch (UnauthorizedAccessException)
+        // A new post is refused for its linked story, and told so in its form: a message in place of the form would stay
+        // when "New Blog Post" is followed, since the address is the same.
+        catch (UnauthorizedAccessException) when (BlogPostId.HasValue)
         {
             _forbidden = true;
         }

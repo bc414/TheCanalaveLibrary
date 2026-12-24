@@ -547,6 +547,39 @@ public class StoryEditorPageTests : BunitContext
             .NotContain("try again", "it would read as creating the story again");
     }
 
+    [Fact]
+    public async Task CreateMode_NewStoryFollowedFromARefusedCoversMessage_ReloadsTheDocument_AndFromTheForm_KeepsWhatIsTyped()
+    {
+        // The address stays the same, so the router sets no parameter: the message stayed until a page reload.
+        JSRuntimeInvocationHandler<bool> save = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true);
+        _writes.CoverFailure = new ImageUploadValidationException("Images must be JPEG, PNG or WebP files.");
+        BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
+        IRenderedComponent<StoryEditorPage> cut = Render<StoryEditorPage>();
+        PickCover(cut);
+        await cut.Find("#story-title").ChangeAsync(new() { Value = "A brand new story" });
+        await cut.Find("#story-short-description").ChangeAsync(new() { Value = "A short description" });
+
+        // Run by the renderer and awaited, or the asserts could come before the page has heard of the move.
+        await cut.InvokeAsync(() => nav.NavigateTo("/story/new"));
+        cut.Find("#story-title").GetAttribute("value").Should().Be("A brand new story");
+
+        Task submit = cut.Find("form").SubmitAsync();
+        save.Invocations.Should().ContainSingle("the browser is asked to keep the message, and has not answered");
+        await cut.InvokeAsync(() => nav.NavigateTo("/story/new"));
+        save.SetResult(false);
+        await submit;
+        await cut.InvokeAsync(() => nav.NavigateTo("/groups"));
+        cut.Markup.Should().Contain("Your story was created");
+        nav.History.Should().NotContain(h => h.Options.ForceLoad,
+            "neither the open form, nor a message not yet shown, nor a link to another page reloads");
+
+        await cut.InvokeAsync(() => nav.NavigateTo("/story/new"));
+
+        nav.History.Where(h => h.Options.ForceLoad).Should().ContainSingle("the reload opens an empty form")
+            .Which.Uri.Should().EndWith("/story/new");
+        cut.Markup.Should().Contain("Loading…").And.NotContain("Your story was created");
+    }
+
     // ── Author story delete (owner ruling, WU-AuthorStoryDelete 2026-10-13) ─────────────────────
 
     private const int AuthorUserId = 5;

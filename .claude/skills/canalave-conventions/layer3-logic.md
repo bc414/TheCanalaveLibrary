@@ -395,6 +395,10 @@ private async Task LoadDataAsync()
   Loading… until it unloads: a page hosting Quill, always, since an in-place diff around Quill's DOM kills the
   WASM renderer (`.claude/rules/layers/components.md`), and `SearchPage`, whose fields are too many to reset
   one by one.
+- A link to the address the page already has sets no parameter, so nothing above runs. A form keeps what is typed
+  in it that way, but a message in place of a create form the Write menu links to would stay for good: a refused
+  create is told in its form, and a page that must take the form away listens to `LocationChanged`
+  (`StoryEditorPage.HandleLocationChanged`).
 - A child that takes its entity once, when it mounts, is `@key`ed on it; one that also loads for itself sits in
   an error boundary that is keyed instead (`TreeSearchPage`'s manual tabs; `error-handling.md`, the Section row).
 - A component with a **create route and an edit route** (`/series/new` + `/series/{SeriesId:int}/edit`):
