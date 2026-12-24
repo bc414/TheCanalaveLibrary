@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0380
+next id: TA-0381
 
 ## Entries
 
@@ -1001,4 +1001,10 @@ next id: TA-0380
 - do: an accepted save empties or closes its box only while that holds what was sent and has not been opened anew, as DF-0031 has it, or the box takes no typing from the press to the answer: for the rich text of a comment, a reply, a comment's edit, a private message, a recommendation and a vouch's note; for the forms of a tag, a poll, a new saved tag selection, a moderator's action on an account and a moderator's action on a report; for the author or story picked next for a spotlight grant or booking; and for the tag picked or named in a fanon group's link panel that was opened anew; and a failed read of the report reasons shows only in the opening of the report dialog that asked for it
 - why: the box stays open to typing while its save is on its way, and the answer closes or empties it whatever it holds by then, so the rest of a sentence, or the start of the next message, is gone with no way back; found on 2026-12-24 by TA-0210's builder's search of every component that awaits a save and then closes or clears something, by reading, not driven, older than that item, which corrected the plain text boxes, selects and re-reads; the text of a rich text box is known to the browser alone, so comparing it takes a script of its own there
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Tags/TagEditorForm.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor, TheCanalaveLibrary.SharedUI/Spotlight/ModSpotlightPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
+- added: 2026-12-24
+
+### TA-0380 · bug · A comment or a fanon link that went through is not said to have, where another action's reload fails in place of its own
+- do: in the comments and on a fanon axis page, once an accepted action's re-read has been overtaken by the one after a refused action, and that later one fails, the page still says that an action went through and that what it shows is out of date, as DF-0035 has it and as every page that reads through `PageLoader` does
+- why: the overtaken read's answer or failure is dropped, and the later one says only what its own refusal calls for, so a comment just posted is not in the list and nothing says that it was stored; found on 2026-12-24 by TA-0210's finisher's reading, not driven, older than that item, which corrected the same in the tag directory and the story editor's chapters and arcs
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
 - added: 2026-12-24
