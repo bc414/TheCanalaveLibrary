@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0348
+next id: TA-0350
 
 ## Entries
 
@@ -920,4 +920,16 @@ next id: TA-0348
 - do: where a control takes its own row away, as a character's or a tag's Remove on the story form and the read mark of a chapter that folds, the keyboard's focus goes on to the row that follows, or where none does to what stands nearest
 - why: the browser drops the focus with the element, so a keyboard or screen-reader user loses their place in the list; a character's Remove and a chapter's read mark kept it at the same place in the list, on the next row's control, until TA-0263 gave their rows a key, while the tag selector, which the form makes anew after each removal, never did; by reading
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
+- added: 2026-12-24
+
+### TA-0348 · bug · The reading page's chapter menu lets the keyboard follow an author's draft to Not Found
+- do: in the chapter menu of the reading page, the author's own draft chapters are shown greyed as now and are no link, for the keyboard and a screen reader as for the mouse, like the arrow to a previous or next chapter that does not exist
+- why: a draft has no reading page, and its entry is a link to one that only `pointer-events-none` keeps the mouse from, so the Tab key reaches it and Enter leaves the chapter for Not Found; the link's address seen by TA-0240's correctness reviewer in the browser on 2026-12-24, the rest by reading, its finisher's too; older than that item
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterNavigation.razor, TheCanalaveLibrary.Tests.RazorComponents/ChapterNavigationTests.cs
+- added: 2026-12-24
+
+### TA-0349 · bug · A hidden spoiler is read out by a screen reader, and the keyboard reaches the links in it
+- do: while a chapter comment or a blog post marked as a spoiler is hidden, its text is hidden from a screen reader and no link in it can be reached by the keyboard, until Reveal spoiler has shown it
+- why: the text is only blurred and kept from the mouse by `pointer-events-none`, so a reader who uses a screen reader hears the spoiler before being asked, and the Tab key goes through the links under the blur; found by TA-0240's finisher on 2026-12-24 by reading, not driven; older than that item
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor
 - added: 2026-12-24
