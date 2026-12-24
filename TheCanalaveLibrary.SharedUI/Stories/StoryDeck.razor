@@ -34,6 +34,7 @@ else
                         <StoryCard Story="story"
                                    UserStoryInteractionState="@StateFor(story.StoryId)"
                                    IsOwnStory="@IsOwn(story)"
+                                   OnUserStoryInteractionStateSaved="OnUserStoryInteractionStateSaved"
                                    OnReport="@ReportCallbackFor(story)" />
                         @if (CardOverlay is not null)
                         {
@@ -67,6 +68,13 @@ else
     /// </summary>
     [Parameter]
     public IReadOnlyDictionary<int, UserStoryInteractionStateDto>? UserStoryInteractionStates { get; set; }
+
+    /// <summary>
+    /// Forwarded to each StoryCard. A host that shows one of these stories elsewhere too, or takes the deck
+    /// away and shows it again without reading the marks anew, keeps its copy by it.
+    /// </summary>
+    [Parameter]
+    public EventCallback<UserStoryInteractionStateDto> OnUserStoryInteractionStateSaved { get; set; }
 
     /// <summary>
     /// The authenticated user's id. Used to compute IsOwnStory per card. Null = anonymous viewer.

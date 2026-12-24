@@ -206,7 +206,7 @@ For high-frequency interactions (Favorite/Follow/Ignore buttons):
    value (a plain parent re-render) is ignored, so already-flushed local toggles are never reverted,
    and a pending toggle stays on top of the adopted value, because the user's latest action here is
    in flight. In the other
-   direction, after every flush the server accepted but the one it makes on disposal, the panel raises
+   direction, after every flush the server accepted, the one it makes on disposal included, the panel raises
    `OnStateSaved` with its server-accepted state. What the host and its siblings do with the state in
    both directions is `DEFAULTS.md` DF-0006.
 

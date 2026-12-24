@@ -54,7 +54,7 @@
     [Parameter] public bool IsOwnStory { get; set; }
 
     /// <summary>
-    /// Raised after a flush the server accepted, unless it was the disposal's, with the toggles it saved
+    /// Raised after a flush the server accepted, the disposal's included, with the toggles it saved
     /// on top of the newest <see cref="State"/> (on the current <see cref="StoryId"/>).
     /// Optional: a host that also renders UI from these bits updates its copy
     /// and passes it back as <see cref="State"/>, which this panel adopts.
@@ -249,12 +249,13 @@
             try
             {
                 await FlushAsync();
+                await OnStateSaved.InvokeAsync(LocalState); // the host may outlive the card, and show the story again
             }
             catch (Exception ex)
             {
-                // Disposal must never throw (circuit teardown); the loss is logged, not silent.
+                // Disposal must never throw (circuit teardown); the failure is logged, not silent.
                 Logger.LogWarning(ex,
-                    "Flush-on-dispose of a pending interaction write failed for story {StoryId}", StoryId);
+                    "Flush-on-dispose of a pending interaction write, or the host's handling of it, failed for story {StoryId}", StoryId);
             }
         }
     }

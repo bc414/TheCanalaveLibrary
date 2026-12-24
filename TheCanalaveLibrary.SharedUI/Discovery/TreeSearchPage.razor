@@ -60,16 +60,18 @@ else
         <ReportDialog @ref="_reportDialog" />
 
         @* ── Root-entity header ────────────────────────────────────────────────────────────── *@
-        <div class="max-w-sm">
+        <div class="flex max-w-sm flex-col gap-2">
             @if (RootStory is not null)
             {
-                <StoryCard Story="RootStory" IsOwnStory="@IsOwnRootStory" />
+                <StoryCard @key="RootStory.StoryId" Story="RootStory" UserStoryInteractionState="@_rootState" IsOwnStory="@IsOwnRootStory"
+                           OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync" />
             }
             else if (RootUser is not null)
             {
                 <UserCard User="RootUser" IsOwnAccount="@(RootUser.UserId == _currentUserId)" OnReport="@ReportCallbackFor(RootUser.UserId)" />
             }
-            else if (_rootError is not null)
+            @* Below a root that is there: its marks alone could not be read, and its card may be in use. *@
+            @if (_rootError is not null)
             {
                 <ErrorAlert Message="@_rootError" ShowSignIn="@_rootErrorIsSessionExpired" OnRetry="ShowRouteAsync" />
             }
@@ -87,6 +89,7 @@ else
             {
                 <CanalaveErrorBoundary @key="(_activeTab, RootKey)" Label="explore" Compact="true">
                     <ExploreTab RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
+                                RootUserStoryInteractionState="@_rootState" OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync"
                                 OnReportUser="@ReportUserCallback" />
                 </CanalaveErrorBoundary>
             }
@@ -97,6 +100,7 @@ else
             {
                 <CanalaveErrorBoundary @key="(_activeTab, RootKey)" Label="deep-dive" Compact="true">
                     <DeepDiveTab RootStory="RootStory" RootUser="RootUser" CurrentUserId="_currentUserId"
+                                 RootUserStoryInteractionState="@_rootState" OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync"
                                  OnReportUser="@ReportUserCallback" />
                 </CanalaveErrorBoundary>
             }
@@ -133,10 +137,11 @@ else
                     {
                         <ErrorAlert Message="@_searchError" ShowSignIn="@_searchErrorIsSessionExpired" OnRetry="ShowRouteAsync" />
                     }
-                    else if (_rootError is null)
+                    else if (_rootError is null || RootKey is not null)
                     {
                         <StoryDeck Stories="@StoryItems"
                                    UserStoryInteractionStates="_states"
+                                   OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync"
                                    CurrentUserId="_currentUserId"
                                    EmptyMessage="No connected stories found. Try more connection types, more degrees, or fewer filters."
                                    CurrentPage="1" PageSize="@ItemCount" TotalCount="@ItemCount">
@@ -195,6 +200,8 @@ else
     private TreeSearchTab _activeTab = TreeSearchTab.Automatic;
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states =
         new Dictionary<int, UserStoryInteractionStateDto>();
+    private UserStoryInteractionStateDto? _rootState; // the viewer's marks on RootStory, null until a read has brought them
+    private int _rootStateReads; // counts those reads, and the moves to another root: only the last one's answer is taken
 
     private int _maxDegrees = 2;
     private IReadOnlyList<TreeSearchEdgeType> _edgeTypes = TreeSearchControls.DefaultEdgeTypes;
@@ -203,7 +210,7 @@ else
     private bool _filterApplied; // by the viewer, on this root: the defaults, read while the panel is open to it, then stay out
     private string? _searchError; // shown in the Automatic tab alone, whose search it was
     private bool _searchErrorIsSessionExpired;
-    private string? _rootError; // the root's own read, shown where the root would be, over every tab
+    private string? _rootError; // the root's own read or its marks', shown where the root is, over every tab
     private bool _rootErrorIsSessionExpired;
 
     // Route-identity tracking for same-component navigation (Global Flip wave finding): the
@@ -247,6 +254,8 @@ else
         // Plain reload, never restore-guarded: the persisted state belongs to the PREVIOUS root
         // (layer5-wasm.md dispatcher rule — internal SPA navs never carry persisted state anyway).
         RootStory = null;
+        _rootState = null;
+        _rootStateReads++;
         RootUser = null;
         Result = null;
         _rootNotFound = false;
@@ -288,9 +297,14 @@ else
         }
         catch (Exception ex)
         {
-            _rootError = Logger.UserMessageFor(ex, "Loading the tree search's root, user {UserId} or story {StoryId}, failed unexpectedly", UserId, StoryId);
-            _rootErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowRootError(ex);
         }
+    }
+
+    private void ShowRootError(Exception ex)
+    {
+        _rootError = Logger.UserMessageFor(ex, "Loading the tree search's root, user {UserId} or story {StoryId}, failed unexpectedly", UserId, StoryId);
+        _rootErrorIsSessionExpired = ex is SessionExpiredException;
     }
 
     private async Task LoadForRouteAsync()
@@ -355,19 +369,44 @@ else
 
         // Initial automatic traversal: restore-or-run. User-triggered traversals (Apply handlers
         // below) always run — they never see persisted state mid-session.
-        if (Result is null)
-        {
-            await RunSearchAsync(includePaths: _edgeTypes.All(IsChainOfTrust), load);
-        }
-        else
-        {
-            await ShowStoriesAsync(async () =>
+        Task search = Result is null
+            ? RunSearchAsync(includePaths: _edgeTypes.All(IsChainOfTrust), load)
+            : ShowStoriesAsync(async () =>
             {
                 await SeedFilterAsync(load);
                 // per-viewer, ephemeral — reloaded fresh on restore
                 IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Result);
                 if (load == _loads) _states = states;
             }, load);
+        await Task.WhenAll(ShowOnceReadAsync(search), ShowOnceReadAsync(ReadRootStateAsync()));
+
+        // The root's card and the found stories do not wait for each other.
+        async Task ShowOnceReadAsync(Task read)
+        {
+            await read;
+            StateHasChanged();
+        }
+    }
+
+    // Beside the search, since the root's card stands over every tab: an Apply overtakes the search alone.
+    private async Task ReadRootStateAsync()
+    {
+        if (_currentUserId is null || _rootState is not null || RootStory?.StoryId is not int storyId) return;
+        int read = ++_rootStateReads;
+        try
+        {
+            UserStoryInteractionStateDto? state = await InteractionReadService.GetStateOrUnmarkedAsync(storyId, Logger);
+            if (read != _rootStateReads) return;
+            _rootState = state;
+            (_rootError, _rootErrorIsSessionExpired) = (null, false);
+        }
+        catch (Exception ex) when (read != _rootStateReads)
+        {
+            Logger.LogUnshown(ex, "Reading the marks of a tree search's root, story {StoryId}, failed after a later read of them or a move to another root", storyId);
+        }
+        catch (Exception ex)
+        {
+            ShowRootError(ex);
         }
     }
 
@@ -472,10 +511,33 @@ else
         }
     }
 
-    private async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesAsync(TreeSearchListingResultDto result) =>
-        _currentUserId.HasValue && result.Items.Count > 0
-            ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. result.Items.Select(i => i.Story.StoryId)], Logger)
-            : new Dictionary<int, UserStoryInteractionStateDto>();
+    private int _saves; // counts the marks saved from the cards: an answer may be older than one made while it was awaited
+
+    private async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesAsync(TreeSearchListingResultDto result)
+    {
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = new Dictionary<int, UserStoryInteractionStateDto>();
+        if (_currentUserId is null || result.Items.Count == 0) return states;
+        int saves;
+        do
+        {
+            saves = _saves;
+            states = await InteractionReadService.GetStatesOrUnmarkedAsync([.. result.Items.Select(i => i.Story.StoryId)], Logger);
+        } while (saves != _saves);
+        return states;
+    }
+
+    // From a card in any tab: the deck is made anew from these marks when its tab is opened again, and the root's card
+    // stays over every tab.
+    private async Task HandleStoryStateSavedAsync(UserStoryInteractionStateDto saved)
+    {
+        _saves++;
+        _states = _states.With(saved);
+        if (saved.StoryId != RootStory?.StoryId) return;
+        // A card pressed before the root's marks are there reports none of the others, and an answer still on its way
+        // may be older than the save: they are read anew.
+        if (_rootState is null) await ReadRootStateAsync();
+        else _rootState = saved;
+    }
 
     private void UpdateQueryString()
     {

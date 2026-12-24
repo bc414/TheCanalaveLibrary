@@ -44,7 +44,8 @@ else
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Favorited</h2>
                 <StoryDeck Stories="FavoritedStories"
-                           UserStoryInteractionStates="_favoritedStates"
+                           UserStoryInteractionStates="@_states"
+                           OnUserStoryInteractionStateSaved="HandleStoryStateSaved"
                            CurrentUserId="CurrentUserId"
                            EmptyMessage="No related stories yet." />
             </section>
@@ -55,7 +56,8 @@ else
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Recommended</h2>
                 <StoryDeck Stories="RecommendedStories"
-                           UserStoryInteractionStates="_recommendedStates"
+                           UserStoryInteractionStates="@_states"
+                           OnUserStoryInteractionStateSaved="HandleStoryStateSaved"
                            CurrentUserId="CurrentUserId"
                            EmptyMessage="No related stories yet." />
             </section>
@@ -77,8 +79,9 @@ else
     [PersistentState] public List<StoryListingDto>? FavoritedStories { get; set; }
     [PersistentState] public List<StoryListingDto>? RecommendedStories { get; set; }
 
-    private IReadOnlyDictionary<int, UserStoryInteractionStateDto>? _favoritedStates;
-    private IReadOnlyDictionary<int, UserStoryInteractionStateDto>? _recommendedStates;
+    // One copy for both decks, since a story can stand in both.
+    private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states =
+        new Dictionary<int, UserStoryInteractionStateDto>();
     private IReadOnlyList<UserStoryInteractionTypeEnum> _excludedInteractions = [];
 
     // Set by the first live filter change: from then on the section stays, so a choice that
@@ -127,15 +130,26 @@ else
     // Shows the two lists with the viewer's marks on them.
     private async Task ShowAsync(List<StoryListingDto> favorited, List<StoryListingDto> recommended, int load)
     {
-        IReadOnlyDictionary<int, UserStoryInteractionStateDto>? favoritedStates = null, recommendedStates = null;
-        if (CurrentUserId is not null)
+        int[] ids = [.. favorited.Concat(recommended).Select(s => s.StoryId).Distinct()];
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states;
+        int saves;
+        do
         {
-            favoritedStates = await UsiReadService.GetStatesOrUnmarkedAsync([.. favorited.Select(s => s.StoryId)], Logger);
-            recommendedStates = await UsiReadService.GetStatesOrUnmarkedAsync([.. recommended.Select(s => s.StoryId)], Logger);
-        }
+            saves = _saves;
+            states = CurrentUserId is not null && ids.Length > 0
+                ? await UsiReadService.GetStatesOrUnmarkedAsync(ids, Logger)
+                : new Dictionary<int, UserStoryInteractionStateDto>();
+        } while (saves != _saves);
         if (load != _loads) return;
-        (FavoritedStories, RecommendedStories) = (favorited, recommended);
-        (_favoritedStates, _recommendedStates) = (favoritedStates, recommendedStates);
+        (FavoritedStories, RecommendedStories, _states) = (favorited, recommended, states);
+    }
+
+    private int _saves; // counts the marks saved from the cards: an answer may be older than one made while it was awaited
+
+    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved)
+    {
+        _saves++;
+        _states = _states.With(saved);
     }
 
     private async Task HandleFilterChangedAsync(IReadOnlyList<UserStoryInteractionTypeEnum> excluded)

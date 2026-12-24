@@ -10,10 +10,10 @@ namespace TheCanalaveLibrary.SharedUI;
 public static class UserStoryInteractionStateMap
 {
     /// <summary>A StoryCard panel's accepted flush: its story's entry follows, so a Read It Later
-    /// cleared in the panel re-enables the recommendation card beside it.</summary>
+    /// cleared in the panel re-enables the recommendation card beside it. Null leaves the map as it is.</summary>
     public static IReadOnlyDictionary<int, UserStoryInteractionStateDto> With(
-        this IReadOnlyDictionary<int, UserStoryInteractionStateDto> states, UserStoryInteractionStateDto saved) =>
-        new Dictionary<int, UserStoryInteractionStateDto>(states) { [saved.StoryId] = saved };
+        this IReadOnlyDictionary<int, UserStoryInteractionStateDto> states, UserStoryInteractionStateDto? saved) =>
+        saved is null ? states : new Dictionary<int, UserStoryInteractionStateDto>(states) { [saved.StoryId] = saved };
 
     /// <summary>After a recommendation card's Read It Later (owner ruling): the story's entry becomes
     /// its row in <paramref name="reread"/>, so the StoryCard panel shows the save. A re-read without the row still knows the save, so the entry is

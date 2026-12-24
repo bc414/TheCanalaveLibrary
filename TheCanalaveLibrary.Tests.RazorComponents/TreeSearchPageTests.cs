@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.ManualTreeTestSupport;
 using static TheCanalaveLibrary.Tests.RazorComponents.StoryListingTestSupport;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
@@ -16,7 +17,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// (Explore / Deep Dive composites swap in, Automatic controls + deck swap out), Automatic tab
 /// composes <see cref="TreeSearchControls"/> + <see cref="ResultsFilterPanel"/> +
 /// <see cref="StoryDeck"/> with a degree badge per card, the flooding indicator, the
-/// controls-Apply re-search path, and the controls' values an address carries.
+/// controls-Apply re-search path, the controls' values an address carries, and the viewer's marks on
+/// the root's card and on the cards of the three tabs.
 ///
 /// Not tested: Tailwind layout, live traversal (Integration tier — <c>TreeSearchComposeTests</c>),
 /// L4 visual sign-off (human, Stage 6). Tier: RazorComponents (bUnit, no host or DB).
@@ -26,6 +28,7 @@ public class TreeSearchPageTests : BunitContext
     private readonly FakeUserStoryInteractionWriteService _fakeUsiService = new();
     private readonly FakeRelatedStoriesStoryReadService _storyReadService = new();
     private readonly FakeTreeSearchReadService _treeSearchService = new();
+    private readonly FakeManualTreeSearchReadService _manualTree = new();
     private readonly FakeUserProfileReadService _profileReadService = new(MakeHeader());
     private readonly BunitAuthorizationContext _auth;
 
@@ -35,14 +38,14 @@ public class TreeSearchPageTests : BunitContext
         // (IUserProfileReadService), §8.7 defaults, per-viewer states, and the traversal service.
         Services.AddScoped<IStoryReadService>(_ => _storyReadService);
         Services.AddScoped<IUserProfileReadService>(_ => _profileReadService);
-        Services.AddScoped<IUserStoryInteractionReadService>(_ => new FakeInteractionReadService());
+        Services.AddScoped<IUserStoryInteractionReadService>(_ => _fakeUsiService);
         Services.AddScoped<IDiscoveryDefaultsReadService>(_ => new FakeDiscoveryDefaultsReadService());
         Services.AddScoped<ITreeSearchReadService>(_ => _treeSearchService);
         Services.AddScoped<IUserStoryInteractionWriteService>(_ => _fakeUsiService);
         Services.AddScoped<ITagReadService>(_ => new FakeTagReadService());
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
         // WU40 tabs (Explore/DeepDive) are self-contained composites that own their reads.
-        Services.AddScoped<IManualTreeSearchReadService>(_ => new FakeManualTreeSearchReadService());
+        Services.AddScoped<IManualTreeSearchReadService>(_ => _manualTree);
         Services.AddScoped<ManualTreeStore>();
         Services.AddScoped<DeviceStore>();
         // The page hosts one ReportDialog (which injects this service) for the tabs' UserCard
@@ -225,6 +228,96 @@ public class TreeSearchPageTests : BunitContext
         controls.InitialMaxDegrees.Should().Be(degrees);
         controls.InitialEdgeTypes.Should().Equal(edge is { } only ? [only] : TreeSearchControls.DefaultEdgeTypes);
         controls.InitialSort.Should().Be(sort);
+    }
+
+    // ── The viewer's marks ───────────────────────────────────────────────────────────
+
+    private static readonly UserStoryInteractionStateDto SavedForLater =
+        UserStoryInteractionStateDto.AllFalse(1) with { IsReadItLater = true };
+
+    private IRenderedComponent<TreeSearchPage> RenderStoryRootPageSignedIn(TreeSearchListingResultDto? result = null)
+    {
+        _auth.SetAuthorized("User9").SetClaims(new Claim(ClaimTypes.NameIdentifier, "9"));
+        return RenderStoryRootPage(result);
+    }
+
+    private static List<bool> SavedForLaterOn(IRenderedComponent<TreeSearchPage> cut, int storyId) =>
+        [.. cut.FindComponents<StoryCard>().Where(c => c.Instance.Story.StoryId == storyId)
+            .Select(c => c.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed"))];
+
+    [Fact]
+    public async Task ADeepDivesCardOfTheRoot_AndTheRootsOwn_ShowTheSameMarks()
+    {
+        _fakeUsiService.States[1] = SavedForLater;
+        IRenderedComponent<TreeSearchPage> cut = RenderStoryRootPageSignedIn();
+        SavedForLaterOn(cut, 1).Should().Equal([true], "the root's card stands alone over the Automatic tab");
+
+        cut.FindAll("button[role=tab]")[2].Click();
+        SavedForLaterOn(cut, 1).Should().Equal(true, true);
+
+        await cut.FindComponents<StoryCard>()[0].Find("button[aria-label='Read It Later']").ClickAsync(new());
+        SavedForLaterOn(cut, 1).Should().Equal([false, false], "saved from the root's card");
+
+        await cut.FindComponents<StoryCard>()[1].Find("button[aria-label='Read It Later']").ClickAsync(new());
+        SavedForLaterOn(cut, 1).Should().Equal([true, true], "saved from the tab's");
+    }
+
+    [Theory]
+    [InlineData("older")] // than the save
+    [InlineData("failed")]
+    [InlineData("failed before the press")]
+    public async Task AMarkMadeOnTheRootsCardBeforeItsMarksWereRead_ShowsWithTheOthers(string firstRead)
+    {
+        UserStoryInteractionStateDto before = UserStoryInteractionStateDto.AllFalse(1) with { IsFavorite = true };
+        TaskCompletionSource answer = new();
+        _fakeUsiService.StateReads.Enqueue(answer.Task);
+        IRenderedComponent<TreeSearchPage> cut = RenderStoryRootPageSignedIn();
+        IRenderedComponent<StoryCard> card = cut.FindComponent<StoryCard>();
+        if (firstRead == "failed before the press")
+        {
+            await cut.InvokeAsync(() => answer.SetException(new TimeoutException()));
+            cut.Markup.Should().Contain(ExceptionPresenter.GenericMessage);
+        }
+
+        _fakeUsiService.States[1] = before with { IsReadItLater = true }; // as the server has them once the press is saved
+        await card.Find("button[aria-label='Read It Later']").ClickAsync(new());
+        _fakeUsiService.States[1] = before;
+        if (firstRead == "failed") await cut.InvokeAsync(() => answer.SetException(new TimeoutException()));
+        else await cut.InvokeAsync(() => answer.TrySetResult());
+
+        card.Instance.UserStoryInteractionState.Should().Be(before with { IsReadItLater = true });
+        card.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue();
+        cut.Markup.Should().NotContain(ExceptionPresenter.GenericMessage);
+    }
+
+    [Fact]
+    public async Task AReadItLaterFromExploresRecommendation_ShowsOnTheRootsCard()
+    {
+        _manualTree.StoryResult = new ManualTreeNeighborsDto
+        {
+            RecommendationFamily = new ManualTreeSectionDto<ManualTreeRecItemDto>(
+                [new ManualTreeRecItemDto(MakeRec(4, 1, MakeUser(20)), MakeStory(1))], 1),
+        };
+        IRenderedComponent<TreeSearchPage> cut = RenderStoryRootPageSignedIn();
+        SavedForLaterOn(cut, 1).Should().Equal(false);
+        cut.FindAll("button[role=tab]")[1].Click();
+
+        await cut.Find("[aria-label='Save this story to Read It Later']").ClickAsync(new());
+
+        SavedForLaterOn(cut, 1).Should().Equal(true);
+    }
+
+    [Fact]
+    public void AMarkMadeJustBeforeAnotherTabIsOpened_StillShowsOnTheResultsAfterwards()
+    {
+        IRenderedComponent<TreeSearchPage> cut = RenderStoryRootPageSignedIn(MakeResult((10, 2, null)));
+        _ = cut.FindComponents<StoryCard>()[1].Find("button[aria-label='Read It Later']").ClickAsync(new());
+
+        cut.FindAll("button[role=tab]")[2].Click(); // the card goes before its press was sent, and sends it then
+        cut.FindAll("button[role=tab]")[0].Click();
+
+        _fakeUsiService.SetStateCalls.Should().ContainSingle().Which.StoryId.Should().Be(10);
+        SavedForLaterOn(cut, 10).Should().Equal(true);
     }
 
     // Mutation sanity: switching tabs changes which components render.

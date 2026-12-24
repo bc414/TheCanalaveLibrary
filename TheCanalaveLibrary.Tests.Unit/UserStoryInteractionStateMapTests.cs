@@ -32,6 +32,7 @@ public class UserStoryInteractionStateMapTests
         next[1].Should().Be(saved);
         next[2].Should().Be(Started2);
         States[1].Should().Be(Favorite1);
+        States.With(null).Should().BeSameAs(States);
     }
 
     [Fact]

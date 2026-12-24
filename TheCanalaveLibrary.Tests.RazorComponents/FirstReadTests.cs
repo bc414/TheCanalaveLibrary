@@ -255,17 +255,18 @@ public class FirstReadTests
         cut.FindComponent<ResultsFilterPanel>().Instance.InitialFilter!.TextQuery.Should().Be("typed");
     }
 
-    [Fact]
-    public async Task TheMarksOfATreeSearchKeptFromThePrerender_CanBeAskedForAgain()
+    [Theory]
+    [InlineData("UserId", nameof(IUserStoryInteractionReadService.GetStatesByStoryIdsAsync))]
+    [InlineData("StoryId", nameof(IUserStoryInteractionReadService.GetStateAsync))] // the root's own
+    public async Task TheMarksOfATreeSearchKeptFromThePrerender_CanBeAskedForAgain(string root, string read)
     {
-        Route route = new() { ["UserId"] = Entity };
+        Route route = new() { [root] = Entity };
         await using AnswerDesk prerender = Desk();
         IRenderedComponent<DynamicComponent> prerendered = prerender.Open(typeof(TreeSearchPage), route);
         await prerender.SettleAsync();
         await using AnswerDesk desk = Desk();
         await desk.RestoreDeclarativeStateAsync(prerendered.Instance.Instance!);
-        IRenderedComponent<DynamicComponent> cut = await OpenAndFailAsync(desk, typeof(TreeSearchPage),
-            nameof(IUserStoryInteractionReadService.GetStatesByStoryIdsAsync), route);
+        IRenderedComponent<DynamicComponent> cut = await OpenAndFailAsync(desk, typeof(TreeSearchPage), read, route);
         cut.FindAll("[data-error-boundary]").Should().ContainSingle();
 
         LateAnswerTests.Press("Try again")(cut);
@@ -273,6 +274,118 @@ public class FirstReadTests
 
         AnswerDesk.Shows(cut).Should().Be(AnswerDesk.Shows(prerendered));
         desk.Calls.Should().NotContain(c => c.StartsWith("SearchAsync"), "another draw would show other stories");
+    }
+
+    [Fact]
+    public async Task TheMarksOfATreeSearchsRoot_CanBeAskedForAgain_BesideItsCardAndTheStoriesOfAnApplySinceThen()
+    {
+        await using AnswerDesk desk = Desk();
+        StoryCard? inUse = null;
+        IRenderedComponent<DynamicComponent> cut = await OpenAndFailAsync(desk, typeof(TreeSearchPage),
+            nameof(IUserStoryInteractionReadService.GetStateAsync), new Route { ["StoryId"] = Entity }, meanwhile: page =>
+            {
+                inUse = page.FindComponents<StoryCard>()[0].Instance;
+                ApplyTyped(page);
+            });
+        cut.FindAll("[data-error-boundary]").Should().ContainSingle();
+        cut.FindComponents<StoryCard>()[0].Instance.Should().BeSameAs(inUse, "a list's name may be typed in its menu");
+        cut.FindComponent<StoryDeck>().Instance.Stories.Should().NotBeEmpty();
+        int searches = desk.Calls.Count(c => c.StartsWith("SearchAsync"));
+
+        LateAnswerTests.Press("Try again")(cut);
+        await desk.SettleAsync();
+
+        cut.Markup.Should().NotContain(ExceptionPresenter.GenericMessage);
+        inUse!.UserStoryInteractionState.Should().NotBeNull();
+        desk.Calls.Count(c => c.StartsWith("SearchAsync")).Should().Be(searches);
+    }
+
+    public static TheoryData<Type, Route> DecksShownBeforeTheirMarks() => new()
+    {
+        { typeof(TreeSearchPage), new Route { ["UserId"] = Entity } },
+        { typeof(RelatedStoriesSection), new Route { ["StoryId"] = Entity, ["CurrentUserId"] = AnswerDesk.Viewer } },
+    };
+
+    [Theory]
+    [MemberData(nameof(DecksShownBeforeTheirMarks), DisableDiscoveryEnumeration = true)]
+    public async Task AMarkSavedOnAFoundStoryMeanwhile_HasTheMarksReadAnew(Type component, Route route)
+    {
+        const string read = nameof(IUserStoryInteractionReadService.GetStatesByStoryIdsAsync);
+        await using AnswerDesk prerender = Desk();
+        IRenderedComponent<DynamicComponent> prerendered = prerender.Open(component, route);
+        await prerender.SettleAsync();
+        await using AnswerDesk desk = Desk();
+        await desk.RestoreDeclarativeStateAsync(prerendered.Instance.Instance!);
+        desk.HoldNext(read);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(component, route);
+        await desk.SettleAsync();
+        desk.Held.Should().Be(read);
+        StoryCard card() => cut.FindComponent<StoryDeck>().FindComponents<StoryCard>()[0].Instance;
+        card().UserStoryInteractionState.Should().BeNull();
+        UserStoryInteractionStateDto saved = UserStoryInteractionStateDto.AllFalse(card().Story.StoryId) with { IsReadItLater = true };
+        await cut.InvokeAsync(() => card().OnUserStoryInteractionStateSaved.InvokeAsync(saved));
+        card().UserStoryInteractionState.Should().Be(saved);
+
+        await desk.ReleaseAsync();
+
+        desk.Calls.Count(c => c.StartsWith(read)).Should().Be(2, "the first answer may be older than the save, and the save knows none of the story's other marks");
+        card().UserStoryInteractionState.Should().NotBeNull().And.NotBe(saved);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATreeSearchsRoot_WhoseMarksWereAskedForTwice_ShowsTheLaterAnswer(bool earlierFails)
+    {
+        await using AnswerDesk desk = Desk();
+        desk.HoldNext(nameof(IUserStoryInteractionReadService.GetStateAsync), earlierFails ? GivenUpOn : null);
+        desk.RefuseNext(nameof(ITreeSearchReadService.SearchAsync), GivenUpOn);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["StoryId"] = Entity });
+        await desk.SettleAsync();
+        LateAnswerTests.Press("Try again")(cut); // the search's
+        await desk.SettleAsync();
+        StoryCard root = cut.FindComponents<StoryCard>()[0].Instance;
+        UserStoryInteractionStateDto? later = root.UserStoryInteractionState;
+        later.Should().NotBeNull();
+
+        await desk.ReleaseAsync();
+
+        root.UserStoryInteractionState.Should().BeSameAs(later);
+        cut.Markup.Should().NotContain(ExceptionPresenter.GenericMessage);
+    }
+
+    [Theory]
+    [InlineData(nameof(IUserStoryInteractionReadService.GetStateAsync))] // the viewer's marks on the root
+    [InlineData(nameof(ITreeSearchReadService.SearchAsync))]
+    public async Task ATreeSearchsNextRoot_AndTheStoriesFromIt_DoNotWaitForEachOther(string held)
+    {
+        await using AnswerDesk desk = Desk();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["StoryId"] = Entity });
+        await desk.SettleAsync();
+        desk.HoldNext(held);
+
+        AnswerDesk.Move(cut, new Route { ["StoryId"] = Entity + 1 });
+        await desk.SettleAsync();
+
+        desk.Held.Should().Be(held);
+        int found = cut.FindComponent<StoryDeck>().Instance.Stories?.Count ?? 0;
+        (found > 0).Should().Be(held != nameof(ITreeSearchReadService.SearchAsync));
+        cut.FindComponents<StoryCard>().Should().HaveCount(1 + found);
+    }
+
+    [Fact]
+    public async Task TheMarksOfATreeSearchsRoot_AnsweredAfterAMoveToAnother_AreNotShownOnThatOne()
+    {
+        await using AnswerDesk desk = Desk();
+        desk.HoldNext(nameof(IUserStoryInteractionReadService.GetStateAsync));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["StoryId"] = Entity });
+        await desk.SettleAsync();
+        AnswerDesk.Move(cut, new Route { ["StoryId"] = Entity + 1 }); // whose own reads are still to be answered
+
+        await desk.ReleaseAsync();
+
+        StoryCard root = cut.FindComponents<StoryCard>()[0].Instance;
+        root.UserStoryInteractionState!.StoryId.Should().Be(root.Story.StoryId);
     }
 
     [Fact]

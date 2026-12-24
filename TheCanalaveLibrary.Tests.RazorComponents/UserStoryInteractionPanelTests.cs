@@ -575,10 +575,13 @@ public class UserStoryInteractionPanelTests : BunitContext
     {
         TaskCompletionSource firstWrite = new();
         _fakeService.SetStateWrites.Enqueue(firstWrite.Task);
+        List<UserStoryInteractionStateDto> reported = [];
         IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
             .Add(c => c.StoryId, 7)
             .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))
-            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail)
+            .Add(c => c.OnStateSaved, Microsoft.AspNetCore.Components.EventCallback.Factory
+                .Create<UserStoryInteractionStateDto>(this, reported.Add)));
         _ = ClickAsync(cut, "Favorite");
         WaitForFlushes(1);
         _ = ClickAsync(cut, "Following");
@@ -590,6 +593,8 @@ public class UserStoryInteractionPanelTests : BunitContext
 
         WaitForFlushes(2);
         _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(IsFollowed: true));
+        reported[^1].Should().Be(UserStoryInteractionStateDto.AllFalse(7) with { IsFavorite = true, IsFollowed = true },
+            "a host that outlives the panel may show the story again");
     }
 
     private static Task ClickAsync(IRenderedComponent<UserStoryInteractionPanel> cut, string label) =>

@@ -212,6 +212,23 @@ public class ExploreTabTests : BunitContext
         });
     }
 
+    [Fact]
+    public void TheRootsMarks_AreThePages_OverWhatTheTabReadOfThem()
+    {
+        _manualTree.UserResult = new ManualTreeNeighborsDto { Authored = new ManualTreeSectionDto<StoryListingDto>([MakeStory(1)], 1) };
+        UserStoryInteractionStateDto saved = UserStoryInteractionStateDto.AllFalse(1) with { IsReadItLater = true };
+        IRenderedComponent<ExploreTab> cut = Render<ExploreTab>(p => p
+            .Add(c => c.RootUser, MakeUser(10))
+            .Add(c => c.CurrentUserId, 99)
+            .Add(c => c.RootUserStoryInteractionState, saved));
+        cut.WaitForAssertion(() => cut.FindComponent<StoryCard>().Instance.UserStoryInteractionState.Should().Be(saved));
+
+        UserStoryInteractionStateDto later = saved with { IsFavorite = true };
+        cut.Render(p => p.Add(c => c.RootUserStoryInteractionState, later));
+
+        cut.FindComponent<StoryCard>().Instance.UserStoryInteractionState.Should().Be(later);
+    }
+
     // ── Filter axes (WU-ExploreFilterAxes) ──────────────────────────────────────────────────────
 
     private IRenderedComponent<ExploreTab> RenderUserRoot(int? currentUserId = 99)

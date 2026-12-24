@@ -142,6 +142,22 @@ public class RelatedStoriesSectionTests : BunitContext
             "the toggled kind must be in the exclusion set passed to the re-query");
     }
 
+    // ── The viewer's marks ────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AStoryInBothDecks_ShowsAMarkSavedFromEither()
+    {
+        _coOccurrence.FavoritedResult = _coOccurrence.RecommendedResult = [new RelatedStoryScoreDto { RelatedStoryId = 10, Score = 1 }];
+        _stories.StoriesById = new Dictionary<int, StoryListingDto> { [10] = MakeStory(10, "Story") };
+        IRenderedComponent<RelatedStoriesSection> cut = Render<RelatedStoriesSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+
+        await cut.FindAll("button[aria-label='Read It Later']")[0].ClickAsync(new());
+
+        cut.FindAll("button[aria-label='Read It Later']").Select(b => b.HasAttribute("aria-pressed")).Should().Equal(true, true);
+    }
+
     // ── Empty-subsection handling ─────────────────────────────────────────────────
 
     [Fact]

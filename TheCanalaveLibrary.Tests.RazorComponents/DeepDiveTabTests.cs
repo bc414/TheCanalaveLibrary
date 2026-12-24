@@ -54,6 +54,19 @@ public class DeepDiveTabTests : BunitContext
     }
 
     [Fact]
+    public void TheRootsMarks_AreThePages_OverWhatTheTabReadOfThem()
+    {
+        UserStoryInteractionStateDto saved = UserStoryInteractionStateDto.AllFalse(1) with { IsReadItLater = true };
+
+        IRenderedComponent<DeepDiveTab> cut = Render<DeepDiveTab>(p => p
+            .Add(c => c.RootStory, MakeStory(1))
+            .Add(c => c.CurrentUserId, 99)
+            .Add(c => c.RootUserStoryInteractionState, saved));
+
+        cut.WaitForAssertion(() => cut.FindComponent<StoryCard>().Instance.UserStoryInteractionState.Should().Be(saved));
+    }
+
+    [Fact]
     public async Task PanelRecommendation_ReadItLater_CallsTheCardProducer()
     {
         // A spotlighted recommender's node carries the rec that earned the edge; its floating panel

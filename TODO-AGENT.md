@@ -515,12 +515,6 @@ next id: TA-0340
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor
 - added: 2026-12-22
 
-### TA-0261 · bug · The story a tree search starts from shows none of the viewer's marks
-- do: on /discover/story/{id}, the card of the story the search starts from shows the viewer's own marks on it, as every other story card does, and keeps what is saved from it
-- why: the page gives that card no marks, so its buttons all read as not pressed, and a story already saved for later cannot be taken off there; found by TA-0203's finisher on 2026-12-22 by reading, not driven
-- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
-- added: 2026-12-22
-
 ### TA-0262 · polish · A button pressed with the keyboard loses the focus while its save is sent
 - do: a button or menu that is disabled while its own save is on its way keeps the keyboard's focus, or has it back once the answer is there
 - why: a browser takes the focus from a control as it is disabled and does not give it back, so a keyboard user starts again from the top of the page after every such press; seen by TA-0203's correctness reviewer in WebAssembly on 2026-12-22 on a story's `Mark all read`, and buttons across the site are disabled the same way

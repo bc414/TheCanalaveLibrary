@@ -8,7 +8,7 @@
 
 @* Explore — Manual Tree Search's "build your own map" paradigm (WU40).
    Self-contained coordination composite (CommentSection precedent: owns its reads) — the shell
-   (TreeSearchPage) passes only the resolved root + viewer id. Two-pane ~50/50: left =
+   (TreeSearchPage) passes only the resolved root, the viewer's marks on it + viewer id. Two-pane ~50/50: left =
    the persistent client-curated tree (localStorage, IDs+edges only, rehydrated per load); right =
    a disposable stateless candidate-results pane for the selected node under the active
    (edge, direction) toggles. Full design: layer3.5-structure.md §"Manual Tree Search".
@@ -161,7 +161,7 @@
                                                 <StoryCard Story="item.Story"
                                                            UserStoryInteractionState="_states.GetValueOrDefault(item.Story.StoryId)"
                                                            IsOwnStory="IsOwn(item.Story)"
-                                                           OnUserStoryInteractionStateSaved="HandleStoryStateSaved" />
+                                                           OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync" />
                                                 @AddButton(true, item.Story.StoryId, ManualTreeEdge.UserRecommendedStory, item.Story.Title, item.Story.CoverArtRelativeUrl)
                                             </div>
                                         }
@@ -224,6 +224,13 @@
     [Parameter] public StoryListingDto? RootStory { get; set; }
     [Parameter] public UserCardDto? RootUser { get; set; }
     [Parameter] public int? CurrentUserId { get; set; }
+
+    /// <summary>The viewer's marks on <see cref="RootStory"/>: the page's copy, which its own card over the tabs shows
+    /// too, so it stands over what the tab read of them. Null while the page has none: the tab's own then stand.</summary>
+    [Parameter] public UserStoryInteractionStateDto? RootUserStoryInteractionState { get; set; }
+
+    /// <summary>Raised with a story's marks once a card in the tab has saved them, for the page's copies.</summary>
+    [Parameter] public EventCallback<UserStoryInteractionStateDto> OnUserStoryInteractionStateSaved { get; set; }
 
     /// <summary>
     /// Raised when a viewer picks "Report" on a candidate's UserCard caret; the value is that
@@ -464,7 +471,7 @@
         if (storyIds.Length == 0) return;
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states =
             await InteractionReadService.GetStatesOrUnmarkedAsync(storyIds, Logger);
-        if (read == _stateReads) _states = states;
+        if (read == _stateReads) _states = states.With(RootUserStoryInteractionState);
     }
 
     private async Task HandleToggleAsync((string Key, bool IsOn) change)
@@ -598,9 +605,16 @@
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> fresh =
             await InteractionReadService.GetStatesOrUnmarkedAsync([storyId], Logger);
         _states = _states.WithReadItLaterSaved(storyId, fresh);
+        await OnUserStoryInteractionStateSaved.InvokeAsync(_states[storyId]);
     }
 
-    private void HandleStoryStateSaved(UserStoryInteractionStateDto saved) => _states = _states.With(saved);
+    protected override void OnParametersSet() => _states = _states.With(RootUserStoryInteractionState);
+
+    private Task HandleStoryStateSavedAsync(UserStoryInteractionStateDto saved)
+    {
+        _states = _states.With(saved);
+        return OnUserStoryInteractionStateSaved.InvokeAsync(saved);
+    }
 
     private bool IsOwn(StoryListingDto story) => CurrentUserId is not null && story.AuthorId == CurrentUserId;
 
@@ -642,7 +656,7 @@
                                     <StoryCard Story="story"
                                                UserStoryInteractionState="_states.GetValueOrDefault(story.StoryId)"
                                                IsOwnStory="IsOwn(story)"
-                                               OnUserStoryInteractionStateSaved="HandleStoryStateSaved" />
+                                               OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync" />
                                     @if (edge == ManualTreeEdge.UserAuthoredStory && _neighbors?.PinnedStoryId == story.StoryId)
                                     {
                                         <span class="absolute right-2 top-2 rounded-full bg-(--color-mission)/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-(--color-text)">📌 Pinned</span>
