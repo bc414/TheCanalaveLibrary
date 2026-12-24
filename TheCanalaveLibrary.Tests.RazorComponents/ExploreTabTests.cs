@@ -158,6 +158,25 @@ public class ExploreTabTests : BunitContext
     }
 
     [Fact]
+    public void ShowMore_WhoseFavoritersHaveMovedDownAPlace_ShowsEachOnce()
+    {
+        _manualTree.StoryResult = new ManualTreeNeighborsDto
+        {
+            Favoriters = new ManualTreeSectionDto<UserCardDto>([MakeUser(20), MakeUser(21)], 3),
+        };
+        IRenderedComponent<ExploreTab> cut = RenderStoryRoot();
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Show more"));
+
+        _manualTree.StoryResult = new ManualTreeNeighborsDto
+        {
+            Favoriters = new ManualTreeSectionDto<UserCardDto>([MakeUser(21), MakeUser(22)], 4),
+        };
+        cut.FindAll("button").First(b => b.TextContent.Contains("Show more")).Click();
+
+        cut.WaitForAssertion(() => cut.FindComponents<UserCard>().Select(c => c.Instance.User.UserId).Should().Equal(20, 21, 22));
+    }
+
+    [Fact]
     public void AddToTree_GrowsTheCanvas_AsGhostNode()
     {
         _manualTree.StoryResult = new ManualTreeNeighborsDto { Author = MakeUser(10, "TheAuthor") };

@@ -109,7 +109,7 @@ else
                 bool collapsed = group.Any(n => n.Collapsed) && !group.Any(n => !n.Collapsed);
                 var visuals = NotificationCategoryVisuals.For(cat);
 
-                <details class="rounded-xl border border-(--color-border)" @attributes="collapsed ? null : OpenAttr">
+                <details @key="cat" class="rounded-xl border border-(--color-border)" @attributes="collapsed ? null : OpenAttr">
                     <summary class="flex cursor-pointer select-none items-center gap-2.5 px-4 py-3 text-sm font-semibold hover:bg-(--color-surface-hover) transition-colors rounded-xl">
                         <svg viewBox="0 0 24 24" class="size-4 shrink-0" aria-hidden="true" fill="@visuals.AccentColor">
                             <path d="@visuals.IconPath" />

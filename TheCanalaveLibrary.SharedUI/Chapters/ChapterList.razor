@@ -59,21 +59,11 @@
 
             case ChapterListCollapsedRunItem run:
             {
-                @if (_revealedRuns.Contains(run.Key))
-                {
-                    @foreach (ChapterListRowItem hiddenRow in run.HiddenRows)
-                    {
-                        @RenderRow(hiddenRow)
-                    }
-                }
-                else
-                {
-                    <button type="button"
-                            class="block w-full border-b border-(--color-border) px-3 py-2 text-center text-sm text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover)"
-                            @onclick="() => _revealedRuns.Add(run.Key)">
-                        @run.Count @(run.IsReadRun ? "read chapters" : "chapters") hidden — <span class="text-(--color-action-ink)">Show</span>
-                    </button>
-                }
+                <button type="button"
+                        class="block w-full border-b border-(--color-border) px-3 py-2 text-center text-sm text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover)"
+                        @onclick="() => _revealedRuns.Add(run.Key)">
+                    @run.Count @(run.IsReadRun ? "read chapters" : "chapters") hidden — <span class="text-(--color-action-ink)">Show</span>
+                </button>
                 break;
             }
 
@@ -82,7 +72,8 @@
                 // Rows inside a collapsed arc are skipped — the flat-list form of containment.
                 @if (row.StoryArcId is null || !currentArcCollapsed)
                 {
-                    @RenderRow(row)
+                    @* Keyed: a mark folds the rows above, and an open download menu stays with its chapter. *@
+                    <div @key="row.Entry.ChapterId" class="relative border-b border-(--color-border) last:border-b-0">@RenderRow(row)</div>
                 }
                 break;
             }
@@ -157,8 +148,12 @@
 
     // The same pure function the server ran for the initial paint — local mutations re-run it
     // here (one function, two call sites, zero drift — the WU45 interactivity architecture).
-    private IReadOnlyList<ChapterListItem> BuildItems() =>
-        ChapterListSegmenter.Build([.. VisibleEntries()], Arcs, ViewerWatermarkUtc);
+    // A run the reader has opened gives its rows here, so that every row is drawn, and keyed, in one place.
+    private IEnumerable<ChapterListItem> BuildItems() =>
+        ChapterListSegmenter.Build([.. VisibleEntries()], Arcs, ViewerWatermarkUtc)
+            .SelectMany(item => item is ChapterListCollapsedRunItem run && _revealedRuns.Contains(run.Key)
+                ? (IEnumerable<ChapterListItem>)run.HiddenRows
+                : [item]);
 
     private bool IsArcCollapsed(ChapterListArcHeaderItem header) =>
         _arcToggles.TryGetValue(header.StoryArcId, out bool toggled) ? toggled : header.DefaultCollapsed;
@@ -247,7 +242,7 @@
         bool isRead = EffectiveIsRead(chapter);
         float progress = EffectiveProgress(chapter);
 
-        return @<div class="relative border-b border-(--color-border) last:border-b-0">
+        return @<text>
             @* ReadProgress fill-bar — Indicator role: an absolutely-positioned background wash
                behind the row content (the Fimfiction read-progress pattern, driven by our own
                granular float). Zero-width for unread; full for read. *@
@@ -332,7 +327,7 @@
                     <span class="shrink-0 text-xs tabular-nums text-(--color-text-muted)">@StoryDisplayFormat.WordCount(alt.WordCount) &rsaquo;</span>
                 </a>
             }
-        </div>;
+        </text>;
     }
 
     // A draft has no reading page (the reading queries require IsPublished), so its rows, which

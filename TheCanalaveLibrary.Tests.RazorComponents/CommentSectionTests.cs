@@ -434,6 +434,27 @@ public class CommentSectionTests : BunitContext
             "DeleteCommentAsync must be called with the confirmed comment's id");
     }
 
+    /// <summary>The reply's place changes, and what is typed is in its editor alone, which a new one would open without.</summary>
+    [Fact]
+    public void CommentSection_DeletingTheReplyAboveOneBeingEdited_KeepsItsEditor()
+    {
+        CommentDto root = MakeComment(1), first = MakeComment(2, parentId: 1, authorId: 42), second = MakeComment(3, parentId: 1, authorId: 42);
+        _fakeService.SetGetResult(new CommentPageDto([root, first, second], 1));
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
+            .Add(c => c.ChapterId, 1)
+            .Add(c => c.CurrentUserId, 42));
+        cut.FindAll("button[aria-label='Edit comment']")[1].Click();
+        EditorView Editor() => cut.FindComponents<CommentItem>().Single(c => c.Instance.Comment.CommentId == 3).FindComponent<EditorView>().Instance;
+        EditorView editor = Editor();
+
+        _fakeService.SetGetResult(new CommentPageDto([root, second], 1));
+        cut.FindAll("button[aria-label='Delete comment']")[0].Click();
+        cut.FindComponent<ConfirmDialog>().FindAll("button")[1].Click();
+
+        cut.FindComponents<CommentItem>().Should().HaveCount(2);
+        Editor().Should().BeSameAs(editor);
+    }
+
     // ── Pagination ────────────────────────────────────────────────────────────────
 
     [Fact]

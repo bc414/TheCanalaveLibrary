@@ -27,10 +27,9 @@
             var display = DisplayFor(node);
             var (left, top) = ManualTreeLayout.ItemOrigin(node);
             bool isSelected = node.NodeId == SelectedNodeId;
-            <div class="absolute flex flex-col items-center gap-1"
+            <div @key="node.NodeId" class="absolute flex flex-col items-center gap-1"
                  style="left:@(Px(left))px; top:@(Px(top))px; width:@(ManualTreeLayout.CaptionWidth)px;">
                 <button type="button" data-tree-node
-                        @key="node.NodeId"
                         @onclick="() => OnNodeClicked.InvokeAsync(node)"
                         title="@display.Title"
                         aria-pressed="@(isSelected ? "true" : "false")"

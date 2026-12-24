@@ -24,18 +24,16 @@
     }
 
     @* Add-pairing UI (requires ≥2 characters in story) *@
-    @if (CharacterChips.Count >= 2)
+    @if (Characters.Count >= 2)
     {
         <div class="rounded-md border border-(--color-border) bg-(--color-surface) p-3 flex flex-col gap-3">
             <p class="text-sm font-medium text-(--color-text)">Add Pairing</p>
             <div class="flex flex-wrap gap-2">
-                @for (int i = 0; i < CharacterChips.Count; i++)
+                @foreach (StoryCharacterRow row in Characters)
                 {
-                    int rowIndex = i;
-                    bool selected = _selectedMemberIndexes.Contains(rowIndex);
-                    <button type="button" @onclick="@(() => ToggleMember(rowIndex))"
-                            class="@($"rounded-full border px-3 py-1 text-xs transition-colors {(selected ? "border-(--color-action-ink) bg-(--color-action) text-(--color-text)" : "border-(--color-border) text-(--color-text) hover:border-(--color-action-ink)")}")">
-                        @NameForRow(rowIndex)
+                    <button type="button" @onclick="@(() => row.IsPicked = !row.IsPicked)" aria-pressed="@(row.IsPicked ? "true" : "false")"
+                            class="@($"rounded-full border px-3 py-1 text-xs transition-colors {(row.IsPicked ? "border-(--color-action-ink) bg-(--color-action) text-(--color-text)" : "border-(--color-border) text-(--color-text) hover:border-(--color-action-ink)")}")">
+                        @row.Name
                     </button>
                 }
             </div>
@@ -61,57 +59,45 @@
                     </select>
                 </div>
             </div>
-            <button type="button" @onclick="AddPairing" disabled="@(_selectedMemberIndexes.Count < 2)"
+            <button type="button" @onclick="AddPairing" disabled="@(Characters.Count(r => r.IsPicked) < 2)"
                     class="self-start rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
                 Add Pairing
             </button>
         </div>
     }
-    else if (CharacterChips.Count == 1)
+    else if (Characters.Count == 1)
     {
         <p class="text-xs text-(--color-text-muted)">Add at least 2 characters to create a pairing.</p>
     }
 </div>
 
 @code {
-    /// <summary>One chip per character ROW, positionally aligned with the form's DTO list.</summary>
-    [Parameter] public IReadOnlyList<TagChipDto> CharacterChips { get; set; } = [];
-
-    /// <summary>Per-row display names (CustomName-aware), positionally aligned with <see cref="CharacterChips"/>.</summary>
-    [Parameter] public IReadOnlyList<string> CharacterNames { get; set; } = [];
+    [Parameter] public IReadOnlyList<StoryCharacterRow> Characters { get; set; } = [];
 
     [Parameter] public IReadOnlyList<StoryCharacterPairingDto> Pairings { get; set; } = [];
     [Parameter] public EventCallback<List<StoryCharacterPairingDto>> OnPairingsChanged { get; set; }
 
-    private HashSet<int> _selectedMemberIndexes = new();
     private CharacterPairingType _newPairingType = CharacterPairingType.Romantic;
     private TagPriority _newPairingPriority = TagPriority.Primary;
     // Unique per-instance suffix to namespace radio button groups (prevents cross-instance interference).
     private readonly string _instanceId = Guid.NewGuid().ToString("N")[..8];
 
     private string NameForRow(int index) =>
-        index >= 0 && index < CharacterNames.Count ? CharacterNames[index]
-        : index >= 0 && index < CharacterChips.Count ? CharacterChips[index].TagName
-        : $"#{index}";
-
-    private void ToggleMember(int rowIndex)
-    {
-        if (!_selectedMemberIndexes.Remove(rowIndex))
-            _selectedMemberIndexes.Add(rowIndex);
-    }
+        index >= 0 && index < Characters.Count ? Characters[index].Name : $"#{index}";
 
     private async Task AddPairing()
     {
-        if (_selectedMemberIndexes.Count < 2) return;
+        List<int> members = Enumerable.Range(0, Characters.Count).Where(i => Characters[i].IsPicked).ToList();
+        if (members.Count < 2) return;
 
         var newPairing = new StoryCharacterPairingDto
         {
             PairingType = _newPairingType,
             Priority = _newPairingPriority,
-            MemberIndexes = _selectedMemberIndexes.OrderBy(i => i).ToList()
+            MemberIndexes = members
         };
 
-        _selectedMemberIndexes = new HashSet<int>();
+        foreach (StoryCharacterRow row in Characters) row.IsPicked = false;
         _newPairingType = CharacterPairingType.Romantic;
         _newPairingPriority = TagPriority.Primary;
 

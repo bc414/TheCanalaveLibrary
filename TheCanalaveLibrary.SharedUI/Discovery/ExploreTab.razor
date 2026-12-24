@@ -195,9 +195,10 @@
                                     <p class="text-sm text-(--color-text-muted)">Nobody's favorited this publicly yet.</p>
                                 }
                                 <div class="grid gap-2 md:grid-cols-2">
-                                    @foreach (UserCardDto u in _favoriterItems)
+                                    @* The next page repeats a member once someone else has favorited the story meanwhile. *@
+                                    @foreach (UserCardDto u in _favoriterItems.DistinctBy(u => u.UserId))
                                     {
-                                        <div class="flex items-start gap-2">
+                                        <div @key="u.UserId" class="flex items-start gap-2">
                                             <UserCard User="u" IsOwnAccount="@(u.UserId == CurrentUserId)" OnReport="@ReportCallbackFor(u.UserId)" />
                                             @AddButton(false, u.UserId, ManualTreeEdge.StoryFavoriter, u.Username, u.AvatarUrl)
                                         </div>

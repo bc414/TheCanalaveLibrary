@@ -46,4 +46,7 @@ public class TagChipDto
 
     /// <summary>The story's note on this tag ("slow burn, no love triangle" on Romance).</summary>
     public string? Nuance { get; set; }
+
+    /// <summary>For a holder that tells the chips of one tag apart by instance.</summary>
+    public TagChipDto Copy() => (TagChipDto)MemberwiseClone();
 }

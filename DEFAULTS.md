@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0055
+next id: DF-0056
 
 ## Entries
 
@@ -321,3 +321,9 @@ next id: DF-0055
 - why: a request is given up on after 100 seconds and a connection can be lost at any time, by when the page is in use, and a boundary puts its message in place of what was typed; `FirstReadTests` of the component tests finds a page's field that such a failure takes away, not what was typed in a box a press opened, a read made for what the device keeps, or a message that offers no Try again
 - code: TheCanalaveLibrary.SharedUI/Errors/ErrorAlert.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.Tests.RazorComponents/FirstReadTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-23
+
+### DF-0055 · convention · Where a page keeps what it holds about one row of a list that can lose or move rows
+- default: on the row, or by an id that no two of its rows share, never by the row's index; rows that may share their id are objects of their own, each its own key; what has to name rows by their place, as a story's pairings name their members, is renumbered in the code that takes a row off
+- why: held by its index, it passes to the next row when one before it goes, as the characters picked for a pairing did, so that the story was saved with a pairing nobody chose; `UnkeyedRowTests` of the unit tests finds a row that keeps something of its own and has no key on its outermost element, not what the page holds about it by its index
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryCharacterRow.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor, TheCanalaveLibrary.Tests.Unit/UnkeyedRowTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
+- taken: 2026-12-24

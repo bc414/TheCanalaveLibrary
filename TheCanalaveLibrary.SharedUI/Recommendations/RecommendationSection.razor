@@ -65,7 +65,7 @@ else
             @* Inline editor for this card (edit-in-place) *@
             @if (_editingId == rec.RecommendationId)
             {
-                <div class="ml-4 mt-1">
+                <div @key="@($"edit-{rec.RecommendationId}")" class="ml-4 mt-1">
                     <RecommendationEditor SaveLabel="Save Changes"
                                           Html="@rec.BodyHtml"
                                           Busy="@_busy"

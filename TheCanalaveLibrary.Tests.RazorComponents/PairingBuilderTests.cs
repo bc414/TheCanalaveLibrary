@@ -12,10 +12,10 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class PairingBuilderTests : BunitContext
 {
-    private static IReadOnlyList<TagChipDto> TwoChips() =>
+    private static IReadOnlyList<StoryCharacterRow> TwoCharacters() =>
     [
-        new TagChipDto { TagId = 1, TagName = "Pikachu", TagTypeId = TagTypeEnum.Character },
-        new TagChipDto { TagId = 2, TagName = "Eevee",   TagTypeId = TagTypeEnum.Character }
+        new(new TagChipDto { TagId = 1, TagName = "Pikachu", TagTypeId = TagTypeEnum.Character }, new StoryCharacterDto { CharacterTagId = 1 }),
+        new(new TagChipDto { TagId = 2, TagName = "Eevee",   TagTypeId = TagTypeEnum.Character }, new StoryCharacterDto { CharacterTagId = 2 })
     ];
 
     /// <summary>The add UI needs two characters; exactly one shows the hint instead, and none shows
@@ -28,7 +28,7 @@ public class PairingBuilderTests : BunitContext
     {
         IRenderedComponent<PairingBuilder> cut = Render<PairingBuilder>(p =>
         {
-            p.Add(c => c.CharacterChips, [.. TwoChips().Take(characterCount)]);
+            p.Add(c => c.Characters, [.. TwoCharacters().Take(characterCount)]);
             p.Add(c => c.Pairings, []);
         });
 
@@ -58,7 +58,7 @@ public class PairingBuilderTests : BunitContext
 
         IRenderedComponent<PairingBuilder> cut = Render<PairingBuilder>(p =>
         {
-            p.Add(c => c.CharacterChips, TwoChips());
+            p.Add(c => c.Characters, TwoCharacters());
             p.Add(c => c.Pairings, pairings);
         });
 
@@ -81,7 +81,7 @@ public class PairingBuilderTests : BunitContext
 
         IRenderedComponent<PairingBuilder> cut = Render<PairingBuilder>(p =>
         {
-            p.Add(c => c.CharacterChips, TwoChips());
+            p.Add(c => c.Characters, TwoCharacters());
             p.Add(c => c.Pairings, pairings);
             p.Add(c => c.OnPairingsChanged,
                 Microsoft.AspNetCore.Components.EventCallback.Factory.Create<List<StoryCharacterPairingDto>>(
@@ -99,7 +99,7 @@ public class PairingBuilderTests : BunitContext
     {
         IRenderedComponent<PairingBuilder> cut = Render<PairingBuilder>(p =>
         {
-            p.Add(c => c.CharacterChips, TwoChips());
+            p.Add(c => c.Characters, TwoCharacters());
             p.Add(c => c.Pairings, []);
         });
 

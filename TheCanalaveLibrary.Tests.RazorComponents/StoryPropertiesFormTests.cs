@@ -327,6 +327,125 @@ public class StoryPropertiesFormTests : BunitContext
         AccessibleNameAssertions.AllFieldsHaveAccessibleNames(cut);
     }
 
+    // ── A tag or a character taken off: what belongs to it goes with it, and to no other ──────
+
+    private static TagChipDto MakeChip(int id, string name, TagTypeEnum type) =>
+        new() { TagId = id, TagName = name, TagTypeId = type, AllowCustomName = true };
+
+    [Theory]
+    [InlineData(TagTypeEnum.Setting)]
+    [InlineData(TagTypeEnum.Genre)]
+    [InlineData(TagTypeEnum.ContentWarning)]
+    [InlineData(TagTypeEnum.CrossoverFandom)]
+    public void ATagTakenOff_TakesItsOpenDetailsWithIt(TagTypeEnum type)
+    {
+        IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(p =>
+        {
+            p.Add(f => f.ViewModel, MakeValidViewModel());
+            p.Add(f => f.InitialTagsByType, new Dictionary<TagTypeEnum, IReadOnlyList<TagChipDto>>
+            {
+                [type] = [MakeChip(1, "First", type), MakeChip(2, "Second", type), MakeChip(3, "Third", type)],
+            });
+        });
+        cut.FindComponents<FlatTagOverlayEntry>()[0].FindButton("+ add details").Click();
+        cut.FindComponents<FlatTagOverlayEntry>()[2].FindButton("+ add details").Click();
+
+        cut.FindAll("button[aria-label='Remove tag']")[0].Click();
+
+        cut.FindComponents<FlatTagOverlayEntry>()
+            .Select(e => (e.Instance.Chip.TagName, IsOpen: e.FindAll("textarea").Count > 0))
+            .Should().Equal(("Second", false), ("Third", true));
+    }
+
+    /// <summary>A form with one Bulbasaur for each name, all on one chip, as the server's read answers a repeated
+    /// species.</summary>
+    private IRenderedComponent<StoryPropertiesForm> RenderBulbasaurs(StoryPropertiesViewModel vm, params string?[] names)
+    {
+        TagChipDto bulbasaur = MakeChip(21, "Bulbasaur", TagTypeEnum.Character);
+        return Render<StoryPropertiesForm>(p =>
+        {
+            p.Add(f => f.ViewModel, vm);
+            p.Add(f => f.InitialCharacterChips, [.. names.Select(_ => bulbasaur)]);
+            p.Add(f => f.InitialCharacters,
+                [.. names.Select(n => new StoryCharacterDto { CharacterTagId = 21, IsOc = n is not null, CustomName = n, Nuance = n })]);
+            p.Add(f => f.InitialPairings, names.Length < 3 ? null : [new StoryCharacterPairingDto { MemberIndexes = [1, 2] }]);
+            p.Add(f => f.OfficialNameLookup, name => Task.FromResult(
+                name == "Barry" ? null : MakeChip(name == "Lucas" ? 2 : 21, name, TagTypeEnum.Character)));
+        });
+    }
+
+    private static void TakeOff(IRenderedComponent<StoryPropertiesForm> cut, int row, bool byItsChip)
+    {
+        if (byItsChip) cut.FindComponent<TagSelector>().FindAll("button[aria-label='Remove tag']")[row].Click();
+        else cut.FindComponents<CharacterEntry>()[row].FindButton("Remove").Click();
+    }
+
+    private static IEnumerable<string> Picked(IRenderedComponent<StoryPropertiesForm> cut) =>
+        cut.FindComponent<PairingBuilder>().FindAll("button[aria-pressed='true']").Select(b => b.TextContent.Trim());
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACharacterTakenOff_TakesItsHintAndItsPick_AndLeavesTheOthersTheirs(bool byItsChip)
+    {
+        StoryPropertiesViewModel vm = MakeValidViewModel();
+        IRenderedComponent<StoryPropertiesForm> cut = RenderBulbasaurs(vm, "Lucas", "Nina", "Barry");
+        cut.FindComponents<CharacterEntry>()[0].Find("input[type='text']").Change("Lucas");
+        cut.FindComponents<CharacterEntry>()[0].Markup.Should().Contain("Use it instead");
+        cut.FindComponent<PairingBuilder>().FindButton("Lucas").Click();
+        cut.FindComponent<PairingBuilder>().FindButton("Nina").Click();
+        Picked(cut).Should().Equal("Lucas", "Nina");
+
+        TakeOff(cut, 0, byItsChip);
+
+        cut.Markup.Should().NotContain("Use it instead", "Nina's name is no official tag");
+        Picked(cut).Should().Equal("Nina");
+        vm.SelectedCharacters.Select(c => (c.CustomName, c.Nuance)).Should().Equal(("Nina", "Nina"), ("Barry", "Barry"));
+        vm.SelectedPairings.Should().ContainSingle().Which.MemberIndexes.Should().Equal(0, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACharacterTakenOff_TakesItsOpenNoteWithIt(bool byItsChip)
+    {
+        IRenderedComponent<StoryPropertiesForm> cut = RenderBulbasaurs(MakeValidViewModel(), null, null);
+        cut.FindComponents<CharacterEntry>()[0].FindButton("+ add a note").Click();
+
+        TakeOff(cut, 0, byItsChip);
+
+        cut.FindComponents<CharacterEntry>().Should().ContainSingle().Which.FindAll("textarea").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APickedCharacter_StaysPicked_WhileThereIsNoneToPairItWith()
+    {
+        IRenderedComponent<StoryPropertiesForm> cut = RenderBulbasaurs(MakeValidViewModel(), "Lucas", "Nina");
+        cut.FindComponent<PairingBuilder>().FindButton("Lucas").Click();
+
+        TakeOff(cut, 1, byItsChip: false);
+        IRenderedComponent<CanalaveTypeahead<TagChipDto>> search = cut.FindComponent<CanalaveTypeahead<TagChipDto>>();
+        await search.InvokeAsync(() => search.Instance.OnSelected.InvokeAsync(MakeChip(1, "Cynthia", TagTypeEnum.Character)));
+
+        Picked(cut).Should().Equal("Lucas");
+    }
+
+    /// <summary>The official tag may be the row's own, so the selector's chips read as before.</summary>
+    [Fact]
+    public void ACharacterMadeOfficial_KeepsItsRow_WhenAnotherIsTakenOff()
+    {
+        StoryPropertiesViewModel vm = MakeValidViewModel();
+        IRenderedComponent<StoryPropertiesForm> cut = RenderBulbasaurs(vm, "Bulbasaur", "Nina");
+        cut.FindComponent<PairingBuilder>().FindButton("Bulbasaur").Click();
+        cut.FindComponents<CharacterEntry>()[0].Find("input[type='text']").Change("Bulbasaur");
+        cut.FindButton("Use it instead").Click();
+        Picked(cut).Should().Equal("Bulbasaur");
+
+        TakeOff(cut, 1, byItsChip: true);
+
+        vm.SelectedCharacters.Should().ContainSingle().Which.Nuance.Should().Be("Bulbasaur");
+    }
+
     // ── "Also posted on" per-link verification (WU39) ────────────────
 
     private static readonly ExternalPlatformDto Ao3Platform = new(1, "Archive of Our Own", "archiveofourown.org");

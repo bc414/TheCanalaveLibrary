@@ -55,9 +55,8 @@ else
             @foreach (var rep in RepliesOf(root.CommentId))
             {
                 var reply = rep;
-                <div class="ml-8">
-                    <CommentItem @key="reply.CommentId"
-                                 Comment="reply"
+                <div @key="reply.CommentId" class="ml-8">
+                    <CommentItem Comment="reply"
                                  IsOwnComment="@(reply.AuthorId is not null && reply.AuthorId == CurrentUserId)"
                                  ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
                                  IsEditing="@(_editingId == reply.CommentId)"
@@ -75,7 +74,7 @@ else
             @* Inline reply composer (shown when the viewer clicked Reply on this root) *@
             @if (_replyingToId == root.CommentId)
             {
-                <div class="ml-8 mt-1">
+                <div @key="@($"reply-to-{root.CommentId}")" class="ml-8 mt-1">
                     <CommentEditor ShowSpoilerToggle="false"
                                    SaveLabel="Reply"
                                    Busy="@_busy"

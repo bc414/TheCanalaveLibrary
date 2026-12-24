@@ -126,6 +126,23 @@ public class VouchListTests : BunitContext
         reported.Should().Be(6, "both menus are open and only the other member's row offers Report");
     }
 
+    /// <summary>The menu once went on to the next row, whose member its Report then named.</summary>
+    [Fact]
+    public void VouchList_ARowRemovedAboveAnOpenMenu_LeavesTheMenuOnItsMember()
+    {
+        int? reported = null;
+        VouchDisplayDto[] vouches = [MakeVouch(5, "Brock", null), MakeVouch(6, "Gary", null), MakeVouch(7, "Erika", null)];
+        IRenderedComponent<VouchList> cut = Render<VouchList>(p => p
+            .Add(c => c.Vouches, vouches)
+            .Add(c => c.OnReportUser, (int id) => { reported = id; }));
+        cut.FindAll("button[aria-label='More options']")[1].Click();
+
+        cut.Render(p => p.Add(c => c.Vouches, vouches[1..]));
+
+        cut.FindButton("Report").Click();
+        reported.Should().Be(6);
+    }
+
     // ── helper ────────────────────────────────────────────────────────────────────
 
     private static VouchDisplayDto MakeVouch(int userId, string username, string? text) =>

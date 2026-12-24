@@ -17,7 +17,7 @@ else
     <ul class="flex flex-col gap-4">
         @foreach (var vouch in Vouches)
         {
-            <li class="rounded-xl bg-surface p-4 shadow-subtle">
+            <li @key="vouch.User.UserId" class="rounded-xl bg-surface p-4 shadow-subtle">
                 <div class="flex items-start justify-between gap-2">
                     <UserCard User="vouch.User"
                               IsOwnAccount="@(vouch.User.UserId == CurrentUserId)"

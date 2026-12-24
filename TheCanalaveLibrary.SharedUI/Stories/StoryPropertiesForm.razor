@@ -116,32 +116,30 @@
     <div class="flex flex-col gap-6">
         <p class="text-sm font-semibold text-(--color-text)">Tags</p>
 
-        @* Characters + per-entry detail + pairings. Rows are POSITIONAL with the chip list —
-           a species may repeat with distinct custom names (WU-TagFanon). *@
+        @* Characters + per-entry detail + pairings. A species may repeat with distinct custom names,
+           so what is told apart is the row, never its tag. *@
         <div class="flex flex-col gap-2">
-            <TagSelector @key="@($"{_characterChips.Count}:{string.Join(",", _characterChips.Select(c => c.TagId))}")"
+            <TagSelector @key="_characterRows"
                          TagType="TagTypeEnum.Character"
                          Label="Characters"
-                         SelectedTags="@_characterChips"
+                         SelectedTags="@_characterRows.Select(r => r.Chip).ToList()"
                          AllowRepeatSelection="true"
                          OnSelectionChanged="HandleCharacterChange" />
-            @for (int i = 0; i < _characterDtos.Count && i < _characterChips.Count; i++)
+            @foreach (StoryCharacterRow row in _characterRows)
             {
-                int idx = i;
-                <CharacterEntry Chip="@_characterChips[idx]" Dto="@_characterDtos[idx]"
+                <CharacterEntry @key="row" Chip="@row.Chip" Dto="@row.Dto"
                                 OfficialNameLookup="@OfficialNameLookup"
-                                OnConvertToOfficial="@(chip => ConvertRowToOfficial(idx, chip))"
-                                OnChanged="@(dto => OnCharacterDtoChanged(idx, dto))"
-                                OnRemoved="@(() => RemoveCharacterRow(idx))" />
+                                OnConvertToOfficial="@(chip => ConvertRowToOfficial(row, chip))"
+                                OnChanged="@(dto => OnCharacterDtoChanged(row, dto))"
+                                OnRemoved="@(() => RemoveCharacterRow(row))" />
             }
         </div>
 
-        @if (_characterChips.Count >= 2)
+        @if (_characterRows.Count >= 2)
         {
             <div class="flex flex-col gap-1">
                 <p class="text-sm font-medium text-(--color-text)">Character Pairings</p>
-                <PairingBuilder CharacterChips="@_characterChips"
-                                CharacterNames="@CharacterRowNames"
+                <PairingBuilder Characters="@_characterRows"
                                 Pairings="@_pairings"
                                 OnPairingsChanged="HandlePairingsChanged" />
             </div>
@@ -157,7 +155,7 @@
             @foreach (TagChipDto chip in _settingChips)
             {
                 (string? name, string? nuance) = _flatOverlayMap.GetValueOrDefault(chip.TagId);
-                <FlatTagOverlayEntry Chip="@chip" CustomName="@name" Nuance="@nuance"
+                <FlatTagOverlayEntry @key="chip.TagId" Chip="@chip" CustomName="@name" Nuance="@nuance"
                                      OnOverlayChanged="@(o => OnFlatOverlayChanged(chip.TagId, o))" />
             }
         </div>
@@ -171,7 +169,7 @@
             @foreach (TagChipDto chip in _genreChips)
             {
                 (string? name, string? nuance) = _flatOverlayMap.GetValueOrDefault(chip.TagId);
-                <FlatTagOverlayEntry Chip="@chip" CustomName="@name" Nuance="@nuance"
+                <FlatTagOverlayEntry @key="chip.TagId" Chip="@chip" CustomName="@name" Nuance="@nuance"
                                      ShowPriority="true"
                                      Priority="@_genrePriorityMap.GetValueOrDefault(chip.TagId, TagPriority.Primary)"
                                      OnPriorityChanged="@(p => HandleGenrePriorityChange(chip.TagId, p))"
@@ -188,7 +186,7 @@
             @foreach (TagChipDto chip in _cwChips)
             {
                 (string? name, string? nuance) = _flatOverlayMap.GetValueOrDefault(chip.TagId);
-                <FlatTagOverlayEntry Chip="@chip" CustomName="@name" Nuance="@nuance"
+                <FlatTagOverlayEntry @key="chip.TagId" Chip="@chip" CustomName="@name" Nuance="@nuance"
                                      OnOverlayChanged="@(o => OnFlatOverlayChanged(chip.TagId, o))" />
             }
         </div>
@@ -200,7 +198,7 @@
             @foreach (TagChipDto chip in _crossoverChips)
             {
                 (string? name, string? nuance) = _flatOverlayMap.GetValueOrDefault(chip.TagId);
-                <FlatTagOverlayEntry Chip="@chip" CustomName="@name" Nuance="@nuance"
+                <FlatTagOverlayEntry @key="chip.TagId" Chip="@chip" CustomName="@name" Nuance="@nuance"
                                      OnOverlayChanged="@(o => OnFlatOverlayChanged(chip.TagId, o))" />
             }
         </div>
@@ -346,25 +344,18 @@
     private EditorView? _editor;
 
     // Per-type chip lists (kept in sync with TagSelector OnSelectionChanged)
-    private List<TagChipDto> _characterChips = new();
     private List<TagChipDto> _settingChips = new();
     private List<TagChipDto> _genreChips = new();
     private List<TagChipDto> _cwChips = new();
     private List<TagChipDto> _crossoverChips = new();
 
     // Structured state
-    private List<StoryCharacterDto> _characterDtos = new();
+    // A new list whenever a row or its chip changes, never the same one: it keys the character selector, which takes its
+    // chips once.
+    private List<StoryCharacterRow> _characterRows = new();
     private Dictionary<int, (string? CustomName, string? Nuance)> _flatOverlayMap = new();
     private Dictionary<int, TagPriority> _genrePriorityMap = new();
     private List<StoryCharacterPairingDto> _pairings = new();
-
-    // Per-row display names for the pairing builder (CustomName-aware).
-    private IReadOnlyList<string> CharacterRowNames =>
-        _characterDtos
-            .Select((d, i) => d.CustomName is { Length: > 0 } name
-                ? name
-                : i < _characterChips.Count ? _characterChips[i].TagName : $"#{i}")
-            .ToList();
 
     /// <summary>Raised as soon as the author picks a cover file. The page uploads it (edit mode) or
     /// holds it until the story is created (create mode) — the form never sees the result except
@@ -415,10 +406,8 @@
             }
         }
 
-        if (InitialCharacters is not null)
-            _characterDtos = InitialCharacters.ToList();
-        if (InitialCharacterChips is not null)
-            _characterChips = InitialCharacterChips.ToList();
+        if (InitialCharacters is not null && InitialCharacterChips is not null)
+            _characterRows = InitialCharacters.Zip(InitialCharacterChips, (dto, chip) => new StoryCharacterRow(chip, dto)).ToList();
 
         if (InitialFlatTags is not null)
         {
@@ -439,92 +428,60 @@
 
     // ── Character handlers (row-based — WU-TagFanon) ──────────────────────────
 
+    // The selector hands back the rows' own chips, so the row that goes is the one whose chip was taken off, also where
+    // its species repeats.
     private void HandleCharacterChange(IReadOnlyList<TagChipDto> chips)
     {
-        // Positional reconciliation: consume old (chip,dto) rows greedily by TagId so surviving
-        // rows keep their overlay data, then remap pairing member indexes old→new.
-        List<TagChipDto> oldChips = _characterChips;
-        List<StoryCharacterDto> oldDtos = _characterDtos;
-        bool[] used = new bool[oldChips.Count];
-        int?[] mapping = new int?[oldChips.Count];
-
-        List<TagChipDto> newChips = chips.ToList();
-        List<StoryCharacterDto> newDtos = new(newChips.Count);
-        for (int j = 0; j < newChips.Count; j++)
-        {
-            int match = -1;
-            for (int i = 0; i < oldChips.Count; i++)
-            {
-                if (!used[i] && oldChips[i].TagId == newChips[j].TagId) { match = i; break; }
-            }
-            if (match >= 0 && match < oldDtos.Count)
-            {
-                used[match] = true;
-                mapping[match] = j;
-                newDtos.Add(oldDtos[match]);
-            }
-            else
-            {
-                newDtos.Add(new StoryCharacterDto { CharacterTagId = newChips[j].TagId });
-            }
-        }
-
-        _characterChips = newChips;
-        _characterDtos = newDtos;
-        RemapPairings(mapping);
+        foreach (StoryCharacterRow gone in _characterRows.Where(r => !chips.Contains(r.Chip)).ToList())
+            RemoveCharacterRow(gone);
+        _characterRows =
+        [
+            .._characterRows,
+            ..chips.Where(c => _characterRows.All(r => r.Chip != c))
+                .Select(c => new StoryCharacterRow(c, new StoryCharacterDto { CharacterTagId = c.TagId })),
+        ];
         RebuildViewModel();
     }
 
-    private void OnCharacterDtoChanged(int index, StoryCharacterDto dto)
+    private void OnCharacterDtoChanged(StoryCharacterRow row, StoryCharacterDto dto)
     {
-        _characterDtos[index] = dto;
+        row.Dto = dto;
         RebuildViewModel();
     }
 
     /// <summary>The author accepted the editor nudge: switch the row to the official tag —
     /// naming moves to the tag, the note survives (same shape as server-side adoption).</summary>
-    private void ConvertRowToOfficial(int index, TagChipDto officialChip)
+    private void ConvertRowToOfficial(StoryCharacterRow row, TagChipDto officialChip)
     {
-        StoryCharacterDto old = _characterDtos[index];
-        _characterChips[index] = officialChip;
-        _characterDtos[index] = new StoryCharacterDto
+        row.Chip = officialChip;
+        row.Dto = new StoryCharacterDto
         {
             CharacterTagId = officialChip.TagId,
-            Priority = old.Priority,
+            Priority = row.Dto.Priority,
             IsOc = false,
             CustomName = null,
-            Nuance = old.Nuance
+            Nuance = row.Dto.Nuance
         };
+        _characterRows = [.._characterRows];
         RebuildViewModel();
     }
 
-    private void RemoveCharacterRow(int index)
+    private void RemoveCharacterRow(StoryCharacterRow row)
     {
-        int?[] mapping = new int?[_characterDtos.Count];
-        for (int i = 0; i < mapping.Length; i++)
-            mapping[i] = i < index ? i : i == index ? null : i - 1;
+        int index = _characterRows.IndexOf(row);
+        if (index < 0) return; // a second press, sent before the first had taken the row off the page
 
-        _characterDtos.RemoveAt(index);
-        if (index < _characterChips.Count) _characterChips.RemoveAt(index);
-        RemapPairings(mapping);
-        RebuildViewModel();
-    }
-
-    /// <summary>Remaps pairing member indexes through an old→new row mapping (null = row removed);
-    /// pairings falling below 2 distinct members are dropped.</summary>
-    private void RemapPairings(int?[] mapping)
-    {
+        _characterRows = _characterRows.Where(r => r != row).ToList();
+        // A pairing names its members by place: those after the row move up one, and a pairing left with one member goes.
         _pairings = _pairings
             .Select(p => new StoryCharacterPairingDto
             {
                 PairingType = p.PairingType, Priority = p.Priority,
-                MemberIndexes = p.MemberIndexes
-                    .Where(m => m >= 0 && m < mapping.Length && mapping[m] is not null)
-                    .Select(m => mapping[m]!.Value)
-                    .ToList()
+                MemberIndexes = p.MemberIndexes.Where(m => m != index).Select(m => m > index ? m - 1 : m).ToList()
             })
             .Where(p => p.MemberIndexes.Distinct().Count() >= 2)
             .ToList();
+        RebuildViewModel();
     }
 
     // ── Setting handlers ──────────────────────────────────────────────────────
@@ -605,7 +562,7 @@
 
     private void RebuildViewModel()
     {
-        ViewModel.SelectedCharacters = new List<StoryCharacterDto>(_characterDtos);
+        ViewModel.SelectedCharacters = _characterRows.Select(r => r.Dto).ToList();
         ViewModel.SelectedPairings   = new List<StoryCharacterPairingDto>(_pairings);
         ViewModel.SelectedFlatTags =
         [
