@@ -107,7 +107,7 @@
     [Parameter, EditorRequired] public int CurrentChapterNumber { get; set; }
     /// <summary>
     /// The <c>SortOrder</c> of the currently displayed <c>ChapterContent</c> (maps to
-    /// <c>ChapterReadingDto.VersionOrder</c>). 0 = primary version.
+    /// <c>ChapterReadingDto.VersionOrder</c>). 0 is the first version made, which need not be the primary.
     /// </summary>
     [Parameter] public int CurrentVersionOrder { get; set; }
     [Parameter] public int? PreviousChapterNumber { get; set; }

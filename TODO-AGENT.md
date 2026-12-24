@@ -452,12 +452,6 @@ next id: TA-0348
 - blocked: settled page by page as the shared loader reaches its pages, by TA-0318, 2026-12-23
 - added: 2026-12-22
 
-### TA-0240 · bug · Edit this chapter opens another version when the first one made is no longer the default
-- do: `Edit this chapter` on the reading page opens the version being read, whichever version is the default; and the comments that call order 0 the default version say that it is the first one made
-- why: the link takes order 0 for the default version and leaves the version's number out of the address, which then names the version that is the default now, so the author edits and saves that one instead; seen by TA-0173's correctness reviewer in the browser on 2026-12-22, with a second version made the default
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterNavigation.razor, TheCanalaveLibrary.Core/Chapters/ChapterReadingDto.cs
-- added: 2026-12-22
-
 ### TA-0241 · bug · Skip to content and the links to a tag type leave the page for Home
 - do: `Skip to content` moves the keyboard's focus to the main content of the page it is on, and each link over the sections of /tags moves to its section; neither changes the page
 - why: their addresses are a bare `#…`, which the document's `<base href="/">` turns into Home's, so a keyboard user who follows the first from an editor leaves it and what was typed; seen for `Skip to content` by TA-0173's correctness reviewer in the browser on 2026-12-22, from a chapter and from its editor; the links of /tags by its finisher's reading, not driven

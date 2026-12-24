@@ -80,7 +80,10 @@ native open/close state.
   the attribute (present, value `"page"`) or absent (not `aria-current=""`), matching
   the W3C pattern and making bUnit assertions on the attribute straightforward.
 - **Version URL contract (spec §5.30.3):** primary version → clean URL (no versionOrder
-  segment); alternate → append `/{VersionOrder}` (the ChapterContent's `SortOrder`).
+  segment); alternate → append `/{VersionOrder}` (the ChapterContent's `SortOrder`). A link to the
+  editor of one version names its number, the primary's too: without one the editor opens whichever
+  version is the primary by then, which only a link to the chapter as a whole may do, such as its row
+  in a chapter list.
 
 ### Container Composite (provides a visual vessel)
 

@@ -198,6 +198,18 @@ public class ChapterReadingPageAttributionTests : BunitContext
         _interactions.MarkCompletedCalls.Should().Equal([1], "once per page visit");
     }
 
+    // Not the attribution flow, but the same page. The link took version 0, the first one made, for the default and left
+    // its number out, so the editor opened whichever version was the default.
+    [Fact]
+    public void EditThisChapter_NamesTheVersionBeingRead()
+    {
+        _auth.SetAuthorized("author").SetClaims(new Claim(ClaimTypes.NameIdentifier, "42"));
+
+        IRenderedComponent<ChapterReadingPage> cut = RenderChapterOne("/story/1/1/0");
+
+        cut.FindAll("a").Single(a => a.TextContent == "Edit this chapter").GetAttribute("href").Should().Be("/story/1/chapter/1/0/edit");
+    }
+
     // ── Local fakes ──────────────────────────────────────────────────────────────
 
     /// <summary>Serves one published chapter 1 of story 1; everything else empty. With

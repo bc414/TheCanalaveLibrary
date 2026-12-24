@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0056
+next id: DF-0057
 
 ## Entries
 
@@ -326,4 +326,10 @@ next id: DF-0056
 - default: on the row, or by an id that no two of its rows share, never by the row's index; rows that may share their id are objects of their own, each its own key; what has to name rows by their place, as a story's pairings name their members, is renumbered in the code that takes a row off
 - why: held by its index, it passes to the next row when one before it goes, as the characters picked for a pairing did, so that the story was saved with a pairing nobody chose; `UnkeyedRowTests` of the unit tests finds a row that keeps something of its own and has no key on its outermost element, not what the page holds about it by its index
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryCharacterRow.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor, TheCanalaveLibrary.Tests.Unit/UnkeyedRowTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
+- taken: 2026-12-24
+
+### DF-0056 · convention · Which address a link to a chapter's editor has
+- default: a link to the editor of one version names that version's number, the default version's too; only a link to the chapter as a whole, such as its row in a chapter list, names none and opens whichever version is the default when it is followed
+- why: an address without a number means the version that is the default by then, so an author who has made another version the default, on that page or in another tab, edits and saves that one instead of the one the link stood for; nothing fails when a new link leaves the number out
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, .claude/skills/canalave-conventions/layer3.5-structure.md
 - taken: 2026-12-24

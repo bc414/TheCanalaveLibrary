@@ -22,7 +22,8 @@ public record ChapterReadingDto(
     Rating Rating,
     int? AuthorId,
     string AuthorName,
-    /// <summary>The <c>SortOrder</c> of the version being displayed (0 = primary).</summary>
+    /// <summary>The <c>SortOrder</c> of the version being displayed. 0 is the first version made,
+    /// which need not be the primary.</summary>
     int VersionOrder,
     string? VersionName,
     /// <summary>This version's provenance (<c>ChapterContent.PublishDate</c>): when it became publicly

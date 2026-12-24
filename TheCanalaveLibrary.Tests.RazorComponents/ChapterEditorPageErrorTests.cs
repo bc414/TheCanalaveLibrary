@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
@@ -355,19 +356,22 @@ public class ChapterEditorPageErrorTests : BunitContext
         await cut.FindButton("Add as new version").ClickAsync(new MouseEventArgs());
 
         _addedVersion!.ChapterText.Should().Be("<p>Imported.</p>");
-        cut.FindAll("a[href^='/story/7/chapter/1/']").Should().HaveCount(2);
+        cut.FindAll("a[aria-current='page']").Should().ContainSingle();
+        cut.FindAll("a[href^='/story/7/chapter/']").Should().ContainSingle().Which.GetAttribute("href").Should().Be("/story/7/chapter/1/2/edit");
         cut.Find("#chapter-title").GetAttribute("value").Should().Be("Typed");
     }
 
     // Another tab moved the chapter from 1 to 2 while this editor was open, so 1 is another chapter's number. The
     // page read the versions, landed and built its links by the number in its address: a version just added was not
     // shown, and a save ended on the other chapter.
+    // The version edited is no link, so that following it drops nothing typed, and the link to the other names its number
+    // though it is the default: without one it opened whichever version another tab had made the default since.
 
     [Theory]
-    [InlineData("Publish", "/story/7/2/2", "/story/7/chapter/2/edit", "/story/7/chapter/2/2/edit")]
-    [InlineData("Set as default", "/story/7/2", "/story/7/chapter/2/1/edit", "/story/7/chapter/2/edit")]
-    [InlineData("Add as new version", "/story/7/2/2", "/story/7/chapter/2/edit", "/story/7/chapter/2/2/edit")]
-    public async Task AnActionOnARenumberedChapter_ShowsThatChaptersVersions_AndLinksToIt(string action, params string[] links)
+    [InlineData("Publish", "/story/7/2/2", "Version 2")]
+    [InlineData("Set as default", "/story/7/2", "Primary")]
+    [InlineData("Add as new version", "/story/7/2/2", "Version 2")]
+    public async Task AnActionOnARenumberedChapter_ShowsThatChaptersVersions_AndLinksToIt(string action, string back, string edited)
     {
         _published = action != "Publish";
         _addedVersion = new CreateChapterDto(); // the second version, the one opened
@@ -382,7 +386,10 @@ public class ChapterEditorPageErrorTests : BunitContext
         await cut.FindButton(action).ClickAsync(new MouseEventArgs());
 
         cut.Find("h1").TextContent.Trim().Should().Be("Edit Chapter 2");
-        cut.FindAll("a[href^='/story/7/']").Select(a => a.GetAttribute("href")).Should().Equal(links);
+        cut.FindAll("a[href^='/story/7/']").Select(a => a.GetAttribute("href")).Should().Equal(back, "/story/7/chapter/2/1/edit");
+        IElement current = cut.FindAll("a[aria-current='page']").Should().ContainSingle().Subject;
+        current.HasAttribute("href").Should().BeFalse();
+        current.TextContent.Trim().Should().StartWith(edited);
     }
 
     [Fact]

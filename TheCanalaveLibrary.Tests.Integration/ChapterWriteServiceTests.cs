@@ -149,7 +149,7 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         Chapter? chapter = await db.Chapters.FirstOrDefaultAsync(c => c.ChapterId == chapterId);
         chapter!.VersionCount.Should().Be(2);
 
-        // The alternate version must have SortOrder > 0 (primary is 0), satisfying the unique index.
+        // The alternate version must have SortOrder > 0 (the first one made is 0), satisfying the unique index.
         ChapterContent? alt = await db.ChapterContents.FirstOrDefaultAsync(cc => cc.ChapterContentId == altId);
         alt!.SortOrder.Should().Be(1);
 

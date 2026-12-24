@@ -137,11 +137,12 @@ else
                                NavLabel="Chapter navigation, bottom" />
         </div>
 
-        @* Author-only edit link — visibility only; the write service is the real gate. *@
+        @* Author-only edit link — visibility only; the write service is the real gate. It names the version read here
+           though that is the default: without a number the editor opens whichever version is the default by then. *@
         @if (_isAuthor)
         {
             <div class="mb-6 text-sm">
-                <a href="@EditUrl" class="text-(--color-action-ink) hover:underline">Edit this chapter</a>
+                <a href="/story/@StoryId/chapter/@ChapterNumber/@Chapter.VersionOrder/edit" class="text-(--color-action-ink) hover:underline">Edit this chapter</a>
             </div>
         }
 
@@ -252,12 +253,6 @@ else
         : SocialDescriptionHelper.FromPlainText(_storyListing.ShortDescription);
     private string OgImageUrl => PublicUrlProvider.AbsoluteImageUrl(_storyListing?.CoverArtRelativeUrl, SeoDefaults.OgFallbackImagePath);
     private string OgUrl => PublicUrlProvider.AbsolutePageUrl($"/story/{StoryId}/{ChapterNumber}");
-
-    private string EditUrl =>
-        Chapter is null ? "#"
-        : Chapter.VersionOrder == 0
-            ? $"/story/{StoryId}/chapter/{ChapterNumber}/edit"
-            : $"/story/{StoryId}/chapter/{ChapterNumber}/{Chapter.VersionOrder}/edit";
 
     protected override async Task OnInitializedAsync()
     {
