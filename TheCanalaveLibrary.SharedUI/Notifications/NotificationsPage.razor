@@ -72,9 +72,12 @@ else
         </div>
     </div>
 
-    @if (_error is not null)
+    @if (_error is not null || Loader.OutOfDate is not null)
     {
-        <div class="mb-4"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
+        <div class="mb-4">
+            <ErrorAlert Message="@_error" Messages="@Loader.OutOfDate"
+                        ShowSignIn="@(_errorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
+        </div>
     }
 
     @* ── Content ───────────────────────────────────────────────────────────────── *@
@@ -161,6 +164,8 @@ else
     private int _page = 1;
     private NotifView _view = NotifView.Date;
     private NotificationFeedOrder _order = NotificationFeedOrder.NewestFirst;
+    // What the page shows, while _view, _order and _page are what was asked for.
+    private (NotifView View, NotificationFeedOrder Order, int Page) _shown = (NotifView.Date, NotificationFeedOrder.NewestFirst, 1);
     private string? _error;
     private bool _errorIsSessionExpired;
 
@@ -170,7 +175,7 @@ else
 
     // Persisted across the prerender→interactive handoff — the initial feed page + total count
     // hydrate from the prerender payload instead of refetching ([PersistentState] requires
-    // public properties). View/sort/page interactions below refetch via plain LoadAsync.
+    // public properties). View/sort/page interactions below refetch.
     [PersistentState] public NotificationDto[]? Notifications { get; set; }
     [PersistentState] public int? TotalCount { get; set; }
 
@@ -178,30 +183,28 @@ else
     {
         // Restore-or-fetch: skip the initial query when [PersistentState] restored the
         // prerendered page 1 (default view/sort — the only state a fresh document load has).
-        if (Notifications is null || TotalCount is null)
-            await LoadAsync(_view, _order, _page);
-        else
-            _isLoading = false;
+        if (Notifications is null || TotalCount is null) await Loader.ShowAsync(ReadFeedAsync);
+        _isLoading = false;
     }
 
-    // The view, order and page change only once their feed has loaded, so a refused load leaves the
-    // controls on the feed still shown.
-    private async Task LoadAsync(NotifView view, NotificationFeedOrder order, int page)
+    private PageLoader Loader => field ??= new(Logger, "the notification feed", () => []);
+
+    private int _marksSaved; // counts the notifications marked read one at a time, which the feed shows without a read
+
+    private async Task<Action> ReadFeedAsync()
     {
-        _isLoading = true;
-        try
+        (NotifView View, NotificationFeedOrder Order, int Page) asked = (_view, _order, _page);
+        Task<NotificationDto[]> notifications;
+        Task<int> count;
+        int marks;
+        do
         {
-            Task<NotificationDto[]> notifications = NotificationService.GetNotificationsAsync(page, PageSize, order);
-            Task<int> count = NotificationService.GetTotalCountAsync();
+            marks = _marksSaved;
+            notifications = NotificationService.GetNotificationsAsync(asked.Page, PageSize, asked.Order);
+            count = NotificationService.GetTotalCountAsync();
             await Task.WhenAll(notifications, count);
-            Notifications = notifications.Result;
-            TotalCount = count.Result;
-            (_view, _order, _page) = (view, order, page);
-        }
-        finally
-        {
-            _isLoading = false;
-        }
+        } while (marks != _marksSaved); // the answer may be older than one saved meanwhile
+        return () => (Notifications, TotalCount, _shown) = (notifications.Result, count.Result, asked);
     }
 
     private async Task SetView(NotifView view)
@@ -222,14 +225,18 @@ else
     private async Task ShowAsync(NotifView view, NotificationFeedOrder order, int page)
     {
         ClearError();
+        (_view, _order, _page) = (view, order, page);
+        _isLoading = true;
         try
         {
-            await LoadAsync(view, order, page);
+            await Loader.ShowAsync(ReadFeedAsync);
         }
         catch (Exception ex)
         {
             ShowError(ex, "Loading the notification feed failed unexpectedly");
         }
+        (_view, _order, _page) = _shown; // where the last read failed, the controls stay on the feed still shown
+        _isLoading = false;
     }
 
     private async Task ActivateAsync(NotificationDto n)
@@ -253,6 +260,7 @@ else
                 _marksInFlight.Remove(n.NotificationId);
             }
 
+            _marksSaved++;
             // Shown only once accepted, so a refusal puts nothing back over what a reload brought meanwhile.
             Notifications = [.. (Notifications ?? []).Select(x =>
                 x.NotificationId == n.NotificationId ? x with { IsRead = true } : x)];
@@ -268,7 +276,7 @@ else
         try
         {
             await NotificationService.MarkAllAsReadAsync();
-            await ReloadAfterMarkAllReadAsync();
+            await Loader.ReloadAsync(ReadFeedAsync);
         }
         catch (Exception ex)
         {
@@ -277,21 +285,6 @@ else
         finally
         {
             _marksInFlight.Remove(0);
-        }
-    }
-
-    // Shows what is now read. A failure is the feed's, never the mark's refusal.
-    private async Task ReloadAfterMarkAllReadAsync()
-    {
-        try
-        {
-            await LoadAsync(_view, _order, _page);
-        }
-        catch (Exception ex)
-        {
-            _error = "Your notifications are marked read, but the list below is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the notification feed after marking all read failed unexpectedly");
-            _errorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

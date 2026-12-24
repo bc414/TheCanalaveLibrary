@@ -131,6 +131,27 @@ public class RecommendationSectionTests : BunitContext
             "users who already have a recommendation must not see the CTA again");
     }
 
+    // The framework gives the full load's list back once more with the page's next render, as after a Read It Later.
+    [Fact]
+    public async Task RecommendationSection_SubmittedSinceARestoredLoad_NoRecommendCTA_OnceThePageRendersAgain()
+    {
+        await this.RestoreDeclarativeStateAsync<RecommendationSection>(
+            (nameof(RecommendationSection.Recs), new List<RecommendationDto> { MakeRec(1) }));
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+        _fakeService.GetForStoryCalls.Should().BeEmpty("the restore is real");
+        await cut.Find("[aria-label='Write a recommendation for this story']").ClickAsync(new());
+        _fakeService.SetGetForStoryResult([MakeRec(1), MakeRec(5, isOwn: true)]);
+        RecommendationEditor editor = cut.FindComponent<RecommendationEditor>().Instance;
+        await cut.InvokeAsync(() => editor.OnSave.InvokeAsync("<p>Great</p>"));
+        cut.Markup.Should().Contain("Body 5");
+
+        cut.Render(p => p.Add(c => c.StoryIsReadItLater, true));
+
+        cut.Markup.Should().NotContain("Recommend this story", "the viewer's recommendation is stored");
+    }
+
     // ── Optimistic like ───────────────────────────────────────────────────────────
 
     [Fact]

@@ -126,16 +126,13 @@ public class AcceptedActionReloadTests
     // its own place for the message, or adds it, leaves this list, and none joins it.
     private static readonly string[] ReplacingAnActionsMessage =
     [
-        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "NotificationsPage.razor ReloadAfterMarkAllReadAsync",
+        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync",
         "ProfilePage.razor ReloadVouchesAfterRemovalAsync", "SettingsPage.razor ReloadExternalAccountsAsync",
         "StoryEditorPage.razor ReloadLinkStatusAfterRequestAsync",
     ];
 
-    // These take no other action of that place while one is on its way, so nothing stands there.
-    private static readonly string[] ReplacingNothing =
-    [
-        "ReadItLaterRecommendationCard.razor RaiseSavedAsync", "RecommendationSection.razor ReloadMarksAfterReadItLaterAsync",
-    ];
+    // This one takes no other action of that place while one is on its way, so nothing stands there.
+    private static readonly string[] ReplacingNothing = ["ReadItLaterRecommendationCard.razor RaiseSavedAsync"];
 
     [Fact]
     public void NoFailedReloadsMessageReplacesAnActions() =>

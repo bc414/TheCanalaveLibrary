@@ -31,9 +31,8 @@ public class FirstReadTests
     // The reads whose failure still takes away something a reader could be using.
     private static readonly string[] Known =
     [
-        // One tick box beside what is read, and a tick reads anew, which drops the failure of the read before it.
+        // Only tick boxes beside what is read, and a tick reads anew, which drops the failure of the read before it.
         "ModReportsPage GetReportQueueAsync",
-        // The same, but its first read is not dropped yet.
         "RelatedStoriesSection GetAlsoFavoritedAsync", "RelatedStoriesSection GetAlsoRecommendedAsync",
         "RelatedStoriesSection GetDefaultExcludedInteractionsAsync", "RelatedStoriesSection GetListingsByIdsAsync",
         "RelatedStoriesSection GetStatesByStoryIdsAsync",

@@ -91,44 +91,38 @@ else
     private bool BothEmpty =>
         !_filterChanged && FavoritedStories is { Count: 0 } && RecommendedStories is { Count: 0 };
 
-    protected override async Task OnInitializedAsync()
+    private PageLoader Loader => field ??= new(Logger, "the stories related to story {StoryId}", () => [StoryId]);
+
+    protected override Task OnInitializedAsync() => Loader.ShowAsync(ReadFirstAsync);
+
+    private async Task<Action> ReadFirstAsync()
     {
         // Both subsections share one filter and one seeded default set (identical today for
         // AlsoFavorited/AlsoRecommended).
         IReadOnlyList<UserStoryInteractionTypeEnum> defaults =
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.AlsoFavorited)];
-        if (_filterChanged) return; // the viewer chose meanwhile, and that choice loads its own stories
+        if (_filterChanged) return () => { }; // the viewer chose meanwhile, and that choice reads its own stories
         _excludedInteractions = defaults;
 
-        if (FavoritedStories is null || RecommendedStories is null)
-        {
-            await LoadAsync();
-        }
-        else
-        {
-            // [PersistentState] restored the listings from the prerender payload — skip the
-            // mart reads, but interaction states are per-viewer ephemeral and always reload.
-            await ShowAsync(FavoritedStories, RecommendedStories, ++_loads);
-        }
+        // Where [PersistentState] restored the listings from the prerender payload, skip the
+        // mart reads, but interaction states are per-viewer ephemeral and always reload.
+        return FavoritedStories is null || RecommendedStories is null
+            ? await ReadStoriesAsync()
+            : await ReadMarksAsync(FavoritedStories, RecommendedStories);
     }
 
-    // Counts the loads: the filter stays open to a click during one, so an answer a later load overtook is dropped.
-    private int _loads;
-
-    private async Task LoadAsync()
+    private async Task<Action> ReadStoriesAsync()
     {
-        int load = ++_loads;
         var favorited = await CoOccurrence.GetAlsoFavoritedAsync(StoryId, Take, _excludedInteractions);
         var recommended = await CoOccurrence.GetAlsoRecommendedAsync(StoryId, Take, _excludedInteractions);
 
-        await ShowAsync(
+        return await ReadMarksAsync(
             [.. await StoryReadService.GetListingsByIdsAsync([.. favorited.Select(r => r.RelatedStoryId)])],
-            [.. await StoryReadService.GetListingsByIdsAsync([.. recommended.Select(r => r.RelatedStoryId)])],
-            load);
+            [.. await StoryReadService.GetListingsByIdsAsync([.. recommended.Select(r => r.RelatedStoryId)])]);
     }
 
-    // Shows the two lists with the viewer's marks on them.
-    private async Task ShowAsync(List<StoryListingDto> favorited, List<StoryListingDto> recommended, int load)
+    // The two lists are shown with the viewer's marks on them.
+    private async Task<Action> ReadMarksAsync(List<StoryListingDto> favorited, List<StoryListingDto> recommended)
     {
         int[] ids = [.. favorited.Concat(recommended).Select(s => s.StoryId).Distinct()];
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states;
@@ -140,8 +134,7 @@ else
                 ? await UsiReadService.GetStatesOrUnmarkedAsync(ids, Logger)
                 : new Dictionary<int, UserStoryInteractionStateDto>();
         } while (saves != _saves);
-        if (load != _loads) return;
-        (FavoritedStories, RecommendedStories, _states) = (favorited, recommended, states);
+        return () => (FavoritedStories, RecommendedStories, _states) = (favorited, recommended, states);
     }
 
     private int _saves; // counts the marks saved from the cards: an answer may be older than one made while it was awaited
@@ -152,11 +145,10 @@ else
         _states = _states.With(saved);
     }
 
-    private async Task HandleFilterChangedAsync(IReadOnlyList<UserStoryInteractionTypeEnum> excluded)
+    private Task HandleFilterChangedAsync(IReadOnlyList<UserStoryInteractionTypeEnum> excluded)
     {
         _excludedInteractions = excluded;
         _filterChanged = true;
-        await LoadAsync().UnlessOvertaken(() => _loads, Logger);
-        StateHasChanged();
+        return Loader.ShowAsync(ReadStoriesAsync);
     }
 }

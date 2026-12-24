@@ -28,18 +28,18 @@
 {
     <p class="text-sm text-(--color-text-muted)">Loading recommendations…</p>
 }
-else if (Recs is null && _loadError is not null)
+else if (Recs is null)
 {
     <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadFirstAsync" />
 }
-else if ((Recs?.Count ?? 0) == 0 && !_composing)
+else if (Recs.Count == 0 && !_composing)
 {
     <p class="text-sm text-(--color-text-muted)">No recommendations yet. Be the first!</p>
 }
 else
 {
     <div class="flex flex-col gap-4">
-        @foreach (var r in Recs ?? [])
+        @foreach (var r in Recs)
         {
             var rec = r;
             bool viewerIsStoryAuthor = CurrentUserId is not null && CurrentUserId == StoryAuthorId;
@@ -159,11 +159,12 @@ else
 <ReportDialog @ref="_reportDialog" />
 
 @* ── Inline error feedback ────────────────────────────────────────────────────── *@
-@if (_error is not null || _editorError is not null || _readItLaterError is not null || _reloadError is not null)
+@if (_error is not null || _editorError is not null || _readItLaterError is not null || _reloadError is not null || Loader.OutOfDate is not null)
 {
     <div class="mt-2">
-        <ErrorAlert Message="@_error" Messages="@([_editorError ?? "", _readItLaterError ?? "", _reloadError ?? ""])"
-                    ShowSignIn="@(_errorIsSessionExpired || _editorErrorIsSessionExpired || _readItLaterErrorIsSessionExpired || _reloadErrorIsSessionExpired)" />
+        <ErrorAlert Message="@_error" Messages="@([_editorError ?? "", _readItLaterError ?? "", _reloadError ?? "", .. OutOfDate])"
+                    ShowSignIn="@(_errorIsSessionExpired || _editorErrorIsSessionExpired || _readItLaterErrorIsSessionExpired
+                                  || _reloadErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
     </div>
 }
 
@@ -194,15 +195,18 @@ else
 
     // ── Load state ────────────────────────────────────────────────────────────────
     private bool _loading = true;
-    private bool _alreadyRecommended;
     private string? _loadError; // the first read's, shown where the recommendations would be
     private bool _loadErrorIsSessionExpired;
 
     // Persisted across the prerender→interactive handoff ([PersistentState] requires a public
     // property) — the recommendation list hydrates from the prerender payload. Every
-    // post-interaction refetch goes through plain-assignment LoadAsync. Single instance per
+    // post-interaction refetch goes through Loader, which assigns it anew. Single instance per
     // story page (Desktop OR Mobile branch renders, never both), so no @key needed.
     [PersistentState] public List<RecommendationDto>? Recs { get; set; }
+
+    // Set by a read and never worked out from Recs as it stands: the framework gives the restored list back once more
+    // with the page's next render, and a recommendation submitted since is not in it.
+    private bool _alreadyRecommended;
 
     // ── Coordination state ────────────────────────────────────────────────────────
     private bool _composing;
@@ -224,7 +228,7 @@ else
     private bool _editorErrorIsSessionExpired;
     private string? _readItLaterError; // Read It Later's own, since the page's buttons save the same mark
     private bool _readItLaterErrorIsSessionExpired;
-    private string? _reloadError; // a failed reload's own, which the next one takes away
+    private string? _reloadError; // the story's marks could not be read again after a Read It Later: true until they are
     private bool _reloadErrorIsSessionExpired;
     private ReportDialog _reportDialog = default!;
 
@@ -236,51 +240,56 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // Restore-or-fetch: when [PersistentState] restored the prerendered list, rebuild the
-        // derived flag from it instead of refetching.
-        if (Recs is null)
-        {
-            await LoadFirstAsync();
-        }
-        else
-        {
-            _alreadyRecommended = CurrentUserId is not null
-                && Recs.Any(r => r.IsOwnRecommendation);
-            _loading = false;
-        }
+        // Restore-or-fetch: [PersistentState] may have restored the prerendered list.
+        if (Recs is null) await LoadFirstAsync();
+        else (_alreadyRecommended, _loading) = (Recs.Any(r => r.IsOwnRecommendation), false);
     }
 
     // The story is saved, by the page's buttons if not from a card, so a refusal, or the word that those buttons are
     // out of date, no longer holds.
     protected override void OnParametersSet()
     {
-        if (StoryIsReadItLater) (_readItLaterError, _readItLaterErrorIsSessionExpired) = (null, false);
+        if (!StoryIsReadItLater) return;
+        (_readItLaterError, _readItLaterErrorIsSessionExpired) = (null, false);
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
     }
+
+    private PageLoader Loader => field ??= new(Logger, "the recommendations of story {StoryId}", () => [StoryId]);
+
+    // The loader speaks of the whole page, and these are one section of it.
+    private IEnumerable<string> OutOfDate => (Loader.OutOfDate ?? []).Select(message => message
+        .Replace("What this page shows is", "The recommendations above are")
+        .Replace("what this page shows is", "the recommendations above are"));
 
     // Caught here and not by the section's boundary: a recommendation may be typed below by the time this fails.
     private async Task LoadFirstAsync()
     {
+        _loading = true;
         (_loadError, _loadErrorIsSessionExpired) = (null, false);
         try
         {
-            await LoadAsync();
+            await Loader.ShowAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex)
         {
-            _loading = false;
             _loadError = Logger.UserMessageFor(ex, "Loading the recommendations of story {StoryId} failed unexpectedly", StoryId);
             _loadErrorIsSessionExpired = ex is SessionExpiredException;
         }
+        _loading = false;
     }
 
-    private async Task LoadAsync()
+    private int _cardSaves; // counts the likes and Hidden Gems saved, which the cards show without a read
+
+    private async Task<Action> ReadRecommendationsAsync()
     {
-        _loading = true;
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
-        Recs = await Recommendations.GetForStoryAsync(StoryId);
-        _alreadyRecommended = CurrentUserId is not null
-            && Recs.Any(r => r.IsOwnRecommendation);
-        _loading = false;
+        List<RecommendationDto> recs;
+        int saves;
+        do
+        {
+            saves = _cardSaves;
+            recs = await Recommendations.GetForStoryAsync(StoryId);
+        } while (saves != _cardSaves); // the answer may be older than one saved meanwhile
+        return () => (Recs, _alreadyRecommended) = (recs, recs.Any(r => r.IsOwnRecommendation));
     }
 
     // ── Submit new ────────────────────────────────────────────────────────────────
@@ -293,7 +302,7 @@ else
         {
             await Recommendations.SubmitAsync(new RecommendationSubmitDto(StoryId, html));
             _composing = false;
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -347,6 +356,7 @@ else
         try
         {
             LikeResultDto result = await Recommendations.ToggleLikeAsync(id);
+            _cardSaves++;
             idx = Recs.FindIndex(r => r.RecommendationId == id);
             if (idx >= 0)
             {
@@ -394,7 +404,7 @@ else
         {
             await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html));
             _editingId = null;
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
@@ -429,7 +439,7 @@ else
         try
         {
             await Recommendations.DeleteAsync(_pendingDeleteId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
@@ -458,6 +468,7 @@ else
         try
         {
             await Recommendations.SetHiddenGemAsync(id, target);
+            _cardSaves++;
             idx = Recs.FindIndex(r => r.RecommendationId == id); // a reload during the write may have moved or dropped the card
             if (idx >= 0) Recs[idx] = Recs[idx] with { IsHiddenGem = target };
             StateHasChanged();
@@ -490,7 +501,7 @@ else
         try
         {
             await Recommendations.SetHighlightedByAuthorAsync(id, target);
-            await ReloadAfterActionAsync(); // re-sort: highlighted-first ordering may change
+            await Loader.ReloadAsync(ReadRecommendationsAsync); // re-sort: highlighted-first ordering may change
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -535,7 +546,7 @@ else
             await Recommendations.RequestRevisionAsync(recId, _revisionNote);
             _revisionRequestId = null;
             _revisionNote = string.Empty;
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
@@ -570,7 +581,7 @@ else
         try
         {
             await Recommendations.RemoveAsync(_pendingRemoveId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -595,7 +606,7 @@ else
         try
         {
             await Recommendations.UnblockAsync(id);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
@@ -626,24 +637,8 @@ else
     private static bool IsRemovedUnderTheSection(Exception ex) =>
         ex is UnauthorizedAccessException or KeyNotFoundException;
 
-    // The reload after an accepted action. Its failure is the section's, never the action's refusal, and the cards
-    // it had on screen stay.
-    private async Task ReloadAfterActionAsync()
-    {
-        try
-        {
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            _reloadError = "Your action went through, but the recommendations above are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading recommendations for story {StoryId} after an action failed unexpectedly", StoryId);
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
-            _loading = false;
-        }
-    }
-
-    // The last action's alone: the word that the cards are out of date is true until they are read again.
+    // The last action's alone: the word that the cards, or the story's marks, are out of date is true until they are
+    // read again.
     private void ClearErrors()
     {
         (_error, _errorIsSessionExpired) = (null, false);
@@ -663,21 +658,10 @@ else
 
     // Keep the refusal's message and reload, so the section stops offering the refused action
     // (the list pages' shape). A failed reload is reported after the refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
+    private Task ReloadAfterRefusalAsync()
     {
         _errorIsSessionExpired = false; // no such refusal reloads; an earlier one's flag may still be set
-        try
-        {
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            // It outlasts the refusal, so it says what it is about.
-            _reloadError = "The recommendations above are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading recommendations for story {StoryId} after a refusal failed unexpectedly", StoryId);
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
-            _loading = false;
-        }
+        return Loader.ReloadAsync(ReadRecommendationsAsync, refused: true);
     }
 
     // ── Read It Later from a card (owner ruling) ────────────────────
@@ -725,12 +709,13 @@ else
         try
         {
             await OnReadItLaterSaved.InvokeAsync();
+            (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         }
         catch (Exception ex)
         {
-            _readItLaterError = "The story was saved to Read It Later, but its buttons on this page are out of date. "
+            _reloadError = "The story was saved to Read It Later, but its buttons on this page are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading the marks of story {StoryId} after a Read It Later failed unexpectedly", StoryId);
-            _readItLaterErrorIsSessionExpired = ex is SessionExpiredException;
+            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

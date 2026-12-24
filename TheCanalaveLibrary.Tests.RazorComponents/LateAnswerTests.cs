@@ -231,6 +231,10 @@ public class LateAnswerTests
             new("sorts", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync",
                 cut => { Press("Load saved")(cut); cut.Find("select").Change("2"); },
                 cut => { if (cut.FindAll("select").Count == 0) Press("Load saved")(cut); cut.Find("select").Change("3"); }),
+            new("the cards after an Author's Pick", typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, "GetForStoryAsync",
+                AcceptedActionReloadTests.Highlight(0), AcceptedActionReloadTests.Highlight(1), Before: AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)),
+            new("the feed after Mark all read and the other view", typeof(NotificationsPage), [], "GetNotificationsAsync",
+                Press("Mark all read"), Press("By category")),
             new("applies", typeof(TagFilter), [], "GetSelectionDetailAsync", PressNth("Apply", 0), PressNth("Apply", 1), Before: Press("Load saved")),
             new("picks", typeof(SpotlightRedemptionPage), [], "GetForStoryAsync",
                 cut => { pick(cut, 0); Press("Change")(cut); }, cut => pick(cut, 1)),
@@ -599,6 +603,30 @@ public class LateAnswerTests
 
         cut.FindComponent<UserStoryInteractionFilter>().Instance.ExcludedKinds.Should().Equal(UserStoryInteractionTypeEnum.Complete);
         desk.Calls.Should().ContainSingle(c => c.StartsWith("GetAlsoFavoritedAsync"), "the choice has loaded its own stories");
+    }
+
+    [Theory]
+    [InlineData(nameof(IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync))]
+    [InlineData(nameof(ICoOccurrenceReadService.GetAlsoFavoritedAsync))]
+    [InlineData(nameof(IStoryReadService.GetListingsByIdsAsync))]
+    [InlineData(nameof(IUserStoryInteractionReadService.GetStatesByStoryIdsAsync))]
+    public async Task TheRelatedStoriesFirstRead_FailingOnceAFilterIsChosen_LeavesTheFiltersStories(string read)
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(read, new TimeoutException());
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RelatedStoriesSection),
+            new Route { ["StoryId"] = Shown, ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        desk.Held.Should().Be(read);
+        Raise<UserStoryInteractionFilter>(f => f.OnChanged.InvokeAsync([UserStoryInteractionTypeEnum.Complete]))(cut);
+        await desk.SettleAsync();
+        string shown = AnswerDesk.Shows(cut);
+
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(shown);
+        cut.FindComponent<StoryDeck>().Instance.Stories.Should().NotBeEmpty();
+        desk.Log.Entries.Should().ContainSingle(e => e.Exception is TimeoutException);
     }
 
     // ── Components that outlive what they were opened for ───────────────────────────

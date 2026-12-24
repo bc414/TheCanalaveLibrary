@@ -27,7 +27,7 @@ public class AcceptedActionReloadTests
     {
         Route group = new() { ["GroupId"] = 7 };
         Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
-        Route recs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Route recs = AuthorsRecs;
         Route series = new() { ["SeriesId"] = 7 };
         Route list = new() { ["ListId"] = 7 };
         Route user = new() { ["UserId"] = 7 };
@@ -429,6 +429,8 @@ public class AcceptedActionReloadTests
         new("an archived poll", typeof(PollsPage), [], "GetPollAsync", Press("Archive")),
         new("a folder's move", typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "GetByIdAsync", Press("↓")),
         new("a series' removal", typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "GetSeriesByIdAsync", Press("Remove")),
+        new("an Author's Pick", typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", Cards(RecommendationStatusEnum.Approved), Highlight(0)),
+        new("a selection's sharing", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync", Press("Load saved"), Share(0)),
     ];
 
     [Theory]
@@ -441,24 +443,40 @@ public class AcceptedActionReloadTests
         foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act[..^1]) step(cut);
         await desk.SettleAsync();
 
-        desk.HoldCall(1, @case.Component.Name switch
+        Exception refusal = @case.Component.Name switch
         {
             string name when name.Contains("Spotlight") => new SpotlightValidationException("Refused."),
             nameof(PollsPage) or nameof(BlogPostEditorPage) => new PollValidationException("Refused."),
             nameof(GroupFolderManagementPage) => new GroupValidationException(["Refused."]),
             nameof(SeriesCreateEditPage) => new SeriesValidationException(["Refused."]),
+            nameof(RecommendationSection) => new RecommendationValidationException(["Refused."]),
+            nameof(SavedTagSelectionLoadFlyout) => new KeyNotFoundException(), // the one refusal it reads again after
             _ => new ModerationValidationException(["Refused."]),
-        });
+        };
+        desk.HoldCall(1, refusal);
         @case.Act[^1](cut);
         desk.RefuseNext(@case.Held, new InvalidOperationException("A fault."));
         await desk.ReleaseAsync();
 
-        string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent)).Should().Contain("Refused.")
+        string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent)).Should().Contain(ExceptionPresenter.GetUserMessage(refusal))
             .And.Contain("Reload the page").And.NotContain("try again").And.NotContain("went through");
     }
 
     private static readonly Action<IRenderedComponent<DynamicComponent>> EditAPoll = Raise<PollView>(p => p.OnEditRequested.InvokeAsync(p.Poll));
     private static readonly Action<IRenderedComponent<DynamicComponent>> SaveThePoll = Raise<PollEditorForm>(p => p.OnSubmit.InvokeAsync());
+
+    /// <summary>A story's recommendations as its author sees them.</summary>
+    internal static Route AuthorsRecs => new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
+
+    internal static Action<IRenderedComponent<DynamicComponent>> Highlight(int nth) =>
+        RaiseNth<RecommendationCard>(nth, c => c.OnToggleHighlight.InvokeAsync(c.Rec.RecommendationId));
+
+    /// <summary>Makes a saved tag selection public.</summary>
+    private static Action<IRenderedComponent<DynamicComponent>> Share(int nth) => cut =>
+    {
+        cut.FindAll("[aria-label='More actions']")[nth].Click();
+        Press("Make public")(cut);
+    };
 
     /// <summary>Picks a story and a week, as before a booking.</summary>
     private static void PickASpotlight(IRenderedComponent<DynamicComponent> cut)
@@ -550,6 +568,11 @@ public class AcceptedActionReloadTests
         LeavesTheLaterRefusalAsync(typeof(ModSubmissionsPage), [], "GetPendingLinkVerificationsAsync", "ApproveAccountVerificationAsync",
             first: PressNth("Approve", 2), second: PressNth("Approve", 0), before: Press("Imports"), reloadFails: true); // below the two accounts
 
+    [Fact]
+    public Task AFeedThatCannotBeReadAgain_LeavesTheRefusalOfANotificationMarkedMeanwhile() =>
+        LeavesTheLaterRefusalAsync(typeof(NotificationsPage), [], "GetNotificationsAsync", "MarkAsReadAsync",
+            first: Press("Mark all read"), second: Raise<NotificationItem>(n => n.OnActivate.InvokeAsync()), reloadFails: true);
+
     public sealed record Overlap(Type Component, Route Parameters, string Refused, string Accepted, string Read, string Typed,
         Action<IRenderedComponent<DynamicComponent>>[] Before, Action<IRenderedComponent<DynamicComponent>> First,
         Action<IRenderedComponent<DynamicComponent>> Second, Action<IRenderedComponent<DynamicComponent>> Third)
@@ -560,28 +583,20 @@ public class AcceptedActionReloadTests
     public static TheoryData<Overlap> Overlaps()
     {
         Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
-        Route recs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
-        Action<IRenderedComponent<DynamicComponent>> highlight(int nth) =>
-            RaiseNth<RecommendationCard>(nth, c => c.OnToggleHighlight.InvokeAsync(c.Rec.RecommendationId));
         Action<IRenderedComponent<DynamicComponent>> delete(int nth) => cut =>
         {
             RaiseNth<CommentItem>(nth, c => c.OnDelete.InvokeAsync(c.Comment.CommentId))(cut);
             Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())(cut);
-        };
-        Action<IRenderedComponent<DynamicComponent>> share(int nth) => cut =>
-        {
-            cut.FindAll("[aria-label='More actions']")[nth].Click();
-            Press("Make public")(cut);
         };
         Action<IRenderedComponent<DynamicComponent>>[] act = [TwoToClaim, Press("Act"), cut => cut.Find("#action-notes").Change("typed")];
         const string notes = "#action-notes";
 
         return
         [
-            new(typeof(RecommendationSection), recs, "RequestRevisionAsync", "SetHighlightedByAuthorAsync", "GetForStoryAsync", "textarea",
+            new(typeof(RecommendationSection), AuthorsRecs, "RequestRevisionAsync", "SetHighlightedByAuthorAsync", "GetForStoryAsync", "textarea",
                 [Cards(RecommendationStatusEnum.Approved), Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId)),
                     cut => cut.Find("textarea").Input("typed")],
-                Press("Send revision request"), highlight(0), highlight(1)),
+                Press("Send revision request"), Highlight(0), Highlight(1)),
             new(typeof(CommentSection), comments, "EditCommentAsync", "DeleteCommentAsync", "GetGroupCommentsAsync", "[aria-label='Cancel']",
                 [Raise<CommentItem>(c => c.OnEdit.InvokeAsync(c.Comment.CommentId))],
                 Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>typed</p>")), delete(0), delete(1)),
@@ -592,7 +607,7 @@ public class AcceptedActionReloadTests
             new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", "UpdateAsync", "GetMySelectionsAsync", "textarea",
                 [Press("Load saved"), cut => cut.Find("[aria-label='More actions']").Click(), Press("Rename / edit note"),
                     cut => cut.Find("textarea").Input("typed")],
-                Press("Save"), share(1), share(0)),
+                Press("Save"), Share(1), Share(0)),
             new(typeof(MyListsPage), [], "CreateListAsync", "DeleteListAsync", "GetMyListsAsync", "[aria-label='New list name']",
                 [cut => cut.Find("[aria-label='New list name']").Input("typed")], Press("Create list"), DeleteAList(0), DeleteAList(1)),
             new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "RenameListAsync", "RemoveStoryAsync", "GetListDetailAsync", "[aria-label='List name']",
@@ -770,7 +785,7 @@ public class AcceptedActionReloadTests
 
     public sealed record Left(Type Component, Route Parameters, string Read, string Refused, Action<IRenderedComponent<DynamicComponent>> Accept,
         Action<IRenderedComponent<DynamicComponent>> Refuse, string ReadBy, Action<IRenderedComponent<DynamicComponent>> ReadAgain,
-        Action<IRenderedComponent<DynamicComponent>>? Before = null)
+        Action<IRenderedComponent<DynamicComponent>>? Before = null, string Says = "out of date")
     {
         public override string ToString() => $"{Component.Name} {ReadBy}";
     }
@@ -821,6 +836,12 @@ public class AcceptedActionReloadTests
             new(typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "GetByIdAsync", "SwapFoldersAsync", Press("↓"), Press("↓"), "a move", Press("↓")),
             new(typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "GetSeriesByIdAsync", "RemoveStoryAsync", Press("Remove"), Press("Remove"),
                 "a removal", Press("Remove")),
+            new(typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", "SetHighlightedByAuthorAsync", Highlight(0), Highlight(1),
+                "an Author's Pick", Highlight(1), Cards(RecommendationStatusEnum.Approved), "but the recommendations above are out of date"),
+            new(typeof(NotificationsPage), [], "GetNotificationsAsync", "MarkAsReadAsync", Press("Mark all read"),
+                Raise<NotificationItem>(n => n.OnActivate.InvokeAsync()), "the other view", Press("By category")),
+            new(typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync", "UpdateAsync", Share(0), Share(1),
+                "a sort", cut => cut.Find("select").Change("2"), Press("Load saved"), "but the selections below are out of date"),
         ];
     }
 
@@ -1029,6 +1050,139 @@ public class AcceptedActionReloadTests
         shown.Contains("Your action went through").Should().Be(reloadFails);
     }
 
+    // A recommendation can be written before the others are there, too.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARecommendationSubmittedBeforeTheOthersAreRead_IsNotTakenOffByTheFirstReadsLateAnswer(bool reloadFails)
+    {
+        await using AnswerDesk desk = new();
+        const string read = nameof(IRecommendationReadService.GetForStoryAsync);
+        desk.HoldNext(read, reloadFails ? null : new InvalidOperationException("A fault."));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), new Route(AuthorsRecs) { ["StoryAuthorId"] = 99 });
+        Press("Recommend this story")(cut);
+        if (reloadFails) desk.RefuseNext(read, new InvalidOperationException("Another."));
+        Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Read it</p>"))(cut);
+        await desk.SettleAsync();
+        string shown = AnswerDesk.Shows(cut);
+        cut.FindComponents<RecommendationCard>().Should().HaveCount(reloadFails ? 0 : 2);
+
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(shown, "a later read has been asked for");
+        shown.Should().NotContain("Loading").And.NotContain("No recommendations yet");
+        shown.Contains("Your action went through").Should().Be(reloadFails);
+    }
+
+    public sealed record Unread(string Name, Type Component, Route Parameters, string Read, Action<IRenderedComponent<DynamicComponent>> Reload,
+        Action<IRenderedComponent<DynamicComponent>> Save, Action<IRenderedComponent<DynamicComponent>>? Before = null)
+    {
+        public override string ToString() => $"{Component.Name} {Name}";
+    }
+
+    public static TheoryData<Unread> ShownWithoutARead() =>
+    [
+        new("a like", typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", Highlight(0),
+            RaiseNth<RecommendationCard>(1, c => c.OnLike.InvokeAsync(c.Rec.RecommendationId)), Cards(RecommendationStatusEnum.Approved)),
+        new("a Hidden Gem", typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", Highlight(0),
+            RaiseNth<RecommendationCard>(1, c => c.OnToggleHiddenGem.InvokeAsync(c.Rec.RecommendationId)),
+            Cards(RecommendationStatusEnum.Approved, own: true)),
+        new("a notification marked read", typeof(NotificationsPage), [], "GetNotificationsAsync", Press("Mark all read"),
+            Raise<NotificationItem>(n => n.OnActivate.InvokeAsync())),
+    ];
+
+    [Theory]
+    [MemberData(nameof(ShownWithoutARead), DisableDiscoveryEnumeration = true)]
+    public async Task AChangeShownWithoutARead_WhileAReloadIsOnItsWay_HasItReadOnceMore(Unread change)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(change.Component, change.Parameters);
+        await desk.SettleAsync();
+        change.Before?.Invoke(cut);
+        int already = desk.Calls.Count(c => c.StartsWith(change.Read));
+        desk.HoldNext(change.Read);
+        change.Reload(cut);
+        await desk.SettleAsync();
+        change.Save(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        desk.Calls.Count(c => c.StartsWith(change.Read)).Should().Be(already + 2, "the first answer may be older than the save");
+    }
+
+    [Fact]
+    public async Task ARecommendationsEditBox_StaysAsItIs_WhileTheOthersAreReadAgain()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AuthorsRecs);
+        await desk.SettleAsync();
+        Cards(RecommendationStatusEnum.Approved)(cut);
+        RecommendationSection section = cut.FindComponent<RecommendationSection>().Instance;
+        section.Recs![0] = section.Recs[0] with { IsOwnRecommendation = true };
+        cut.FindComponent<RecommendationSection>().Render();
+        Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))(cut);
+        RecommendationEditor typedIn = cut.FindComponent<RecommendationEditor>().Instance;
+
+        desk.HoldNext(nameof(IRecommendationReadService.GetForStoryAsync));
+        Highlight(1)(cut);
+        await desk.SettleAsync();
+        cut.FindComponent<RecommendationEditor>().Instance.Should().BeSameAs(typedIn);
+        await desk.ReleaseAsync();
+
+        cut.FindComponent<RecommendationEditor>().Instance.Should().BeSameAs(typedIn, "what is typed in it is the editor's own");
+    }
+
+    [Fact]
+    public async Task AStorysMarksLeftOutOfDateByAReadItLater_SaySo_WhateverIsPressedAfterIt_UntilTheyAreReadAgain()
+    {
+        await using AnswerDesk desk = new();
+        bool fails = true;
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), new Route(AuthorsRecs)
+        {
+            ["OnReadItLaterSaved"] = EventCallback.Factory.Create(this, () => fails ? throw new InvalidOperationException("A fault.") : Task.CompletedTask),
+        });
+        await desk.SettleAsync();
+        Cards(RecommendationStatusEnum.Approved)(cut);
+        async Task<string> alertsAfterAsync(Func<RecommendationCard, EventCallback<int>> button)
+        {
+            Raise<RecommendationCard>(c => button(c).InvokeAsync(c.Rec.RecommendationId))(cut);
+            await desk.SettleAsync();
+            return string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
+        }
+        const string said = "saved to Read It Later, but its buttons on this page are out of date";
+
+        (await alertsAfterAsync(c => c.OnReadItLater)).Should().Contain(said);
+        (await alertsAfterAsync(c => c.OnLike)).Should().Contain(said, "a like reads the marks no more than it did");
+        desk.RefuseNext(nameof(IUserStoryInteractionWriteService.SetReadItLaterFromRecommendationAsync), new SessionExpiredException());
+        (await alertsAfterAsync(c => c.OnReadItLater)).Should().Contain(said).And.Contain(new SessionExpiredException().Message);
+
+        fails = false;
+        (await alertsAfterAsync(c => c.OnReadItLater)).Should().BeEmpty();
+    }
+
+    // The view is asked for before the marks are answered, and the reload after them only then.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AViewAskedForWhileAllAreMarkedRead_IsTheOneShown_UnlessTheReloadFails(bool reloadFails)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(NotificationsPage), new Route());
+        await desk.SettleAsync();
+        string? selected = cut.FindButton("By date").ClassName;
+        desk.HoldNext(nameof(INotificationWriteService.MarkAllAsReadAsync));
+        Press("Mark all read")(cut);
+        Press("By category")(cut);
+        if (reloadFails) desk.RefuseNext(nameof(INotificationReadService.GetNotificationsAsync), new InvalidOperationException("A fault."));
+
+        await desk.ReleaseAsync();
+
+        cut.FindButton(reloadFails ? "By date" : "By category").ClassName.Should().Be(selected);
+        cut.FindAll("details").Any().Should().Be(!reloadFails, "the feed shown is the one the controls name");
+        cut.Markup.Contains("Your action went through").Should().Be(reloadFails);
+    }
+
     // An action refused for an expired session reads nothing again.
     [Theory]
     [MemberData(nameof(LeftOutOfDate), DisableDiscoveryEnumeration = true)]
@@ -1038,12 +1192,13 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(left.Component, left.Parameters);
         await desk.SettleAsync();
         left.Before?.Invoke(cut);
+        await desk.SettleAsync();
         string alerts() => string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
 
         desk.RefuseNext(left.Read, new InvalidOperationException("A fault."));
         left.Accept(cut);
         await desk.SettleAsync();
-        alerts().Should().Contain("out of date");
+        alerts().Should().Contain(left.Says);
         desk.RefuseNext(left.Refused, new SessionExpiredException());
         left.Refuse(cut);
         await desk.SettleAsync();
@@ -1312,7 +1467,7 @@ public class AcceptedActionReloadTests
     public static TheoryData<Case> Repeated()
     {
         Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
-        Route recs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
+        Route recs = AuthorsRecs;
         Route readersRecs = new() { ["StoryId"] = 7, ["StoryAuthorId"] = 99, ["CurrentUserId"] = AnswerDesk.Viewer };
         return
         [
@@ -1397,11 +1552,11 @@ public class AcceptedActionReloadTests
         cut.Find("[role='alert']").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage).And.Contain("Your comment was posted");
     }
 
-    /// <summary>Gives every recommendation shown the status named.</summary>
-    private static Action<IRenderedComponent<DynamicComponent>> Cards(RecommendationStatusEnum status) => cut =>
+    /// <summary>Gives every recommendation shown the status named, or makes them the viewer's as well.</summary>
+    internal static Action<IRenderedComponent<DynamicComponent>> Cards(RecommendationStatusEnum status, bool own = false) => cut =>
     {
         RecommendationSection section = cut.FindComponent<RecommendationSection>().Instance;
-        section.Recs = [.. section.Recs!.Select(r => r with { Status = status })];
+        section.Recs = [.. section.Recs!.Select(r => r with { Status = status, IsOwnRecommendation = own || r.IsOwnRecommendation })];
         cut.FindComponent<RecommendationSection>().Render();
     };
 
