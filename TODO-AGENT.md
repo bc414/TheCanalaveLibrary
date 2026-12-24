@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0340
+next id: TA-0341
 
 ## Entries
 
@@ -897,4 +897,10 @@ next id: TA-0340
 - do: on Discover, Give me more adds only to a list that the page's own first load, or a filter applied since, has brought; pressed before that, it leaves the first load's stories as they would have come: without what the reader's exclusions hide, with the tags of the saved selection a link opened, and in the reader's own sort with its pager
 - why: the button is there as soon as the page is, and a batch that arrives before the reader's search defaults or the link's selection is taken for stories restored from the server's render, so the first load never asks for its own; seen on 2026-12-23 by TA-0254's builder in a component test, before that item's change and after it: with either read held back, the one batch asked for went without what that read brought, while the filter panel then showed it, and by its correctness reviewer the same day in WebAssembly with the search defaults held, as a reader who sorts by date: the three random stories stayed, with no pager, under a panel that by then said by date and had `Hide stories I've ignored` ticked; by reading, on a page sorted by date that came with the server's render, the same press before the reader's settings are read adds random stories to the page, and its pager then counts only the stories on it: two pages at most, however many the list has; it shares its cause with TA-0331, a press taken before what the first load reads is known
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- added: 2026-12-23
+
+### TA-0340 · bug · A mark saved on a story card while the viewer's marks are still being read shows as not saved once they come
+- do: on Discover, in the Community Spotlight and in the tree search's Explore tab, a mark saved on a story card while the viewer's marks are being read still shows once their answer has come, with the story's other marks, as on the tree search page's own cards and the related stories, which read the marks anew after such a save
+- why: these pages take the answer as it is, though it may be older than the save, so the button goes back to not pressed while the mark is stored; on Discover and in the Spotlight the cards of a full load are there before that read is answered, and on Discover only a story the viewer already holds something on is affected; in Explore it is the read that Show more makes under the cards already shown; it takes an answer slower than the 2 seconds a press waits before it is sent, and the save itself; by reading, by TA-0261's correctness reviewer and finisher on 2026-12-23, and seen by that reviewer in WebAssembly on the card of a tree search's root before that item corrected it there; older than that item
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor
 - added: 2026-12-23
