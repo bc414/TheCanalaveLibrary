@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0449
+next id: TA-0450
 
 ## Entries
 
@@ -1379,4 +1379,10 @@ next id: TA-0449
 ### TA-0448 · polish · Most disabled buttons keep the ordinary cursor
 - do: every disabled button shows the not-allowed cursor by one rule in `app.css`, beside the focus ring's, and the Disabled recipe in `layer4-style.md` and the classes that repeat the cursor drop it
 - why: the recipe asks for the cursor beside the dimming, and most of the site's `disabled:opacity-50` buttons leave it out; found by TA-0428's fidelity reviewer on 2026-12-24
+- added: 2026-12-24
+
+### TA-0449 · bug · One press throws away a vouch with its note, or a story arc, unasked
+- do: taking a vouch back asks first where the vouch has a note, saying that the note goes with it for good, on the member's page and in the list of vouches on one's own profile, and a vouch without a note is taken back at one press, as now; Delete on a story arc in the story editor asks first, naming the arc
+- why: the vouch's row is deleted with the note its giver wrote in the rich text box, and `✓ Vouched` does not even say that pressing it takes the vouch back; an arc's Delete stands right beside its Save and takes the arc's title and chapters, while every other button named Delete asks; found by reading by TA-0429's builder and its fidelity reviewer on 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchList.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
 - added: 2026-12-24
