@@ -101,8 +101,8 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
             InterleavingCommandInterceptor.CreateService<ServerFollowingWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
-            await FluentActions.Awaiting(() => svc.VouchAsync(_authorId, "<p>Vouched.</p>")).Should().NotThrowAsync(
-                "a double vouch is idempotent, never a 500 on pk_vouches");
+            (await FluentActions.Awaiting(() => svc.VouchAsync(_authorId, "<p>Vouched.</p>")).Should().NotThrowAsync(
+                "a double vouch is idempotent, never a 500 on pk_vouches")).Which.Should().BeFalse("the vouch that landed has no note");
         }
         interceptor.Fired.Should().BeTrue();
 

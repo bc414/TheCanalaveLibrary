@@ -715,8 +715,9 @@ public class ServerModerationWriteService(
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ModerationValidationException(["A reason is required."]);
 
-            // Unchanged value → no-op, no audit row (nothing happened to record).
-            if (targetUser.CanAutoApprove == canAutoApprove) return;
+            // Refused, not passed over: only a change files the audit row, which is where the typed reason is kept.
+            if (targetUser.CanAutoApprove == canAutoApprove)
+                throw new ModerationValidationException([$"Auto-approve is already {(canAutoApprove ? "on" : "off")} for this account."]);
 
             // Report.ActionTaken's existing column cap — refused as a 400 rather than letting
             // the insert fail as a 500. Picks no new number. The trimmed reason, being shorter, fits Notes too.

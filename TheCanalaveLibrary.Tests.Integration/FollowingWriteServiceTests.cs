@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -63,6 +64,18 @@ public class FollowingWriteServiceTests(PostgresFixture postgres) : IntegrationT
 
         int count = await CountFollowedUserRowsAsync(_actorId, _targetId);
         count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task FollowAsync_AnswersTheAlertsSettingThatIsStored()
+    {
+        ClientFollowingWriteService client = new(Factory.CreateClient()); // the answer crosses HTTP too
+
+        (await client.FollowAsync(_targetId)).Should().BeTrue("a new follow has its alerts on");
+        await client.SetReceiveAlertsAsync(_targetId, false);
+
+        (await client.FollowAsync(_targetId)).Should().BeFalse("a page that had not seen the first follow asks again");
+        (await GetReceiveAlertsAsync(_actorId, _targetId)).Should().BeFalse("a follow already there is left as it is");
     }
 
     [Fact]
@@ -176,6 +189,19 @@ public class FollowingWriteServiceTests(PostgresFixture postgres) : IntegrationT
 
         int count = await CountVouchRowsAsync(_actorId, _targetId);
         count.Should().Be(1, "duplicate vouch is a no-op, not an insert");
+    }
+
+    [Fact]
+    public async Task VouchAsync_WhenAlreadyVouched_AnswersFalseOnlyForANoteItDidNotSave()
+    {
+        ClientFollowingWriteService client = new(Factory.CreateClient()); // the answer crosses HTTP too
+
+        (await client.VouchAsync(_targetId, "<p>First</p>")).Should().BeTrue();
+        (await client.VouchAsync(_targetId, "<p>Second</p>")).Should().BeFalse("the vouch already there keeps its note");
+        (await client.VouchAsync(_targetId, "<p>First</p>")).Should().BeTrue("a press sent again after a lost answer");
+        (await client.VouchAsync(_targetId, "<p><br></p>")).Should().BeTrue("no note was typed that could be lost");
+
+        (await GetVouchTextAsync(_actorId, _targetId)).Should().Be("<p>First</p>");
     }
 
     [Fact]

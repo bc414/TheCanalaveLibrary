@@ -145,12 +145,11 @@ public interface IModerationWriteService : IModerationReadService
     /// <summary>
     /// Revokes (<paramref name="canAutoApprove"/> = false) or restores a user's
     /// <c>CanAutoApprove</c> flag (WU-StoryLifecycle, owner ruling). Files a moderator-initiated <c>Report</c>
-    /// as the audit record, same shape as <see cref="ApplyAccountActionToUserAsync"/>. An unchanged
-    /// value is a no-op that writes no row. No notification.
+    /// as the audit record, same shape as <see cref="ApplyAccountActionToUserAsync"/>. No notification.
     /// <para>Throws <see cref="UnauthorizedAccessException"/> for a non-moderator,
     /// <see cref="KeyNotFoundException"/> for an unknown user, and
-    /// <see cref="ModerationValidationException"/> for a self-target, an unknown reason, or a
-    /// missing or over-long reason.</para>
+    /// <see cref="ModerationValidationException"/> for a self-target, an unknown reason, a
+    /// missing or over-long reason, or a value the account already has.</para>
     /// </summary>
     Task SetCanAutoApproveAsync(int targetUserId, bool canAutoApprove, short reasonId, string reason);
 }

@@ -49,7 +49,7 @@ public static class FollowingEndpoints
         //    see class summary "Status-code seam resolved") ──
 
         group.MapPost("/{targetUserId:int}", (IFollowingWriteService following, int targetUserId) =>
-                EndpointHelpers.NoContentAsync(() => following.FollowAsync(targetUserId)))
+                EndpointHelpers.ExecuteAsync(async () => Results.Ok(await following.FollowAsync(targetUserId))))
             .RequireAuthorization();
 
         group.MapDelete("/{targetUserId:int}", (IFollowingWriteService following, int targetUserId) =>
@@ -63,7 +63,7 @@ public static class FollowingEndpoints
 
         group.MapPost("/vouches/{targetUserId:int}",
                 (IFollowingWriteService following, int targetUserId, [FromBody] string? vouchText) =>
-                    EndpointHelpers.NoContentAsync(() => following.VouchAsync(targetUserId, vouchText)))
+                    EndpointHelpers.ExecuteAsync(async () => Results.Ok(await following.VouchAsync(targetUserId, vouchText))))
             .RequireAuthorization();
 
         group.MapDelete("/vouches/{targetUserId:int}",

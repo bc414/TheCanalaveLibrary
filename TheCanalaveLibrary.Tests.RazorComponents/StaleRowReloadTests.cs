@@ -456,6 +456,41 @@ public class StaleRowReloadTests : BunitContext
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStandingAnotherModeratorRevoked(bool reloadFails)
+    {
+        UserModerationHistoryDto history = new(42, "SomeUser", null, AccountStatusEnum.Active, null, 0, []);
+        List<bool> sent = [];
+        Script<IModerationReadService>()
+            .On(nameof(IModerationReadService.GetReportQueueAsync), Read(() => Array.Empty<ReportQueueItemDto>()))
+            .On(nameof(IModerationReadService.GetUserModerationHistoryAsync), Read<UserModerationHistoryDto?>(() => history));
+        Script<IModerationWriteService>().On(nameof(IModerationWriteService.SetCanAutoApproveAsync), args =>
+        {
+            sent.Add((bool)args[1]!);
+            return Task.FromException(new ModerationValidationException([Refused]));
+        });
+        Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService { Reasons = [new ReportReasonDto(4, "Harassment", null)] });
+        Services.AddSingleton<IUserProfileReadService>(new FakeUserProfileReadService());
+        IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
+        await ClickAsync(cut, "Revoke auto-approve");
+        await cut.Find("#auto-approve-reason").ChangeAsync(new() { Value = "Spam." });
+        history = history with { CanAutoApprove = false };
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Confirm");
+
+        AssertShown(cut, Refused, reloadFails);
+        cut.Find("[data-testid='trust-line']").TextContent.Should().Contain(reloadFails ? "auto-approve on" : "auto-approve off");
+        cut.Find("#auto-approve-reason").GetAttribute("value").Should().Be("Spam.", "the open form keeps the typed reason");
+        cut.Find("label[for='auto-approve-reason']").TextContent.Should().Contain("revoking");
+
+        await ClickAsync(cut, "Confirm");
+
+        sent.Should().Equal([false, false], "the reason was typed for a revoke, and never restores");
+    }
+
+    [Theory]
     [InlineData("Move down", false)]
     [InlineData("Move down", true)]
     [InlineData("Add", false)]

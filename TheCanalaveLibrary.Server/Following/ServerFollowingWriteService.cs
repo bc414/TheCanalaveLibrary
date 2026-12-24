@@ -46,7 +46,7 @@ public class ServerFollowingWriteService(
             throw new KeyNotFoundException($"User {targetUserId} not found.");
     }
 
-    public async Task FollowAsync(int targetUserId)
+    public async Task<bool> FollowAsync(int targetUserId)
     {
         int actorId = ActiveUser.RequireUserId();
 
@@ -74,7 +74,11 @@ public class ServerFollowingWriteService(
             // or never there: the not-found a hidden profile gets.
             throw new KeyNotFoundException($"User {targetUserId} not found.");
         }
-        if (inserted == 0) return; // already following: no counter, no second notification
+        if (inserted == 0) // already following: no counter, no second notification, and its own alerts setting
+            return await writeDb.FollowedUsers
+                .Where(f => f.UserId == actorId && f.FollowedUserId == targetUserId)
+                .Select(f => f.ReceiveAlerts)
+                .FirstOrDefaultAsync();
 
         // Increment UserStats counters for both sides (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == targetUserId)
@@ -90,6 +94,8 @@ public class ServerFollowingWriteService(
             logger.LogWarning(ex, "NewFollower notification failed for user {UserId} following {TargetUserId}",
                 actorId, targetUserId);
         }
+
+        return follow.ReceiveAlerts;
     }
 
     public async Task UnfollowAsync(int targetUserId)
@@ -132,7 +138,7 @@ public class ServerFollowingWriteService(
         if (updated == 0) throw notFollowing;
     }
 
-    public async Task VouchAsync(int targetUserId, string? vouchText)
+    public async Task<bool> VouchAsync(int targetUserId, string? vouchText)
     {
         int actorId = ActiveUser.RequireUserId();
 
@@ -141,12 +147,18 @@ public class ServerFollowingWriteService(
 
         await RequireProfileVisibleAsync(targetUserId);
 
+        // Sanitize the rich-text vouch note before persisting (sanitize-once-on-save); a blank note is no note.
+        string? sanitizedText = RichTextContent.NullIfBlank(sanitizer.Sanitize(vouchText));
+
         // Kept even though the insert below is idempotent on its own: it fixes the semantic order,
         // so a re-vouch is a no-op even when the user is at the limit (not a VouchLimitException).
-        bool alreadyVouched = await writeDb.Vouches
-            .AnyAsync(v => v.VouchingUserId == actorId && v.VouchedUserId == targetUserId);
+        var stored = writeDb.Vouches
+            .Where(v => v.VouchingUserId == actorId && v.VouchedUserId == targetUserId)
+            .Select(v => new { v.VouchText });
+        // A vouch already there keeps its note, so another one typed here was not saved; none typed, none lost.
+        bool NoteKept(string? storedNote) => sanitizedText is null || sanitizedText == storedNote;
 
-        if (alreadyVouched) return; // idempotent — already vouched is a no-op
+        if (await stored.FirstOrDefaultAsync() is { } vouched) return NoteKept(vouched.VouchText);
 
         // Constraint check on writeDb for consistency (layer2-services.md "Write-Side Reads").
         // Check-then-act by design: the 5-limit is a stated-soft policy (owner ruling) — a
@@ -155,11 +167,8 @@ public class ServerFollowingWriteService(
         if (currentCount >= FollowingConstants.MaxVouchesPerUser)
             throw new VouchLimitException();
 
-        // Sanitize the rich-text vouch note before persisting (sanitize-once-on-save); a blank note is no note.
-        string? sanitizedText = RichTextContent.NullIfBlank(sanitizer.Sanitize(vouchText));
-
         // The idempotency half is declarative (owner ruling): a concurrent double vouch used to pass the
-        // AnyAsync above twice and 500 on pk_vouches. Now the loser's insert lands 0 rows.
+        // check above twice and 500 on pk_vouches. Now the loser's insert lands 0 rows.
         Vouch vouch = new()
         {
             VouchingUserId = actorId,
@@ -183,7 +192,7 @@ public class ServerFollowingWriteService(
         }
 
         // Only the vouch that landed notifies — the target gets one NewVouchOnYou, not two.
-        if (inserted == 0) return;
+        if (inserted == 0) return NoteKept((await stored.FirstOrDefaultAsync())?.VouchText);
 
         // Best-effort post-commit notification (WU22). Primary save already committed above;
         // a notification failure must not roll back the vouch. See layer2-services.md §"Notification Generation".
@@ -193,6 +202,8 @@ public class ServerFollowingWriteService(
             logger.LogWarning(ex, "NewVouch notification failed for user {UserId} vouching for {TargetUserId}",
                 actorId, targetUserId);
         }
+
+        return true;
     }
 
     public async Task RemoveVouchAsync(int targetUserId)

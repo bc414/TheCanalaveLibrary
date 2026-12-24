@@ -2023,8 +2023,8 @@ consequences bind all new work:
    is untouched (no +1/−1 pair).
    **Auto-approve revoke/restore follows the same rule.** `SetCanAutoApproveAsync` is a
    moderator-initiated action on a user, so it files the same kind of row: `User` target,
-   `ReporterUserId == ModeratorUserId`, `ResolvedActionTaken`. An unchanged value is a no-op that
-   writes no row. No notification (owner silent). Restore exists because a one-way moderator lever is
+   `ReporterUserId == ModeratorUserId`, `ResolvedActionTaken`. An unchanged value is
+   refused, as Reinstate refuses an active account. No notification (owner silent). Restore exists because a one-way moderator lever is
    the "irreversible in-app" defect class. See §"Story Lifecycle" for what the flag gates.
    **The second row shape — a moderator action on a group.** `AssignGroupAdminAsync` (§"Group
    Membership and Role Model") files the same opened-and-resolved row with a `Group` target, reason

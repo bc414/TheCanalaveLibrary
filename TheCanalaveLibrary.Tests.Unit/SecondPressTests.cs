@@ -41,7 +41,6 @@ public class SecondPressTests
         "ModSubmissionsPage.razor ApproveLinkAsync",
         "ModSubmissionsPage.razor ConfirmRejectLinkAsync",
         "ModUsersPage.razor ConfirmAccountActionAsync",
-        "ModUsersPage.razor ConfirmAutoApproveChangeAsync",
         "ReportDialog.razor SubmitAsync",
         "SettingsPage.razor HandleRemoveRevealAsync",
         "SettingsPage.razor HandleSaveProfileAsync",

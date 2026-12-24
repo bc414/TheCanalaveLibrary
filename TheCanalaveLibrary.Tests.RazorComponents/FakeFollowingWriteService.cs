@@ -16,12 +16,15 @@ public class FakeFollowingWriteService : IFollowingWriteService
     /// <summary>Set to make every write throw — the server refused it (error-path tests).</summary>
     public Exception? WriteThrows { get; set; }
 
-    private Task Done() => WriteThrows is { } ex ? Task.FromException(ex) : Task.CompletedTask;
+    /// <summary>What a follow or a vouch answers. False: another tab's row was there and kept its own value.</summary>
+    public bool Answer { get; set; } = true;
 
-    public Task FollowAsync(int targetUserId) { FollowCalls.Add(targetUserId); return Done(); }
+    private Task<bool> Done() => WriteThrows is { } ex ? Task.FromException<bool>(ex) : Task.FromResult(Answer);
+
+    public Task<bool> FollowAsync(int targetUserId) { FollowCalls.Add(targetUserId); return Done(); }
     public Task UnfollowAsync(int targetUserId) { UnfollowCalls.Add(targetUserId); return Done(); }
     public Task SetReceiveAlertsAsync(int targetUserId, bool receiveAlerts) { SetAlertsCalls.Add((targetUserId, receiveAlerts)); return Done(); }
-    public Task VouchAsync(int targetUserId, string? vouchText) => Done();
+    public Task<bool> VouchAsync(int targetUserId, string? vouchText) => Done();
     public Task RemoveVouchAsync(int targetUserId) => Done();
 
     // Read method — returns a harmless default; not exercised by the component render tests.

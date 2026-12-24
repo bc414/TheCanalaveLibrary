@@ -11,7 +11,8 @@
    A refused write (the profile went Private after the page loaded, the vouch limit was reached in
    another tab, a throttle / expired session) shows inline, a vouch's in its dialog, which stays open with
    the note, or in a notice once that was cancelled, and leaves the button as it was, except that the
-   limit's refusal shows the limit; it never escapes the handler (WU-AccessGateSweep2 browser pass). *@
+   limit's refusal shows the limit; it never escapes the handler (WU-AccessGateSweep2 browser pass).
+   A note that a vouch given in another tab kept out is told in the same two places, beside the vouched button. *@
 
 @if (IsFollowing)
 {
@@ -73,7 +74,7 @@
     }
 </ConfirmDialog>
 
-<NoticeDialog @ref="_notice" Title="Vouch not saved" />
+<NoticeDialog @ref="_notice" Title="Not saved" />
 
 @code {
     [Parameter, EditorRequired] public int TargetUserId { get; set; }
@@ -122,9 +123,12 @@
         try
         {
             // VouchAsync stores a blank note as no note.
-            await FollowingService.VouchAsync(TargetUserId, note);
+            bool noteSaved = await FollowingService.VouchAsync(TargetUserId, note);
             _isVouched = true;
-            _dialogOpen = false;
+            if (noteSaved) _dialogOpen = false;
+            else if (_dialogOpen) _error = "You have already vouched for this user, so this note was not saved. "
+                + "To use it, copy it, then remove your vouch and vouch again.";
+            else _notice.Show("Your note was not saved. You had already vouched for this user.", isSessionExpired: false);
         }
         catch (Exception ex)
         {

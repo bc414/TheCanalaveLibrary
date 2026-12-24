@@ -527,12 +527,6 @@ next id: TA-0331
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
 - added: 2026-12-22
 
-### TA-0257 · bug · The alerts bell shows as on after Follow when another tab had followed and muted the member
-- do: after Follow is accepted on a member's profile, the bell shows the alerts setting that is stored, off when another tab had already followed the member and switched the alerts off
-- why: the button takes every accepted follow for a new one with alerts on, while the write leaves a follow that is already there as it is, so the bell says alerts are on, none come, and the next click switches off what is off; seen by TA-0190's correctness reviewer in WebAssembly on 2026-12-22, the other tab's follow put in through the database
-- code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs
-- added: 2026-12-22
-
 ### TA-0258 · bug · A refused action takes away the word that the page is out of date
 - do: once a page has said that an action went through while what it shows is out of date, that message stays until what it is about has been read again, whatever is clicked meanwhile: a later action that is refused, or one that reads nothing again, takes only the last refusal away, as in the comments, the recommendations, the story editor's two chapter panels and a user's page under moderation; the list of reported users says so too when its reports could not be read again; and the recommendations' word that the story's own buttons are out of date after a Read It Later stays in the same way
 - why: each of these clears the message as the next action is sent or a panel is opened, so after a refusal such as an expired session the page is still old and says nothing, and a member posts, books or adds the same thing again; the list of reported users only shows the message on a user's own page; found by TA-0198's reviewers and finisher on 2026-12-22, these places by reading, not driven, but for the recommendations' word on the story's buttons, which TA-0198's second look saw the next like take away in WebAssembly; the story and chapter editors' own handlers, which each start with `ClearServerErrors`, by the reading of TA-0255's fidelity reviewer on 2026-12-23; it shares its cause with TA-0246, one place for two kinds of message

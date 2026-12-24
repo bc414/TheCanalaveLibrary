@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0053
+next id: DF-0054
 
 ## Entries
 
@@ -308,4 +308,10 @@ next id: DF-0053
 - default: a message passed on by a redirect (`RedirectToWithStatus`) never repeats text the request's address carried
 - why: its cookie is sent on a visit that began on another site, as the return from an outside sign-in does, so a link anywhere could have the sign-in page show a stranger's words as the site's; nothing fails when a new message repeats a query value
 - code: TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor
+- taken: 2026-12-23
+
+### DF-0053 · convention · What a control shows when its write found the change already made and left what is stored as it was
+- default: what is stored, never the values its own write would have given: the write answers with them, or the page reads itself again after it; where that leaves out text the user typed, reading again is not enough: the write says so, by its answer or by a refusal, and the control tells the user and keeps the text while it is open
+- why: another tab or another moderator may have made the change first, with values of its own, so a control that takes every accepted write for its own shows a setting that is not stored or drops what was typed without a word, as the follow and vouch buttons and a moderator's auto-approve change did, and nothing fails when a new write of this kind answers nothing
+- code: TheCanalaveLibrary.Core/Following/IFollowingWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - taken: 2026-12-23

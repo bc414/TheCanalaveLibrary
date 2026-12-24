@@ -13,7 +13,8 @@ public interface IFollowingWriteService : IFollowingReadService
     /// <c>ReceiveAlerts</c> defaults to <c>true</c> on the new row.
     /// <!-- New-follower notification ships via NotifyNewFollowerAsync (WU22, done). -->
     /// </summary>
-    Task FollowAsync(int targetUserId);
+    /// <returns>The alerts setting now stored, which a follow already there keeps.</returns>
+    Task<bool> FollowAsync(int targetUserId);
 
     /// <summary>
     /// Removes the current user's follow of <paramref name="targetUserId"/>. Idempotent — no-op if
@@ -40,7 +41,8 @@ public interface IFollowingWriteService : IFollowingReadService
     /// and duplicate vouches (idempotent no-op).
     /// <!-- New-vouch notification ships via NotifyNewVouchAsync (WU22, done). -->
     /// </summary>
-    Task VouchAsync(int targetUserId, string? vouchText);
+    /// <returns>False when a vouch already there keeps another note, so that this one was not saved.</returns>
+    Task<bool> VouchAsync(int targetUserId, string? vouchText);
 
     /// <summary>
     /// Removes the current user's vouch for <paramref name="targetUserId"/>. Idempotent — no-op if

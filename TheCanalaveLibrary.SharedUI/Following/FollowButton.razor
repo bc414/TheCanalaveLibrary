@@ -89,9 +89,8 @@
             }
             else
             {
-                await FollowingService.FollowAsync(TargetUserId);
+                _receiveAlerts = await FollowingService.FollowAsync(TargetUserId);
                 _isFollowing = true;
-                _receiveAlerts = true; // service default
             }
 
             await OnFollowChanged.InvokeAsync(_isFollowing);

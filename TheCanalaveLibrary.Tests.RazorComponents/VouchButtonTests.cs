@@ -200,6 +200,28 @@ public class VouchButtonTests : BunitContext
         cut.FindComponent<EditorView>().Instance.Should().NotBeSameAs(note, "a cancelled note is gone");
     }
 
+    [Fact]
+    public async Task VouchButton_NoteThatAnEarlierVouchKeptOut_StaysInTheDialog_AndSaysSo_BesideTheVouch()
+    {
+        _fakeService.Answer = false; // another tab had vouched, with another note
+        IRenderedComponent<VouchButton> cut = Render<VouchButton>(p => p
+            .Add(c => c.TargetUserId, 42)
+            .Add(c => c.IsFollowing, true));
+        await cut.FindButton("Vouch").ClickAsync(new());
+        EditorView note = cut.FindComponent<EditorView>().Instance;
+
+        await cut.FindButton("Submit vouch").ClickAsync(new());
+
+        cut.FindComponent<EditorView>().Instance.Should().BeSameAs(note, "a new one would have lost the note");
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain("this note was not saved");
+        cut.FindButton("✓ Vouched").Should().NotBeNull();
+
+        await cut.FindButton("Cancel").ClickAsync(new());
+
+        cut.FindAll("[role=dialog], [role=alert]").Should().BeEmpty();
+        cut.FindButton("✓ Vouched").Should().NotBeNull();
+    }
+
     // ── a vouch still on its way ──────────────────────────────────────────────────
 
     private static readonly Route Followed = new() { ["TargetUserId"] = 7, ["IsFollowing"] = true };
@@ -242,6 +264,24 @@ public class VouchButtonTests : BunitContext
         Press("Close")(cut);
         Press("Vouch")(cut);
         cut.FindAll("[role=alert]").Should().BeEmpty("a new note has not been refused");
+    }
+
+    [Fact]
+    public async Task VouchButton_NoteThatAnEarlierVouchKeptOut_AfterItsDialogWasCancelled_IsToldInANotice()
+    {
+        await using AnswerDesk desk = new(); // it answers a vouch false
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(VouchButton), Followed);
+        Press("Vouch")(cut);
+        desk.HoldNext("VouchAsync");
+        Press("Submit vouch")(cut);
+        Press("Cancel")(cut);
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role=alert]").Should().ContainSingle().Which.TextContent.Should()
+            .Contain("Your note was not saved.").And.NotContain("copy it", "the note went with its dialog");
+        cut.FindComponent<NoticeDialog>().FindAll("[role=alert]").Should().ContainSingle();
+        cut.FindButton("✓ Vouched").Should().NotBeNull();
     }
 
     [Fact]

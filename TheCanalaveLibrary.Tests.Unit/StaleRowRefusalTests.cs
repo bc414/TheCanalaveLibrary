@@ -27,7 +27,6 @@ public class StaleRowRefusalTests
         ["MessagesPage.razor LoadThreadAsync"] = "a first load, whose refusal is the thread's own",
         ["MessagesPage.razor HandleToggleArchiveAsync"] = "a member's place in a conversation goes only with their account",
         ["ModReportsPage.razor ClaimAsync"] = "a report already claimed or resolved is accepted",
-        ["ModUsersPage.razor ConfirmAutoApproveChangeAsync"] = "a standing another moderator already set is accepted",
         ["NotificationsPage.razor MarkAllReadAsync"] = "the write refuses nothing",
         ["ProfilePage.razor HandleRemoveVouchAsync"] = "a vouch already removed is accepted",
         ["MyStoryLineagesPage.razor HandleRemoveAsync"] = "a link already removed is accepted",

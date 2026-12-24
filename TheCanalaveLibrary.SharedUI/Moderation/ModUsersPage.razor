@@ -190,11 +190,11 @@
                 </button>
             </div>
 
-            @if (_autoApprovePending)
+            @if (_autoApproveTo is { } enable)
             {
                 <div class="mt-3 border-t border-(--color-border) pt-3">
                     <label class="mb-1 block text-sm font-medium text-text" for="auto-approve-reason">
-                        Reason for @(_history.CanAutoApprove ? "revoking" : "restoring") auto-approve (required)
+                        Reason for @(enable ? "restoring" : "revoking") auto-approve (required)
                     </label>
                     <textarea id="auto-approve-reason" rows="2"
                               class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
@@ -324,9 +324,10 @@
     // taken, so its answer may come once its panel is closed, or open for another.
     private int _panels;
 
-    // Auto-approve revoke/restore (WU-StoryLifecycle, owner ruling) — the direction is always "flip the
-    // current value", read from _history at confirm time.
-    private bool _autoApprovePending;
+    // Auto-approve revoke/restore (WU-StoryLifecycle, owner ruling): the value the open form asks for, null while it is
+    // closed. Taken as it opens: the account read again beside it may have changed, and a reason typed for one never
+    // goes out with the other.
+    private bool? _autoApproveTo;
     private string? _autoApproveReason;
     private string? _autoApproveError;
     private bool _autoApproveErrorIsSessionExpired;
@@ -475,12 +476,12 @@
         finally { if (userId == UserId) _acting = false; }
     }
 
-    /// <summary>What a refusal says. Another moderator may have changed the account's status since the page loaded: it is
-    /// read again beside the open panel, which keeps the typed reason, and a failed reload is added after the refusal,
-    /// never instead of it.</summary>
+    /// <summary>What a refusal says. Another moderator may have changed the account since the page loaded: it is
+    /// read again beside the open panel or form, which keeps the typed reason, and a failed reload is added after the
+    /// refusal, never instead of it.</summary>
     private async Task<(string Message, bool IsSessionExpired)> RefusalAsync(Exception ex)
     {
-        string message = Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly");
+        string message = Logger.UserMessageFor(ex, "Acting on an account failed unexpectedly");
         if (ex is not (ModerationValidationException or KeyNotFoundException)) return (message, ex is SessionExpiredException);
 
         int? userId = UserId;
@@ -505,7 +506,7 @@
 
     private void OpenAutoApproveChange()
     {
-        _autoApprovePending = true;
+        _autoApproveTo = _history is { CanAutoApprove: false };
         _autoApproveReason = null;
         _autoApproveError = null;
         _autoApproveErrorIsSessionExpired = false;
@@ -513,7 +514,7 @@
 
     private void CancelAutoApproveChange()
     {
-        _autoApprovePending = false;
+        _autoApproveTo = null;
         _autoApproveReason = null;
         _autoApproveError = null;
         _autoApproveErrorIsSessionExpired = false;
@@ -521,7 +522,8 @@
 
     private async Task ConfirmAutoApproveChangeAsync()
     {
-        if (_history is null) return;
+        // A second press would be refused by what the first one stored.
+        if (_history is null || _autoApproveTo is not { } enable || _acting) return;
 
         _autoApproveErrorIsSessionExpired = false;
         if (string.IsNullOrWhiteSpace(_autoApproveReason))
@@ -535,8 +537,7 @@
         _autoApproveError = null;
         try
         {
-            await ModerationWriteService.SetCanAutoApproveAsync(
-                userId, !_history.CanAutoApprove, _reasonId, _autoApproveReason.Trim());
+            await ModerationWriteService.SetCanAutoApproveAsync(userId, enable, _reasonId, _autoApproveReason.Trim());
             if (userId != UserId) return;
 
             CancelAutoApproveChange();
@@ -549,9 +550,9 @@
         }
         catch (Exception ex)
         {
-            string message = Logger.UserMessageFor(ex, "Changing auto-approve failed unexpectedly");
-            if (_autoApprovePending) (_autoApproveError, _autoApproveErrorIsSessionExpired) = (message, ex is SessionExpiredException);
-            else _notice.Show($"Auto-approve was not changed for \"{username}\". {message}", ex is SessionExpiredException);
+            (string message, bool isSessionExpired) = await RefusalAsync(ex);
+            if (userId == UserId && _autoApproveTo == enable) (_autoApproveError, _autoApproveErrorIsSessionExpired) = (message, isSessionExpired);
+            else _notice.Show($"Auto-approve was not changed for \"{username}\". {message}", isSessionExpired);
         }
         finally { if (userId == UserId) _acting = false; }
     }

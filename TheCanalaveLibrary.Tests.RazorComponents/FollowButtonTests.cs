@@ -101,6 +101,18 @@ public class FollowButtonTests : BunitContext
     }
 
     [Fact]
+    public async Task FollowButton_ClickFollow_ShowsTheAlertsSettingThatIsStored()
+    {
+        _fakeService.Answer = false; // another tab had followed the member and switched the alerts off
+        IRenderedComponent<FollowButton> cut = Render<FollowButton>(p => p.Add(c => c.TargetUserId, 99));
+
+        await cut.Find("button").ClickAsync(new());
+
+        await cut.Find("button[aria-label='Enable alerts']").ClickAsync(new());
+        _fakeService.SetAlertsCalls.Should().Equal([(99, true)], "the bell, shown off, switches the alerts on");
+    }
+
+    [Fact]
     public async Task FollowButton_ClickUnfollow_CallsUnfollowAsync()
     {
         IRenderedComponent<FollowButton> cut = Render<FollowButton>(p => p

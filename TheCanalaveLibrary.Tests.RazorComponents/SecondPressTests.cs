@@ -98,6 +98,8 @@ public class SecondPressTests
                 pickStory(cut);
             }),
             new(typeof(GroupPage), group, "UnassignStoryFromFolderAsync", Press("×")),
+            new(typeof(ModUsersPage), new() { ["UserId"] = 7 }, "SetCanAutoApproveAsync", Press("Confirm"), Press("Restore auto-approve"),
+                cut => cut.Find("#auto-approve-reason").Change("A reason")),
             new(typeof(NotificationBell), [], "MarkAllAsReadAsync", Press("Mark all read"), Click("[aria-label$='notifications']")),
             new(typeof(NotificationBell), [], "MarkAsReadAsync", Raise<NotificationItem>(n => n.OnActivate.InvokeAsync()), Click("[aria-label$='notifications']")),
             new(typeof(NotificationsPage), [], "MarkAllAsReadAsync", Press("Mark all read")),

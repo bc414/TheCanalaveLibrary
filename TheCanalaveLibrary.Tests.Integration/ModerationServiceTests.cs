@@ -39,7 +39,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   <item><c>RejectStoryAsync</c>: sets <c>StoryStatusId = Rejected</c>, records reason, fires
 ///   <c>StoryRejected</c>; only from <c>PendingApproval</c>, never guarded on the author.</item>
 ///   <item><c>SetCanAutoApproveAsync</c> (WU-StoryLifecycle): flips the flag in both directions and
-///   files a moderator-initiated audit <c>Report</c> each time; unchanged value writes nothing; unknown
+///   files a moderator-initiated audit <c>Report</c> each time; an unchanged value, an unknown
 ///   user/reason and an over-long reason are refused.</item>
 ///   <item>The pending queue orders by and returns <c>SubmittedDate</c>, and never lists a taken-down
 ///   story, which approve and reject both refuse (a taken-down story's status is frozen).</item>
@@ -1055,13 +1055,14 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
-    public async Task SetCanAutoApproveAsync_UnchangedValue_WritesNothing()
+    public async Task SetCanAutoApproveAsync_UnchangedValue_IsRefused_AndWritesNothing()
     {
         int targetId = await SeedUserAsync("AlreadyOn");
         short reasonId = await GetFirstReasonIdAsync();
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
-        await GetMod().SetCanAutoApproveAsync(targetId, canAutoApprove: true, reasonId, "Restoring.");
+        await GetMod().Invoking(m => m.SetCanAutoApproveAsync(targetId, canAutoApprove: true, reasonId, "Restoring."))
+            .Should().ThrowAsync<ModerationValidationException>("the typed reason would be stored nowhere").WithMessage("*already on*");
 
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

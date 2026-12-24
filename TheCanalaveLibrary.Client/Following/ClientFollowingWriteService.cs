@@ -19,10 +19,11 @@ namespace TheCanalaveLibrary.Client;
 public sealed class ClientFollowingWriteService(HttpClient http)
     : ClientFollowingReadService(http), IFollowingWriteService
 {
-    public async Task FollowAsync(int targetUserId)
+    public async Task<bool> FollowAsync(int targetUserId)
     {
         HttpResponseMessage response = await Http.PostAsync($"api/following/{targetUserId}", content: null);
         await ThrowIfWriteFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<bool>();
     }
 
     public async Task UnfollowAsync(int targetUserId)
@@ -39,11 +40,12 @@ public sealed class ClientFollowingWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task VouchAsync(int targetUserId, string? vouchText)
+    public async Task<bool> VouchAsync(int targetUserId, string? vouchText)
     {
         HttpResponseMessage response =
             await Http.PostAsJsonAsync($"api/following/vouches/{targetUserId}", vouchText);
         await ThrowIfWriteFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<bool>();
     }
 
     public async Task RemoveVouchAsync(int targetUserId)
