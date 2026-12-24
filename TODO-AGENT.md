@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0381
+next id: TA-0384
 
 ## Entries
 
@@ -385,9 +385,9 @@ next id: TA-0381
 - code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
 - added: 2026-12-22
 
-### TA-0226 · polish · Two comments say what the code no longer does
-- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone
-- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries
+### TA-0226 · polish · Four comments say what the code no longer does
+- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
@@ -420,9 +420,9 @@ next id: TA-0381
 - added: 2026-12-22
 
 ### TA-0250 · polish · Menus and toggles do not tell a screen reader whether they are open or on
-- do: every `aria-expanded` and `aria-pressed` reads `true` or `false`, never nothing or an empty value, and `scripts/check-a11y.ps1` refuses one bound to a bare bool
-- why: Blazor drops an attribute whose value is `false` and writes `true` as an empty one, as layer4-style.md says, yet the bell, the user and create menus, the card menus, the chapter list's arcs, the import, Add to list, Follow, the likes and the story buttons bind a bool; found by TA-0203's finisher on 2026-12-22, whose test of the closed bell met no `aria-expanded`, the others by a search
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor
+- do: every `aria-expanded` and `aria-pressed` reads `true` or `false`, never nothing or an empty value, and `scripts/check-a11y.ps1` refuses one bound to a bare bool; and the two pairs of buttons over the notifications page, `By date` or `By category` and `Newest first` or `Oldest unread first`, say by `aria-pressed` which one is chosen
+- why: Blazor drops an attribute whose value is `false` and writes `true` as an empty one, as layer4-style.md says, yet the bell, the user and create menus, the card menus, the chapter list's arcs, the import, Add to list, Follow, the likes and the story buttons bind a bool; found by TA-0203's finisher on 2026-12-22, whose test of the closed bell met no `aria-expanded`, the others by a search; the notifications page shows its choice by colour alone, seen by TA-0318's second look on 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor
 - added: 2026-12-22
 
 ### TA-0262 · polish · A button pressed with the keyboard loses the focus while its save is sent
@@ -771,8 +771,8 @@ next id: TA-0381
 - added: 2026-12-24
 
 ### TA-0342 · bug · A double click on a row's Remove takes the next row off too
-- do: a double click on the control that takes a row off takes that row alone, for the characters, tags, pairings and links of the story form, the tags and ships of a search filter, the options of a poll, the chapters of an import, whose Merge into previous does the same, and the badges a profile shows; a click on the next row that is meant still takes it; and a double click on Move up or Move down moves that row alone, one place, for the stories of a series, the folders of a group and the chapters of an import
-- why: the first click takes the row away at once and the next one moves up under the pointer, so the second click lands on its control, and what was typed in it, a character's name and note, an option, a link, is lost with no way back; seen by TA-0263's builder on 2026-12-23 in WebAssembly on /story/new, where a double click on one character's Remove took two; on the circuit, where a second click sent before the page is drawn anew goes to the next row as well, two genres and two pairings went at once, while a character's Remove takes one there since that item; the other places by reading, the moves by TA-0249's finisher on 2026-12-24: once the new order is on screen, the button under the pointer is that of the row which took the place, and its move puts the first row back
+- do: a double click on the control that takes a row off takes that row alone, for the characters, tags, pairings and links of the story form, the tags and ships of a search filter, the options of a poll, the chapters of an import, whose Merge into previous does the same, and the badges a profile shows; a click on the next row that is meant still takes it; and a double click on Move up or Move down moves that row alone, one place, for the stories of a series, the folders of a group, the chapters of an import and the badges a profile shows
+- why: the first click takes the row away at once and the next one moves up under the pointer, so the second click lands on its control, and what was typed in it, a character's name and note, an option, a link, is lost with no way back; seen by TA-0263's builder on 2026-12-23 in WebAssembly on /story/new, where a double click on one character's Remove took two; on the circuit, where a second click sent before the page is drawn anew goes to the next row as well, two genres and two pairings went at once, while a character's Remove takes one there since that item; the other places by reading, the moves by TA-0249's finisher on 2026-12-24: once the new order is on screen, the button under the pointer is that of the row which took the place, and its move puts the first row back; the badges' seen by that item's second look in WebAssembly the same day, two clicks 76 and 263 ms apart
 - code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor, TheCanalaveLibrary.SharedUI/Discovery/ShipFilter.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/Import/ImportReviewPanel.razor, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor
 - added: 2026-12-23
 
@@ -943,8 +943,8 @@ next id: TA-0381
 - added: 2026-12-24
 
 ### TA-0370 · bug · A save that leaves its page or loads it anew takes away the refusal of another action made there
-- do: a save that ends by leaving its page, or by loading it anew, does so only once every other action the page has sent is answered, and where one was refused the page stays with that refusal and says that the save went through, as the chapter editor does for an action refused by then: in the chapter editor for one still unanswered, in the story editor for a link's `Request verification`, in the blog post editor for a poll's action, and on /settings, where a changed choice on mature content loads the page anew, for another section's save
-- why: the refusal goes with the page before it is read, or comes when nothing is left to show it, so the member takes what was refused for done; found by the reading of TA-0319's finisher on 2026-12-24, not driven, older than that item, which corrected the chapter editor for a refusal already there
+- do: a save that ends by leaving its page, or by loading it anew, does so only once every other action the page has sent is answered, and where one was refused the page stays with that refusal and says that the save went through, as the chapter editor does for an action refused by then: in the chapter editor for one still unanswered, in the story editor for a link's `Request verification`, in the blog post editor for a poll's action, and on /settings, where a changed choice on mature content loads the page anew, for another section's save; and in the chapter editor a save that went through is said to have whatever the other action's reloads clear or refuse meanwhile
+- why: the refusal goes with the page before it is read, or comes when nothing is left to show it, so the member takes what was refused for done; found by the reading of TA-0319's finisher on 2026-12-24, not driven, older than that item, which corrected the chapter editor for a refusal already there; there `StaysForARefusal` takes any word that the page is out of date to say already that the save went through, which is false once a refused action's own reload has cleared the first one, seen by that item's second look in WebAssembly on 2026-12-24 with three actions and a failed read overlapping
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-24
 
@@ -984,10 +984,10 @@ next id: TA-0381
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
 - added: 2026-12-24
 
-### TA-0378 · bug · Once the session has ended, two shelves of /bookshelves say that they are empty
-- do: in WebAssembly, the Recommendations and the Hidden Gems shelf of /bookshelves, opened after the session has ended, say that it has ended as the shelves of read and favourite stories do, never that there are no stories; and the reader's own recommendations that need attention are not left out without a word there
-- why: the three reads of the viewer's own recommendations (`/api/recommendations/mine/...`) take a call without a session and answer it with nothing, while the other shelves' read is refused, so the reader's shelf looks emptied; found by TA-0212's finisher's reading on 2026-12-24, not driven, older than that item, which gated the read of a follow for the same reason
-- code: TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor
+### TA-0378 · bug · Once the session has ended, two shelves of /bookshelves say that they are empty and a group's pages that a member is none
+- do: in WebAssembly, the Recommendations and the Hidden Gems shelf of /bookshelves, opened after the session has ended, say that it has ended as the shelves of read and favourite stories do, never that there are no stories; and the reader's own recommendations that need attention are not left out without a word there; and a group's pages, opened after the session has ended, say that it has ended and never that the member must join the group or be its admin
+- why: the three reads of the viewer's own recommendations (`/api/recommendations/mine/...`) take a call without a session and answer it with nothing, while the other shelves' read is refused, so the reader's shelf looks emptied; found by TA-0212's finisher's reading on 2026-12-24, not driven, older than that item, which gated the read of a follow for the same reason; the group's by its second look in WebAssembly that day, where /group/1/blog/new told a member `You must be a member of this group to post.`: the read of the viewer's own role answers nothing without a session, and the pages that edit a group and its folders go by it too, by reading
+- code: TheCanalaveLibrary.Server/Groups/GroupEndpoints.cs, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor
 - added: 2026-12-24
 
 ### TA-0379 · bug · What is typed on in a rich text box or a whole form after its button was pressed is lost once the save is accepted
@@ -1000,4 +1000,23 @@ next id: TA-0381
 - do: in the comments and on a fanon axis page, once an accepted action's re-read has been overtaken by the one after a refused action, and that later one fails, the page still says that an action went through and that what it shows is out of date, as DF-0035 has it and as every page that reads through `PageLoader` does
 - why: the overtaken read's answer or failure is dropped, and the later one says only what its own refusal calls for, so a comment just posted is not in the list and nothing says that it was stored; found on 2026-12-24 by TA-0210's finisher's reading, not driven, older than that item, which corrected the same in the tag directory and the story editor's chapters and arcs
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
+- added: 2026-12-24
+
+### TA-0381 · bug · Request review undoes an approval that a moderator has given an outside account meanwhile
+- do: asking for the review of an outside account that is already verified, with the same handle and address, changes nothing and says that it is verified, as asking for a link's does; one whose handle or address is changed goes back to pending as now
+- why: `SubmitAccountForVerificationAsync` stores the request whatever the account's status is, so a member whose settings page was opened before the approval puts the account back to pending with one press, and a moderator has to review it again, while `RequestLinkVerificationAsync` returns early for a verified link; seen by TA-0249's second look on the circuit on 2026-12-24, older than that item
+- code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
+- added: 2026-12-24
+
+### TA-0382 · bug · The word that a story's buttons are out of date goes with the next chapter marked, or is never said
+- do: on a story's page, the word that a mark was saved but the story's buttons are out of date stays until they have been read again, whatever other chapter is marked meanwhile, and is said as well when that read is refused because the session has ended
+- why: the word shares its field with a mark's refusal, which the next press clears, and a refused read of the viewer's marks is taken for a viewer without any; seen by TA-0260's second look in WebAssembly on 2026-12-24 on /story/12, where marking the chapter unread took the word away with Completed still unlit, and on /story/3, where a read answered 401 said nothing
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor
+- added: 2026-12-24
+
+### TA-0383 · bug · A new tag's form stays on Saving until the directory has been read again after the last save
+- do: on /tags, a form opened while another new tag is being saved can be sent as soon as that save is answered, not only once the directory has been read again
+- why: the page takes the save off its list before the reload but is not drawn until the whole handler ends; seen by TA-0243's second look in WebAssembly on 2026-12-24, the create answered after 1.6 seconds and the form enabled after 4.6, with nothing lost
+- code: TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
