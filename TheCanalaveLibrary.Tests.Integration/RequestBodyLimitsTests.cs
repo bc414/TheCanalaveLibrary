@@ -89,6 +89,7 @@ public class RequestBodyLimitsTests(PostgresFixture postgres) : IntegrationTestB
                 ["POST /api/content-import/epub"] = importFile,
                 ["POST /api/content-import/resplit"] = RequestBodyLimits.ChapterText,
                 ["POST /api/chapters/"] = RequestBodyLimits.ChapterText,
+                ["POST /api/chapters/import"] = ImportLimits.MaxCommitBytes,
                 ["POST /api/chapters/{chapterId:int}/versions"] = RequestBodyLimits.ChapterText,
                 ["PUT /api/chapters/content/{chapterContentId:long}"] = RequestBodyLimits.ChapterText,
             });

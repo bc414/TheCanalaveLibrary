@@ -83,14 +83,14 @@ public class StoryChapterImportTests : BunitContext
     }
 
     [Fact]
-    public void ACommit_TellsThePageBeforeItsFirstChapterIsSent_AndOnceTheLastIsStored()
+    public void ACommit_TellsThePageBeforeItIsSent_AndOnceItIsStored()
     {
         List<string> calls = [];
         Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
-        script.On(nameof(IChapterWriteService.CreateChapterAsync), _ =>
+        script.On(nameof(IChapterWriteService.CreateImportedChaptersAsync), args =>
         {
-            calls.Add("create");
-            return Task.FromResult(1);
+            calls.Add($"create {SentTitles(args)}");
+            return Task.FromResult(2);
         });
         IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument(p => p
             .Add(c => c.OnChaptersImporting, () => calls.Add("importing"))
@@ -98,28 +98,51 @@ public class StoryChapterImportTests : BunitContext
 
         cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
 
-        calls.Should().Equal("importing", "create", "create", "imported 2");
+        calls.Should().Equal("importing", "create Part One, Part Two", "imported 2");
     }
 
     [Fact]
-    public async Task ACommitPressedAgain_CreatesEachChapterOnce_WhetherItIsOnItsWayOrDone()
+    public void ARefusedCommit_KeepsEveryChapterOnOffer_AndTheNextPressSendsThemAllAgain()
     {
-        TaskCompletionSource<int> first = new();
-        int created = 0;
+        List<string> sent = [];
         Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
-        script.On(nameof(IChapterWriteService.CreateChapterAsync), _ => ++created == 1 ? first.Task : Task.FromResult(1));
+        script.On(nameof(IChapterWriteService.CreateImportedChaptersAsync), args =>
+        {
+            sent.Add(SentTitles(args));
+            return sent.Count == 1
+                ? Task.FromException<int>(new WriteRateLimitExceededException(WriteActionKind.ContentCreate, TimeSpan.FromSeconds(42)))
+                : Task.FromResult(2);
+        });
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+
+        cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
+        cut.Find("[role=alert]").TextContent.Should().Contain("42 seconds");
+        TitlesOnScreen(cut).Should().Equal("Part One", "Part Two");
+        cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
+
+        sent.Should().Equal("Part One, Part Two", "Part One, Part Two");
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+        cut.Markup.Should().Contain("2 chapters created");
+    }
+
+    [Fact]
+    public async Task ACommitPressedAgain_IsSentOnce_WhetherItIsOnItsWayOrDone()
+    {
+        TaskCompletionSource<int> answer = new();
+        int sent = 0;
+        Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
+        script.On(nameof(IChapterWriteService.CreateImportedChaptersAsync), _ => ++sent == 1 ? answer.Task : Task.FromResult(2));
         IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
         EventCallback<IReadOnlyList<ImportedChapterDraft>> commit = cut.FindComponent<ImportReviewPanel>().Instance.OnCommit;
         Task press() => cut.InvokeAsync(() => commit.InvokeAsync([Draft("Part One"), Draft("Part Two")]));
 
         Task pressed = press();
         await press();
-        created.Should().Be(1, "the first chapter is still on its way");
-        await cut.InvokeAsync(() => first.SetResult(1));
+        await cut.InvokeAsync(() => answer.SetResult(2));
         await pressed;
         await press();
 
-        created.Should().Be(2);
+        sent.Should().Be(1);
         cut.Markup.Should().Contain("2 chapters created");
     }
 
@@ -140,6 +163,9 @@ public class StoryChapterImportTests : BunitContext
 
     private static IEnumerable<string?> TitlesOnScreen(IRenderedComponent<StoryChapterImport> cut) =>
         cut.FindAll("input[aria-label='Chapter title']").Select(i => i.GetAttribute("value"));
+
+    private static string SentTitles(object?[] args) =>
+        string.Join(", ", args.OfType<ImportChaptersDto>().Single().Drafts.Select(d => d.Title));
 
     private static ImportedChapterDraft Draft(string title) => new(title, "<p>Text.</p>", 1, []);
 

@@ -121,6 +121,7 @@ public class WriteThrottleWireContractTests
         { "ContentCreate", http => new ClientStoryArcWriteService(http).CreateArcAsync(new CreateStoryArcDto(1, "Arc", 1, 2, [])) },
         { "ContentCreate", http => new ClientSeriesWriteService(http).CreateSeriesAsync(new CreateSeriesDto { Name = "S" }) },
         { "ContentCreate", http => new ClientChapterWriteService(http).CreateChapterAsync(new CreateChapterDto { StoryId = 1, ChapterText = "<p>x</p>" }) },
+        { "ContentCreate", http => new ClientChapterWriteService(http).CreateImportedChaptersAsync(new ImportChaptersDto(1, [])) },
         { "ContentCreate", http => new ClientCustomListWriteService(http).CloneListAsync(3) },
         { "Vote", http => new ClientPollWriteService(http).VoteAsync(5, [1], voteAnonymously: false) },
         { "RepeatRequest", http => new ClientStoryAcknowledgmentWriteService(http).RequestAcknowledgmentAsync(

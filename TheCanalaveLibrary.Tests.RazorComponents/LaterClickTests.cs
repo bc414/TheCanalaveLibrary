@@ -516,7 +516,7 @@ public class LaterClickTests
         IRenderedComponent<DynamicComponent> cut = OpenImport(desk);
         Upload(cut, "story.md");
         await desk.SettleAsync();
-        desk.HoldNext(nameof(IChapterWriteService.CreateChapterAsync), fails ? new SessionExpiredException() : null);
+        desk.HoldNext(nameof(IChapterWriteService.CreateImportedChaptersAsync), fails ? new SessionExpiredException() : null);
         cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
         await desk.SettleAsync();
         ChooseKind(cut, 2);
@@ -527,7 +527,7 @@ public class LaterClickTests
         await desk.ReleaseAsync();
 
         cut.FindAll("input[aria-label='Chapter title']").Should().NotBeEmpty("they are the next import's");
-        cut.Markup.Should().Contain(fails ? "Your earlier import was not finished." : "created as drafts");
+        cut.Markup.Should().Contain(fails ? "Your earlier import was not saved." : "created as drafts");
     }
 
     private static IRenderedComponent<DynamicComponent> OpenImport(AnswerDesk desk)

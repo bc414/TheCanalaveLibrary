@@ -401,22 +401,8 @@
         try
         {
             await OnChaptersImporting.InvokeAsync();
-            int created = 0;
-            foreach (ImportedChapterDraft draft in finalDrafts)
-            {
-                if (draft.WordCount == 0)
-                {
-                    continue; // empty shells never become chapters
-                }
-                await ChapterWriteService.CreateChapterAsync(new CreateChapterDto
-                {
-                    StoryId = StoryId,
-                    Title = draft.Title,
-                    ChapterText = draft.Html,
-                    Rating = null // inherit the story's rating
-                });
-                created++;
-            }
+            // One call, which stores all of them or none: after a refusal the same drafts can be sent again.
+            int created = await ChapterWriteService.CreateImportedChaptersAsync(new ImportChaptersDto(StoryId, finalDrafts));
 
             if (import == _imports) ResetResults();
             _successMessage = $"{created} chapter{(created == 1 ? "" : "s")} created as drafts — " +
@@ -426,7 +412,7 @@
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Bulk chapter import commit failed for story {StoryId}", StoryId);
-            if (import != _imports) _errors.Add("Your earlier import was not finished.");
+            if (import != _imports) _errors.Add("Your earlier import was not saved.");
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
         }

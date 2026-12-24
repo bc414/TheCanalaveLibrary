@@ -23,6 +23,21 @@ public sealed class ClientChapterWriteService(HttpClient http)
         return await response.Content.ReadFromJsonAsync<int>();
     }
 
+    public async Task<int> CreateImportedChaptersAsync(ImportChaptersDto dto)
+    {
+        // Weighed before it is sent: the server's refusal closes the connection on a browser still sending the
+        // body, and the page then learns of a failure alone, which no retry of the same drafts gets past.
+        using JsonContent body = JsonContent.Create(dto);
+        await body.LoadIntoBufferAsync();
+        if (body.Headers.ContentLength > ImportLimits.MaxCommitBytes)
+            throw new ChapterValidationException(
+                ["This import is too large to send at once. Import it in smaller parts: remove some of its chapters from the list, and import those on their own afterwards."]);
+
+        HttpResponseMessage response = await Http.PostAsync("api/chapters/import", body);
+        await ThrowIfWriteFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<int>();
+    }
+
     public async Task<long> AddAlternateVersionAsync(int chapterId, CreateChapterDto dto)
     {
         HttpResponseMessage response =

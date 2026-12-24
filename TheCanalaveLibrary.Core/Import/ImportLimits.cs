@@ -30,4 +30,12 @@ public static class ImportLimits
 
     /// <summary>Cap on chapter drafts a single split may produce (runaway-delimiter guard).</summary>
     public const int MaxSplitSegments = 500;
+
+    /// <summary>Cap on the chapters one commit creates for its one throttle charge. No import reads more:
+    /// <see cref="MaxFilesPerBatch"/>, <see cref="MaxEpubChapters"/> and <see cref="MaxSplitSegments"/> stay within it.</summary>
+    public const int MaxChaptersPerImport = 500;
+
+    /// <summary>Cap on the request that carries a commit over HTTP. Its JSON writes a letter outside ASCII as six
+    /// bytes, so an import within the caps above can still pass this one.</summary>
+    public const long MaxCommitBytes = 30_000_000;
 }

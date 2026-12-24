@@ -19,6 +19,16 @@ public interface IChapterWriteService : IChapterReadService
     Task<int> CreateChapterAsync(CreateChapterDto dto);
 
     /// <summary>
+    /// Creates every chapter of a reviewed import, in the drafts' order after the story's last chapter, or none
+    /// of them, and spends the write throttle once for all of them. Each is stored as
+    /// <see cref="CreateChapterAsync"/> stores one; a draft with no words is left out.
+    /// </summary>
+    /// <returns>How many chapters were created.</returns>
+    /// <exception cref="ChapterValidationException">More than <see cref="ImportLimits.MaxChaptersPerImport"/>
+    /// drafts, or a draft that cannot be saved, named by its place in the list.</exception>
+    Task<int> CreateImportedChaptersAsync(ImportChaptersDto dto);
+
+    /// <summary>
     /// Adds an alternate version (<c>ChapterContent</c> row) to an existing chapter.
     /// Does not change <c>Chapter.PrimaryContentId</c> — use <see cref="SetPrimaryVersionAsync"/>
     /// for that. Increments <c>Chapter.VersionCount</c>. <c>SortOrder</c> is assigned

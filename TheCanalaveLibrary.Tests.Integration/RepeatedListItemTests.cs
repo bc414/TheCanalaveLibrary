@@ -44,6 +44,8 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
             int arcId = await Get<IStoryArcWriteService>(s).CreateArcAsync(new(t._storyId, "Arc", 1, 1, [chapterId]));
             await Get<IStoryArcWriteService>(s).UpdateArcAsync(new(arcId, "Arc", 1, 1, [chapterId, chapterId]));
         }),
+        ["IChapterWriteService.CreateImportedChaptersAsync.dto.Drafts"] = (null, (t, s) => t.ImportAsync(s, Draft(), Draft())),
+        ["IChapterWriteService.CreateImportedChaptersAsync.dto.Drafts.Warnings"] = (null, (t, s) => t.ImportAsync(s, Draft(Warning, Warning))),
         ["IPollWriteService.CreateSitePollAsync.dto.Options"] = ("unique within the poll", (_, s) =>
             Get<IPollWriteService>(s).CreateSitePollAsync(Poll(new(null, "Yes"), new(null, "Yes")))),
         ["IPollWriteService.CreateBlogPostPollAsync.dto.Options"] = ("unique within the poll", async (t, s) =>
@@ -148,6 +150,13 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
 
     private static StoryCharacterPairingDto Pair(params int[] members) =>
         new() { PairingType = CharacterPairingType.Romantic, MemberIndexes = [.. members] };
+
+    private static ImportWarning Warning => new(ImportWarningKind.ImagesDropped, "Images were dropped.");
+
+    private static ImportedChapterDraft Draft(params ImportWarning[] warnings) => new("Chapter", "<p>text</p>", 1, warnings);
+
+    private Task<int> ImportAsync(IServiceProvider services, params ImportedChapterDraft[] drafts) =>
+        Get<IChapterWriteService>(services).CreateImportedChaptersAsync(new(_storyId, drafts));
 
     private async Task SetBadgeDisplayAsync(IServiceProvider services, BadgeDisplayDto display)
     {

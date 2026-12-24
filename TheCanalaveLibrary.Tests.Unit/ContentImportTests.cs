@@ -209,6 +209,17 @@ public class ContentImportTests
     }
 
     [Fact]
+    public void Splitter_MakesNoMoreChapters_ThanOneCommitCreates()
+    {
+        static string Chapters(int count) => string.Concat(Enumerable.Repeat("<h2>One</h2><p>a</p>", count));
+
+        ChapterSplitter.Split(Chapters(ImportLimits.MaxChaptersPerImport), SplitStrategy.TopHeading)
+            .Should().HaveCount(ImportLimits.MaxChaptersPerImport);
+        FluentActions.Invoking(() => ChapterSplitter.Split(Chapters(ImportLimits.MaxChaptersPerImport + 1), SplitStrategy.TopHeading))
+            .Should().Throw<ImportException>();
+    }
+
+    [Fact]
     public void Splitter_Suggest_PrefersTopHeading_ThenFallsBack()
     {
         (SplitStrategy suggested, IReadOnlyList<SplitStrategy> available) =

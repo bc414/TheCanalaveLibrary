@@ -21,8 +21,10 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public class ChapterCreateAtomicityTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    [Fact]
-    public async Task AFailureOnThePrimaryPointerUpdate_RollsBackTheWholeCreate()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailureOnThePrimaryPointerUpdate_RollsBackTheWholeCreate(bool import)
     {
         int authorId = await SeedUserAsync();
         int storyId = await SeedStoryAsync(authorId);
@@ -36,10 +38,13 @@ public class ChapterCreateAtomicityTests(PostgresFixture postgres) : Integration
             InterleavingCommandInterceptor.CreateGatedService<IChapterWriteService, ServerChapterWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
-            await FluentActions.Awaiting(() => svc.CreateChapterAsync(new CreateChapterDto
-                {
-                    StoryId = storyId, Title = "Doomed", ChapterText = "<p>Words.</p>", Rating = Rating.E
-                }))
+            ImportedChapterDraft draft = new("Doomed", "<p>Words.</p>", 1, []);
+            await FluentActions.Awaiting(() => import
+                    ? svc.CreateImportedChaptersAsync(new ImportChaptersDto(storyId, [draft, draft]))
+                    : svc.CreateChapterAsync(new CreateChapterDto
+                    {
+                        StoryId = storyId, Title = "Doomed", ChapterText = "<p>Words.</p>", Rating = Rating.E
+                    }))
                 .Should().ThrowAsync<Exception>();
             writeDb.ChangeTracker.Entries().Should().BeEmpty(
                 "the rolled-back rows are dropped, so the circuit's next save cannot act on them");

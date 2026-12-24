@@ -95,7 +95,7 @@
     /// <summary>Fires with the final drafts, in display order, when the author commits.</summary>
     [Parameter] public EventCallback<IReadOnlyList<ImportedChapterDraft>> OnCommit { get; set; }
 
-    /// <summary>Parent-owned busy flag while the commit loop runs.</summary>
+    /// <summary>Parent-owned busy flag while the commit runs.</summary>
     [Parameter] public bool IsCommitting { get; set; }
 
     private sealed class DraftRow

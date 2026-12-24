@@ -187,12 +187,6 @@ next id: TA-0457
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-01
 
-### TA-0043 · bug · An import commits all of its chapters or none
-- do: committing an import creates every chapter it holds or none of them, spending the write throttle once for the whole import, so an import of more than five chapters is never cut short and a commit retried after a refusal never duplicates a chapter
-- why: the page creates one chapter per call and each call spends a content-create token, so the sixth create is refused with five committed and a retry creates those five again; one charge per import keeps imports throttled while the import's own limits bound its size; the use pass of 2026-12-24 met it: its author never got a file of eight chapters in whole in four tries, nor one of three just after making the story, since every creation spends the same allowance; each refused try had stored the first chapters, which the Chapters list on the page did not show, and the next stored them again, so one story ended with Parts 1 to 4 and a second Part 1 (was tracker D16)
-- code: TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Core/Import/ImportLimits.cs, .claude/skills/canalave-conventions/security.md
-- added: 2026-12-01
-
 ### TA-0044 · feature · A user's saved tag selections have a count cap
 - do: a create or copy of a saved tag selection that would take its owner past a per-user count of selections is refused with a validation error naming the limit
 - why: saved selections spend no throttle bucket, the surface being covered by the per-selection entry cap instead, so nothing bounds how many a user saves; a count cap like custom lists' bounds them without the bucket that classification declined (was tracker D17)

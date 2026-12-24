@@ -129,6 +129,24 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
         await reply.Should().NotThrowAsync();
     }
 
+    [Fact]
+    public async Task AnImport_SpendsOneCharge_HoweverManyChaptersItHolds()
+    {
+        int storyId = await SeedStoryAsync(_posterId);
+        SetThrottledActiveUser(_posterId);
+        using IServiceScope scope = _throttledFactory.Services.CreateScope();
+        IChapterWriteService chapters = scope.ServiceProvider.GetRequiredService<IChapterWriteService>();
+        ImportedChapterDraft[] drafts = [.. Enumerable.Repeat(new ImportedChapterDraft(null, "<p>Words.</p>", 1, []), TightLimit * 2)];
+        Task<int> import() => chapters.CreateImportedChaptersAsync(new ImportChaptersDto(storyId, drafts));
+
+        for (int i = 0; i < TightLimit; i++)
+            (await import()).Should().Be(drafts.Length);
+
+        (await FluentActions.Awaiting(import).Should().ThrowAsync<WriteRateLimitExceededException>())
+            .Which.Kind.Should().Be(WriteActionKind.ContentCreate);
+        (await chapters.GetChapterListAsync(storyId)).Should().HaveCount(TightLimit * drafts.Length, "the refused import stored nothing");
+    }
+
     // ── An owner ruling's throttle half (WU-ThrottleCoverage, 2026-10-13) ────────────────────────
     // ContentCreate now reaches custom lists (create + clone), series and arcs; the three new kinds
     // (Vote, RepeatRequest, Reveal) each have a real call site. Each test gets a fresh limiter

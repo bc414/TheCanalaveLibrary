@@ -119,6 +119,19 @@ public class ValidationErrorsWireContractTests
         (await act.Should().ThrowAsync<BlogPostValidationException>()).Which.Errors.Should().Equal("At most 1 MB.");
     }
 
+    // The JSON writes each of these letters as six bytes.
+    [Fact]
+    public async Task AnImportTooLargeForOneRequest_IsRefusedBeforeItIsSent_AndASmallerOneIsNot()
+    {
+        ClientChapterWriteService svc = new(NewClient(new CannedHandler(HttpStatusCode.OK, "2")));
+        Task<int> import(int letters) => svc.CreateImportedChaptersAsync(new ImportChaptersDto(1,
+            [.. Enumerable.Repeat(new ImportedChapterDraft(null, new string('ж', letters / 2), 1, []), 2)]));
+
+        (await import(4_900_000)).Should().Be(2);
+        (await FluentActions.Awaiting(() => import(5_000_000)).Should().ThrowAsync<ChapterValidationException>())
+            .Which.Errors.Should().ContainSingle().Which.Should().Contain("in smaller parts");
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
     /// <summary>Executes a minimal-API result the way the host would and returns the body it wrote.</summary>

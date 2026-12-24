@@ -80,6 +80,12 @@ public static class ChapterEndpoints
             .RequireAuthorization()
             .WithBodyLimit(RequestBodyLimits.ChapterText);
 
+        group.MapPost("/import", (IChapterWriteService chapters, ImportChaptersDto dto) =>
+                EndpointHelpers.ExecuteAsync(async () =>
+                    Results.Ok(await chapters.CreateImportedChaptersAsync(dto))))
+            .RequireAuthorization()
+            .WithBodyLimit(ImportLimits.MaxCommitBytes);
+
         group.MapPost("/{chapterId:int}/versions",
                 (IChapterWriteService chapters, int chapterId, CreateChapterDto dto) =>
                     EndpointHelpers.ExecuteAsync(async () =>

@@ -17,7 +17,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// What follows a create, a second write or a call to the browser, is caught apart from it for the same reason: read as
 /// the create's refusal, its own left the create form up over what was already stored, and the next Create stored a
 /// second story, the next Post a second comment (2026-12-22). The scan goes by the names in <see cref="Creates"/>, and
-/// sees neither a second create, nor one repeated in a loop, as an import's is, nor a nearer catch that leaves the
+/// sees neither a second create, nor one repeated in a loop, as an import's was, nor a nearer catch that leaves the
 /// create on offer.
 /// </para>
 /// <para>

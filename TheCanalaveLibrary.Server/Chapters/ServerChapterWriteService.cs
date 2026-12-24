@@ -18,47 +18,87 @@ public class ServerChapterWriteService(
     {
         int userId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
-
-        // Load story rating + author for invariant checks and the author gate (identity-and-authorization.md
-        // "Security vs affordance" — only the story's author may add chapters to it).
-        var story = await writeDb.Stories
-            .Where(s => s.StoryId == dto.StoryId)
-            .Select(s => new { s.AuthorId, s.Rating })
-            .FirstOrDefaultAsync();
-        if (story is null) throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
-        if (story.AuthorId != userId)
-            throw new UnauthorizedAccessException("You must be the author of this story.");
-        Rating? storyRating = story.Rating;
+        Rating storyRating = await RequireOwnStoryAsync(dto.StoryId, userId);
 
         // First version is always the primary — enforce both floor and primary invariants.
         List<string> errors = dto.CanSave(storyRating, isPrimary: true);
         if (errors.Count > 0) throw new ChapterValidationException(errors);
 
+        return (await InsertChaptersAsync(dto.StoryId, userId, [dto])).Single();
+    }
+
+    public async Task<int> CreateImportedChaptersAsync(ImportChaptersDto dto)
+    {
+        int userId = ActiveUser.RequireUserId();
+        // Once for the whole import: charged by the chapter, one longer than the bucket could never be stored.
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
+        await RequireOwnStoryAsync(dto.StoryId, userId);
+
+        if (dto.Drafts.Count > ImportLimits.MaxChaptersPerImport)
+            throw new ChapterValidationException(
+                [$"An import creates at most {ImportLimits.MaxChaptersPerImport} chapters at once. Remove or merge some of them."]);
+
+        List<CreateChapterDto> chapters = [];
+        List<string> errors = [];
+        for (int i = 0; i < dto.Drafts.Count; i++)
+        {
+            ImportedChapterDraft draft = dto.Drafts[i];
+            if (draft.WordCount == 0) continue; // empty shells never become chapters
+
+            // No rating: each inherits the story's.
+            CreateChapterDto chapter = new() { StoryId = dto.StoryId, Title = draft.Title, ChapterText = draft.Html };
+            errors.AddRange(chapter.CanSave().Select(error => $"Number {i + 1} on the list: {error}"));
+            chapters.Add(chapter);
+        }
+        if (errors.Count > 0) throw new ChapterValidationException(errors);
+
+        return (await InsertChaptersAsync(dto.StoryId, userId, chapters)).Count;
+    }
+
+    /// <summary>The author gate of a chapter's creation (identity-and-authorization.md "Security vs affordance" —
+    /// only the story's author may add chapters to it), which answers the story's rating.</summary>
+    private async Task<Rating> RequireOwnStoryAsync(int storyId, int userId)
+    {
+        var story = await writeDb.Stories
+            .Where(s => s.StoryId == storyId)
+            .Select(s => new { s.AuthorId, s.Rating })
+            .FirstOrDefaultAsync();
+        if (story is null) throw new KeyNotFoundException($"Story {storyId} not found.");
+        if (story.AuthorId != userId)
+            throw new UnauthorizedAccessException("You must be the author of this story.");
+        return story.Rating;
+    }
+
+    /// <summary>Stores the chapters as the story's last, in their order, all of them or none, and returns their ids.</summary>
+    private async Task<List<int>> InsertChaptersAsync(int storyId, int userId, IReadOnlyList<CreateChapterDto> dtos)
+    {
         // Sanitize all user HTML before persisting (layer2-services.md §"User HTML Is Sanitized
         // Once, On Save"). Word count is on the sanitized text (never raw editor output).
-        string sanitizedText     = sanitizer.Sanitize(dto.ChapterText);
-        string? sanitizedTop     = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote));
-        string? sanitizedBottom  = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
-        int wordCount            = ChapterText.CountWords(sanitizedText);
+        var sanitized = dtos.Select(dto =>
+        {
+            string text = sanitizer.Sanitize(dto.ChapterText);
+            return new
+            {
+                Text = text,
+                WordCount = ChapterText.CountWords(text),
+                Top = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote)),
+                Bottom = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote))
+            };
+        }).ToList();
 
-        // One transaction for the number read, both inserts and the primary pointer. The two saves
+        // One transaction for the number read, every insert and the primary pointers. The two saves
         // used to commit separately, so a failure between them left a chapter
         // whose PrimaryContentId stayed NULL for good. The throttle charge, the author gate and
         // validation stay outside the delegate, so an execution-strategy retry never charges twice.
-        int chapterId = await WriteTransaction.RunAsync(writeDb, async () =>
+        List<int> chapterIds = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            await LockChapterNumbersAsync(writeDb, dto.StoryId);
+            await LockChapterNumbersAsync(writeDb, storyId);
 
-            // Assign the next chapter number (max + 1, or 1 if the story has no chapters yet).
-            int nextChapterNumber = await writeDb.Chapters
-                .Where(c => c.StoryId == dto.StoryId)
+            // Number on from the story's last chapter (from 1 if it has none yet).
+            int lastChapterNumber = await writeDb.Chapters
+                .Where(c => c.StoryId == storyId)
                 .Select(c => (int?)c.ChapterNumber)
                 .MaxAsync() ?? 0;
-            nextChapterNumber++;
-
-            string title = string.IsNullOrWhiteSpace(dto.Title)
-                ? $"Chapter {nextChapterNumber}"  // spec intent: nullable title defaults to "Chapter N"
-                : dto.Title;
 
             // Build the connected graph inside the delegate, so a retry builds fresh entities.
             // Chapter.PrimaryContentId is a Restrict FK to ChapterContent and the two rows point at
@@ -68,35 +108,38 @@ public class ServerChapterWriteService(
             //    through the ChapterContents navigation.
             // 2. With both keys generated, point PrimaryContentId at the version and save again.
             // Both saves sit in this transaction, so the null pointer is never committed.
-            ChapterContent firstVersion = new()
+            List<Chapter> chapters = dtos.Select((dto, i) => new Chapter
             {
-                AuthorId         = userId,
-                SortOrder        = 0,
-                ChapterText      = sanitizedText,
-                TopAuthorsNote   = sanitizedTop,
-                BottomAuthorsNote = sanitizedBottom,
-                WordCount        = wordCount,
-                Rating           = dto.Rating,
-                VersionName      = dto.VersionName,
-                // Null: the chapter is created unpublished (below), so this version isn't publicly
-                // readable yet. SetPublishedAsync stamps it on the chapter's first publish (owner ruling).
-                PublishDate      = null
-            };
-
-            Chapter chapter = new()
-            {
-                StoryId          = dto.StoryId,
-                ChapterNumber    = nextChapterNumber,
-                Title            = title,
+                StoryId          = storyId,
+                ChapterNumber    = lastChapterNumber + 1 + i,
+                Title            = string.IsNullOrWhiteSpace(dto.Title)
+                    ? $"Chapter {lastChapterNumber + 1 + i}"  // spec intent: nullable title defaults to "Chapter N"
+                    : dto.Title,
                 PrimaryContentId = null,  // set by the second save below
                 IsPublished      = false, // author explicitly publishes via SetPublishedAsync
                 VersionCount     = 1,
-                ChapterContents  = [firstVersion]
-            };
+                ChapterContents  =
+                [
+                    new ChapterContent
+                    {
+                        AuthorId         = userId,
+                        SortOrder        = 0,
+                        ChapterText      = sanitized[i].Text,
+                        TopAuthorsNote   = sanitized[i].Top,
+                        BottomAuthorsNote = sanitized[i].Bottom,
+                        WordCount        = sanitized[i].WordCount,
+                        Rating           = dto.Rating,
+                        VersionName      = dto.VersionName,
+                        // Null: the chapter is created unpublished (above), so this version isn't publicly
+                        // readable yet. SetPublishedAsync stamps it on the chapter's first publish (owner ruling).
+                        PublishDate      = null
+                    }
+                ]
+            }).ToList();
 
-            // graph-tracked Add: Chapter + ChapterContent inserted in one SaveChanges,
+            // graph-tracked Add: each Chapter + ChapterContent inserted in one SaveChanges,
             // same as the Stories pattern (ServerStoryWriteService / WU12 lesson — no Attach()).
-            writeDb.Chapters.Add(chapter);
+            writeDb.Chapters.AddRange(chapters);
             try
             {
                 await writeDb.SaveChangesAsync();
@@ -105,20 +148,21 @@ public class ServerChapterWriteService(
             // as a missing one.
             catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_chapters_stories_story_id"))
             {
-                throw new KeyNotFoundException($"Story {dto.StoryId} not found.");
+                throw new KeyNotFoundException($"Story {storyId} not found.");
             }
 
-            chapter.PrimaryContentId = firstVersion.ChapterContentId;
+            foreach (Chapter chapter in chapters)
+                chapter.PrimaryContentId = chapter.ChapterContents.Single().ChapterContentId;
             await writeDb.SaveChangesAsync();
 
-            return chapter.ChapterId;
+            return chapters.ConvertAll(c => c.ChapterId);
         });
 
         // Recompute Story.WordCount (published primary versions only — a new chapter is a draft, so
         // this is delta 0 until SetPublishedAsync). Post-commit, the owner-ruled posture.
-        await RefreshStoryWordCountAsync(dto.StoryId);
+        await RefreshStoryWordCountAsync(storyId);
 
-        return chapterId;
+        return chapterIds;
     }
 
     public async Task<long> AddAlternateVersionAsync(int chapterId, CreateChapterDto dto)

@@ -19,7 +19,8 @@ public enum WriteActionKind
     Report,
 
     /// <summary>
-    /// Content creates: story, chapter and alternate-version creates; blog-post creates (profile,
+    /// Content creates: story, chapter and alternate-version creates, and an import's chapters,
+    /// charged once for all of them; blog-post creates (profile,
     /// group, site); group create; poll creates (site, blog-post); recommendation submit; and, since
     /// WU-ThrottleCoverage (owner ruling), custom-list create and clone, series create and
     /// story-arc create.

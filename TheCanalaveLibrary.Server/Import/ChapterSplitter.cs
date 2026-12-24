@@ -55,6 +55,12 @@ public static partial class ChapterSplitter
             if (sawBoundary || html.Trim().Length > 0)
             {
                 segments.Add(new Segment(currentTitle, html));
+                if (segments.Count > ImportLimits.MaxSplitSegments)
+                {
+                    throw new ImportException(
+                        $"This document splits into more than {ImportLimits.MaxSplitSegments} chapters — " +
+                        "pick a different delimiter or split the file up.");
+                }
             }
             current.Clear();
         }
@@ -67,12 +73,6 @@ public static partial class ChapterSplitter
                 sawBoundary = true;
                 string title = node.TextContent.Trim();
                 currentTitle = title.Length > 0 ? title : null; // hr boundaries carry no title
-                if (segments.Count > ImportLimits.MaxSplitSegments)
-                {
-                    throw new ImportException(
-                        $"This document splits into more than {ImportLimits.MaxSplitSegments} chapters — " +
-                        "pick a different delimiter or split the file up.");
-                }
             }
             else
             {
