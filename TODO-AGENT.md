@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0369
+next id: TA-0371
 
 ## Entries
 
@@ -972,4 +972,16 @@ next id: TA-0369
 - do: the Chapters panel of the story editor links to the page that writes a new chapter of that story, `/story/{id}/chapter/new`, whether or not the story has chapters yet
 - why: an author who does not know the address can only import chapters from files, and the editor of a new story says `No chapters yet.` and offers nothing else; seen by TA-0252's correctness reviewer on the running app on 2026-12-24, and by its finisher's search, which finds the address only in the page's own route, its comment and the smoke tier's list of pages
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-24
+
+### TA-0369 · bug · A click on the list of the tab just left keeps a profile or the bookshelves on Loading
+- do: on a member's profile and on the bookshelves, a page turn or a filter sent from the list of the tab just left, before the browser shows the next tab, leaves the next tab to be read and shown
+- why: the click counts as a later load, so the next tab's own answer is dropped as overtaken and nothing takes the loading line away until another tab is opened or the page is reloaded; on a circuit such a click reaches the page up to a round trip after the tab was changed; seen in a throwaway component test of both pages by TA-0319's builder on 2026-12-24, not driven in the browser, older than that item
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor
+- added: 2026-12-24
+
+### TA-0370 · bug · A save that leaves its page or loads it anew takes away the refusal of another action made there
+- do: a save that ends by leaving its page, or by loading it anew, does so only once every other action the page has sent is answered, and where one was refused the page stays with that refusal and says that the save went through, as the chapter editor does for an action refused by then: in the chapter editor for one still unanswered, in the story editor for a link's `Request verification`, in the blog post editor for a poll's action, and on /settings, where a changed choice on mature content loads the page anew, for another section's save
+- why: the refusal goes with the page before it is read, or comes when nothing is left to show it, so the member takes what was refused for done; found by the reading of TA-0319's finisher on 2026-12-24, not driven, older than that item, which corrected the chapter editor for a refusal already there
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-24
