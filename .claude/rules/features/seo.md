@@ -2,6 +2,7 @@
 paths:
   - TheCanalaveLibrary.Core/Seo/**
   - TheCanalaveLibrary.Server/Seo/**
+  - TheCanalaveLibrary.Server/Export/**
   - TheCanalaveLibrary.SharedUI/Seo/**
   - TheCanalaveLibrary.Server/**/Program.cs
   - TheCanalaveLibrary.Client/**/Program.cs

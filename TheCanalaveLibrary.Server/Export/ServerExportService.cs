@@ -11,7 +11,8 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public class ServerExportService(
     IStoryReadService storyReadService,
-    IChapterReadService chapterReadService) : IExportService
+    IChapterReadService chapterReadService,
+    IPublicUrlProvider publicUrls) : IExportService
 {
     public async Task<StoryExportResult?> ExportStoryAsync(int storyId, ExportFormat format)
     {
@@ -49,17 +50,25 @@ public class ServerExportService(
         return WriteAs(model, format, $"{SlugFor(model)}-ch{chapterNumber}");
     }
 
-    private static StoryExportModel ToModel(
-        StoryDetailsDTO story, int storyId, IReadOnlyList<ChapterExportDto> chapters) =>
-        new(
+    private StoryExportModel ToModel(
+        StoryDetailsDTO story, int storyId, IReadOnlyList<ChapterExportDto> chapters)
+    {
+        string siteUrl = publicUrls.AbsolutePageUrl("");
+        return new StoryExportModel(
             storyId,
             story.StoryTitle ?? "Untitled",
             story.AuthorName ?? "Unknown",
             story.Rating,
-            story.LongDescription,
+            ExportDom.WithSiteLinks(story.LongDescription, siteUrl),
             story.PublishDate,
             story.LastUpdatedDate,
-            chapters);
+            [.. chapters.Select(chapter => chapter with
+            {
+                HtmlContent = ExportDom.WithSiteLinks(chapter.HtmlContent, siteUrl),
+                TopAuthorsNote = ExportDom.WithSiteLinks(chapter.TopAuthorsNote, siteUrl),
+                BottomAuthorsNote = ExportDom.WithSiteLinks(chapter.BottomAuthorsNote, siteUrl)
+            })]);
+    }
 
     private static string SlugFor(StoryExportModel model)
     {

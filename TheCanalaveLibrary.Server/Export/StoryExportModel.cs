@@ -7,7 +7,8 @@ namespace TheCanalaveLibrary.Server;
 /// loaded and viewer-filtered by <see cref="ServerExportService"/>. Server-internal shape (never
 /// crosses to UI — the DTO firewall doesn't apply); public so <c>Tests.Unit</c> can construct it
 /// directly and exercise writers as pure functions.
-/// <see cref="LongDescriptionHtml"/> and each chapter's HTML are sanitized stored HTML (trusted).
+/// <see cref="LongDescriptionHtml"/> and each chapter's HTML are sanitized stored HTML (trusted),
+/// its links already resolved against the site (<see cref="ExportDom.WithSiteLinks"/>), which a writer does not know.
 /// </summary>
 public sealed record StoryExportModel(
     int StoryId,

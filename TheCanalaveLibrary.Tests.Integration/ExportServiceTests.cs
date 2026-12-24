@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -120,6 +121,29 @@ public class ExportServiceTests(PostgresFixture postgres) : IntegrationTestBase(
         int second = txt.IndexOf("The Lighthouse", StringComparison.Ordinal);
         first.Should().BeGreaterThan(-1);
         second.Should().BeGreaterThan(first, "chapter 1 must precede chapter 2");
+    }
+
+    [Fact]
+    public async Task ExportStoryAsync_LinksWithNoScheme_LeadWhereTheyLeadOnTheSite_InEveryText()
+    {
+        int storyId = await SeedStoryAsync(_authorId);
+        int chapterId = await SeedPublishedChapterAsync(storyId, "Linked", "<p><a href=\"/story/1\">text</a></p>");
+        await using (AsyncServiceScope scope = Factory.Services.CreateAsyncScope())
+        {
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.StoryDetails.Where(d => d.StoryId == storyId).ExecuteUpdateAsync(set => set
+                .SetProperty(d => d.LongDescription, "<p><a href=\"/story/2\">text</a></p>"));
+            await db.ChapterContents.Where(c => c.ChapterId == chapterId).ExecuteUpdateAsync(set => set
+                .SetProperty(c => c.TopAuthorsNote, "<p><a href=\"/story/3\">text</a></p>")
+                .SetProperty(c => c.BottomAuthorsNote, "<p><a href=\"//example.com/4\">text</a></p>"));
+        }
+
+        StoryExportResult? result = await ExportAsync(storyId, ExportFormat.Markdown);
+
+        string site = Factory.Services.GetRequiredService<IPublicUrlProvider>().AbsolutePageUrl("");
+        Encoding.UTF8.GetString(result!.Content).Should()
+            .Contain($"[text]({site}story/1)").And.Contain($"[text]({site}story/2)")
+            .And.Contain($"[text]({site}story/3)").And.Contain("[text](https://example.com/4)");
     }
 
     // ── Permission model: "export = what you can read" ──────────────────────────

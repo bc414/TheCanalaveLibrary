@@ -3,7 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
-/// The one parse of an address someone typed: for some that lead nowhere, the framework's own throws or answers true.
+/// The one call of the framework's parse of an address someone typed: for some that lead nowhere, that parse throws or
+/// answers true.
 /// </summary>
 public static class SafeUri
 {

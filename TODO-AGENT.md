@@ -405,12 +405,6 @@ next id: TA-0334
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
 - added: 2026-12-22
 
-### TA-0223 · bug · A link with no scheme leads somewhere else from an exported file
-- do: a link in a story's text written `//example.com/page` or `/story/1` leads, from every exported format that keeps links, to the page it leads to on the site
-- why: the sanitizer keeps both forms and every writer copies the address as it stands, but a file opened from disk has no site to resolve it against, so the first names a network share and the second nothing; seen by TA-0183's builder on 2026-12-22 in the running app's exports of one story: the Word file's link target was `//example.com/page` and its `/story/1` had lost its link, and the HTML and Markdown files held both addresses unchanged; the EPUB and PDF files by reading, and no exported file was opened in its program
-- code: TheCanalaveLibrary.Server/Export/ServerExportService.cs, TheCanalaveLibrary.Server/Export/ExportDom.cs, TheCanalaveLibrary.Server/Export/DocxWriter.cs, TheCanalaveLibrary.Server/Export/HtmlWriter.cs, TheCanalaveLibrary.Server/Export/MarkdownWriter.cs, TheCanalaveLibrary.Server/Export/PdfWriter.cs, TheCanalaveLibrary.Server/Export/EpubWriter.cs, TheCanalaveLibrary.Core/Seo/IPublicUrlProvider.cs
-- added: 2026-12-22
-
 ### TA-0226 · polish · Two comments say what the code no longer does
 - do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone
 - why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries

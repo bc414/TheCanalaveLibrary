@@ -49,6 +49,22 @@ public class ExportWritersTests
                 BottomAuthorsNote: "<p>See you next week.</p>")
         ]);
 
+    // ── Links ────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("//example.com/page", "https://example.com/page")]
+    [InlineData(@"\\example.com\page", "https://example.com/page")]
+    [InlineData("/story/1", "https://site.test/story/1")]
+    [InlineData("story/1?a=1&amp;b=2#c", "https://site.test/story/1?a=1&amp;b=2#c")]
+    [InlineData("https://example.com/fic", "https://example.com/fic")]
+    [InlineData("//-name-.example.com/art/1", "https://-name-.example.com/art/1")]
+    [InlineData(@"\\-name-.example.com\art\1", "https://-name-.example.com/art/1")]
+    [InlineData("mailto:josé@example.com", "mailto:josé@example.com")]
+    [InlineData("//\u202E", "//\u202E")]
+    public void WithSiteLinks_GivesALinkTheAddressItLeadsToOnTheSite(string written, string expected) =>
+        ExportDom.WithSiteLinks($"<p>See <a href=\"{written}\">this</a>.<br>And more.</p>", "https://site.test/")
+            .Should().Be($"<p>See <a href=\"{expected}\">this</a>.<br>And more.</p>");
+
     // ── EPUB ─────────────────────────────────────────────────────────────────────
 
     [Fact]
