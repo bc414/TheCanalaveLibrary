@@ -26,6 +26,13 @@
                 @onclick="ResetTreeAsync">Reset</button>
     </div>
 
+    @if (_openError is not null)
+    {
+        <div class="border-b border-(--color-border) px-4 py-2.5">
+            <ErrorAlert Message="@_openError" ShowSignIn="@_openErrorIsSessionExpired" OnRetry="OpenTreeAsync" />
+        </div>
+    }
+
     <div class="relative min-h-0 flex-1 overflow-hidden">
         @if (_root is not null)
         {
@@ -134,6 +141,8 @@
     private string? _lastSkippedNote;
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states = new Dictionary<int, UserStoryInteractionStateDto>();
     private int _prunedCount;
+    private string? _openError; // of what the tab reads as it opens, shown over the canvas
+    private bool _openErrorIsSessionExpired;
     private bool _initialized;
     private bool _panelAttached;
     private ElementReference _panelRef;
@@ -146,20 +155,7 @@
         if (firstRender && !_initialized)
         {
             _initialized = true;
-            ManualTreeNode? root = BuildRoot();
-            int pruned = 0;
-            if (root is not null)
-                (root, pruned) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, root, _displays);
-            if (_root is not null) return; // Reset meanwhile: the tree begun with it stands
-            (_root, _prunedCount) = (root, pruned);
-            // Auto-open the root so the tree isn't a single lonely node on arrival.
-            if (_root is not null && _root.Children.Count == 0)
-            {
-                await OpenNodeAsync(_root);
-                return;
-            }
-            StateHasChanged();
-            if (pruned > 0) await SaveTreeAsync();
+            await OpenTreeAsync();
             return;
         }
 
@@ -175,6 +171,47 @@
             _panelAttached = false;
         }
     }
+
+    // Caught here and not by the tab's boundary: a connection type may be switched by the time a read fails.
+    private async Task OpenTreeAsync()
+    {
+        (_openError, _openErrorIsSessionExpired) = (null, false);
+        int opened = _opened;
+        try
+        {
+            if (_root is null)
+            {
+                ManualTreeNode? root = BuildRoot();
+                int pruned = 0;
+                if (root is not null)
+                    (root, pruned) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, root, _displays);
+                if (opened != _opened) return; // Reset meanwhile: the tree begun with it stands
+                (_root, _prunedCount) = (root, pruned);
+                if (_root is not { Children.Count: 0 })
+                {
+                    StateHasChanged();
+                    if (pruned > 0) await SaveTreeAsync();
+                    return;
+                }
+            }
+            // Auto-open the root so the tree isn't a single lonely node on arrival.
+            opened++;
+            await OpenNodeAsync(_root);
+        }
+        catch (Exception ex) when (opened != _opened)
+        {
+            Logger.LogUnshown(ex, "Opening tree {TreeKey} failed after a node had been opened", TreeKey);
+        }
+        catch (Exception ex)
+        {
+            _openError = Logger.UserMessageFor(ex, "Opening tree {TreeKey} failed unexpectedly", TreeKey);
+            _openErrorIsSessionExpired = ex is SessionExpiredException;
+            StateHasChanged();
+        }
+    }
+
+    // Counts the nodes opened, Reset's root included, so that a first read that one overtook says nothing.
+    private int _opened;
 
     private ManualTreeNode? BuildRoot()
     {
@@ -201,6 +238,8 @@
     /// when another has been opened meanwhile; the panel takes only the open node's answer.</summary>
     private async Task OpenNodeAsync(ManualTreeNode node)
     {
+        _opened++;
+        (_openError, _openErrorIsSessionExpired) = (null, false);
         _openNode = node;
         _openStory = null;
         _openUser = null;

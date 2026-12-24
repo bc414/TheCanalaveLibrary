@@ -7,12 +7,14 @@
    caller sets ShowSignIn (the catch site's failure was SessionExpiredException). The user stays
    on the page rather than being redirected mid-form: DraftAutosave already covers long-form
    editors, and a hard redirect would lose in-progress input on a short form. Self-hides when
-   there's nothing to show, same contract as InlineAlert. Outer Margin Rule: root has no m-*;
+   there's nothing to show, same contract as InlineAlert. With OnRetry it stands in the place of a
+   part of the page that could not be read, as an error boundary's fallback does, and says so to the
+   smoke tier in the same way (data-error-boundary). Outer Margin Rule: root has no m-*;
    parent spaces it. Leaf-ish: only NavigationManager injected, for the ReturnUrl. *@
 
 @if (HasContent)
 {
-    <div class="flex flex-col gap-2">
+    <div class="flex flex-col gap-2" data-error-boundary="@(OnRetry.HasDelegate ? "read" : null)">
         <InlineAlert Messages="@Messages" Message="@Message" />
         @if (ShowSignIn)
         {
@@ -20,6 +22,14 @@
                class="self-start text-sm font-semibold text-(--color-action-ink) hover:underline">
                 Sign in
             </a>
+        }
+        @if (OnRetry.HasDelegate)
+        {
+            <button type="button"
+                    class="self-start text-sm font-semibold text-(--color-action-ink) hover:underline"
+                    @onclick="OnRetry">
+                Try again
+            </button>
         }
     </div>
 }
@@ -36,6 +46,9 @@
     /// <c>SessionExpiredException</c> (<c>ex is SessionExpiredException</c>) — appends the Sign
     /// in link carrying the current path as <c>ReturnUrl</c>.</summary>
     [Parameter] public bool ShowSignIn { get; set; }
+
+    /// <summary>For a read of the page's own that failed: reads again, in place, what the message stands for.</summary>
+    [Parameter] public EventCallback OnRetry { get; set; }
 
     private bool HasContent => !string.IsNullOrWhiteSpace(Message) || (Messages?.Count ?? 0) > 0;
 }

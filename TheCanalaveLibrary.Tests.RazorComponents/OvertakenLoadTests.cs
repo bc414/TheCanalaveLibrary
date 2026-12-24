@@ -22,7 +22,7 @@ public class OvertakenLoadTests
 
     // A text parameter's value on the page left and on the page shown; a page not here is given none, as for the
     // decorative slug most of them ignore.
-    private static readonly Dictionary<string, (string? Left, string? Shown)[]> TextValues = new()
+    internal static readonly Dictionary<string, (string? Left, string? Shown)[]> TextValues = new()
     {
         [nameof(BookshelvesPage)] = [("recommendations", "favorites"), ("favorites", "my-stories")],
         [nameof(ProfilePage)] =

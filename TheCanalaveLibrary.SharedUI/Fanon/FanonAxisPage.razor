@@ -35,7 +35,11 @@
 
     <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
 
-    @if (Groups is null)
+    @if (Groups is null && _loadError is not null)
+    {
+        <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadFirstAsync" />
+    }
+    else if (Groups is null)
     {
         <p class="text-sm text-(--color-text-muted)"><em>Loading…</em></p>
     }
@@ -213,6 +217,9 @@
     private string? _reloadError;
     private bool _reloadErrorIsSessionExpired;
 
+    private string? _loadError; // the first read's, shown where the groups would be: a name to search for may be typed by then
+    private bool _loadErrorIsSessionExpired;
+
     private string Title => _axis == TagTypeEnum.Character ? "Original characters" : "Original settings";
 
     // The axis slug this instance last loaded; null before the first load. The router reuses this
@@ -249,7 +256,20 @@
         }
 
         if (Groups is null || TotalCount is null)
+            await LoadFirstAsync();
+    }
+
+    private async Task LoadFirstAsync()
+    {
+        try
+        {
             await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _loadError = Logger.UserMessageFor(ex, "Loading the fanon groups of {AxisSlug} failed unexpectedly", AxisSlug);
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     // Counts every load and every move, so a load or an expand that a later one overtook is dropped: a
@@ -262,6 +282,7 @@
     {
         int load = ++_loads;
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
+        (_loadError, _loadErrorIsSessionExpired) = (null, false);
         TagTypeEnum axis = _axis; // a move mid-load may set _axis to -1, which the count read must not send
         List<FanonGroupDto> groups = (await FanonService.GetGroupsAsync(axis, _search, _page, PageSize)).ToList();
         int total = await FanonService.GetGroupCountAsync(axis, _search);

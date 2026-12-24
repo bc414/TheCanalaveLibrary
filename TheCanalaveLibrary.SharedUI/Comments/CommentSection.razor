@@ -13,7 +13,11 @@
    composite; all writes resolve here. Injects ICommentWriteService (which :ICommentReadService) —
    one injection gives both read and write (layer3-logic.md §"Service Injection Principle"). *@
 
-@if (Page is null)
+@if (Page is null && _loadError is not null)
+{
+    <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadFirstAsync" />
+}
+else if (Page is null)
 {
     <p class="text-(--color-text-muted) text-sm">Loading comments…</p>
 }
@@ -221,6 +225,8 @@ else
     private string? _composerError; // that a posted comment's text is still in the box, beside a refusal answered later
     private string? _reloadError; // a failed reload's own, which the next one takes away
     private bool _reloadErrorIsSessionExpired;
+    private string? _loadError; // the first read's, shown where the comments would be
+    private bool _loadErrorIsSessionExpired;
     private CommentEditor? _composer; // persistent "Leave a comment" composer — cleared after post
 
     // ── Tree helpers ──────────────────────────────────────────────────────────────
@@ -245,12 +251,27 @@ else
         // rebuild the derived working list from it instead of refetching.
         if (Page is null)
         {
-            await LoadAsync();
+            await LoadFirstAsync();
         }
         else
         {
             _comments       = Page.Comments.ToList();
             _totalRootCount = Page.TotalRootCount;
+        }
+    }
+
+    // Caught here and not by the section's boundary: a comment may be typed below by the time this fails.
+    private async Task LoadFirstAsync()
+    {
+        (_loadError, _loadErrorIsSessionExpired) = (null, false);
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _loadError = Logger.UserMessageFor(ex, "Loading the comments of {Target} {TargetId} failed unexpectedly", _target, TargetId());
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

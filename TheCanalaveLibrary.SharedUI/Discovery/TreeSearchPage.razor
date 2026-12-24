@@ -69,6 +69,10 @@ else
             {
                 <UserCard User="RootUser" IsOwnAccount="@(RootUser.UserId == _currentUserId)" OnReport="@ReportCallbackFor(RootUser.UserId)" />
             }
+            else if (_rootError is not null)
+            {
+                <ErrorAlert Message="@_rootError" ShowSignIn="@_rootErrorIsSessionExpired" OnRetry="ShowRouteAsync" />
+            }
         </div>
 
         <TreeSearchTabStrip ActiveTab="_activeTab" OnTabChanged="HandleTabChangedAsync" />
@@ -119,7 +123,7 @@ else
                 </aside>
 
                 <div class="w-full min-w-0 flex-1 flex flex-col gap-4">
-                    @if (Result is not null && Result.ResultCapTruncated)
+                    @if (_searchError is null && Result is { ResultCapTruncated: true })
                     {
                         <p class="rounded-md bg-(--color-warning)/15 px-3 py-2 text-sm text-(--color-warning)">
                             Showing a sample of many connections — try narrowing the filters or lowering degrees.
@@ -127,9 +131,9 @@ else
                     }
                     @if (_searchError is not null)
                     {
-                        <ErrorAlert Message="@_searchError" ShowSignIn="@_searchErrorIsSessionExpired" />
+                        <ErrorAlert Message="@_searchError" ShowSignIn="@_searchErrorIsSessionExpired" OnRetry="ShowRouteAsync" />
                     }
-                    else
+                    else if (_rootError is null)
                     {
                         <StoryDeck Stories="@StoryItems"
                                    UserStoryInteractionStates="_states"
@@ -199,6 +203,8 @@ else
     private bool _filterApplied; // by the viewer, on this root: the defaults, read while the panel is open to it, then stay out
     private string? _searchError; // shown in the Automatic tab alone, whose search it was
     private bool _searchErrorIsSessionExpired;
+    private string? _rootError; // the root's own read, shown where the root would be, over every tab
+    private bool _rootErrorIsSessionExpired;
 
     // Route-identity tracking for same-component navigation (Global Flip wave finding): the
     // interactive router reuses this instance across /discover/me ↔ /discover/user/{id} ↔
@@ -228,7 +234,8 @@ else
 
         _initialized = true; // before the load, so that a move during it starts its own
         _loadedRoute = (UserId, StoryId);
-        await LoadForRouteAsync().UnlessOvertaken(() => _loads, Logger);
+        SeedControls();
+        await ShowRouteAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -249,17 +256,16 @@ else
         _filterApplied = false;
         (_searchError, _searchErrorIsSessionExpired) = (null, false);
 
-        await LoadForRouteAsync().UnlessOvertaken(() => _loads, Logger);
+        SeedControls();
+        await ShowRouteAsync();
     }
 
     // Counts the roots and the searches loaded, so that an answer a later one overtook is dropped.
     private int _loads;
 
-    private async Task LoadForRouteAsync()
+    // Seed controls from the query string, if present: before anything is awaited, so that no Apply comes first.
+    private void SeedControls()
     {
-        int load = ++_loads;
-        // ── Seed controls from the query string, if present: before anything is awaited, so that no Apply
-        //    comes first ─────────────────────────────────────────────────────────────────────
         if (int.TryParse(DegreesQuery, out int d) && d is >= 1 and <= TreeSearchControls.MaxDegreesCeiling) _maxDegrees = d;
         if (!string.IsNullOrWhiteSpace(EdgesQuery))
         {
@@ -269,7 +275,27 @@ else
         }
         if (Enum.TryParse<TreeSearchSortOrder>(SortQuery, true, out var sortParsed) && Enum.IsDefined(sortParsed))
             _sort = sortParsed;
+    }
 
+    // A root that cannot be read is said in its own place, never by the page's boundary: the filters and the controls
+    // are open by then, with what was typed and picked in them.
+    private async Task ShowRouteAsync()
+    {
+        (_rootError, _rootErrorIsSessionExpired) = (null, false);
+        try
+        {
+            await LoadForRouteAsync().UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _rootError = Logger.UserMessageFor(ex, "Loading the tree search's root, user {UserId} or story {StoryId}, failed unexpectedly", UserId, StoryId);
+            _rootErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    private async Task LoadForRouteAsync()
+    {
+        int load = ++_loads;
         // ── Resolve root (skipped when [PersistentState] restored it from the prerender) ─────
         bool isSelfRoot = !UserId.HasValue && !StoryId.HasValue;
         if (isSelfRoot)
@@ -335,10 +361,13 @@ else
         }
         else
         {
-            await SeedFilterAsync(load);
-            // per-viewer, ephemeral — reloaded fresh on restore
-            IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Result);
-            if (load == _loads) _states = states;
+            await ShowStoriesAsync(async () =>
+            {
+                await SeedFilterAsync(load);
+                // per-viewer, ephemeral — reloaded fresh on restore
+                IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Result);
+                if (load == _loads) _states = states;
+            }, load);
         }
     }
 
@@ -392,16 +421,16 @@ else
     }
 
     // Applied while the root is still loading, nothing to do: its own first search follows, with the filter and the
-    // controls as they now are.
-    private Task SearchAgainAsync(bool includePaths) => RootKey is null
-        ? Task.CompletedTask
-        : RunSearchAsync(includePaths, ++_loads);
+    // controls as they now are. One that could not be read is read again first.
+    private Task SearchAgainAsync(bool includePaths) =>
+        RootKey is not null ? RunSearchAsync(includePaths, ++_loads)
+        : _rootError is not null ? ShowRouteAsync()
+        : Task.CompletedTask;
 
-    private async Task RunSearchAsync(bool includePaths, int load)
+    private Task RunSearchAsync(bool includePaths, int load)
     {
         Result = null; // loading
-        (_searchError, _searchErrorIsSessionExpired) = (null, false);
-        try
+        return ShowStoriesAsync(async () =>
         {
             await SeedFilterAsync(load);
             if (load != _loads) return;
@@ -421,6 +450,15 @@ else
             IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(result);
             if (load != _loads) return;
             (Result, _states) = (result, states);
+        }, load);
+    }
+
+    private async Task ShowStoriesAsync(Func<Task> read, int load)
+    {
+        (_searchError, _searchErrorIsSessionExpired) = (null, false);
+        try
+        {
+            await read();
         }
         catch (Exception ex) when (load != _loads)
         {

@@ -86,6 +86,12 @@ else if (_selectionUnavailable)
        "complementary" content the way a related-links widget would be. *@
     <div class="w-full md:w-72 md:shrink-0 rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
         <h2 class="mb-3 text-sm font-bold text-(--color-text-muted) uppercase tracking-wide">Filters</h2>
+        @if (_restoreError is not null)
+        {
+            <div class="mb-3">
+                <ErrorAlert Message="@_restoreError" ShowSignIn="@_restoreErrorIsSessionExpired" OnRetry="TryRestoreFilterAsync" />
+            </div>
+        }
         <ResultsFilterPanel OnSearch="@HandleFilterChangedAsync"
                             InitialFilter="@_filter"
                             InitialIncludedTags="@_includedTagChips"
@@ -102,7 +108,11 @@ else if (_selectionUnavailable)
     @* ── Main area: StoryDeck + mode-dependent controls ─────────────────────────────────── *@
     <div class="w-full min-w-0 flex-1 flex flex-col gap-4">
 
-        @if (IsRandomMode)
+        @if (_loadError is not null)
+        {
+            <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="@(() => LoadUnaskedAsync(_unaskedLoad))" />
+        }
+        else if (IsRandomMode)
         {
             @* Random mode: no pagination; deck TotalCount == Items.Count forces TotalPages=1
                so PaginationControls self-hides. "Give me more" button appears below the deck. *@
@@ -205,6 +215,11 @@ else if (_selectionUnavailable)
     private bool _firstLoadDone;
     private bool _restoreAttempted;
     private bool _filterApplied; // by the viewer, through the panel
+    private string? _loadError; // an unasked load's (LoadUnaskedAsync), shown where the stories would be
+    private bool _loadErrorIsSessionExpired;
+    private Func<Task> _unaskedLoad = () => Task.CompletedTask; // the last one, for its Try again
+    private string? _restoreError; // the look-up of the kept filter's tags: the stories on screen stay
+    private bool _restoreErrorIsSessionExpired;
 
     // Permalink state. _selectionUnavailable covers missing/unpublished/not-visible alike.
     private SavedTagSelectionDetailDto? _selection;
@@ -250,6 +265,31 @@ else if (_selectionUnavailable)
         if (AuthState is not null)
             _currentUserId = (await AuthState).User.GetUserId();
 
+        await LoadUnaskedAsync(LoadFirstAsync);
+    }
+
+    // What the page loads by itself fails where its stories would be, never on the page's boundary: the panel beside
+    // them is open by then, with what was typed and picked in it. A filter applied meanwhile has its own stories there.
+    private async Task LoadUnaskedAsync(Func<Task> load)
+    {
+        (_loadError, _loadErrorIsSessionExpired, _unaskedLoad) = (null, false, load);
+        try
+        {
+            await load();
+        }
+        catch (Exception ex) when (_filterApplied)
+        {
+            Logger.LogUnshown(ex, "Discover's own load failed after a filter had been applied");
+        }
+        catch (Exception ex)
+        {
+            _loadError = Logger.UserMessageFor(ex, "Discover's own load failed unexpectedly");
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    private async Task LoadFirstAsync()
+    {
         // Seed filter with §8.7 defaults for the SearchPage surface (??= restore-or-fetch idiom).
         DefaultExcludedInteractions ??=
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.SearchPage)];
@@ -371,9 +411,27 @@ else if (_selectionUnavailable)
         // Ids only on disk: resolve what the viewer can still see, and prune the rest. A tag deleted
         // or gated since the save silently drops out rather than filtering the page into nothing.
         int[] tagIds = snapshot.AllTagIds();
-        HashSet<int> visible = tagIds.Length == 0
-            ? []
-            : [.. (await TagReadService.GetTagChipsByIdsAsync(tagIds)).Select(c => c.TagId)];
+        HashSet<int> visible;
+        (_restoreError, _restoreErrorIsSessionExpired) = (null, false);
+        try
+        {
+            visible = tagIds.Length == 0
+                ? []
+                : [.. (await TagReadService.GetTagChipsByIdsAsync(tagIds)).Select(c => c.TagId)];
+        }
+        catch (Exception ex) when (_filterApplied)
+        {
+            Logger.LogUnshown(ex, "Looking up the kept filter's tags failed after a filter had been applied");
+            return;
+        }
+        catch (Exception ex)
+        {
+            _restoreError = "The filter you last used here could not be brought back. "
+                + Logger.UserMessageFor(ex, "Looking up the kept filter's tags failed unexpectedly");
+            _restoreErrorIsSessionExpired = ex is SessionExpiredException;
+            StateHasChanged();
+            return;
+        }
 
         StoryFilterDto restored = snapshot.ToFilter(visible);
 
@@ -382,8 +440,8 @@ else if (_selectionUnavailable)
         if (_filterApplied || !NarrowsDifferently(restored)) return;
 
         // The snapshot stores ids only, so ToFilter's PageSize is the DTO default: keep the viewer's.
-        await ShowFilterAsync(restored with { PageSize = _filter.PageSize }, remember: false)
-            .UnlessOvertaken(() => _loads, Logger);
+        await LoadUnaskedAsync(() => ShowFilterAsync(restored with { PageSize = _filter.PageSize }, remember: false)
+            .UnlessOvertaken(() => _loads, Logger));
 
         StateHasChanged();
     }
@@ -409,6 +467,7 @@ else if (_selectionUnavailable)
     private Task HandleFilterChangedAsync(StoryFilterDto filter)
     {
         _filterApplied = true;
+        (_restoreError, _restoreErrorIsSessionExpired) = (null, false);
         return ShowFilterAsync(filter with { Page = 1 }, remember: true).UnlessOvertaken(() => _loads, Logger);
     }
 
@@ -416,6 +475,7 @@ else if (_selectionUnavailable)
     {
         int load = ++_loads;
         _filter = filter;
+        (_loadError, _loadErrorIsSessionExpired) = (null, false);
 
         // Reset accumulation on any filter/mode change, before anything is awaited: the last filter's pager
         // must not turn the new filter's pages.

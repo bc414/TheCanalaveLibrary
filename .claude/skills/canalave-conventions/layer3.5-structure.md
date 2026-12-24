@@ -419,7 +419,7 @@ The rule these components follow — "the panel is injection-free" is not a blan
 - **Every interaction-mark read a page or section makes goes through `UserStoryInteractionMarks`,**
   never the read service directly. An expired session's refusal (`SessionExpiredException`) logs at
   Warning and the stories render unmarked, or `StoryPage`'s re-read after a recommendation's save
-  keeps the page's copy; any other failure reaches the boundary, because it is a fault, and an unmarked
+  keeps the page's copy; any other failure goes on to the caller, because it is a fault, and an unmarked
   panel would show the viewer that their marks are gone.
 
 Consequences worth stating: `ResultsFilterPanel`, `TagFilter` and `UserStoryInteractionFilter`

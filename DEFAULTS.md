@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0054
+next id: DF-0055
 
 ## Entries
 
@@ -118,11 +118,11 @@ next id: DF-0054
 - code: .claude/settings.json, .mcp.json, .claude/agents/browser-agent.md, .claude/agents/run-browser-agent.md
 - taken: 2026-12-22
 
-### DF-0020 · convention · What marks a fault an error boundary contained, so the smoke tier sees it
-- default: every error-boundary fallback the site renders carries a `data-error-boundary` attribute: a new boundary is a `CanalaveErrorBoundary`, and a custom `ErrorContent` carries the attribute itself
-- why: in server mode a contained fault shows only in its fallback and the server log, so the smoke tier finds it by that attribute alone, and nothing fails when a fallback lacks it
-- code: TheCanalaveLibrary.SharedUI/Errors/CanalaveErrorBoundary.razor, TheCanalaveLibrary.Tests.Smoke/PageLoad.cs
-- taken: 2026-12-02
+### DF-0020 · convention · What marks a part of a page that failed and shows a message in its place, so the smoke tier sees it
+- default: it carries a `data-error-boundary` attribute: a new boundary is a `CanalaveErrorBoundary`, a custom `ErrorContent` carries the attribute itself, and a message in the place of what a page or a part could not read is an `ErrorAlert` with `OnRetry`, which carries it too
+- why: in server mode such a fault shows only there and in the server log, so the smoke tier finds it by that attribute alone, and nothing fails when a message lacks it
+- code: TheCanalaveLibrary.SharedUI/Errors/CanalaveErrorBoundary.razor, TheCanalaveLibrary.SharedUI/Errors/ErrorAlert.razor, TheCanalaveLibrary.Tests.Smoke/PageLoad.cs
+- taken: 2026-12-23
 
 ### DF-0021 · convention · How a read pages or sizes itself by a caller's numbers
 - default: every offset-paged read pages through `Paging.Page`, naming the unique key that ends its order, and every read whose row count a caller supplies takes that count through `Paging.Size`; no read spells its own `Skip` or `Take` on a number a request sent
@@ -314,4 +314,10 @@ next id: DF-0054
 - default: what is stored, never the values its own write would have given: the write answers with them, or the page reads itself again after it; where that leaves out text the user typed, reading again is not enough: the write says so, by its answer or by a refusal, and the control tells the user and keeps the text while it is open
 - why: another tab or another moderator may have made the change first, with values of its own, so a control that takes every accepted write for its own shows a setting that is not stored or drops what was typed without a word, as the follow and vouch buttons and a moderator's auto-approve change did, and nothing fails when a new write of this kind answers nothing
 - code: TheCanalaveLibrary.Core/Following/IFollowingWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- taken: 2026-12-23
+
+### DF-0054 · convention · Where a first read's failure shows when something could be typed or picked while it was on its way
+- default: no error boundary holds, with the part that was read, something a reader may have typed, picked or switched meanwhile: a part that loads for itself has a boundary of its own around it, and a read made beside such a thing, the page's own or a component's, is caught where it is made and said where what it read would be, with Try again, which reads it anew; once what the reader has asked for since stands there, the failure is only logged
+- why: a request is given up on after 100 seconds and a connection can be lost at any time, by when the page is in use, and a boundary puts its message in place of what was typed; `FirstReadTests` of the component tests finds a page's field that such a failure takes away, not what was typed in a box a press opened, a read made for what the device keeps, or a message that offers no Try again
+- code: TheCanalaveLibrary.SharedUI/Errors/ErrorAlert.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.Tests.RazorComponents/FirstReadTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-23

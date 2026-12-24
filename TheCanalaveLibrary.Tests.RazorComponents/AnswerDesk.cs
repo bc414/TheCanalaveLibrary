@@ -113,7 +113,7 @@ internal sealed class AnswerDesk : BunitContext
     /// <summary>The component's markup without the handler ids each render numbers anew, and the ids an instance
     /// makes up.</summary>
     public static string Shows(IRenderedComponent<IComponent> cut) =>
-        Regex.Replace(Regex.Replace(cut.Markup, @"\s*blazor:[\w:-]+=""[^""]*""", ""), @"\b([0-9a-f]{8}|[0-9a-f]{32})\b", "#");
+        Regex.Replace(Regex.Replace(cut.Markup, @"\s*blazor:[\w:-]+=""[^""]*""", ""), @"(?<![A-Za-z0-9])([0-9a-f]{8}|[0-9a-f]{32})\b", "#");
 
     /// <summary>Gives out every waiting answer, in turn, and those of the calls each leads to.</summary>
     public async Task SettleAsync()

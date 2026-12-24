@@ -704,7 +704,7 @@ public class LateAnswerTests
 
         await desk.ReleaseAsync();
 
-        cut.FindAll("[data-error-boundary]").Should().BeEmpty();
+        cut.FindAll("[data-error-boundary]").Should().HaveCount(shown == TreeSearchTab.Automatic ? 1 : 0);
         cut.Markup.Contains(ExceptionPresenter.GenericMessage).Should().Be(shown == TreeSearchTab.Automatic);
         cut.FindComponents<ManualTreeCanvas>().Should().HaveCount(shown == TreeSearchTab.Automatic ? 0 : 1);
         desk.Log.Entries.Should().ContainSingle(e => e.Exception is TimeoutException);

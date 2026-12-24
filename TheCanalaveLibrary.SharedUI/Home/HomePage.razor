@@ -2,6 +2,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 @inject IPollReadService PollService
 @inject IPublicUrlProvider PublicUrlProvider
+@inject ILogger<HomePage> Logger
+@using Microsoft.Extensions.Logging
 
 @* The home page IS the community page (owner ruling, resolved 2026-07-28,
    WU-Home). A focused surface, not a broad discovery one: no story listings in any
@@ -12,7 +14,7 @@
    adds nothing). Composition, top to bottom: Welcome blurb (expander — open while Spotlight is
    empty, collapsed once it isn't; state derived from CommunitySpotlightDisplay's own load, no
    new site_settings key) → Community Spotlight (the site's sole revenue mechanism, unchanged) →
-   the active SitePoll inline, only when one is open (closes Polls' open
+   the active SitePoll inline (closes Polls' open
    intent) → a community-discourse link cluster (Polls, Fanon, Spotlight explained, Site News —
    surfaces deliberately kept off the persistent top nav because they're community discourse, not
    primary navigation; Groups stays out of this cluster because it's already a top-nav link).
@@ -43,20 +45,29 @@
 
     @* ── Community Spotlight — the uncontested visual anchor; unchanged. ────── *@
     <section aria-label="Community Spotlight section">
-        <CommunitySpotlightDisplay OnLoaded="HandleSpotlightsLoaded" />
+        <CanalaveErrorBoundary Label="spotlight" Compact="true">
+            <CommunitySpotlightDisplay OnLoaded="HandleSpotlightsLoaded" />
+        </CanalaveErrorBoundary>
     </section>
 
-    @* ── Active site poll — inline, only when one is open; nothing otherwise
-         (RelatedStoriesSection precedent: no empty-state stub). ────────────── *@
-    @if (ShownPoll is not null)
+    @* ── Active site poll — inline, only when one is open or the polls could not be read;
+         nothing otherwise (RelatedStoriesSection precedent: no empty-state stub). ── *@
+    @if (ShownPoll is not null || _pollError is not null)
     {
         <section aria-label="Community Poll" class="flex flex-col gap-3">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="font-display text-lg font-semibold text-(--color-text)">Community Poll</h2>
                 <a href="/polls" class="text-sm text-(--color-action-ink) hover:underline">All polls →</a>
             </div>
-            <PollView Poll="ShownPoll" CurrentUserId="_currentUserId" CanManage="false"
-                      OnPollChanged="HandlePollChanged" />
+            @if (ShownPoll is not null)
+            {
+                <PollView Poll="ShownPoll" CurrentUserId="_currentUserId" CanManage="false"
+                          OnPollChanged="HandlePollChanged" />
+            }
+            else
+            {
+                <ErrorAlert Message="@_pollError" ShowSignIn="@_pollErrorIsSessionExpired" OnRetry="LoadPollAsync" />
+            }
         </section>
     }
 
@@ -109,6 +120,8 @@
     // PollView's refusal of the late vote, instead of vanishing or giving way to the next open one.
     private int? _shownPollId;
     private PollDto? ShownPoll => SitePolls?.FirstOrDefault(p => p.PollId == _shownPollId);
+    private string? _pollError;
+    private bool _pollErrorIsSessionExpired;
 
     // Open Graph/Twitter meta (Site SEO) — root URL had none; every other shareable page does.
     // Mirrors StoryPage/GroupPage/SeriesPage's backing-property convention (avoids nested-quote
@@ -123,8 +136,22 @@
         if (AuthState is not null)
             _currentUserId = (await AuthState).User.GetUserId();
 
-        SitePolls ??= await PollService.GetSitePollsAsync(includeArchived: false);
-        _shownPollId = SitePolls.FirstOrDefault(p => p.Status == PollStatus.Open)?.PollId;
+        await LoadPollAsync();
+    }
+
+    private async Task LoadPollAsync()
+    {
+        (_pollError, _pollErrorIsSessionExpired) = (null, false);
+        try
+        {
+            SitePolls ??= await PollService.GetSitePollsAsync(includeArchived: false);
+            _shownPollId = SitePolls.FirstOrDefault(p => p.Status == PollStatus.Open)?.PollId;
+        }
+        catch (Exception ex)
+        {
+            _pollError = Logger.UserMessageFor(ex, "Loading the home page's poll failed unexpectedly");
+            _pollErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     private void HandleSpotlightsLoaded(bool hasLiveSpotlights) => _blurbExpanded = !hasLiveSpotlights;

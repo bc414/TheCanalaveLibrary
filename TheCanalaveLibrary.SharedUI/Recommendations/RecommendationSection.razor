@@ -28,6 +28,10 @@
 {
     <p class="text-sm text-(--color-text-muted)">Loading recommendations…</p>
 }
+else if (Recs is null && _loadError is not null)
+{
+    <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadFirstAsync" />
+}
 else if ((Recs?.Count ?? 0) == 0 && !_composing)
 {
     <p class="text-sm text-(--color-text-muted)">No recommendations yet. Be the first!</p>
@@ -191,6 +195,8 @@ else
     // ── Load state ────────────────────────────────────────────────────────────────
     private bool _loading = true;
     private bool _alreadyRecommended;
+    private string? _loadError; // the first read's, shown where the recommendations would be
+    private bool _loadErrorIsSessionExpired;
 
     // Persisted across the prerender→interactive handoff ([PersistentState] requires a public
     // property) — the recommendation list hydrates from the prerender payload. Every
@@ -234,7 +240,7 @@ else
         // derived flag from it instead of refetching.
         if (Recs is null)
         {
-            await LoadAsync();
+            await LoadFirstAsync();
         }
         else
         {
@@ -249,6 +255,22 @@ else
     protected override void OnParametersSet()
     {
         if (StoryIsReadItLater) (_readItLaterError, _readItLaterErrorIsSessionExpired) = (null, false);
+    }
+
+    // Caught here and not by the section's boundary: a recommendation may be typed below by the time this fails.
+    private async Task LoadFirstAsync()
+    {
+        (_loadError, _loadErrorIsSessionExpired) = (null, false);
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _loading = false;
+            _loadError = Logger.UserMessageFor(ex, "Loading the recommendations of story {StoryId} failed unexpectedly", StoryId);
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     private async Task LoadAsync()

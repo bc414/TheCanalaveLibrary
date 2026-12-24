@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -41,6 +42,8 @@ internal static class PersistentStateTestSupport
     /// </summary>
     private const string BunitParentTypeName = "Bunit.Rendering.ContainerFragment";
 
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
     internal static void AddPersistentComponentState(this BunitContext ctx)
     {
         ctx.Services.AddLogging();
@@ -54,30 +57,42 @@ internal static class PersistentStateTestSupport
     /// as the interactive pass does after prerendering. Call it after every other service
     /// registration (it builds the service provider) and before rendering the component.
     /// </summary>
-    internal static async Task RestoreDeclarativeStateAsync<TComponent>(
+    internal static Task RestoreDeclarativeStateAsync<TComponent>(
         this BunitContext ctx, params (string PropertyName, object? Value)[] snapshot)
         where TComponent : IComponent
     {
         ctx.AddPersistentComponentState();
         ctx.Services.AddSupplyValueFromPersistentComponentStateProvider();
 
-        var persisted = snapshot.ToDictionary(
-            entry => StateKey(typeof(TComponent), entry.PropertyName),
-            entry => JsonSerializer.SerializeToUtf8Bytes(entry.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
-
-        await ctx.Services.GetRequiredService<ComponentStatePersistenceManager>()
-            .RestoreStateAsync(new SnapshotStore(persisted));
+        return ctx.RestoreAsync(snapshot.ToDictionary(
+            entry => StateKey(BunitParentTypeName, typeof(TComponent), entry.PropertyName),
+            entry => JsonSerializer.SerializeToUtf8Bytes(entry.Value, Web)));
     }
+
+    /// <summary>
+    /// The same for a page that <see cref="AnswerDesk.Open"/> opens, from the page as another desk showed it: the
+    /// desk registers <c>AddSupplyValueFromPersistentComponentStateProvider</c>. What the page's children read for
+    /// themselves is not restored.
+    /// </summary>
+    internal static Task RestoreDeclarativeStateAsync(this AnswerDesk desk, object prerendered) =>
+        desk.RestoreAsync(prerendered.GetType().GetProperties()
+            .Where(p => p.IsDefined(typeof(PersistentStateAttribute)) && p.GetValue(prerendered) is not null)
+            .ToDictionary(
+                p => StateKey(typeof(DynamicComponent).FullName!, prerendered.GetType(), p.Name),
+                p => JsonSerializer.SerializeToUtf8Bytes(p.GetValue(prerendered), p.PropertyType, Web)));
+
+    private static Task RestoreAsync(this BunitContext ctx, Dictionary<string, byte[]> state) =>
+        ctx.Services.GetRequiredService<ComponentStatePersistenceManager>().RestoreStateAsync(new SnapshotStore(state));
 
     /// <summary>
     /// The framework's key for a property of a component with no <c>@key</c>
     /// (<c>PersistentStateValueProviderKeyResolver</c>): SHA-256 of the SHA-256 of
     /// "{parent type}.{component type}.{property}", Base64-encoded.
     /// </summary>
-    private static string StateKey(Type componentType, string propertyName)
+    private static string StateKey(string parentTypeName, Type componentType, string propertyName)
     {
         byte[] preKey = SHA256.HashData(Encoding.UTF8.GetBytes(
-            string.Join(".", BunitParentTypeName, componentType.FullName, propertyName)));
+            string.Join(".", parentTypeName, componentType.FullName, propertyName)));
         return Convert.ToBase64String(SHA256.HashData(preKey));
     }
 

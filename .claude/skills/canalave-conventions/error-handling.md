@@ -19,7 +19,15 @@ A boundary is a `CanalaveErrorBoundary` (`SharedUI/Errors/`), placed per the lay
 | Chrome | around the layout's bell/messages/menu group |
 | Card | `StoryDeck`, per `<StoryCard>` |
 | Comments | each `<CommentSection>` consumer site |
-| Section | every other part that loads for itself and that its page can take away while the page stays, by a move to another entity, a tab or a reload (`StoryPage`'s two, `TreeSearchPage`'s manual tabs, `GroupPage`'s rescue panel). The boundary goes with the part, so it stands inside what is taken away, or carries a `@key` that names both the part and its entity: outside it, or with a key another boundary in the same place also has, it stays, and the part's late failure replaces what the page shows by then. A read the page itself makes for one part has no such boundary: the page catches it and says so in that part (`TreeSearchPage`'s automatic search) |
+| Section | every other part that loads for itself (`StoryPage`'s two, `StoryEditorPage`'s chapters and arcs, `HomePage`'s spotlight, `TreeSearchPage`'s manual tabs, `GroupPage`'s rescue panel). Where the page can take the part away and stay, by a move to another entity, a tab or a reload, the boundary goes with it, so it stands inside what is taken away, or carries a `@key` that names both the part and its entity: outside it, or with a key another boundary in the same place also has, it stays, and the part's late failure replaces what the page shows by then |
+
+A page is in use before its reads are answered, and one of them can fail 100 seconds later, so a boundary
+never holds, with the part that was read, something a reader may have typed or picked in meanwhile. A read
+made beside such a thing, the page's own or a component's, is caught where it is made and said where what it
+read would be, in an `ErrorAlert` whose `OnRetry` reads it again: `SearchPage`'s and `TreeSearchPage`'s stories
+beside their filters, what `ExploreTab` and `DeepDiveTab` read as they open, `HomePage`'s poll, `MyListsPage`'s
+lists below a new list's name, `FanonAxisPage`'s names below their search box, the comments and the
+recommendations above their box.
 
 Boundaries are the last resort for the *unexpected*, never the channel for an expected refusal; a
 refusal whose row moved under a list page, and one raised in a child panel whose visibility the host

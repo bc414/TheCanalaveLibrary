@@ -119,13 +119,19 @@ else
             if (StoryId.HasValue)
             {
                 @* Chapter reorder/delete + arc management (WU45) — edit-mode-only panels; the write
-                   services author-gate every mutation (server authority, WU24 principle). *@
+                   services author-gate every mutation (server authority, WU24 principle). Each reads for
+                   itself beside a form that is open by then, whose tags, characters and pairings no draft
+                   backs up, so a failed read stays in its own panel. *@
                 <div class="mt-8">
-                    <ChapterManagerPanel @ref="_chapterManager" StoryId="@StoryId.Value"
-                                         OnChaptersChanged="HandleChaptersMovedOrDeletedAsync" />
+                    <CanalaveErrorBoundary Label="chapters" Compact="true">
+                        <ChapterManagerPanel @ref="_chapterManager" StoryId="@StoryId.Value"
+                                             OnChaptersChanged="HandleChaptersMovedOrDeletedAsync" />
+                    </CanalaveErrorBoundary>
                 </div>
                 <div class="mt-8">
-                    <StoryArcManagerPanel @ref="_arcManager" StoryId="@StoryId.Value" />
+                    <CanalaveErrorBoundary Label="arcs" Compact="true">
+                        <StoryArcManagerPanel @ref="_arcManager" StoryId="@StoryId.Value" />
+                    </CanalaveErrorBoundary>
                 </div>
 
                 <div class="mt-8">

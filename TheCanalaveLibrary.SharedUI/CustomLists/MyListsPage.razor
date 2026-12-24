@@ -45,7 +45,11 @@
     @if (MyLists is null)
     {
         @* A list can be made before the lists are first read: once the reload after it has failed, none are on their way. *@
-        @if (Loader.OutOfDate is null)
+        @if (_loadError is not null)
+        {
+            <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadAsync" />
+        }
+        else if (Loader.OutOfDate is null)
         {
             <p class="text-(--color-text-muted)"><em>Loading…</em></p>
         }
@@ -103,12 +107,28 @@
     private IReadOnlyList<string>? _createErrors;
     private bool _createErrorsIsSessionExpired;
     private CustomListSummaryDto? _pendingDelete;
+    private string? _loadError; // the first read's, shown where the lists would be: a new list's name may be typed by then
+    private bool _loadErrorIsSessionExpired;
 
     private PageLoader Loader => field ??= new(Logger, "a member's lists", () => []);
 
     protected override async Task OnInitializedAsync()
     {
-        if (MyLists is null) await Loader.ShowAsync(ReadListsAsync); // restore-or-fetch
+        if (MyLists is null) await LoadAsync(); // restore-or-fetch
+    }
+
+    private async Task LoadAsync()
+    {
+        (_loadError, _loadErrorIsSessionExpired) = (null, false);
+        try
+        {
+            await Loader.ShowAsync(ReadListsAsync);
+        }
+        catch (Exception ex)
+        {
+            _loadError = Logger.UserMessageFor(ex, "Loading a member's lists failed unexpectedly");
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     private async Task<Action> ReadListsAsync()

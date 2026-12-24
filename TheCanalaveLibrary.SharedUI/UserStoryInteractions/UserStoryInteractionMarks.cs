@@ -6,10 +6,10 @@ namespace TheCanalaveLibrary.SharedUI;
 /// <summary>
 /// The viewer's interaction marks, as every page and section that shows them beside a story reads
 /// them. A WASM tab whose session expired after the page loaded still reads as signed in, and the
-/// read's refusal must never reach the error boundary that holds the page or section, so a
+/// read's refusal must never take the stories away, so a
 /// <see cref="SessionExpiredException"/> logs a Warning and the stories render unmarked. Only that
 /// refusal: any other failure is a fault, and an unmarked panel would show the viewer that the marks
-/// they hold are gone, so it reaches the boundary.
+/// they hold are gone, so it goes on to the caller.
 /// </summary>
 public static class UserStoryInteractionMarks
 {

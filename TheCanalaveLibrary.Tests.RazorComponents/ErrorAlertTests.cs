@@ -1,5 +1,7 @@
+using AngleSharp.Dom;
 using Bunit;
 using FluentAssertions;
+using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
@@ -63,5 +65,23 @@ public class ErrorAlertTests : BunitContext
 
         cut.FindAll("li").Should().HaveCount(2);
         cut.Find("a").TextContent.Trim().Should().Be("Sign in");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnRetry_OffersTryAgain_AndMarksThePartForTheSmokeTier(bool wired)
+    {
+        int retries = 0;
+        IRenderedComponent<ErrorAlert> cut = Render<ErrorAlert>(p =>
+        {
+            p.Add(a => a.Message, ExceptionPresenter.GenericMessage);
+            if (wired) p.Add(a => a.OnRetry, () => retries++);
+        });
+
+        cut.FindAll("[data-error-boundary]").Should().HaveCount(wired ? 1 : 0);
+        foreach (IElement button in cut.FindAll("button")) button.Click();
+
+        retries.Should().Be(wired ? 1 : 0);
     }
 }

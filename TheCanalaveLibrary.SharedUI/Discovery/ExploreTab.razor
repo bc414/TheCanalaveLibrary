@@ -114,7 +114,11 @@
                 }
 
                 <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-                    @if (_loading)
+                    @if (_openError is not null)
+                    {
+                        <ErrorAlert Message="@_openError" ShowSignIn="@_openErrorIsSessionExpired" OnRetry="OpenMapAsync" />
+                    }
+                    else if (_loading)
                     {
                         <p class="text-sm text-(--color-text-muted)"><em>Loading connections…</em></p>
                     }
@@ -254,6 +258,8 @@
     private int _familyPage = 1, _favoritersPage = 1, _favoritesPage = 1, _authoredPage = 1, _vouchedPage = 1;
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states = new Dictionary<int, UserStoryInteractionStateDto>();
     private bool _loading = true;
+    private string? _openError; // of what the tab reads as it opens, shown where the connections would be
+    private bool _openErrorIsSessionExpired;
     private bool _initialized;
 
     // ── Filter axes (WU-ExploreFilterAxes) — buffered per axis, applied as one DTO ─
@@ -263,6 +269,7 @@
     private IReadOnlyList<ShipFilterDto> _includedShips = [], _excludedShips = [];
     private IReadOnlyList<UserStoryInteractionTypeEnum> _excludedInteractions = [];
     private IReadOnlyList<UserStoryInteractionTypeEnum> _seedExcludedInteractions = [];
+    private bool _filterSeeded;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -270,32 +277,79 @@
         // prerender), and there is no point running the first pivot twice.
         if (!firstRender || _initialized) return;
         _initialized = true;
+        await OpenMapAsync();
+    }
 
-        // §8.7 defaults for the TreeSearch surface — the manual tabs' key, seeded since the
-        // matrix was created but consumerless until this WU (the Automatic tab uses
-        // AutoTreeSearch). Resolved BEFORE the first pivot so the pane is never briefly
-        // unfiltered, and reflected in the panel so the checkboxes match the query behind them.
-        // Anonymous viewers get the system row back but the server ignores interaction
-        // exclusions without a viewer, so the panel stays hidden for them.
-        if (CurrentUserId is not null)
+    // Caught here and not by the tab's boundary: a connection type may be switched, and a filter picked, by the time a
+    // read fails.
+    private async Task OpenMapAsync()
+    {
+        (_openError, _openErrorIsSessionExpired) = (null, false);
+        try
         {
-            _excludedInteractions =
-                await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.TreeSearch);
-            _seedExcludedInteractions = _excludedInteractions;
-            _filter = BuildFilter();
-            if (_root is not null) await ApplyFiltersAsync(); // Reset meanwhile, which read its connections unfiltered
+            await ReadMapAsync().UnlessOvertaken(() => _loads, Logger);
         }
-
-        ManualTreeNode? root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
-        int pruned = 0;
-        if (root is not null)
-            (root, pruned) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, root, _displays);
-        if (_root is not null) return; // Reset meanwhile: the map begun with it stands
-        (_root, _prunedCount) = (root, pruned);
-        _selected = _root;
-        await LoadPivotAsync();
+        catch (Exception ex)
+        {
+            ShowOpenError(ex);
+        }
         StateHasChanged();
-        if (pruned > 0) await PersistTreeAsync();
+        if (_prunedCount > 0) await PersistTreeAsync();
+    }
+
+    private void ShowOpenError(Exception ex)
+    {
+        _openError = Logger.UserMessageFor(ex, "Opening tree {TreeKey} failed unexpectedly", TreeKey);
+        _openErrorIsSessionExpired = ex is SessionExpiredException;
+    }
+
+    private async Task ReadMapAsync()
+    {
+        int load = _loads;
+        // Before the map, which opens the filters. Another load means Reset meanwhile: the map begun with it stands.
+        if (!await SeedFilterAsync() || load != _loads) return;
+        if (_root is null)
+        {
+            ManualTreeNode? root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
+            int pruned = 0;
+            if (root is not null)
+                (root, pruned) = await ManualTreeStore.RestoreAsync(DeviceStore, ManualTree, TreeKey, root, _displays);
+            if (load != _loads) return;
+            (_root, _prunedCount) = (root, pruned);
+            _selected = _root;
+        }
+        await LoadPivotAsync();
+    }
+
+    // §8.7 defaults for the TreeSearch surface — the manual tabs' key (the Automatic tab uses AutoTreeSearch). Read
+    // before any pivot, Reset's included, so the pane is never briefly unfiltered, and reflected in the panel so the
+    // checkboxes match the query behind them. Anonymous viewers get the system row back but the server ignores
+    // interaction exclusions without a viewer, so the panel stays hidden for them. False when they could not be read,
+    // which shows in place of the connections, whose Try again reads them anew.
+    private async Task<bool> SeedFilterAsync()
+    {
+        if (_filterSeeded || CurrentUserId is null) return true;
+        int load = _loads;
+        try
+        {
+            IReadOnlyList<UserStoryInteractionTypeEnum> defaults =
+                await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.TreeSearch);
+            if (!_filterSeeded) // or another read of them was answered first
+            {
+                _filterSeeded = true;
+                _excludedInteractions = _seedExcludedInteractions = defaults;
+                _filter = BuildFilter();
+            }
+        }
+        catch (Exception ex) when (_filterSeeded || load != _loads)
+        {
+            Logger.LogUnshown(ex, "Reading the default filter of tree {TreeKey} failed beside a later read of it", TreeKey);
+        }
+        catch (Exception ex)
+        {
+            ShowOpenError(ex);
+        }
+        return _filterSeeded;
     }
 
     private async Task SelectNodeAsync(ManualTreeNode node)
@@ -316,6 +370,7 @@
     {
         _loads++;
         _neighbors = null;
+        (_openError, _openErrorIsSessionExpired) = (null, false);
         _familyPage = _favoritersPage = _favoritesPage = _authoredPage = _vouchedPage = 1;
         _familyItems.Clear(); _favoriterItems.Clear(); _favoriteItems.Clear(); _authoredItems.Clear(); _vouchedItems.Clear();
     }
@@ -334,6 +389,7 @@
         bool append = appendFamily || appendFavoriters || appendFavorites || appendAuthored || appendVouched;
         _loading = !append;
         StateHasChanged();
+        if (!await SeedFilterAsync() || load != _loads) return;
 
         ManualTreeNeighborsDto neighbors;
         if (_selected.IsStory)
@@ -427,6 +483,7 @@
             case "authoredFromUser": _authoredFromUser = change.IsOn; break;
             case "vouchFromUser": _vouchFromUser = change.IsOn; break;
         }
+        if (_selected is null) return; // the map is still to be opened, and is read with it then
         ResetPages();
         await LoadPivotAsync();
     }
