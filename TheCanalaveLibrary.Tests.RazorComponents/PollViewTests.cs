@@ -79,6 +79,44 @@ public class PollViewTests : BunitContext
         raised.Should().ContainSingle().Which.Should().BeSameAs(refreshed);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HidingOrShowingTheNameAlone_IsSentWithTheOptionsAsStored(bool hidden)
+    {
+        PollDto poll = VotedPoll(70) with { AnonymityMode = PollAnonymityMode.VoterChoice, ViewerVotedAnonymously = hidden };
+        _polls.NextVoteResult = poll with { ViewerVotedAnonymously = !hidden };
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p.Add(c => c.Poll, poll).Add(c => c.CurrentUserId, 5));
+        cut.FindButton("Update vote").HasAttribute("disabled").Should().BeTrue("nothing differs from the stored vote");
+
+        HideMyName(cut).Change(!hidden);
+        cut.FindButton("Update vote").HasAttribute("disabled").Should().BeFalse();
+        cut.FindButton("Update vote").Click();
+
+        _polls.LastVote!.Value.OptionIds.Should().Equal(70);
+        _polls.LastVote.Value.Anonymously.Should().Be(!hidden);
+        cut.FindButton("Update vote").HasAttribute("disabled").Should().BeTrue("the new choice is the stored one");
+    }
+
+    [Fact]
+    public void HidingTheName_WithNothingVotedOrNoLongerOffered_LeavesNothingToSend()
+    {
+        PollDto poll = VotedPoll(70) with { AnonymityMode = PollAnonymityMode.VoterChoice, ViewerVotedOptionIds = [] };
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p.Add(c => c.Poll, poll).Add(c => c.CurrentUserId, 5));
+
+        HideMyName(cut).Change(true);
+
+        cut.FindButton("Vote").HasAttribute("disabled").Should().BeTrue("no option is picked");
+
+        // Read again, once the owner has stopped the poll from asking and the viewer has voted in another tab.
+        cut.Render(p => p.Add(c => c.Poll, VotedPoll(70)));
+
+        cut.FindButton("Update vote").HasAttribute("disabled").Should().BeTrue("the box is gone");
+    }
+
+    private static AngleSharp.Dom.IElement HideMyName(IRenderedComponent<PollView> cut) =>
+        cut.FindAll("label").Single(l => l.TextContent.Contains("Hide my name")).QuerySelector("input")!;
+
     // The viewer's stored vote is Sinnoh (70), and an action has the poll read again.
     [Theory]
     [InlineData("Update vote", new[] { 71 }, new[] { 70, 71, 72 }, true, 70, new[] { 70, 71 })]
@@ -110,14 +148,12 @@ public class PollViewTests : BunitContext
         IRenderedComponent<PollView> cut = Render<PollView>(p => p
             .Add(c => c.Poll, poll).Add(c => c.CurrentUserId, 5).Add(c => c.CanManage, true).Add(c => c.ShowArchiveToggle, true));
         foreach (int id in clicked) cut.FindAll("input[name='poll-7']")[id - 70].Change(true);
-        if (hideClicked) Hide().Change(true);
+        if (hideClicked) HideMyName(cut).Change(true);
 
         await cut.FindButton(button).ClickAsync(new());
 
         cut.FindAll("input[name='poll-7']").Select(i => i.HasAttribute("checked")).Should().Equal(options.Select(ticked.Contains));
-        Hide().HasAttribute("checked").Should().BeTrue("it was picked, or not touched and stored so since");
-
-        AngleSharp.Dom.IElement Hide() => cut.FindAll("label").Single(l => l.TextContent.Contains("Hide my name")).QuerySelector("input")!;
+        HideMyName(cut).HasAttribute("checked").Should().BeTrue("it was picked, or not touched and stored so since");
     }
 
     [Theory]
@@ -209,11 +245,11 @@ public class PollViewTests : BunitContext
     private sealed class FakePollWriteService : IPollWriteService
     {
         public PollDto? NextVoteResult { get; set; }
-        public (int PollId, int[] OptionIds)? LastVote { get; private set; }
+        public (int PollId, int[] OptionIds, bool Anonymously)? LastVote { get; private set; }
 
         public Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously)
         {
-            LastVote = (pollId, optionIds);
+            LastVote = (pollId, optionIds, voteAnonymously);
             return Task.FromResult(NextVoteResult);
         }
 

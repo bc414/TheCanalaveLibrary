@@ -353,6 +353,14 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
 
         PollDto voter2View = await GetPollAsync(pollId, _voter2Id);
         voter2View.ViewerVotedAnonymously.Should().BeTrue();
+
+        // The same options sent again with the other choice: each vote stays, and its name follows.
+        await VoteAsync(pollId, _voterId, [optionId], anonymously: true);
+        await VoteAsync(pollId, _voter2Id, [optionId], anonymously: false);
+
+        option = (await GetPollAsync(pollId, _authorId)).Options.Single(o => o.PollOptionId == optionId);
+        option.VoteCount.Should().Be(2);
+        option.PublicVoters.Should().ContainSingle().Which.UserId.Should().Be(_voter2Id);
     }
 
     // ── Update: config lock + option reconcile + LastEditedAt stamping ───────────

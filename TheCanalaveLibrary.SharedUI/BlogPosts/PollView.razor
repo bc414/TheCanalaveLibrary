@@ -154,7 +154,7 @@
     {
         <div class="flex flex-wrap items-center gap-3">
             <button type="button"
-                    disabled="@(_busy || !SelectionChanged)"
+                    disabled="@(_busy || !VoteChanged)"
                     @onclick="SubmitVoteAsync"
                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
                 @(Poll.ViewerVotedOptionIds.Length > 0 ? "Update vote" : "Vote")
@@ -286,7 +286,11 @@
 
     private bool CanSelect => CurrentUserId is not null && Poll.Status == PollStatus.Open;
 
-    private bool SelectionChanged => !Picked.Options.SetEquals(Poll.ViewerVotedOptionIds);
+    // Hiding the name is part of a vote, so it is something to send only once there is one, and only while the poll
+    // offers the choice: the owner can withdraw it between the tick and the vote.
+    private bool VoteChanged => !Picked.Options.SetEquals(Poll.ViewerVotedOptionIds)
+        || (Poll.AnonymityMode == PollAnonymityMode.VoterChoice && Poll.ViewerVotedOptionIds.Length > 0
+            && Picked.Anonymously != Poll.ViewerVotedAnonymously);
 
     private string StatusLabel => Poll.Status switch
     {
