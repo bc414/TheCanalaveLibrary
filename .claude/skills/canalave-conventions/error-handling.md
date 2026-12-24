@@ -64,6 +64,10 @@ sites follow `logging.md` "No silent catches": typed→translate (no log needed)
 Long-form editors back up their draft with `DraftAutosave` (`SharedUI/Drafts/`); a successful
 submit clears the form's own backup (the rule, and why it is device-local: `.claude/rules/layers/error-handling.md`).
 A stored draft on offer leaves the device only once it is restored or discarded.
+A draft holds all that its form holds, the choices as well as the texts (`RestoredDraftTests` holds each
+editor to it), and a restore names what can no longer be brought back, such as a tag deleted since
+(`OnRestore` answers with it, which no test asks of a new editor). What the page itself changes in the
+form is no change of the user's: the page tells the backup with `DraftAutosave.Rebase`.
 Drafts are the user's own unsaved input on their own device — not server state; no sanitization
 concern until submit (sanitize-on-save unchanged).
 

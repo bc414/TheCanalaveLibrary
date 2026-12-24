@@ -186,14 +186,20 @@
         {
             ["Title"] = _viewModel.Title,
             ["Content"] = await _form.GetContentAsync(),
+            ["Rating"] = _viewModel.Rating.ToString(),
+            ["HasSpoilers"] = _viewModel.HasSpoilers.ToString(),
         };
     }
 
-    private async Task RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
+    private async Task<IReadOnlyList<string>> RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
     {
-        if (_form is null) return;
-        _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
+        if (_form is null) return [];
+        // What can fail comes first, so that a draft not restored leaves the form's other fields as they were.
         await _form.SetContentAsync(fields.GetValueOrDefault("Content") ?? string.Empty);
+        _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
+        if (Enum.TryParse(fields.GetValueOrDefault("Rating"), out Rating rating)) _viewModel.Rating = rating;
+        if (bool.TryParse(fields.GetValueOrDefault("HasSpoilers"), out bool hasSpoilers)) _viewModel.HasSpoilers = hasSpoilers;
         StateHasChanged();
+        return [];
     }
 }

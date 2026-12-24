@@ -492,17 +492,33 @@ else
         ["TopAuthorsNote"] = topNote,
         ["BottomAuthorsNote"] = bottomNote,
         ["VersionName"] = _viewModel.VersionName,
+        ["Rating"] = _viewModel.Rating?.ToString(),
     };
 
-    private async Task RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
+    private async Task<IReadOnlyList<string>> RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
     {
-        if (_form is null) return;
-        _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
-        _viewModel.VersionName = fields.GetValueOrDefault("VersionName");
+        if (_form is null) return [];
+        // What can fail comes first, so that a draft not restored leaves the form's other fields as they were.
         await _form.SetChapterTextAsync(fields.GetValueOrDefault("ChapterText") ?? string.Empty);
         await _form.SetTopNoteAsync(fields.GetValueOrDefault("TopAuthorsNote"));
         await _form.SetBottomNoteAsync(fields.GetValueOrDefault("BottomAuthorsNote"));
+        _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
+        _viewModel.VersionName = fields.GetValueOrDefault("VersionName");
+        bool leftOut = false;
+        if (fields.TryGetValue("Rating", out string? rating))
+        {
+            _viewModel.Rating = AllowedRating(Enum.TryParse(rating, out Rating picked) ? picked : null);
+            leftOut = _viewModel.Rating?.ToString() != rating;
+        }
         StateHasChanged();
+        return leftOut ? [$"Your draft came back without its version rating, {rating}, which this version can no longer have: it takes the story's."] : [];
+    }
+
+    // The default version has the story's rating and another version none below it; null takes the story's.
+    private Rating? AllowedRating(Rating? rating)
+    {
+        Rating? story = EditSource?.StoryRating; // null for a new chapter, whose form offers no rating
+        return _currentVersion is { IsPrimary: false } ? (rating < story ? null : rating) : (rating == story ? rating : null);
     }
 
     // ── File import (WU38d — modes 1/2) ───────────────────────────────
@@ -754,10 +770,10 @@ else
             (_currentVersion, EditSource, Versions, _versionCount) = (current, source, versions, versions.Length);
             // A new default is judged by the rating stored, which another tab may have changed: the form shows the one refused.
             bool changed = _viewModel.Rating != _storedFields.Rating;
-            if (!changed) _viewModel.Rating = source.RawRating;
-            if (current.IsPrimary ? _viewModel.Rating != source.StoryRating : _viewModel.Rating < source.StoryRating)
-                _viewModel.Rating = null; // inherits the story's
-            if (!changed) _storedFields.Rating = _viewModel.Rating; // no change of the author's
+            _viewModel.Rating = AllowedRating(changed ? _viewModel.Rating : source.RawRating);
+            if (changed) return;
+            _storedFields.Rating = _viewModel.Rating; // no change of the author's
+            _autosave?.Rebase("Rating", _viewModel.Rating?.ToString());
         };
     }
 

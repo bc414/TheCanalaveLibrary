@@ -33,11 +33,16 @@ public class DraftAutosaveTests : BunitContext
 
     private IRenderedComponent<DraftAutosave> RenderAutosave(
         Dictionary<string, string?> currentContent,
-        List<IReadOnlyDictionary<string, string?>>? restored = null)
+        List<IReadOnlyDictionary<string, string?>>? restored = null,
+        params string[] leftOut)
         => Render<DraftAutosave>(p => p
             .Add(a => a.DraftKey, Key)
             .Add(a => a.Capture, () => Task.FromResult<Dictionary<string, string?>?>(currentContent))
-            .Add(a => a.OnRestore, fields => restored?.Add(fields)));
+            .Add(a => a.OnRestore, fields =>
+            {
+                restored?.Add(fields);
+                return Task.FromResult<IReadOnlyList<string>>(leftOut);
+            }));
 
     [Fact]
     public void NoStoredDraft_ShowsNoBanner()
@@ -76,6 +81,19 @@ public class DraftAutosaveTests : BunitContext
         restored.Should().ContainSingle();
         restored[0]["Title"].Should().Be("recovered title");
         cut.Markup.Should().NotContain("unsaved draft"); // banner gone
+        cut.FindAll("[role=alert]").Should().BeEmpty("all of it came back");
+    }
+
+    [Fact]
+    public void ARestoreThatLeavesSomethingOut_SaysWhat_WhereTheDraftWasOffered()
+    {
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(new() { ["Title"] = "recovered title" }));
+        IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "old" }, leftOut: "Your draft came back without Drama.");
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Restore it"));
+
+        cut.FindButton("Restore it").Click();
+
+        cut.Find("[role=alert]").TextContent.Trim().Should().Be("Your draft came back without Drama.");
     }
 
     [Fact]
@@ -124,7 +142,7 @@ public class DraftAutosaveTests : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(new() { ["Title"] = "recovered" }));
-        TaskCompletionSource filled = new();
+        TaskCompletionSource<IReadOnlyList<string>> filled = new();
         int fills = 0;
         IRenderedComponent<DraftAutosave> cut = Render<DraftAutosave>(p => p
             .Add(a => a.DraftKey, Key)
@@ -133,7 +151,7 @@ public class DraftAutosaveTests : BunitContext
 
         // The buttons are disabled, but on a circuit a second press may already be on its way.
         Task[] presses = [.. new[] { "Restore it", "Restore it", "Discard" }.Select(text => cut.FindButton(text).ClickAsync(new()))];
-        filled.SetResult();
+        filled.SetResult([]);
         await Task.WhenAll(presses);
 
         fills.Should().Be(1);
@@ -170,7 +188,11 @@ public class DraftBackupTests : BunitContext
             .Add(a => a.DraftKey, Key)
             .Add(a => a.Interval, TimeSpan.FromMilliseconds(150))
             .Add(a => a.Capture, async () => new() { ["Text"] = await _browser.InvokeOnceAsync<string>("canalaveEditor.getHtml") })
-            .Add(a => a.OnRestore, fields => _browser.InvokeOnceAsync<object?>("canalaveEditor.loadHtml", null, fields["Text"])));
+            .Add(a => a.OnRestore, async fields =>
+            {
+                await _browser.InvokeOnceAsync<object?>("canalaveEditor.loadHtml", null, fields["Text"]);
+                return [];
+            }));
     }
 
     /// <summary>The drafts on the device but for untouched copies of the stored text, which the next visit drops.</summary>
@@ -280,6 +302,22 @@ public class DraftBackupTests : BunitContext
         await cut.InvokeAsync(() => cut.Instance.ClearAsync(saved: new() { ["Text"] = "saved" }));
 
         await EventuallyAsync(() => Kept().Should().Equal("typed since"));
+    }
+
+    // A rating read again after a press, say. The next visit would offer the form's old text over one stored elsewhere since.
+    [Fact]
+    public async Task WhatThePageItselfHasChangedInTheForm_IsNotBackedUp_AndWhatIsTypedAfterItIs()
+    {
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BeGreaterThan(1)); // the first is what was loaded
+        await cut.InvokeAsync(() => cut.Instance.Rebase("Text", _browser.Html = "the page's"));
+
+        int calls = _browser.Calls("canalaveEditor.getHtml");
+        await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BeGreaterThan(calls + 2));
+        Kept().Should().BeEmpty();
+
+        _browser.Html = "typed";
+        await EventuallyAsync(() => Kept().Should().Equal("typed"));
     }
 
     [Fact]

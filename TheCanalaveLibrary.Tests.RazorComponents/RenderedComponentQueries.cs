@@ -1,11 +1,13 @@
+using System.Reflection;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Element lookups many component tests share. Button text isn't a CSS selector, so a button is
+/// Element lookups many component tests share, and an editor's backup round. Button text isn't a CSS selector, so a button is
 /// found by its exact trimmed text rather than a brittle <c>:contains()</c> compound selector.
 /// </summary>
 public static class RenderedComponentQueries
@@ -18,4 +20,9 @@ public static class RenderedComponentQueries
     public static int SignInLinks<TComponent>(this IRenderedComponent<TComponent> cut)
         where TComponent : IComponent =>
         cut.FindAll("a").Count(a => a.TextContent.Trim() == "Sign in");
+
+    /// <summary>Has an editor's page back its form up now, where its timer would only ten seconds later.</summary>
+    public static Task BackUpDraftAsync(this IRenderedComponent<IComponent> cut) =>
+        cut.InvokeAsync(() => (Task)typeof(DraftAutosave).GetMethod("BackUpAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(cut.FindComponent<DraftAutosave>().Instance, null)!);
 }

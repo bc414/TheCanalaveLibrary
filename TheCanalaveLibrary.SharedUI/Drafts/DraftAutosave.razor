@@ -11,10 +11,10 @@
    previous session/teardown, and (2) autosaves the in-progress draft every 10 seconds while
    the user edits. The hosting editor supplies Capture (pull current field values — same
    pull-don't-push contract as EditorView) and OnRestore (apply a draft back onto the form), and
-   calls ClearAsync via @ref after a successful submit. A form nobody typed in is not backed up
-   (current == baseline is skipped), except where the browser's first answer came late or was lost,
-   since what was typed by then cannot be told from what was loaded: if the content is changed
-   elsewhere before the next visit, that visit offers the untouched copy as a draft.
+   calls ClearAsync via @ref after a successful submit and Rebase where it changes the form itself.
+   A form nobody typed in is not backed up (current == baseline is skipped), except where the browser's
+   first answer came late or was lost, since what was typed by then cannot be told from what was loaded:
+   if the content is changed elsewhere before the next visit, that visit offers the untouched copy as a draft.
    A stored draft leaves the device only once it is restored or discarded: until then every backup
    keeps it beside the form's own, and a later visit offers each of them. *@
 
@@ -40,6 +40,7 @@
             </span>
         </div>
     }
+    <InlineAlert Messages="@_leftOut" Variant="InlineAlertVariant.Info" />
     <ErrorAlert Message="@_restoreError" />
 </div>
 
@@ -48,13 +49,14 @@
     [Parameter, EditorRequired] public string DraftKey { get; set; } = default!;
 
     /// <summary>
-    /// Pulls the editor's current field values. Return null to skip a tick (form not ready).
+    /// Pulls the editor's current field values, all that its form holds. Return null to skip a tick (form not ready).
     /// May be called before Quill finishes initializing — throwing is tolerated (tick skipped).
     /// </summary>
     [Parameter, EditorRequired] public Func<Task<Dictionary<string, string?>?>> Capture { get; set; } = default!;
 
-    /// <summary>Applies a restored draft's fields back onto the form (including Quill content).</summary>
-    [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> OnRestore { get; set; }
+    /// <summary>Applies a restored draft's fields back onto the form (including Quill content), and answers with a message
+    /// naming each thing that can no longer be brought back, such as a tag deleted since.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyDictionary<string, string?>, Task<IReadOnlyList<string>>> OnRestore { get; set; } = default!;
 
     /// <summary>The time between two backups. Tests shorten it.</summary>
     [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
@@ -63,6 +65,7 @@
     private bool _storedRead;        // until the device has answered, nothing is saved over what it may hold
     private bool _restoring;         // meanwhile the form is half filled, and nothing of it is backed up
     private string? _restoreError;
+    private IReadOnlyList<string> _leftOut = []; // of the draft restored last
     private int _presses;            // counts restores, discards and submits: a round begun before one is dropped
     private string? _baselineJson;   // the loaded (already-persisted) content — never worth saving
     private DraftEnvelope? _own;     // what the device holds of the form itself
@@ -200,7 +203,7 @@
         _presses++;
         try
         {
-            await OnRestore.InvokeAsync(draft.Fields);
+            _leftOut = await OnRestore(draft.Fields);
             // Restored content is now unsaved editor state again — the device keeps it until submit
             // clears it, so a second teardown before submit still finds it.
             _own = draft;
@@ -246,6 +249,16 @@
         {
             Logger.LogWarning(ex, "Clearing the draft backup {DraftKey} failed", DraftKey);
         }
+    }
+
+    /// <summary>Call via @ref when the page itself has changed a field of the form, such as a rating read again. That is no
+    /// change of the user's: an untouched form would be backed up, and offered as a draft once its text is changed elsewhere.</summary>
+    public void Rebase(string field, string? value)
+    {
+        if (string.IsNullOrEmpty(_baselineJson)) return; // none yet, or all that the form holds counts as typed
+        Dictionary<string, string?> baseline = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(_baselineJson)!;
+        baseline[field] = value;
+        _baselineJson = FieldsJson(baseline);
     }
 
     private static string FieldsJson(Dictionary<string, string?> fields)

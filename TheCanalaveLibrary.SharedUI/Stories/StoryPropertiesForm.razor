@@ -113,7 +113,8 @@
     </div>
 
     @* ── Tags ────────────────────────────────────────────────────────────────── *@
-    <div class="flex flex-col gap-6">
+    @* Made anew for a restored draft: a selector takes its chips once. *@
+    <div class="flex flex-col gap-6" @key="_restores">
         <p class="text-sm font-semibold text-(--color-text)">Tags</p>
 
         @* Characters + per-entry detail + pairings. A species may repeat with distinct custom names,
@@ -395,41 +396,75 @@
         if (_editor is not null) await _editor.SetHtmlAsync(html);
     }
 
-    protected override void OnInitialized()
+    // Character chips arrive via InitialCharacterChips (positional), never by their type.
+    protected override void OnInitialized() => FillTags(
+        InitialTagsByType?.SelectMany(t => t.Value) ?? [],
+        InitialFlatTags ?? [],
+        (InitialCharacters ?? []).Zip(InitialCharacterChips ?? [], (dto, chip) => new StoryCharacterRow(chip, dto)),
+        InitialPairings ?? []);
+
+    private void FillTags(IEnumerable<TagChipDto> flatChips, IEnumerable<StoryTagDTO> flatTags,
+        IEnumerable<StoryCharacterRow> characters, IEnumerable<StoryCharacterPairingDto> pairings)
     {
-        if (InitialTagsByType is not null)
+        ILookup<TagTypeEnum, TagChipDto> chips = flatChips.ToLookup(c => c.TagTypeId);
+        _settingChips   = chips[TagTypeEnum.Setting].ToList();
+        _genreChips     = chips[TagTypeEnum.Genre].ToList();
+        _cwChips        = chips[TagTypeEnum.ContentWarning].ToList();
+        _crossoverChips = chips[TagTypeEnum.CrossoverFandom].ToList();
+        _characterRows  = characters.ToList();
+        _pairings       = pairings.ToList();
+
+        _flatOverlayMap.Clear();
+        _genrePriorityMap.Clear();
+        foreach (StoryTagDTO t in flatTags)
         {
-            foreach ((TagTypeEnum type, IReadOnlyList<TagChipDto> chips) in InitialTagsByType)
-            {
-                switch (type)
-                {
-                    // Character chips arrive via InitialCharacterChips (positional) — not here.
-                    case TagTypeEnum.Setting:   _settingChips   = chips.ToList(); break;
-                    case TagTypeEnum.Genre:     _genreChips     = chips.ToList(); break;
-                    case TagTypeEnum.ContentWarning:  _cwChips       = chips.ToList(); break;
-                    case TagTypeEnum.CrossoverFandom: _crossoverChips = chips.ToList(); break;
-                }
-            }
+            if (t.CustomName is not null || t.Nuance is not null)
+                _flatOverlayMap[t.TagId] = (t.CustomName, t.Nuance);
+            if (t.TagTypeEnum == TagTypeEnum.Genre)
+                _genrePriorityMap[t.TagId] = t.Priority;
         }
-
-        if (InitialCharacters is not null && InitialCharacterChips is not null)
-            _characterRows = InitialCharacters.Zip(InitialCharacterChips, (dto, chip) => new StoryCharacterRow(chip, dto)).ToList();
-
-        if (InitialFlatTags is not null)
-        {
-            foreach (StoryTagDTO t in InitialFlatTags)
-            {
-                if (t.CustomName is not null || t.Nuance is not null)
-                    _flatOverlayMap[t.TagId] = (t.CustomName, t.Nuance);
-                if (t.TagTypeEnum == TagTypeEnum.Genre)
-                    _genrePriorityMap[t.TagId] = t.Priority;
-            }
-        }
-
-        if (InitialPairings is not null)
-            _pairings = InitialPairings.ToList();
 
         RebuildViewModel();
+    }
+
+    private int _restores;
+
+    /// <summary>Puts a draft's tags, characters and pairings in the place of the form's own, and answers with messages naming
+    /// what could not come back.</summary>
+    /// <param name="chips">The draft's tags as the site has them now, by their ids.</param>
+    /// <param name="names">What each was called when the draft was kept.</param>
+    public List<string> RestoreTags(StoryUpdateDTO draft, IReadOnlyDictionary<int, TagChipDto> chips, IReadOnlyDictionary<int, string> names)
+    {
+        List<StoryTagDTO> flatTags = draft.StoryTags.OfType<StoryTagDTO>().Where(t => !isGone(t.TagId, t.TagTypeEnum)).ToList();
+        List<StoryCharacterRow> characters = draft.StoryCharacters
+            .Select(c => new StoryCharacterRow(chips.GetValueOrDefault(c.CharacterTagId) ?? new TagChipDto { TagName = names[c.CharacterTagId] }, c)).ToList();
+        List<StoryCharacterRow> goneCharacters = characters.Where(r => isGone(r.Dto.CharacterTagId, TagTypeEnum.Character)).ToList();
+        string[] goneTags =
+        [
+            .. draft.StoryTags.Where(t => isGone(t.TagId, t.TagTypeEnum)).Select(t => named(t.TagId, t.CustomName)),
+            .. goneCharacters.Select(r => named(r.Dto.CharacterTagId, r.Dto.CustomName)),
+        ];
+        string[] brokenPairings =
+        [
+            .. draft.StoryCharacterPairings.Where(p => p.MemberIndexes.Any(m => goneCharacters.Contains(characters[m])))
+                .Select(p => ShipFilterDto.JoinMemberNames(p.PairingType, p.MemberIndexes.Select(m => characters[m].Name))),
+        ];
+
+        FillTags(flatTags.Select(t => chips[t.TagId]), flatTags, characters, draft.StoryCharacterPairings);
+        // Only once all stand in their places, by which the pairings name them.
+        foreach (StoryCharacterRow gone in goneCharacters) RemoveCharacterRow(gone);
+        _restores++;
+
+        List<string> leftOut = [];
+        if (goneTags.Length > 0)
+            leftOut.Add($"Your draft came back without these tags, which the site no longer has as you picked them: {string.Join(", ", goneTags)}.");
+        if (brokenPairings.Length > 0)
+            leftOut.Add($"These pairings have lost a character, and are gone where only one was left: {string.Join(", ", brokenPairings)}.");
+        return leftOut;
+
+        // One that a moderator has given another type since is as good as gone. The form may hold it under both types.
+        bool isGone(int tagId, TagTypeEnum picked) => chips.GetValueOrDefault(tagId)?.TagTypeId != picked;
+        string named(int tagId, string? customName) => customName is null ? names[tagId] : $"{customName} ({names[tagId]})";
     }
 
     // ── Character handlers (row-based — WU-TagFanon) ──────────────────────────
@@ -577,6 +612,8 @@
             .._cwChips.Select(c       => FlatTag(c, TagTypeEnum.ContentWarning, TagPriority.Primary)),
             .._crossoverChips.Select(c => FlatTag(c, TagTypeEnum.CrossoverFandom, TagPriority.Primary)),
         ];
+        ViewModel.TagNames = _settingChips.Concat(_genreChips).Concat(_cwChips).Concat(_crossoverChips).Concat(_characterRows.Select(r => r.Chip))
+            .DistinctBy(c => c.TagId).OrderBy(c => c.TagId).ToDictionary(c => c.TagId, c => c.TagName);
     }
 
     private StoryTagDTO FlatTag(TagChipDto chip, TagTypeEnum type, TagPriority priority)

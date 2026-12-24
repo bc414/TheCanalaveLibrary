@@ -716,6 +716,52 @@ public class ChapterEditorPageErrorTests : BunitContext
         cut.Markup.Should().Contain("This is the default version").And.NotContain("out of date");
     }
 
+    // The form of the default version shows no rating to change, so one brought back there could be neither seen nor saved.
+    [Theory]
+    [InlineData(Rating.E, false, Rating.T)]
+    [InlineData(Rating.M, false, null)]
+    [InlineData(Rating.E, true, null)]
+    public async Task ADraftsVersionRating_ComesBack_WhereTheVersionCanStillHaveIt_AndIsNamedElsewhere(Rating storyRating, bool isDefaultNow, Rating? back)
+    {
+        (_addedVersion, _default) = (new CreateChapterDto(), ContentId + 1);
+        IRenderedComponent<ChapterEditorPage> open() => Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+        IRenderedComponent<ChapterEditorPage> left = open();
+        left.Find("select[aria-label='Version Rating']").Change("T");
+        Dictionary<string, string?>? draft = await left.InvokeAsync(() => left.FindComponent<DraftAutosave>().Instance.Capture());
+        _storyRating = storyRating;
+        if (isDefaultNow) _default = ContentId;
+        IRenderedComponent<ChapterEditorPage> opened = open();
+
+        IReadOnlyList<string> leftOut = await opened.InvokeAsync(() => opened.FindComponent<DraftAutosave>().Instance.OnRestore(draft!));
+
+        opened.FindComponent<ChapterPropertiesForm>().Instance.ViewModel.Rating.Should().Be(back);
+        leftOut.Where(m => m.Contains("version rating, T,")).Should().HaveCount(back is null ? 1 : 0);
+    }
+
+    // Backed up, this tab's text would be offered as an unsaved draft once another tab has stored a newer one.
+    [Fact]
+    public async Task ARatingReadAgainInAnUntouchedForm_IsNotBackedUp()
+    {
+        (_addedVersion, _default) = (new CreateChapterDto(), ContentId + 1);
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+        _rawRating = Rating.T; // another tab's save
+
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
+        cut.FindComponent<ChapterPropertiesForm>().Instance.ViewModel.Rating.Should().Be(Rating.T);
+        await cut.BackUpDraftAsync();
+
+        JSInterop.Invocations["canalaveDeviceStore.save"].Should().BeEmpty();
+        cut.Find("#chapter-title").Change("Typed");
+        await cut.BackUpDraftAsync();
+        JSInterop.Invocations["canalaveDeviceStore.save"].Should().ContainSingle();
+    }
+
     [Fact]
     public async Task AVersionAddedToARenumberedChapter_Opens()
     {

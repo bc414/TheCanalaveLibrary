@@ -203,14 +203,21 @@
         {
             ["Title"] = _viewModel.Title,
             ["Content"] = await _form.GetContentAsync(),
+            ["NotifyAllUsers"] = _viewModel.NotifyAllUsers.ToString(),
+            // Only where the moderator has changed it: a post published since would be taken down by the save.
+            ["IsPublished"] = _viewModel.IsPublished == EditSource?.IsPublished ? null : _viewModel.IsPublished.ToString(),
         };
     }
 
-    private async Task RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
+    private async Task<IReadOnlyList<string>> RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
     {
-        if (_form is null) return;
-        _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
+        if (_form is null) return [];
+        // What can fail comes first, so that a draft not restored leaves the form's other fields as they were.
         await _form.SetContentAsync(fields.GetValueOrDefault("Content") ?? string.Empty);
+        _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
+        if (bool.TryParse(fields.GetValueOrDefault("NotifyAllUsers"), out bool notifyAllUsers)) _viewModel.NotifyAllUsers = notifyAllUsers;
+        if (bool.TryParse(fields.GetValueOrDefault("IsPublished"), out bool isPublished)) _viewModel.IsPublished = isPublished;
         StateHasChanged();
+        return [];
     }
 }

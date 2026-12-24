@@ -45,6 +45,9 @@ public class StoryPropertiesViewModel : EditorFormViewModel
     public List<StoryCharacterDto> SelectedCharacters { get; set; } = new();
     public List<StoryCharacterPairingDto> SelectedPairings { get; set; } = new();
 
+    /// <summary>The names of the tags selected, by their ids: a tag deleted since a draft was kept is named from here.</summary>
+    public Dictionary<int, string> TagNames { get; set; } = new();
+
     // ── "Also posted on" external links + original dates (reframe, WU38d) ──
     public List<StoryExternalLinkEditDto> ExternalLinks { get; set; } = new();
     public DateOnly? OriginalPublishedDate { get; set; }

@@ -1268,12 +1268,6 @@ next id: TA-0455
 - code: TheCanalaveLibrary.Core/BlogPosts/PollRules.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
 - added: 2026-12-24
 
-### TA-0431 · bug · A restored draft of a story leaves out its rating, status, tags and characters without a word
-- do: the backup of the story form keeps all that the form holds, its rating, its status when published, its tags, characters, pairings, links and dates too, and `Restore it` brings them back; what can no longer be brought back, as a tag deleted since, is named
-- why: only the title and the two descriptions are kept, by a choice made when picking tags again was taken to be cheap, while `Draft restored.` says otherwise, so an author who trusts it saves a story as E with no tags, or one whose removed character is back; seen by the author of the use pass of 2026-12-24 on a new story and on an edit
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftEnvelope.cs
-- added: 2026-12-24
-
 ### TA-0432 · bug · A refused save of the story form, or of a reply, says why where the author is not looking
 - do: a save refused by the story form shows what is wrong in view from the button pressed, or takes the author to it, and a refused reply says so at the reply's own box; the same for every other form longer than the screen that a search finds with its message at the other end
 - why: the story form's button stands at its foot and its messages at the top and beside the fields, about 1,200 pixels higher, so the button seems to do nothing, and a reply's refusal stands under the box for a new comment at the foot of the page; seen by the author and the visitor on a phone of the use pass of 2026-12-24; the same mistake as TA-0165, TA-0073 and TA-0301

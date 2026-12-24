@@ -397,11 +397,139 @@ public class StoryEditorPageTests : BunitContext
         StoryPropertiesForm form = cut.FindComponent<StoryPropertiesForm>().Instance;
         await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
         form.ViewModel.ExternalLinks.Should().BeEmpty();
+        await cut.BackUpDraftAsync();
+        JSInterop.Invocations["canalaveDeviceStore.save"].Should().BeEmpty("a later visit would offer that text as a draft");
 
         await ClickAsync(cut, "Submit for publication");
 
         _writes.Calls.Should().BeEmpty();
         _writes.Requested.Should().ContainSingle();
+        cut.Find("#story-title").Change("Typed");
+        await cut.BackUpDraftAsync();
+        JSInterop.Invocations["canalaveDeviceStore.save"].Should().ContainSingle();
+    }
+
+    // ── The draft backup (that it holds every field of the form: RestoredDraftTests) ─────────────
+
+    private static async Task<Dictionary<string, string?>> DraftOfAsync(IRenderedComponent<StoryEditorPage> cut) =>
+        (await cut.InvokeAsync(() => cut.FindComponent<DraftAutosave>().Instance.Capture()))!;
+
+    private static Task<IReadOnlyList<string>> RestoreAsync(IRenderedComponent<StoryEditorPage> cut, Dictionary<string, string?> draft) =>
+        cut.InvokeAsync(() => cut.FindComponent<DraftAutosave>().Instance.OnRestore(draft));
+
+    private IRenderedComponent<StoryEditorPage> OpenAgain() => Render<StoryEditorPage>(p => p.Add(c => c.StoryId, StoryId));
+
+    private static StoryPropertiesViewModel Form(IRenderedComponent<StoryEditorPage> cut) => cut.FindComponent<StoryPropertiesForm>().Instance.ViewModel;
+
+    [Fact]
+    public async Task ADraftOfAStoryChangedThroughout_ComesBack_AndIsShown()
+    {
+        IRenderedComponent<StoryEditorPage> left = OpenADraftWithTagsAndALink();
+        foreach (object[] change in Changes) ((Action<IRenderedComponent<StoryEditorPage>>)change[1])(left);
+        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        IRenderedComponent<StoryEditorPage> opened = OpenAgain();
+        (await DraftOfAsync(opened)).Should().NotBeEquivalentTo(draft);
+
+        (await RestoreAsync(opened, draft)).Should().BeEmpty();
+
+        (await DraftOfAsync(opened)).Should().BeEquivalentTo(draft);
+        shown(opened).Should().Equal(shown(left)).And.NotContain("Drama", "its tag had been taken off");
+
+        static IEnumerable<string> shown(IRenderedComponent<StoryEditorPage> cut) => cut.FindComponents<TagChip>().Select(c => c.Instance.Tag.TagName);
+    }
+
+    // The pairing names its members by their places, which move up when a character before them does not come back.
+    [Fact]
+    public async Task ADraftsTag_DeletedOrOfAnotherTypeSince_IsLeftOut_AndNamed_AndTheRestComesBack()
+    {
+        IRenderedComponent<StoryEditorPage> left = OpenADraftWithTagsAndALink();
+        List<TagChipDto> tags = ((FakeTagReadService)Services.GetRequiredService<ITagReadService>()).SearchResults;
+        TagSelector characters = left.FindComponents<TagSelector>().Single(s => s.Instance.TagType == TagTypeEnum.Character).Instance;
+        await left.InvokeAsync(() => characters.OnSelectionChanged.InvokeAsync([.. characters.SelectedTags, tags.Single(t => t.TagName == "Eevee").Copy()]));
+        await left.InvokeAsync(() => left.FindComponents<CharacterEntry>()[0].Instance.OnChanged.InvokeAsync(
+            new StoryCharacterDto { CharacterTagId = 1, IsOc = true, CustomName = "Sparky" }));
+        await left.InvokeAsync(() => left.FindComponent<PairingBuilder>().Instance.OnPairingsChanged.InvokeAsync(
+            [new StoryCharacterPairingDto { MemberIndexes = [0, 1] }, new StoryCharacterPairingDto { MemberIndexes = [1, 2] }]));
+        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        tags.RemoveAll(t => t.TagName == "Pikachu");
+        tags.Single(t => t.TagName == "Drama").TagTypeId = TagTypeEnum.Setting;
+        (_reads.EditDto!.StoryTags, _reads.EditDto.StoryCharacters) = ([], []);
+        IRenderedComponent<StoryEditorPage> opened = OpenAgain();
+
+        (await RestoreAsync(opened, draft)).Should().SatisfyRespectively(
+            tagsGone => tagsGone.Should().EndWith(": Drama, Sparky (Pikachu)."),
+            pairingsGone => pairingsGone.Should().EndWith(": Sparky ♥ Eevee."));
+
+        StoryPropertiesViewModel form = Form(opened);
+        form.SelectedFlatTags.Select(t => t.TagId).Should().Equal(4);
+        form.SelectedCharacters.Select(c => c.CharacterTagId).Should().Equal(2, 2);
+        form.SelectedPairings.Should().ContainSingle().Which.MemberIndexes.Should().Equal(0, 1);
+        form.ExternalLinks.Should().ContainSingle().Which.StoryExternalLinkId.Should().Be(12, "its review can still be asked for");
+    }
+
+    // The save tells the author of a tag a moderator has given another type to pick it again, and the form then holds it twice.
+    [Theory]
+    [InlineData(TagTypeEnum.Setting)]
+    [InlineData(TagTypeEnum.Character)]
+    public async Task ADraftsTag_PickedAgainUnderItsNewType_ComesBackThereAlone(TagTypeEnum since)
+    {
+        IRenderedComponent<StoryEditorPage> left = OpenADraftWithTagsAndALink();
+        TagChipDto drama = ((FakeTagReadService)Services.GetRequiredService<ITagReadService>()).SearchResults.Single(t => t.TagName == "Drama");
+        TagSelector selector = left.FindComponents<TagSelector>().Single(s => s.Instance.TagType == since).Instance;
+        drama.TagTypeId = since;
+        await left.InvokeAsync(() => selector.OnSelectionChanged.InvokeAsync([.. selector.SelectedTags, drama]));
+        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        IRenderedComponent<StoryEditorPage> opened = OpenAgain();
+
+        (await RestoreAsync(opened, draft)).Should().ContainSingle().Which.Should().EndWith(": Drama.");
+
+        Form(opened).SelectedFlatTags.Select(t => (t.TagId, t.TagTypeEnum)).Should().BeEquivalentTo(
+            since == TagTypeEnum.Setting ? [(4, TagTypeEnum.Setting), (3, TagTypeEnum.Setting)] : new[] { (4, TagTypeEnum.Setting) });
+        Form(opened).SelectedCharacters.Select(c => c.CharacterTagId).Should().Equal(since == TagTypeEnum.Setting ? [1, 2] : [1, 2, 3]);
+    }
+
+    // The form no longer shows that choice, so nobody would see it change.
+    [Fact]
+    public async Task ADraftFromBeforeTheStoryWasPublished_LeavesItsStatusWhenPublishedAsStored()
+    {
+        IRenderedComponent<StoryEditorPage> left = RenderEditor(StoryStatusEnum.Draft);
+        left.Find("#story-post-approval-status").Change("Draft");
+        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        _reads.EditDto!.StoryStatusId = StoryStatusEnum.Completed;
+        IRenderedComponent<StoryEditorPage> opened = OpenAgain();
+
+        await RestoreAsync(opened, draft);
+
+        Form(opened).PostApprovalStatus.Should().Be(StoryStatusEnum.Completed);
+    }
+
+    // A backup left behind by a save would be offered as an unsaved draft.
+    [Fact]
+    public async Task ADraftOfWhatIsStored_IsTheSame_InWhateverOrderItsTagsAndLinksAreReadBack()
+    {
+        OpenADraftWithTagsAndALink();
+        ((FakeTagReadService)Services.GetRequiredService<ITagReadService>()).SearchResults.Add(new() { TagId = 5, TagName = "Kanto", TagTypeId = TagTypeEnum.Setting });
+
+        (await draftOfAsync([5, 4], ["two", "one"])).Should().BeEquivalentTo(await draftOfAsync([4, 5], ["one", "two"]));
+
+        Task<Dictionary<string, string?>> draftOfAsync(int[] settings, string[] links)
+        {
+            _reads.EditDto!.StoryTags = [.. settings.Select(id => new StoryTagDTO { TagId = id, TagTypeEnum = TagTypeEnum.Setting })];
+            _reads.EditDto.ExternalLinks = [.. links.Select(l => new StoryExternalLinkEditDto { Url = $"https://a.test/{l}" })];
+            return DraftOfAsync(OpenAgain());
+        }
+    }
+
+    [Fact]
+    public async Task ADraftOfTheTextsAlone_LeavesTheChoicesAsTheyAre()
+    {
+        IRenderedComponent<StoryEditorPage> cut = OpenADraftWithTagsAndALink();
+
+        (await RestoreAsync(cut, new() { ["Title"] = "Typed", ["ShortDescription"] = null, ["LongDescription"] = "" })).Should().BeEmpty();
+
+        Form(cut).Title.Should().Be("Typed");
+        Form(cut).SelectedFlatTags.Should().HaveCount(2);
+        Form(cut).SelectedCharacters.Should().HaveCount(2);
     }
 
     // Both save the form, and a refused save leaves the page open, so the submit's message stayed over the save's.
@@ -663,6 +791,20 @@ public class StoryEditorPageTests : BunitContext
         _writes.Calls.Should().Equal(
             ["Create", $"Upload:{_writes.CreatedStoryId}:image/png:{CoverBytes.Length}"],
             "UploadCoverArtAsync persists the cover, so the old second UpdateStoryAsync is gone (owner ruling)");
+    }
+
+    [Fact]
+    public async Task CreateMode_ADraftRestoredWithoutItsCover_NamesTheFile_UnlessACoverIsPickedAlready()
+    {
+        IRenderedComponent<StoryEditorPage> left = Render<StoryEditorPage>();
+        PickCover(left);
+        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        IRenderedComponent<StoryEditorPage> opened = Render<StoryEditorPage>();
+
+        (await RestoreAsync(opened, draft)).Should().ContainSingle().Which.Should().Contain("cover.png");
+
+        PickCover(opened);
+        (await RestoreAsync(opened, draft)).Should().BeEmpty();
     }
 
     [Fact]
