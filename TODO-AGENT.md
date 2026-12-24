@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0336
+next id: TA-0338
 
 ## Entries
 
@@ -905,4 +905,16 @@ next id: TA-0336
 - do: when the bell's first read of the unread count or of the latest notifications fails, the create menu, the messages link and the user menu beside it stay, as they do when a later refresh of the bell or the messages link's own read fails; the bell stays too, and does not say `You're all caught up.` until it has read the notifications
 - why: the bell catches the reads a navigation makes and not the first two, so their failure reaches the one boundary around all four, which puts a line with Try again in their place, Log out included; by reading, by TA-0312's correctness reviewer and finisher on 2026-12-23, older than that item
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor
+- added: 2026-12-23
+
+### TA-0336 · bug · A link inside an imported file leads to a page of this site that does not exist
+- do: an import keeps a link whose address is http, https or mailto, or names its site as `//example.com/page` does; of any other, such as `#endnotes1`, `chapter2.html` or `file:///C:/notes.html`, it keeps the text and leaves the link out with a warning, as it does for what else it cannot keep
+- why: an address with no scheme was written for the file it stands in, and the site resolves it against its own: seen by TA-0223's builder on 2026-12-23 on the running app, where an HTML file with both came back from the import with `#endnotes1` and `chapter2.html` as its links and no warning, and these lead to Home and to `/chapter2.html`; the Word, EPUB and Markdown imports by reading, since all go through the one normalizer; an address with any other scheme is removed by the sanitizer, which allows those three alone, and no warning says so, by reading
+- code: TheCanalaveLibrary.Server/Import/ImportHtmlNormalizer.cs, TheCanalaveLibrary.Core/Import/ImportWarning.cs
+- added: 2026-12-23
+
+### TA-0337 · bug · A link with no address, or with a space in it, is exported as something that is no link
+- do: the text of a link that has no address is exported to Markdown as that text alone, and to Word and PDF without the look of a link; and a link whose address holds a space or a closing bracket with no opening one is exported to Markdown as a link to the whole address, by the form `[text](<address>)`
+- why: the sanitizer removes an address whose scheme it does not allow and keeps the `<a>`, which the Markdown file holds as `[text]()`, a link to nothing, seen by TA-0223's correctness reviewer on 2026-12-23 on the running app, and which the Word and PDF writers colour and underline as a link, by reading; `[text](mailto:a@example.com?subject=hello world)` and `[text](https://example.com/story/1#a b)` are read back as plain text, and `[text](https://example.com/a)b)` as a link that ends at the first bracket, seen by TA-0223's finisher the same day in the Markdown reader the import uses, while MarkdownWriter puts the address between the brackets as it stands
+- code: TheCanalaveLibrary.Server/Export/MarkdownWriter.cs, TheCanalaveLibrary.Server/Export/DocxWriter.cs, TheCanalaveLibrary.Server/Export/PdfWriter.cs
 - added: 2026-12-23
