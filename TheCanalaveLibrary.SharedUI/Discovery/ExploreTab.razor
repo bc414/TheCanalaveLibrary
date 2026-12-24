@@ -154,7 +154,7 @@
                                     bool storyIsAnchor = _selected is { IsStory: true } sel && sel.EntityId == item.Story.StoryId;
                                     @* Keyed: the row holds a StoryCard panel (pending writes) and the rec card's error slot. *@
                                     <div @key="item.Recommendation.RecommendationId"
-                                         class="grid items-start gap-3 @(storyIsAnchor ? "" : "md:grid-cols-[minmax(220px,260px)_1fr]")">
+                                         class="grid grid-cols-1 items-start gap-3 @(storyIsAnchor ? "" : "md:grid-cols-[minmax(220px,260px)_minmax(0,1fr)]")">
                                         @if (!storyIsAnchor)
                                         {
                                             <div class="space-y-2">
@@ -194,7 +194,7 @@
                                 {
                                     <p class="text-sm text-(--color-text-muted)">Nobody's favorited this publicly yet.</p>
                                 }
-                                <div class="grid gap-2 md:grid-cols-2">
+                                <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
                                     @* The next page repeats a member once someone else has favorited the story meanwhile. *@
                                     @foreach (UserCardDto u in _favoriterItems.DistinctBy(u => u.UserId))
                                     {
@@ -649,7 +649,7 @@
                     {
                         <p class="text-sm text-(--color-text-muted)">Nothing here yet.</p>
                     }
-                    <div class="grid gap-3 md:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                         @foreach (StoryListingDto story in items)
                         {
                             <div class="space-y-2" @key="story.StoryId">

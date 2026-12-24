@@ -116,7 +116,7 @@
                         @if (addableStories.Count > 0)
                         {
                             <div class="flex items-end gap-2 border-t border-(--color-border) pt-4">
-                                <div class="flex flex-1 flex-col gap-1">
+                                <div class="flex min-w-0 flex-1 flex-col gap-1">
                                     <label for="series-add-story" class="text-sm font-semibold text-(--color-text)">Add a story</label>
                                     <select id="series-add-story" @bind="_addStoryId"
                                             class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)">

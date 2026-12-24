@@ -22,7 +22,7 @@
         @if (Membership.PrevStoryId.HasValue)
         {
             <a href="/story/@Membership.PrevStoryId"
-               class="text-(--color-action-ink) hover:underline">&lsaquo; @Membership.PrevStoryTitle</a>
+               class="min-w-0 text-(--color-action-ink) hover:underline">&lsaquo; @Membership.PrevStoryTitle</a>
         }
         else
         {
@@ -32,7 +32,7 @@
         @if (Membership.NextStoryId.HasValue)
         {
             <a href="/story/@Membership.NextStoryId"
-               class="ml-auto text-(--color-action-ink) hover:underline">@Membership.NextStoryTitle &rsaquo;</a>
+               class="ml-auto min-w-0 text-(--color-action-ink) hover:underline">@Membership.NextStoryTitle &rsaquo;</a>
         }
         else
         {

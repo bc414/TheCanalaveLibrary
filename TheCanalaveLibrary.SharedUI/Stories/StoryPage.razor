@@ -64,7 +64,7 @@ else
 
         @* ── Title + author-only Edit link ───────────────────────────────────────── *@
         <div class="flex items-start justify-between gap-4">
-            <h1 class="text-3xl font-bold text-(--color-text) leading-snug">@Story.StoryTitle</h1>
+            <h1 class="min-w-0 text-3xl font-bold text-(--color-text) leading-snug">@Story.StoryTitle</h1>
             @if (_isAuthor)
             {
                 <a href="/story/@Story.StoryId/edit"

@@ -193,6 +193,26 @@ The parent owns the grid. The canonical story-listing grid is `StoryDeck`'s: `gr
 md:grid-cols-2 lg:grid-cols-3 gap-6` (responsive 1→2→3 columns, `gap-6` between cards — `StoryCard`
 carries its own padding, so `gap-6` is the only spacer).
 
+### Long Words
+
+A run of letters with no place to break, such as a web address in a title or a note, breaks inside its
+own column. `app.css` does it for text in a block and for an item of a `flex-wrap` row. It cannot for a
+box that stays as wide as its longest word, and there the markup does:
+
+- **An item of a flex row that does not wrap** carries `min-w-0`, and so does each such item around it.
+  Text that stands straight in the row takes `wrap-anywhere` on the row.
+- **A grid's track** is `minmax(0,1fr)`, as `grid-cols-2` makes it, never `1fr` or the implicit track of
+  a bare `grid`; or its item carries `min-w-0`.
+- **An item a column does not stretch** (`items-center`, `items-start`, `self-start`) takes `max-w-full`.
+- **A leaf used in any row** takes `wrap-anywhere` on its text, so that no host has to hold it
+  (`TagChip`, `RichTextView`). One that cuts its text with `truncate` is as wide as the whole text until
+  its root takes `min-w-0 max-w-full` (`UserCard`).
+- **A table's cell** takes `wrap-anywhere` with a least width (`min-w-32`).
+
+`wrap-anywhere` goes on the text a person wrote and never on `body` or a row of labels: it lets a
+crowded row squeeze a button's or a badge's word to a few letters. `LongWordTests` of the unit tests
+finds a row held open within one file, and none of the others.
+
 ### Responsive Adaptivity Ladder
 
 The site is one component tree for every viewport, in two size tiers, narrow vs `md:` (768px)

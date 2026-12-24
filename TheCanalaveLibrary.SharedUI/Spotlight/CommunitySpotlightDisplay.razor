@@ -45,9 +45,7 @@
                     </div>
                     @if (spotlight.Recommendation is not null)
                     {
-                        @* break-words (overflow-wrap) inherits into the card's prose, wrapping
-                           unbreakable runs instead of clipping them. *@
-                        <div class="min-w-0 break-words">
+                        <div class="min-w-0">
                             <ReadItLaterRecommendationCard Rec="@spotlight.Recommendation"
                                                            CurrentUserId="_currentUserId"
                                                            IsReadItLaterSaved="@(_states.GetValueOrDefault(spotlight.Recommendation.StoryId)?.IsReadItLater ?? false)"

@@ -273,7 +273,7 @@
                         {
                             <tr class="border-b border-(--color-border) align-top hover:bg-(--color-surface-hover)">
                                 <td class="py-2 pr-4 text-xs text-(--color-text-muted)">@r.DateReported.ToString("yyyy-MM-dd")</td>
-                                <td class="py-2 pr-4" data-testid="history-target">
+                                <td class="min-w-32 py-2 pr-4 wrap-anywhere" data-testid="history-target">
                                     <span class="block text-xs text-(--color-text-muted)">@r.EntityType</span>
                                     @if (r.TargetUrl is not null)
                                     {
@@ -284,7 +284,7 @@
                                         <span>@r.TargetLabel</span>
                                     }
                                 </td>
-                                <td class="py-2 pr-4">
+                                <td class="min-w-32 py-2 pr-4 wrap-anywhere">
                                     @r.ReasonName
                                     @if (!string.IsNullOrWhiteSpace(r.Notes))
                                     {
@@ -297,7 +297,7 @@
                                         @r.Status
                                     </span>
                                 </td>
-                                <td class="py-2 text-(--color-text-muted)">@(r.ActionTaken ?? "—")</td>
+                                <td class="min-w-32 py-2 text-(--color-text-muted) wrap-anywhere">@(r.ActionTaken ?? "—")</td>
                             </tr>
                         }
                     </tbody>

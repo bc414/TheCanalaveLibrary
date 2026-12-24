@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0057
+next id: DF-0058
 
 ## Entries
 
@@ -332,4 +332,10 @@ next id: DF-0057
 - default: a link to the editor of one version names that version's number, the default version's too; only a link to the chapter as a whole, such as its row in a chapter list, names none and opens whichever version is the default when it is followed
 - why: an address without a number means the version that is the default by then, so an author who has made another version the default, on that page or in another tab, edits and saves that one instead of the one the link stood for; nothing fails when a new link leaves the number out
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, .claude/skills/canalave-conventions/layer3.5-structure.md
+- taken: 2026-12-24
+
+### DF-0057 · convention · How a page holds a long word that a person wrote
+- default: a run of characters with no place to break, in text shown whole, breaks inside its own column, so neither the page nor a box on it scrolls sideways for it: words break at their line's end on the whole site, and what would stay as wide as its longest word, as an item of a flex row that does not wrap, a grid's track, a box that shrinks to its text or a table's cell does, is let go where it stands, never by a rule that lets every label break at any letter
+- why: one web address in a group's description made its page nineteen times as wide as the window, while a rule that breaks every text anywhere squeezes the short label beside a long text to a few letters; `LongWordTests` of the unit tests finds such a row where the row and its text are in one file, not one spread over two files or that is a row only on a wide window, an item kept whole by `shrink-0`, a grid, a column's item, a cell or classes made in code
+- code: TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor, TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, .claude/skills/canalave-conventions/layer4-style.md
 - taken: 2026-12-24

@@ -14,7 +14,7 @@
         string memberNames = ShipFilterDto.JoinMemberNames(
             pairing.PairingType, pairing.MemberIndexes.Select(m => NameForRow(m)));
         <div class="flex items-center justify-between gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
-            <span class="text-(--color-text)">
+            <span class="min-w-0 text-(--color-text)">
                 @memberNames
                 <span class="ml-2 text-xs text-(--color-text-muted)">(@pairing.PairingType · @pairing.Priority)</span>
             </span>

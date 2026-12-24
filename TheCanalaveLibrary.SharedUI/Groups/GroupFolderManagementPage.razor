@@ -39,7 +39,7 @@
         {
             <div class="mx-auto max-w-2xl px-4 py-8 flex flex-col gap-6">
                 <div class="flex items-center justify-between gap-4">
-                    <h1 class="inline-block rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">
+                    <h1 class="inline-block min-w-0 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">
                         Manage Folders &mdash; @Group.GroupName
                     </h1>
                     <a href="/group/@GroupId" class="shrink-0 text-sm text-(--color-action-ink) hover:underline">Back to group</a>
@@ -70,7 +70,7 @@
                         </div>
                         @if (_parentOptions.Count > 0)
                         {
-                            <div class="flex flex-col gap-1">
+                            <div class="flex max-w-full flex-col gap-1">
                                 <label for="new-folder-parent" class="text-sm font-medium text-(--color-text)">Parent Folder</label>
                                 <select id="new-folder-parent" @bind="_newParentFolderId"
                                         class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)">

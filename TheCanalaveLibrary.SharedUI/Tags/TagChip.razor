@@ -9,7 +9,7 @@
    - A per-story CustomName/Nuance overlay carries the * affordance with hover/tap reveal via the
      title attribute (the intended "OC Bulbasaur *" affordance, generalized to every tag type). *@
 
-<span class="@TypeClasses inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm @ChildRing" title="@TooltipText">
+<span class="@TypeClasses inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm wrap-anywhere @ChildRing" title="@TooltipText">
     @if (Tag.SpriteIdentifier is not null && _themeCtx is not null)
     {
         var staticSrc = Sprites.GetSpriteUrl(_themeCtx.Slug, Tag.SpriteIdentifier, prefersAnimated: false);

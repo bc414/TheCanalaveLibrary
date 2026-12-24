@@ -147,6 +147,17 @@ body {
     background-color: var(--color-canvas);
     font-family: var(--font-body);
     color: var(--color-text);
+    /* A word too long for its line breaks there. Not `anywhere`, which lets a crowded row or table
+       squeeze every short label in it to a few letters (layer4-style.md "Long Words"). */
+    overflow-wrap: break-word;
+}
+
+/* An item of a wrapping row, which its longest word would keep wider than the row, stops at the
+   row's edge. In the base layer, so that a width utility still wins. */
+@layer base {
+    .flex-wrap > * {
+        max-width: 100%;
+    }
 }
 
 /* Hand-written CSS migrated from the old wwwroot/app.css. Bootstrap-variable-dependent rules

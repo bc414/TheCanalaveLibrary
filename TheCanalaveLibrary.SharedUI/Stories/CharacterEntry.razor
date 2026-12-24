@@ -9,7 +9,7 @@
 
 <div class="flex flex-col gap-2 rounded-md border border-(--color-border) bg-(--color-surface) p-3">
     <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2">
             @if (Chip.SpriteIdentifier is not null && _themeCtx is not null)
             {
                 var staticSrc = Sprites.GetSpriteUrl(_themeCtx.Slug, Chip.SpriteIdentifier, prefersAnimated: false);
@@ -20,7 +20,7 @@
                      alt="" class="h-6 w-6 object-contain"
                      data-sprite-fallback />
             }
-            <span class="font-medium text-(--color-text)">@DisplayName</span>
+            <span class="min-w-0 font-medium text-(--color-text)">@DisplayName</span>
         </div>
         <div class="flex items-center gap-3">
             <label for="@($"character-{_uid}-priority")" class="text-xs text-(--color-text-muted)">Priority</label>

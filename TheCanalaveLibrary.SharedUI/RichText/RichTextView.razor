@@ -11,7 +11,7 @@
     @* Tailwind's preflight strips list markers; user HTML carries no classes, so they are restored here.
        EditorView's preview passes Quill's unsaved markup, where a bullet is <li data-list="bullet"> in an <ol>;
        a numbered item after a bullet restarts at 1, as it does once the save splits them into two lists. *@
-    <div class="[&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_[data-list=bullet]]:list-disc [&_[data-list=bullet]+[data-list=ordered]]:[counter-set:list-item_1]"
+    <div class="wrap-anywhere [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_[data-list=bullet]]:list-disc [&_[data-list=bullet]+[data-list=ordered]]:[counter-set:list-item_1]"
          style="font-family: @(Display?.FontName ?? "Georgia"); font-size: @((Display?.FontSize ?? 16))px;
                 line-height: @(Display?.LineHeight ?? 1.5f); max-width: @((Display?.TextWidth ?? 800))px;
                 text-align: @((Display?.JustifyText ?? false) ? "justify" : "left")">
