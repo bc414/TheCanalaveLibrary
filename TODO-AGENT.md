@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0385
+next id: TA-0404
 
 ## Entries
 
@@ -245,8 +245,8 @@ next id: TA-0385
 - added: 2026-12-01
 
 ### TA-0058 · bug · A profile wall closed to comments shows its comments to no one but its owner
-- do: when a profile's owner allows comments from nobody, the wall's comments go to its owner alone, through the page and the API alike, and any other viewer gets none
-- why: the page hides such a wall from everyone but its owner while the comment read returns it to anyone who may see the profile, so the setting is an affordance and not a control; following what the page already shows keeps one meaning (was tracker F10 item 4)
+- do: when a profile's owner allows comments from nobody, the wall's comments go to its owner alone, through the page and the API alike, and any other viewer gets none; and the owner is told on that wall that it is off and that nobody else sees it
+- why: the page hides such a wall from everyone but its owner while the comment read returns it to anyone who may see the profile, so the setting is an affordance and not a control; following what the page already shows keeps one meaning; the use pass of 2026-12-24 met the owner's half: its newcomer set `Off — no comment wall shown`, still had a wall with `Leave a comment`, posted on it and had no word that nobody would read it (was tracker F10 item 4)
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
 - added: 2026-12-01
 
@@ -290,7 +290,7 @@ next id: TA-0385
 
 ### TA-0067 · ruling · A freshly seeded development database's user stats match its content
 - do: the development seed's user stats, follower and followed counts included, equal what the nightly recompute derives from the seeded rows, every seeded user has a stats row, and a recompute run straight after a reset corrects nothing
-- why: the seed hand-sets approximate counters while its class doc promises counters matching the content, so a fresh workbench shows wrong profile stats until the first nightly pass and an unfollow can drive a seeded follower count to −1, misleading any browser check of a counter (was tracker H18, tracker H24)
+- why: the seed hand-sets approximate counters while its class doc promises counters matching the content, so a fresh workbench shows wrong profile stats until the first nightly pass and an unfollow can drive a seeded follower count to −1, misleading any browser check of a counter; the use pass of 2026-12-24 met it: its newcomer read `0 recs given` over a tab that lists one, and `0 words` over a story of 36 (was tracker H18, tracker H24)
 - code: TheCanalaveLibrary.Server/Data/DataSeeder.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
@@ -355,9 +355,9 @@ next id: TA-0385
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-20
 
-### TA-0165 · polish · A save on /settings shows its result at the top of the page, out of sight of the section saved
+### TA-0165 · bug · A save on /settings shows its result at the top of the page, out of sight of the section saved
 - do: on /settings a save's success or refusal message shows beside the section it belongs to, in view from the button that was clicked; a refused discovery toggle's message stays beside its row
-- why: the page has one banner under its heading, against InlineAlert's rule that feedback sits next to what it is about, so from the privacy section down a refused save looks like nothing happened; seen by TA-0155's builder on 2026-12-21, the banner 3,080 pixels above the clicked control
+- why: the page has one banner under its heading, against InlineAlert's rule that feedback sits next to what it is about, so from the privacy section down a refused save looks like nothing happened; seen by TA-0155's builder on 2026-12-21, the banner 3,080 pixels above the clicked control; the use pass of 2026-12-24 met it: its newcomer, its moderator and its visitor on a phone each took a press for having done nothing, on the reader, author, appearance, profile, picture, outside account and discovery sections, for a save accepted as for one refused
 - code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-21
 
@@ -400,7 +400,7 @@ next id: TA-0385
 
 ### TA-0230 · bug · Nothing on the site links to a member's account pages
 - do: a signed-in member reaches the account pages at /Account/Manage (profile, email, password, two-factor, passkeys, personal data and deleting the account) by a link in the user menu or on /settings
-- why: outside those pages nothing links to them, so a member who does not know the address cannot change a password or delete the account; seen by TA-0184's correctness reviewer in the browser on 2026-12-22, the missing link confirmed by its finisher's search
+- why: outside those pages nothing links to them, so a member who does not know the address cannot change a password or delete the account; seen by TA-0184's correctness reviewer in the browser on 2026-12-22, the missing link confirmed by its finisher's search; the use pass of 2026-12-24 met it: its newcomer and its visitor on a phone looked for all of it and found only the address typed in
 - code: TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
@@ -421,7 +421,7 @@ next id: TA-0385
 
 ### TA-0250 · polish · Menus and toggles do not tell a screen reader whether they are open or on
 - do: every `aria-expanded` and `aria-pressed` reads `true` or `false`, never nothing or an empty value, and `scripts/check-a11y.ps1` refuses one bound to a bare bool; and the two pairs of buttons over the notifications page, `By date` or `By category` and `Newest first` or `Oldest unread first`, say by `aria-pressed` which one is chosen
-- why: Blazor drops an attribute whose value is `false` and writes `true` as an empty one, as layer4-style.md says, yet the bell, the user and create menus, the card menus, the chapter list's arcs, the import, Add to list, Follow, the likes and the story buttons bind a bool; found by TA-0203's finisher on 2026-12-22, whose test of the closed bell met no `aria-expanded`, the others by a search; the notifications page shows its choice by colour alone, seen by TA-0318's second look on 2026-12-24
+- why: Blazor drops an attribute whose value is `false` and writes `true` as an empty one, as layer4-style.md says, yet the bell, the user and create menus, the card menus, the chapter list's arcs, the import, Add to list, Follow, the likes and the story buttons bind a bool; found by TA-0203's finisher on 2026-12-22, whose test of the closed bell met no `aria-expanded`, the others by a search; the notifications page shows its choice by colour alone, seen by TA-0318's second look on 2026-12-24; the use pass of 2026-12-24 met it: its newcomer and its reader found the marks of a story's page and card with no state in the accessibility tree
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor
 - added: 2026-12-22
 
@@ -697,9 +697,9 @@ next id: TA-0385
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/ContentGate/ContentGateInterstitial.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/Layout/LoginDisplay.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor
 - added: 2026-12-23
 
-### TA-0330 · bug · The header's Log in and Log out on a refused page lead to the error page's own address
-- do: on a page answered with an error page (one that needs signing in, one the reader may not open, one that does not exist), the header's `Log in`, and the return address that `Log out` carries in the header's menu and in the account standing banner, lead back to the address the reader asked for, as the `Sign in` link in the middle of the sign-in-required page does
-- why: the error page is made at `/status-code/<code>` inside the same request, so the address the header reads is that one; a visitor who opened `/settings` signed out and signed in from the header landed on `/status-code/401`, which told them, signed in, to sign in to continue; seen by TA-0221's correctness reviewer on the running app on 2026-12-23 on `/settings` and `/Account/Manage/ExternalLogins`; the pages answered 403 and 404, and `Log out`, by reading
+### TA-0330 · bug · The header's Log in and Log out on a refused page or an account page lead back to a page that makes no sense by then
+- do: on a page answered with an error page (one that needs signing in, one the reader may not open, one that does not exist), the header's `Log in`, and the return address that `Log out` carries in the header's menu and in the account standing banner, lead back to the address the reader asked for, as the `Sign in` link in the middle of the sign-in-required page does, and to the home page where nothing is at that address; and on the account pages a signed-out visitor sees, such as those after a deletion, a registration and a confirmed address, the header's `Log in` leads to the home page after the sign-in, never back to that page
+- why: the error page is made at `/status-code/<code>` inside the same request, so the address the header reads is that one; a visitor who opened `/settings` signed out and signed in from the header landed on `/status-code/401`, which told them, signed in, to sign in to continue; seen by TA-0221's correctness reviewer on the running app on 2026-12-23 on `/settings` and `/Account/Manage/ExternalLogins`; the pages answered 403 and 404, and `Log out`, by reading; the use pass of 2026-12-24 met it: its newcomer, its reader and its moderator each landed on /status-code/401 or /status-code/404 after signing in, and the newcomer, signed in to a live account from /Account/AccountDeleted, was told that it had been permanently deleted
 - code: TheCanalaveLibrary.Server/ContentGate/StatusCodePage.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/Identity/SignInLink.cs
 - added: 2026-12-23
 
@@ -895,7 +895,7 @@ next id: TA-0385
 
 ### TA-0362 · bug · A signed-out visitor is offered Read It Later and Ignore on every story card, and a press ends in an error
 - do: a viewer who is not signed in is shown no Read It Later, Ignore or other mark on a story card, wherever cards are shown, as on a story's own page; a signed-in viewer sees them as now
-- why: the card shows the buttons to everyone while the save needs a member, so a new visitor's press answers `Something went wrong on our end` with an error id, and in WebAssembly, by reading, that a session they never had has ended; the story's page hides its own for this reason; seen by TA-0261's second look on the circuit on /discover/story/5 on 2026-12-23
+- why: the card shows the buttons to everyone while the save needs a member, so a new visitor's press answers `Something went wrong on our end` with an error id, and in WebAssembly, by reading, that a session they never had has ended; the story's page hides its own for this reason; seen by TA-0261's second look on the circuit on /discover/story/5 on 2026-12-23; the use pass of 2026-12-24 met it: its newcomer and its reader each pressed both buttons on /discover signed out, in both render modes, and WebAssembly did say that a session they never had has ended
 - code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-24
 
@@ -984,10 +984,10 @@ next id: TA-0385
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
 - added: 2026-12-24
 
-### TA-0378 · bug · Once the session has ended, two shelves of /bookshelves say that they are empty and a group's pages that a member is none
-- do: in WebAssembly, the Recommendations and the Hidden Gems shelf of /bookshelves, opened after the session has ended, say that it has ended as the shelves of read and favourite stories do, never that there are no stories; and the reader's own recommendations that need attention are not left out without a word there; and a group's pages, opened after the session has ended, say that it has ended and never that the member must join the group or be its admin
-- why: the three reads of the viewer's own recommendations (`/api/recommendations/mine/...`) take a call without a session and answer it with nothing, while the other shelves' read is refused, so the reader's shelf looks emptied; found by TA-0212's finisher's reading on 2026-12-24, not driven, older than that item, which gated the read of a follow for the same reason; the group's by its second look in WebAssembly that day, where /group/1/blog/new told a member `You must be a member of this group to post.`: the read of the viewer's own role answers nothing without a session, and the pages that edit a group and its folders go by it too, by reading
-- code: TheCanalaveLibrary.Server/Groups/GroupEndpoints.cs, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor
+### TA-0378 · bug · Once the session has ended, a member's own shelves and series look emptied and a group's pages say that a member is none
+- do: in WebAssembly, the Recommendations, the Hidden Gems and the My Stories shelf of /bookshelves and the My Series page, opened after the session has ended, say that it has ended as the shelves of read and favourite stories do, never that there are no stories or series, nor show the member only what a stranger would see of them; and the reader's own recommendations that need attention are not left out without a word there; and a group's pages, opened after the session has ended, say that it has ended and never that the member must join the group or be its admin
+- why: the three reads of the viewer's own recommendations (`/api/recommendations/mine/...`) take a call without a session and answer it with nothing, while the other shelves' read is refused, so the reader's shelf looks emptied; found by TA-0212's finisher's reading on 2026-12-24, not driven, older than that item, which gated the read of a follow for the same reason; the group's by its second look in WebAssembly that day, where /group/1/blog/new told a member `You must be a member of this group to post.`: the read of the viewer's own role answers nothing without a session, and the pages that edit a group and its folders go by it too, by reading; the use pass of 2026-12-24 met it on My Stories and My Series, whose reads by author answer a call without a session as they answer a stranger, so drafts are gone without a word and with a private profile all of it is
+- code: TheCanalaveLibrary.SharedUI/Series/MySeriesPage.razor, TheCanalaveLibrary.Server/Series/SeriesEndpoints.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Groups/GroupEndpoints.cs, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor
 - added: 2026-12-24
 
 ### TA-0379 · bug · What is typed on in a rich text box or a whole form after its button was pressed is lost once the save is accepted
@@ -1026,4 +1026,118 @@ next id: TA-0385
 - why: the first click takes the pager away as it draws `Loading…`, and the framework drops a second one sent to it, so two page turns never overlap there; seen by TA-0210's second look on the circuit on 2026-12-24, two clicks in one tick on each page, the server's log saying that the pager was already disposed
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.Tests.RazorComponents/LateAnswerTests.cs
 - blocked: small, for the batch outside the run, 2026-12-24
+- added: 2026-12-24
+
+### TA-0385 · bug · A member's page opened once the session has ended shows an error with no way to sign in
+- do: in WebAssembly, a page whose first read is refused because the session has ended says that it has ended, with the Sign in link that comes back to it, as `My Lists` does, and with its own tab title, and writes no `Error` line; this holds wherever an error boundary takes such a refusal
+- why: the boundary around the page takes that refusal for a fault: seen by the newcomer of the use pass of 2026-12-24, who logged out in one tab and went on in another, where Messages, Settings, Story Lineage, Acknowledgments, Tag Adoptions and Community Spotlight each showed `Something went wrong displaying this page` with an error id, a Try again that gave the same and an empty tab title
+- code: TheCanalaveLibrary.SharedUI/Errors/CanalaveErrorBoundary.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor
+- added: 2026-12-24
+
+### TA-0386 · bug · The header's menus do nothing on the pages that are never interactive, and the account pages have no way back to the site
+- do: on the pages drawn by the server alone, the refused and missing pages and the account pages, a signed-in member can open the Write menu, the notifications and the user menu, or is given there what works without them, and log out; and the pages under /Account/Manage lead back to the site
+- why: the header's menus open by a handler that only an interactive page runs, so on the Page not found page and on /Account/Register a press did nothing, seen by the newcomer of the use pass of 2026-12-24; and the account pages have a header of their own that holds the user's name and Log out alone, seen by the newcomer and by the visitor on a phone
+- code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.Server/ContentGate/StatusCodePage.razor, TheCanalaveLibrary.Server/Components/Layout/MainLayout.razor
+- added: 2026-12-24
+
+### TA-0387 · bug · A new story does not start at the rating its author has set as their default
+- do: the form of a new story opens with the author's `Default story rating`, by the Write menu as by a full load, and an edit keeps the story's own
+- why: nothing reads the setting, so the form always opens at E; seen by the newcomer of the use pass of 2026-12-24, who had saved M, and confirmed by a search for `DefaultStoryRating`
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesViewModel.cs
+- added: 2026-12-24
+
+### TA-0388 · bug · The setting to collapse comment threads does nothing
+- do: /settings no longer offers `Collapse comment threads by default`, and its stored field goes, since the site folds no thread
+- why: only the settings form reads the choice, which is on by default; folding threads was never built, and `.claude/rules/cross-cutting/product.md` leaves such a feature unbuilt until someone asks; seen by the newcomer and the reader of the use pass of 2026-12-24, for whom a chapter's comments were the same with it on and off
+- code: TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.Core/Profiles/ReaderSettingsDto.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
+- added: 2026-12-24
+
+### TA-0389 · bug · A chapter is never wider than about 550 pixels, whatever text width the reader has chosen
+- do: a chapter's and a blog post's text is as wide as the reader's `Max text width`, up to what the window holds, the default of 800 included
+- why: the page puts the text in a column of 672 pixels, of which its margins and frame take 120, so every width from 552 to the highest allowed, 1400, looks the same; seen by the newcomer of the use pass of 2026-12-24 in a window of 1700 pixels, the blog post by reading
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor
+- added: 2026-12-24
+
+### TA-0390 · bug · Saving a changed mature-content choice on /settings drops what is typed in the other sections and says nothing
+- do: once a changed `Show mature content` has been saved, the page says so where it was pressed, as it does for any other privacy setting, and what was typed in the page's other sections and not yet saved is still there
+- why: the page loads itself anew so that the sign-in takes the choice up, and the message and every unsaved edit go with it, against DF-0039; seen by the newcomer of the use pass of 2026-12-24 in both render modes, whose new tagline and About me were gone without a word, and by the visitor on a phone, who had no message in either direction
+- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
+- added: 2026-12-24
+
+### TA-0391 · bug · A message's time is the server's, with nothing to say so
+- do: the time under a private message is the reader's own local time, or says that it is UTC, as a poll's dates and a suspension's end do
+- why: it is printed as it is stored; seen by the newcomer, the reader and the visitor on a phone of the use pass of 2026-12-24, for whom a message sent at 12:02 PM in New York read 5:02 PM to both people
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessageItem.razor
+- added: 2026-12-24
+
+### TA-0392 · polish · Too many tries to sign in answer with a bare line of text
+- do: a form of the account pages refused for too many tries answers with a page of the site that says so and how long to wait, with its header and a way back to the form
+- why: the refusal is written as plain text whatever was asked for, so the person who mistyped a password a few times gets a white page with no link and no title; seen twice by the newcomer of the use pass of 2026-12-24, at about the ninth sign-in within a minute
+- code: TheCanalaveLibrary.Server/Program.cs, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-24
+
+### TA-0393 · bug · The two-factor setup page asks to scan a QR code that is not there
+- do: the page that sets up an authenticator app shows the QR code of the address it already makes, for an app to scan, beside the key to type, and no note meant for developers
+- why: the template's empty white square and its `Learn how to enable QR code generation` link were left as they came; seen by the newcomer and the visitor on a phone of the use pass of 2026-12-24, who could only type the 32-character key
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor
+- added: 2026-12-24
+
+### TA-0394 · bug · The sign-in and register pages tell visitors how to set up an ASP.NET application
+- do: while no outside sign-in provider is configured, the sign-in and register pages say nothing of one: neither the heading `Use another service` nor the line that points to Microsoft's article
+- why: the template's note to its developer was left in; seen by the newcomer, the reader and the visitor on a phone of the use pass of 2026-12-24; which providers the site offers stays with TO-0013, whose `meanwhile:` this changes
+- code: TheCanalaveLibrary.Server/Identity/Shared/ExternalLoginPicker.razor, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TODO-OWNER.md
+- added: 2026-12-24
+
+### TA-0395 · bug · A chapter does not say which story it belongs to, nor lead to it
+- do: a chapter's reading page names its story and the story's author and links to both pages, and its tab title names the story; and a group's blog post names its group and links to it
+- why: the page and its title give the chapter's title and number alone, and its links lead to other chapters only, so whoever comes by a link or a notification cannot tell what they are reading or reach the story's page; seen by the newcomer, the reader, the author and the visitor on a phone of the use pass of 2026-12-24; the group's post by its author
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.Core/BlogPosts/BlogPostDto.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs
+- added: 2026-12-24
+
+### TA-0396 · bug · Enter does nothing in the Discover search box and in the name of a new list
+- do: Enter in a box whose only next step is one button does what that button does: the search text of the filter panel wherever it stands, the name of a new list on /my-lists and in a card's Add to list, and every other such box a search finds; it does nothing where the button is disabled
+- why: the boxes stand in no form and have no key handler; seen by the newcomer of the use pass of 2026-12-24, twice in each of the first two places, the card's menu by reading
+- code: TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor
+- added: 2026-12-24
+
+### TA-0397 · bug · Give me more does nothing, without a word, once there is nothing more
+- do: on Discover sorted by Random, a press on `Give me more` that brings no new story says that there are no more for these filters, and the button is not offered under an empty result
+- why: the page adds only the stories it does not show yet and says nothing when there are none; seen by the newcomer in both render modes and by the reader of the use pass of 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- added: 2026-12-24
+
+### TA-0398 · bug · An outside account is taken for review with an address on any other site
+- do: a profile address whose site is not the chosen platform's, by the platform's `DomainPattern`, is refused with a message that names the site expected, when an outside account is submitted and when a story's `Also posted on` link names a platform that has one
+- why: only the scheme is checked, so a moderator is asked to open whatever was given and the profile would then vouch for it; seen by the newcomer of the use pass of 2026-12-24, whose `https://example.com/users/newcomer` as an Archive of Our Own profile and `http://localhost/whatever` as a Wattpad one were both taken; a story's link by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Stories/ExternalPlatform.cs
+- added: 2026-12-24
+
+### TA-0399 · bug · With the Dark reading background a blog post is black on black and the editors' buttons can hardly be seen
+- do: with each of the reading backgrounds, all that stands on it can be read at the contrast `.claude/rules/layers/style.md` asks for: a blog post's text, and every text editor's toolbar, its menus and its hint text
+- why: the blog post's page puts the site's own ink on its text, over the reader's, and the editor's stylesheet colours its buttons for a white page; seen by the visitor on a phone of the use pass of 2026-12-24, for whom a post was a black box with nothing to read in it, twice, and with the newcomer for the editors, rgb 68,68,68 on rgb 34,33,29
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/ContentSurface.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Server/Styles/app.css
+- added: 2026-12-24
+
+### TA-0400 · bug · A new member's profile shows no stats until the next daily recount
+- do: a member's profile shows the row of stats from the moment the account exists, and what the member does or receives on the first day is counted in it
+- why: the row of counters is made only by the daily recompute, and until then the profile takes its absence for a wish to hide it and the counters move nothing; seen by the newcomer of the use pass of 2026-12-24 on two new accounts over half an hour, with a follower, a comment and a group; it shares its cause with TA-0356
+- code: TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/ExternalLoginRegistrationService.cs
+- added: 2026-12-24
+
+### TA-0401 · bug · The text editor's buttons have no name
+- do: every button and menu of the text editor's toolbar has a name a screen reader reads and a mouse shows, such as Bold, Bulleted list, Link and Clear formatting
+- why: they are bare icons, so a screen-reader user cannot format a text at all; seen by the newcomer and the author of the use pass of 2026-12-24 in the accessibility tree of the story, chapter, blog and comment forms, where only the heading menu had a name
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
+- added: 2026-12-24
+
+### TA-0402 · polish · Checkboxes and search boxes whose names do not say what they are for
+- do: each checkbox of the notification settings names its notification type and what it switches, and each tag box is named in plain words, such as `Search for a genre tag to include`
+- why: every row's boxes are named `Enable email for this notification type` or `Show this category collapsed by default` alone, seen by the reader of the use pass of 2026-12-24, and the tag boxes `Search for a Include genre tags tag`, seen by its newcomer, both in the accessibility tree
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor
+- added: 2026-12-24
+
+### TA-0403 · bug · The default search sort offers choices that Discover does not have
+- do: `Default search sort` on /settings offers the sorts Discover can open with, Random and Date published, under the names Discover gives them, and a stored value of another kind counts as Random
+- why: the box lists every value of the enum by its code name, and Discover takes up `DatePublished` alone; seen by the reader of the use pass of 2026-12-24, for whom RecentlyRead, Score and Relevance were each saved and Discover opened on Random, and by its newcomer
+- code: TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs
 - added: 2026-12-24
