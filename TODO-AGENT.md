@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0427
+next id: TA-0438
 
 ## Entries
 
@@ -201,7 +201,7 @@ next id: TA-0427
 
 ### TA-0043 · bug · An import commits all of its chapters or none
 - do: committing an import creates every chapter it holds or none of them, spending the write throttle once for the whole import, so an import of more than five chapters is never cut short and a commit retried after a refusal never duplicates a chapter
-- why: the page creates one chapter per call and each call spends a content-create token, so the sixth create is refused with five committed and a retry creates those five again; one charge per import keeps imports throttled while the import's own limits bound its size (was tracker D16)
+- why: the page creates one chapter per call and each call spends a content-create token, so the sixth create is refused with five committed and a retry creates those five again; one charge per import keeps imports throttled while the import's own limits bound its size; the use pass of 2026-12-24 met it: its author never got a file of eight chapters in whole in four tries, nor one of three just after making the story, since every creation spends the same allowance; each refused try had stored the first chapters, which the Chapters list on the page did not show, and the next stored them again, so one story ended with Parts 1 to 4 and a second Part 1 (was tracker D16)
 - code: TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Core/Import/ImportLimits.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-01
 
@@ -226,7 +226,7 @@ next id: TA-0427
 
 ### TA-0055 · bug · Dialogs, menus and the typeahead work from the keyboard and announce their state
 - do: every modal dialog holds keyboard focus inside itself while open, its rich-text editor included, returns focus to the control that opened it when it closes, closes on Escape ahead of any flyout behind it, and only then is announced as modal, while every flyout still closes as it does today; the typeahead is announced as a combobox with its list and options; every toggle and disclosure button announces its pressed or expanded state as true or false; a comment's edited date reaches keyboard and screen-reader users, not only a hover title; a keyboard-only pass reaches every control in order, the comment edit form's spoiler checkbox right after the editor; and an axe scan of the sign-in and register pages finds no violation
-- why: the shared modal deliberately has no focus trap or modal flag yet, the typeahead has no combobox roles, and buttons bound to a bool render their pressed or expanded state as an empty or missing attribute, so keyboard and screen-reader users lose their place in dialogs and hear no toggle state; the sign-in pages went unscanned while they answered 500 (was tracker F6b, tracker H16, workplan Planned: WU-A11y-Keyboard)
+- why: the shared modal deliberately has no focus trap or modal flag yet, the typeahead has no combobox roles, and buttons bound to a bool render their pressed or expanded state as an empty or missing attribute, so keyboard and screen-reader users lose their place in dialogs and hear no toggle state; the sign-in pages went unscanned while they answered 500; the use pass of 2026-12-24 met it: in the editor's Preview and in the deletes of a comment and a chapter its author's focus stayed on the button behind the dialog and Escape did nothing, as for the visitor on a phone in the new message's dialog (was tracker F6b, tracker H16, workplan Planned: WU-A11y-Keyboard)
 - code: TheCanalaveLibrary.SharedUI/Dialogs/Modal.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/dismiss.js, TheCanalaveLibrary.SharedUI/Controls/CanalaveTypeahead.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, scripts/check-a11y.ps1
 - added: 2026-12-01
 
@@ -252,7 +252,7 @@ next id: TA-0427
 
 ### TA-0059 · bug · A blog-post create form offers a publish choice its save ignores
 - do: no blog-post create form offers a publish choice its save ignores: creating a profile post says it is saved as a draft to publish from its editor, and creating a group post, which publishes at once, offers no draft choice
-- why: both create forms show the shared form's Publish checkbox, but a profile post is always created as a draft and a group post always published, so a ticked box saves a draft and an unticked one publishes; hiding the choice keeps each kind's create as built (was tracker F12)
+- why: both create forms show the shared form's Publish checkbox, but a profile post is always created as a draft and a group post always published, so a ticked box saves a draft and an unticked one publishes; hiding the choice keeps each kind's create as built; the use pass of 2026-12-24 met both: a group post its author had left as a draft was public at once and read by someone who is no member, twice, and three posts the visitor on a phone had ticked `Publish` for were stored as drafts (was tracker F12)
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
 - added: 2026-12-01
 
@@ -932,7 +932,7 @@ next id: TA-0427
 
 ### TA-0368 · bug · No link leads to the page where a new chapter is written
 - do: the Chapters panel of the story editor links to the page that writes a new chapter of that story, `/story/{id}/chapter/new`, whether or not the story has chapters yet
-- why: an author who does not know the address can only import chapters from files, and the editor of a new story says `No chapters yet.` and offers nothing else; seen by TA-0252's correctness reviewer on the running app on 2026-12-24, and by its finisher's search, which finds the address only in the page's own route, its comment and the smoke tier's list of pages
+- why: an author who does not know the address can only import chapters from files, and the editor of a new story says `No chapters yet.` and offers nothing else; seen by TA-0252's correctness reviewer on the running app on 2026-12-24, and by its finisher's search, which finds the address only in the page's own route, its comment and the smoke tier's list of pages; the use pass of 2026-12-24 met it: its author and its visitor on a phone each made a story and found no way to write its first chapter, nor a second one
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-24
 
@@ -1278,4 +1278,70 @@ next id: TA-0427
 - do: the search on the Community Spotlight page leaves out the member's own stories and those that are not public
 - why: the page says `any public story except your own`, and the search finds the member's own ones, drafts included, which the booking refuses only as its last step; seen by the moderator of the use pass of 2026-12-24, looking as an author
 - code: TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryTitlePicker.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
+- added: 2026-12-24
+
+### TA-0427 · bug · An author setting up one story runs into the limit on creations, and a refused form uses it up too
+- do: a create refused for what its form holds, an empty name or a blank poll, spends none of the author's allowance; and the allowance lets an author make in one sitting a story with its first chapters, a second version, its arcs, a series, a post and a poll
+- why: a story, a chapter, a version, an arc, a series, a post, a poll, a list and a group all draw on one allowance of five, given back one every two minutes, and it is spent before the form is looked at; seen by the author of the use pass of 2026-12-24 with two accounts, who was told `You're doing that a little too fast` after about five creations of any kind and still refused two minutes later; a recommendation draws on it too, by reading
+- code: TheCanalaveLibrary.Server/Security/ServerWriteRateLimitService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, .claude/skills/canalave-conventions/security.md
+- added: 2026-12-24
+
+### TA-0428 · bug · Publish in the chapter editor publishes the old text while the editor shows the new
+- do: Publish in the chapter editor publishes what the form holds: it saves the form first, and where that save is refused it publishes nothing and says why; the status never reads Published over text that is not saved
+- why: the press changes the chapter's status alone and says nothing of what is typed, so readers get the text the author meant to replace, and the author leaves in the belief that the new one is out; seen by the author of the use pass of 2026-12-24 on two chapters, whose readers read the old text while the editor showed the new one beside `Status: Published`
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
+- added: 2026-12-24
+
+### TA-0429 · bug · Taking an option out of a poll throws its votes away unasked
+- do: a poll's editor asks before a save that takes off an option with votes, naming the option and how many votes go with it, and the save tells the server which votes were agreed to, so that one cast since is asked about too
+- why: an open poll's options stay editable by ruling, and the votes go with the option for good, while the same form says that the voting settings are locked because the poll has votes; seen twice by the author of the use pass of 2026-12-24, `1 voter` becoming `0 voters` with no word
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-24
+
+### TA-0430 · bug · A closed poll tells those who did not vote that they will see its results after they vote
+- do: a poll whose results are shown after voting shows them to everyone who may see the poll once it has closed
+- why: whoever has no vote by then can never cast one, so the results stay hidden from them for good under `Results are shown after you vote.`; seen by the author of the use pass of 2026-12-24 with two other accounts on two polls
+- code: TheCanalaveLibrary.Core/BlogPosts/PollRules.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
+- added: 2026-12-24
+
+### TA-0431 · bug · A restored draft of a story leaves out its rating, status, tags and characters without a word
+- do: the backup of the story form keeps all that the form holds, its rating, its status when published, its tags, characters, pairings, links and dates too, and `Restore it` brings them back; what can no longer be brought back, as a tag deleted since, is named
+- why: only the title and the two descriptions are kept, by a choice made when picking tags again was taken to be cheap, while `Draft restored.` says otherwise, so an author who trusts it saves a story as E with no tags, or one whose removed character is back; seen by the author of the use pass of 2026-12-24 on a new story and on an edit
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftEnvelope.cs
+- added: 2026-12-24
+
+### TA-0432 · bug · A refused save of the story form, or of a reply, says why where the author is not looking
+- do: a save refused by the story form shows what is wrong in view from the button pressed, or takes the author to it, and a refused reply says so at the reply's own box; the same for every other form longer than the screen that a search finds with its message at the other end
+- why: the story form's button stands at its foot and its messages at the top and beside the fields, about 1,200 pixels higher, so the button seems to do nothing, and a reply's refusal stands under the box for a new comment at the foot of the page; seen by the author and the visitor on a phone of the use pass of 2026-12-24; the same mistake as TA-0165, TA-0073 and TA-0301
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
+- added: 2026-12-24
+
+### TA-0433 · bug · A story's original dates are asked for and shown nowhere
+- do: a story's `Originally published (elsewhere)` and `Original last update` dates show on its page beside `Also posted on`, and a last update before the first publication is refused
+- why: the form stores them and the story's page is given them, but nothing prints them, though they are kept for display alone; seen by the author of the use pass of 2026-12-24, before and after the story was published
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryExternalLinksRow.razor, TheCanalaveLibrary.Core/Stories/StoryValidations.cs
+- added: 2026-12-24
+
+### TA-0434 · bug · A story made mature stays in a group and a folder that allow no mature stories
+- do: a story whose rating rises above what a group or a folder allows is shown there no longer, nor is one that a group's lowered limit shuts out, and its author is told on that save which groups it no longer fits
+- why: the limit is asked only as a story is added, so a group that says `Only E and T rated stories can be added` shows a mature one to all who have mature content on and counts it for the rest; seen by the author of the use pass of 2026-12-24 with a story raised from E to M, the group's lowered limit by reading
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- added: 2026-12-24
+
+### TA-0435 · bug · A deleted story still counts on its author's profile until the next daily recount
+- do: deleting a story takes it off its author's counts of stories and of words, by the author's own delete and by a moderator's hard delete, as a deleted chapter's words are taken off
+- why: the delete moves no counter, and the counter rulings have every counter answer for the rows there are; seen by the author of the use pass of 2026-12-24 on two accounts, one still showing 4 stories with 3 left; TA-0061 is the same for blog posts
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
+- added: 2026-12-24
+
+### TA-0436 · bug · The chapters of a story cannot be put in another order from the keyboard
+- do: each chapter of the story editor's Chapters panel has Move up and Move down buttons beside the drag, as a series' stories and a group's folders have
+- why: dragging is the only way, and its handle takes no focus, so neither a keyboard nor a screen reader can do it, nor a touch screen where the browser starts no drag; seen by the author of the use pass of 2026-12-24 in the page's markup, the touch screen by reading
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
+- added: 2026-12-24
+
+### TA-0437 · bug · An author cannot take back the approval of a lineage link to their story
+- do: the Story Lineage page lists the links to one's own stories that one has approved, each with a way to take the approval back
+- why: the service takes back an approved link, but the page offers it only while the request waits, and says `No pending requests.` once it is approved, so a link approved by mistake stands for good on another author's story; seen by the author of the use pass of 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Server/Stories/ServerStoryLineageReadService.cs, TheCanalaveLibrary.Core/Stories/IStoryLineageReadService.cs
 - added: 2026-12-24
