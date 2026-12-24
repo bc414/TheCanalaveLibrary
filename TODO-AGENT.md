@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0368
+next id: TA-0369
 
 ## Entries
 
@@ -1000,4 +1000,10 @@ next id: TA-0368
 - do: on a group's folders page and on a list's own page, an action that was stored, and whose reload then finds that the group or the list is gone or no longer the viewer's to see, is said to have gone through beside the word that the subject is gone; and a new folder that was stored while another action's reload found the group gone is told as stored, not as an error
 - why: only `This group doesn't exist or isn't visible to you.` is shown, so an admin cannot tell whether the move was made; seen by TA-0317's second look on the circuit on 2026-12-24, where a folder's move was stored after the group's audience had been changed; the list's page and the new folder, whose handler reads the group after its answer without asking whether it is still there, by reading
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
+- added: 2026-12-24
+
+### TA-0368 · bug · No link leads to the page where a new chapter is written
+- do: the Chapters panel of the story editor links to the page that writes a new chapter of that story, `/story/{id}/chapter/new`, whether or not the story has chapters yet
+- why: an author who does not know the address can only import chapters from files, and the editor of a new story says `No chapters yet.` and offers nothing else; seen by TA-0252's correctness reviewer on the running app on 2026-12-24, and by its finisher's search, which finds the address only in the page's own route, its comment and the smoke tier's list of pages
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-24
