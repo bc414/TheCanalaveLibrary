@@ -570,10 +570,7 @@ else
         {
             Logger.LogUnexpected(ex, "Saving story {StoryId} failed unexpectedly", StoryId);
             _viewModel.ShowServerError(ex);
-        }
-        finally
-        {
-            _viewModel.IsLoading = false;
+            _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }
     }
 

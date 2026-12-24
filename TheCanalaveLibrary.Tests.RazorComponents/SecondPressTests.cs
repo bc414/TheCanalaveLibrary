@@ -48,6 +48,9 @@ public class SecondPressTests
         Route list = new() { ["ListId"] = 7 };
         Route adoption = new() { ["TagId"] = 7 };
         Route group = new() { ["GroupId"] = 7 };
+        Route series = new() { ["SeriesId"] = 7 };
+        Route thread = new() { ["ConversationId"] = 7 };
+        Action<IRenderedComponent<DynamicComponent>> warn = Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)));
         Action<IRenderedComponent<DynamicComponent>> card(Func<RecommendationCard, EventCallback<int>> callback) =>
             Raise<RecommendationCard>(c => callback(c).InvokeAsync(c.Rec.RecommendationId));
         Action<IRenderedComponent<DynamicComponent>> oneRec = Change<RecommendationSection>(s => s.Recs = [Rec]);
@@ -110,11 +113,86 @@ public class SecondPressTests
             new(typeof(StoryArcManagerPanel), story, "DeleteArcAsync", Press("Delete")),
             new(typeof(StoryArcManagerPanel), story, "CreateArcAsync", Press("Add"), Press("+ Add arc")),
             new(typeof(StoryEditorPage), story, "RequestLinkVerificationAsync", Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(71))),
+            new(typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateBlogPostAsync", SubmitBlogPost),
+            new(typeof(SiteAnnouncementEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateSiteBlogPostAsync", SubmitAnnouncement),
+            new(typeof(ChapterEditorPage), chapter, "UpdateChapterContentAsync", SubmitChapter),
+            new(typeof(GroupFolderManagementPage), group, "CreateFolderAsync", PressSave("Create Folder"), Type("#new-folder-name", "A folder")),
+            new(typeof(GroupFolderManagementPage), group, "RenameFolderAsync", Press("Save"), Press("Rename")),
+            new(typeof(MessagesPage), thread, "SendMessageAsync", Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),
+            new(typeof(MessagesPage), thread, "SetArchivedAsync", Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
+            new(typeof(MessagesPage), thread, "StartConversationAsync",
+                Raise<ComposeConversationModal>(m => m.OnSubmit.InvokeAsync(("Someone", "A subject", "<p>Text</p>"))), Press("New")),
+            new(typeof(ModReportsPage), [], "ResolveNoActionAsync", Press("No action"), Press("Act")),
+            new(typeof(ModReportsPage), [], "ResolveWithRemovalAsync", Press("Hide content"),
+                Change<ModReportsPage>(p => p.Reports = [p.Reports![0] with { EntityType = ReportedEntityType.Story }]), Press("Act"), cut => cut.Find("#action-notes").Change("A reason")),
+            new(typeof(ModReportsPage), [], "ApplyAccountActionAsync", warn, Press("Act"), Press("Warn user")),
+            new(typeof(ModUsersPage), new() { ["UserId"] = 7 }, "ApplyAccountActionToUserAsync", warn, Press("Warn")),
+            new(typeof(ReportDialog), [], "SubmitReportAsync", PressSave("Submit Report"),
+                Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, 7)), Choose("#report-reason")),
+            new(typeof(SeriesCreateEditPage), series, "UpdateSeriesAsync", PressSave("Save Changes")),
+            new(typeof(SeriesCreateEditPage), series, "AddStoryAsync", Press("Add"), Choose("#series-add-story")),
+            new(typeof(SeriesCreateEditPage), series, "RemoveStoryAsync", Press("Remove")),
+            new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", FromItsMenu("Make public"), Press("Load saved")),
+            new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", FromItsMenu("Overwrite tags with current"), Press("Load saved")),
+            new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", Press("Save"), Press("Load saved"), FromItsMenu("Rename / edit note")),
+            new(typeof(SavedTagSelectionSaveDialog), new() { ["IncludedTagIds"] = new[] { 1 } }, "CreateAsync", PressSave("Save"),
+                Press("Save current…"), Type("#stsd-nickname", "A name")),
+            new(typeof(TagDirectoryPage), [], "UpdateTagAsync", cut => cut.Find("form").Submit(), Click("[title^='Edit ']")),
+            new(typeof(GroupPage), group, "RemoveStoryAsync", Confirm(Press("Remove from group"))),
+            new(typeof(GroupFolderManagementPage), group, "DeleteFolderAsync", Confirm(Press("Delete"))),
+            new(typeof(MyListsPage), [], "DeleteListAsync", Confirm(Press("Delete"))),
+            new(typeof(SavedTagSelectionLoadFlyout), [], "DeleteAsync", Confirm(FromItsMenu("Delete")), Press("Load saved")),
         ];
+    }
+
+    /// <summary>What a second press would store twice, and whose answer takes the page or the button with it.</summary>
+    public static TheoryData<Case> Creates() =>
+    [
+        new(typeof(BlogPostEditorPage), [], "CreateProfileBlogPostAsync", SubmitBlogPost),
+        new(typeof(SiteAnnouncementEditorPage), [], "CreateSiteBlogPostAsync", SubmitAnnouncement),
+        new(typeof(GroupBlogPostEditorPage), new() { ["GroupId"] = 7 }, "CreateGroupBlogPostAsync", SubmitBlogPost),
+        new(typeof(ChapterEditorPage), new() { ["StoryId"] = 0 }, "CreateChapterAsync", SubmitChapter), // the story that lists the chapter the desk makes
+        new(typeof(StoryEditorPage), [], "CreateStoryAsync", Raise<StoryPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())),
+        new(typeof(GroupCreateEditPage), [], "CreateGroupAsync", PressSave("Create Group")),
+        new(typeof(SeriesCreateEditPage), [], "CreateSeriesAsync", PressSave("Create Series")),
+        new(typeof(SelectionAdoptButton), new() { ["SelectionId"] = 7 }, "CopyPublicSelectionAsync", Click("button")),
+    ];
+
+    private static readonly Action<IRenderedComponent<DynamicComponent>> SubmitBlogPost = Raise<BlogPostPropertiesForm>(f => f.OnValidSubmit.InvokeAsync());
+    private static readonly Action<IRenderedComponent<DynamicComponent>> SubmitAnnouncement = Raise<SiteAnnouncementPropertiesForm>(f => f.OnValidSubmit.InvokeAsync());
+    private static readonly Action<IRenderedComponent<DynamicComponent>> SubmitChapter = Raise<ChapterPropertiesForm>(f => f.OnValidSubmit.InvokeAsync());
+
+    /// <summary>A button that says something else while its save is on its way.</summary>
+    private static Action<IRenderedComponent<DynamicComponent>> PressSave(string text) =>
+        cut => cut.FindAll("button").First(b => b.TextContent.Trim() is var says && (says == text || says.EndsWith("ing…"))).Click();
+
+    private static Action<IRenderedComponent<DynamicComponent>> Choose(string css) =>
+        cut => cut.Find(css).Change(cut.Find(css).QuerySelectorAll("option").Last().GetAttribute("value"));
+
+    private static Action<IRenderedComponent<DynamicComponent>> FromItsMenu(string action) => cut =>
+    {
+        if (cut.FindAll("button").All(b => b.TextContent.Trim() != action)) Click("[aria-label='More actions']")(cut);
+        AsStillEnabled(cut);
+        Press(action)(cut);
+    };
+
+    /// <summary>Opens the dialog, unless it is open, and presses its Confirm.</summary>
+    private static Action<IRenderedComponent<DynamicComponent>> Confirm(Action<IRenderedComponent<DynamicComponent>> open) => cut =>
+    {
+        IRenderedComponent<ConfirmDialog>? dialog() => cut.FindComponents<ConfirmDialog>().FirstOrDefault(d => d.Instance.IsOpen);
+        if (dialog() is null) open(cut);
+        dialog()!.FindAll("button").Last().Click();
+    };
+
+    /// <summary>As the browser of a circuit still has the buttons just after a press.</summary>
+    private static void AsStillEnabled(IRenderedComponent<DynamicComponent> cut)
+    {
+        foreach (IElement waiting in cut.FindAll("button[disabled]")) waiting.RemoveAttribute("disabled");
     }
 
     [Theory]
     [MemberData(nameof(Cases), DisableDiscoveryEnumeration = true)]
+    [MemberData(nameof(Creates), DisableDiscoveryEnumeration = true)]
     public async Task ASecondPress_BeforeTheFirstIsRefused_SendsNothing_AndTheNextOneClearsTheMessage(Case @case)
     {
         await using AnswerDesk desk = new();
@@ -131,6 +209,7 @@ public class SecondPressTests
         @case.Act(cut);
         await desk.SettleAsync();
         desk.Held.Should().Be(@case.Write, "the press asks for it");
+        AsStillEnabled(cut);
         @case.Act(cut);
         await desk.SettleAsync();
         sent().Should().Be(1, "the first press is still on its way");
@@ -141,6 +220,47 @@ public class SecondPressTests
         await desk.SettleAsync();
         sent().Should().Be(2);
         cut.FindAll("[role='alert']").Should().BeEmpty("it is saved now");
+    }
+
+    // A page is still there to be pressed until the browser has left it, and a button until the browser has the answer.
+    [Theory]
+    [MemberData(nameof(Creates), DisableDiscoveryEnumeration = true)]
+    public async Task APressAfterTheCreateWasAccepted_CreatesNothingMore(Case @case)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Before)
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+        @case.Act(cut);
+        await desk.SettleAsync();
+
+        AsStillEnabled(cut);
+        @case.Act(cut);
+        await desk.SettleAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith($"{@case.Write}("));
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ATagsForm_OpenedWhileTheDirectoryIsReadAgain_CanBeSent()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TagDirectoryPage), new Route());
+        await desk.SettleAsync();
+        Press("+ New Tag")(cut);
+        desk.HoldNext("GetTagDirectoryAsync");
+        cut.Find("form").Submit();
+        await desk.SettleAsync();
+        desk.Held.Should().NotBeNull("the save was accepted");
+
+        Press("+ New Tag")(cut);
+
+        cut.Find("form button[type=submit]").HasAttribute("disabled").Should().BeFalse("the last tag's save is answered");
     }
 
     // One press's save covers what the other's was about, so neither is taken while the other is on its way.
@@ -242,9 +362,10 @@ public class SecondPressTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AStorysFilingControls_WaitForEachOther(bool menuFirst)
+    [InlineData("AssignStoryToFolderAsync")]
+    [InlineData("UnassignStoryFromFolderAsync")]
+    [InlineData("RemoveStoryAsync")]
+    public async Task AStorysFilingControls_WaitForEachOther(string first)
     {
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
@@ -254,8 +375,13 @@ public class SecondPressTests
         IElement[] controls() => [cut.Find("select[aria-label^='Move ']"), cut.FindAll("button").First(b => b.TextContent.Trim() == "Remove from group"),
             cut.FindAll("button").First(b => b.TextContent.Trim() == "×")];
 
-        desk.HoldNext(menuFirst ? "AssignStoryToFolderAsync" : "UnassignStoryFromFolderAsync", new SessionExpiredException());
-        (menuFirst ? Refile : Press("×"))(cut);
+        desk.HoldNext(first, new SessionExpiredException());
+        (first switch
+        {
+            "AssignStoryToFolderAsync" => Refile,
+            "UnassignStoryFromFolderAsync" => Press("×"),
+            _ => Confirm(Press("Remove from group")),
+        })(cut);
         await desk.SettleAsync();
         desk.Held.Should().NotBeNull();
         controls().Should().OnlyContain(c => c.HasAttribute("disabled"));

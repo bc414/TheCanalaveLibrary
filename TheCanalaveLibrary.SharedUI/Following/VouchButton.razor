@@ -10,9 +10,9 @@
    ConfirmDialog is reused (WU9) with ChildContent holding the EditorView for the note.
    A refused write (the profile went Private after the page loaded, the vouch limit was reached in
    another tab, a throttle / expired session) shows inline, a vouch's in its dialog, which stays open with
-   the note, or in a notice once that was cancelled, and leaves the button as it was, except that the
-   limit's refusal shows the limit; it never escapes the handler (WU-AccessGateSweep2 browser pass).
-   A note that a vouch given in another tab kept out is told in the same two places, beside the vouched button. *@
+   the note, and leaves the button as it was, except that the limit's refusal shows the limit; it never
+   escapes the handler (WU-AccessGateSweep2 browser pass). A note that a vouch given in another tab kept
+   out is told in the dialog too, beside the vouched button. *@
 
 @if (IsFollowing)
 {
@@ -74,8 +74,6 @@
     }
 </ConfirmDialog>
 
-<NoticeDialog @ref="_notice" Title="Not saved" />
-
 @code {
     [Parameter, EditorRequired] public int TargetUserId { get; set; }
     [Parameter] public bool IsFollowing { get; set; }
@@ -88,7 +86,6 @@
     private bool _busy;
     private bool _dialogOpen;
     private EditorView? _editorRef;
-    private NoticeDialog _notice = null!;
     private string? _error;
     private bool _errorIsSessionExpired;
 
@@ -110,14 +107,13 @@
     {
         ClearError();
         _dialogOpen = false;
-        _editorRef = null;
     }
 
     private async Task HandleSubmitVouch()
     {
         if (_editorRef is not { } editor) return;
         string? note = await editor.TryGetHtmlAsync(); // null when unread, which the editor says under itself
-        if (note is null || _busy || _editorRef != editor) return; // another editor, or none: this note was cancelled
+        if (note is null || _busy) return;
         _busy = true;
         ClearError();
         try
@@ -126,15 +122,12 @@
             bool noteSaved = await FollowingService.VouchAsync(TargetUserId, note);
             _isVouched = true;
             if (noteSaved) _dialogOpen = false;
-            else if (_dialogOpen) _error = "You have already vouched for this user, so this note was not saved. "
+            else _error = "You have already vouched for this user, so this note was not saved. "
                 + "To use it, copy it, then remove your vouch and vouch again.";
-            else _notice.Show("Your note was not saved. You had already vouched for this user.", isSessionExpired: false);
         }
         catch (Exception ex)
         {
-            if (_dialogOpen) ShowError(ex, "Vouch");
-            else _notice.Show($"Your vouch was not saved. {Logger.UserMessageFor(ex, "Vouch for user {TargetUserId} failed unexpectedly after its dialog was closed", TargetUserId)}",
-                ex is SessionExpiredException);
+            ShowError(ex, "Vouch");
             if (ex is VouchLimitException) _atVouchLimit = true;
         }
         finally

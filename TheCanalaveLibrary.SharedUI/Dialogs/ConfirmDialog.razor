@@ -23,13 +23,13 @@
         }
     </ChildContent>
     <Footer>
-        <button type="button" class="rounded-md border border-(--color-border) bg-surface px-3 py-1 text-text transition-colors hover:bg-(--color-surface-hover)"
-                @onclick="Cancel">
+        <button type="button" class="rounded-md border border-(--color-border) bg-surface px-3 py-1 text-text transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50"
+                disabled="@(_sent is not null)" @onclick="Cancel">
             @CancelText
         </button>
-        <button type="button" class="@(IsDestructive ? "bg-danger text-white hover:bg-(--color-danger-strong)" : "bg-(--color-action) text-(--color-text) hover:bg-(--color-action-hover)") rounded-md px-3 py-1 transition-colors"
-                @onclick="Confirm">
-            @ConfirmText
+        <button type="button" class="@(IsDestructive ? "bg-danger text-white hover:bg-(--color-danger-strong)" : "bg-(--color-action) text-(--color-text) hover:bg-(--color-action-hover)") rounded-md px-3 py-1 transition-colors disabled:opacity-50"
+                disabled="@(_sent is not null)" @onclick="Confirm">
+            @(_sent is null ? ConfirmText : "Working…")
         </button>
     </Footer>
 </Modal>
@@ -55,14 +55,29 @@
 
     [Parameter] public EventCallback OnCancel { get; set; }
 
+    // The press of Confirm that has not been answered. Until it is, the dialog stays over the page and takes no press: a
+    // second Confirm would send the action again, and once cancelled the page would offer what is already being changed.
+    private object? _sent;
+
+    protected override void OnParametersSet()
+    {
+        if (!IsOpen) _sent = null; // closed by its host, which may open it for something else before the answer
+    }
+
+    // The handlers ask for themselves, since neither `disabled` nor the closing reaches a circuit's browser before a round trip.
     private async Task Confirm()
     {
+        if (!IsOpen || _sent is not null) return;
+        object sent = _sent = new();
         await OnConfirm.InvokeAsync();
+        if (_sent != sent) return;
+        _sent = null;
         await Close();
     }
 
     private async Task Cancel()
     {
+        if (!IsOpen || _sent is not null) return;
         await OnCancel.InvokeAsync();
         await Close();
     }
@@ -80,9 +95,6 @@
     /// silently breaking upward propagation to ConfirmDialog's own @bind-IsOpen consumers.</summary>
     private async Task HandleModalIsOpenChanged(bool value)
     {
-        if (!value && IsOpen)
-        {
-            await Cancel();
-        }
+        if (!value) await Cancel();
     }
 }

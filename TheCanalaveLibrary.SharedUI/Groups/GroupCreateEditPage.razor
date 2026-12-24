@@ -191,6 +191,7 @@
 
     private async Task HandleSubmitAsync()
     {
+        if (_busy) return;
         int load = _loads;
         _errors.Clear();
         _errorsIsSessionExpired = false;
@@ -235,10 +236,7 @@
             Logger.LogUnexpected(ex, "Saving group {GroupId} failed unexpectedly", GroupId);
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
-        }
-        finally
-        {
-            if (load == _loads) _busy = false;
+            _busy = false; // not once saved: a press before the page has gone would save it again
         }
     }
 

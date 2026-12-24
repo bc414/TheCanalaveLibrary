@@ -458,7 +458,7 @@
 
     private async Task ConfirmAccountActionAsync(AccountActionPanel.Submission submission)
     {
-        if (_history is null || _pendingAction is not { } action) return;
+        if (_acting || _history is null || _pendingAction is not { } action) return;
 
         (int userId, string username) = (_history.UserId, _history.Username);
         int panel = _panels;

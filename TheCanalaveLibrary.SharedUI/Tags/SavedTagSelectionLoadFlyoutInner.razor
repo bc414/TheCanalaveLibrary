@@ -100,9 +100,9 @@
                                             @if (_menuOpenId == row.Id)
                                             {
                                                 <div class="absolute right-0 top-full z-(--z-dropdown) mt-1 w-52 rounded-md border border-(--color-border) bg-(--color-surface-raised) py-1 shadow-prominent">
-                                                    <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover)" @onclick="() => OverwriteTagsAsync(row)">Overwrite tags with current</button>
+                                                    <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50" disabled="@_inFlight.Contains((OverwriteOperation, row.Id))" @onclick="() => OverwriteTagsAsync(row)">Overwrite tags with current</button>
                                                     <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover)" @onclick="() => BeginRename(row)">Rename / edit note</button>
-                                                    <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover)" @onclick="() => TogglePublicAsync(row)">@(row.IsPublic ? "Make private" : "Make public")</button>
+                                                    <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50" disabled="@_inFlight.Contains((PublicOperation, row.Id))" @onclick="() => TogglePublicAsync(row)">@(row.IsPublic ? "Make private" : "Make public")</button>
                                                     <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-(--color-danger) transition-colors hover:bg-(--color-surface-hover)" @onclick="() => BeginDelete(row.Id)">Delete</button>
                                                 </div>
                                             }
@@ -120,7 +120,7 @@
                                                       @bind="_renameDescription" @bind:event="oninput" @bind:after="() => _renameDescriptionTyped = true"></textarea>
                                             <div class="flex justify-end gap-2">
                                                 <button type="button" class="rounded-md border border-(--color-border) px-2 py-1 text-xs transition-colors hover:bg-(--color-surface-hover)" @onclick="CancelRename">Cancel</button>
-                                                <button type="button" class="rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover)" @onclick="() => SaveRenameAsync(row.Id)">Save</button>
+                                                <button type="button" class="rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50" disabled="@_inFlight.Contains((RenameOperation, row.Id))" @onclick="() => SaveRenameAsync(row.Id)">Save</button>
                                             </div>
                                         </div>
                                     }
@@ -336,6 +336,12 @@
     }
 
     private const string RenameOperation = "Renaming a saved tag selection";
+    private const string OverwriteOperation = "Overwriting a saved tag selection's tags";
+    private const string PublicOperation = "Changing who sees a saved tag selection";
+
+    // The row actions still on their way. The same one is not taken again before its answer, so no refusal answered late
+    // stays over what another press saved.
+    private readonly HashSet<(string Operation, int SelectionId)> _inFlight = [];
 
     private void CancelRename()
     {
@@ -356,23 +362,26 @@
 
     private async Task SaveRenameAsync(int id)
     {
-        // What was typed, not what differs from the row: a name typed back undoes a save not answered yet.
+        (string, string) sent = (_renameNickname, _renameDescription);
+        // What was typed, not what differs from the row, which another tab may have renamed since.
         await UpdateAsync(id, new(
             Nickname: _renameNicknameTyped ? _renameNickname : null,
-            Description: _renameDescriptionTyped ? _renameDescription : null), RenameOperation, () => CloseRename(id));
+            Description: _renameDescriptionTyped ? _renameDescription : null), RenameOperation, () =>
+        {
+            if ((_renameNickname, _renameDescription) == sent) CloseRename(id); // more typed since is still to be saved
+        });
     }
 
     private async Task OverwriteTagsAsync(SavedTagSelectionSummaryDto row)
     {
         _menuOpenId = null;
-        await UpdateAsync(row.Id, new(IncludedTagIds: CurrentIncludedTagIds, ExcludedTagIds: CurrentExcludedTagIds),
-            "Overwriting a saved tag selection's tags");
+        await UpdateAsync(row.Id, new(IncludedTagIds: CurrentIncludedTagIds, ExcludedTagIds: CurrentExcludedTagIds), OverwriteOperation);
     }
 
     private async Task TogglePublicAsync(SavedTagSelectionSummaryDto row)
     {
         _menuOpenId = null;
-        await UpdateAsync(row.Id, new(IsPublic: !row.IsPublic), "Changing who sees a saved tag selection");
+        await UpdateAsync(row.Id, new(IsPublic: !row.IsPublic), PublicOperation);
     }
 
     private void BeginDelete(int id)
@@ -384,7 +393,6 @@
     private async Task DeleteConfirmedAsync()
     {
         if (_confirmDeleteId is not int id) return;
-        _confirmDeleteId = null;
         ClearRefusal();
         try
         {
@@ -399,10 +407,11 @@
         await Loader.ReloadAsync(ReadSelectionsAsync);
     }
 
-    // A row action names only what it changes: the next can be clicked before this one is answered, and
+    // A row action names only what it changes: another can be clicked before this one is answered, and
     // whatever else it sent would undo it.
     private async Task UpdateAsync(int id, SavedTagSelectionUpdate update, string operation, Action? accepted = null)
     {
+        if (!_inFlight.Add((operation, id))) return;
         ClearRefusal();
         try
         {
@@ -413,8 +422,11 @@
             await ShowRowErrorAsync(ex, operation, id);
             return;
         }
+        finally
+        {
+            _inFlight.Remove((operation, id));
+        }
         accepted?.Invoke();
-        if (_refused == (operation, id)) ClearRefusal(); // clicked twice: this one stored what the first was refused
         await Loader.ReloadAsync(ReadSelectionsAsync);
     }
 }

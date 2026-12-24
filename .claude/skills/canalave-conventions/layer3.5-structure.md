@@ -109,6 +109,9 @@ Three choices worth recording so they aren't re-litigated:
 `ConfirmDialog` (universal — spec §5.30.9) is built **on top of** `Modal`, with its own
 `@bind-IsOpen` contract. Backdrop click cancels (safe default before a destructive action);
 `@onclick:stopPropagation` on the panel keeps clicks inside the dialog from bubbling to the backdrop.
+From Confirm to its answer the dialog stays over the page and takes no press, Cancel and the backdrop
+included, so its host's `OnConfirm` needs no check of its own against a second press and leaves the
+dialog open until then: a host that closes it sooner has its page take no press meanwhile (`PollView`).
 
 **A confirm that needs more than Confirm/Cancel is a `Modal` consumer, not a `ConfirmDialog`
 variant.** When the destructive action needs an input (typed confirmation), a confirm button that
@@ -126,7 +129,7 @@ offers neither of its two outs, Unpublish instead and a download (`IsTakenDown`)
 text is cleared whenever the dialog opens.
 
 **A dialog that saves has a place for a refusal that comes once it is closed.** Either nothing closes it
-while its save is on its way, a backdrop click included (`StoryDeleteDialog`, `ComposeConversationModal`;
+while its save is on its way, a backdrop click included (`ConfirmDialog`, `StoryDeleteDialog`, `ComposeConversationModal`;
 the closing handler asks `Busy` itself, since `disabled` reaches a circuit's browser a round trip late, and
 a form that first reads its editor is busy from the press, as `MessageComposer.IsSending` says), or the
 answer asks whether what it was saved from is still what is open: by its key where each has one

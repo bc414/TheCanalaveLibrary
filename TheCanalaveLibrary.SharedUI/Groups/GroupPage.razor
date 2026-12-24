@@ -538,12 +538,12 @@ else
         if (groupId == GroupId) _rescueRefusal = refusal;
     }
 
-    // Joining, leaving, adding a story and filing one, while on their way, by the group they were asked in; a removal is its
-    // dialog's. A second press of one is ignored, so no refusal answered late stays over what the other press saved.
+    // Joining, leaving, adding a story and filing one, while on their way, by the group they were asked in. A second press
+    // of one is ignored, so no refusal answered late stays over what the other press saved.
     private readonly HashSet<(int GroupId, string Action)> _inFlight = [];
 
-    // While a story's folder menu or its × in a folder is being saved, the other and Remove from group wait: each can take
-    // the story out of a folder.
+    // While a story's folder menu, its × in a folder or its removal from the group is being saved, the others wait: each can
+    // take the story out of a folder.
     private bool IsFiling(int groupStoryId) => _inFlight.Contains((GroupId, $"file {groupStoryId}"));
 
     // ── Membership callbacks ──────────────────────────────────────────────────────
@@ -811,8 +811,7 @@ else
         _confirmRemoveOpen = true;
     }
 
-    /// <summary>ConfirmDialog's OnConfirm — delegates to the already-implemented, previously
-    /// unwired HandleStoryRemovedAsync (no change needed to that handler itself).</summary>
+    /// <summary>ConfirmDialog's OnConfirm.</summary>
     private async Task HandleRemoveConfirmedAsync()
     {
         if (_pendingRemoveGroupStoryId is not int groupStoryId) return;
@@ -853,6 +852,8 @@ else
     private async Task HandleStoryRemovedAsync(int groupStoryId)
     {
         int groupId = GroupId;
+        string action = $"file {groupStoryId}";
+        if (!_inFlight.Add((groupId, action))) return;
         ClearFilingErrors();
         try
         {
@@ -864,6 +865,7 @@ else
         {
             (_storyError, _storyErrorIsSessionExpired) = await PresentAfterReloadAsync(ex, "Removing a story", Place.Stories);
         }
+        finally { _inFlight.Remove((groupId, action)); }
     }
 
     // -- Inline refusals (the WU-ErrorHandling2 follow-up, WU-TrackerFixes 2026-10-13) --------------

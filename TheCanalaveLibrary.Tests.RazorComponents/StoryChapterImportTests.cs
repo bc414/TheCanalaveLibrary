@@ -1,6 +1,7 @@
 using System.Reflection;
 using Bunit;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
@@ -98,6 +99,28 @@ public class StoryChapterImportTests : BunitContext
         cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
 
         calls.Should().Equal("importing", "create", "create", "imported 2");
+    }
+
+    [Fact]
+    public async Task ACommitPressedAgain_CreatesEachChapterOnce_WhetherItIsOnItsWayOrDone()
+    {
+        TaskCompletionSource<int> first = new();
+        int created = 0;
+        Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
+        script.On(nameof(IChapterWriteService.CreateChapterAsync), _ => ++created == 1 ? first.Task : Task.FromResult(1));
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+        EventCallback<IReadOnlyList<ImportedChapterDraft>> commit = cut.FindComponent<ImportReviewPanel>().Instance.OnCommit;
+        Task press() => cut.InvokeAsync(() => commit.InvokeAsync([Draft("Part One"), Draft("Part Two")]));
+
+        Task pressed = press();
+        await press();
+        created.Should().Be(1, "the first chapter is still on its way");
+        await cut.InvokeAsync(() => first.SetResult(1));
+        await pressed;
+        await press();
+
+        created.Should().Be(2);
+        cut.Markup.Should().Contain("2 chapters created");
     }
 
     private IRenderedComponent<StoryChapterImport> RenderWithParsedDocument(

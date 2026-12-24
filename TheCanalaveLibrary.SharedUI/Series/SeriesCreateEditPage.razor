@@ -341,6 +341,7 @@
 
     private async Task HandleSubmitAsync()
     {
+        if (_busy) return;
         int load = _loads;
         int? seriesId = SeriesId;
         _errors.Clear();
@@ -394,7 +395,8 @@
         }
         finally
         {
-            if (load == _loads) _busy = false;
+            // Not once a series is created, whose editor this page is about to become: a press before that would create another.
+            if (load == _loads && seriesId == SeriesId) _busy = false;
         }
     }
 
@@ -402,7 +404,7 @@
 
     private async Task HandleAddAsync()
     {
-        if (_addStoryId is null || !SeriesId.HasValue) return;
+        if (_addStoryId is null || !SeriesId.HasValue || _memberBusy) return;
         int load = _loads;
         _memberError = null;
         _memberErrorIsSessionExpired = false;
@@ -426,7 +428,7 @@
 
     private async Task HandleRemoveAsync(int storyId)
     {
-        if (!SeriesId.HasValue) return;
+        if (!SeriesId.HasValue || _memberBusy) return;
         int load = _loads;
         _memberError = null;
         _memberErrorIsSessionExpired = false;

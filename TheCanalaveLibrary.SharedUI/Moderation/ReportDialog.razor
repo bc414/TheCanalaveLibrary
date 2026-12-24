@@ -155,7 +155,7 @@
 
     private async Task SubmitAsync()
     {
-        if (_selectedReasonId == 0) return;
+        if (_submitting || _submitted || _selectedReasonId == 0) return;
 
         int open = _opens;
         _submitting = true;

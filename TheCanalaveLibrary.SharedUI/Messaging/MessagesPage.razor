@@ -342,7 +342,7 @@ else
 
     private async Task HandleSendReplyAsync(string html)
     {
-        if (!ConversationId.HasValue) return;
+        if (!ConversationId.HasValue || _replying) return;
 
         int load = _loads;
         _replying = true;
@@ -485,7 +485,7 @@ else
     /// </summary>
     private async Task HandleToggleArchiveAsync()
     {
-        if (!ConversationId.HasValue || _threadHeader is null) return;
+        if (!ConversationId.HasValue || _threadHeader is null || _archiving) return;
 
         int load = _loads;
         _archiving = true;
@@ -535,6 +535,7 @@ else
     private async Task HandleSubmitComposeAsync(
         (string RecipientUsername, string Subject, string MessageHtml) args)
     {
+        if (_composeBusy) return;
         _composeBusy = true;
         _composeError = null;
         _composeErrorIsSessionExpired = false;

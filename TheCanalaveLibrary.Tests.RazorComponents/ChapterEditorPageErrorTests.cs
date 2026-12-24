@@ -366,6 +366,10 @@ public class ChapterEditorPageErrorTests : BunitContext
         _addedVersion!.ChapterText.Should().Be("<p>Text.</p>");
         _addedVersion.Rating.Should().Be(expected);
         Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/story/7/chapter/1/2/edit");
+
+        _addedVersion = null;
+        await cut.FindButton("+ Add alternate version").ClickAsync(new MouseEventArgs());
+        _addedVersion.Should().BeNull("the page is on its way out, and one press adds one version");
     }
 
     // Another tab gave the story another rating while this editor was open. The page went on judging by the one it had

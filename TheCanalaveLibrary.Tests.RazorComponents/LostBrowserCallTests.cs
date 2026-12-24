@@ -115,6 +115,7 @@ public class LostBrowserCallTests : BunitContext
         cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
         cut.FindComponent<EditorView>().Instance.Should().BeSameAs(editor, "a new one would have lost the note");
 
+        cut.WaitForAssertion(() => cut.FindButton("Submit vouch"), Soon);
         cut.FindButton("Submit vouch").Click();
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("✓ Vouched"), Soon);
         cut.FindAll("[role=dialog]").Should().BeEmpty();
@@ -130,6 +131,7 @@ public class LostBrowserCallTests : BunitContext
         _browser.Lose("canalaveEditor.getHtml");
         cut.FindButton("Submit vouch").Click();
         cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]"), Soon);
+        cut.WaitForAssertion(() => cut.FindButton("Submit vouch"), Soon);
 
         cut.FindButton("Cancel").Click();
 

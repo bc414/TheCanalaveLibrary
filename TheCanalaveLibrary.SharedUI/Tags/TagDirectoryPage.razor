@@ -106,6 +106,7 @@ else
                        EditingTag="_editingTag"
                        ServerError="@_editorError"
                        ServerErrorIsSessionExpired="@_editorErrorIsSessionExpired"
+                       Busy="@_saving.Contains(_editingTag?.TagId)"
                        OnSave="HandleEditorSaveAsync"
                        OnCancel="CloseEditor" />
     </Modal>
@@ -142,6 +143,10 @@ else
     // another tag's may be open by the time that is answered.
     private int _editors;
 
+    // The tags whose save is on its way, null for a new one. A second press is ignored: sent as well, it would be refused
+    // over what the first has saved.
+    private readonly HashSet<int?> _saving = [];
+
     // ── Delete modal state ────────────────────────────────────────────────────
     private bool _deleteOpen;
     private TagChipDto? _deletingTag;
@@ -159,25 +164,6 @@ else
     private async Task LoadDirectoryAsync()
     {
         Directory = await TagReadService.GetTagDirectoryAsync();
-    }
-
-    // ── Write paths (throw TagValidationException on rule violations) ─────────
-
-    private async Task CreateTagAsync(CreateTagDto dto)
-    {
-        TagSaveResult result = await TagWriteService.CreateTagAsync(dto);
-        _spriteWarning = result.SpriteWarning;
-    }
-
-    private async Task UpdateTagAsync(UpdateTagDto dto)
-    {
-        _spriteWarning = await TagWriteService.UpdateTagAsync(dto);
-    }
-
-    private async Task DeleteTagAsync(int tagId)
-    {
-        _spriteWarning = null;
-        await TagWriteService.DeleteTagAsync(tagId);
     }
 
     /// <summary>The reload after an accepted save or delete, whose form or dialog has closed: its failure is the
@@ -235,13 +221,15 @@ else
     {
         int editor = _editors;
         TagChipDto? tag = _editingTag;
+        // Closed once saved, a press sent before the browser showed that would make a new tag of an edited one.
+        if (!_editorOpen || !_saving.Add(tag?.TagId)) return;
         _editorError = null;
         _editorErrorIsSessionExpired = false;
         try
         {
             if (tag is null)
             {
-                await CreateTagAsync(new CreateTagDto
+                TagSaveResult created = await TagWriteService.CreateTagAsync(new CreateTagDto
                 {
                     TagName = result.TagName,
                     TagTypeId = result.TagTypeId,
@@ -251,10 +239,11 @@ else
                     AllowCustomName = result.AllowCustomName,
                     ParentTagId = result.ParentTagId
                 });
+                _spriteWarning = created.SpriteWarning;
             }
             else
             {
-                await UpdateTagAsync(new UpdateTagDto
+                _spriteWarning = await TagWriteService.UpdateTagAsync(new UpdateTagDto
                 {
                     TagId = tag.TagId,
                     TagName = result.TagName,
@@ -267,22 +256,28 @@ else
                 });
             }
             if (editor == _editors) CloseEditor();
-            await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
             (string message, bool isSessionExpired) = await RefusalAsync(ex, "Saving tag {TagId} failed unexpectedly", tag?.TagId);
             if (editor == _editors) (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired);
             else _notice.Show($"\"{tag?.TagName ?? result.TagName}\" was not saved. {message}", isSessionExpired);
+            return;
         }
+        finally
+        {
+            _saving.Remove(tag?.TagId);
+        }
+        await ReloadAfterActionAsync();
     }
 
     private async Task ConfirmDeleteAsync()
     {
-        if (_deletingTag is not { } tag) return; // Cancel clears it while the delete is on its way
+        if (_deletingTag is not { } tag) return;
+        _spriteWarning = null;
         try
         {
-            await DeleteTagAsync(tag.TagId);
+            await TagWriteService.DeleteTagAsync(tag.TagId);
             await ReloadAfterActionAsync();
         }
         catch (Exception ex)

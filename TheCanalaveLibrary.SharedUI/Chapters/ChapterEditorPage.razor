@@ -353,8 +353,10 @@ else
 
     private async Task HandleValidSubmit()
     {
+        if (_viewModel.IsLoading) return;
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
+        bool created = false;
         try
         {
             string chapterText = _form is not null ? await _form.GetChapterTextAsync() : string.Empty;
@@ -373,6 +375,7 @@ else
                     Rating            = _viewModel.Rating,
                     VersionName       = _viewModel.VersionName
                 });
+                created = true;
                 await OpenCreatedChapterAsync(chapterId);
             }
             else if (_contentId.HasValue)
@@ -408,7 +411,7 @@ else
         }
         finally
         {
-            _viewModel.IsLoading = false;
+            _viewModel.IsLoading = created; // the page is on its way out: a press before it has gone would create another
         }
     }
 
@@ -606,6 +609,7 @@ else
     {
         if (_chapterId is null || EditSource is null || !_inFlight.Add("alternate")) return;
         _viewModel.ClearServerErrors();
+        bool leaving = false;
         try
         {
             long altContentId = await ChapterService.AddAlternateVersionAsync(_chapterId.Value, new CreateChapterDto
@@ -621,9 +625,12 @@ else
             bool read = await ReloadVersionsAfterActionAsync();
             if (StaysForARefusal("The new version was added.")) return;
             if (read && Versions?.FirstOrDefault(v => v.ChapterContentId == altContentId) is { } added)
+            {
+                leaving = true;
                 // forceLoad: same-component version-switch redirect — Quill diff hazard, see the
                 // create path's comment above.
                 NavigationManager.NavigateTo(VersionEditUrl(added), forceLoad: true);
+            }
         }
         catch (Exception ex)
         {
@@ -633,7 +640,7 @@ else
         }
         finally
         {
-            _inFlight.Remove("alternate");
+            if (!leaving) _inFlight.Remove("alternate"); // else a press before the page has gone would add another
         }
     }
 

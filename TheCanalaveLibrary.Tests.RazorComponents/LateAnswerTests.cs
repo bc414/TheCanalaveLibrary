@@ -398,29 +398,22 @@ public class LateAnswerTests
         cut.Find("textarea").GetAttribute("value").Should().Be("typed note");
     }
 
-    [Theory]
-    [InlineData("Save")]
-    [InlineData("Make public")]
-    public async Task ASelectionsAction_RefusedAndThenSavedByTheNextClick_LeavesNoMessage(string action)
+    [Fact]
+    public async Task ARenamesTextTypedWhileItIsSaved_KeepsItsBox_AndIsSavedByTheNextPress()
     {
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = await OpenARenameAsync(desk);
-        void click()
-        {
-            if (action != "Save") cut.Find("button[aria-label='More actions']").Click();
-            Press(action)(cut);
-        }
-        desk.RefuseNext(nameof(ISavedTagSelectionWriteService.UpdateAsync), new InvalidOperationException("A fault."));
-        click();
         desk.HoldNext(nameof(ISavedTagSelectionWriteService.UpdateAsync));
-        click();
-        await desk.SettleAsync();
-        cut.FindAll("[role=alert]").Should().ContainSingle("the first click was refused");
+        Press("Save")(cut);
+        cut.Find("input[type=text]").Input("typed since");
 
         await desk.ReleaseAsync();
 
-        cut.FindAll("[role=alert]").Should().BeEmpty();
-        cut.FindAll("textarea").Should().HaveCount(action == "Save" ? 0 : 1, "only a saved rename closes its box");
+        cut.Find("input[type=text]").GetAttribute("value").Should().Be("typed since");
+        Press("Save")(cut);
+        await desk.SettleAsync();
+        desk.Calls.Last(c => c.StartsWith("UpdateAsync")).Should().Contain("Nickname = typed since,");
+        cut.FindAll("textarea").Should().BeEmpty("all that was typed is saved");
     }
 
     [Fact]

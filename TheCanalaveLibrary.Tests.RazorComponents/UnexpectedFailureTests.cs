@@ -39,6 +39,7 @@ public class UnexpectedFailureTests
 
     [Theory]
     [MemberData(nameof(SecondPressTests.Cases), MemberType = typeof(SecondPressTests), DisableDiscoveryEnumeration = true)]
+    [MemberData(nameof(SecondPressTests.Creates), MemberType = typeof(SecondPressTests), DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(OfTheLists), DisableDiscoveryEnumeration = true)]
     public async Task AnUnexpectedFailure_SaysSoOnThePage_WhichKeepsWhatItHeld(Case @case)
     {

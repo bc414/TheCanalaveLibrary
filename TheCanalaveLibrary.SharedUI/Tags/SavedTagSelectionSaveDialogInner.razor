@@ -103,6 +103,7 @@
 
     private async Task SaveAsync()
     {
+        if (!_open || _saving) return; // closed once saved
         int open = _opens;
         SavedTagSelectionInput input = new(_nickname, _description, _isPublic, IncludedTagIds, ExcludedTagIds);
         _saving = true;

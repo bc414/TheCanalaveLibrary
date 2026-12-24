@@ -369,6 +369,7 @@
 
     private async Task CommitAsync(IReadOnlyList<ImportedChapterDraft> finalDrafts)
     {
+        if (_isCommitting || _drafts is null) return; // null once they are created
         _errors.Clear();
         _errorsIsSessionExpired = false;
         _isCommitting = true;

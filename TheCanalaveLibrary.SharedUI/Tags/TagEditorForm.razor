@@ -98,8 +98,8 @@
             </button>
             <button type="submit"
                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm text-(--color-text) hover:bg-(--color-action-hover) transition-colors"
-                    disabled="@_isSaving">
-                @(_isSaving ? "Saving…" : "Save")
+                    disabled="@Busy">
+                @(Busy ? "Saving…" : "Save")
             </button>
         </div>
     </div>
@@ -123,9 +123,11 @@
     /// <summary>True when <see cref="ServerError"/> came from an expired session: offers Sign in.</summary>
     [Parameter] public bool ServerErrorIsSessionExpired { get; set; }
 
+    /// <summary>True while the host is saving this tag.</summary>
+    [Parameter] public bool Busy { get; set; }
+
     private TagEditorFormModel _model = new();
     private int? _filledTagId; // the tag the fields were filled for, null for a new one
-    private bool _isSaving;
     private string? _serverError;
 
     // Top-level tags of the current type, excluding the tag being edited.
@@ -166,7 +168,6 @@
 
     private async Task HandleSubmit()
     {
-        _isSaving = true;
         _serverError = null;
 
         await OnSave.InvokeAsync(new TagEditorFormResult
@@ -179,8 +180,6 @@
             AllowCustomName = _model.AllowCustomName,
             ParentTagId = _model.ParentTagId
         });
-
-        _isSaving = false;
     }
 
     private sealed class TagEditorFormModel

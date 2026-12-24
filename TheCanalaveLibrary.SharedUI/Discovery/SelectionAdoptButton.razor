@@ -40,6 +40,7 @@
 
     private async Task AdoptAsync()
     {
+        if (_busy || _adopted) return;
         _busy = true;
         _error = null;
         _errorIsSessionExpired = false;

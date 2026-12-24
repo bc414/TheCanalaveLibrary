@@ -139,6 +139,7 @@
 
     private async Task HandleValidSubmit()
     {
+        if (_viewModel.IsLoading) return;
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
 
@@ -167,10 +168,7 @@
         {
             Logger.LogUnexpected(ex, "Creating a group blog post failed unexpectedly for group {GroupId}", GroupId);
             _viewModel.ShowServerError(ex);
-        }
-        finally
-        {
-            _viewModel.IsLoading = false;
+            _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }
     }
 

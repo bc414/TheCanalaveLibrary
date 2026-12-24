@@ -265,7 +265,7 @@
 
     private async Task HandleCreateAsync()
     {
-        if (Group is null || string.IsNullOrWhiteSpace(_newName)) return;
+        if (Group is null || _busy || string.IsNullOrWhiteSpace(_newName)) return;
 
         int load = _loads;
         ClearErrors();
@@ -346,7 +346,7 @@
 
     private async Task HandleRenameAsync(int folderId)
     {
-        if (string.IsNullOrWhiteSpace(_editName)) return;
+        if (_busy || string.IsNullOrWhiteSpace(_editName)) return;
 
         int load = _loads;
         ClearErrors();

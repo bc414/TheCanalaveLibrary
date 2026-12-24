@@ -18,8 +18,8 @@ public class EarlierRefusalTests
     public void EveryHandlerClearsTheEarlierRefusalBeforeItsWrite() =>
         UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
             .SelectMany(f => HandlersKeepingAnEarlierRefusal(f.Text).Select(handler => $"{f.Name} {handler}"))
-            .Should().Equal(["CustomListPage.razor DeleteConfirmedAsync"],
-                "an accepted action leaves no refusal on the page, and this one leaves the page itself");
+            .Should().Equal(["CustomListPage.razor DeleteConfirmedAsync", "TagDirectoryPage.razor ConfirmDeleteAsync"],
+                "an accepted action leaves no refusal on the page: the first leaves the page itself, the other's refusal is in a notice its reader closes");
 
     [Theory]
     [InlineData("try { await Things.LikeAsync(1); } catch (Exception ex) { _error = Logger.UserMessageFor(ex, \"\"); }", true)]

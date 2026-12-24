@@ -14,34 +14,17 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// </summary>
 public class SecondPressTests
 {
-    // Still to be given the check: `disabled` reaches a circuit's browser a round trip after the press, and a confirm
-    // dialog's button is not even disabled. A handler that gets it leaves its list, and none joins one.
+    // Still to be given the check: `disabled` reaches a circuit's browser a round trip after the press. A handler that
+    // gets it leaves the list, and none joins it.
     private static readonly string[] StoppedByADisabledButtonAtMost =
     [
-        "BlogPostEditorPage.razor HandleValidSubmit",
-        "SiteAnnouncementEditorPage.razor HandleValidSubmit",
-        "ChapterEditorPage.razor HandleValidSubmit",
-        "SelectionAdoptButton.razor AdoptAsync",
         "GroupAdminRescuePanel.razor AssignAsync",
-        "GroupBlogPostEditorPage.razor HandleValidSubmit",
-        "GroupCreateEditPage.razor HandleSubmitAsync",
-        "GroupFolderManagementPage.razor HandleCreateAsync",
-        "GroupFolderManagementPage.razor HandleRenameAsync",
-        "StoryChapterImport.razor CommitAsync",
-        "MessagesPage.razor HandleSendReplyAsync",
-        "MessagesPage.razor HandleToggleArchiveAsync",
-        "MessagesPage.razor HandleSubmitComposeAsync",
-        "ModReportsPage.razor ResolveNoActionAsync",
-        "ModReportsPage.razor SoftRemoveAsync",
-        "ModReportsPage.razor ConfirmAccountActionAsync",
         "ModSubmissionsPage.razor ApproveAsync",
         "ModSubmissionsPage.razor ConfirmRejectAsync",
         "ModSubmissionsPage.razor ApproveAccountAsync",
         "ModSubmissionsPage.razor ConfirmRejectAccountAsync",
         "ModSubmissionsPage.razor ApproveLinkAsync",
         "ModSubmissionsPage.razor ConfirmRejectLinkAsync",
-        "ModUsersPage.razor ConfirmAccountActionAsync",
-        "ReportDialog.razor SubmitAsync",
         "SettingsPage.razor HandleRemoveRevealAsync",
         "SettingsPage.razor HandleSaveProfileAsync",
         "SettingsPage.razor HandlePictureSelectedAsync",
@@ -52,9 +35,6 @@ public class SecondPressTests
         "SettingsPage.razor HandleSaveBadgesAsync",
         "SettingsPage.razor HandleSubmitExternalAccountAsync",
         "SettingsPage.razor HandleToggleDiscoveryFilterAsync",
-        "SeriesCreateEditPage.razor HandleSubmitAsync",
-        "SeriesCreateEditPage.razor HandleAddAsync",
-        "SeriesCreateEditPage.razor HandleRemoveAsync",
         "MyAcknowledgmentsPage.razor HandleRequestAsync",
         "MyAcknowledgmentsPage.razor HandleAcceptAsync",
         "MyAcknowledgmentsPage.razor HandleDeclineAsync",
@@ -63,25 +43,6 @@ public class SecondPressTests
         "MyStoryLineagesPage.razor HandleApproveAsync",
         "MyStoryLineagesPage.razor HandleRejectAsync",
         "MyStoryLineagesPage.razor HandleRemoveAsync",
-        "SavedTagSelectionLoadFlyoutInner.razor UpdateAsync",
-        "SavedTagSelectionSaveDialogInner.razor SaveAsync",
-        "TagDirectoryPage.razor CreateTagAsync",
-        "TagDirectoryPage.razor UpdateTagAsync",
-    ];
-
-    private static readonly string[] SentByAConfirmDialog =
-    [
-        "PollView.razor DeleteAsync",
-        "ChapterManagerPanel.razor DeleteConfirmedAsync",
-        "CommentSection.razor HandleDeleteConfirmAsync",
-        "CustomListPage.razor DeleteConfirmedAsync",
-        "MyListsPage.razor DeleteConfirmedAsync",
-        "GroupFolderManagementPage.razor HandleDeleteConfirmedAsync",
-        "GroupPage.razor HandleStoryRemovedAsync",
-        "RecommendationSection.razor HandleDeleteConfirmAsync",
-        "RecommendationSection.razor HandleRemoveConfirmAsync",
-        "SeriesCreateEditPage.razor HandleDeleteConfirmAsync",
-        "TagDirectoryPage.razor DeleteTagAsync",
     ];
 
     private static readonly Dictionary<string, string> NeedingNoCheck = new()
@@ -106,7 +67,7 @@ public class SecondPressTests
     public void EveryHandlerThatWritesTakesNoSecondPress() =>
         UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
             .SelectMany(f => HandlersTakingASecondPress(f.Text).Select(handler => $"{f.Name} {handler}"))
-            .Should().BeEquivalentTo([.. StoppedByADisabledButtonAtMost, .. SentByAConfirmDialog, .. NeedingNoCheck.Keys],
+            .Should().BeEquivalentTo([.. StoppedByADisabledButtonAtMost, .. NeedingNoCheck.Keys],
                 "a press is answered before the same one is taken again");
 
     [Theory]
@@ -149,17 +110,32 @@ public class SecondPressTests
             }
             """).Any().Should().Be(found);
 
+    [Theory]
+    [InlineData("<ConfirmDialog IsOpen=\"_open\" IsOpenChanged=\"open => _open = open\" OnConfirm=\"Handle\" />", false)]
+    [InlineData("<ConfirmDialog IsOpen=\"_open\" OnConfirm=\"Other\" /> <AccountActionPanel OnConfirm=\"Handle\" />", true)]
+    [InlineData("<button @onclick=\"Handle\">Go</button> <ConfirmDialog IsOpen=\"_open\" OnConfirm=\"Handle\" />", true)]
+    public void TheScanLeavesAPressToAConfirmDialog(string markup, bool found) =>
+        HandlersTakingASecondPress($$"""
+            @inject IThings Things
+            {{markup}}
+            @code {
+                private async Task Handle() => await Things.DeleteAsync(1);
+            }
+            """).Any().Should().Be(found);
+
     /// <summary>The methods of a component that write with nothing above the write that they return on and set, nor in a
-    /// method they hand the write to.</summary>
+    /// method they hand the write to. A <c>ConfirmDialog</c> takes one press for its host, as its own tests hold, so a method
+    /// that nothing but the dialog names is left out.</summary>
     private static IEnumerable<string> HandlersTakingASecondPress(string source)
     {
-        (_, string services, List<(string Name, string Body)> methods) = UncaughtRefusalTests.Component(source);
+        (string markup, string services, List<(string Name, string Body)> methods) = UncaughtRefusalTests.Component(source);
         Regex write = new($@"\b(?:{services})\.(?!Get|Search|Find|Invoke)\w+Async\(");
         List<string> checking = [.. methods.Where(m => ReturnsOnWhatItSets(m.Body)).Select(m => m.Name)];
 
         foreach ((string name, string body) in methods)
             if (write.Match(body) is { Success: true } call && body[..call.Index] is var above
-                && !ReturnsOnWhatItSets(above) && !checking.Any(m => m != name && Regex.IsMatch(above, $@"\b{m}\([^;]*$")))
+                && !ReturnsOnWhatItSets(above) && !checking.Any(m => m != name && Regex.IsMatch(above, $@"\b{m}\([^;]*$"))
+                && !(Regex.IsMatch(markup, $@"(?s)<ConfirmDialog\b(?:(?!/>).)*?\bOnConfirm=""{name}""") && Regex.Count(source, $@"\b{name}\b") == 2))
                 yield return name;
 
         // A field its own condition reads, or a property there does.

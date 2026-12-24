@@ -234,8 +234,10 @@ public class VouchButtonTests : BunitContext
         Press("Vouch")(cut);
         desk.HoldNext("VouchAsync", new SessionExpiredException());
 
-        Press("Submit vouch")(cut);
-        Press("Submit vouch")(cut);
+        AngleSharp.Dom.IElement submit = cut.FindButton("Submit vouch");
+        submit.Click();
+        submit.RemoveAttribute("disabled"); // as the browser still has it
+        submit.Click();
 
         desk.Calls.Should().ContainSingle();
         await desk.ReleaseAsync();
@@ -244,64 +246,27 @@ public class VouchButtonTests : BunitContext
     }
 
     [Fact]
-    public async Task VouchButton_RefusedAfterItsDialogWasCancelled_SaysInANoticeThatTheVouchWasNotSaved()
+    public async Task VouchButton_WhileItsNoteIsReadAndSent_TakesNoCancel_AndSaysTheRefusalBesideTheNote()
     {
         await using AnswerDesk desk = new();
+        JSRuntimeInvocationHandler<string> read = desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true);
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(VouchButton), Followed);
         Press("Vouch")(cut);
+        EditorView editor = cut.FindComponent<EditorView>().Instance;
         desk.HoldNext("VouchAsync", new SessionExpiredException());
+        AngleSharp.Dom.IElement cancel = cut.FindButton("Cancel"); // as the browser still has it, not disabled
         Press("Submit vouch")(cut);
 
-        Press("Cancel")(cut);
-        cut.FindAll("[role=dialog]").Should().BeEmpty();
-        await desk.ReleaseAsync();
-
-        cut.FindAll("[role=dialog]").Should().ContainSingle("the vouch's own stays closed");
-        cut.FindAll("[role=alert]").Should().ContainSingle();
-        cut.FindComponent<NoticeDialog>().Find("[role=alert]").TextContent.Should()
-            .Contain("Your vouch was not saved.").And.Contain(new SessionExpiredException().Message);
-        cut.SignInLinks().Should().Be(1);
-        Press("Close")(cut);
-        Press("Vouch")(cut);
-        cut.FindAll("[role=alert]").Should().BeEmpty("a new note has not been refused");
-    }
-
-    [Fact]
-    public async Task VouchButton_NoteThatAnEarlierVouchKeptOut_AfterItsDialogWasCancelled_IsToldInANotice()
-    {
-        await using AnswerDesk desk = new(); // it answers a vouch false
-        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(VouchButton), Followed);
-        Press("Vouch")(cut);
-        desk.HoldNext("VouchAsync");
-        Press("Submit vouch")(cut);
-        Press("Cancel")(cut);
-
-        await desk.ReleaseAsync();
-
-        cut.FindAll("[role=alert]").Should().ContainSingle().Which.TextContent.Should()
-            .Contain("Your note was not saved.").And.NotContain("copy it", "the note went with its dialog");
-        cut.FindComponent<NoticeDialog>().FindAll("[role=alert]").Should().ContainSingle();
-        cut.FindButton("✓ Vouched").Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task VouchButton_CancelledWhileItsNoteIsRead_SendsNothing_AndLeavesTheNextNoteOpen()
-    {
-        await using AnswerDesk desk = new();
-        JSRuntimeInvocationHandler<string> first = desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true);
-        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(VouchButton), Followed);
-        Press("Vouch")(cut);
-        Press("Submit vouch")(cut);
-        Press("Cancel")(cut);
-        Press("Vouch")(cut);
-        JSRuntimeInvocationHandler<string> second = desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true);
-
-        first.SetResult("First"); // bUnit hands it on from another thread
-        Press("Submit vouch")(cut);
-        cut.FindAll("[role=dialog]").Should().ContainSingle();
-        second.SetResult("Second");
-
+        cancel.Click();
+        read.SetResult("A note"); // bUnit hands it on from another thread
         cut.WaitForState(() => desk.Calls.Count > 0, TimeSpan.FromSeconds(10));
-        desk.Calls.Should().Equal("VouchAsync(7, Second)");
+        cut.Find("[role=dialog]").ParentElement!.Click();
+        await desk.ReleaseAsync();
+
+        desk.Calls.Should().Equal("VouchAsync(7, A note)");
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(new SessionExpiredException().Message);
+        cut.FindComponent<EditorView>().Instance.Should().BeSameAs(editor, "it holds the note");
+        Press("Cancel")(cut);
+        cut.FindAll("[role=dialog]").Should().BeEmpty("it has been answered");
     }
 }

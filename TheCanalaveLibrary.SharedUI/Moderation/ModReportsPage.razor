@@ -151,7 +151,7 @@
                 <button type="button"
                         class="rounded bg-(--color-action) px-3 py-1 text-sm text-(--color-text) hover:bg-(--color-action-hover)"
                         disabled="@_acting"
-                        @onclick="() => ResolveNoActionAsync(_activeReport.ReportId)">
+                        @onclick="ResolveNoActionAsync">
                     No action
                 </button>
                 @* A User-typed report is resolved with an account action, never a removal: the service
@@ -162,7 +162,7 @@
                     <button type="button"
                             class="rounded-md bg-(--color-warning)/15 px-3 py-1 text-sm text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
                             disabled="@_acting"
-                            @onclick="() => SoftRemoveAsync(_activeReport)">
+                            @onclick="SoftRemoveAsync">
                         Hide content
                     </button>
                 }
@@ -328,8 +328,9 @@
         if (_activeReport?.ReportId == reportId) CloseActionPanel();
     }
 
-    private async Task ResolveNoActionAsync(long reportId)
+    private async Task ResolveNoActionAsync()
     {
+        if (_acting || _activeReport?.ReportId is not long reportId) return; // answered, its panel is closed
         _acting = true;
         ClearErrors();
         try
@@ -350,8 +351,9 @@
         finally { _acting = false; }
     }
 
-    private async Task SoftRemoveAsync(ReportQueueItemDto report)
+    private async Task SoftRemoveAsync()
     {
+        if (_acting || _activeReport?.ReportId is not long reportId) return;
         ClearErrors();
         if (string.IsNullOrWhiteSpace(_actionNotes))
         {
@@ -362,17 +364,17 @@
         _acting = true;
         try
         {
-            await ModerationService.ResolveWithRemovalAsync(report.ReportId, _actionNotes);
-            CloseActionPanelOf(report.ReportId);
+            await ModerationService.ResolveWithRemovalAsync(reportId, _actionNotes);
+            CloseActionPanelOf(reportId);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            await ReloadAfterRefusalAsync(report.ReportId, ex);
+            await ReloadAfterRefusalAsync(reportId, ex);
         }
         catch (Exception ex)
         {
-            ShowRefusal(report.ReportId, Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly"),
+            ShowRefusal(reportId, Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly"),
                 ex is SessionExpiredException);
         }
         finally { _acting = false; }
@@ -401,7 +403,7 @@
 
     private async Task ConfirmAccountActionAsync(AccountActionPanel.Submission submission)
     {
-        if (_activeReport?.ReportId is not long reportId || _pendingAccountAction is not { } action) return;
+        if (_acting || _activeReport?.ReportId is not long reportId || _pendingAccountAction is not { } action) return;
 
         _acting = true;
         ClearErrors();
