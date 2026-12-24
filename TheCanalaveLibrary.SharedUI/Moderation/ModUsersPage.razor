@@ -46,9 +46,19 @@
 
         <h2 class="text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">Reported users</h2>
 
-        @if (_loading || UserReports is null)
+        <ErrorAlert Messages="@ReportsLoader.OutOfDate" ShowSignIn="@ReportsLoader.OutOfDateIsSessionExpired" />
+        @if (UserReports is null)
         {
-            <p class="text-sm text-(--color-text-muted)">Loading…</p>
+            @* A user can be picked and acted on before the list is first read: once the reload after that has failed, none is
+               on its way. *@
+            @if (_reportsError is not null)
+            {
+                <ErrorAlert Message="@_reportsError" ShowSignIn="@_reportsErrorIsSessionExpired" OnRetry="LoadReportsAsync" />
+            }
+            else if (ReportsLoader.OutOfDate is null)
+            {
+                <p class="text-sm text-(--color-text-muted)">Loading…</p>
+            }
         }
         else if (UserReports.Length == 0)
         {
@@ -99,7 +109,11 @@
     else if (_history is null)
     {
         <h1 class="inline-block rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">User Management</h1>
-        <p class="text-sm text-(--color-text-muted)">No user with id @UserId exists.</p>
+        <ErrorAlert Messages="@_outOfDate.Messages" ShowSignIn="@_outOfDate.IsSessionExpired" />
+        @if (_outOfDate.Messages is null)
+        {
+            <p class="text-sm text-(--color-text-muted)">No user with id @UserId exists.</p>
+        }
         <a href="/mod/users" class="text-sm text-(--color-action-ink) hover:underline">Back to user lookup</a>
     }
     else
@@ -137,7 +151,7 @@
             </div>
         </div>
 
-        <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
+        <ErrorAlert Messages="@_outOfDate.Messages" ShowSignIn="@_outOfDate.IsSessionExpired" />
 
         @* ── Account actions ──────────────────────────────────────────────────── *@
         <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
@@ -298,10 +312,18 @@
 @code {
     [Parameter] public int? UserId { get; set; }
 
-    // Persisted across the prerender→interactive handoff — restored via ??= in OnInitializedAsync.
-    // Holds the already-filtered user-targeted subset, never the full queue.
+    // Persisted across the prerender→interactive handoff — restored, or read in OnInitializedAsync.
+    // Holds the already-filtered user-targeted subset, never the full queue. .NET hands the restored list back on the
+    // first move after a full load, over what an action has read since, so the setter takes a list only while the page
+    // initializes, and a read writes the field.
     [PersistentState]
-    public ReportQueueItemDto[]? UserReports { get; set; }
+    public ReportQueueItemDto[]? UserReports
+    {
+        get => _userReports;
+        set { if (!_initialized) _userReports = value; }
+    }
+
+    private ReportQueueItemDto[]? _userReports;
 
     // Parameter-dependent, so deliberately NOT persisted: it must reload on every navigation to a
     // different id (same reasoning as MessagesPage's thread state vs. its conversation list).
@@ -311,8 +333,12 @@
     private IReadOnlyList<ReportReasonDto> _reasons = [];
     private short _reasonId;
 
-    private bool _loading = true;
+    private bool _loading = true; // the account; the list of reported users has its own reading
+    private (IReadOnlyList<string>? Messages, bool IsSessionExpired) _outOfDate; // the account, until it is read again
     private bool _initialized;
+
+    private string? _reportsError; // the list's first read's, shown where the list would be: a name may be typed above it by then
+    private bool _reportsErrorIsSessionExpired;
 
     private ModeratorActionType? _pendingAction;
     private bool _acting;
@@ -332,89 +358,82 @@
     private string? _autoApproveError;
     private bool _autoApproveErrorIsSessionExpired;
 
-    // The page's own slot, for a reload that fails once the accepted action has closed its panel. Only the next read of
-    // the account takes it away.
-    private string? _reloadError;
-    private bool _reloadErrorIsSessionExpired;
-
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     protected override async Task OnInitializedAsync()
     {
-        // ??= — skip the fetch when [PersistentState] restored the prerendered list.
-        UserReports ??= await FetchUserReportsAsync();
-
-        _initialized = true; // before the history's load, so that a move during it starts its own
-        await ShowUserAsync().UnlessOvertaken(() => _loads, Logger);
+        if (UserReports is null) await LoadReportsAsync(); // restore-or-fetch
+        _initialized = true;
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        // Fires on every navigation to this route (same page, different UserId). Skip until
-        // OnInitializedAsync has loaded the list, and skip when nothing changed.
-        if (!_initialized) return;
+        // Fires on every navigation to this route (same page, different UserId), one during the list's first read included.
         if (UserId == _loadedUserId) return;
-        await ShowUserAsync().UnlessOvertaken(() => _loads, Logger);
-    }
 
-    // Counts the history loads, so that an answer a later one overtook is dropped. An action's own answer asks
-    // instead whether the page still shows the user it was taken on.
-    private int _loads;
-
-    private async Task ShowUserAsync()
-    {
         _loadedUserId = UserId;
         _loading = true;
         _acting = false;
         CancelAccountAction();
         CancelAutoApproveChange();
         _history = null;
-        await LoadHistoryAsync();
+        await AccountLoader.ShowAsync(ReadAccountAsync);
     }
 
-    /// <summary>The reload after an accepted action, whose panel has closed: its failure is the page's, which still
-    /// shows the account as it was before. The account comes last, so that it is out of date whichever read failed.</summary>
-    private async Task ReloadAfterActionAsync(int userId, bool reportsToo)
+    private PageLoader ReportsLoader => field ??= new(Logger, "the reported users", () => []);
+    private PageLoader AccountLoader => field ??= new(Logger, "the account of user {UserId}", () => [UserId]);
+
+    private async Task LoadReportsAsync()
     {
+        (_reportsError, _reportsErrorIsSessionExpired) = (null, false);
         try
         {
-            // Plain assignments: persistence only reads at hydration.
-            if (reportsToo) UserReports = await FetchUserReportsAsync();
-            if (userId == UserId) await LoadHistoryAsync();
-        }
-        catch (Exception ex) when (userId != UserId)
-        {
-            Logger.LogUnshown(ex, "Reloading an account after an action failed after its page was left");
+            await ReportsLoader.ShowAsync(ReadReportsAsync);
         }
         catch (Exception ex)
         {
-            _reloadError = "Your action went through, but what this page shows is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading an account after an action failed unexpectedly");
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
+            _reportsError = Logger.UserMessageFor(ex, "Loading the reported users failed unexpectedly");
+            _reportsErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 
     /// <summary>Only user-targeted reports (all statuses, to see history).</summary>
-    private async Task<ReportQueueItemDto[]> FetchUserReportsAsync()
+    private async Task<Action> ReadReportsAsync()
     {
-        var all = await ModerationService.GetReportQueueAsync(includeResolved: true);
-        return all.Where(r => r.EntityType == ReportedEntityType.User).ToArray();
+        ReportQueueItemDto[] all = await ModerationService.GetReportQueueAsync(includeResolved: true);
+        return () => _userReports = [.. all.Where(r => r.EntityType == ReportedEntityType.User)];
     }
 
-    private async Task LoadHistoryAsync()
+    private async Task<Action> ReadAccountAsync()
     {
-        int load = ++_loads;
         UserModerationHistoryDto? history =
             UserId is int userId ? await ModerationService.GetUserModerationHistoryAsync(userId) : null;
         IReadOnlyList<ReportReasonDto> reasons =
             history is not null && _reasons.Count == 0 ? await ReportSubmission.GetReportReasonsAsync() : _reasons;
-        if (load != _loads) return;
+        return () =>
+        {
+            _history = history;
+            if (_reasons.Count == 0 && reasons.Count > 0) _reasonId = reasons[0].ReasonId;
+            (_reasons, _loading, _outOfDate) = (reasons, false, default);
+        };
+    }
 
-        _history = history;
-        if (_reasons.Count == 0 && reasons.Count > 0) _reasonId = reasons[0].ReasonId;
-        _reasons = reasons;
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
-        _loading = false;
+    /// <summary>The reload after an accepted action. The list says over itself that it is out of date, also once the
+    /// account's page has been left. That page says so whichever read failed: the account comes last, and stays as it was
+    /// where the list could not be read.</summary>
+    private async Task ReloadAfterActionAsync(int userId, bool reportsToo)
+    {
+        if (reportsToo) await ReportsLoader.ReloadAsync(ReadReportsAsync);
+        if (userId != UserId) return;
+        PageLoader last = reportsToo && ReportsLoader.OutOfDate is not null ? ReportsLoader : AccountLoader;
+        if (last == AccountLoader)
+        {
+            await AccountLoader.ReloadAsync(ReadAccountAsync);
+            // Left and come back to meanwhile, the page was being read anew, and this has taken that read's place: failed,
+            // it leaves none on its way.
+            _loading = false;
+        }
+        _outOfDate = (last.OutOfDate, last.OutOfDateIsSessionExpired);
     }
 
     private void HandleUserPicked(UserCardDto user) => Nav.NavigateTo($"/mod/users/{user.UserId}");
@@ -478,26 +497,21 @@
 
     /// <summary>What a refusal says. Another moderator may have changed the account since the page loaded: it is
     /// read again beside the open panel or form, which keeps the typed reason, and a failed reload is added after the
-    /// refusal, never instead of it.</summary>
+    /// refusal, never instead of it: a panel closed since has both told in one notice.</summary>
     private async Task<(string Message, bool IsSessionExpired)> RefusalAsync(Exception ex)
     {
         string message = Logger.UserMessageFor(ex, "Acting on an account failed unexpectedly");
-        if (ex is not (ModerationValidationException or KeyNotFoundException)) return (message, ex is SessionExpiredException);
+        // Left and come back to meanwhile, the page is being read anew as it is.
+        if (_loading || ex is not (ModerationValidationException or KeyNotFoundException)) return (message, ex is SessionExpiredException);
 
-        int? userId = UserId;
         try
         {
-            await LoadHistoryAsync();
-            return (message, false);
-        }
-        catch (Exception reloadEx) when (userId != UserId)
-        {
-            Logger.LogUnshown(reloadEx, "Reloading an account failed after its page was left");
+            await AccountLoader.ShowAsync(ReadAccountAsync);
             return (message, false);
         }
         catch (Exception reloadEx)
         {
-            return ($"{message} {Logger.UserMessageFor(reloadEx, "Reloading an account after a refused action failed unexpectedly")}",
+            return ($"{message} {Logger.ReloadMessageFor(reloadEx, "Reloading an account after a refused action failed unexpectedly")}",
                 reloadEx is SessionExpiredException);
         }
     }

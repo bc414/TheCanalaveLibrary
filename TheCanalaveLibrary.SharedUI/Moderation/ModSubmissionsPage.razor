@@ -60,15 +60,8 @@
     @if (_tab == SubmissionTab.Stories)
     {
         @* ── Stories tab ─────────────────────────────────────────────────────── *@
-        @if (_loading || Submissions is null)
-        {
-            <p class="text-sm text-(--color-text-muted)">Loading…</p>
-        }
-        else if (Submissions.Length == 0)
-        {
-            <p class="text-sm text-(--color-text-muted)">No pending submissions.</p>
-        }
-        else
+        @Status(SubmissionsLoader, LoadSubmissionsAsync, Submissions?.Length, "No pending submissions.")
+        @if (Submissions is { Length: > 0 })
         {
             <div class="flex flex-col gap-3">
                 @foreach (var s in Submissions)
@@ -126,15 +119,8 @@
                 <p class="text-xs text-(--color-text-muted)">
                     Open the profile URL and confirm the code text is present, then approve or reject.
                 </p>
-                @if (_accountsLoading || PendingAccounts is null)
-                {
-                    <p class="text-sm text-(--color-text-muted)">Loading…</p>
-                }
-                else if (PendingAccounts.Length == 0)
-                {
-                    <p class="text-sm text-(--color-text-muted)">No pending account verifications.</p>
-                }
-                else
+                @Status(AccountsLoader, LoadAccountsAsync, PendingAccounts?.Length, "No pending account verifications.")
+                @if (PendingAccounts is { Length: > 0 })
                 {
                     <div class="flex flex-col gap-3">
                         @foreach (var a in PendingAccounts)
@@ -187,15 +173,8 @@
                 <p class="text-xs text-(--color-text-muted)">
                     Open the linked story and confirm its listed author matches the confirmed account handle, then approve or reject.
                 </p>
-                @if (_linksLoading || PendingLinks is null)
-                {
-                    <p class="text-sm text-(--color-text-muted)">Loading…</p>
-                }
-                else if (PendingLinks.Length == 0)
-                {
-                    <p class="text-sm text-(--color-text-muted)">No pending link verifications.</p>
-                }
-                else
+                @Status(LinksLoader, LoadLinksAsync, PendingLinks?.Length, "No pending link verifications.")
+                @if (PendingLinks is { Length: > 0 })
                 {
                     <div class="flex flex-col gap-3">
                         @foreach (var l in PendingLinks)
@@ -272,12 +251,9 @@
         _actionErrorIsSessionExpired = false;
     }
 
-    // Persisted across the prerender→interactive handoff — restored via ??= in OnInitializedAsync.
-    // Post-approve/reject refetches go through LoadAsync (plain assignment).
+    // Each queue persisted across the prerender→interactive handoff — restored, or read in OnInitializedAsync.
     [PersistentState]
     public StorySubmissionQueueItemDto[]? Submissions { get; set; }
-
-    private bool _loading = true;
 
     private int? _actingStoryId;
     private readonly RejectReasonState _storyReject = new();
@@ -290,70 +266,81 @@
     [PersistentState]
     public PendingLinkVerificationDto[]? PendingLinks { get; set; }
 
-    private bool _accountsLoading = true;
-    private bool _linksLoading = true;
-
     private int? _actingAccountId;
     private readonly RejectReasonState _accountReject = new();
 
     private int? _actingLinkId;
     private readonly RejectReasonState _linkReject = new();
 
-    protected override async Task OnInitializedAsync()
-    {
-        // ??= — skip the fetch when [PersistentState] restored the prerendered queue.
-        Submissions ??= await ModerationService.GetPendingSubmissionsAsync();
-        _loading = false;
+    protected override Task OnInitializedAsync() => Task.WhenAll(
+        Submissions is null ? LoadSubmissionsAsync() : Task.CompletedTask,
+        PendingAccounts is null ? LoadAccountsAsync() : Task.CompletedTask,
+        PendingLinks is null ? LoadLinksAsync() : Task.CompletedTask);
 
-        PendingAccounts ??= (await ExternalVerificationService.GetPendingAccountVerificationsAsync()).ToArray();
-        _accountsLoading = false;
-        PendingLinks ??= (await ExternalVerificationService.GetPendingLinkVerificationsAsync()).ToArray();
-        _linksLoading = false;
-    }
+    // ── The queues' reading ───────────────────────────────────────────────────────
 
-    private async Task LoadAsync()
-    {
-        _loading = true;
-        try { Submissions = await ModerationService.GetPendingSubmissionsAsync(); }
-        finally { _loading = false; } // a failed fetch must never strand the queue on "Loading…"
-    }
+    // A read each: a moderator may be at one queue while another is read, or could not be.
+    private PageLoader SubmissionsLoader => field ??= new(Logger, "the submission queue", () => []);
+    private PageLoader AccountsLoader => field ??= new(Logger, "the account verification queue", () => []);
+    private PageLoader LinksLoader => field ??= new(Logger, "the link verification queue", () => []);
 
-    /// <summary>
-    /// The reload of <paramref name="load"/>'s queue after a guard refusal. It runs from inside a
-    /// catch block, so a failure here (a transient HTTP error on the WASM pass, a DB hiccup on the
-    /// circuit) would otherwise escape the event handler unhandled — killing the circuit or tripping
-    /// the error boundary. The refusal message is already in the queue-level slot; a reload failure
-    /// is appended to it, and the stale queue stays on screen.
-    /// </summary>
-    private async Task ReloadAfterRefusalAsync(Func<Task> load)
+    private readonly Dictionary<PageLoader, (string Message, bool IsSessionExpired)> _loadErrors = []; // failed first reads
+
+    private Task LoadSubmissionsAsync() => LoadAsync(SubmissionsLoader, ReadSubmissionsAsync);
+    private Task LoadAccountsAsync() => LoadAsync(AccountsLoader, ReadAccountsAsync);
+    private Task LoadLinksAsync() => LoadAsync(LinksLoader, ReadLinksAsync);
+
+    private async Task LoadAsync(PageLoader queue, Func<Task<Action>> read)
     {
+        _loadErrors.Remove(queue);
         try
         {
-            await load();
+            await queue.ShowAsync(read);
         }
         catch (Exception ex)
         {
-            string reloadError = Logger.UserMessageFor(ex, "Reloading a submission queue after a refusal failed unexpectedly");
-            _actionError = _actionError is null ? reloadError : $"{_actionError} {reloadError}";
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
+            _loadErrors[queue] = (Logger.UserMessageFor(ex, "Loading a moderation queue failed unexpectedly"), ex is SessionExpiredException);
         }
+        StateHasChanged(); // as it opens, the page would draw again only once every queue has been answered
     }
 
-    /// <summary>The reload of <paramref name="load"/>'s queue after an accepted action. Its failure is the queue's, not
-    /// the action's, whose reject panel has closed: the queue still on screen lists the row as it was before.</summary>
-    private async Task ReloadAfterActionAsync(Func<Task> load)
+    private async Task<Action> ReadSubmissionsAsync()
     {
-        try
-        {
-            await load();
-        }
-        catch (Exception ex)
-        {
-            _actionError = "Your action went through, but the queue below is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading a submission queue after an action failed unexpectedly");
-            _actionErrorIsSessionExpired = ex is SessionExpiredException;
-        }
+        StorySubmissionQueueItemDto[] submissions = await ModerationService.GetPendingSubmissionsAsync();
+        return () => Submissions = submissions;
     }
+
+    private async Task<Action> ReadAccountsAsync()
+    {
+        PendingAccountVerificationDto[] accounts = [.. await ExternalVerificationService.GetPendingAccountVerificationsAsync()];
+        return () => PendingAccounts = accounts;
+    }
+
+    private async Task<Action> ReadLinksAsync()
+    {
+        PendingLinkVerificationDto[] links = [.. await ExternalVerificationService.GetPendingLinkVerificationsAsync()];
+        return () => PendingLinks = links;
+    }
+
+    /// <summary>What a queue says over its rows, that they are out of date, or in the place of rows it does not
+    /// have.</summary>
+    private RenderFragment Status(PageLoader queue, Func<Task> load, int? rows, string none) => @<text>
+        <ErrorAlert Messages="@queue.OutOfDate" ShowSignIn="@queue.OutOfDateIsSessionExpired" />
+        @if (rows is null && _loadErrors.TryGetValue(queue, out (string Message, bool IsSessionExpired) failure))
+        {
+            <ErrorAlert Message="@failure.Message" ShowSignIn="@failure.IsSessionExpired" OnRetry="@load" />
+        }
+        else if (rows is null)
+        {
+            <p class="text-sm text-(--color-text-muted)">Loading…</p>
+        }
+        else if (rows == 0)
+        {
+            <p class="text-sm text-(--color-text-muted)">@none</p>
+        }
+    </text>;
+
+    // ── Stories tab ───────────────────────────────────────────────────────────────
 
     private async Task ApproveAsync(int storyId)
     {
@@ -364,14 +351,14 @@
         try
         {
             await ModerationService.ApproveStoryAsync(storyId);
-            await ReloadAfterActionAsync(LoadAsync);
+            await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
             // A guard refused (already handled elsewhere, deleted by its author, non-live author,
             // unpublishable status): show why, and reload so a row already moved or gone disappears.
             _actionError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync(LoadAsync);
+            await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync, refused: true);
         }
         catch (Exception ex)
         {
@@ -393,7 +380,7 @@
         {
             await ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!);
             _storyReject.Cancel();
-            await ReloadAfterActionAsync(LoadAsync);
+            await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
@@ -401,7 +388,7 @@
             // the message moves to the queue-level slot (the reject panel closes with its row).
             _storyReject.Cancel();
             _actionError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync(LoadAsync);
+            await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync, refused: true);
         }
         catch (Exception ex)
         {
@@ -412,13 +399,6 @@
 
     // ── Imports tab — account tier (WU39) ─────────────────────────────────────────
 
-    private async Task LoadAccountsAsync()
-    {
-        _accountsLoading = true;
-        try { PendingAccounts = (await ExternalVerificationService.GetPendingAccountVerificationsAsync()).ToArray(); }
-        finally { _accountsLoading = false; } // a failed fetch must never strand the queue on "Loading…"
-    }
-
     private async Task ApproveAccountAsync(int userExternalIdentityId)
     {
         _actingAccountId = userExternalIdentityId;
@@ -428,13 +408,13 @@
         try
         {
             await ExternalVerificationService.ApproveAccountVerificationAsync(userExternalIdentityId);
-            await ReloadAfterActionAsync(LoadAccountsAsync);
+            await AccountsLoader.ReloadAsync(ReadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             // Already handled elsewhere: show why, and reload so the handled row disappears.
             _actionError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync(LoadAccountsAsync);
+            await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
         }
         catch (Exception ex)
         {
@@ -456,14 +436,14 @@
         {
             await ExternalVerificationService.RejectAccountVerificationAsync(userExternalIdentityId, _accountReject.Reason!);
             _accountReject.Cancel();
-            await ReloadAfterActionAsync(LoadAccountsAsync);
+            await AccountsLoader.ReloadAsync(ReadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             // Already handled elsewhere — the panel closes with its row, so the message moves to the queue-level slot.
             _accountReject.Cancel();
             _actionError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync(LoadAccountsAsync);
+            await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
         }
         catch (Exception ex)
         {
@@ -474,13 +454,6 @@
 
     // ── Imports tab — per-link tier (WU39) ────────────────────────────────────────
 
-    private async Task LoadLinksAsync()
-    {
-        _linksLoading = true;
-        try { PendingLinks = (await ExternalVerificationService.GetPendingLinkVerificationsAsync()).ToArray(); }
-        finally { _linksLoading = false; }
-    }
-
     private async Task ApproveLinkAsync(int storyExternalLinkId)
     {
         _actingLinkId = storyExternalLinkId;
@@ -490,12 +463,12 @@
         try
         {
             await ExternalVerificationService.ApproveLinkVerificationAsync(storyExternalLinkId);
-            await ReloadAfterActionAsync(LoadLinksAsync);
+            await LinksLoader.ReloadAsync(ReadLinksAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             _actionError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync(LoadLinksAsync);
+            await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
         }
         catch (Exception ex)
         {
@@ -517,13 +490,13 @@
         {
             await ExternalVerificationService.RejectLinkVerificationAsync(storyExternalLinkId, _linkReject.Reason!);
             _linkReject.Cancel();
-            await ReloadAfterActionAsync(LoadLinksAsync);
+            await LinksLoader.ReloadAsync(ReadLinksAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             _linkReject.Cancel();
             _actionError = ExceptionPresenter.GetUserMessage(ex);
-            await ReloadAfterRefusalAsync(LoadLinksAsync);
+            await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
         }
         catch (Exception ex)
         {

@@ -126,17 +126,16 @@ public class AcceptedActionReloadTests
     // its own place for the message, or adds it, leaves this list, and none joins it.
     private static readonly string[] ReplacingAnActionsMessage =
     [
-        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "ModSubmissionsPage.razor ReloadAfterActionAsync",
-        "NotificationsPage.razor ReloadAfterMarkAllReadAsync", "ProfilePage.razor ReloadVouchesAfterRemovalAsync",
-        "SettingsPage.razor ReloadExternalAccountsAsync", "StoryEditorPage.razor ReloadLinkStatusAfterRequestAsync",
+        "ChapterEditorPage.razor ReloadVersionsAfterActionAsync", "NotificationsPage.razor ReloadAfterMarkAllReadAsync",
+        "ProfilePage.razor ReloadVouchesAfterRemovalAsync", "SettingsPage.razor ReloadExternalAccountsAsync",
+        "StoryEditorPage.razor ReloadLinkStatusAfterRequestAsync",
     ];
 
     // These take no other action of that place while one is on its way, so nothing stands there.
     private static readonly string[] ReplacingNothing =
     [
-        "ModSpotlightPage.razor ReloadAfterActionAsync", "PollView.razor ReloadAfterActionAsync",
-        "ReadItLaterRecommendationCard.razor RaiseSavedAsync", "RecommendationSection.razor ReloadMarksAfterReadItLaterAsync",
-        "SeriesCreateEditPage.razor ReloadMembersAfterActionAsync", "SpotlightRedemptionPage.razor ReloadAfterActionAsync",
+        "PollView.razor ReloadAfterActionAsync", "ReadItLaterRecommendationCard.razor RaiseSavedAsync",
+        "RecommendationSection.razor ReloadMarksAfterReadItLaterAsync", "SeriesCreateEditPage.razor ReloadMembersAfterActionAsync",
     ];
 
     [Fact]
@@ -169,7 +168,7 @@ public class AcceptedActionReloadTests
     {
         ["GroupFolderManagementPage.razor ShowGroup"] = "it changes only a rating the group no longer allows and a parent that is gone",
         ["GroupAdminRescuePanel.razor LoadMembersAsync"] = "it clears only a member who has left",
-        ["ModUsersPage.razor LoadHistoryAsync"] = "it picks a reason only with the first list of them",
+        ["ModUsersPage.razor ReadAccountAsync"] = "it picks a reason only with the first list of them",
     };
 
     [Theory]

@@ -31,9 +31,7 @@ public class FirstReadTests
     // The reads whose failure still takes away something a reader could be using.
     private static readonly string[] Known =
     [
-        // Pages of the moderators and the polls, whose reading is to go through PageLoader.
-        "ModSubmissionsPage GetPendingAccountVerificationsAsync", "ModSubmissionsPage GetPendingLinkVerificationsAsync",
-        "ModSubmissionsPage GetPendingSubmissionsAsync", "ModUsersPage GetReportQueueAsync", "PollsPage GetSitePollsAsync",
+        "PollsPage GetSitePollsAsync", // whose reading is to go through PageLoader
         // One tick box beside what is read, and a tick reads anew, which drops the failure of the read before it.
         "ModReportsPage GetReportQueueAsync",
         // The same, but its first read is not dropped yet.
@@ -106,6 +104,8 @@ public class FirstReadTests
         { typeof(ExploreTab), nameof(IManualTreeSearchReadService.GetUserNeighborsAsync), TreeTab },
         { typeof(DeepDiveTab), nameof(IManualTreeSearchReadService.GetUserNeighborsAsync), TreeTab },
         { typeof(FanonAxisPage), nameof(IFanonReadService.GetGroupsAsync), new Route { ["AxisSlug"] = "characters" } },
+        { typeof(ModSubmissionsPage), nameof(IModerationReadService.GetPendingSubmissionsAsync), [] },
+        { typeof(ModUsersPage), nameof(IModerationReadService.GetReportQueueAsync), [] },
     };
 
     [Theory]
@@ -125,6 +125,52 @@ public class FirstReadTests
         await SettleDeviceAsync(desk, cut);
 
         AnswerDesk.Shows(cut).Should().Be(AnswerDesk.Shows(direct));
+    }
+
+    [Theory]
+    [InlineData(nameof(IExternalVerificationReadService.GetPendingAccountVerificationsAsync))]
+    [InlineData(nameof(IExternalVerificationReadService.GetPendingLinkVerificationsAsync))]
+    public async Task AnImportsQueueThatCannotBeRead_SaysSoInItsOwnPart_AndLeavesTheOtherAndTheStories(string read)
+    {
+        await using AnswerDesk undisturbed = Desk();
+        IRenderedComponent<DynamicComponent> direct = undisturbed.Open(typeof(ModSubmissionsPage), new Route());
+        await undisturbed.SettleAsync();
+        string stories = AnswerDesk.Shows(direct);
+        LateAnswerTests.Press("Imports")(direct);
+
+        await using AnswerDesk desk = Desk();
+        IRenderedComponent<DynamicComponent> cut = await OpenAndFailAsync(desk, typeof(ModSubmissionsPage), read, [],
+            meanwhile: page => AnswerDesk.Shows(page).Should().Be(stories, "they do not wait for the imports"));
+        AnswerDesk.Shows(cut).Should().Be(stories);
+
+        LateAnswerTests.Press("Imports")(cut);
+        cut.FindAll("section").Select(s => (Failed: s.QuerySelector("[data-error-boundary]") is not null, Rows: s.QuerySelectorAll("a").Length > 0))
+            .Should().BeEquivalentTo([(true, false), (false, true)]);
+        LateAnswerTests.Press("Try again")(cut);
+        await desk.SettleAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(AnswerDesk.Shows(direct));
+    }
+
+    // The list is read as the page opens, and a user can be picked above it before it is there.
+    [Fact]
+    public async Task AUserPickedBeforeTheReportedUsersAreRead_IsShownWithoutThem_AndTheirFailureSaysSoOnTheLookUp()
+    {
+        await using AnswerDesk desk = Desk();
+        desk.HoldNext(nameof(IModerationReadService.GetReportQueueAsync), GivenUpOn);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModUsersPage), new Route { ["UserId"] = null });
+        AnswerDesk.Move(cut, new Route { ["UserId"] = Entity });
+        await desk.SettleAsync();
+        LateAnswerTests.Press("Warn")(cut);
+        cut.Find("textarea").Change("typed");
+
+        await desk.ReleaseAsync();
+
+        cut.Find("textarea").GetAttribute("value").Should().Be("typed");
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+
+        AnswerDesk.Move(cut, new Route { ["UserId"] = null });
+        cut.FindAll("[data-error-boundary]").Should().ContainSingle();
     }
 
     [Fact]

@@ -208,6 +208,26 @@ public class ModUsersPageTests : BunitContext
         writeService.LastUserAction.Value.ReasonId.Should().Be(4, "the first seeded reason the fake offers");
     }
 
+    // .NET hands the list a full load restored back on the page's first move, over the one read since.
+    [Fact]
+    public async Task TheReportedUsers_ReadAgainAfterAnAction_AreNotPutBackByTheMoveToTheLookUp()
+    {
+        Arrange(new UserModerationHistoryDto(
+            UserId: 42, Username: "SomeUser", AvatarUrl: null, AccountStatus: AccountStatusEnum.Active,
+            SuspendedUntilUtc: null, ActiveReportCount: 0, Reports: []));
+        await this.RestoreDeclarativeStateAsync<ModUsersPage>(
+            (nameof(ModUsersPage.UserReports), new[] { UserReport with { TargetLabel = "Before" } }));
+        IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
+        cut.Instance.UserReports!.Single().TargetLabel.Should().Be("Before", "a restored list is not read again");
+
+        cut.FindButton("Warn").Click();
+        cut.Find("textarea").Change("Spam.");
+        await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        cut.Render(p => p.Add(c => c.UserId, (int?)null));
+
+        cut.Find("tbody").TextContent.Should().Contain("SomeUser").And.NotContain("Before");
+    }
+
     // ── Story-approval trust (WU-StoryLifecycle, owner ruling) ────────────────────
 
     [Fact]

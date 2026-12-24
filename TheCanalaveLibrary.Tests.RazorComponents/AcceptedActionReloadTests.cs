@@ -70,8 +70,7 @@ public class AcceptedActionReloadTests
             new("save a poll", typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "GetPollsForBlogPostAsync", editPoll, savePoll),
             new("grant", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", pickUser, Press("Grant slot")),
             new("revoke", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", Press("Revoke")),
-            new("book", typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync",
-                pickStory, cut => cut.Find("input[name='spotlight-block']").Change(true), Press("Book the spotlight")),
+            new("book", typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync", PickASpotlight, Press("Book the spotlight")),
             new("request", typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync",
                 choose("#lineage-source-story"), choose("#lineage-type"), pickStory, Press("Request Link")),
             new("approve", typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync", Press("Approve")),
@@ -334,6 +333,128 @@ public class AcceptedActionReloadTests
         cut.FindAll("[role='alert']").Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the moderator goes back to the look-up before the action is answered
+    public async Task TheReportedUsers_ThatCouldNotBeReadAgain_SaySo_UntilAnActionHasReadThemAgain(bool leftBefore)
+    {
+        await using AnswerDesk desk = new();
+        Route user = new() { ["UserId"] = 7 }, lookUp = new() { ["UserId"] = null };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModUsersPage), user);
+        await desk.SettleAsync();
+        Action<IRenderedComponent<DynamicComponent>> warn = Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)));
+        async Task moveAsync(Route to)
+        {
+            AnswerDesk.Move(cut, to);
+            await desk.SettleAsync();
+        }
+
+        Press("Warn")(cut);
+        desk.HoldNext(nameof(IModerationWriteService.ApplyAccountActionToUserAsync));
+        desk.RefuseNext(nameof(IModerationReadService.GetReportQueueAsync), new InvalidOperationException("A fault."));
+        warn(cut);
+        if (leftBefore) await moveAsync(lookUp);
+        await desk.ReleaseAsync();
+        if (!leftBefore) await moveAsync(lookUp);
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your action went through").And.Contain("Reload the page");
+        cut.FindAll("tbody tr").Should().NotBeEmpty("they stay as they were read");
+        desk.Log.Entries.Should().ContainSingle(e => e.Exception is InvalidOperationException);
+
+        await moveAsync(user);
+        cut.FindAll("[role='alert']").Should().BeEmpty("the account has been read since");
+        Press("Warn")(cut);
+        warn(cut);
+        await desk.SettleAsync();
+        await moveAsync(lookUp);
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    // The action is answered after a move to another user and back, while the account is still being read for that.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AUsersPageLeftAndComeBackToDuringAnAction_LeavesNothingLoading(bool accepted)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModUsersPage), new Route { ["UserId"] = 7 });
+        await desk.SettleAsync();
+        Press("Warn")(cut);
+        if (!accepted) desk.RefuseNext(nameof(IModerationWriteService.ApplyAccountActionToUserAsync), new KeyNotFoundException());
+        Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)))(cut);
+        AnswerDesk.Move(cut, new Route { ["UserId"] = 8 });
+        desk.HoldNext(nameof(IModerationReadService.GetUserModerationHistoryAsync));
+        AnswerDesk.Move(cut, new Route { ["UserId"] = 7 });
+        desk.RefuseNext(nameof(IModerationReadService.GetUserModerationHistoryAsync), new InvalidOperationException("A fault."));
+
+        await desk.SettleAsync();
+        cut.Markup.Contains("Loading").Should().Be(!accepted, "the move's own read is still on its way unless the reload took its place");
+        await desk.ReleaseAsync();
+
+        cut.Markup.Should().NotContain("Loading").And.NotContain("No user with id");
+        cut.Find("[role='alert']").TextContent.Should().Contain(accepted ? "Your action went through" : "Your earlier action on");
+        cut.FindAll("[data-testid='trust-line']").Should().HaveCount(accepted ? 0 : 1);
+    }
+
+    // The same move, and the reload after the action stops at the list.
+    [Fact]
+    public async Task TheReportedUsers_ThatCouldNotBeReadAgain_LeaveTheAccountReadForTheMoveBack()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModUsersPage), new Route { ["UserId"] = 7 });
+        await desk.SettleAsync();
+        Press("Warn")(cut);
+        desk.RefuseNext(nameof(IModerationReadService.GetReportQueueAsync), new InvalidOperationException("A fault."));
+        Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)))(cut);
+        AnswerDesk.Move(cut, new Route { ["UserId"] = 8 });
+        desk.HoldNext(nameof(IModerationReadService.GetUserModerationHistoryAsync));
+        AnswerDesk.Move(cut, new Route { ["UserId"] = 7 });
+        await desk.SettleAsync();
+        cut.Markup.Should().Contain("Loading");
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[data-testid='trust-line']").Should().ContainSingle();
+        cut.FindAll("[role='alert']").Should().BeEmpty("the account has been read since");
+        AnswerDesk.Move(cut, new Route { ["UserId"] = null });
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your action went through");
+    }
+
+    public static TheoryData<Case> Refused() =>
+    [
+        new("a warning", typeof(ModUsersPage), new() { ["UserId"] = 7 }, "GetUserModerationHistoryAsync",
+            cut => Press("Warn")(cut), Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)))),
+        new("an approval", typeof(ModSubmissionsPage), [], "GetPendingSubmissionsAsync", Press("Approve")),
+        new("a revoke", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", Press("Revoke")),
+        new("a booking", typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync", PickASpotlight, Press("Book the spotlight")),
+    ];
+
+    [Theory]
+    [MemberData(nameof(Refused), DisableDiscoveryEnumeration = true)]
+    public async Task ARefusal_WhoseReloadFails_IsNotSaidToBeTriedAgain(Case @case)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act[..^1]) step(cut);
+        await desk.SettleAsync();
+
+        desk.HoldCall(1, @case.Component.Name.Contains("Spotlight")
+            ? new SpotlightValidationException("Refused.") : new ModerationValidationException(["Refused."]));
+        @case.Act[^1](cut);
+        desk.RefuseNext(@case.Held, new InvalidOperationException("A fault."));
+        await desk.ReleaseAsync();
+
+        string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent)).Should().Contain("Refused.")
+            .And.Contain("Reload the page").And.NotContain("try again").And.NotContain("went through");
+    }
+
+    /// <summary>Picks a story and a week, as before a booking.</summary>
+    private static void PickASpotlight(IRenderedComponent<DynamicComponent> cut)
+    {
+        Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author")))(cut);
+        cut.Find("input[name='spotlight-block']").Change(true);
+    }
+
     public static TheoryData<Case> Likes() =>
     [
         new("like", typeof(CommentSection), new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetGroupCommentsAsync",
@@ -411,6 +532,11 @@ public class AcceptedActionReloadTests
     public Task AReloadThatFails_LeavesTheRefusalOfATagRestoredMeanwhile() =>
         LeavesTheLaterRefusalAsync(typeof(TagAdoptionsPage), [], "GetMyAdoptionIndexAsync", "SetDismissedAsync",
             first: PressNth("Restore", 0), second: PressNth("Restore", 1), before: DismissTheTags, reloadFails: true);
+
+    [Fact]
+    public Task AQueueThatCannotBeReadAgain_LeavesTheRefusalOfTheOtherQueuesActionMeanwhile() =>
+        LeavesTheLaterRefusalAsync(typeof(ModSubmissionsPage), [], "GetPendingLinkVerificationsAsync", "ApproveAccountVerificationAsync",
+            first: PressNth("Approve", 2), second: PressNth("Approve", 0), before: Press("Imports"), reloadFails: true); // below the two accounts
 
     public sealed record Overlap(Type Component, Route Parameters, string Refused, string Accepted, string Read, string Typed,
         Action<IRenderedComponent<DynamicComponent>>[] Before, Action<IRenderedComponent<DynamicComponent>> First,
@@ -640,6 +766,11 @@ public class AcceptedActionReloadTests
     public static TheoryData<Left> LeftOutOfDate()
     {
         Route list = new() { ["ListId"] = 7 };
+        Action<IRenderedComponent<DynamicComponent>> book = cut =>
+        {
+            PickASpotlight(cut);
+            Press("Book the spotlight")(cut);
+        };
         return
         [
             new(typeof(MyListsPage), [], "GetMyListsAsync", "DeleteListAsync", DeleteAList(0), DeleteAList(1), "a delete", DeleteAList(1)),
@@ -663,6 +794,9 @@ public class AcceptedActionReloadTests
                 Press("Not my character/setting — dismiss (reversible)"), "an adoption", Press("Adopt")),
             new(typeof(MyAcknowledgmentsPage), [], "GetManageDataForUserAsync", "RevokeAsync", Press("Accept"), Press("Revoke"), "a revoke", Press("Revoke")),
             new(typeof(MyStoryLineagesPage), [], "GetManageDataForUserAsync", "DeleteLineageAsync", Press("Approve"), Press("Remove"), "a removal", Press("Remove")),
+            new(typeof(ModSubmissionsPage), [], "GetPendingSubmissionsAsync", "ApproveStoryAsync", Press("Approve"), Press("Approve"), "an approval", Press("Approve")),
+            new(typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", "RevokeSlotAsync", Press("Revoke"), Press("Revoke"), "a revoke", Press("Revoke")),
+            new(typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync", "RedeemSlotAsync", book, book, "a booking", Press("Book the spotlight")),
         ];
     }
 

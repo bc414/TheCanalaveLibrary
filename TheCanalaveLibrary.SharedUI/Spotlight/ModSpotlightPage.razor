@@ -30,7 +30,7 @@
         Community Spotlight
     </h1>
 
-    @if (_loading || RemainingCapacity is null || RecentGrants is null || _settingValues.Count == 0)
+    @if (RemainingCapacity is null || RecentGrants is null || _settingValues.Count == 0)
     {
         <p class="text-sm text-(--color-text-muted)">Loading…</p>
     }
@@ -77,7 +77,8 @@
                 </button>
             </div>
 
-            <ErrorAlert Message="@_grantError" ShowSignIn="@_grantErrorIsSessionExpired" />
+            <ErrorAlert Message="@_grantError" Messages="@Loader.OutOfDate"
+                        ShowSignIn="@(_grantErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
         </section>
 
         @* ── Recent grants ─────────────────────────────────────────────────────── *@
@@ -135,7 +136,6 @@
 </div>
 
 @code {
-    private bool _loading = true;
     private bool _busy;
     private string? _grantError;
     private bool _grantErrorIsSessionExpired;
@@ -145,7 +145,7 @@
     private UserCardDto? _grantRecipient;
     private bool _grantMature; // grant into the Mature slot pool (WU-AccessGate)
 
-    // Persisted across the prerender→interactive handoff (restore-or-fetch ??= in
+    // Persisted across the prerender→interactive handoff (restore-or-fetch in
     // OnInitializedAsync). int? rather than int so "not yet loaded" is distinguishable from 0.
     [PersistentState]
     public int? RemainingCapacity { get; set; }
@@ -158,34 +158,20 @@
 
     protected override async Task OnInitializedAsync()
     {
-        try
-        {
-            // ??= — skip the grant fetches when [PersistentState] restored the prerendered data;
-            // the settings knobs always load fresh (not persisted).
-            RemainingCapacity ??= await Allocator.GetRemainingMonthlyGrantCapacityAsync();
-            RecentGrants ??= (await Allocator.GetRecentGrantsAsync()).ToList();
-            await LoadSettingsAsync();
-        }
-        finally
-        {
-            _loading = false;
-        }
+        // Skip the grant fetches when [PersistentState] restored the prerendered data; the settings knobs always load
+        // fresh (not persisted).
+        if (RemainingCapacity is null || RecentGrants is null) await Loader.ShowAsync(ReadGrantsAsync);
+        await LoadSettingsAsync();
     }
 
-    /// <summary>Post-grant/revoke refresh — plain assignments (persistence only reads at hydration). Never the settings,
-    /// whose fields may hold values not yet saved.</summary>
-    private async Task LoadAsync()
+    private PageLoader Loader => field ??= new(Logger, "the spotlight grants", () => []);
+
+    /// <summary>Never the settings, whose fields may hold values not yet saved when a grant or a revoke reads this again.</summary>
+    private async Task<Action> ReadGrantsAsync()
     {
-        _loading = true;
-        try
-        {
-            RemainingCapacity = await Allocator.GetRemainingMonthlyGrantCapacityAsync();
-            RecentGrants = (await Allocator.GetRecentGrantsAsync()).ToList();
-        }
-        finally
-        {
-            _loading = false;
-        }
+        int remaining = await Allocator.GetRemainingMonthlyGrantCapacityAsync();
+        List<SpotlightSlotAdminDto> recent = [.. await Allocator.GetRecentGrantsAsync()];
+        return () => (RemainingCapacity, RecentGrants) = (remaining, recent);
     }
 
     private async Task LoadSettingsAsync()
@@ -202,7 +188,7 @@
         if (_grantRecipient is null || _busy) return;
 
         _busy = true;
-        _grantError = null;
+        (_grantError, _grantErrorIsSessionExpired) = (null, false);
         try
         {
             await Allocator.GrantSlotAsync(_grantRecipient.UserId, SpotlightSlotSource.ModAward,
@@ -210,13 +196,16 @@
             string granted = $"{(_grantMature ? "Mature slot" : "Slot")} granted to {_grantRecipient.Username}.";
             _grantRecipient = null;
             _grantMature = false;
-            await ReloadAfterActionAsync(granted);
+            await Loader.ReloadAsync(ReadGrantsAsync);
+            // A failed reload's message confirms the grant, so the toast comes only without it.
+            if (Loader.OutOfDate is null) Toasts.Show(granted, ToastLevel.Success);
         }
         catch (Exception ex)
         {
             _grantError = Logger.UserMessageFor(ex, "Granting a spotlight slot failed unexpectedly");
             _grantErrorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
+            // The month's grants ran out since the page loaded: they are not offered again.
+            if (ex is SpotlightValidationException) await Loader.ReloadAsync(ReadGrantsAsync, refused: true);
         }
         finally
         {
@@ -228,53 +217,22 @@
     {
         if (_busy) return;
         _busy = true;
-        _grantError = null;
+        (_grantError, _grantErrorIsSessionExpired) = (null, false);
         try
         {
             await Allocator.RevokeSlotAsync(slotId);
-            await ReloadAfterActionAsync();
+            await Loader.ReloadAsync(ReadGrantsAsync);
         }
         catch (Exception ex)
         {
             _grantError = Logger.UserMessageFor(ex, "Revoking a spotlight slot failed unexpectedly");
             _grantErrorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is SpotlightValidationException) await ReloadAfterRefusalAsync();
+            // The slot was booked or revoked since the page loaded: it is not offered again.
+            if (ex is SpotlightValidationException) await Loader.ReloadAsync(ReadGrantsAsync, refused: true);
         }
         finally
         {
             _busy = false;
-        }
-    }
-
-    // The reload after an accepted grant or revoke. Its failure is the page's, never the action's refusal, and says that
-    // the action went through, so the confirmation comes only without it.
-    private async Task ReloadAfterActionAsync(string? confirmation = null)
-    {
-        try
-        {
-            await LoadAsync();
-            if (confirmation is not null) Toasts.Show(confirmation, ToastLevel.Success);
-        }
-        catch (Exception ex)
-        {
-            _grantError = "Your action went through, but what this page shows is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the spotlight page after an action failed unexpectedly");
-            _grantErrorIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
-
-    // The slot was booked or revoked, or the month's grants ran out, since the page loaded: reload, so neither is
-    // offered again. A failed reload is added after the refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
-    {
-        try
-        {
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            _grantError += " " + Logger.UserMessageFor(ex, "Reloading the spotlight page after a refusal failed unexpectedly");
-            _grantErrorIsSessionExpired = ex is SessionExpiredException;
         }
     }
 

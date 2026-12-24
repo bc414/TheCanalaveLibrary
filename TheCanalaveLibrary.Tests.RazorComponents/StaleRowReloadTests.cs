@@ -321,6 +321,41 @@ public class StaleRowReloadTests : BunitContext
         cut.Find("input[name='spotlight-block']").HasAttribute("checked").Should().BeTrue("the week is still open");
     }
 
+    // The page stays on screen while it is read again, with its radio buttons open to a click.
+    [Fact]
+    public async Task AWeekAndARecommendationPickedWhileARefusedBookingIsReadAgain_StayPicked()
+    {
+        DateTime week = SpotlightBlocks.Epoch.AddDays(700);
+        IReadOnlyList<SpotlightBookingDto> none = [];
+        Task<IReadOnlyList<SpotlightBookingDto>> bookings = Task.FromResult(none);
+        TaskCompletionSource<IReadOnlyList<SpotlightBookingDto>> again = new();
+        Script<ISpotlightWriteService>()
+            .On(nameof(ISpotlightReadService.GetMyAvailableSlotsAsync), _ => Task.FromResult<IReadOnlyList<SpotlightSlotDto>>(
+                [new(1, SpotlightSlotSource.ModAward, DateTime.UtcNow)]))
+            .On(nameof(ISpotlightReadService.GetMyBookingsAsync), _ => bookings)
+            .On(nameof(ISpotlightReadService.GetMyPickCandidatesAsync), _ => Task.FromResult<IReadOnlyList<SpotlightPickCandidateDto>>(
+                [new(5, 7, "Candidate", "Other", IsHiddenGem: false, DateTime.UtcNow)]))
+            .On(nameof(ISpotlightReadService.GetBlockAvailabilityAsync), _ => Task.FromResult<IReadOnlyList<SpotlightBlockDto>>(
+                [new(week, week.AddDays(7), 0, 3), new(week.AddDays(7), week.AddDays(14), 0, 3)]))
+            .On(nameof(ISpotlightWriteService.RedeemSlotAsync), Refuse(new SpotlightValidationException(Refused)));
+        Script<IRecommendationReadService>().On(nameof(IRecommendationReadService.GetForStoryAsync), Read<List<RecommendationDto>>(
+            () => [.. new[] { 5, 6 }.Select(id => ManualTreeTestSupport.MakeRec(id, 7, new UserCardDto(9, "Beta", null, null, [])))]));
+        IRenderedComponent<SpotlightRedemptionPage> cut = Render<SpotlightRedemptionPage>();
+        await cut.FindAll("button").First(b => b.TextContent.Contains("Candidate")).ClickAsync(new());
+        await cut.FindAll("input[name='spotlight-block']")[0].ChangeAsync(new());
+        bookings = again.Task;
+
+        Task booking = ClickAsync(cut, "Book the spotlight");
+        await cut.FindAll("input[name='spotlight-block']")[1].ChangeAsync(new());
+        await cut.FindAll("input[name='spotlight-rec']")[2].ChangeAsync(new());
+        again.SetResult(none);
+        await booking;
+
+        AssertShown(cut, Refused, reloadFails: false);
+        cut.FindAll("input[name='spotlight-block']").Select(i => i.HasAttribute("checked")).Should().Equal(false, true);
+        cut.FindAll("input[name='spotlight-rec']").Select(i => i.HasAttribute("checked")).Should().Equal(false, false, true);
+    }
+
     [Fact]
     public async Task ASelectionItsOwnerDeleted_OnItsPermalink()
     {
