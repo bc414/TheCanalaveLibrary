@@ -609,6 +609,27 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
             s.GroupStoryId == entity.GroupStoryId && s.StoryId == storyId);
     }
 
+    // A story's row is written again once whoever added it has deleted their account, and then stands last in the table.
+    [Fact]
+    public async Task GetById_Stories_StayInTheOrderTheyWereAddedIn_OnceTheFirstIsWrittenAgain()
+    {
+        SetActiveUser(_userId);
+        int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Group" });
+        int folderId = await CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Folder" });
+        int storyA = await SeedStoryAsync(), storyB = await SeedStoryAsync();
+        int[] added = [storyB, storyA];
+        foreach (int storyId in added)
+            await AddStoryAsync(new AddGroupStoryDto { GroupId = groupId, StoryId = storyId, GroupFolderId = folderId });
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().GroupStories.Where(gs => gs.StoryId == storyB)
+            .ExecuteUpdateAsync(s => s.SetProperty(gs => gs.AddedByUserId, (int?)null));
+
+        GroupDetailDto detail = (await GetGroupAsync(groupId))!;
+        detail.Stories.Select(s => s.StoryId).Should().Equal(added);
+        detail.FolderTree.Single().Stories.Select(s => s.StoryId).Should().Equal(added);
+    }
+
     // ─────────────────────────────────────────────────────────────────────────────
     // Group comments
     // ─────────────────────────────────────────────────────────────────────────────

@@ -380,6 +380,36 @@ public class StoryEditorPageTests : BunitContext
         _writes.Requested.Should().HaveCount(2);
     }
 
+    [Fact]
+    public async Task Submit_SavesTheForm_WhereOnlyTheOrderOfItsTagsWasChanged()
+    {
+        OpenADraftWithTagsAndALink();
+        ((FakeTagReadService)Services.GetRequiredService<ITagReadService>()).SearchResults.Add(new() { TagId = 5, TagName = "Kanto", TagTypeId = TagTypeEnum.Setting });
+        _reads.EditDto!.StoryTags = [.. new[] { 5, 4 }.Select(id => new StoryTagDTO { TagId = id, TagTypeEnum = TagTypeEnum.Setting })];
+        IRenderedComponent<StoryEditorPage> cut = OpenAgain();
+        TagSelector settings = cut.FindComponents<TagSelector>().Single(s => s.Instance.TagType == TagTypeEnum.Setting).Instance;
+
+        await cut.InvokeAsync(() => settings.OnSelectionChanged.InvokeAsync([.. settings.SelectedTags.Reverse()]));
+        await ClickAsync(cut, "Submit for publication");
+
+        _writes.Calls.Should().Equal(["Update"], "the story keeps its tags in the order the author put them");
+    }
+
+    [Fact]
+    public async Task Submit_SavesTheForm_WhereOnlyTheOrderOfItsLinksWasChanged()
+    {
+        OpenADraftWithTagsAndALink();
+        _reads.EditDto!.ExternalLinks =
+            [new() { ExternalPlatformId = 7, Url = "https://a.test/one" }, new() { ExternalPlatformId = 7, Url = "https://a.test/two" }];
+        IRenderedComponent<StoryEditorPage> cut = OpenAgain();
+
+        cut.FindAll("input[placeholder='https://…']")[0].Change("https://a.test/two");
+        cut.FindAll("input[placeholder='https://…']")[1].Change("https://a.test/one");
+        await ClickAsync(cut, "Submit for publication");
+
+        _writes.Calls.Should().Equal(["Update"], "the story keeps its links in the order the author put them");
+    }
+
     // The row goes because another tab saved the story without that link: the last thing to follow is this tab's older text.
     [Fact]
     public async Task Submit_AfterALinkAnotherTabRemovedWasTakenOff_SavesNothing()
@@ -501,23 +531,6 @@ public class StoryEditorPageTests : BunitContext
         await RestoreAsync(opened, draft);
 
         Form(opened).PostApprovalStatus.Should().Be(StoryStatusEnum.Completed);
-    }
-
-    // A backup left behind by a save would be offered as an unsaved draft.
-    [Fact]
-    public async Task ADraftOfWhatIsStored_IsTheSame_InWhateverOrderItsTagsAndLinksAreReadBack()
-    {
-        OpenADraftWithTagsAndALink();
-        ((FakeTagReadService)Services.GetRequiredService<ITagReadService>()).SearchResults.Add(new() { TagId = 5, TagName = "Kanto", TagTypeId = TagTypeEnum.Setting });
-
-        (await draftOfAsync([5, 4], ["two", "one"])).Should().BeEquivalentTo(await draftOfAsync([4, 5], ["one", "two"]));
-
-        Task<Dictionary<string, string?>> draftOfAsync(int[] settings, string[] links)
-        {
-            _reads.EditDto!.StoryTags = [.. settings.Select(id => new StoryTagDTO { TagId = id, TagTypeEnum = TagTypeEnum.Setting })];
-            _reads.EditDto.ExternalLinks = [.. links.Select(l => new StoryExternalLinkEditDto { Url = $"https://a.test/{l}" })];
-            return DraftOfAsync(OpenAgain());
-        }
     }
 
     [Fact]

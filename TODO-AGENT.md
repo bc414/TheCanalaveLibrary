@@ -752,12 +752,6 @@ next id: TA-0457
 - code: TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs, TheCanalaveLibrary.Tests.RazorComponents/ExploreTabTests.cs
 - added: 2026-12-23
 
-### TA-0344 · bug · A story's characters come back from a save in another order
-- do: a story's characters are shown, in its editor and wherever its tags are listed by their rows, in the order the author put them, whether or not one of them is in a pairing
-- why: they are read in the order of their ids, and a save that stores a pairing gives its members their ids first, so an author who put the main character first finds it after the paired ones; seen by TA-0263's builder on 2026-12-23 on a new story with the characters Bulbasaur, Nina and Saura and a pairing of the last two, whose editor then listed Nina, Saura and Bulbasaur, the stored ids 9, 10 and 11 in that order
-- code: TheCanalaveLibrary.Core/Stories/StoryMappers.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
-- added: 2026-12-23
-
 ### TA-0345 · bug · The chapters a reader has brought out with Show fold away again once a chapter is marked read
 - do: on the story page, the chapters that Show has brought out stay out when a chapter is marked read or unread, whatever that folds away above them, and a chapter that had not been brought out still folds as it does now
 - why: the page remembers an opened run by the number of its first chapter, and a mark moves the place where the run begins, so it counts as another run; seen by TA-0263's finisher on 2026-12-24 in a component test: of twelve unread chapters, with 4 to 9 brought out, marking the first one read folded 5 to 9 away again

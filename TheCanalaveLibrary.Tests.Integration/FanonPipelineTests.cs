@@ -665,9 +665,9 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
             foreach ((int storyId, Tag tag) in new[] { (twoNames, first), (twoNames, second), (oneName, first) })
             {
                 if (axis == TagTypeEnum.Character)
-                    db.StoryCharacters.Add(new StoryCharacter { StoryId = storyId, CharacterTag = tag, IsOc = true, CustomName = "Riley" });
+                    db.StoryCharacters.Add(new StoryCharacter { StoryId = storyId, CharacterTag = tag, SortOrder = 2, IsOc = true, CustomName = "Riley" });
                 else
-                    db.StoryTags.Add(new StoryTag { StoryId = storyId, Tag = tag, CustomName = "Riley" });
+                    db.StoryTags.Add(new StoryTag { StoryId = storyId, Tag = tag, SortOrder = 2, CustomName = "Riley" });
             }
             db.FanonLinks.AddRange(
                 new FanonLink { NormalizedName = "riley", BaseTag = first, TargetTag = target, DateLinked = DateTime.UtcNow },
@@ -686,10 +686,12 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
 
         using IServiceScope verify = NewScope();
         ApplicationDbContext verifyDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        List<(int, int, string?)> stored = axis == TagTypeEnum.Character
-            ? [.. (await verifyDb.StoryCharacters.ToListAsync()).Select(c => (c.StoryId, c.CharacterTagId, c.CustomName))]
-            : [.. (await verifyDb.StoryTags.ToListAsync()).Select(t => (t.StoryId, t.TagId, t.CustomName))];
-        stored.Should().BeEquivalentTo([(twoNames, first.TagId, "Riley"), (twoNames, second.TagId, "Riley"), (oneName, target.TagId, (string?)null)]);
+        List<(int, int, int, string?)> stored = axis == TagTypeEnum.Character
+            ? [.. (await verifyDb.StoryCharacters.ToListAsync()).Select(c => (c.StoryId, c.CharacterTagId, c.SortOrder, c.CustomName))]
+            : [.. (await verifyDb.StoryTags.ToListAsync()).Select(t => (t.StoryId, t.TagId, t.SortOrder, t.CustomName))];
+        stored.Should().BeEquivalentTo(
+            [(twoNames, first.TagId, 2, "Riley"), (twoNames, second.TagId, 2, "Riley"), (oneName, target.TagId, 2, (string?)null)],
+            "an adopted name keeps its place among the story's tags");
     }
 
     /// <summary>Another write of one of the author's stories at the moment of an adoption, which locks the story as the

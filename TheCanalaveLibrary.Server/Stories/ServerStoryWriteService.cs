@@ -87,6 +87,7 @@ public class ServerStoryWriteService(
             {
                 ExternalPlatformId = link.ExternalPlatformId,
                 Url = link.Url.Trim(),
+                SortOrder = newStoryDB.ExternalLinks.Count,
                 VerificationStatus = VerificationStatusEnum.Unverified,
                 DateAdded = DateTime.UtcNow
             });
@@ -174,20 +175,23 @@ public class ServerStoryWriteService(
             storyToUpdate.ExternalLinks.Remove(link);
             writeDb.Remove(link);
         }
-        foreach (StoryExternalLinkEditDto link in desired)
+        foreach ((int place, StoryExternalLinkEditDto link) in desired.Index())
         {
-            if (!storyToUpdate.ExternalLinks.Any(existing =>
-                    existing.ExternalPlatformId == link.ExternalPlatformId &&
-                    existing.Url == link.Url.Trim()))
+            StoryExternalLink? stored = storyToUpdate.ExternalLinks.FirstOrDefault(existing =>
+                existing.ExternalPlatformId == link.ExternalPlatformId &&
+                existing.Url == link.Url.Trim());
+            if (stored is null)
             {
-                storyToUpdate.ExternalLinks.Add(new StoryExternalLink
+                stored = new StoryExternalLink
                 {
                     ExternalPlatformId = link.ExternalPlatformId,
                     Url = link.Url.Trim(),
                     VerificationStatus = VerificationStatusEnum.Unverified,
                     DateAdded = DateTime.UtcNow
-                });
+                };
+                storyToUpdate.ExternalLinks.Add(stored);
             }
+            stored.SortOrder = place;
         }
 
         await writeDb.SaveChangesAsync();

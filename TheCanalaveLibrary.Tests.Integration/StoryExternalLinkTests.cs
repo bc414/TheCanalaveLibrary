@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -108,6 +109,39 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
             "new links always start Unverified — per-link review is moderator-granted (WU39)");
         details.ExternalLinks.Select(l => l.PlatformName)
             .Should().Contain(["Archive of Our Own", "FanFiction.Net"]);
+    }
+
+    // A link whose address was changed is a new row, and one whose review was asked for, written again, stands last in the table.
+    [Fact]
+    public async Task AStorysLinks_ComeBackInTheOrderTheAuthorPutThem_AfterEachSave()
+    {
+        List<StoryExternalLinkEditDto> links =
+        [
+            new() { ExternalPlatformId = 7, Url = "https://b.test/part-1" },
+            new() { ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/9" },
+            new() { ExternalPlatformId = 7, Url = "https://a.test/part-2" }
+        ];
+        int storyId = await CreateStoryWithLinksAsync([.. links]);
+        await ShouldComeBackAsync();
+
+        links[0].Url = "https://b.test/corrected";
+        (links[1], links[2]) = (links[2], links[1]);
+        StoryUpdateDTO edit = await GetForEditAsync(storyId);
+        edit.ExternalLinks = links;
+        await UpdateAsync(edit);
+        await ShouldComeBackAsync();
+
+        async Task ShouldComeBackAsync()
+        {
+            string[] urls = [.. links.Select(l => l.Url)];
+            await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().StoryExternalLinks.Where(l => l.Url == urls[0])
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.DateVerificationRequested, DateTime.UtcNow));
+
+            (await GetForEditAsync(storyId)).ExternalLinks.Select(l => l.Url).Should().Equal(urls);
+            StoryDetailsDTO? details = await scope.ServiceProvider.GetRequiredService<IStoryReadService>().GetStoryByIdAsync(storyId);
+            details!.ExternalLinks.Select(l => l.Url).Should().Equal(urls);
+        }
     }
 
     [Fact]

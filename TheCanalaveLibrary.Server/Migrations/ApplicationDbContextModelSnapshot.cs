@@ -3263,6 +3263,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("priority");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
                     b.Property<int>("StoryId")
                         .HasColumnType("integer")
                         .HasColumnName("story_id");
@@ -3399,6 +3403,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
                         .HasColumnName("rejection_reason");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
 
                     b.Property<int>("StoryId")
                         .HasColumnType("integer")
@@ -3651,6 +3659,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.Property<short>("Priority")
                         .HasColumnType("smallint")
                         .HasColumnName("priority");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
 
                     b.HasKey("StoryId", "TagId")
                         .HasName("pk_story_tags");

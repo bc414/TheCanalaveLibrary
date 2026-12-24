@@ -21,6 +21,10 @@ public partial class StoryCharacter
 
     public TagPriority Priority { get; set; }
 
+    /// <summary>Its place among the story's characters, as the author put them. The id does not tell it: a save that
+    /// stores a pairing gives the pairing's members theirs first.</summary>
+    public int SortOrder { get; set; }
+
     /// <summary>This row is not the tagged character itself but an original character on that
     /// archetype. Legal only where <c>Tag.AllowCustomName</c>. An unnamed OC (true + null
     /// <see cref="CustomName"/>) is legitimate: "features an OC Bulbasaur".</summary>

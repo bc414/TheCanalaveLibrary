@@ -86,6 +86,7 @@ public class ServerGroupReadService(
                 g.DateCreated,
                 Stories = g.GroupStories
                     .Where(gs => nameable.Any(s => s.StoryId == gs.StoryId))
+                    .OrderBy(gs => gs.GroupStoryId)
                     .Select(gs => new GroupStoryDto(gs.GroupStoryId, gs.StoryId))
                     .ToList()
             })
@@ -205,6 +206,7 @@ public class ServerGroupReadService(
                 f.SortOrder,
                 Stories = f.GroupStories
                     .Where(gs => nameable.Any(s => s.StoryId == gs.StoryId))
+                    .OrderBy(gs => gs.GroupStoryId)
                     .Select(gs => new GroupStoryDto(gs.GroupStoryId, gs.StoryId))
                     .ToList()
             })

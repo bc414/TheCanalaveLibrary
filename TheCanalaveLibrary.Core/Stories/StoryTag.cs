@@ -20,6 +20,9 @@ public partial class StoryTag : IStoryTag
 
     public TagPriority Priority { get; set; }
 
+    /// <summary>Its place among the story's flat tags, as the author put them.</summary>
+    public int SortOrder { get; set; }
+
     [MaxLength(TagValidations.MaxCustomNameLength)]
     public string? CustomName { get; set; }
 

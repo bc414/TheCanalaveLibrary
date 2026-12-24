@@ -303,6 +303,7 @@ public class ServerFanonWriteService(
                 StoryId = row.StoryId,
                 TagId = targetTagId,
                 Priority = row.Priority,
+                SortOrder = row.SortOrder,
                 CustomName = null,
                 Nuance = row.Nuance
             });

@@ -42,6 +42,7 @@ public static class StoryMappers
             {
                 TagId      = tempTag.TagId,
                 Priority   = tempTag.TagTypeEnum == TagTypeEnum.ContentWarning ? TagPriority.Primary : tempTag.Priority,
+                SortOrder  = actualStory.StoryTags.Count,
                 CustomName = tempTag.CustomName,
                 Nuance     = tempTag.Nuance
             });
@@ -59,6 +60,7 @@ public static class StoryMappers
             {
                 CharacterTagId = charDto.CharacterTagId,
                 Priority       = charDto.Priority,
+                SortOrder      = rebuiltCharacters.Count,
                 IsOc           = charDto.IsOc,
                 CustomName     = charDto.CustomName,
                 Nuance         = charDto.Nuance

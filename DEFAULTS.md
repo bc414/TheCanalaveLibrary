@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0064
+next id: DF-0065
 
 ## Entries
 
@@ -374,4 +374,10 @@ next id: DF-0064
 - default: a button that publishes the text, submits it or makes it the version readers get saves the form first where the user has changed anything in it since the page loaded it or last saved it, as the form's own button does and with the same last write wins (DF-0012), and puts nothing out where that save is refused; a form nobody changed it leaves unsaved and puts out what is stored, and what the page itself changed in the form is no change; one that takes the text back from readers saves nothing
 - why: a button that sends its own change alone puts out the text the author has just replaced while the editor shows the new one, and one that saves an untouched form stores an older tab's text over a newer one from another, as the chapter's Publish and `Set as default` and the story's `Submit for publication` each did both, and nothing fails when a new such button does either
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor
+- taken: 2026-12-24
+
+### DF-0064 · convention · In what order a list comes back that its author puts in order, such as a story's tags, characters, pairings and links
+- default: in the author's order, by a key that every read of the list names, never in the order the table gives, and by a place of its own that the save stores where the rows' ids can stand in another
+- why: a read that names no order gives the rows as the last write of one of them left the table, and a save can give the ids in another order than the list's, so the main character came back third and a corrected link last, and nothing fails when a new read leaves the order out
+- code: TheCanalaveLibrary.Core/Stories/StoryMappers.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionReadService.cs
 - taken: 2026-12-24

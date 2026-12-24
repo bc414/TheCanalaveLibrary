@@ -583,15 +583,7 @@ else
     private string? _storedDescription;
     private string? _storedFields;
 
-    // Tags and links in an order of their own: they are read back in another than they were picked in, by which a draft
-    // backup of what is stored would look unsaved.
-    private string FieldsJson()
-    {
-        StoryUpdateDTO fields = EditedFields();
-        fields.StoryTags = [.. fields.StoryTags.OrderBy(t => t.TagId)];
-        fields.ExternalLinks = [.. fields.ExternalLinks.OrderBy(l => l.ExternalPlatformId).ThenBy(l => l.Url, StringComparer.Ordinal)];
-        return JsonSerializer.Serialize(fields);
-    }
+    private string FieldsJson() => JsonSerializer.Serialize(EditedFields());
 
     // All that a save of an edit stores but the long description, which the editor holds. The structured collections are
     // built by the form on every selection change. A link goes by its platform and URL alone, as it is stored: the rest of

@@ -552,6 +552,63 @@ public class StoryTaggingTests(PostgresFixture postgres) : IntegrationTestBase(p
         editDto.StoryCharacterPairings[0].MemberIndexes.Should().BeEquivalentTo([0, 1]);
     }
 
+    /// <summary>A pairing's members get their ids before the characters it leaves out, a stored tag that is put first keeps
+    /// its row, and a row written again stands last in its table: none of them says where the author put it.</summary>
+    [Fact]
+    public async Task AStorysTagsCharactersAndPairings_ComeBackInTheOrderTheAuthorPutThem_AfterEachSave()
+    {
+        SetActiveUser(_authorId);
+        int storyId = await SaveAsync(null, ["Bulba", "Nina", "Saura"], [[1, 2], [0, 1]], [_genreTagId, _settingTagWithCustomNameId, _settingTagId]);
+        await ShouldComeBackAsync(["Bulba", "Nina", "Saura"], [[1, 2], [0, 1]], [_genreTagId, _settingTagWithCustomNameId, _settingTagId]);
+
+        await SaveAsync(storyId, ["Saura", "Bulba", "Nina"], [[1, 2], [0, 2]], [_settingTagId, _genreTagId, _settingTagWithCustomNameId]);
+        await ShouldComeBackAsync(["Saura", "Bulba", "Nina"], [[1, 2], [0, 2]], [_settingTagId, _genreTagId, _settingTagWithCustomNameId]);
+
+        async Task<int> SaveAsync(int? id, string[] names, int[][] pairings, int[] tags)
+        {
+            CreateStoryDTO dto = BuildCreateDto(
+                [.. names.Select(n => new StoryCharacterDto { CharacterTagId = _charTagAllowCustomNameId, IsOc = true, CustomName = n })],
+                [.. pairings.Select(p => new StoryCharacterPairingDto { MemberIndexes = [.. p] })],
+                flatTagsInsteadOfTheDefaults: [.. tags.Select(t => new StoryTagDTO { TagId = t, TagTypeEnum = t == _genreTagId ? TagTypeEnum.Genre : TagTypeEnum.Setting })]);
+            using IServiceScope scope = Factory.Services.CreateScope();
+            IStoryWriteService writes = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
+            if (id is not int storyId) return await writes.CreateStoryAsync(dto);
+            await writes.UpdateStoryAsync(new StoryUpdateDTO
+            {
+                StoryId = storyId, Title = dto.Title, ShortDescription = dto.ShortDescription, LongDescription = dto.LongDescription,
+                Rating = dto.Rating, PostApprovalStatus = dto.PostApprovalStatus,
+                StoryTags = dto.StoryTags, StoryCharacters = dto.StoryCharacters, StoryCharacterPairings = dto.StoryCharacterPairings
+            });
+            return storyId;
+        }
+
+        async Task ShouldComeBackAsync(string[] names, int[][] pairings, int[] tags)
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE story_character_pairings SET priority = priority
+                    WHERE story_character_pairing_id = (SELECT MIN(story_character_pairing_id) FROM story_character_pairings);
+                UPDATE story_character_pairing_members m SET story_character_id = c.story_character_id
+                    FROM story_characters c WHERE c.story_character_id = m.story_character_id AND c.custom_name = {names[pairings[0][0]]};
+                """);
+            IStoryReadService reads = scope.ServiceProvider.GetRequiredService<IStoryReadService>();
+
+            StoryEditDTO edit = (await reads.GetStoryForEditAsync(storyId))!;
+            edit.StoryCharacters.Select(c => c.CustomName).Should().Equal(names);
+            edit.StoryCharacterPairings.Select(p => p.MemberIndexes).Should().BeEquivalentTo(pairings, o => o.WithStrictOrdering());
+            edit.StoryTags.Select(t => t.TagId).Should().Equal(tags);
+
+            StoryDetailsDTO details = (await reads.GetStoryByIdAsync(storyId))!;
+            details.Characters.Select(c => c.CustomName).Should().Equal(names);
+            details.Pairings.Select(p => p.MemberNames).Should().BeEquivalentTo(
+                pairings.Select(p => p.Select(i => names[i])), o => o.WithStrictOrdering());
+            details.Tags.Select(t => t.TagId).Should().Equal([.. tags, .. names.Select(_ => _charTagAllowCustomNameId)]);
+
+            (await reads.GetListingsByIdsAsync([storyId])).Single().Tags.Select(t => t.TagId).Should().Equal(tags);
+        }
+    }
+
     // ── Discovery character filter ─────────────────────────────────────────────
 
     [Fact]

@@ -78,6 +78,7 @@ public class ServerSavedTagSelectionReadService(
             from e in readDb.SavedTagSelectionEntries
             join t in readDb.Tags on e.TagId equals t.TagId
             where ids.Contains(e.SavedTagSelectionId)
+            orderby e.SavedTagSelectionEntryId
             select new { e.SavedTagSelectionId, e.IsExcluded, Chip = new TagChipDto
             {
                 TagId = t.TagId,
@@ -137,6 +138,7 @@ public class ServerSavedTagSelectionReadService(
             from e in readDb.SavedTagSelectionEntries
             join t in readDb.Tags on e.TagId equals t.TagId
             where e.SavedTagSelectionId == id
+            orderby e.SavedTagSelectionEntryId
             select new { e.IsExcluded, Chip = new TagChipDto
             {
                 TagId = t.TagId,

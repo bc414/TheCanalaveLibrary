@@ -152,6 +152,30 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
+    public async Task ASelectionsTags_ComeInTheOrderTheyWerePickedIn_AndStaySoWhenTheOthersChange()
+    {
+        int tagA = await SeedTagAsync(), tagB = await SeedTagAsync(), tagC = await SeedTagAsync();
+        int[] picked = [tagC, tagA, tagB];
+        SetActiveUser(_ownerId);
+        int id = await CreateAsync(new SavedTagSelectionInput("Ordered", null, true, picked, []));
+
+        await RewriteFirstEntryAsync();
+        (await GetDetailAsync(id))!.IncludedTags.Select(t => t.TagId).Should().Equal(picked);
+        (await GetPublicByUserAsync(_ownerId)).Single().IncludedTags.Select(t => t.TagId).Should().Equal(picked);
+
+        await UpdateAsync(id, new SavedTagSelectionUpdate(ExcludedTagIds: [await SeedTagAsync()]));
+        (await GetDetailAsync(id))!.IncludedTags.Select(t => t.TagId).Should().Equal(picked);
+
+        // A row written again stands last in the table, where a read that names no order finds it last.
+        async Task RewriteFirstEntryAsync()
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.SavedTagSelectionEntries.Where(e => e.TagId == tagC).ExecuteUpdateAsync(s => s.SetProperty(e => e.IsExcluded, false));
+        }
+    }
+
+    [Fact]
     public async Task UpdateAsync_DuringAnotherOverwriteOfItsTags_WaitsForIt_ThenReplacesWhatItStored()
     {
         int tagA = await SeedTagAsync();

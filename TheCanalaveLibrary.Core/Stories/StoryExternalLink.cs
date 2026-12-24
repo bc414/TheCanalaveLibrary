@@ -23,6 +23,10 @@ public partial class StoryExternalLink
     [MaxLength(StoryValidations.MaxExternalLinkUrlLength)]
     public string Url { get; set; } = null!;
 
+    /// <summary>Its place among the story's links, as the author put them. The id does not tell it: a link whose address
+    /// was changed is a new row.</summary>
+    public int SortOrder { get; set; }
+
     public VerificationStatusEnum VerificationStatus { get; set; }
 
     public DateTime DateAdded { get; set; }

@@ -65,6 +65,7 @@ public class ServerStoryReadService(
                 s.StoryStatusId,
                 s.StoryDetail != null ? s.StoryDetail.Slug : null,
                 s.StoryTags
+                    .OrderBy(st => st.SortOrder).ThenBy(st => st.TagId)
                     .Select(st => new TagListingRow(
                         st.TagId, st.Tag.TagName, st.Tag.TagTypeId,
                         st.Tag.Description,
@@ -75,6 +76,7 @@ public class ServerStoryReadService(
                         st.CustomName, st.Nuance))
                     .ToList(),
                 s.StoryCharacters
+                    .OrderBy(sc => sc.SortOrder).ThenBy(sc => sc.StoryCharacterId)
                     .Select(sc => new CharacterDetailRow(
                         sc.CharacterTagId, sc.CharacterTag.TagName,
                         sc.CharacterTag.SpriteIdentifier ?? (sc.CharacterTag.ParentTag != null ? sc.CharacterTag.ParentTag.SpriteIdentifier : null),
@@ -84,14 +86,17 @@ public class ServerStoryReadService(
                         sc.Priority, sc.IsOc, sc.CustomName, sc.Nuance))
                     .ToList(),
                 s.StoryCharacterPairings
+                    .OrderBy(scp => scp.StoryCharacterPairingId)
                     .Select(scp => new PairingDetailRow(
                         scp.PairingType, scp.Priority,
                         // Custom-named characters display under their per-story name; after a
                         // fanonize adoption the canonical tag name takes over (WU-TagFanon 8.6).
-                        scp.Members.Select(m => m.StoryCharacter.CustomName ?? m.StoryCharacter.CharacterTag.TagName).ToList()))
+                        scp.Members
+                            .OrderBy(m => m.StoryCharacter.SortOrder).ThenBy(m => m.StoryCharacterId)
+                            .Select(m => m.StoryCharacter.CustomName ?? m.StoryCharacter.CharacterTag.TagName).ToList()))
                     .ToList(),
                 s.ExternalLinks
-                    .OrderBy(el => el.ExternalPlatformId)
+                    .OrderBy(el => el.SortOrder).ThenBy(el => el.StoryExternalLinkId)
                     .Select(el => new StoryExternalLinkDto(
                         el.ExternalPlatform.Name,
                         el.Url,
@@ -179,7 +184,7 @@ public class ServerStoryReadService(
             {
                 s.AuthorId,
                 // Same ordering as the Dto.StoryCharacters subquery — positional index source.
-                CharacterRowIds = s.StoryCharacters.OrderBy(sc => sc.StoryCharacterId)
+                CharacterRowIds = s.StoryCharacters.OrderBy(sc => sc.SortOrder).ThenBy(sc => sc.StoryCharacterId)
                     .Select(sc => sc.StoryCharacterId).ToList(),
                 Dto = new StoryEditDTO
                 {
@@ -197,14 +202,14 @@ public class ServerStoryReadService(
                 IsTakenDown = s.IsTakenDown,
                 LongDescription = s.StoryDetail != null ? s.StoryDetail.LongDescription : null,
                 PostApprovalStatus = s.StoryDetail != null ? s.StoryDetail.PostApprovalStatus : default,
-                StoryTags = s.StoryTags.Select(st => new StoryTagDTO
+                StoryTags = s.StoryTags.OrderBy(st => st.SortOrder).ThenBy(st => st.TagId).Select(st => new StoryTagDTO
                 {
                     TagId = st.TagId, Priority = st.Priority, TagTypeEnum = st.Tag.TagTypeId,
                     CustomName = st.CustomName, Nuance = st.Nuance
                 }).ToList<IStoryTag>(),
                 // OrderBy keeps this list and CharacterRowIds below positionally aligned — the
                 // index-based pairing translation depends on identical subquery ordering.
-                StoryCharacters = s.StoryCharacters.OrderBy(sc => sc.StoryCharacterId).Select(sc => new StoryCharacterDto
+                StoryCharacters = s.StoryCharacters.OrderBy(sc => sc.SortOrder).ThenBy(sc => sc.StoryCharacterId).Select(sc => new StoryCharacterDto
                 {
                     CharacterTagId = sc.CharacterTagId,
                     Priority       = sc.Priority,
@@ -212,7 +217,7 @@ public class ServerStoryReadService(
                     CustomName     = sc.CustomName,
                     Nuance         = sc.Nuance
                 }).ToList(),
-                StoryCharacterPairings = s.StoryCharacterPairings.Select(scp => new StoryCharacterPairingDto
+                StoryCharacterPairings = s.StoryCharacterPairings.OrderBy(scp => scp.StoryCharacterPairingId).Select(scp => new StoryCharacterPairingDto
                 {
                     PairingType   = scp.PairingType,
                     Priority      = scp.Priority,
@@ -221,7 +226,7 @@ public class ServerStoryReadService(
                     MemberIndexes = scp.Members.Select(m => m.StoryCharacterId).ToList()
                 }).ToList(),
                 ExternalLinks = s.ExternalLinks
-                    .OrderBy(el => el.ExternalPlatformId)
+                    .OrderBy(el => el.SortOrder).ThenBy(el => el.StoryExternalLinkId)
                     .Select(el => new StoryExternalLinkEditDto
                     {
                         StoryExternalLinkId   = el.StoryExternalLinkId,
@@ -260,6 +265,7 @@ public class ServerStoryReadService(
                 MemberIndexes = p.MemberIndexes
                     .Where(indexByRowId.ContainsKey)
                     .Select(id => indexByRowId[id])
+                    .Order()
                     .ToList()
             })
             .ToList();
@@ -575,7 +581,7 @@ public class ServerStoryReadService(
             s.StoryStatusId,
             s.Rating,
             s.LastUpdatedDate,
-            s.StoryTags.Select(st => new TagListingRow(
+            s.StoryTags.OrderBy(st => st.SortOrder).ThenBy(st => st.TagId).Select(st => new TagListingRow(
                 st.TagId, st.Tag.TagName, st.Tag.TagTypeId, st.Tag.Description,
                 st.Tag.SpriteIdentifier ?? (st.Tag.ParentTag != null ? st.Tag.ParentTag.SpriteIdentifier : null),
                 st.Tag.IsFanon, st.Tag.AllowCustomName,

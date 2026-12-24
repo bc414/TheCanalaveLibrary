@@ -54,7 +54,7 @@ public class ServerSavedTagSelectionWriteService(
                 $"SELECT 1 FROM saved_tag_selections WHERE saved_tag_selection_id = {id} FOR NO KEY UPDATE");
 
             SavedTagSelection selection = await writeDb.SavedTagSelections
-                .Include(s => s.Entries)
+                .Include(s => s.Entries.OrderBy(e => e.SavedTagSelectionEntryId))
                 .FirstOrDefaultAsync(s => s.SavedTagSelectionId == id && s.UserId == userId)
                 ?? throw NotFound(id);
 
