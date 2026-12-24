@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0453
+next id: TA-0455
 
 ## Entries
 
@@ -1390,4 +1390,16 @@ next id: TA-0453
 ### TA-0452 · polish · The site's own words stand straight on the page background in some places
 - do: no line of the site's own text stands straight on the page background, as `.claude/rules/layers/style.md` has it for wayfinding and empty states: the profile page's empty tabs and its `Verify me elsewhere` line, the comment section's and the recommendation section's loading and empty lines, and the others a search of the pages finds, sit on a plaque or in a container
 - why: these are bare paragraphs in a tab body or section that has no surface of its own; found by TA-0058's fidelity reviewer on 2026-12-24, the profile page's by its markup and the two sections' by its finisher's reading, older than that item, whose own notice stands in a container
+- added: 2026-12-24
+
+### TA-0453 · bug · Clearing a poll's open date in its editor leaves the poll to open when it did before
+- do: a poll without votes whose editor clears `Opens`, which the form says means immediately, is open once saved, on a post's editor and on /polls alike; what stays refused or kept once the poll has votes does not change
+- why: the update reads a missing open date as `keep it`, while the form's label says `blank = immediately`, so the save goes through without a word and the poll stays `Not open yet`; seen by TA-0059's builder on 2026-12-24 on /blog/{id}/edit, where a poll set to open on 2027-06-01 kept that date after `Opens` was cleared and saved; a test of the close date rests on the same reading of a missing date
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.Tests.Integration/PollServiceTests.cs
+- added: 2026-12-24
+
+### TA-0454 · polish · Some buttons are named to a screen reader and to voice control by other words than they show
+- do: a button that shows words or a number is named by them, or by a name that holds them as they are shown: the submit buttons of the story, chapter and announcement forms; `+ Add link` and `Delete story…` in the story editor; `Unpublish instead` in the story's delete dialog; `Clone to my lists` on a list's page; `Recommend this story`; on a recommendation's card `Mark as Hidden Gem`, `Spotlight`, `Request revision` and `Saved for later`; `Yes, it helped` under a recommendation; and the likes of a comment and of a recommendation, whose names leave out the count beside the heart; a button on a component with a text editor keeps an `aria-label`, as testing.md asks, made of what it shows, as the blog-post form's is
+- why: a fixed `aria-label` replaces what the button shows, so `Create Story` is read as `Save story properties`, saying what is on the button does not press it, and no screen reader hears how many likes there are; found by TA-0059's builder, reviewers and finisher on 2026-12-24 by comparing the `aria-label` of every button and link in the .razor files with what it shows
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationHelpfulPrompt.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
 - added: 2026-12-24
