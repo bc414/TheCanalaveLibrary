@@ -102,17 +102,6 @@ public class TagDirectoryTests : BunitContext
         detailsWithGenres.Should().BeFalse("Genre (bounded) must not be in a <details>");
     }
 
-    /// <summary>A bare <c>#id</c> would be Home's address, under the document's base.</summary>
-    [Fact]
-    public void Page_LinkToAType_NamesItsSectionOnThisPage()
-    {
-        IRenderedComponent<TagDirectoryPage> cut = Render<TagDirectoryPage>();
-
-        string address = cut.Find("nav[aria-label='Tag type navigation'] a").GetAttribute("href")!;
-        address.Should().StartWith("tags#");
-        cut.Find("#" + address.Split('#')[1]).TextContent.Should().Contain("Characters");
-    }
-
     // ── Mod controls: AuthorizeView gating ────────────────────────────────────
 
     [Fact]

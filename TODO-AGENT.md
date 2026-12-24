@@ -446,6 +446,12 @@ next id: TA-0362
 - blocked: settled page by page as the shared loader reaches its pages, by TA-0318, 2026-12-23
 - added: 2026-12-22
 
+### TA-0241 · bug · Skip to content and the links to a tag type leave the page for Home
+- do: `Skip to content` moves the keyboard's focus to the main content of the page it is on, and each link over the sections of /tags moves to its section; neither changes the page
+- why: their addresses are a bare `#…`, which the document's `<base href="/">` turns into Home's, so a keyboard user who follows the first from an editor leaves it and what was typed; seen for `Skip to content` by TA-0173's correctness reviewer in the browser on 2026-12-22, from a chapter and from its editor; the links of /tags by its finisher's reading, not driven
+- code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
+- added: 2026-12-22
+
 ### TA-0243 · bug · A double click in a confirm dialog sends the action twice
 - do: a confirm dialog sends its action once, however often its button is pressed while the answer is on its way; and while it is, the page's other controls over the same thing take no press, also once the dialog has been cancelled, as DF-0037 has it
 - why: the dialog's button stays live until the first answer, so the second request finds the thing gone and its refusal shows after an action that worked; seen by TA-0191's correctness reviewer on 2026-12-22 in WebAssembly on /tags, where two clicks sent two deletes and the not-found message came up over a tag that had been deleted; by its finisher's reading the deletes of chapters, comments, recommendations, lists, folders and series, a story's removal from a group and removing a recommendation have no guard of their own either, and `SecondPressTests` of the unit tests lists every such handler; the cancelled dialog seen by TA-0203's second look on 2026-12-22 in WebAssembly on a group's page, where a story's removal was confirmed, cancelled and followed by a press of its folder's x within one request: a not-found message stayed over a story that had left the group
