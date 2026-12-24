@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0460
+next id: TA-0463
 
 ## Entries
 
@@ -1409,4 +1409,22 @@ next id: TA-0460
 - do: in WebAssembly the time a request may take leaves room for sending its body over a slow connection, so that a file or an import the site's limits allow can be sent however large it is, while a request the server never answers still ends in a message
 - why: the client's one limit runs from the start of the sending, so an import file of 20 MB needs about 1.7 Mbit/s of upload and an import's commit at its ceiling about 2.4, and below that every try ends the same way, as `Something went wrong on our end. Please try again.`; found by TA-0043's correctness reviewer on 2026-12-24 by reading, not driven; the files' older than that item, and the commit's since it, which sends an import's chapters in one request where each had one of its own
 - code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Import/ClientContentImportService.cs, TheCanalaveLibrary.Client/Chapters/ClientChapterWriteService.cs
+- added: 2026-12-24
+
+### TA-0460 · bug · A cloned list shows its stories in another order than the list it was cloned from
+- do: a clone of a list shows its stories, sorted by the date they were added either way, in the order the source showed them to whoever cloned it, and its dates stay those of the clone
+- why: a clone gives every story the same date added, so both sorts by date fall back to the stories' ids; seen by TA-0344's correctness reviewer on 2026-12-24 in the running app, where stories added in the order 5, 1, 4, 2 stood as 5, 1, 4, 2 with the oldest first and their clone as 1, 2, 4, 5 under both sorts
+- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Core/CustomLists/ICustomListWriteService.cs
+- added: 2026-12-24
+
+### TA-0461 · bug · A story with many characters and pairings does not open in its editor
+- do: the editor opens every story that the limits on its lists allow in about the time a small one takes, and neither its read nor the story page's multiplies the rows of a story's lists by one another
+- why: each reads all the lists of a story in one query, whose rows are the product of the tags, the characters, the pairings' members and the links, and the editor's counts the characters twice; seen by TA-0344's correctness reviewer on 2026-12-24 on a story of 30 characters, 20 tags and 60 pairings with 177 members, within the limit of 100 rows a list, whose 3,186,000 rows ended in six timeouts of 30 seconds and a failed page; one of 12 characters, 12 tags and 25 pairings took 2.4 seconds, and an ordinary one is not affected
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
+- added: 2026-12-24
+
+### TA-0462 · bug · The series on a story's page, and the mature stories a list says it holds back, can change places between two visits
+- do: the boxes of the series a story belongs to, and the cards of the mature stories that a public list holds back, stand in the same order on every visit until what they show is changed
+- why: both reads name no order, so the rows come as the table holds them, and a write of one of them, such as another place for the story in one of its series, moves it; found by TA-0344's finisher on 2026-12-24 by reading, not run
+- code: TheCanalaveLibrary.Server/Series/ServerSeriesReadService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs
 - added: 2026-12-24
