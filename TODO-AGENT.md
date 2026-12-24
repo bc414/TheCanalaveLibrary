@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0446
+next id: TA-0449
 
 ## Entries
 
@@ -1374,4 +1374,21 @@ next id: TA-0446
 - do: the chapter editor's Publish and `Set as default` and the story editor's `Submit for publication` save the form only where something in it was changed since the page loaded or last saved it, its text, title, notes, ratings, tags, characters, pairings, links and dates alike; where nothing was, the press changes the status or the default alone, so that a text saved since from another tab or device stays and is what readers get, and the story's update date stays as it was; what cannot be told from what was loaded, as where the browser's first answer came late, counts as changed
 - why: since TA-0428 each of the three saves all that the form holds before it puts it out, by DF-0012's last write wins, but an author who typed nothing in that tab did not mean to save: the newer text is gone from the database without a word, and a story taken back and submitted again shows readers the day's date as its update, which TransitionStatusAsync itself never does; seen in the browser by TA-0428's correctness reviewer on 2026-12-24 for Publish, by reading for the other two and for the date; the forms' tags, links and dates are not in what `DraftAutosave` compares, so its baseline alone does not answer it
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
+- added: 2026-12-24
+
+### TA-0446 · bug · Add alternate version drops what is typed in the chapter editor
+- do: `+ Add alternate version` in the chapter editor loses nothing typed in the form: what is typed is saved or kept for the version it was typed in before the page goes on to the new version, and where that cannot be done the page stays and says why
+- why: the press copies the saved text and loads the new version's editor, and what was typed since the last backup, ten seconds at most, goes without a word, while an older backup is only offered once the first version is opened again; seen in the browser by TA-0428's builder on 2026-12-24 in WebAssembly, where a text typed just before the press was neither in the new version nor on the device, older than that item
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor
+- added: 2026-12-24
+
+### TA-0447 · bug · A chapter's title cannot be taken away again
+- do: a chapter saved with its title cleared gets the default title, `Chapter N`, as one created without a title does, and the editor and the chapter list show it
+- why: the form calls the title optional and says that it defaults to `Chapter N`, while a save with the title blank keeps the old one and says nothing, so the author sees an empty title and readers the old one; seen in the browser by TA-0428's builder on 2026-12-24, on a Publish, by reading the same for Save Changes, older than that item
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Core/Chapters/UpdateChapterContentDto.cs
+- added: 2026-12-24
+
+### TA-0448 · polish · Most disabled buttons keep the ordinary cursor
+- do: every disabled button shows the not-allowed cursor by one rule in `app.css`, beside the focus ring's, and the Disabled recipe in `layer4-style.md` and the classes that repeat the cursor drop it
+- why: the recipe asks for the cursor beside the dimming, and most of the site's `disabled:opacity-50` buttons leave it out; found by TA-0428's fidelity reviewer on 2026-12-24
 - added: 2026-12-24
