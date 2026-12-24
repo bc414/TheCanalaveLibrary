@@ -115,7 +115,7 @@ public class StoryEditorPageTests : BunitContext
     private IRenderedComponent<StoryEditorPage> RenderEditor(
         StoryStatusEnum status, StoryStatusEnum postApproval = StoryStatusEnum.Completed,
         string? rejectionReason = null, string? longDescription = null, string? cover = null,
-        bool isTakenDown = false)
+        bool isTakenDown = false, Action<StoryEditDTO>? with = null)
     {
         _reads.EditDto = new StoryEditDTO
         {
@@ -130,6 +130,7 @@ public class StoryEditorPageTests : BunitContext
             CoverArtRelativeUrl = cover,
             IsTakenDown = isTakenDown,
         };
+        with?.Invoke(_reads.EditDto);
         return Render<StoryEditorPage>(p => p.Add(c => c.StoryId, StoryId));
     }
 
@@ -283,11 +284,132 @@ public class StoryEditorPageTests : BunitContext
         form.ExternalLinks.Should().ContainSingle().Which.StoryExternalLinkId.Should().Be(saveRefused ? 0 : 71);
     }
 
+    [Fact]
+    public async Task Submit_WithNothingLeftToSave_ReadsANewLinksIdAgain_WhereThatReadFailed()
+    {
+        IRenderedComponent<StoryEditorPage> cut = OpenADraftWithTagsAndALink();
+        StoryPropertiesViewModel form = cut.FindComponent<StoryPropertiesForm>().Instance.ViewModel;
+        form.ExternalLinks.Add(new() { ExternalPlatformId = 1, Url = "https://a.test/new" });
+        _writes.Failure = new StoryValidationException(["Refused."]);
+        _reads.EditFailure = new InvalidOperationException("A fault.");
+        await ClickAsync(cut, "Submit for publication");
+        form.ExternalLinks[1].StoryExternalLinkId.Should().Be(0);
+
+        _reads.EditFailure = null;
+        _reads.EditDto!.ExternalLinks = [.. _reads.EditDto.ExternalLinks, new() { StoryExternalLinkId = 71, ExternalPlatformId = 1, Url = "https://a.test/new" }];
+        await ClickAsync(cut, "Submit for publication");
+
+        _writes.Calls.Should().Equal(["Update"]);
+        form.ExternalLinks[1].StoryExternalLinkId.Should().Be(71);
+    }
+
+    // A submit saved the whole form, so one in an older tab, where nothing was typed, stored that tab's story over a newer
+    // one and gave it the day's update date. The form orders the tags in its own way, which is no change.
+    private IRenderedComponent<StoryEditorPage> OpenADraftWithTagsAndALink()
+    {
+        Services.AddSingleton<ITagReadService>(new FakeTagReadService
+        {
+            SearchResults =
+            [
+                new() { TagId = 1, TagName = "Pikachu", TagTypeId = TagTypeEnum.Character },
+                new() { TagId = 2, TagName = "Eevee", TagTypeId = TagTypeEnum.Character },
+                new() { TagId = 3, TagName = "Drama", TagTypeId = TagTypeEnum.Genre },
+                new() { TagId = 4, TagName = "Sinnoh", TagTypeId = TagTypeEnum.Setting },
+            ],
+        });
+        JSInterop.Setup<string>("canalaveEditor.getLoadedHtml", _ => true).SetResult("<p>Loaded.</p>");
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Loaded.</p>");
+        _writes.Result = StoryStatusEnum.Completed;
+        return RenderEditor(StoryStatusEnum.Draft, with: dto =>
+        {
+            dto.StoryTags = [new StoryTagDTO { TagId = 3, TagTypeEnum = TagTypeEnum.Genre }, new StoryTagDTO { TagId = 4, TagTypeEnum = TagTypeEnum.Setting }];
+            dto.StoryCharacters = [new() { CharacterTagId = 1 }, new() { CharacterTagId = 2 }];
+            dto.ExternalLinks = [new() { StoryExternalLinkId = 12, Url = "https://a.test/one" }];
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Submit_SavesNothing_WhereNothingWasChanged(bool refused)
+    {
+        IRenderedComponent<StoryEditorPage> cut = OpenADraftWithTagsAndALink();
+        if (refused) _writes.Failure = new StoryValidationException(["Refused."]);
+
+        await ClickAsync(cut, "Submit for publication");
+
+        _writes.Calls.Should().BeEmpty();
+        _writes.Requested.Should().Equal([StoryStatusEnum.PendingApproval]);
+        cut.Find("[role='alert']").TextContent.Should().Contain(refused ? "The story was not submitted." : "Published.");
+    }
+
+    public static TheoryData<string, Action<IRenderedComponent<StoryEditorPage>>> Changes => new()
+    {
+        { "title", cut => cut.Find("#story-title").Change("Typed") },
+        { "short description", cut => cut.Find("#story-short-description").Change("Typed") },
+        { "rating", cut => cut.Find("#story-rating").Change("T") },
+        { "status when published", cut => cut.Find("#story-post-approval-status").Change("InProgress") },
+        { "a tag taken off", cut => cut.FindComponents<TagSelector>().Single(s => s.Instance.TagType == TagTypeEnum.Genre).Find("button").Click() },
+        { "a tag's note", cut => cut.InvokeAsync(() => cut.FindComponents<FlatTagOverlayEntry>()[0].Instance.OnOverlayChanged.InvokeAsync((null, "Typed"))) },
+        { "a character's priority", cut => cut.InvokeAsync(() => cut.FindComponents<CharacterEntry>()[0].Instance.OnChanged.InvokeAsync(
+            new StoryCharacterDto { CharacterTagId = 1, Priority = TagPriority.Supporting })) },
+        { "a pairing", cut => cut.InvokeAsync(() => cut.FindComponent<PairingBuilder>().Instance.OnPairingsChanged.InvokeAsync(
+            [new StoryCharacterPairingDto { MemberIndexes = [0, 1] }])) },
+        { "a link", cut => cut.Find("input[placeholder='https://…']").Change("https://a.test/other") },
+        { "a date", cut => cut.Find("#story-original-published-date").Change("2020-01-01") },
+        { "another date", cut => cut.Find("#story-original-last-updated-date").Change("2020-01-01") },
+        { LongDescription, _ => { } },
+    };
+
+    private const string LongDescription = "long description"; // typed in the browser
+
+    [Theory]
+    [MemberData(nameof(Changes), DisableDiscoveryEnumeration = true)]
+    public async Task Submit_SavesTheForm_WhereAnyOfItWasChanged_AndNotAgainOnceItIsSaved(string changed, Action<IRenderedComponent<StoryEditorPage>> change)
+    {
+        IRenderedComponent<StoryEditorPage> cut = OpenADraftWithTagsAndALink();
+        change(cut);
+        if (changed == LongDescription) JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Typed.</p>");
+
+        _writes.Failure = new StoryValidationException(["Refused."]);
+        await ClickAsync(cut, "Submit for publication");
+        _writes.Calls.Should().Equal(["Update"], "the {0} was changed", changed);
+        await ClickAsync(cut, "Submit for publication");
+
+        _writes.Calls.Should().Equal(["Update"], "nothing was changed since, and another tab may have saved since");
+        _writes.Requested.Should().HaveCount(2);
+    }
+
+    // The row goes because another tab saved the story without that link: the last thing to follow is this tab's older text.
+    [Fact]
+    public async Task Submit_AfterALinkAnotherTabRemovedWasTakenOff_SavesNothing()
+    {
+        IExternalVerificationWriteService verification =
+            ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync),
+                _ => Task.FromResult<IReadOnlyList<ExternalAccountDto>>([]))
+            .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync),
+                _ => Task.FromException(new KeyNotFoundException()));
+        Services.AddSingleton<IExternalVerificationReadService>(verification);
+        Services.AddSingleton(verification);
+        IRenderedComponent<StoryEditorPage> cut = OpenADraftWithTagsAndALink();
+        StoryPropertiesForm form = cut.FindComponent<StoryPropertiesForm>().Instance;
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+        form.ViewModel.ExternalLinks.Should().BeEmpty();
+
+        await ClickAsync(cut, "Submit for publication");
+
+        _writes.Calls.Should().BeEmpty();
+        _writes.Requested.Should().ContainSingle();
+    }
+
     // Both save the form, and a refused save leaves the page open, so the submit's message stayed over the save's.
     [Fact]
     public async Task ASaveRefusedAfterARefusedSubmit_TakesTheSubmitsMessageAway()
     {
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        await cut.Find("#story-title").ChangeAsync(new() { Value = "Typed" });
         _writes.SaveFailure = new SessionExpiredException();
         await ClickAsync(cut, "Submit for publication");
         cut.Markup.Should().Contain("The story was not submitted");
@@ -504,6 +626,7 @@ public class StoryEditorPageTests : BunitContext
     public async Task EditMode_WhileAStatusChangeRuns_CoverControlsAndSaveAreDisabled_AndNeitherWriteStarts()
     {
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft, cover: OldCover);
+        await cut.Find("#story-title").ChangeAsync(new() { Value = "Typed" });
         _writes.Result = StoryStatusEnum.PendingApproval;
         _writes.TransitionGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 

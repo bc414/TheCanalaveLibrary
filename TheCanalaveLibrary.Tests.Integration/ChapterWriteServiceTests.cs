@@ -724,6 +724,22 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await act.Should().ThrowAsync<ChapterValidationException>("M-rated version cannot be made primary in a T story");
     }
 
+    // Refused, it asked for a rating that the editor already showed, on every press where nothing else was changed.
+    [Fact]
+    public async Task SetPrimaryVersionAsync_RatedBelowAStoryRaisedSince_InheritsTheStorysRating()
+    {
+        int chapterId = await CallCreateAsync(NewChapter("Raised"));
+        long altId = await CallAddAlternateAsync(chapterId, NewChapter("Raised alt", Rating.T));
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Stories.Where(s => s.StoryId == _storyId).ExecuteUpdateAsync(s => s.SetProperty(x => x.Rating, Rating.M));
+        await scope.ServiceProvider.GetRequiredService<IChapterWriteService>().SetPrimaryVersionAsync(chapterId, altId);
+
+        (await PrimaryContentIdAsync(chapterId)).Should().Be(altId);
+        (await LoadChapterAsync(chapterId)).Versions.Single(v => v.ChapterContentId == altId).Rating.Should().BeNull();
+    }
+
     // --- Publish anchors (owner ruling, WU-StoryLifecycle) ---
 
     [Fact]
@@ -810,12 +826,12 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         entry.PublishDate.Should().Be(anchor, "the chapter list's date is the chapter anchor, not the primary version's");
     }
 
-    private CreateChapterDto NewChapter(string title) => new()
+    private CreateChapterDto NewChapter(string title, Rating? rating = null) => new()
     {
         StoryId = _storyId, // AddAlternateVersionAsync ignores it (the chapter id decides)
         Title = title,
         ChapterText = $"<p>{title} text.</p>",
-        Rating = null,
+        Rating = rating,
     };
 
     private async Task CallSetPublishedAsync(int chapterId, bool isPublished)

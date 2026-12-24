@@ -253,8 +253,11 @@ public class ServerChapterWriteService(
             throw new KeyNotFoundException(
                 $"ChapterContent {chapterContentId} does not belong to chapter {chapterId}.");
 
-        // Primary invariant: effective rating of the new primary must equal story rating.
+        // A rating that the story's was raised past since goes back to inheriting it: no save takes one below the story's.
         Rating storyRating = chapter.Story.Rating;
+        if (targetContent.Rating < storyRating) targetContent.Rating = null;
+
+        // Primary invariant: effective rating of the new primary must equal story rating.
         Rating effectiveRating = targetContent.Rating ?? storyRating;
         if (effectiveRating != storyRating)
             throw new ChapterValidationException(

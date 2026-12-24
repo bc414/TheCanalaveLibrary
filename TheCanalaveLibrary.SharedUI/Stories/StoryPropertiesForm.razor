@@ -384,6 +384,10 @@
     public async Task<string> GetLongDescriptionAsync() =>
         _editor is not null ? await _editor.GetHtmlAsync() : string.Empty;
 
+    /// <summary>The long description the editor opened with.</summary>
+    public async Task<string> GetLoadedLongDescriptionAsync() =>
+        _editor is not null ? await _editor.GetLoadedHtmlAsync() : string.Empty;
+
     // Push counterpart for draft restore (DraftAutosave) — Quill ignores later Html parameter
     // changes, so restored content must go through EditorView.SetHtmlAsync.
     public async Task SetLongDescriptionAsync(string html)

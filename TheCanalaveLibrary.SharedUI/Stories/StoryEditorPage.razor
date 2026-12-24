@@ -12,6 +12,7 @@
 @inject DeviceStore DeviceStore
 @inject NavigationManager NavigationManager
 @inject ILogger<StoryEditorPage> Logger
+@using System.Text.Json
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.Extensions.Logging
 
@@ -437,7 +438,8 @@ else
 
         bool wasPublished = StoryLifecycle.IsPublished(_currentStatus);
         int storyId = StoryId.Value; // a submit saves first, by whose end the address may name another story
-        bool submits = target == StoryStatusEnum.PendingApproval, saved = false;
+        bool submits = target == StoryStatusEnum.PendingApproval;
+        bool? saved = null; // false: there was nothing to save
         _transitioning = true;
         _lifecycleNotice = null;
         _lifecycleErrors.Clear();
@@ -445,12 +447,12 @@ else
 
         try
         {
-            // Readers, or the moderator, get what the form holds, and nothing is submitted where that cannot be saved.
+            // Readers, or the moderator, get what the author has changed in the form, and nothing is submitted where that
+            // cannot be saved.
             if (submits)
             {
                 _viewModel.ClearServerErrors();
-                await SaveEditAsync(storyId);
-                saved = true;
+                saved = await SaveEditAsync(storyId, changesOnly: true);
             }
             StoryStatusEnum result = await StoryWriteService.TransitionStatusAsync(storyId, target);
             _currentStatus = result;
@@ -479,9 +481,12 @@ else
         {
             Logger.LogUnexpected(ex, "Changing the status of story {StoryId} failed unexpectedly", storyId);
             if (submits)
-                _lifecycleErrors.Add(saved
-                    ? "Your changes were saved, but the story was not submitted."
-                    : "The story was not submitted, because your changes could not be saved.");
+                _lifecycleErrors.Add(saved switch
+                {
+                    true => "Your changes were saved, but the story was not submitted.",
+                    false => "The story was not submitted.",
+                    null => "The story was not submitted, because your changes could not be saved.",
+                });
             _lifecycleErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is StoryValidationException or KeyNotFoundException) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
@@ -491,8 +496,8 @@ else
             _transitioning = false;
         }
 
-        // The save gave each new link an id, by which its review is asked for.
-        if (saved && !_reloading && _viewModel.ExternalLinks.Exists(l => l.StoryExternalLinkId == 0))
+        // A save gives each new link an id, by which its review is asked for. One whose read failed is read again.
+        if (saved is not null && !_reloading && _viewModel.ExternalLinks.Exists(l => l.StoryExternalLinkId == 0))
             await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
     }
 
@@ -576,33 +581,53 @@ else
         }
     }
 
-    // Stores what the form holds, for the form's own button and for a submit. No cover here: it was persisted the moment it
-    // was picked (HandleCoverSelectedAsync).
-    private async Task SaveEditAsync(int storyId)
+    // What the form held when the page loaded it or last saved it: its long description, null until a save, since only the
+    // editor knows what it made of the one it was given, and all the rest of what a save stores.
+    private string? _storedDescription;
+    private string? _storedFields;
+
+    private string FieldsJson() => JsonSerializer.Serialize(EditedFields());
+
+    // All that a save of an edit stores but the long description, which the editor holds. The structured collections are
+    // built by the form on every selection change. A link goes by its platform and URL alone, as it is stored: the rest of
+    // its row is the site's, and is read again while the form is open.
+    private StoryUpdateDTO EditedFields() => new()
     {
-        // Pull long description from the EditorView (pull-on-submit — Blazored.TextEditor pattern).
-        _viewModel.LongDescription = await _form!.GetLongDescriptionAsync();
-        Dictionary<string, string?> saved = DraftFields(_viewModel.LongDescription);
-        // The structured collections are built by the form on every selection change.
-        var updateDto = new StoryUpdateDTO
-        {
-            StoryId = storyId,
-            Title = _viewModel.Title,
-            ShortDescription = _viewModel.ShortDescription,
-            Rating = _viewModel.Rating,
-            LongDescription = _viewModel.LongDescription,
-            PostApprovalStatus = _viewModel.PostApprovalStatus,
-            StoryTags = _viewModel.SelectedFlatTags.Cast<IStoryTag>().ToList(),
-            StoryCharacters = _viewModel.SelectedCharacters,
-            StoryCharacterPairings = _viewModel.SelectedPairings,
-            ExternalLinks = _viewModel.ExternalLinks,
-            OriginalPublishedDate = _viewModel.OriginalPublishedDate,
-            OriginalLastUpdatedDate = _viewModel.OriginalLastUpdatedDate
-        };
+        Title = _viewModel.Title,
+        ShortDescription = _viewModel.ShortDescription,
+        Rating = _viewModel.Rating,
+        PostApprovalStatus = _viewModel.PostApprovalStatus,
+        StoryTags = _viewModel.SelectedFlatTags.Cast<IStoryTag>().ToList(),
+        StoryCharacters = _viewModel.SelectedCharacters,
+        StoryCharacterPairings = _viewModel.SelectedPairings,
+        ExternalLinks = _viewModel.ExternalLinks.ConvertAll(l => new StoryExternalLinkEditDto { ExternalPlatformId = l.ExternalPlatformId, Url = l.Url }),
+        OriginalPublishedDate = _viewModel.OriginalPublishedDate,
+        OriginalLastUpdatedDate = _viewModel.OriginalLastUpdatedDate
+    };
+
+    // Stores what the form holds, for the form's own button and for a submit. False where only changes were to be saved and
+    // nobody made any: another tab may have stored a newer text since, which then stays, and so does the story's update date.
+    // No cover here: it was persisted the moment it was picked (HandleCoverSelectedAsync).
+    private async Task<bool> SaveEditAsync(int storyId, bool changesOnly = false)
+    {
+        // Pull long description from the EditorView (pull-on-submit — Blazored.TextEditor pattern). Both are asked for
+        // before either has come: the author may leave the page meanwhile.
+        Task<string>? loaded = changesOnly && _storedDescription is null ? _form!.GetLoadedLongDescriptionAsync() : null;
+        string description = await _form!.GetLongDescriptionAsync();
+        string? stored = loaded is null ? _storedDescription : await loaded;
+        string fields = FieldsJson();
+        if (changesOnly && fields == _storedFields && description == stored) return false;
+
+        _viewModel.LongDescription = description;
+        Dictionary<string, string?> saved = DraftFields(description);
+        StoryUpdateDTO updateDto = EditedFields();
+        (updateDto.StoryId, updateDto.LongDescription) = (storyId, description);
 
         await StoryWriteService.UpdateStoryAsync(updateDto);
+        (_storedFields, _storedDescription) = (fields, description);
         (_savedTitle, _savedPostApprovalStatus) = (updateDto.Title, updateDto.PostApprovalStatus); // a submit leaves the page open
         if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
+        return true;
     }
 
     // Uploads the picked cover, now that the story has an id, and lands in the story's editor. A refused cover does not
@@ -644,9 +669,11 @@ else
 
     private static string CoverRefusalKey(int storyId) => $"cover-refusal:story:{storyId}";
 
-    // The first interactive render is the earliest the device's store can be read.
+    // The first interactive render is the earliest the device's store can be read, and the form's own first one the earliest
+    // its tags, characters and pairings stand in its order.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_form is not null) _storedFields ??= FieldsJson();
         if (!firstRender || StoryId is not int storyId) return;
         if (await DeviceStore.LoadAsync<string>(CoverRefusalKey(storyId)) is not { } refusal) return;
         _viewModel.ShowServerError(new ImageUploadValidationException(refusal));
@@ -818,7 +845,11 @@ else
             _viewModel.ShowServerError(ex);
             // Another tab removed the link. Only its row goes: a re-read would drop the form's unsaved links.
             if (ex is KeyNotFoundException)
+            {
+                bool changed = FieldsJson() != _storedFields;
                 _viewModel.ExternalLinks.RemoveAll(l => l.StoryExternalLinkId == storyExternalLinkId);
+                if (!changed) _storedFields = FieldsJson(); // no change of the author's
+            }
             // The account is no longer verified, re-submitted in another tab: that platform's links stop offering the request.
             if (ex is ExternalVerificationValidationException)
                 await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);

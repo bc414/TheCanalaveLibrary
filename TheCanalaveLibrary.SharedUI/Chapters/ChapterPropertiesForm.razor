@@ -125,12 +125,12 @@
     private EditorView? _topNoteEditor;
     private EditorView? _bottomNoteEditor;
 
-    /// <summary>What the three editors hold. Each is asked before any has answered: on a circuit the author may leave the
-    /// page meanwhile, and an editor asked after that is gone, with the chapter's text.</summary>
-    public async Task<(string ChapterText, string? TopNote, string? BottomNote)> GetTextsAsync()
+    /// <summary>What the three editors hold, or what they opened with. Each is asked before any has answered: on a circuit
+    /// the author may leave the page meanwhile, and an editor asked after that is gone, with the chapter's text.</summary>
+    public async Task<(string ChapterText, string? TopNote, string? BottomNote)> GetTextsAsync(bool asLoaded = false)
     {
         string[] html = await Task.WhenAll(new[] { _textEditor, _topNoteEditor, _bottomNoteEditor }
-            .Select(editor => editor?.GetHtmlAsync() ?? Task.FromResult(string.Empty)));
+            .Select(editor => (asLoaded ? editor?.GetLoadedHtmlAsync() : editor?.GetHtmlAsync()) ?? Task.FromResult(string.Empty)));
         return (html[0], NullIfBlank(html[1]), NullIfBlank(html[2]));
 
         static string? NullIfBlank(string note) => string.IsNullOrWhiteSpace(note) ? null : note;

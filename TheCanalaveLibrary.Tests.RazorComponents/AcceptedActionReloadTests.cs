@@ -942,8 +942,11 @@ public class AcceptedActionReloadTests
                 Says: "Your request was sent, but the accounts below are out of date"),
             new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetStoryForEditAsync", "RemoveCoverArtAsync", RequestReview(71),
                 Raise<StoryPropertiesForm>(f => f.OnRemoveCover.InvokeAsync()), "a request", RequestReview(72), Says: "but the links shown here are out of date"),
-            new(typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", "UpdateChapterContentAsync", Press("Set as default"), Press("Publish"),
-                "a publish", Press("Publish"), Says: "but the chapter number and versions shown on this page are out of date"),
+            new(typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", "UpdateChapterContentAsync", Press("Set as default"), cut =>
+                {
+                    cut.Find("#chapter-title").Change("Typed");
+                    Press("Publish")(cut);
+                }, "a publish", Press("Publish"), Says: "but the chapter number and versions shown on this page are out of date"),
         ];
     }
 

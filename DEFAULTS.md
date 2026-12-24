@@ -371,7 +371,7 @@ next id: DF-0064
 - taken: 2026-12-24
 
 ### DF-0063 · convention · What a button that puts an editor's text before readers does with what its form holds and has not saved
-- default: a button that publishes the text, submits it or makes it the version readers get saves the form first, as the form's own button does and with the same last write wins (DF-0012), and puts nothing out where that save is refused; one that takes the text back from readers saves nothing
-- why: a button that sends its own change alone puts out the text the author has just replaced while the editor shows the new one, as the chapter's Publish and `Set as default` and the story's `Submit for publication` each did, and nothing fails when a new such button leaves the form out
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- default: a button that publishes the text, submits it or makes it the version readers get saves the form first where the user has changed anything in it since the page loaded it or last saved it, as the form's own button does and with the same last write wins (DF-0012), and puts nothing out where that save is refused; a form nobody changed it leaves unsaved and puts out what is stored, and what the page itself changed in the form is no change; one that takes the text back from readers saves nothing
+- why: a button that sends its own change alone puts out the text the author has just replaced while the editor shows the new one, and one that saves an untouched form stores an older tab's text over a newer one from another, as the chapter's Publish and `Set as default` and the story's `Submit for publication` each did both, and nothing fails when a new such button does either
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor
 - taken: 2026-12-24

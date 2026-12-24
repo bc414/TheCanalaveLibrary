@@ -130,6 +130,7 @@ public class ChapterEditorPageErrorTests : BunitContext
         IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
             .Add(c => c.StoryId, StoryId)
             .Add(c => c.ChapterNumber, 1));
+        cut.Find("#chapter-title").Change("Typed");
 
         _publishException = new SessionExpiredException();
         await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
@@ -184,6 +185,119 @@ public class ChapterEditorPageErrorTests : BunitContext
         cut.FindButton(action).HasAttribute("disabled").Should().BeFalse();
     }
 
+    // The press saved the whole form, so one in an older tab, where nothing was typed, stored that tab's text over a newer one.
+    private IRenderedComponent<ChapterEditorPage> OpenAnAlternate(bool published)
+    {
+        _published = published;
+        _addedVersion = new CreateChapterDto();
+        _default = ContentId + 1;
+        JSInterop.Setup<string>("canalaveEditor.getLoadedHtml", _ => true).SetResult("<p>Loaded.</p>");
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Loaded.</p>");
+        return Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+    }
+
+    [Theory]
+    [InlineData("Publish", null)]
+    [InlineData("Publish", "The chapter was not published.")]
+    [InlineData("Set as default", null)]
+    [InlineData("Set as default", "The version was not made the default.")]
+    public async Task PublishAndSetAsDefault_SaveNothing_WhereNothingWasChanged(string action, string? refused)
+    {
+        IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: action != "Publish");
+        if (refused is not null) _publishException = _defaultException = new ChapterValidationException(["Refused."]);
+
+        await cut.FindButton(action).ClickAsync(new MouseEventArgs());
+
+        _saved.Should().BeNull();
+        if (refused is null) cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().NotContain(action, "it was put out");
+        else cut.Find("[role='alert']").TextContent.Should().Contain(refused).And.Contain("Refused.");
+    }
+
+    [Theory]
+    [InlineData("title")]
+    [InlineData("version name")]
+    [InlineData("rating")]
+    [InlineData("text")]
+    [InlineData("a note")]
+    public async Task Publish_SavesTheForm_WhereAnyOfItWasChanged_AndNotAgainOnceItIsSaved(string changed)
+    {
+        IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: false);
+        if (changed == "title") cut.Find("#chapter-title").Change("Typed");
+        if (changed == "version name") cut.Find("#chapter-version-name").Change("Typed");
+        if (changed == "rating") cut.Find("select[aria-label='Version Rating']").Change("M");
+        if (changed is "text" or "a note")
+        {
+            // The three editors stand in the page in this order, each with its host as its call's first argument.
+            object?[] hosts = [.. JSInterop.Invocations["canalaveEditor.start"].Select(i => i.Arguments[0])];
+            object? typedIn = hosts[changed == "text" ? 1 : 2];
+            JSInterop.Setup<string>("canalaveEditor.getHtml", i => Equals(i.Arguments[0], typedIn)).SetResult("<p>Typed.</p>");
+        }
+
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
+
+        _savedWhenPutOut.Should().NotBeNull();
+        (_savedWhenPutOut!.Title == "Typed", _savedWhenPutOut.VersionName == "Typed", _savedWhenPutOut.Rating == Rating.M,
+                _savedWhenPutOut.ChapterText == "<p>Typed.</p>", _savedWhenPutOut.BottomAuthorsNote == "<p>Typed.</p>")
+            .Should().Be((changed == "title", changed == "version name", changed == "rating", changed == "text", changed == "a note"));
+
+        _saved = null;
+        await cut.FindButton("Unpublish").ClickAsync(new MouseEventArgs());
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
+
+        _published.Should().BeTrue();
+        _saved.Should().BeNull("nothing was changed since the save, and another tab may have saved since");
+    }
+
+    // The page takes back a rating that the story no longer allows. That is no change of the author's.
+    [Fact]
+    public async Task Publish_AfterThePageTookARatingBack_SavesNothing()
+    {
+        _rawRating = Rating.T;
+        IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: true);
+        _storyRating = Rating.M;
+        await cut.FindButton("Unpublish").ClickAsync(new MouseEventArgs());
+        cut.FindComponent<ChapterPropertiesForm>().Instance.ViewModel.Rating.Should().BeNull();
+
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
+
+        _published.Should().BeTrue();
+        _saved.Should().BeNull();
+    }
+
+    // Another tab rated the version above the story, and the refusal asked for the rating this form already showed.
+    [Fact]
+    public async Task SetAsDefault_RefusedForARatingAnotherTabStored_ShowsIt_SoThatItCanBeChanged()
+    {
+        IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: true);
+        _rawRating = Rating.M;
+        _defaultException = new ChapterValidationException(["Refused."]);
+        await cut.FindButton("Set as default").ClickAsync(new MouseEventArgs());
+        _saved.Should().BeNull();
+        cut.FindComponent<ChapterPropertiesForm>().Instance.ViewModel.Rating.Should().Be(Rating.M);
+
+        _defaultException = null;
+        cut.Find("select[aria-label='Version Rating']").Change("");
+        await cut.FindButton("Set as default").ClickAsync(new MouseEventArgs());
+
+        _savedWhenPutOut.Should().NotBeNull("the new rating is a change");
+        _savedWhenPutOut!.Rating.Should().BeNull();
+    }
+
+    // Nothing was stored, so nothing the page shows is out of date, though the session cannot read it again either.
+    [Fact]
+    public async Task Publish_WithNothingToSaveAndAnExpiredSession_SaysNoMoreThanThat()
+    {
+        IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: false);
+        _publishException = _chapterReadFailure = new SessionExpiredException();
+
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("The chapter was not published.").And.NotContain("out of date");
+    }
+
     // Both save the form, and a save leaves the page.
     [Theory]
     [InlineData(false)]
@@ -193,6 +307,7 @@ public class ChapterEditorPageErrorTests : BunitContext
         IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
             .Add(c => c.StoryId, StoryId)
             .Add(c => c.ChapterNumber, 1));
+        cut.Find("#chapter-title").Change("Typed");
         _heldPublish = new TaskCompletionSource().Task;
         _heldVersions = new TaskCompletionSource<IReadOnlyList<ChapterVersionDto>>().Task;
 

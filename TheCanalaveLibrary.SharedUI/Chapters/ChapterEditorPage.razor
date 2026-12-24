@@ -327,6 +327,7 @@ else
             _viewModel.BottomAuthorsNote = EditSource.BottomAuthorsNote;
             _viewModel.Rating            = EditSource.RawRating;
             _viewModel.VersionName       = EditSource.VersionName;
+            _storedFields = Fields;
         }
 
         _isLoading = false;
@@ -409,10 +410,26 @@ else
         }
     }
 
-    // Stores what the form holds in the version edited, for the form's own button, a publish and a new default.
-    private async Task SaveVersionAsync(long contentId)
+    // What the form held when the page loaded it or last saved it. The texts are null until a save: only the editors know
+    // what they made of those they were given.
+    private (string Title, string? VersionName, Rating? Rating) _storedFields;
+    private (string ChapterText, string? TopNote, string? BottomNote)? _storedTexts;
+
+    private (string Title, string? VersionName, Rating? Rating) Fields => (_viewModel.Title, _viewModel.VersionName, _viewModel.Rating);
+
+    // Stores what the form holds in the version edited, for the form's own button, a publish and a new default. False where
+    // only changes were to be saved and nobody made any: another tab may have stored a newer text since, which then stays.
+    private async Task<bool> SaveVersionAsync(long contentId, bool changesOnly = false)
     {
-        (string chapterText, string? topNote, string? bottomNote) = await _form!.GetTextsAsync();
+        // Both are asked for before either has come: the author may leave the page meanwhile.
+        Task<(string ChapterText, string? TopNote, string? BottomNote)>? loaded =
+            changesOnly && _storedTexts is null ? _form!.GetTextsAsync(asLoaded: true) : null;
+        (string ChapterText, string? TopNote, string? BottomNote) texts = await _form!.GetTextsAsync();
+        (string ChapterText, string? TopNote, string? BottomNote)? stored = loaded is null ? _storedTexts : await loaded;
+        (string Title, string? VersionName, Rating? Rating) fields = Fields;
+        if (changesOnly && fields == _storedFields && texts == stored) return false;
+
+        (string chapterText, string? topNote, string? bottomNote) = texts;
         Dictionary<string, string?> saved = DraftFields(chapterText, topNote, bottomNote);
         await ChapterService.UpdateChapterContentAsync(new UpdateChapterContentDto
         {
@@ -424,7 +441,9 @@ else
             Rating            = _viewModel.Rating,
             VersionName       = _viewModel.VersionName
         });
+        (_storedFields, _storedTexts) = (fields, texts);
         if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
+        return true;
     }
 
     // Lands on the new draft's edit page, so the author can publish it. The route takes the chapter's number, which is
@@ -595,18 +614,17 @@ else
         _currentVersion = _currentVersion! with { IsPrimary = true };
     });
 
-    // Readers get what the form holds, so it is saved first, and nothing is put out where that is refused. Takes the
-    // form's busy flag, since each saves it.
+    // Readers get what the author has changed in the form, so that is saved first, and nothing is put out where the save is
+    // refused. Takes the form's busy flag, since each saves it.
     private async Task SaveAndPutOutAsync(string what, string outcome, Func<Task> putOut)
     {
         if (_chapterId is null || _contentId is null || _viewModel.IsLoading) return;
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
-        bool saved = false;
+        bool? saved = null; // false: there was nothing to save
         try
         {
-            await SaveVersionAsync(_contentId.Value);
-            saved = true;
+            saved = await SaveVersionAsync(_contentId.Value, changesOnly: true);
             await putOut();
             await ReloadVersionsAfterActionAsync(); // the back link of a published chapter is built from its number
         }
@@ -618,10 +636,13 @@ else
         {
             Logger.LogUnexpected(ex, "Chapter {ChapterId} was not {Outcome}, unexpectedly", _chapterId, outcome);
             _viewModel.ShowServerError(ex);
-            _viewModel.ServerValidationErrors.Insert(0, saved
-                ? $"The {what} was saved, but it was not {outcome}."
-                : $"The {what} was not {outcome}, because it could not be saved.");
-            if (saved) await VersionsLoader.ReloadAsync(ReadVersionsAsync, refused: true); // the page still holds what was stored before
+            _viewModel.ServerValidationErrors.Insert(0, saved switch
+            {
+                true => $"The {what} was saved, but it was not {outcome}.",
+                false => $"The {what} was not {outcome}.",
+                null => $"The {what} was not {outcome}, because it could not be saved.",
+            });
+            if (saved is true) await VersionsLoader.ReloadAsync(ReadVersionsAsync, refused: true); // the page still holds what was stored before
             else await ReloadVersionsAfterRefusalAsync(ex);
         }
         finally
@@ -720,7 +741,7 @@ else
     }
 
     // Reads the chapter's number, whether it is published and its versions, the editor and what is typed in it staying
-    // as they are, but for a rating the version may no longer have.
+    // as they are, but for a rating the author has not changed, or that the version may no longer have.
     private async Task<Action> ReadVersionsAsync()
     {
         // Plain assignment — post-mutation refresh must re-fetch, never restore.
@@ -731,8 +752,12 @@ else
         return () =>
         {
             (_currentVersion, EditSource, Versions, _versionCount) = (current, source, versions, versions.Length);
+            // A new default is judged by the rating stored, which another tab may have changed: the form shows the one refused.
+            bool changed = _viewModel.Rating != _storedFields.Rating;
+            if (!changed) _viewModel.Rating = source.RawRating;
             if (current.IsPrimary ? _viewModel.Rating != source.StoryRating : _viewModel.Rating < source.StoryRating)
                 _viewModel.Rating = null; // inherits the story's
+            if (!changed) _storedFields.Rating = _viewModel.Rating; // no change of the author's
         };
     }
 

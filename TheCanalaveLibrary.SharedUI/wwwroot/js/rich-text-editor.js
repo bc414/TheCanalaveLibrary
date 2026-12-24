@@ -4,7 +4,9 @@
 {
     const createQuill = QuillFunctions.createQuill;
     QuillFunctions.createQuill = function (box, ...options) {
-        if (!box.__quill) createQuill(box, ...options);
+        if (box.__quill) return;
+        createQuill(box, ...options);
+        box.loadedHtml = box.__quill.root.innerHTML; // nothing can be typed yet
     };
 }
 
@@ -17,6 +19,9 @@ window.canalaveEditor = {
     },
     getHtml: function (host) {
         return Quill.find(host.querySelector('.ql-container')).root.innerHTML;
+    },
+    getLoadedHtml: function (host) {
+        return host.querySelector('.ql-container').loadedHtml;
     },
     // No setSelection after it: a load never takes focus, so a draft restore filling three editors leaves the page where it was.
     loadHtml: function (host, html) {

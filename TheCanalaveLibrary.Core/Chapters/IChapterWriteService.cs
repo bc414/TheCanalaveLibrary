@@ -43,9 +43,11 @@ public interface IChapterWriteService : IChapterReadService
     /// This is the only supported way to change the live version (the Restrict delete edge on
     /// <c>PrimaryContentId</c> means the current primary cannot be deleted until another version
     /// is promoted). Also refreshes <c>Story.WordCount</c> and the author's <c>WordsWritten</c>
-    /// (published chapters only).
+    /// (published chapters only). A version rated below its story, whose rating was raised since, inherits
+    /// the story's from then on.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Chapter or content row not found.</exception>
+    /// <exception cref="ChapterValidationException">The version is rated above its story.</exception>
     Task SetPrimaryVersionAsync(int chapterId, long chapterContentId);
 
     /// <summary>

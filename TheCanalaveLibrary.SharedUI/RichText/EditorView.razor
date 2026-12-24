@@ -164,6 +164,12 @@
     public Task<string> GetHtmlAsync() => JS.InvokeOnceAsync<string>("canalaveEditor.getHtml", _host);
 
     /// <summary>
+    /// The text the editor opened with, as Quill wrote it out before anything could be typed. <see cref="GetHtmlAsync"/>
+    /// still answers it while nobody has changed the text; the stored markup it was made from may differ from both.
+    /// </summary>
+    public Task<string> GetLoadedHtmlAsync() => JS.InvokeOnceAsync<string>("canalaveEditor.getLoadedHtml", _host);
+
+    /// <summary>
     /// <see cref="GetHtmlAsync"/> for a press whose handler catches nothing itself: null when the text could not be
     /// read, which the editor then says under itself, keeping what was typed, and once the editor has left the page, as a
     /// reply's does when it is posted: nothing is left to read or to say it in.
