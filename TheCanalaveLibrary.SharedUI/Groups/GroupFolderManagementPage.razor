@@ -35,14 +35,7 @@
         {
             <p class="p-4 text-(--color-danger)">You must be an admin of this group to manage its folders.</p>
         }
-        else if (Group is null)
-        {
-            <div class="mx-auto max-w-2xl px-4 py-8 flex flex-col gap-6">
-                <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
-                <p class="text-(--color-text-muted)">This group doesn't exist or isn't visible to you.</p>
-            </div>
-        }
-        else
+        else if (Group is not null)
         {
             <div class="mx-auto max-w-2xl px-4 py-8 flex flex-col gap-6">
                 <div class="flex items-center justify-between gap-4">
@@ -52,8 +45,7 @@
                     <a href="/group/@GroupId" class="shrink-0 text-sm text-(--color-action-ink) hover:underline">Back to group</a>
                 </div>
 
-                <ErrorAlert Messages="@([.. _errors, .. _renameErrors, .. Loader.OutOfDate ?? []])"
-                            ShowSignIn="@(_errorsIsSessionExpired || _renameErrorsIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
+                <ErrorAlert Messages="@([.. _errors, .. _renameErrors])" ShowSignIn="@(_errorsIsSessionExpired || _renameErrorsIsSessionExpired)" />
 
                 @* ── Create folder ────────────────────────────────────────── *@
                 <div class="flex flex-col gap-4 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
@@ -164,8 +156,8 @@
     // OnParametersSetAsync") — this page's route param is itself the dispatch key.
     private int _loadedGroupId = int.MinValue; // sentinel; no real GroupId equals this
 
-    // Counts the groups this instance has loaded, so that a write asked for on a group's page it has since left is
-    // answered to nothing here.
+    // Counts the groups this instance has loaded, so that a load or a write asked for on a group's page it has
+    // since left is answered to nothing here.
     private int _loads;
 
     private IEnumerable<Rating> AllowedRatings =>
@@ -178,40 +170,36 @@
     {
         if (GroupId == _loadedGroupId) return;
         bool restore = _loadedGroupId == int.MinValue;
+        await LoadGroupAsync(restore).UnlessOvertaken(() => _loads, Logger);
+    }
+
+    private async Task LoadGroupAsync(bool restore)
+    {
         _loadedGroupId = GroupId;
-        _loads++;
+        int load = ++_loads;
         _isLoading = true;
         _busy = false;
         ResetTransientState();
-        await Loader.ShowAsync(() => ReadGroupAsync(restore));
-    }
 
-    private PageLoader Loader => field ??= new(Logger, "the folders of group {GroupId}", () => [GroupId]);
-
-    private async Task<Action> ReadGroupAsync(bool restore)
-    {
         GroupDetailDto? group = (restore ? Group : null) ?? await GroupService.GetByIdAsync(GroupId);
         GroupRole? role = group is null ? null : await GroupService.GetCurrentUserRoleAsync(GroupId);
-        return () =>
+        if (load != _loads) return;
+        ShowGroup(group);
+        if (group is null)
         {
-            ShowGroup(group);
-            if (group is null)
-            {
-                Nav.NotFound();
-                return;
-            }
-            _newMaxRating = group.MaxContentRating;
-            _forbidden = role != GroupRole.Admin;
-            _isLoading = false;
-        };
+            Nav.NotFound();
+            return;
+        }
+        _newMaxRating = group.MaxContentRating;
+        _forbidden = role != GroupRole.Admin;
+        _isLoading = false;
     }
 
-    // After an action. Another admin may have made the group one this viewer may not see: the page then says so beside the
-    // action's refusal, which NotFound() would take away.
-    private async Task<Action> ReadFoldersAsync()
+    private async Task ReloadAsync()
     {
+        int load = _loads;
         GroupDetailDto? group = await GroupService.GetByIdAsync(GroupId);
-        return () => ShowGroup(group);
+        if (load == _loads) ShowGroup(group);
     }
 
     private void ShowGroup(GroupDetailDto? group)
@@ -284,13 +272,13 @@
             _newName = string.Empty;
             _newMaxRating = Group.MaxContentRating;
             _newParentFolderId = null;
-            await Loader.ReloadAsync(ReadFoldersAsync);
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Creating a folder"); }
         catch (GroupValidationException ex)
         {
             _errors.AddRange(ex.Errors);
-            await Loader.ReloadAsync(ReadFoldersAsync, refused: true); // the group may allow a lower rating than when it was read
+            await ReloadAfterRefusalAsync(); // the group may allow a lower rating than when it was read
         }
         catch (UnauthorizedAccessException) { _forbidden = true; }
         catch (KeyNotFoundException)
@@ -298,7 +286,7 @@
             // The chosen parent was deleted (another admin or tab) after this page loaded.
             _errors.Add("That parent folder no longer exists.");
             _newParentFolderId = null;
-            await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
+            await ReloadAfterRefusalAsync();
         }
         catch (Exception ex) { ShowFailure(ex, "Creating a folder"); }
         finally { if (load == _loads) _busy = false; }
@@ -307,6 +295,40 @@
     // A write whose page has moved on to another group has nowhere left to show its refusal.
     private void LogLeftBehind(Exception ex, string operation) =>
         Logger.LogUnshown(ex, "{Operation} failed after its group's page was left", operation);
+
+    // The reload after an accepted action. Its failure is the folders', never the action's refusal.
+    private async Task ReloadAfterActionAsync()
+    {
+        int load = _loads;
+        try
+        {
+            await ReloadAsync();
+        }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Reloading after an action"); }
+        catch (Exception ex)
+        {
+            _errors.Add("Your action went through, but the folders below are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the folders of group {GroupId} after an action failed unexpectedly", GroupId));
+            _errorsIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    // The folder (or the chosen parent) is gone under the page: keep the refusal and reload, so the
+    // stale row stops offering actions on a folder that no longer exists. A failed reload is added
+    // after the refusal, never instead of it.
+    private async Task ReloadAfterRefusalAsync()
+    {
+        int load = _loads;
+        try
+        {
+            await ReloadAsync();
+        }
+        catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Reloading after a refusal"); }
+        catch (Exception ex)
+        {
+            ShowFailure(ex, "Reloading after a refusal");
+        }
+    }
 
     // Past the handlers' own refusals: a typed refusal's own message (Sign in when the session
     // expired), anything else the generic message with its error id, logged.
@@ -356,7 +378,7 @@
             await GroupService.RenameFolderAsync(folderId, _editName);
             if (load != _loads) return;
             _editingFolderId = null;
-            await Loader.ReloadAsync(ReadFoldersAsync);
+            await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Renaming a folder"); }
         catch (GroupValidationException ex) { _renameErrors = ex.Errors; }
@@ -365,7 +387,7 @@
         {
             _errors.Add("That folder no longer exists.");
             _editingFolderId = null;
-            await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
+            await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
@@ -392,7 +414,7 @@
         try
         {
             await GroupService.DeleteFolderAsync(folderId);
-            if (load == _loads) await Loader.ReloadAsync(ReadFoldersAsync);
+            if (load == _loads) await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Deleting a folder"); }
         // A sub-folder would duplicate a top-level name: the service deleted nothing and names each
@@ -402,7 +424,7 @@
         catch (KeyNotFoundException)
         {
             _errors.Add("That folder no longer exists.");
-            await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
+            await ReloadAfterRefusalAsync();
         }
         catch (Exception ex) { ShowFailure(ex, "Deleting a folder", folderId); }
         finally
@@ -438,19 +460,19 @@
         try
         {
             await GroupService.SwapFoldersAsync(siblings[upper].GroupFolderId, siblings[upper + 1].GroupFolderId);
-            if (load == _loads) await Loader.ReloadAsync(ReadFoldersAsync);
+            if (load == _loads) await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Moving a folder"); }
         catch (GroupValidationException ex)
         {
             _errors.AddRange(ex.Errors);
-            await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
+            await ReloadAfterRefusalAsync();
         }
         catch (UnauthorizedAccessException) { _forbidden = true; }
         catch (KeyNotFoundException)
         {
             _errors.Add("That folder no longer exists.");
-            await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
+            await ReloadAfterRefusalAsync();
         }
         catch (Exception ex) { ShowFailure(ex, "Moving a folder", folder.GroupFolderId); }
         finally { if (load == _loads) _busy = false; }

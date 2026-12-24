@@ -80,8 +80,7 @@
                     <div class="flex flex-col gap-4 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
                         <h2 class="text-lg font-semibold text-(--color-text)">Stories in This Series</h2>
 
-                        <ErrorAlert Message="@_memberError" Messages="@Loader.OutOfDate"
-                                    ShowSignIn="@(_memberErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
+                        <ErrorAlert Message="@_memberError" ShowSignIn="@_memberErrorIsSessionExpired" />
 
                         @if (members.Count == 0)
                         {
@@ -193,8 +192,9 @@
     private int? _currentUserId;
 
     // Persisted across the prerender→interactive handoff ([PersistentState]) — the loaded-for-edit
-    // source DTO plus the membership listings the page renders. Taken up by the initial load alone, so
-    // that stale persisted state never short-circuits a real reload.
+    // source DTO plus the membership listings the page renders. Restored via ??=/null checks on the
+    // initial load; the OnParametersSetAsync dispatcher reload and post-write refreshes plain-assign
+    // so stale persisted state never short-circuits a real reload.
     [PersistentState] public SeriesDetailDto? LoadedSeries { get; set; }
     [PersistentState] public List<StoryListingDto>? Members { get; set; }
     [PersistentState] public List<StoryListingDto>? AddableStories { get; set; }
@@ -224,7 +224,7 @@
             _currentUserId = (await AuthState).User.GetUserId();
 
         _initialized = true; // before the load, so that a move during it starts its own
-        await LoadForRouteAsync(initialLoad: true);
+        await LoadForRouteAsync(initialLoad: true).UnlessOvertaken(() => _loads, Logger);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -251,65 +251,66 @@
         _showDeleteConfirm = false;
         _busy = false;
         _memberBusy = false;
-        await LoadForRouteAsync(initialLoad: false);
+        await LoadForRouteAsync(initialLoad: false).UnlessOvertaken(() => _loads, Logger);
     }
 
-    // Counts the routes this instance has loaded, so that a save asked for on a route it has since left is
-    // answered to nothing here.
+    // Counts the routes this instance has loaded, so that a load or a save asked for on a route it has since
+    // left is answered to nothing here.
     private int _loads;
 
-    private PageLoader Loader => field ??= new(Logger, "series {SeriesId}", () => [SeriesId]);
-
-    private Task LoadForRouteAsync(bool initialLoad)
+    private async Task LoadForRouteAsync(bool initialLoad)
     {
-        _loads++;
+        int load = ++_loads;
         _loadedSeriesId = SeriesId; // record the route at the start of the load (either mode)
-        return Loader.ShowAsync(() => ReadForRouteAsync(initialLoad));
-    }
 
-    private async Task<Action> ReadForRouteAsync(bool initialLoad)
-    {
-        // Nothing to read, but shown as a read's answer: it takes the place of one still on its way for the series left.
-        if (SeriesId is not int seriesId) return () =>
+        if (SeriesId.HasValue)
+        {
+            // Initial (possibly prerendered) load: restore-or-fetch. Dispatcher reload for a
+            // different route: plain fetch — the previous route's [PersistentState] values must not
+            // short-circuit (layer3-logic.md §"Route-Parameter Dispatchers").
+            SeriesDetailDto? series = (initialLoad ? LoadedSeries : null)
+                ?? await SeriesService.GetSeriesByIdAsync(SeriesId.Value);
+            if (load != _loads) return;
+            LoadedSeries = series;
+
+            if (LoadedSeries is null)
+            {
+                Nav.NotFound();
+                return;
+            }
+
+            // UX-level owner pre-check (real gate is in ServerSeriesWriteService).
+            if (!_currentUserId.HasValue || LoadedSeries.AuthorId != _currentUserId)
+            {
+                _forbidden = true;
+                _isLoading = false;
+                return;
+            }
+
+            _name        = LoadedSeries.Name;
+            _description = LoadedSeries.Description;
+
+            // Membership listings: skip the refetch only when both were restored from the
+            // prerender payload; otherwise LoadMembersAsync plain-assigns fresh server truth.
+            if (!initialLoad || Members is null || AddableStories is null)
+                await LoadMembersAsync(LoadedSeries.OrderedStoryIds);
+            if (load != _loads) return;
+        }
+        else
         {
             LoadedSeries = null;
             _name = string.Empty;
             _description = null;
-            (Members, AddableStories) = ([], []);
-            _isLoading = false;
-        };
+            Members = [];
+            AddableStories = [];
+        }
 
-        // Initial (possibly prerendered) load: restore-or-fetch. Dispatcher reload for a
-        // different route: plain fetch — the previous route's [PersistentState] values must not
-        // short-circuit (layer3-logic.md §"Route-Parameter Dispatchers").
-        SeriesDetailDto? series = (initialLoad ? LoadedSeries : null) ?? await SeriesService.GetSeriesByIdAsync(seriesId);
-        if (series is null) return () =>
-        {
-            LoadedSeries = null;
-            Nav.NotFound();
-        };
-
-        // UX-level owner pre-check (real gate is in ServerSeriesWriteService).
-        if (!_currentUserId.HasValue || series.AuthorId != _currentUserId)
-            return () => (LoadedSeries, _forbidden, _isLoading) = (series, true, false);
-
-        // Membership listings: skip the refetch only when both were restored from the prerender payload.
-        (List<StoryListingDto> members, List<StoryListingDto> addable) =
-            initialLoad && Members is not null && AddableStories is not null
-                ? (Members, AddableStories)
-                : await ReadMembersAsync(series.OrderedStoryIds);
-        return () =>
-        {
-            LoadedSeries = series;
-            _name = series.Name;
-            _description = series.Description;
-            (Members, AddableStories) = (members, addable);
-            _isLoading = false;
-        };
+        _isLoading = false;
     }
 
-    private async Task<(List<StoryListingDto> Members, List<StoryListingDto> Addable)> ReadMembersAsync(IReadOnlyList<int> orderedStoryIds)
+    private async Task LoadMembersAsync(IReadOnlyList<int> orderedStoryIds)
     {
+        int load = _loads;
         // Both lists are the owner's own stories (Personal plane), whatever their mature setting.
         List<StoryListingDto> members = orderedStoryIds.Count > 0
             ? [.. await StoryService.GetListingsByIdsAsync(orderedStoryIds, personalScope: true)]
@@ -325,16 +326,9 @@
             if (candidateIds.Count > 0)
                 addable = [.. await StoryService.GetListingsByIdsAsync(candidateIds, personalScope: true)];
         }
-        return (members, addable);
-    }
-
-    // After a change to the stories: the name and the description being typed stay. So do the lists of a series deleted
-    // meanwhile, which are then said to be out of date.
-    private async Task<Action> ReadStoriesAsync()
-    {
-        SeriesDetailDto series = await SeriesService.GetSeriesByIdAsync(SeriesId!.Value) ?? throw new KeyNotFoundException();
-        (List<StoryListingDto> members, List<StoryListingDto> addable) = await ReadMembersAsync(series.OrderedStoryIds);
-        return () => (Members, AddableStories) = (members, addable);
+        if (load != _loads) return;
+        Members = members;
+        AddableStories = addable;
     }
 
     // ── Name/Description save ───────────────────────────────────────────────────
@@ -412,7 +406,7 @@
             await SeriesService.AddStoryAsync(SeriesId.Value, _addStoryId.Value);
             if (load != _loads) return;
             _addStoryId = null;
-            await Loader.ReloadAsync(ReadStoriesAsync);
+            await ReloadMembersAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -434,7 +428,7 @@
         try
         {
             await SeriesService.RemoveStoryAsync(SeriesId.Value, storyId);
-            if (load == _loads) await Loader.ReloadAsync(ReadStoriesAsync);
+            if (load == _loads) await ReloadMembersAfterActionAsync();
         }
         catch (Exception ex)
         {
@@ -488,9 +482,45 @@
         if (ex is not (SeriesValidationException or KeyNotFoundException)) return;
 
         // Another tab changed the series' stories, or deleted the picked one: reload both lists, so neither
-        // offers the refused action again.
-        await Loader.ReloadAsync(ReadStoriesAsync, refused: true);
-        if (load == _loads && AddableStories?.Any(s => s.StoryId == _addStoryId) != true) _addStoryId = null;
+        // offers the refused action again. A failed reload is added after the refusal, never instead of it.
+        try
+        {
+            await ReloadMembersAsync();
+            if (load == _loads && AddableStories?.Any(s => s.StoryId == _addStoryId) != true) _addStoryId = null;
+        }
+        catch (Exception reloadEx) when (load != _loads)
+        {
+            Logger.LogUnshown(reloadEx, "Reloading the stories of a series failed after its page was left");
+        }
+        catch (Exception reloadEx)
+        {
+            _memberError += " " + Logger.UserMessageFor(reloadEx, "Reloading the stories of series {SeriesId} after a refusal failed unexpectedly", SeriesId);
+            _memberErrorIsSessionExpired = reloadEx is SessionExpiredException;
+        }
+    }
+
+    // The reload after an accepted change. Its failure is the lists', never the change's refusal.
+    private async Task ReloadMembersAfterActionAsync()
+    {
+        try
+        {
+            await ReloadMembersAsync().UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _memberError = "Your action went through, but the stories shown here are out of date. "
+                + Logger.ReloadMessageFor(ex, "Reloading the stories of series {SeriesId} after an action failed unexpectedly", SeriesId);
+            _memberErrorIsSessionExpired = ex is SessionExpiredException;
+        }
+    }
+
+    private async Task ReloadMembersAsync()
+    {
+        if (!SeriesId.HasValue) return;
+        int load = _loads;
+        SeriesDetailDto? series = await SeriesService.GetSeriesByIdAsync(SeriesId.Value);
+        if (load == _loads && series is not null)
+            await LoadMembersAsync(series.OrderedStoryIds);
     }
 
     // ── Delete ───────────────────────────────────────────────────────────────────

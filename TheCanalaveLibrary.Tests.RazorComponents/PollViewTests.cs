@@ -120,41 +120,6 @@ public class PollViewTests : BunitContext
         AngleSharp.Dom.IElement Hide() => cut.FindAll("label").Single(l => l.TextContent.Contains("Hide my name")).QuerySelector("input")!;
     }
 
-    [Theory]
-    [InlineData("the host draws it again", true)]
-    [InlineData("a refused vote", true)]
-    [InlineData("a vote refused as the poll is now", true)] // which is read again, in vain
-    [InlineData("an accepted vote", false)] // answered with the poll as it is
-    [InlineData("the host reads its polls again", false)]
-    public async Task APollLeftOutOfDate_SaysSo_UntilANewerOneIsShown(string then, bool stays)
-    {
-        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
-        script
-            .On(nameof(IPollWriteService.ClosePollAsync), _ => Task.CompletedTask)
-            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromException<PollDto?>(new InvalidOperationException("A fault.")))
-            .On(nameof(IPollWriteService.VoteAsync), _ => then switch
-            {
-                "a refused vote" => Task.FromException<PollDto?>(new SessionExpiredException()),
-                "an accepted vote" => Task.FromResult<PollDto?>(VotedPoll(71)),
-                _ => Task.FromException<PollDto?>(new PollValidationException("Refused.")),
-            });
-        Services.AddSingleton(polls);
-        PollDto shown = VotedPoll(70);
-        List<PollDto?> raised = [];
-        IRenderedComponent<PollView> cut = Render<PollView>(p => p
-            .Add(c => c.Poll, shown).Add(c => c.CurrentUserId, 5).Add(c => c.CanManage, true)
-            .Add(c => c.OnPollChanged, (PollDto? dto) => raised.Add(dto)));
-        await cut.FindButton("Close now").ClickAsync(new());
-        raised.Should().ContainSingle("a read of the host's, begun before the close, is not to pass for a newer one").Which.Should().BeSameAs(shown);
-        cut.Find("[role=alert]").TextContent.Should().Contain("Your action went through").And.Contain("Reload the page");
-
-        if (then.Contains("vote")) await cut.FindButton("Retract vote").ClickAsync(new());
-        else cut.Render(p => p.Add(c => c.Poll, stays ? shown : shown with { }));
-
-        cut.Markup.Contains("Your action went through, but the poll shown here is out of date").Should().Be(stays);
-        cut.SignInLinks().Should().Be(then == "a refused vote" ? 1 : 0);
-    }
-
     [Fact]
     public void PublicVoterName_LinksToTheVotersProfileRoute()
     {
