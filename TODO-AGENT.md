@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0438
+next id: TA-0445
 
 ## Entries
 
@@ -651,7 +651,7 @@ next id: TA-0438
 
 ### TA-0321 · bug · A dialog taller than the screen puts its buttons out of reach
 - do: a dialog taller than the screen is scrolled to its title and its buttons, on a phone as on a wide window, whatever is typed or shown in it, as the editor's Preview and the story delete dialog are
-- why: `Modal` centres its panel over the page in an overlay that does not scroll, and only those two and the saved selections' flyout bound the panel's height, so a long text in a dialog that holds an editor pushes the title above the screen and the buttons below it; measured by TA-0231's correctness reviewer in the browser on 2026-12-23: at 1280x720 a refused vouch with a 20-line note had Submit vouch at 741 to 775 and a new message of 22 lines had Send at 782 to 814, at 390x740 a refused vouch of 14 lines had Submit vouch at 855 to 888; the report, tag, save-selection and notice dialogs have no bound either, by its finisher's reading
+- why: `Modal` centres its panel over the page in an overlay that does not scroll, and only those two and the saved selections' flyout bound the panel's height, so a long text in a dialog that holds an editor pushes the title above the screen and the buttons below it; measured by TA-0231's correctness reviewer in the browser on 2026-12-23: at 1280x720 a refused vouch with a 20-line note had Submit vouch at 741 to 775 and a new message of 22 lines had Send at 782 to 814, at 390x740 a refused vouch of 14 lines had Submit vouch at 855 to 888; the report, tag, save-selection and notice dialogs have no bound either, by its finisher's reading; the use pass of 2026-12-24 met it: on a phone of 375 by 667 a new message of 384 letters had Send below the screen and could only be sent by shortening it, a vouch's note of two short paragraphs had Submit vouch there, and with the phone on its side the new message's dialog had Send, Cancel and `To` off the screen while still empty
 - code: TheCanalaveLibrary.SharedUI/Dialogs/Modal.razor, TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor
 - added: 2026-12-23
 
@@ -834,7 +834,7 @@ next id: TA-0438
 
 ### TA-0352 · bug · A long arc title leaves no room for the chapter's title in the story editor's arc preview
 - do: in the arc preview of the story editor, a chapter that begins an arc shows its own title and the arc's side by side, each shortened with an ellipsis where the two do not fit
-- why: the arc's title carries `shrink-0 truncate`, so it is never shortened: it is cut at the box's edge without an ellipsis and squeezes the chapter's title to nothing; seen by TA-0229's correctness reviewer on 2026-12-24 in the browser on /story/1/edit at 1280 pixels
+- why: the arc's title carries `shrink-0 truncate`, so it is never shortened: it is cut at the box's edge without an ellipsis and squeezes the chapter's title to nothing; seen by TA-0229's correctness reviewer on 2026-12-24 in the browser on /story/1/edit at 1280 pixels; the use pass of the same day met it on a phone, at 375 pixels
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
 - blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
@@ -901,8 +901,8 @@ next id: TA-0438
 
 ### TA-0363 · bug · A long username makes every page scroll sideways on a phone
 - do: a username of any length the site allows, 32 characters of it without a break included, keeps the top bar inside the window at every width from 320 pixels up, and a comment's author row inside its comment; so does every other row that shows a username, and `LongWordTests` no longer passes usernames over
-- why: the user menu's button shows the name whole in a row that does not wrap, and the box beside a comment's avatar has no `min-w-0`; seen by TA-0229's and TA-0241's second looks in the browser on 2026-12-24: at 375 pixels every page was wider than the window for a name of 19 characters or more, by 147 pixels at 320 for one of 32, and with the top bar hidden a comment's author row still was; any other row by reading
-- code: TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs
+- why: the user menu's button shows the name whole in a row that does not wrap, and the box beside a comment's avatar has no `min-w-0`; seen by TA-0229's and TA-0241's second looks in the browser on 2026-12-24: at 375 pixels every page was wider than the window for a name of 19 characters or more, by 147 pixels at 320 for one of 32, and with the top bar hidden a comment's author row still was; any other row by reading; the use pass of 2026-12-24 met it: with a name of 32 letters every page scrolled sideways at 375 and 320, the arrow of the user menu was off the screen, every reader of that member's comments had the same, on a profile, a chapter and a group, and at 320 the name ran off the header of the account pages, which `LoginDisplay` draws
+- code: TheCanalaveLibrary.SharedUI/Layout/LoginDisplay.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs
 - added: 2026-12-24
 
 ### TA-0364 · bug · A component test of an editor opened again after a cancel fails now and then
@@ -1344,4 +1344,46 @@ next id: TA-0438
 - do: the Story Lineage page lists the links to one's own stories that one has approved, each with a way to take the approval back
 - why: the service takes back an approved link, but the page offers it only while the request waits, and says `No pending requests.` once it is approved, so a link approved by mistake stands for good on another author's story; seen by the author of the use pass of 2026-12-24
 - code: TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Server/Stories/ServerStoryLineageReadService.cs, TheCanalaveLibrary.Core/Stories/IStoryLineageReadService.cs
+- added: 2026-12-24
+
+### TA-0438 · bug · On a phone a conversation can hardly be read, and a reply of a few lines cannot be sent
+- do: on /messages at phone widths, upright and on its side, the messages of an open conversation have the room of a page, and the reply box and Send Reply can be reached whatever is typed, with a way back to the list of conversations
+- why: the list, the messages and the reply box share one box of a fixed height that does not scroll, so what they need is cut off; seen by the visitor on a phone of the use pass of 2026-12-24: at 375 by 667 the messages had a strip of 24 to 46 pixels, one typed paragraph pushed Send Reply below the screen, and at 667 by 375 it lay there before anything was typed
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
+- added: 2026-12-24
+
+### TA-0439 · bug · On a phone the rows of several lists have no room left for the name they are about
+- do: at every width from 320 pixels up a row shows enough of its name to tell it from the next, its date, counts and buttons going under it where they do not fit beside it, and no row makes the page scroll sideways; this holds for the chapters of a story's page, a group's Manage Folders, a profile's vouches, the stories of a series' editor, the box for a new list's name, and the tags' and characters' rows of the story form
+- why: the buttons and facts of these rows keep their width and the name gets what is left; seen by the visitor on a phone of the use pass of 2026-12-24: at 375 no folder in Manage Folders showed its name beside Rename and Delete and a chapter read `Cha...`, at 320 no chapter and no vouched member had a name at all, a series' story had 33 pixels, a new list's name showed three letters, a tag's `+ add details` hung past the edge, and Bulbasaur stood in three lines
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Following/VouchList.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Stories/FlatTagOverlayEntry.razor
+- added: 2026-12-24
+
+### TA-0440 · bug · A menu that opens inside a box of its own is cut off at the box's edge
+- do: the download menu of every chapter on a story's page, the last one's too, and the menu of a saved tag selection show all their entries wherever they are opened
+- why: the chapters stand in a box that hides what goes past its edge, so of the last chapter's six formats only EPUB could be reached, and the saved selections in one that scrolls, 70 pixels high with one selection, where Rename, Make private and Delete were out of sight with nothing to show it; seen by the visitor on a phone of the use pass of 2026-12-24, both boxes being the same on a wide window by reading
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
+- added: 2026-12-24
+
+### TA-0441 · bug · Headings, quotes, links and paragraph breaks do not show in what people have written
+- do: wherever rich text is shown, in a chapter, a story's description, a blog post, a comment, a message, a profile, a recommendation and the editor's Preview, a heading looks like one, a quote is set apart, a link has the site's link colour and an underline, and paragraphs have a space between them, on every reading background
+- why: the stylesheet's reset takes the browser's own look from these elements, and only the lists were given one back, so a chapter reads as one block of the same text and nobody sees that a word is a link; seen by the visitor on a phone of the use pass of 2026-12-24 in both render modes, the same at every width by reading
+- code: TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor, TheCanalaveLibrary.Server/Styles/app.css, .claude/skills/canalave-conventions/layer4-style.md
+- added: 2026-12-24
+
+### TA-0442 · bug · A poll's option and a message's subject are cut to one line and can be read whole nowhere
+- do: a poll's options are shown whole, before and after voting, and a conversation's subject is shown whole in the conversation itself
+- why: both are shortened with an ellipsis and nothing opens the rest, so a voter chooses between texts they cannot read and neither side of a conversation can read its subject; seen by the visitor on a phone of the use pass of 2026-12-24 at 320, 375 and 667 pixels, any longer text on a wide window by reading
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor
+- added: 2026-12-24
+
+### TA-0443 · bug · The note behind a character's star cannot be read on a touch screen
+- do: the author's note on a character, which a star after the name stands for on a story's page, opens by a tap and by the keyboard as by the mouse
+- why: it is only a hover title, though the code means it for a tap too; seen by the visitor on a phone of the use pass of 2026-12-24, signed out and signed in; a screen reader has the note already
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
+- added: 2026-12-24
+
+### TA-0444 · bug · An author is asked whether they want a spoiler of their own story
+- do: a comment marked as a spoiler opens for the story's author without the question whether they have finished the story, as a blog post's does for its author
+- why: the comment asks only whether the viewer has marked the story completed, which an author cannot do of their own; seen by the visitor on a phone of the use pass of 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
 - added: 2026-12-24
