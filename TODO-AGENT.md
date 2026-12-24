@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0457
+next id: TA-0460
 
 ## Entries
 
@@ -1391,4 +1391,22 @@ next id: TA-0457
 - why: these load the item without the visibility rules and refuse anyone but its author with 403, so a signed-in caller who counts up the ids can tell a taken one from a free one, though nothing of the item is told or changed; seen by TA-0451's correctness reviewer on 2026-12-24 on the deletes of a comment on a private wall and of a recommendation of a hidden story, the others by reading; older than that item
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - blocked: won't fix: only someone sending requests by hand on ids that are not theirs learns it, and only that an id is taken, which the ids' order tells anyway, while the fix asks every owner check in these services, and each one written later, to ask first whether the caller may see the item, 2026-12-24
+- added: 2026-12-24
+
+### TA-0457 · bug · A thing just made is made a second time by the retry its page asks for, where the answer to the first was lost
+- do: where a create is sent and no answer to it reaches the browser, as when the connection drops or the time limit passes with it on its way, the page never says that it failed or was not saved, nor to try again: it says that it may have been stored, and the next press does not store it a second time where it was
+- why: a lost answer reaches the page as any other failure and reads `Something went wrong on our end. Please try again.` over a form that still offers the create, while the server has stored it; seen by TA-0043's builder on 2026-12-24 in WebAssembly with the answer to a chapter import's request dropped in the browser, where eight chapters were stored, the page showed none of them and offered all eight again; the import's own line for one left behind by choosing another kind, `Your earlier import was not saved.`, is shown for a lost answer too, found by its reviewers by reading; the site's other creates by reading, since all go through the same helpers and the same message; older than that item, which charges and stores an import whole but cannot tell a lost answer from a refusal
+- code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Core/Errors/ExceptionPresenter.cs, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
+- added: 2026-12-24
+
+### TA-0458 · bug · What is too large for one request is answered in the browser as a failure of the site, not with the limit
+- do: in WebAssembly a save, a re-split or an upload past its endpoint's body ceiling is told to the member as too large, with the limit, on every endpoint, as the server's 413 says it
+- why: the server answers before it has read the body and closes the connection, so a browser still sending it mostly reports a reset connection, and the page says `Something went wrong on our end. Please try again.`, which no retry gets past; seen by TA-0043's correctness reviewer on 2026-12-24 with posts from the page, three tries each: 31 MB to the chapter create, the import's commit and its re-split never brought the 413, and 2 MB to a chapter's comments brought it once in three; older than that item, which has the client weigh an import's commit alone before it is sent; the test that reads the 413 runs on the test host, where no connection is closed
+- code: TheCanalaveLibrary.Server/Http/RequestBodyLimits.cs, TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Chapters/ClientChapterWriteService.cs, TheCanalaveLibrary.Tests.Integration/RequestBodyLimitsTests.cs
+- added: 2026-12-24
+
+### TA-0459 · bug · A large upload over a slow connection is given up after 100 seconds, though it is still being sent
+- do: in WebAssembly the time a request may take leaves room for sending its body over a slow connection, so that a file or an import the site's limits allow can be sent however large it is, while a request the server never answers still ends in a message
+- why: the client's one limit runs from the start of the sending, so an import file of 20 MB needs about 1.7 Mbit/s of upload and an import's commit at its ceiling about 2.4, and below that every try ends the same way, as `Something went wrong on our end. Please try again.`; found by TA-0043's correctness reviewer on 2026-12-24 by reading, not driven; the files' older than that item, and the commit's since it, which sends an import's chapters in one request where each had one of its own
+- code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Import/ClientContentImportService.cs, TheCanalaveLibrary.Client/Chapters/ClientChapterWriteService.cs
 - added: 2026-12-24
