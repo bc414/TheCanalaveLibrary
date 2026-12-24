@@ -37,9 +37,8 @@ public interface ICommentReadService
     /// replies-oldest-first within each root. Mirrors <see cref="GetGroupCommentsAsync"/>. No
     /// spoiler flag on profile comments. The <paramref name="profileUserId"/> is the wall owner
     /// (whose profile the comments appear on), not the commenter.
-    /// <c>ProfileVisibility</c>-gated (WU-AccessGate): empty when the wall owner's profile is hidden
-    /// from the caller; the owner always sees their own wall. <c>AllowProfileComments</c> governs
-    /// posting, not reading — the profile page hides the wall for <c>Nobody</c>.
+    /// Empty when the wall owner's profile is hidden from the caller (<c>ProfileVisibility</c>) or the
+    /// wall is off (<c>AllowProfileComments</c> is <c>Nobody</c>); the owner always sees their own wall.
     /// </summary>
     Task<CommentPageDto> GetUserProfileCommentsAsync(int profileUserId, int page, int pageSize);
 }

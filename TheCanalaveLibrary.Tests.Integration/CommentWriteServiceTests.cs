@@ -498,6 +498,53 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
             "ClientCommentWriteService rebuilds a CommentValidationException from the detail");
     }
 
+    // --- A wall that is off goes to its owner alone; every other tier only says who may post ---
+
+    [Theory]
+    [InlineData(SocialInteractionPermission.Nobody, 0)]
+    [InlineData(SocialInteractionPermission.Following, 1)]
+    [InlineData(SocialInteractionPermission.UsersOnly, 1)]
+    public async Task ProfileComments_OverHttp_AWallThatIsOffGoesToItsOwnerAlone(
+        SocialInteractionPermission permission, int othersSee)
+    {
+        await CallPostProfileAsync(_otherUserId);
+        await SetAllowProfileCommentsAsync(_otherUserId, permission);
+        HttpClient client = Factory.CreateClient();
+        async Task<CommentPageDto> ReadWallAsync() => (await client.GetFromJsonAsync<CommentPageDto>(
+            $"/api/comments/profile/{_otherUserId}?page=1&pageSize=20"))!;
+
+        CommentPageDto writers = await ReadWallAsync();
+        SetActiveUser(FakeActiveUserContext.Anonymous());
+        CommentPageDto anonymous = await ReadWallAsync();
+        SetActiveUser(_otherUserId);
+        CommentPageDto owners = await ReadWallAsync();
+
+        writers.Comments.Should().HaveCount(othersSee, "whoever wrote the comment is no exception");
+        writers.TotalRootCount.Should().Be(othersSee);
+        anonymous.Comments.Should().HaveCount(othersSee);
+        anonymous.TotalRootCount.Should().Be(othersSee);
+        owners.Comments.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ProfileComment_OnAWallThatIsOff_LikeIsRefused_AndUnlikeDisclosesNoCount()
+    {
+        long liked = await CallPostProfileAsync(_otherUserId);
+        long notLiked = await CallPostProfileAsync(_otherUserId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ICommentWriteService svc = scope.ServiceProvider.GetRequiredService<ICommentWriteService>();
+        SetActiveUser(_otherUserId);
+        await svc.ToggleLikeAsync(liked);
+        SetActiveUser(_userId);
+        await svc.ToggleLikeAsync(liked);
+        await SetAllowProfileCommentsAsync(_otherUserId, SocialInteractionPermission.Nobody);
+
+        await svc.Invoking(s => s.ToggleLikeAsync(notLiked)).Should().ThrowAsync<KeyNotFoundException>();
+        (await svc.ToggleLikeAsync(liked)).Should().Be(new LikeResultDto(0, false),
+            "the clear lands, and the owner's own like is not told");
+        (await LoadBaseCommentAsync(liked))!.LikeCount.Should().Be(1);
+    }
+
     // --- Helpers ---
 
     private async Task<long> CallPostProfileAsync(int profileUserId, long? parentCommentId = null)
@@ -506,15 +553,6 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         ICommentWriteService svc = scope.ServiceProvider.GetRequiredService<ICommentWriteService>();
         return await svc.PostUserProfileCommentAsync(
             new PostUserProfileCommentDto(profileUserId, parentCommentId, "<p>Hello wall</p>"));
-    }
-
-    private async Task SetAllowProfileCommentsAsync(int userId, SocialInteractionPermission permission)
-    {
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        User user = await db.Users.FirstAsync(u => u.Id == userId);
-        user.PrivacySettings.AllowProfileComments = permission;
-        await db.SaveChangesAsync();
     }
 
     private async Task<int> CountProfileCommentsByAsync(int userId)

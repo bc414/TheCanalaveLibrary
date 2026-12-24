@@ -50,7 +50,7 @@ public class ServerCommentWriteService(
 
         if (await readDb.UserProfileComments.Where(c => c.CommentId == commentId)
                 .Select(c => (int?)c.ProfileUserId).FirstOrDefaultAsync() is int profileUserId)
-            return await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, profileUserId);
+            return await ProfileVisibilityGuard.IsCommentWallVisibleAsync(readDb, ActiveUser, profileUserId);
 
         // No context resolved: the comment is absent or taken down. Both are "not visible".
         return false;
@@ -411,7 +411,7 @@ public class ServerCommentWriteService(
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new CommentValidationException(errors);
 
-        // Verify the profile user exists AND that their wall is visible to this user (kind (g)).
+        // Verify the profile user exists AND that their profile is visible to this user (kind (g)).
         // GetUserProfileCommentsAsync has called ProfileVisibilityGuard since WU-AccessGate; this
         // write never did, so a Private profile still received wall comments plus a notification.
         bool profileUserExists = await writeDb.Users.AnyAsync(u => u.Id == dto.ProfileUserId);

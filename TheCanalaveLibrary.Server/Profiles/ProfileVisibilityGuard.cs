@@ -54,6 +54,26 @@ public static class ProfileVisibilityGuard
         || (isPublic && await IsProfileVisibleAsync(readDb, viewer, ownerUserId));
 
     /// <summary>
+    /// The rule for the comments on a profile's wall: the owner always sees their own; anyone else
+    /// only while the profile admits them and the wall is not off
+    /// (<see cref="SocialInteractionPermission.Nobody"/>). The other tiers of
+    /// <c>AllowProfileComments</c> say who may post and hide nothing.
+    /// </summary>
+    public static async Task<bool> IsCommentWallVisibleAsync(
+        ReadOnlyApplicationDbContext readDb, IActiveUserContext viewer, int profileUserId)
+    {
+        if (viewer.UserId == profileUserId) return true;
+
+        var privacy = await readDb.Users
+            .Where(u => u.Id == profileUserId)
+            .Select(u => new { u.PrivacySettings.ProfileVisibility, u.PrivacySettings.AllowProfileComments })
+            .FirstOrDefaultAsync();
+
+        return IsVisible(privacy?.ProfileVisibility, viewer, profileUserId)
+            && privacy?.AllowProfileComments != SocialInteractionPermission.Nobody;
+    }
+
+    /// <summary>
     /// The rule, pure over an already-resolved setting. <paramref name="visibility"/> is null when
     /// the user does not exist (passes — nothing to protect).
     /// </summary>

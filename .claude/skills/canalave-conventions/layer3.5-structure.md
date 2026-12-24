@@ -349,9 +349,9 @@ comment thread based on which context parameter is set. Exactly one of `ChapterI
 (compile-time enforcement is impractical for optional int parameters).
 
 On a profile, the **wall** is a dispatcher decision: `ProfilePage` renders `CommentSection` unless
-the owner's `AllowProfileComments` is `Nobody` (the owner always sees it). There is no
-`AllowComments` parameter on `CommentSection`. **Posting** is service-enforced
-(`.claude/rules/features/comments.md` §"`AllowProfileComments` Gate").
+the owner's `AllowProfileComments` is `Nobody` (the owner always sees it, and is told that nobody else
+does). There is no `AllowComments` parameter on `CommentSection`. **Reading and posting** are
+service-enforced (`layer2-services.md` §"`AllowProfileComments` Gate").
 
 ## Notification Presentation Model — Static Presenter + Per-Type Templates
 

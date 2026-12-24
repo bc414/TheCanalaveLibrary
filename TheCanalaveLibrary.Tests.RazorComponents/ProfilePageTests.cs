@@ -537,6 +537,27 @@ public class ProfilePageTests : BunitContext
         cut.Markup.Should().Contain(BlogPostTitle, "the post card itself still renders");
         cut.FindAll("button").Where(IsReportButton).Should().BeEmpty();
     }
+
+    // ── The comment wall and its owner's setting ────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(true, SocialInteractionPermission.Nobody, true, true)]
+    [InlineData(true, SocialInteractionPermission.Public, true, false)]
+    [InlineData(false, SocialInteractionPermission.Nobody, false, false)]
+    [InlineData(false, SocialInteractionPermission.Public, true, false)]
+    public void CommentWall_ThatIsOff_ShowsToItsOwnerAlone_WhoIsToldSo(
+        bool owner, SocialInteractionPermission setting, bool showsWall, bool saysOff)
+    {
+        Services.AddScoped<ICommentWriteService>(_ => new FakeCommentWriteService());
+        _profileService.Header = _profileService.Header! with { AllowProfileComments = setting };
+        _auth.SignInAs(owner ? TestUserId : 99);
+
+        IRenderedComponent<ProfilePage> cut = Render<ProfilePage>(p => p.Add(c => c.UserId, TestUserId));
+
+        cut.HasComponent<CommentSection>().Should().Be(showsWall);
+        cut.Markup.Contains("Your comment wall is off: nobody else sees it").Should().Be(saysOff);
+    }
+
     // ── Story tabs: Report and the interaction marks (WU-TrackerFixes browser pass, 2026-10-13) ────
 
     private IRenderedComponent<ProfilePage> RenderAuthoredTabWithOneStory()

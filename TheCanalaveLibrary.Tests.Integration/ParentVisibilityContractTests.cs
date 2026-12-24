@@ -14,8 +14,9 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <para>
 /// Every surface the WU-ParentVisibility sweep governs is enrolled here. Each test seeds a parent that
 /// is hidden in one specific way — unpublished, non-public story status, taken down, rating-gated
-/// without a reveal, M-audience group, Private profile — and asserts the child read comes back empty
-/// and the child raise is refused. Adding a new parent-scoped read or write means adding a row here.
+/// without a reveal, M-audience group, Private profile, comment wall that is off — and asserts the child
+/// read comes back empty and the child raise is refused. Adding a new parent-scoped read or write means
+/// adding a row here.
 /// </para>
 ///
 /// <para>
@@ -330,6 +331,27 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         await act.Should().ThrowAsync<KeyNotFoundException>(
             "the read has called ProfileVisibilityGuard since WU-AccessGate; the write never did");
+    }
+
+    [Theory]
+    [InlineData(ProfileVisibility.Private, SocialInteractionPermission.Public)]
+    [InlineData(ProfileVisibility.Public, SocialInteractionPermission.Nobody)]
+    public async Task Comments_Profile_HiddenWall_ReadEmptyAndLikeRefused(
+        ProfileVisibility profile, SocialInteractionPermission wall)
+    {
+        SetActiveUser(_strangerId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ICommentWriteService comments = Resolve<ICommentWriteService>(scope);
+        long commentId = await comments.PostUserProfileCommentAsync(
+            new PostUserProfileCommentDto(_authorId, null, "<p>posted while the wall was open</p>"));
+        await SetProfileVisibilityAsync(_authorId, profile);
+        await SetAllowProfileCommentsAsync(_authorId, wall);
+
+        CommentPageDto page = await comments.GetUserProfileCommentsAsync(_authorId, 1, 20);
+
+        page.Comments.Should().BeEmpty();
+        page.TotalRootCount.Should().Be(0);
+        await comments.Invoking(c => c.ToggleLikeAsync(commentId)).Should().ThrowAsync<KeyNotFoundException>();
     }
 
     // ══ Blog posts ═══════════════════════════════════════════════════════════════

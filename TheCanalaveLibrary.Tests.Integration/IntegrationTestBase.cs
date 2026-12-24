@@ -142,6 +142,15 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         await db.SaveChangesAsync();
     }
 
+    protected async Task SetAllowProfileCommentsAsync(int userId, SocialInteractionPermission permission)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        User user = await db.Users.FirstAsync(u => u.Id == userId);
+        user.PrivacySettings.AllowProfileComments = permission;
+        await db.SaveChangesAsync();
+    }
+
     protected async Task SetAccountStatusAsync(int userId, AccountStatusEnum status, DateTime? suspendedUntilUtc = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();

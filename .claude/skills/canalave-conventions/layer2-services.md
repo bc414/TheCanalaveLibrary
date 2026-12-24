@@ -1632,8 +1632,9 @@ the wall's owner (`.claude/rules/features/comments.md`).
   `ClientCommentWriteService` already reconstructs — so WASM parity needs no client work. Messaging's
   dedicated `MessagingPermissionException` (403) was not copied: a new exception type would need its
   own `EndpointHelpers` arm and client reconstruction for no behavioral gain.
-- **Reads are not gated by it.** `GetUserProfileCommentsAsync` is `ProfileVisibility`-gated only;
-  the UI hides the wall for `Nobody`.
+- **Reads are gated by `Nobody` alone.** A wall that is off goes to its owner only: the wall's read and
+  a like's guard ask `ProfileVisibilityGuard.IsCommentWallVisibleAsync`, which holds `ProfileVisibility`
+  too. The other tiers say who may post and hide nothing.
 
 ## Conversation Archiving Is Sticky, Never Auto-Cleared
 

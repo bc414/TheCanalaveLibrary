@@ -163,6 +163,12 @@ else
                     {
                         <section>
                             <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">Comments</h2>
+                            @if (Header.AllowProfileComments == SocialInteractionPermission.Nobody)
+                            {
+                                <p class="mb-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text)">
+                                    Your comment wall is off: nobody else sees it, or what you post on it.
+                                </p>
+                            }
                             <CanalaveErrorBoundary Label="comments" Compact="true">
                                 <CommentSection ProfileUserId="@Header.UserId"
                                                 CurrentUserId="@_currentUserId" />
