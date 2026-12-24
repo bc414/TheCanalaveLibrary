@@ -877,9 +877,8 @@ holds an unread row with that key is skipped. A null source matches a null sourc
 semantics emit `IS NULL`), so a null source strips the key's discriminating power — which is why the
 band is enumerated per type:
 - **70, 80, 81 and 82 carry the report id** (`.claude/rules/features/notifications.md`,
-  System/self-sourced notifications). Accepted: a sequential
-  report id reaches its own reporter/author in `NotificationDto.RelatedEntityId`, which reveals rough
-  report volume; it relies on mod-only report reads staying gated.
+  System/self-sourced notifications). The recipient never gets it: their feed's
+  `NotificationDto.RelatedEntityId` is 0 wherever the type or the entity gives no title.
 - **`AccountWarning` (72), `AccountSuspended` (73), `AccountBanned` (74), `ExternalAccountVerified`
   (76), `ExternalAccountRejected` (77) and `SpotlightSlotGranted` (90) are exempt from cross-existing
   dedup.** They have no related entity (the target is the account itself), so two warnings while the
@@ -1162,9 +1161,9 @@ who the recipient is, so the enricher stays recipient-agnostic for the email com
   (Personal plane). The chapter clause is `StoryVisibilityGuard.IsChapterVisibleAsync`'s rule: an
   unpublished chapter is its author's alone.
 - **Rendering: a hidden story is a lookup miss.** `Story` and `Chapter` drop the whole
-  target, and the notification renders its type's title-free arm, with no link. A `GroupStory` target's
-  title and link are the *group*, which the member can still open, so only `TargetContextTitle` drops
-  ("A new story was added to {group}"). The notification row is never deleted.
+  target, its id in the recipient's data included, and the notification renders its type's title-free
+  arm, with no link. A `GroupStory` target's title and link are the *group*, which the member can
+  still open, so only `TargetContextTitle` drops ("A new story was added to {group}"). The notification row is never deleted.
 - **The `Own*` kinds keep the title, never a dead link.** The author keeps their story's title in every status, taken down included. But the
   story page and the chapter page keep the `IsTakenDown` filter for the author too, and the chapter
   page serves only a published chapter. So `OwnStory` and `OwnChapter` drop the *link* (not the title)

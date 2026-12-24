@@ -148,11 +148,18 @@ public class ServerBlogPostReadService(
 
         if (!await BlogPostVisibilityGuard.IsVisibleAsync(readDb, ActiveUser, facts)) return null;
 
+        // The filters took a hidden story's title off through the navigation; its bare id is as confidential.
+        // One that only the mature setting hides keeps its id, which the spoiler curtain asks for.
+        int? storyId = row.StoryId is int linkedId
+                       && await StoryVisibilityGuard.IsStoryPublishedAsync(readDb, ActiveUser, linkedId)
+            ? linkedId
+            : null;
+
         // Per-viewer completion signal (WU-B2): gates the spoiler interstitial's reveal path.
         // One extra query only for signed-in viewers of a story-linked (profile) post — a pure
         // projection, never a visibility gate. False for anonymous / non-story-linked.
         bool viewerHasCompletedStory = false;
-        if (currentUserId is int uid && row.StoryId is int sid)
+        if (currentUserId is int uid && storyId is int sid)
         {
             viewerHasCompletedStory = await readDb.UserStoryInteractions
                 .AnyAsync(i => i.UserId == uid && i.StoryId == sid && i.IsCompleted);
@@ -166,7 +173,7 @@ public class ServerBlogPostReadService(
             row.Content,
             row.Rating,
             row.HasSpoilers,
-            row.StoryId,
+            storyId,
             row.LinkedStoryTitle,
             row.DateCreated,
             row.LastUpdatedDate,

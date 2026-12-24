@@ -449,6 +449,30 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
             r.SourceStoryId == sourceStoryId && r.TargetStoryId == targetStoryId);
     }
 
+    /// <summary>What another author's hidden story loses is <see cref="HiddenStoryNamingTests"/>'.</summary>
+    [Fact]
+    public async Task GetManageData_AStoryOfTheCallersOwn_KeepsItsTitleWhateverItsState()
+    {
+        int sourceStoryId = await SeedStoryAsync(authorId: _authorId, status: StoryStatusEnum.Draft);
+        int ownTargetId = await SeedStoryAsync(authorId: _authorId);
+        int otherTargetId = await SeedStoryAsync(authorId: _otherUserId);
+        SetActiveUser(_authorId);
+        await RequestLineageAsync(sourceStoryId, ownTargetId, 1);
+        await RequestLineageAsync(sourceStoryId, otherTargetId, 1);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Stories.Where(s => s.AuthorId == _authorId).ExecuteUpdateAsync(u => u.SetProperty(s => s.IsTakenDown, true));
+        Dictionary<int, string> titles = await db.StoryListings.ToDictionaryAsync(l => l.StoryId, l => l.StoryTitle);
+
+        StoryLineageManageDto manage = await GetManageDataAsync();
+
+        manage.Outgoing.Select(l => (l.SourceTitle, l.TargetTitle)).Should().BeEquivalentTo(new[]
+        {
+            (titles[sourceStoryId], (string?)titles[ownTargetId]),
+            (titles[sourceStoryId], titles[otherTargetId]),
+        });
+    }
+
     // ─────────────────────────────────────────────────────────────────────────────
     // SearchStoriesByTitleAsync (WU42) — reusable typeahead search
     // ─────────────────────────────────────────────────────────────────────────────

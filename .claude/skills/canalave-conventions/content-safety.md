@@ -50,7 +50,9 @@ request is itself the consent the interstitial exists to capture. JSON APIs serv
 data (comments, arcs, TOC lists, group members/children, view counts, id lists) are **deliberately
 ungated by rating** — do not "fix" them, and do not re-report them as leaks. This matches the whole content class (AO3's gate is a
 query param; Fimfiction's is a cookie). Two boundaries hold regardless:
-1. **Class-A checks are never relaxed** — auth, privacy, takedown, ownership apply to every API.
+1. **Class-A checks are never relaxed** — auth, privacy, takedown, ownership apply to every API,
+   the id lists included. A new read that can name a story goes in one of the two tables of
+   `HiddenStoryNamingTests`: driven there, or listed with the reason it is not.
 2. **The four page-backing detail endpoints** (story, chapter, group, blog post) return the gated
    envelope (`Visible | GatedMature(metadata) | NotFound`) — they are the page's data source
    across render modes, and full JSON would put the body in the response the UI then hides.

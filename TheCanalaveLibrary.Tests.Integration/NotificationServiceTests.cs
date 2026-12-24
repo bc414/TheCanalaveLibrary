@@ -746,18 +746,20 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
     // ── related_entity_id is bigint ───────────────────────────────────────────────
 
     [Fact]
-    public async Task RelatedEntityId_AboveIntRange_RoundTripsThroughTheFeed()
+    public async Task RelatedEntityId_AboveIntRange_IsStored_AndNotSentWithoutATarget()
     {
         // A report id past int.MaxValue — the reason for the widen. ReportReceived maps to the None
-        // kind, so the target stays null; the id itself must survive storage and projection.
+        // kind, so the target stays null and the feed sends 0 for the id.
         const long bigReportId = 3_000_000_000;
         await SeedNotificationAsync(_recipientId, NotificationTypeEnum.ReportReceived, bigReportId);
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM notifications WHERE related_entity_id = {bigReportId}"))
+            .Should().Be(1);
 
         SetActiveUser(_recipientId);
         NotificationDto[] dtos = await CallGetNotificationsAsync(1, 10);
 
         NotificationDto n = dtos.Single(d => d.NotificationTypeId == NotificationTypeEnum.ReportReceived);
-        n.RelatedEntityId.Should().Be(bigReportId);
+        n.RelatedEntityId.Should().Be(0);
         n.TargetTitle.Should().BeNull();
         n.TargetUrl.Should().BeNull();
     }

@@ -166,9 +166,10 @@ public class ServerManualTreeSearchReadService(
         }
 
         ManualTreeSectionDto<StoryListingDto>? authored = null;
-        int? pinnedStoryId = await readDb.Users
-            .Where(u => u.Id == request.UserId)
-            .Select(u => u.PinnedStoryId)
+        // Read through `visible`: an author may have unpublished the story they pinned.
+        int? pinnedStoryId = await visible
+            .Where(s => readDb.Users.Any(u => u.Id == request.UserId && u.PinnedStoryId == s.StoryId))
+            .Select(s => (int?)s.StoryId)
             .FirstOrDefaultAsync(ct);
         if (request.IncludeAuthored)
         {

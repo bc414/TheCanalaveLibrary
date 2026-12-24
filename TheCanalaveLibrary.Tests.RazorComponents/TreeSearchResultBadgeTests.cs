@@ -8,8 +8,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// Render tests for <see cref="TreeSearchResultBadge"/> (WU44; PathHops added by WU40's privacy
 /// correction, 2026-07-12). Covers degree-label wording, the ids-only raw-path fallback, and the
-/// hydrated hop rendering: real usernames/titles as links on chain-of-trust paths, opaque #id
-/// for hops the viewer cannot see. Tier: RazorComponents (bUnit).
+/// hydrated hop rendering: real usernames/titles as links on chain-of-trust paths, an ellipsis
+/// for a hop the viewer cannot see. Tier: RazorComponents (bUnit).
 /// </summary>
 public class TreeSearchResultBadgeTests : BunitContext
 {
@@ -84,20 +84,20 @@ public class TreeSearchResultBadgeTests : BunitContext
     }
 
     [Fact]
-    public void PathHops_UnlabeledHop_StaysOpaqueId()
+    public void PathHops_AHopTheViewerCannotSee_ShowsAsAnEllipsis()
     {
-        // A rating-gated bridge story yields no label server-side — the silent-bridge rule
-        // holds for labels: the hop renders as an unlinked #id.
+        // The server sends it without a label or an id.
         IRenderedComponent<TreeSearchResultBadge> cut = Render<TreeSearchResultBadge>(p => p
             .Add(c => c.Degree, 2)
             .Add(c => c.PathHops, new List<TreeSearchPathHopDto>
             {
                 new(true, 1, "Root Story"),
-                new(true, 7, null),
+                new(true, null, null),
                 new(true, 2, "The Gem"),
             }));
 
-        cut.Markup.Should().Contain("#7");
-        cut.FindAll("a[href='/story/7']").Should().BeEmpty("an invisible-to-viewer hop is never a link");
+        cut.FindAll("span.shrink-0").Should().ContainSingle().Which.TextContent.Should().Be("…");
+        cut.FindAll("a").Should().HaveCount(2, "an invisible-to-viewer hop is never a link");
+        cut.Find("[title]").GetAttribute("title").Should().Be("Root Story → … → The Gem");
     }
 }

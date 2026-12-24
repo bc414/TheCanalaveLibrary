@@ -118,18 +118,6 @@ next id: TA-0446
 - code: TheCanalaveLibrary.SharedUI/Stories, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
 - added: 2026-12-01
 
-### TA-0019 · bug · A group's data names no story its viewer cannot open
-- do: the group data a viewer receives names no story that viewer cannot open: another author's Draft, PendingApproval or Rejected story, or a taken-down one, is absent from its story list and its folders; a story hidden only by the viewer's mature-content setting stays, for the count-line disclosure
-- why: the group endpoint sends every filed story's id unfiltered, so an author's own draft filed into a group reaches every viewer's data though the page shows it to no one (was roadmap row 31, tracker F28)
-- code: TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Tests.Integration/GroupServiceTests.cs
-- added: 2026-12-01
-
-### TA-0020 · bug · The credit and lineage pages show no title of another author's story the viewer cannot open
-- do: a pending credit or lineage request shows the credited user or the lineage target no title of a story they cannot open, an unpublished or taken-down one included; and the requester's outgoing lineage list shows a target story that has since been unpublished, rejected or taken down without its title, the row staying so the request can still be withdrawn, while the requester's own source story keeps its title
-- why: the request lists read both sides of every link with the status and takedown filters lifted, so a hidden story's title reaches the other author, though tracker D21's fix took it out of the notifications (was roadmap row 32, tracker F29, tracker D22)
-- code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageReadService.cs, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
-- added: 2026-12-01
-
 ### TA-0021 · ruling · Long-form text has a length cap, so an unthrottled edit stays bounded
 - do: a chapter's text, a comment, a private message and every other free-text body an edit can rewrite has a length cap, checked on create and on every edit and refused past it with a validation error naming the limit, so the edits `security.md` leaves unthrottled cost no more than a bounded create
 - why: no text body has a cap, so an edit re-sanitizes and re-counts an unbounded body at a create's cost, and the rule makes the edit exemption void until the caps land (was worksheet D20)

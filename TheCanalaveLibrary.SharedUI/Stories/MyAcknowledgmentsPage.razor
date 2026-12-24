@@ -48,7 +48,14 @@
                                     <span>
                                         @(req.CreditingAuthorName is not null ? $"{req.CreditingAuthorName} " : "")
                                         credited you as <span class="font-medium">@req.RoleName</span> on
-                                        <a href="/story/@req.StoryId" class="font-medium text-(--color-action-ink) hover:underline">@req.StoryTitle</a>
+                                        @if (req.StoryTitle is null)
+                                        {
+                                            <span class="text-(--color-text-muted)">a story that isn't public</span>
+                                        }
+                                        else
+                                        {
+                                            <a href="/story/@req.StoryId" class="font-medium text-(--color-action-ink) hover:underline">@req.StoryTitle</a>
+                                        }
                                     </span>
                                     <span class="ml-auto flex gap-2">
                                         <button type="button" @onclick="() => HandleAcceptAsync(req)" disabled="@_busy"

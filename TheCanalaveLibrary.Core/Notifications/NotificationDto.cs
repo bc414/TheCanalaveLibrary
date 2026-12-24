@@ -42,13 +42,15 @@ public record NotificationDto(
     string? TargetTitle,
     /// <summary>
     /// Resolved deep-link URL for the polymorphic related entity. Null when <c>TargetTitle</c>
-    /// is null (always null together). The UI renders <c>&lt;a href="@n.TargetUrl"&gt;@n.TargetTitle&lt;/a&gt;</c>
+    /// is null, and beside the title of an author's own story whose page is closed to them too.
+    /// The UI renders <c>&lt;a href="@n.TargetUrl"&gt;@n.TargetTitle&lt;/a&gt;</c>
     /// when non-null, or plain text otherwise.
     /// </summary>
     string? TargetUrl,
     /// <summary>
     /// The single most specific entity of the event, interpreted per type; <c>0</c> = none
-    /// (owner rulings). <c>long</c> since WU-InertFeatures (report ids are <c>bigint</c>).
+    /// (owner rulings). In the recipient's feed it is <c>0</c> as well wherever <c>TargetTitle</c> is
+    /// null, so an entity they cannot open is not named by its id. <c>long</c> since WU-InertFeatures.
     /// </summary>
     long RelatedEntityId,
     bool IsRead,

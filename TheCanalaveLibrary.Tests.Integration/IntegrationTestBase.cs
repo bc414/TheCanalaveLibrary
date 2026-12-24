@@ -301,6 +301,25 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         return story.StoryId;
     }
 
+    /// <summary>The ways a published story becomes one that others can no longer open.</summary>
+    public enum Hiding { None, Draft, PendingApproval, Rejected, TakenDown }
+
+    protected async Task HideAsync(int storyId, Hiding hiding)
+    {
+        if (hiding == Hiding.None) return;
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IQueryable<Story> story = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Stories.Where(s => s.StoryId == storyId);
+        if (hiding == Hiding.TakenDown)
+        {
+            await story.ExecuteUpdateAsync(u => u
+                .SetProperty(s => s.IsTakenDown, true).SetProperty(s => s.TakedownDate, DateTime.UtcNow));
+            return;
+        }
+        StoryStatusEnum status = Enum.Parse<StoryStatusEnum>(hiding.ToString());
+        await story.ExecuteUpdateAsync(u => u.SetProperty(s => s.StoryStatusId, status));
+    }
+
     /// <summary>
     /// Inserts a bare chapter row (no <see cref="ChapterContent"/>) into <paramref name="storyId"/>
     /// and returns the new <c>ChapterId</c>. <paramref name="title"/> defaults to

@@ -47,8 +47,15 @@
                             {
                                 <li class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
                                     <span>
-                                        <a href="/story/@req.SourceStoryId" class="font-medium text-(--color-action-ink) hover:underline">@req.SourceTitle</a>
-                                        @(req.RequesterUserName is not null ? $"by {req.RequesterUserName} " : "")
+                                        @if (req.SourceTitle is null)
+                                        {
+                                            <span class="text-(--color-text-muted)">A story that isn't public</span>
+                                        }
+                                        else
+                                        {
+                                            <a href="/story/@req.SourceStoryId" class="font-medium text-(--color-action-ink) hover:underline">@req.SourceTitle</a>
+                                        }
+                                        @(req.RequesterUserName is not null ? $" by {req.RequesterUserName} " : "")
                                         wants: <span class="font-medium">@req.TypeName</span> of
                                         <a href="/story/@req.TargetStoryId" class="font-medium text-(--color-action-ink) hover:underline">@req.TargetTitle</a>
                                     </span>
@@ -88,7 +95,14 @@
                                     <span>
                                         <a href="/story/@link.SourceStoryId" class="font-medium text-(--color-action-ink) hover:underline">@link.SourceTitle</a>
                                         — <span class="font-medium">@link.TypeName</span> of
-                                        <a href="/story/@link.TargetStoryId" class="font-medium text-(--color-action-ink) hover:underline">@link.TargetTitle</a>
+                                        @if (link.TargetTitle is null)
+                                        {
+                                            <span class="text-(--color-text-muted)">a story that isn't public</span>
+                                        }
+                                        else
+                                        {
+                                            <a href="/story/@link.TargetStoryId" class="font-medium text-(--color-action-ink) hover:underline">@link.TargetTitle</a>
+                                        }
                                     </span>
                                     <span class="@StatusBadgeClass(link.Status) px-2 py-0.5 rounded-full text-xs font-medium">@StatusLabel(link.Status)</span>
                                     <button type="button" @onclick="() => HandleRemoveAsync(link)" disabled="@_busy"

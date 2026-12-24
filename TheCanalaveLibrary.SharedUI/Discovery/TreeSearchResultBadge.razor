@@ -6,9 +6,8 @@
    Privacy correction: chain-of-trust paths (HiddenGem/AuthorSpotlight — the only sets that ever
    carry a path) contain no anonymized contributor, so BOTH story and user hops render with real,
    linkable identity via the server-hydrated PathHops. A hop without a label is one the viewer
-   cannot see (rating-gated bridge story) and stays an opaque #id — the silent-bridge rule holds
-   for labels. The legacy ids-only rendering remains as the fallback when only the raw Path is
-   supplied. Indicator role per layer4-style.md "Element Roles". *@
+   cannot see: it comes without an id too and shows as an ellipsis. The legacy ids-only rendering
+   remains as the fallback when only the raw Path is supplied. Indicator role per layer4-style.md "Element Roles". *@
 
 <div class="flex flex-col items-end gap-1">
     <span class="rounded-full bg-(--color-surface-raised) px-2 py-0.5 text-xs font-medium text-(--color-text-muted) shadow-medium ring-1 ring-(--color-border)">
@@ -32,7 +31,7 @@
                 }
                 else
                 {
-                    <span class="shrink-0">#@hop.Id</span>
+                    <span class="shrink-0">…</span>
                 }
             }
         </span>
@@ -74,5 +73,5 @@
     private string PathTitle => $"Connected via {_storyHops.Count} stories";
     private string HopsTitle => PathHops is null
         ? ""
-        : string.Join(" → ", PathHops.Select(h => h.Label ?? $"#{h.Id}"));
+        : string.Join(" → ", PathHops.Select(h => h.Label ?? "…"));
 }

@@ -46,10 +46,9 @@ public class ServerStoryAcknowledgmentReadService(
         int userId = RequireAuthenticatedUser();
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        // Elevated, owner-scoped read: ignore ContentRating/IsTakenDown so an author can always see
-        // and manage credits on their own stories even if the story has since gone mature/taken-down
-        // for them (management page, not a discovery surface — mirrors GetManageDataForUserAsync
-        // for lineage).
+        // Elevated, owner-scoped read: every filter is lifted so an author can always see and manage
+        // credits on their own stories, and the credited user can always answer one (management page,
+        // not a discovery surface — mirrors GetManageDataForUserAsync for lineage).
         List<StoryAcknowledgmentOutgoingDto> outgoing = await (
             from sa in readDb.StoryAcknowledgments.IgnoreQueryFilters(["ContentRating", "IsTakenDown", "StoryStatus"])
             join story in readDb.Stories.IgnoreQueryFilters(["ContentRating", "IsTakenDown", "StoryStatus"])
@@ -74,7 +73,10 @@ public class ServerStoryAcknowledgmentReadService(
             orderby sa.DateAcknowledged descending
             select new StoryAcknowledgmentIncomingRequestDto(
                 sa.StoryId,
-                story.StoryListing != null ? story.StoryListing.StoryTitle : string.Empty,
+                // Another author's story: the filters lifted above still decide whether it is named.
+                !story.IsTakenDown && story.StoryStatusId >= StoryStatusEnum.InProgress && story.StoryStatusId <= StoryStatusEnum.OpenBeta
+                    ? story.StoryListing.StoryTitle
+                    : null,
                 story.Author != null ? story.Author.UserName : null,
                 sa.AcknowledgmentRoleId,
                 sa.AcknowledgmentRole.RoleName))

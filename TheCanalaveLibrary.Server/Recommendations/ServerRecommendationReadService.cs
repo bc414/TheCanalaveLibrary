@@ -238,8 +238,8 @@ public class ServerRecommendationReadService(
         // Returns the story ids for which the given user has written a recommendation,
         // for use as the candidate-id set on the Profile page's Recommendations tab.
         // RecommenderId is nullable (anonymous recs are allowed), so we compare int? == int.
-        // No rating gating needed — the set only determines which stories appear in the
-        // StoryDeck; the deck applies the global content-rating query filter at listing time.
+        // No rating gating: the deck applies the global content-rating query filter at listing time,
+        // and the profile's count line needs the ids that filter hides.
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
         // Class-A: a user's recommendations are profile-tab data; respect their ProfileVisibility
@@ -251,8 +251,10 @@ public class ServerRecommendationReadService(
         // interface doc promises it; without this, NeedsRevision/Rejected story-ids would leak onto
         // the public profile tab. Applies to the owner viewing their own profile too — owner
         // visibility into hidden recs lives in GetMyRecommendationsNeedingAttentionAsync.
+        IQueryable<Story> nameable = StoryVisibilityGuard.NameableStories(readDb);
         return await readDb.Recommendations
-            .Where(r => r.RecommenderId == userId && r.StatusId == ApprovedStatusId)
+            .Where(r => r.RecommenderId == userId && r.StatusId == ApprovedStatusId
+                        && nameable.Any(s => s.StoryId == r.StoryId))
             .Select(r => r.StoryId)
             .Distinct()
             .ToListAsync();

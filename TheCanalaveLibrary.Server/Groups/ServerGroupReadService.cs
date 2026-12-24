@@ -67,6 +67,8 @@ public class ServerGroupReadService(
             groups = groups.IgnoreQueryFilters(["GroupAudience"]);
         }
 
+        IQueryable<Story> nameable = StoryVisibilityGuard.NameableStories(readDb);
+
         // Audience filter applied automatically otherwise. Returns null if not visible or not found.
         var row = await groups
             .Where(g => g.GroupId == groupId)
@@ -83,6 +85,7 @@ public class ServerGroupReadService(
                 AdminCount = g.GroupMembers.Count(m => m.Role == GroupRole.Admin),
                 g.DateCreated,
                 Stories = g.GroupStories
+                    .Where(gs => nameable.Any(s => s.StoryId == gs.StoryId))
                     .Select(gs => new GroupStoryDto(gs.GroupStoryId, gs.StoryId))
                     .ToList()
             })
@@ -186,6 +189,7 @@ public class ServerGroupReadService(
         // Creates its own context — callers' contexts are already disposed or mid-use by the time
         // this runs; helper-owns-context keeps the per-method rule uniform.
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
+        IQueryable<Story> nameable = StoryVisibilityGuard.NameableStories(readDb);
 
         // Flat load — includes each folder's direct story assignments.
         var flatFolders = await readDb.GroupFolders
@@ -199,7 +203,10 @@ public class ServerGroupReadService(
                 f.Name,
                 f.MaxRating,
                 f.SortOrder,
-                Stories = f.GroupStories.Select(gs => new GroupStoryDto(gs.GroupStoryId, gs.StoryId)).ToList()
+                Stories = f.GroupStories
+                    .Where(gs => nameable.Any(s => s.StoryId == gs.StoryId))
+                    .Select(gs => new GroupStoryDto(gs.GroupStoryId, gs.StoryId))
+                    .ToList()
             })
             .ToListAsync();
 

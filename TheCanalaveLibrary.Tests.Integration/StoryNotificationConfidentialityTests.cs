@@ -37,8 +37,6 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
         _readerId = await SeedUserAsync("d21-reader");
     }
 
-    public enum Hiding { None, Draft, PendingApproval, Rejected, TakenDown }
-
     public enum ChapterHiding { None, StoryDraft, StoryTakenDown, ChapterUnpublished }
 
     /// <summary>Story-kind types whose recipient is always the referenced story's author.</summary>
@@ -210,7 +208,7 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
                 new CreateStoryLineageDto { SourceStoryId = draftId, TargetStoryId = targetId, TypeId = 1 });
 
         NotificationDto dto = await SingleAsync(_readerId, NotificationTypeEnum.StoryLineageRequested);
-        dto.RelatedEntityId.Should().Be(draftId);
+        dto.RelatedEntityId.Should().Be(0, "the draft is not named by its id either");
         dto.TargetTitle.Should().BeNull();
         dto.TargetUrl.Should().BeNull();
     }
@@ -302,32 +300,6 @@ public class StoryNotificationConfidentialityTests(PostgresFixture postgres) : I
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().StoryListings
             .Where(l => l.StoryId == storyId).Select(l => l.StoryTitle).SingleAsync();
-    }
-
-    private async Task HideAsync(int storyId, Hiding hiding)
-    {
-        switch (hiding)
-        {
-            case Hiding.None: return;
-            case Hiding.TakenDown:
-            {
-                using IServiceScope scope = Factory.Services.CreateScope();
-                ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                Story story = await db.Stories.SingleAsync(s => s.StoryId == storyId);
-                story.IsTakenDown = true;
-                story.TakedownDate = DateTime.UtcNow;
-                await db.SaveChangesAsync();
-                return;
-            }
-            default:
-                await SetStatusAsync(storyId, hiding switch
-                {
-                    Hiding.Draft => StoryStatusEnum.Draft,
-                    Hiding.PendingApproval => StoryStatusEnum.PendingApproval,
-                    _ => StoryStatusEnum.Rejected,
-                });
-                return;
-        }
     }
 
     /// <summary>Sets the status directly; a published status gets its publish stamp (ck_stories_published_date).</summary>

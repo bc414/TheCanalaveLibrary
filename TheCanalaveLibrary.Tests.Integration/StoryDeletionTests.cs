@@ -335,7 +335,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         using IServiceScope scope = Factory.Services.CreateScope();
         NotificationDto[] feed = await scope.ServiceProvider.GetRequiredService<INotificationReadService>()
             .GetNotificationsAsync(1, 20);
-        NotificationDto row = feed.Should().ContainSingle(n => n.RelatedEntityId == _storyId).Subject;
+        NotificationDto row = feed.Should().ContainSingle(n => n.NotificationTypeId == NotificationTypeEnum.NewStoryByFollowedUser).Subject;
         (row.TargetTitle, row.TargetUrl).Should().Be(((string?)null, (string?)null),
             "a dangling RelatedEntityId resolves to no title and no link, never a throw (the story-deletion ruling's accepted dangle)");
     }

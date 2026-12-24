@@ -4,8 +4,10 @@ namespace TheCanalaveLibrary.Core;
 /// Full display DTO for the group page (<c>/group/{GroupId}/{*Slug}</c>).
 /// <see cref="CreatorDisplayName"/> is nullable (creator may be deleted — SET NULL on User delete).
 /// <see cref="FolderTree"/> is the root-level folders; each folder carries its own nested children.
-/// <see cref="Stories"/> carries every story in the group with its <see cref="GroupStoryDto.GroupStoryId"/>
-/// (visible to every viewer — visibility was never gated; only the group/folder write actions are).
+/// <see cref="Stories"/> carries the group's stories, each with its <see cref="GroupStoryDto.GroupStoryId"/>,
+/// for every viewer (only the group/folder write actions are gated). Another author's unpublished story and
+/// a taken-down one are left out, here and in the folders; one that only the viewer's mature setting hides
+/// is not, for the page's count line.
 /// <see cref="AdminCount"/> is how many members hold <see cref="GroupRole.Admin"/>: 0 is the admin-less
 /// waiting state (owner ruling) that shows a moderator the rescue panel, and 1 makes that
 /// admin's Leave warn first (WU-UserDeletion, 2026-10-13).

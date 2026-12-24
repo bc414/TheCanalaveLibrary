@@ -20,11 +20,12 @@ public record StoryAcknowledgmentOutgoingDto(
 /// RECIPIENT (<see cref="AcknowledgmentRoleId"/> row's <c>AcknowledgedUserId</c> is the caller) —
 /// the approval-inbox half of the owner-wide management page. <see cref="CreditingAuthorName"/>
 /// is the story's author (nullable — a deleted account leaves the request orphaned but still
-/// visible/declinable).
+/// visible/declinable). <see cref="StoryTitle"/> is null while the story is unpublished or taken
+/// down: the request can still be answered, but the recipient cannot open the story.
 /// </summary>
 public record StoryAcknowledgmentIncomingRequestDto(
     int StoryId,
-    string StoryTitle,
+    string? StoryTitle,
     string? CreditingAuthorName,
     short RoleId,
     string RoleName);

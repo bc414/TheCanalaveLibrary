@@ -149,7 +149,7 @@ public class ServerNotificationReadService(
                 r.SourceUserName,
                 target.Title,
                 target.Url,
-                r.RelatedEntityId,
+                target.Title is null ? 0 : r.RelatedEntityId, // what cannot be named is not named by its id either
                 r.IsRead,
                 r.DateCreated,
                 r.Collapsed,

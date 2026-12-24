@@ -232,9 +232,9 @@ public class ServerTreeSearchReadService(
     /// chain-of-trust paths carry no anonymized contributor — every hop is a public curated
     /// act — so BOTH story and user hops render real identity. Labels come from
     /// <see cref="IManualTreeSearchReadService.GetNodeDisplaysAsync"/>, whose story lookup rides
-    /// the viewer-filtered Stories DbSet: a rating-gated bridge story yields no label and the
-    /// UI keeps it an opaque <c>#id</c> — the silent-bridge rule holds for LABELS even though
-    /// hop ids were always present in the raw path.
+    /// the viewer-filtered Stories DbSet: a bridge the viewer cannot see (a story their mature setting
+    /// hides, or one unpublished or taken down since the mart's rebuild) yields no label. Such a hop
+    /// goes out without its id either, and the raw path, which holds that id, not at all.
     /// </summary>
     private async Task<TreeSearchListingItemDto[]> AttachPathHopsAsync(
         TreeSearchListingItemDto[] items, CancellationToken ct)
@@ -250,11 +250,14 @@ public class ServerTreeSearchReadService(
         Dictionary<int, string> storyLabels = displays.Stories.ToDictionary(d => d.EntityId, d => d.Title);
         Dictionary<int, string> userLabels = displays.Users.ToDictionary(d => d.EntityId, d => d.Title);
 
-        return [.. items.Select(i => !parsed.TryGetValue(i.Story.StoryId, out var hops) ? i : i with
+        return [.. items.Select(i =>
         {
-            PathHops = [.. hops.Select(h => new TreeSearchPathHopDto(
-                h.IsStory, h.NodeId,
-                h.IsStory ? storyLabels.GetValueOrDefault(h.NodeId) : userLabels.GetValueOrDefault(h.NodeId)))],
+            if (!parsed.TryGetValue(i.Story.StoryId, out var nodes)) return i;
+            TreeSearchPathHopDto[] hops = [.. nodes.Select(n =>
+                (n.IsStory ? storyLabels : userLabels).TryGetValue(n.NodeId, out string? label)
+                    ? new TreeSearchPathHopDto(n.IsStory, n.NodeId, label)
+                    : new TreeSearchPathHopDto(n.IsStory, null, null))];
+            return i with { Path = hops.All(h => h.Id is not null) ? i.Path : null, PathHops = hops };
         })];
     }
 

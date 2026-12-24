@@ -11,7 +11,7 @@ Nothing here is for Brian's hands-on pass of the site: that pass is free use, wi
 
 when values: beta, launch
 
-next id: TO-0014
+next id: TO-0015
 
 ## Entries
 
@@ -79,3 +79,9 @@ next id: TO-0014
 - why: `.claude/rules/features/identity.md` keeps external login because Brian intends to support it, but it works only once the site is registered as an OAuth client with a provider, an account with an outside party that only he can choose and hold; once one is configured, the build drives its sign-in and callback end to end (was tracker H9, MA-610)
 - code: TheCanalaveLibrary.Server/Identity/Shared/ExternalLoginPicker.razor, TheCanalaveLibrary.Server/Identity/Pages/ExternalLogin.razor, TheCanalaveLibrary.Server/Program.cs
 - added: 2026-12-01
+
+### TO-0014 · decide · beta · Whether a series' data keeps carrying the ids of the stories its viewer cannot open
+- meanwhile: the data behind a series' page carries every entry's id, another author's unpublished story and a taken-down one included, and the page shows none of these; no title goes out
+- why: `.claude/rules/features/series.md` keeps `SeriesDetailDto.OrderedStoryIds` the raw set, picked on 2026-07-11 after the group's data, which since TA-0019 leaves such ids out; an unattended build follows a pick as written, so the series was left as it is
+- code: TheCanalaveLibrary.Server/Series/ServerSeriesReadService.cs, TheCanalaveLibrary.Core/Series/SeriesDetailDto.cs
+- added: 2026-12-24

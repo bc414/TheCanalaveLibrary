@@ -23,6 +23,7 @@ public enum BlogPostKind : short
 /// <c>ChapterReadingDto.ViewerHasCompletedStory</c>): true only when the post is story-linked and
 /// the signed-in viewer's <c>UserStoryInteraction.IsCompleted</c> is set for that story. Gates the
 /// spoiler interstitial's reveal path — false for anonymous viewers and non-story-linked posts.
+/// A linked story that is taken down, or that is another author's unpublished one, counts as no link.
 /// <see cref="Kind"/> names the subtype: the profile-post editor (<c>/blog/{id}/edit</c>) serves
 /// <see cref="BlogPostKind.Profile"/> only, so the page offers Edit for that kind alone
 /// (WU-TptHardDelete).

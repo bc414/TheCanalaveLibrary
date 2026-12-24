@@ -94,10 +94,12 @@ public class ServerUserStoryInteractionReadService(
         if (!await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, activeUser, userId))
             return [];
 
+        IQueryable<Story> nameable = StoryVisibilityGuard.NameableStories(readDb);
         return await readDb.UserStoryInteractions
             .Where(i => i.UserId == userId
                         && i.IsFavorite
-                        && (includePrivate || !i.IsHiddenFavorite))
+                        && (includePrivate || !i.IsHiddenFavorite)
+                        && nameable.Any(s => s.StoryId == i.StoryId))
             .Select(i => i.StoryId)
             .ToListAsync();
     }

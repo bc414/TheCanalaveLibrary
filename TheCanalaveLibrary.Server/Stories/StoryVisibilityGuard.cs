@@ -63,8 +63,9 @@ public static class StoryVisibilityGuard
     /// <para>
     /// The two axes are not the same thing, and <c>ReadOnlyApplicationDbContext</c> says so:
     /// <c>StoryStatus</c>/<c>IsTakenDown</c> are confidentiality and no consent ever bypasses them,
-    /// whereas <c>ContentRating</c> is consent and a reveal does. Reads always want the full
-    /// <see cref="IsStoryVisibleAsync"/>. This exists for the write paths that are deliberately
+    /// whereas <c>ContentRating</c> is consent and a reveal does. A read of a story's content always
+    /// wants the full <see cref="IsStoryVisibleAsync"/>. This exists for the id of a story related to
+    /// something else (<see cref="NameableStories"/>) and for the write paths that are deliberately
     /// rating-permissive — <c>ServerRecommendationWriteService.SubmitAsync</c> has documented since
     /// WU29 that a reader with mature content off may still recommend an M-rated story. Use this only
     /// where such a decision is already recorded; anywhere else, use the full predicate.
@@ -72,9 +73,18 @@ public static class StoryVisibilityGuard
     /// </summary>
     public static Task<bool> IsStoryPublishedAsync(
         ReadOnlyApplicationDbContext readDb, IActiveUserContext viewer, int storyId) =>
-        readDb.Stories
-            .IgnoreQueryFilters(["ContentRating"]) // deliberate: consent axis not applied here
-            .AnyAsync(s => s.StoryId == storyId);
+        NameableStories(readDb).AnyAsync(s => s.StoryId == storyId);
+
+    /// <summary>
+    /// The stories whose ids a list may hand to this viewer (a group's, a profile's favorites): the
+    /// confidentiality axis only, as <see cref="IsStoryPublishedAsync"/>. One that only the viewer's
+    /// mature setting hides stays in, since the page's count line is made from its id. Capture it
+    /// outside the query's lambdas. Lifting a filter lifts it for the whole query, so a query that lifts
+    /// <c>StoryStatus</c> or <c>IsTakenDown</c> itself, as the credit and lineage manage reads do, gets
+    /// nothing from this and states the rule in its projection.
+    /// </summary>
+    public static IQueryable<Story> NameableStories(ReadOnlyApplicationDbContext readDb) =>
+        readDb.Stories.IgnoreQueryFilters(["ContentRating"]); // deliberate: consent axis not applied here
 
     /// <summary>
     /// True when the viewer may see this chapter: its story is visible AND the chapter is published

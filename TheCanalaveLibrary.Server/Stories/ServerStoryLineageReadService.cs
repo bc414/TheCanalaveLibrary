@@ -51,9 +51,10 @@ public class ServerStoryLineageReadService(
         int userId = RequireAuthenticatedUser();
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
-        // Elevated, owner-scoped read: ignore ContentRating/IsTakenDown on both sides so an author
-        // can always see and manage their own links even if the other side's story has since gone
-        // mature/taken-down for them (this is a management page, not a discovery surface).
+        // Elevated, owner-scoped read: every filter is lifted on both sides so an author can always see
+        // and manage their own links whatever has become of the other side's story (this is a management
+        // page, not a discovery surface). Whether another author's story is named is still decided by
+        // the status and the takedown, in the projections.
         List<StoryLineageOutgoingDto> outgoing = await (
             from sl in readDb.StoryLineages.IgnoreQueryFilters(["ContentRating", "IsTakenDown", "StoryStatus"])
             join source in readDb.Stories.IgnoreQueryFilters(["ContentRating", "IsTakenDown", "StoryStatus"])
@@ -66,7 +67,10 @@ public class ServerStoryLineageReadService(
                 sl.SourceStoryId,
                 source.StoryListing != null ? source.StoryListing.StoryTitle : string.Empty,
                 sl.TargetStoryId,
-                target.StoryListing != null ? target.StoryListing.StoryTitle : string.Empty,
+                target.AuthorId == userId
+                || (!target.IsTakenDown && target.StoryStatusId >= StoryStatusEnum.InProgress && target.StoryStatusId <= StoryStatusEnum.OpenBeta)
+                    ? target.StoryListing.StoryTitle
+                    : null,
                 sl.RelationshipTypeId,
                 sl.RelationshipType.TypeName,
                 sl.StatusId))
@@ -82,7 +86,9 @@ public class ServerStoryLineageReadService(
             orderby sl.DateCreated descending
             select new StoryLineageIncomingRequestDto(
                 sl.SourceStoryId,
-                source.StoryListing != null ? source.StoryListing.StoryTitle : string.Empty,
+                !source.IsTakenDown && source.StoryStatusId >= StoryStatusEnum.InProgress && source.StoryStatusId <= StoryStatusEnum.OpenBeta
+                    ? source.StoryListing.StoryTitle
+                    : null,
                 source.Author != null ? source.Author.UserName : null,
                 sl.TargetStoryId,
                 target.StoryListing != null ? target.StoryListing.StoryTitle : string.Empty,
