@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0378
+next id: TA-0379
 
 ## Entries
 
@@ -995,4 +995,10 @@ next id: TA-0378
 - do: once the page of comments is turned, a refused edit or reply, or one whose text comes while another save is on its way, says which comment it was about, as it does once its box is closed, and the way back to that page opens no box that holds the old text
 - why: turning the page takes the box off the screen but leaves it marked as open, so a refusal stands under other comments with its reason alone, one turned away for another save is not told at all, and the box is there again on the way back without what was typed in it; found by the reading of TA-0373's builder and finisher on 2026-12-24, not driven, older than that item
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
+- added: 2026-12-24
+
+### TA-0378 · bug · Once the session has ended, two shelves of /bookshelves say that they are empty
+- do: in WebAssembly, the Recommendations and the Hidden Gems shelf of /bookshelves, opened after the session has ended, say that it has ended as the shelves of read and favourite stories do, never that there are no stories; and the reader's own recommendations that need attention are not left out without a word there
+- why: the three reads of the viewer's own recommendations (`/api/recommendations/mine/...`) take a call without a session and answer it with nothing, while the other shelves' read is refused, so the reader's shelf looks emptied; found by TA-0212's finisher's reading on 2026-12-24, not driven, older than that item, which gated the read of a follow for the same reason
+- code: TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor
 - added: 2026-12-24
