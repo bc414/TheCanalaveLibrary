@@ -51,8 +51,10 @@
     </header>
 
     @* data-renderer: Static in the prerender, Server or WebAssembly once the page renders interactively;
-       the smoke tier waits on it for that render and its mode. *@
-    <main id="main-content" class="flex-1" data-renderer="@RendererInfo.Name">
+       the smoke tier waits on it for that render and its mode.
+       scroll-mt-34, here and on what else a link scrolls to: it stops below the top bar at its tallest, three rows on
+       a phone. Not a scroll-padding on the page, which would move it whenever the focus reaches the bar itself. *@
+    <main id="main-content" class="flex-1 scroll-mt-34" data-renderer="@RendererInfo.Name">
         <div class="px-4 pt-4">
             <CanalaveErrorBoundary Label="chrome" Compact="true">
                 <AccountStatusBanner />

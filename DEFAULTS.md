@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0059
+next id: DF-0060
 
 ## Entries
 
@@ -344,4 +344,10 @@ next id: DF-0059
 - default: as accepted: a step that follows the commit and that the answer does not wait for, a counter, a notification, a badge or a cleanup, has its failure caught and logged as a warning, and a read that only such a step needs is made under the same catch or before the write
 - why: answered as a refusal, it has the caller make a stored write a second time; `PostCommitCounterTests` of the unit tests finds a counter moved by an amount outside `PostCommitCounter.MoveAsync`, but not one set to a new total, a read made after the write, or any other step
 - code: TheCanalaveLibrary.Server/Data/PostCommitCounter.cs, TheCanalaveLibrary.Tests.Unit/PostCommitCounterTests.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-24
+
+### DF-0059 · convention · What keeps a place that a link scrolls to clear of the sticky top bar
+- default: a scroll margin on the place itself, sized to the bar at its tallest, as on the main content and the sections of /tags; never a scroll padding on the page
+- why: the bar is sticky, so a padding on the page moves it up each time the keyboard's focus reaches a link or button of the bar; nothing fails when a new place that a link scrolls to has no margin, and its heading stops under the bar
+- code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/in-page-link.js
 - taken: 2026-12-24

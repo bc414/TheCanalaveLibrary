@@ -44,7 +44,7 @@ else
             <nav class="mb-6 flex flex-wrap gap-2" aria-label="Tag type navigation">
                 @foreach (var g in unboundedGroups)
                 {
-                    <a href="#tag-section-@g.TagType.ToString().ToLowerInvariant()"
+                    <a href="tags#tag-section-@g.TagType.ToString().ToLowerInvariant()"
                        class="rounded-full border border-(--color-border) px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover) transition-colors">
                         @TagTypeLayout.Label(g.TagType)
                     </a>
@@ -73,7 +73,7 @@ else
 
             @if (unbounded)
             {
-                <details id="@sectionId" class="mb-6 group" open="@(group.Nodes.Count <= 20)">
+                <details id="@sectionId" class="mb-6 scroll-mt-34 group" open="@(group.Nodes.Count <= 20)">
                     <summary class="cursor-pointer list-none">
                         <h2 class="inline text-lg font-semibold text-text">@TagTypeLayout.Label(group.TagType)</h2>
                         <span class="ml-2 text-sm text-(--color-text-muted)">(@group.Nodes.Count)</span>
