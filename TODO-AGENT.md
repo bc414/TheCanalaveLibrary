@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0450
+next id: TA-0453
 
 ## Entries
 
@@ -1373,4 +1373,21 @@ next id: TA-0450
 - do: taking a vouch back asks first where the vouch has a note, saying that the note goes with it for good, on the member's page and in the list of vouches on one's own profile, and a vouch without a note is taken back at one press, as now; Delete on a story arc in the story editor asks first, naming the arc
 - why: the vouch's row is deleted with the note its giver wrote in the rich text box, and `✓ Vouched` does not even say that pressing it takes the vouch back; an arc's Delete stands right beside its Save and takes the arc's title and chapters, while every other button named Delete asks; found by reading by TA-0429's builder and its fidelity reviewer on 2026-12-24
 - code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchList.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- added: 2026-12-24
+
+### TA-0450 · bug · A member is told of a reply that they cannot open
+- do: a reply posted where the person replied to can no longer read it sends them no `replied to your comment`: one the owner posts on their wall while it is off or their profile is private, and one an author posts under a profile post or a chapter of theirs that readers cannot open; a reply on something hidden only by its rating or a group's audience is still told
+- why: the notification goes to the parent comment's author whatever they may see, so it announces what nobody but its writer can read, and with no link; a private author's new post already tells nobody, for the same reason; found by reading by TA-0058's builder on 2026-12-24 and seen that day by its correctness reviewer, whose reply as the owner of a wall that is off stood in the other member's /notifications with no link, the other places by reading; older than that item
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Profiles/ProfileVisibilityGuard.cs
+- added: 2026-12-24
+
+### TA-0451 · bug · A comment or a recommendation can be reported by someone who may not see it
+- do: a report on a comment or a recommendation is refused as not found where the reporter may not see what it stands on (a wall that is off, a private profile, a story, chapter or post readers cannot open, a group or a story hidden by its rating), as a report on a story, a post, a profile and a private message is, and is still taken on one that a moderator has removed
+- why: `RequireReportableTargetAsync` says that everything hidden but for a takedown is refused, and for these two asks only whether the row exists, so any signed-in caller who counts up the ids can put a private wall's comments in front of the moderators and learn which ids exist, the mistake corrected for private messages on 2026-10-13; found by reading by TA-0058's builder on 2026-12-24 and seen that day by its correctness reviewer, whose report as another member on the owner's own note on a wall that is off was accepted while one on an id that does not exist answered 404, the recommendation by reading; older than that item; the like's guard, `IsCommentContextVisibleAsync`, already answers the question for a comment
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Tests.Integration/ParentVisibilityContractTests.cs
+- added: 2026-12-24
+
+### TA-0452 · polish · The site's own words stand straight on the page background in some places
+- do: no line of the site's own text stands straight on the page background, as `.claude/rules/layers/style.md` has it for wayfinding and empty states: the profile page's empty tabs and its `Verify me elsewhere` line, the comment section's and the recommendation section's loading and empty lines, and the others a search of the pages finds, sit on a plaque or in a container
+- why: these are bare paragraphs in a tab body or section that has no surface of its own; found by TA-0058's fidelity reviewer on 2026-12-24, the profile page's by its markup and the two sections' by its finisher's reading, older than that item, whose own notice stands in a container
 - added: 2026-12-24
