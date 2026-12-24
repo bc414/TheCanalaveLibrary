@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0362
+next id: TA-0368
 
 ## Entries
 
@@ -865,6 +865,7 @@ next id: TA-0362
 - do: once a moderator has revoked or restored a user's auto-approve, the list of reported users on the look-up shows the report which that change filed, as it does after a warning, and says that it is out of date where it could not be read again
 - why: the change files a report on the user as its record, but the page reads only the account again after it, so the list lacks that row until another action or a full load reads it; seen on the circuit by TA-0316's correctness reviewer on 2026-12-23, where the user's own page listed four reports and the look-up three; older than that item
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
 ### TA-0342 · bug · A double click on a row's Remove takes the next row off too
@@ -907,12 +908,14 @@ next id: TA-0362
 - do: in the chapter menu of the reading page, the author's own draft chapters are shown greyed as now and are no link, for the keyboard and a screen reader as for the mouse, like the arrow to a previous or next chapter that does not exist
 - why: a draft has no reading page, and its entry is a link to one that only `pointer-events-none` keeps the mouse from, so the Tab key reaches it and Enter leaves the chapter for Not Found; the link's address seen by TA-0240's correctness reviewer in the browser on 2026-12-24, the rest by reading, its finisher's too; older than that item
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterNavigation.razor, TheCanalaveLibrary.Tests.RazorComponents/ChapterNavigationTests.cs
+- blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
 ### TA-0349 · bug · A hidden spoiler is read out by a screen reader, and the keyboard reaches the links in it
 - do: while a chapter comment or a blog post marked as a spoiler is hidden, its text is hidden from a screen reader and no link in it can be reached by the keyboard, until Reveal spoiler has shown it
 - why: the text is only blurred and kept from the mouse by `pointer-events-none`, so a reader who uses a screen reader hears the spoiler before being asked, and the Tab key goes through the links under the blur; found by TA-0240's finisher on 2026-12-24 by reading, not driven; older than that item
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor
+- blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
 ### TA-0350 · bug · A long chapter title or tag name without a space still pushes its row out
@@ -931,6 +934,7 @@ next id: TA-0362
 - do: in the arc preview of the story editor, a chapter that begins an arc shows its own title and the arc's side by side, each shortened with an ellipsis where the two do not fit
 - why: the arc's title carries `shrink-0 truncate`, so it is never shortened: it is cut at the box's edge without an ellipsis and squeezes the chapter's title to nothing; seen by TA-0229's correctness reviewer on 2026-12-24 in the browser on /story/1/edit at 1280 pixels
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
 ### TA-0353 · bug · A comment with nothing in it is posted once Bold has been pressed in the editor
@@ -964,8 +968,8 @@ next id: TA-0362
 - added: 2026-12-24
 
 ### TA-0358 · polish · Five notifications that fail after their write are logged as errors, not warnings
-- do: a notification that fails after a write that is stored is logged as a warning, as the logging conventions say of every best-effort step, when a credit is asked for, a lineage link is asked for or approved, a spotlight slot is granted and a fanon link invites authors
-- why: the write went through and the loss is accepted by design, so an error in the log sends whoever reads it after nothing, while the same failure in every other service is a warning; found by TA-0268's finisher on 2026-12-24 by reading
+- do: a notification that fails after a write that is stored is logged as a warning, as the logging conventions say of every best-effort step, when a credit is asked for, a lineage link is asked for or approved, a spotlight slot is granted and a fanon link invites authors; and a test has the read of a story's author fail after a recommendation is revised, whose answer stays accepted
+- why: the write went through and the loss is accepted by design, so an error in the log sends whoever reads it after nothing, while the same failure in every other service is a warning; found by TA-0268's finisher on 2026-12-24 by reading; the missing test by its second look, which found that code right by reading
 - code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - added: 2026-12-24
 
@@ -985,4 +989,41 @@ next id: TA-0362
 - do: /tags, the bookshelves and the tree search pages (`/discover/me`, `/discover/user/{id}`, `/discover/story/{id}`) each have one `h1` that names the page, as the other pages have
 - why: the router moves the focus to the new page's `h1` after an in-app move (`FocusOnNavigate`), which on these finds none, so a screen reader is not told that the page changed and has no main heading to go to; /tags seen by TA-0241's correctness reviewer in the browser on 2026-12-24, the others by its finisher's search of every page and the components it is made of for an `h1`
 - code: TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
+- added: 2026-12-24
+
+### TA-0362 · bug · A signed-out visitor is offered Read It Later and Ignore on every story card, and a press ends in an error
+- do: a viewer who is not signed in is shown no Read It Later, Ignore or other mark on a story card, wherever cards are shown, as on a story's own page; a signed-in viewer sees them as now
+- why: the card shows the buttons to everyone while the save needs a member, so a new visitor's press answers `Something went wrong on our end` with an error id, and in WebAssembly, by reading, that a session they never had has ended; the story's page hides its own for this reason; seen by TA-0261's second look on the circuit on /discover/story/5 on 2026-12-23
+- code: TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
+- added: 2026-12-24
+
+### TA-0363 · bug · A long username makes every page scroll sideways on a phone
+- do: a username of any length the site allows, 32 characters of it without a break included, keeps the top bar inside the window at every width from 320 pixels up, and a comment's author row inside its comment; so does every other row that shows a username, and `LongWordTests` no longer passes usernames over
+- why: the user menu's button shows the name whole in a row that does not wrap, and the box beside a comment's avatar has no `min-w-0`; seen by TA-0229's and TA-0241's second looks in the browser on 2026-12-24: at 375 pixels every page was wider than the window for a name of 19 characters or more, by 147 pixels at 320 for one of 32, and with the top bar hidden a comment's author row still was; any other row by reading
+- code: TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs
+- added: 2026-12-24
+
+### TA-0364 · bug · A component test of an editor opened again after a cancel fails now and then
+- do: `CancelledEditorTests.OpeningTheEditorAgain_TakesAwayTheMessageThatCameAfterItsCancel` passes in every run of its whole tier, the recommendation's editor with a session that has ended included, by waiting for the page to be drawn after the editor is opened again, and every other test that raises a callback through `LateAnswerTests.RaiseNth` and asserts right after it waits likewise
+- why: it failed in one of four runs of the tier by TA-0263's second look on 2026-12-24, the old message still shown, and in none of six runs of its class alone, so a full check can turn red for no fault in the code; by reading, `RaiseNth` starts the callback without waiting for it, and the assertion can come before the page is drawn anew; not reproduced since
+- code: TheCanalaveLibrary.Tests.RazorComponents/CancelledEditorTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LateAnswerTests.cs
+- added: 2026-12-24
+
+### TA-0365 · polish · Every Remove button on the story form has the same name for a screen reader
+- do: the button that takes a tag, a character or a pairing away names what it takes away, as `Remove Bulbasaur` does, wherever a tag's chip or one of these rows is shown with it
+- why: each tag's button is named `Remove tag` and each character's and pairing's `Remove`, so a screen-reader user cannot tell which row a button belongs to; seen by TA-0263's second look on 2026-12-24 on /story/new with four characters, where four buttons had one name
+- code: TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor
+- added: 2026-12-24
+
+### TA-0366 · polish · A single chapter folded away on the story page is counted as `1 read chapters`
+- do: the line that stands for folded chapters on a story's page says `1 read chapter hidden` or `1 chapter hidden` for one, and the plural for more
+- why: the wording is always the plural; seen by TA-0263's second look on 2026-12-24 after one chapter in a list of fourteen was marked read
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
+- blocked: small, for the batch outside the run, 2026-12-24
+- added: 2026-12-24
+
+### TA-0367 · bug · An action on a group's folders that went through is not said to have, once the group can no longer be seen
+- do: on a group's folders page and on a list's own page, an action that was stored, and whose reload then finds that the group or the list is gone or no longer the viewer's to see, is said to have gone through beside the word that the subject is gone; and a new folder that was stored while another action's reload found the group gone is told as stored, not as an error
+- why: only `This group doesn't exist or isn't visible to you.` is shown, so an admin cannot tell whether the move was made; seen by TA-0317's second look on the circuit on 2026-12-24, where a folder's move was stored after the group's audience had been changed; the list's page and the new folder, whose handler reads the group after its answer without asking whether it is still there, by reading
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-24
