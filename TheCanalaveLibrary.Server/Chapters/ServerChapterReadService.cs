@@ -87,6 +87,7 @@ public class ServerChapterReadService(
                 cc.SortOrder,
                 cc.VersionName,
                 cc.PublishDate,
+                cc.Chapter.IsPublished,
                 // Previous chapter: the largest ChapterNumber still less than this one.
                 cc.Chapter.Story.Chapters
                     .Where(prev => prev.IsPublished && prev.ChapterNumber < cc.Chapter.ChapterNumber)
@@ -383,6 +384,7 @@ public class ServerChapterReadService(
                     cc.SortOrder,
                     cc.VersionName,
                     cc.PublishDate,
+                    cc.Chapter.IsPublished,
                     null,  // prev/next not needed for the editing surface
                     null,
                     cc.Chapter.Story.Rating,

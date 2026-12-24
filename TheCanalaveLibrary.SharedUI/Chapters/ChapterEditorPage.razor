@@ -46,7 +46,7 @@ else
             {
                 <a href="@ReturnUrl"
                    class="text-sm text-(--color-action-ink) hover:underline">
-                    @(IsPublished == true ? "← Back to reading" : "← Back to the story")
+                    @(ReturnsToReading ? "← Back to reading" : "← Back to the story")
                 </a>
             }
         </div>
@@ -98,7 +98,7 @@ else
         {
             <div class="mb-4 flex items-center gap-3">
                 <span class="text-sm font-semibold text-(--color-text)">Status:</span>
-                @if (IsPublished == true)
+                @if (IsPublished)
                 {
                     <span class="text-sm text-(--color-text-muted)">Published</span>
                     <button type="button" class="text-sm text-(--color-danger) hover:underline"
@@ -192,7 +192,9 @@ else
     [PersistentState] public Rating? StoryRating { get; set; }
     [PersistentState] public ChapterVersionDto[]? Versions { get; set; }
     [PersistentState] public ChapterReadingDto? EditSource { get; set; }
-    [PersistentState] public bool? IsPublished { get; set; }
+
+    // As last read, or as this page's own Publish or Unpublish left it: another tab may have changed it since.
+    private bool IsPublished => EditSource?.IsPublished == true;
 
     // The number the chapter holds, as last read by its version's id. The address's may be another chapter's by now:
     // a move or a delete in another tab renumbers the story's chapters.
@@ -310,15 +312,6 @@ else
 
             _chapterId = EditSource.ChapterId;
 
-            // Publish state from TOC (GetChapterForEditAsync doesn't carry IsPublished; skipped
-            // when restored).
-            if (IsPublished is null)
-            {
-                IReadOnlyList<ChapterTocEntryDto> toc = await ChapterService.GetChapterTocAsync(StoryId);
-                if (_reloading) return;
-                IsPublished = toc.FirstOrDefault(e => e.ChapterNumber == CurrentNumber)?.IsPublished ?? false;
-            }
-
             // Populate the ViewModel (live editor state — never persisted) from the loaded-for-edit
             // source. RawRating = null means "Same as story (inherit)".
             _viewModel.Title             = EditSource.Title;
@@ -391,8 +384,10 @@ else
                     VersionName       = _viewModel.VersionName
                 });
                 if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-                // Where a draft's save returns to holds nothing of the chapter, so it waits for no read.
-                if (IsPublished == true ? await ReloadVersionsAfterActionAsync() : !_reloading) NavigationManager.NavigateTo(ReturnUrl);
+                // A draft, before the read or by now, leaves though the read failed or another action overtook it: the
+                // story's editor always opens, and so does the reading page of a chapter this page has just published.
+                bool wasDraft = !IsPublished;
+                if (await ReloadVersionsAfterActionAsync() || ((wasDraft || !IsPublished) && !_reloading)) NavigationManager.NavigateTo(ReturnUrl);
             }
         }
         catch (UnauthorizedAccessException)
@@ -565,7 +560,7 @@ else
         try
         {
             await ChapterService.SetPublishedAsync(_chapterId.Value, publish);
-            IsPublished = publish;
+            EditSource = EditSource! with { IsPublished = publish };
             await ReloadVersionsAfterActionAsync(); // a published chapter's back link is built from its number
         }
         catch (Exception ex)
@@ -644,10 +639,10 @@ else
         if (refusal is ChapterValidationException && !_isNew) await ReloadVersionsAfterActionAsync(refused: true);
     }
 
-    // Shows the chapter's number and versions as a change left them, the editor and what is typed in it staying as
-    // they are, but for a rating the version may no longer have. A failure is the reload's, never the refusal of an
-    // accepted change, and follows that of a refused one. True when the page may go on from what was read: it was
-    // read, and neither the page nor a later action has moved on meanwhile.
+    // Shows the chapter's number, whether it is published and its versions as a change left them, the editor and what
+    // is typed in it staying as they are, but for a rating the version may no longer have. A failure is the reload's,
+    // never the refusal of an accepted change, and follows that of a refused one. True when the page may go on from
+    // what was read: it was read, and neither the page nor a later action has moved on meanwhile.
     private async Task<bool> ReloadVersionsAfterActionAsync(bool refused = false)
     {
         int read = ++_versionReads;
@@ -682,11 +677,14 @@ else
         }
     }
 
-    // Where the editor returns its author: the reading page answers not found for an unpublished
-    // chapter, even to its author, so a draft returns to the story's editor, where it is listed. The version is
+    // The reading page answers not found for an unpublished chapter, even to its author, and an Unpublish still on its
+    // way may be stored before that page asks.
+    private bool ReturnsToReading => IsPublished && !_inFlight.Contains("unpublish");
+
+    // Where the editor returns its author: a draft to the story's editor, where it is listed. The version is
     // the one edited, as last read: an address without a version's number means the default, which another may be by now.
     private string ReturnUrl =>
-        IsPublished != true ? $"/story/{StoryId}/edit"
+        !ReturnsToReading ? $"/story/{StoryId}/edit"
         : _currentVersion is { IsPrimary: false } version ? $"/story/{StoryId}/{CurrentNumber}/{version.VersionOrder}"
         : $"/story/{StoryId}/{CurrentNumber}";
 

@@ -452,12 +452,6 @@ next id: TA-0340
 - blocked: settled page by page as the shared loader reaches its pages, by TA-0318, 2026-12-23
 - added: 2026-12-22
 
-### TA-0239 · bug · Saving a chapter that another tab unpublished ends on Page not found
-- do: a chapter's save, and the editor's back link after an action in it, lead to the story's editor when the chapter is a draft by then, wherever it was unpublished, and to the chapter's reading page when it is published
-- why: the chapter editor reads whether the chapter is published once, when it opens, and only its own Publish and Unpublish change that afterwards, while the reading page answers not found for a draft, even to its author; the save itself is stored; seen by TA-0173's correctness reviewer in the browser on 2026-12-22
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
-- added: 2026-12-22
-
 ### TA-0240 · bug · Edit this chapter opens another version when the first one made is no longer the default
 - do: `Edit this chapter` on the reading page opens the version being read, whichever version is the default; and the comments that call order 0 the default version say that it is the first one made
 - why: the link takes order 0 for the default version and leaves the version's number out of the address, which then names the version that is the default now, so the author edits and saves that one instead; seen by TA-0173's correctness reviewer in the browser on 2026-12-22, with a second version made the default

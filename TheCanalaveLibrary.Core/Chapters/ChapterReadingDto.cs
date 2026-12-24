@@ -29,6 +29,9 @@ public record ChapterReadingDto(
     /// readable; null while the chapter has never been published (an author's own draft). Not the
     /// chapter's publish anchor — that is <c>Chapter.FirstPublishedDate</c> (owner ruling).</summary>
     DateTime? PublishDate,
+    /// <summary>False for a draft, for which <see cref="IChapterReadService.GetChapterForReadingAsync"/> answers
+    /// null, even to its author.</summary>
+    bool IsPublished,
     int? PreviousChapterNumber,
     int? NextChapterNumber,
     /// <summary>

@@ -450,6 +450,9 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         ChapterReadingDto? result = await readSvc.GetChapterForEditAsync(contentId);
 
         result.Should().NotBeNull("the author may always load their own chapter for editing");
+        result!.IsPublished.Should().BeFalse("a new chapter is a draft");
+        await CallSetPublishedAsync(chapterId, true);
+        (await readSvc.GetChapterForEditAsync(contentId))!.IsPublished.Should().BeTrue();
     }
 
     // --- Story.WordCount roll-up ---

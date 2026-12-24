@@ -212,7 +212,7 @@ public class ChapterReadingPageAttributionTests : BunitContext
                 ChapterId: 11, StoryId: 1, ChapterNumber: 1, Title: "The Beginning",
                 ChapterText: "<p>Once upon a time.</p>", TopAuthorsNote: null, BottomAuthorsNote: null,
                 WordCount: 4, Rating: Rating.E, AuthorId: 42, AuthorName: "Author", VersionOrder: 0,
-                VersionName: null, PublishDate: new DateTime(2026, 1, 1), PreviousChapterNumber: null,
+                VersionName: null, PublishDate: new DateTime(2026, 1, 1), IsPublished: true, PreviousChapterNumber: null,
                 NextChapterNumber: FinalChapterOfACompletedStory ? null : 2, StoryRating: Rating.E,
                 StoryIsComplete: FinalChapterOfACompletedStory));
         public Task<GatedMetadataDto?> GetChapterGateAsync(int storyId, int chapterNumber, int? versionOrder = null) =>

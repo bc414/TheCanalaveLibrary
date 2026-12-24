@@ -162,14 +162,15 @@ public class LateAnswerTests
 
     [Theory]
     [InlineData(false, nameof(IChapterWriteService.UpdateChapterContentAsync))]
-    [InlineData(true, nameof(IChapterReadService.GetChapterForEditAsync))] // where a published chapter's save returns to is read after it
+    [InlineData(true, nameof(IChapterReadService.GetChapterForEditAsync))] // where a save returns to is read after it
     public async Task ASavedChapter_AnsweredAfterTheAuthorOpenedAnother_TakesThemNowhere(bool published, string held)
     {
         await using AnswerDesk desk = new();
         Route chapter(int number) => new() { ["StoryId"] = Shown, ["ChapterNumber"] = number, ["VersionOrder"] = 1 };
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterEditorPage), chapter(1));
         await desk.SettleAsync();
-        cut.FindComponent<ChapterEditorPage>().Instance.IsPublished = published;
+        ChapterEditorPage page = cut.FindComponent<ChapterEditorPage>().Instance;
+        page.EditSource = page.EditSource! with { IsPublished = published };
         desk.HoldNext(held);
         cut.Find("form").Submit();
         await desk.SettleAsync();

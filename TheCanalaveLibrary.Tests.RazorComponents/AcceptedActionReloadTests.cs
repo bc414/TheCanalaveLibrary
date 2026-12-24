@@ -138,7 +138,7 @@ public class AcceptedActionReloadTests
             new("request a link's review", typeof(StoryEditorPage), story, "GetStoryForEditAsync",
                 Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(71))),
             new("save a chapter", typeof(ChapterEditorPage), chapter, "GetChapterForEditAsync",
-                change<ChapterEditorPage>(p => p.IsPublished = true), cut => cut.Find("form").Submit()),
+                change<ChapterEditorPage>(p => p.EditSource = p.EditSource! with { IsPublished = true }), cut => cut.Find("form").Submit()),
             new("publish a chapter", typeof(ChapterEditorPage), chapter, "GetChapterForEditAsync", Press("Publish")),
             new("set as default", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync", Press("Set as default")),
             new("add a version", typeof(ChapterEditorPage), chapter, "GetChapterVersionsAsync", Press("+ Add alternate version")),

@@ -16,7 +16,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// calls <c>ClearServerErrors()</c> the same way. Also the load: a refused story or chapter edit read
 /// renders the forbidden state or the refusal in place of the editor. And where a save lands: the reading
 /// page answers not found for an unpublished chapter, so a draft's save returns to the story's editor. And a
-/// chapter another tab renumbered, or whose default version it changed: each action stays with the version edited.
+/// chapter another tab renumbered, published or unpublished, or whose default version it changed: each action stays with
+/// the version edited, and leads where that can be opened.
 /// And a story rated anew meanwhile: what was refused for it goes through on the next press.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
@@ -45,6 +46,7 @@ public class ChapterEditorPageErrorTests : BunitContext
     private int _number = 1; // the number the chapter holds; any other is another chapter's
     private long _default = ContentId;
     private Task<IReadOnlyList<ChapterVersionDto>>? _heldVersions;
+    private Task? _heldPublish;
 
     public ChapterEditorPageErrorTests()
     {
@@ -68,11 +70,8 @@ public class ChapterEditorPageErrorTests : BunitContext
             .On(nameof(IChapterWriteService.GetChapterForEditAsync), _ => _chapterReadFailure is not null
                 ? Task.FromException<ChapterReadingDto?>(_chapterReadFailure)
                 : Task.FromResult<ChapterReadingDto?>(new ChapterReadingDto(ChapterId, StoryId, _number, "Chapter one", "<p>Text.</p>", null, null,
-                    WordCount: 3, _rawRating ?? _storyRating, AuthorId: null, "Author", VersionOrder: 1, VersionName: null, PublishDate: null,
+                    WordCount: 3, _rawRating ?? _storyRating, AuthorId: null, "Author", VersionOrder: 1, VersionName: null, PublishDate: null, _published,
                     PreviousChapterNumber: null, NextChapterNumber: null, StoryRating: _storyRating, RawRating: _rawRating)))
-            .On(nameof(IChapterWriteService.GetChapterTocAsync), _ => Task.FromResult<IReadOnlyList<ChapterTocEntryDto>>(
-                [new ChapterTocEntryDto(_number, "Chapter one", 3, IsPublished: _published, HasAlternateVersions: false),
-                 new ChapterTocEntryDto(_number + 1, "Another chapter", 3, IsPublished: _published, HasAlternateVersions: false)]))
             .On(nameof(IChapterWriteService.GetChapterListAsync), _ => Task.FromResult<IReadOnlyList<ChapterListEntryDto>>(
                 [new ChapterListEntryDto(ChapterId, _number, "Chapter one", 3, _published, null, false, 0, []),
                  new ChapterListEntryDto(ChapterId + 1, _number + 1, "Another chapter", 3, _published, null, false, 0, [])]))
@@ -94,7 +93,9 @@ public class ChapterEditorPageErrorTests : BunitContext
             .On(nameof(IChapterWriteService.SetPublishedAsync), args =>
             {
                 _publishCalls.Add(((int)args[0]!, (bool)args[1]!));
-                return _publishException is null ? Task.CompletedTask : Task.FromException(_publishException);
+                if (_publishException is not null) return Task.FromException(_publishException);
+                _published = (bool)args[1]!;
+                return _heldPublish ?? Task.CompletedTask;
             });
         Services.AddSingleton(chapters);
 
@@ -189,6 +190,74 @@ public class ChapterEditorPageErrorTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(expected);
+    }
+
+    // The page read once, as it opened, whether the chapter was published, so a save after another tab had unpublished it
+    // ended on Page not found.
+
+    [Theory]
+    [InlineData(false, "http://localhost/story/7/edit")]
+    [InlineData(true, "http://localhost/story/7/1")]
+    public async Task ASave_AfterAnotherTabPublishedOrUnpublishedTheChapter_LandsWhereItCanBeOpened(bool published, string expected)
+    {
+        _published = !published;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        _published = published;
+
+        await cut.Find("form").SubmitAsync();
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(expected);
+    }
+
+    // The page stays open to its own Publish and Unpublish while a save reads the chapter again. An Unpublish not yet
+    // answered sent the author to Page not found, and a draft published meanwhile kept them here without a word.
+    [Theory]
+    [InlineData("Unpublish", false, "http://localhost/story/7/edit")]
+    [InlineData("Unpublish", true, "http://localhost/story/7/edit")]
+    [InlineData("Publish", false, "http://localhost/story/7/edit")]
+    [InlineData("Publish", true, "http://localhost/story/7/1")]
+    public async Task ASave_WithThisPagesPublishOrUnpublishPressedMeanwhile_LandsWhereItCanBeOpened(string action, bool answered, string expected)
+    {
+        _published = action == "Unpublish";
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        TaskCompletionSource<IReadOnlyList<ChapterVersionDto>> saves = new();
+        _heldVersions = saves.Task;
+        cut.Find("form").Submit();
+        _heldVersions = null;
+        if (!answered) _heldPublish = new TaskCompletionSource().Task;
+        cut.FindButton(action).Click();
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.Uri.Should().Be("http://localhost/", "the save has yet to read the chapter again");
+
+        await cut.InvokeAsync(() => saves.SetResult(Versions()));
+
+        navigation.Uri.Should().Be(expected);
+        cut.Find("a[href^='/story/7/']").GetAttribute("href").Should().Be(new Uri(expected).AbsolutePath, "the back link goes where the save does");
+    }
+
+    [Theory]
+    [InlineData(false, "/story/7/edit", "Publish")]
+    [InlineData(true, "/story/7/1", "Unpublish")]
+    public async Task AnAction_AfterAnotherTabPublishedOrUnpublishedTheChapter_ShowsIt_AndLinksBackToWhereItCanBeOpened(
+        bool published, string expected, string offered)
+    {
+        _published = !published;
+        _addedVersion = new CreateChapterDto();
+        _default = ContentId + 1;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+        _published = published;
+
+        await cut.FindButton("Set as default").ClickAsync(new MouseEventArgs());
+
+        cut.Find("a[href^='/story/7/']").GetAttribute("href").Should().Be(expected);
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().Contain(offered);
     }
 
     // The button posted `<p></p>`, which every chapter save refuses as blank, so it always failed. The copy
