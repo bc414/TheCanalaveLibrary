@@ -118,6 +118,20 @@ public class SimultaneousAccountChangeTests(PostgresFixture postgres) : Integrat
         (await StoredAsync()).VerificationCode.Should().Be(shown);
     }
 
+    [Fact]
+    public async Task AFirstBio_SavedTwiceAtOnce_IsTheOneSavedLast()
+    {
+        SetActiveUser(_userId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+
+        await WhileUncommittedAsync($"INSERT INTO user_profiles (user_id, text) VALUES ({_userId}, '<p>theirs</p>')",
+            () => Settings(scope.ServiceProvider).UpdateProfileAsync(new("mine", "<p>mine</p>")));
+
+        (await StoredAsync()).Tagline.Should().Be("mine");
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserProfiles.AsNoTracking()
+            .SingleAsync(p => p.UserId == _userId)).Text.Should().Be("<p>mine</p>");
+    }
+
     private static readonly Dictionary<string, (bool ByModerator, Func<SimultaneousAccountChangeTests, IServiceProvider, Task> Write, Func<User, bool> Holds)> OtherWrites = new()
     {
         ["profile"] = (false, (_, s) => Settings(s).UpdateProfileAsync(new("mine", null)), u => u.Tagline == "mine"),

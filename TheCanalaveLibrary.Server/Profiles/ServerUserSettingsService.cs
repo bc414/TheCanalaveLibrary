@@ -115,17 +115,14 @@ public class ServerUserSettingsService(
             // An emptied bio editor clears the bio.
             string? sanitized = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.ProfileTextHtml));
 
-            UserProfile? profile = await writeDb.UserProfiles.FindAsync(userId);
-            if (profile is null)
-            {
-                // Ensure the cold row exists (should have been created on registration;
-                // defensive insert here guards against legacy rows that pre-date the partition).
-                profile = new UserProfile { UserId = userId };
-                writeDb.UserProfiles.Add(profile);
-            }
-
-            profile.Text = sanitized;
-            await writeDb.SaveChangesAsync();
+            // A member's first bio makes the row, and two sent at once may both be the first.
+            int rows = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO user_profiles (user_id, text)
+                SELECT id, {sanitized}::text FROM "AspNetUsers" WHERE id = {userId} FOR KEY SHARE
+                ON CONFLICT (user_id) DO UPDATE SET text = EXCLUDED.text
+                """));
+            if (rows == 0)
+                throw new KeyNotFoundException($"User {userId} not found.");
         }
     }
 

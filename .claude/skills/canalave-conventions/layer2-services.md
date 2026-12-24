@@ -2368,7 +2368,10 @@ constraint (`DbErrors.IsViolationOf`). So does the catch for a parent deleted be
 insert, answered as the check answers a missing one; a write that locks the parent first may look for it
 again under the lock instead, and one that takes a set of parents locks them
 (`FOR KEY SHARE`, by id) before it inserts and leaves out those already gone. A new foreign key to a row
-the site deletes is placed in `ParentDeletedMidWriteTests`. A number read as `MAX + 1` cannot be
+the site deletes is placed in `ParentDeletedMidWriteTests`. A username, an address, an outside sign-in,
+an authenticator token or a passkey stored through Identity needs no catch: `CanalaveUserStore` returns
+its refusal (`AccountKeyTakenMidSaveTests`). Any other key of the account tables, a role given twice at
+once among them, still throws. A number read as `MAX + 1` cannot be
 resolved in the statement at Read Committed: its create locks the parent row (`FOR NO KEY UPDATE`)
 before the read, so the next create waits and reads the number after it, while the unique index stays
 the guarantee.

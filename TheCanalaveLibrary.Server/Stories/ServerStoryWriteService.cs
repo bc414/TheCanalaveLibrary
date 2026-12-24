@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -27,7 +28,20 @@ public class ServerStoryWriteService(
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
 
-        int storyId = await WriteTransaction.RunAsync(writeDb, () => StoreNewStoryAsync(newStoryDTO, authorId));
+        int storyId;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                storyId = await WriteTransaction.RunAsync(writeDb, () => StoreNewStoryAsync(newStoryDTO, authorId));
+                break;
+            }
+            catch (DbUpdateException ex) when (attempt < 3
+                && DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, "ix_story_details_slug"))
+            {
+                // Another story took the slug between its choice and the save: the next choice finds it stored.
+            }
+        }
 
         // Increment StoriesWritten counter for the author (layer2-services.md §"UserStats Updates").
         await writeDb.UserStats.Where(us => us.UserId == authorId)

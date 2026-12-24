@@ -96,6 +96,20 @@ public class StoryWriteServiceTests(PostgresFixture postgres) : IntegrationTestB
         slugs.Should().Equal(slugs[0], $"{slugs[0]}-2", $"{slugs[0]}-3");
     }
 
+    [Fact]
+    public async Task CreateStoryAsync_AsAnotherStoryTakesItsSlug_GetsTheNextOne()
+    {
+        int otherId = await CreateStoryAsync("Other");
+        int storyId = 0;
+
+        await WhileUncommittedAsync($"UPDATE story_details SET slug = 'same-title' WHERE story_id = {otherId}",
+            async () => storyId = await CreateStoryAsync("Same Title"));
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().StoryDetails
+            .Where(d => d.StoryId == storyId).Select(d => d.Slug).SingleAsync()).Should().Be("same-title-2");
+    }
+
     // A title whose slug would equal a /story/{id}/{segment} route — the editor's "edit" literal or
     // a chapter number — gets the disambiguation suffix instead, or the story's canonical URL would
     // open its editor or a chapter (WU-StoryLifecycle browser pass, 2026-09-30).

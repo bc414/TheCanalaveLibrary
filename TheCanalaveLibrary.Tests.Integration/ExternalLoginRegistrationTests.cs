@@ -43,6 +43,12 @@ public sealed class ExternalLoginRegistrationTests(PostgresFixture postgres) : I
     [InlineData("""INSERT INTO "AspNetUsers" """,
         """UPDATE "AspNetUsers" SET normalized_email = 'OUTSIDE@TEST.INVALID'""",
         nameof(IdentityErrorDescriber.DuplicateEmail), null)]
+    [InlineData("""INSERT INTO "AspNetUsers" """, // the first of two clicks on Register
+        """
+        UPDATE "AspNetUsers" SET normalized_user_name = 'OUTSIDE_READER', normalized_email = 'OUTSIDE@TEST.INVALID';
+        INSERT INTO "AspNetUserLogins" (login_provider, provider_key, user_id) SELECT 'Outside', 'outside-key', id FROM "AspNetUsers"
+        """,
+        nameof(IdentityErrorDescriber.LoginAlreadyAssociated), "outside-key")]
     public async Task WhatAnotherAccountTakesBetweenTheCheckAndTheSave_IsRefusedByName_AndNoAccountIsStored(
         string beforeCommand, string taking, string refusal, string? takenKey)
     {

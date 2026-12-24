@@ -587,6 +587,13 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
             await t.RefusesAsync<ServerUserSettingsService, KeyNotFoundException>("SELECT concurrency_stamp",
                 $"DELETE FROM \"AspNetUsers\" WHERE id = {userId};", s => s.UpdateProfileAsync(new("Hello", null)), $"User {userId} not found.");
         },
+        ["the account · UpdateProfile, its bio"] = async t =>
+        {
+            int userId = await t.SeedUserAsync();
+            t.SetActiveUser(userId);
+            await t.RefusesAsync<ServerUserSettingsService, KeyNotFoundException>("INSERT INTO user_profiles",
+                $"DELETE FROM \"AspNetUsers\" WHERE id = {userId};", s => s.UpdateProfileAsync(new(null, "<p>Hello</p>")), $"User {userId} not found.");
+        },
         ["the account · UploadProfilePicture"] = async t =>
         {
             int userId = await t.SeedUserAsync();

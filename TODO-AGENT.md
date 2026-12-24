@@ -405,12 +405,6 @@ next id: TA-0331
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
 - added: 2026-12-22
 
-### TA-0218 · bug · Registering with a username or address taken at that moment shows the error page
-- do: a registration, a confirmed email change and an outside account linked on the account page, whose username, address or outside account another request takes between the check and the save, answer with the message they give once it is taken, a double click on Register among them; a test of each lets the other request land between the two
-- why: Identity checks first and the unique index refuses the save, which nothing catches, the mistake TA-0039 fixed in the site's services and TA-0182 on the outside sign-in page; found by TA-0182's builder on 2026-12-22: the registration form sent twice at once on the running app answered the error boundary once in four tries, the index named in the log; the email change and the linking by reading
-- code: TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Data/DbErrors.cs
-- added: 2026-12-22
-
 ### TA-0223 · bug · A link with no scheme leads somewhere else from an exported file
 - do: a link in a story's text written `//example.com/page` or `/story/1` leads, from every exported format that keeps links, to the page it leads to on the site
 - why: the sanitizer keeps both forms and every writer copies the address as it stands, but a file opened from disk has no site to resolve it against, so the first names a network share and the second nothing; seen by TA-0183's builder on 2026-12-22 in the running app's exports of one story: the Word file's link target was `//example.com/page` and its `/story/1` had lost its link, and the HTML and Markdown files held both addresses unchanged; the EPUB and PDF files by reading, and no exported file was opened in its program
@@ -621,12 +615,6 @@ next id: TA-0331
 - do: turning two-factor sign-in off, when another request changes the account at that moment, says that it was not stored, as the key's reset does, and when that request was the first press of the same button, that it is off
 - why: the page throws when its write is refused, a 500 and an Error line, though nothing is stored wrongly; seen by TA-0219's builder on 2026-12-23 in a throwaway test
 - code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Disable2fa.razor
-- added: 2026-12-23
-
-### TA-0275 · bug · An authenticator key or recovery codes first made twice at once answer the error page
-- do: the two-factor setup page, opened twice at once by a member who has no key yet, shows the stored key or says that none was stored; recovery codes generated twice at once for an account that has none are shown or said not to be stored, as they are when it has some
-- why: Identity stores a first key or first codes as a new row, so the second request meets the row the first has just stored (23505, `pk_asp_net_user_tokens`), which is thrown and not returned as a refusal: a 500 and an Error line, though nothing is stored wrongly; seen on 2026-12-23 in throwaway tests, the setup page by TA-0219's builder and the codes, on the page that generates them, by its finisher; the codes the setup page makes meet the same by reading
-- code: TheCanalaveLibrary.Server/Identity/CanalaveUserStore.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/GenerateRecoveryCodes.razor
 - added: 2026-12-23
 
 ### TA-0277 · polish · Integration tests that post to the account pages fail when run close together

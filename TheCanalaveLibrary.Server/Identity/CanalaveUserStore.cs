@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -11,6 +12,23 @@ namespace TheCanalaveLibrary.Server;
 public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescriber? describer = null)
     : UserStore<User, ApplicationRole, ApplicationDbContext, int>(context, describer)
 {
+    /// <summary>
+    /// Identity checks that a username, an address or a sign-in is free and saves after it, so one that another request
+    /// takes between the two, a double click's first request among them, is refused by its unique index, which throws.
+    /// Here and in <see cref="UpdateAsync"/> that is answered as the check answers it.
+    /// </summary>
+    public override async Task<IdentityResult> CreateAsync(User user, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.CreateAsync(user, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsRefusedBy(ex, UserNameIndex) || IsRefusedBy(ex, EmailIndex))
+        {
+            return await NameOrAddressTakenAsync(user, ex, cancellationToken);
+        }
+    }
+
     /// <summary>
     /// Stores the columns changed on <paramref name="user"/> and no others. The base writes the whole row back as it
     /// was read, and the concurrency stamp it checks is Identity's alone, so it undid whatever any other save had
@@ -28,8 +46,18 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
         {
             await SaveChanges(cancellationToken);
         }
-        // Another change to the account, or a login or passkey this one removes that is already gone.
-        catch (Exception ex) when (ex is DbUpdateConcurrencyException or RowDeletedException)
+        catch (DbUpdateException ex) when (IsRefusedBy(ex, UserNameIndex) || IsRefusedBy(ex, EmailIndex))
+        {
+            return await NameOrAddressTakenAsync(user, ex, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsRefusedBy(ex, "pk_asp_net_user_logins"))
+        {
+            return IdentityResult.Failed(ErrorDescriber.LoginAlreadyAssociated());
+        }
+        // Another change to the account, a login or passkey this one removes that is already gone, or a first
+        // authenticator key, first recovery codes or a passkey this one adds that is already there.
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException or RowDeletedException
+            || IsRefusedBy(ex, "pk_asp_net_user_tokens") || IsRefusedBy(ex, "pk_asp_net_user_passkeys"))
         {
             return IdentityResult.Failed(ErrorDescriber.ConcurrencyFailure());
         }
@@ -64,4 +92,24 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
     /// throws on it, where 0 finds no one.
     /// </summary>
     public override int ConvertIdFromString(string? id) => int.TryParse(id, out int number) ? number : 0;
+
+    private const string UserNameIndex = "UserNameIndex";
+    private const string EmailIndex = "EmailIndex";
+
+    private static bool IsRefusedBy(Exception ex, string uniqueKey) =>
+        DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, uniqueKey);
+
+    /// <summary>Names the username, the address or both, as Identity's check does: the database names one alone.</summary>
+    private async Task<IdentityResult> NameOrAddressTakenAsync(User user, DbUpdateException ex, CancellationToken cancellationToken)
+    {
+        IQueryable<User> others = Users.Where(other => other.Id != user.Id);
+        List<IdentityError> taken = [];
+        if (IsRefusedBy(ex, UserNameIndex)
+            || await others.AnyAsync(other => other.NormalizedUserName == user.NormalizedUserName, cancellationToken))
+            taken.Add(ErrorDescriber.DuplicateUserName(user.UserName!));
+        if (IsRefusedBy(ex, EmailIndex)
+            || await others.AnyAsync(other => other.NormalizedEmail == user.NormalizedEmail, cancellationToken))
+            taken.Add(ErrorDescriber.DuplicateEmail(user.Email!));
+        return IdentityResult.Failed([.. taken]);
+    }
 }
