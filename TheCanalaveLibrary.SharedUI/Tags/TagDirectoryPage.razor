@@ -44,7 +44,7 @@ else
             <nav class="mb-6 flex flex-wrap gap-2" aria-label="Tag type navigation">
                 @foreach (var g in unboundedGroups)
                 {
-                    <a href="#tag-section-@g.TagType.ToString().ToLowerInvariant()"
+                    <a href="tags#tag-section-@g.TagType.ToString().ToLowerInvariant()"
                        class="rounded-full border border-(--color-border) px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover) transition-colors">
                         @TagTypeLayout.Label(g.TagType)
                     </a>

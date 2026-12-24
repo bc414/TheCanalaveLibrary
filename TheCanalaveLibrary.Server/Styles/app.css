@@ -139,6 +139,12 @@
     }
 }
 
+/* What a link or the Tab key scrolls to stops below the sticky top bar at its tallest, three rows on a
+   phone. One value for every width: where the bar wraps depends on the username in it. */
+html {
+    scroll-padding-top: 8.5rem;
+}
+
 /* The page ground + chrome body font. Nothing else paints the body (Tailwind preflight leaves
    it transparent → browser-default white), so this single rule owns the site's overall
    background. Components sit on it with bg-surface et al. RichTextView overrides font-family
