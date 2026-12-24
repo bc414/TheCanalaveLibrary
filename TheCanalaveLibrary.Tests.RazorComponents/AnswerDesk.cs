@@ -72,6 +72,9 @@ internal sealed class AnswerDesk : BunitContext
     /// <summary>Every call made, as <c>Method(argument, …)</c>.</summary>
     public List<string> Calls { get; } = [];
 
+    /// <summary>What every call was made with, for what its text in <see cref="Calls"/> does not show.</summary>
+    public List<object?> Arguments { get; } = [];
+
     /// <summary>While set, a read that may answer null does, as for an entity that is not there.</summary>
     public bool NothingThere { get; set; }
 
@@ -169,6 +172,7 @@ internal sealed class AnswerDesk : BunitContext
             MethodInfo method = targetMethod!;
             Type result = method.ReturnType;
             Desk.Calls.Add($"{method.Name}({string.Join(", ", args ?? [])})");
+            Desk.Arguments.AddRange(args ?? []);
             if (result == typeof(Task)) return Desk.Take(method.Name, true);
             if (!result.IsGenericType || result.GetGenericTypeDefinition() != typeof(Task<>))
                 return result == typeof(void) ? null : Sample.Of(result, method.Name, Sample.IdIn(method, args));

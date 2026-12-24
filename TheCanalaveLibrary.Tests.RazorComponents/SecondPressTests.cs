@@ -238,7 +238,7 @@ public class SecondPressTests
     };
 
     /// <summary>As the browser of a circuit still has the buttons just after a press.</summary>
-    private static void AsStillEnabled(IRenderedComponent<DynamicComponent> cut)
+    internal static void AsStillEnabled(IRenderedComponent<DynamicComponent> cut)
     {
         foreach (IElement waiting in cut.FindAll("button[disabled]")) waiting.RemoveAttribute("disabled");
     }

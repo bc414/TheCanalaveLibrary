@@ -290,7 +290,7 @@ else
     // ── Submit new ────────────────────────────────────────────────────────────────
     private async Task HandleSubmitAsync(string html)
     {
-        if (_busy) return;
+        if (_busy || !_composing) return; // cancelled before the browser had given the text
         _busy = true;
         ClearErrors();
         try

@@ -11,7 +11,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// The answers <see cref="OvertakenLoadTests"/> does not see. A write made on one entity's page and answered once
-/// the page shows another, whether accepted or refused, changes nothing there and sends the reader nowhere. A load
+/// the page shows another, whether accepted or refused, changes nothing there and sends the reader nowhere; a reply in
+/// Messages, whose refusal is told in a notice, is <see cref="LateTextTests"/>'. A load
 /// that a click starts within one component (a page of a list, a sort, a filter, a tree node) and that a later click
 /// overtakes leaves what the later one alone would have. Each case holds one answer back at the
 /// <see cref="AnswerDesk"/> and gives it out last. Tier: RazorComponents (bUnit).
@@ -81,8 +82,6 @@ public class LateAnswerTests
         }),
         new(typeof(CustomListPage), nameof(ICustomListWriteService.DeleteListAsync), Id("ListId"),
             Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())),
-        new(typeof(MessagesPage), nameof(IMessagingWriteService.SendMessageAsync), Id("ConversationId"),
-            Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),
         new(typeof(MessagesPage), nameof(IMessagingWriteService.SetArchivedAsync), Id("ConversationId"),
             Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
         new(typeof(MessagesPage), nameof(IMessagingReadService.GetConversationThreadAsync), Id("ConversationId"),

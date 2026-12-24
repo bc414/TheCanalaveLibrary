@@ -142,6 +142,7 @@
         if (_viewModel.IsLoading) return;
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
+        int groupId = GroupId; // on a circuit the text comes a round trip later, when the address may name another group
 
         try
         {
@@ -150,7 +151,7 @@
 
             int newId = await BlogPostService.CreateGroupBlogPostAsync(new CreateGroupBlogPostDto
             {
-                GroupId     = GroupId,
+                GroupId     = groupId,
                 Title       = _viewModel.Title,
                 Content     = _viewModel.Content,
                 Rating      = _viewModel.Rating,
@@ -158,7 +159,11 @@
             });
 
             if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-            Nav.NavigateTo($"/blog/{newId}");
+            if (!_reloading) Nav.NavigateTo($"/blog/{newId}");
+        }
+        catch (Exception ex) when (_reloading)
+        {
+            Logger.LogUnshown(ex, "Creating a blog post for group {GroupId} failed after its page was left", groupId);
         }
         catch (UnauthorizedAccessException)
         {
@@ -166,7 +171,7 @@
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Creating a group blog post failed unexpectedly for group {GroupId}", GroupId);
+            Logger.LogUnexpected(ex, "Creating a group blog post failed unexpectedly for group {GroupId}", groupId);
             _viewModel.ShowServerError(ex);
             _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }

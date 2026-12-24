@@ -39,7 +39,7 @@
                              alt="" class="h-6 w-6 rounded-full object-cover"
                              data-fallback-src="@ImageDefaults.AvatarUrl" />
                         <span class="flex-1 text-sm font-medium text-(--color-text)">@_pickedRecipient.Username</span>
-                        <button type="button" @onclick="() => _pickedRecipient = null" disabled="@Busy"
+                        <button type="button" @onclick="ChangeRecipient" disabled="@Busy"
                                 class="text-xs text-(--color-action-ink) hover:underline">
                             Change
                         </button>
@@ -112,6 +112,12 @@
     private string Subject { get; set; } = string.Empty;
     private UserCardDto? _pickedRecipient;
     private MessageComposer? _composer;
+
+    // Ignored from the press of Send too: whom the message is for is read once the browser has given its text.
+    private void ChangeRecipient()
+    {
+        if (_composer is not { IsSending: true }) _pickedRecipient = null;
+    }
 
     private async Task HandleSendAsync(string html)
     {

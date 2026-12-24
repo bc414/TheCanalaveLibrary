@@ -140,6 +140,8 @@
         if (_viewModel.IsLoading) return;
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
+        // On a circuit the text comes a round trip later, when the address may already name another post, or a new one.
+        int? blogPostId = BlogPostId;
 
         try
         {
@@ -147,11 +149,11 @@
             string content = _form is not null ? await _form.GetContentAsync() : string.Empty;
             _viewModel.Content = content;
 
-            if (BlogPostId.HasValue)
+            if (blogPostId.HasValue)
             {
                 await BlogPostService.UpdateSiteBlogPostAsync(new UpdateSiteBlogPostDto
                 {
-                    BlogPostId     = BlogPostId.Value,
+                    BlogPostId     = blogPostId.Value,
                     Title          = _viewModel.Title,
                     Content        = _viewModel.Content,
                     IsPublished    = _viewModel.IsPublished,
@@ -161,7 +163,7 @@
                 // forceLoad: same-component redirect on a Quill-hosting page — the in-place diff
                 // around Quill's JS-inserted toolbar crashes the WASM renderer (mirrors
                 // BlogPostEditorPage/StoryEditorPage's twin comment — Blazored.TextEditor#71).
-                NavigationManager.NavigateTo($"/news/{BlogPostId.Value}/edit", forceLoad: true);
+                if (!_reloading) NavigationManager.NavigateTo($"/news/{blogPostId.Value}/edit", forceLoad: true);
             }
             else
             {
@@ -176,12 +178,16 @@
                 // Navigate to the public feed after creation — there is no per-post view route
                 // dedicated to announcements; /blog/{id} (BlogPostPage) also renders it, but /news
                 // is the natural landing spot for a moderator who just posted one.
-                NavigationManager.NavigateTo("/news");
+                if (!_reloading) NavigationManager.NavigateTo("/news");
             }
+        }
+        catch (Exception ex) when (_reloading)
+        {
+            Logger.LogUnshown(ex, "Saving site announcement {BlogPostId} failed after its page was left", blogPostId);
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Saving site announcement {BlogPostId} failed unexpectedly", BlogPostId);
+            Logger.LogUnexpected(ex, "Saving site announcement {BlogPostId} failed unexpectedly", blogPostId);
             _viewModel.ShowServerError(ex);
             _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }

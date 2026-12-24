@@ -41,7 +41,7 @@
                     class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50"
                     disabled="@(Busy || _saving)"
                     aria-label="Cancel"
-                    @onclick="() => OnCancel.InvokeAsync()">
+                    @onclick="HandleCancelAsync">
                 Cancel
             </button>
         }
@@ -77,14 +77,16 @@
     private EditorView? _editor;
     private bool _saving; // from the press to its answer: Busy starts only once the browser has given the text
     private bool _emptied; // by ClearAsync, and no text sent since
+    private bool _cancelled; // since the press of Save: a text the browser had not given by then is not sent
 
     private async Task HandleSaveAsync()
     {
         if (_saving) return;
         _saving = true;
+        _cancelled = false;
         try
         {
-            if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
+            if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html || _cancelled) return;
             if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was posted
             _emptied = false;
             await OnSave.InvokeAsync(html);
@@ -93,6 +95,12 @@
         {
             _saving = false;
         }
+    }
+
+    private Task HandleCancelAsync()
+    {
+        _cancelled = true;
+        return OnCancel.InvokeAsync();
     }
 
     /// <summary>

@@ -33,6 +33,8 @@ else
         @foreach (var r in Roots)
         {
             var root = r;
+            // Null leaves the flag alone: a comment on anything but a chapter has none, and the server refuses its edit with one.
+            bool? spoiler = _target == CommentTarget.Chapter ? _editSpoiler : null;
 
             <CommentItem @key="root.CommentId"
                          Comment="root"
@@ -46,7 +48,7 @@ else
                          OnToggleLike="@LikeCallback"
                          OnReply="@ReplyCallback"
                          OnEdit="HandleEditClick"
-                         OnEditSave="HandleEditSaveAsync"
+                         OnEditSave="html => HandleEditSaveAsync(root, spoiler, html)"
                          OnEditCancel="HandleEditCancel"
                          OnDelete="HandleDeleteClick"
                          OnReport="@ReportCallback" />
@@ -64,7 +66,7 @@ else
                                  UserHasCompletedStory="@UserHasCompletedStory"
                                  OnToggleLike="@LikeCallback"
                                  OnEdit="HandleEditClick"
-                                 OnEditSave="HandleEditSaveAsync"
+                                 OnEditSave="html => HandleEditSaveAsync(reply, null, html)"
                                  OnEditCancel="HandleEditCancel"
                                  OnDelete="HandleDeleteClick"
                                  OnReport="@ReportCallback" />
@@ -78,7 +80,7 @@ else
                     <CommentEditor ShowSpoilerToggle="false"
                                    SaveLabel="Reply"
                                    Busy="@_busy"
-                                   OnSave="html => HandleReplySaveAsync(root.CommentId, html)"
+                                   OnSave="html => HandleReplySaveAsync(root, html)"
                                    OnCancel="HandleReplyCancel" />
                 </div>
             }
@@ -207,8 +209,8 @@ else
     private long? _editingId;
     private long? _replyingToId;
     private bool _composeSpoiler;
-    // The open edit's spoiler flag — seeded from the comment on Edit, sent only for a chapter root
-    // (CanEditSpoiler); the same shape as _composeSpoiler (WU-ParityAndRemaining).
+    // The open edit's spoiler flag — seeded from the comment on Edit, sent only for a chapter root;
+    // the same shape as _composeSpoiler (WU-ParityAndRemaining).
     private bool _editSpoiler;
     private bool _showDeleteConfirm;
     private long _pendingDeleteId;
@@ -349,6 +351,14 @@ else
         else (_error, _errorIsSessionExpired) = ($"{notSaved} {message}", isSessionExpired);
     }
 
+    // Whether another save is on its way, during which none is taken: an editor still open keeps its text for another press,
+    // and one that has gone says that its text was not saved.
+    private bool TurnsAway(string notSaved, bool editorOpen)
+    {
+        if (_busy && !editorOpen) (_error, _errorIsSessionExpired) = ($"{notSaved} Something else was still being saved.", false);
+        return _busy;
+    }
+
     // ── Pagination ────────────────────────────────────────────────────────────────
     private async Task HandlePageChanged(int page)
     {
@@ -422,9 +432,13 @@ else
         ClearEditorError();
     }
 
-    private async Task HandleReplySaveAsync(long parentId, string html)
+    // `root` is the comment whose Reply box was pressed: on a circuit its text comes a round trip later, when that box may
+    // have closed or another comment's be open.
+    private async Task HandleReplySaveAsync(CommentDto root, string html)
     {
-        if (_busy) return;
+        long parentId = root.CommentId;
+        string notPosted = $"Your reply to {root.AuthorUsername ?? "[deleted user]"} was not posted.";
+        if (TurnsAway(notPosted, editorOpen: _replyingToId == parentId)) return;
         _busy = true;
         ClearErrors();
         try
@@ -467,7 +481,7 @@ else
         catch (Exception ex)
         {
             // No reload even when the comment is gone: it would take the typed reply with it.
-            ShowSaveRefusal("Your reply was not posted.",
+            ShowSaveRefusal(notPosted,
                 Logger.UserMessageFor(ex, "Posting a reply to comment {CommentId} failed unexpectedly", parentId),
                 ex is SessionExpiredException, editorOpen: _replyingToId == parentId);
         }
@@ -492,14 +506,13 @@ else
         ClearEditorError();
     }
 
-    /// <summary>True for a chapter-context root: the only comment whose edit shows the spoiler toggle.</summary>
-    private bool CanEditSpoiler(long commentId) =>
-        _target == CommentTarget.Chapter
-        && _comments.Any(c => c.CommentId == commentId && c.ParentCommentId is null);
-
-    private async Task HandleEditSaveAsync(string html)
+    // `comment` and `spoiler` are those of the editor whose Save was pressed, never the open one's: on a circuit its text
+    // comes a round trip later, when another comment's may be open.
+    private async Task HandleEditSaveAsync(CommentDto comment, bool? spoiler, string html)
     {
-        if (_busy || _editingId is not long id) return; // another comment's may be open by the time this one is answered
+        long id = comment.CommentId;
+        string notSaved = $"Your edit of \"{SocialDescriptionHelper.Clean(comment.CommentText, 60)}\" was not saved.";
+        if (TurnsAway(notSaved, editorOpen: _editingId == id)) return;
         _busy  = true;
         ClearErrors();
         try
@@ -508,9 +521,7 @@ else
             {
                 CommentId   = id,
                 CommentText = html,
-                // Spoilers are chapter-only and offered on roots only; null = leave the flag alone,
-                // so a blog/group/profile edit never trips the server's chapter-only refusal.
-                IsSpoiler   = CanEditSpoiler(id) ? _editSpoiler : null
+                IsSpoiler   = spoiler
             });
             if (_editingId == id) _editingId = null;
             await ReloadAfterActionAsync();
@@ -518,7 +529,7 @@ else
         catch (Exception ex)
         {
             if (ex is KeyNotFoundException && _editingId == id) _editingId = null;
-            ShowSaveRefusal("Your edit was not saved.",
+            ShowSaveRefusal(notSaved,
                 Logger.UserMessageFor(ex, "Editing comment {CommentId} failed unexpectedly", id),
                 ex is SessionExpiredException, editorOpen: _editingId == id);
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();

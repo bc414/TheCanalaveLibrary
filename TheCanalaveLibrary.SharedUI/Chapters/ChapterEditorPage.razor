@@ -357,17 +357,17 @@ else
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
         bool created = false;
+        int storyId = StoryId; // on a circuit the text comes a round trip later, when the address may name another story
         try
         {
-            string chapterText = _form is not null ? await _form.GetChapterTextAsync() : string.Empty;
-            string? topNote    = _form is not null ? await _form.GetTopNoteAsync()     : null;
-            string? bottomNote = _form is not null ? await _form.GetBottomNoteAsync()  : null;
+            (string chapterText, string? topNote, string? bottomNote) =
+                _form is not null ? await _form.GetTextsAsync() : (string.Empty, null, null);
 
             if (_isNew)
             {
                 int chapterId = await ChapterService.CreateChapterAsync(new CreateChapterDto
                 {
-                    StoryId           = StoryId,
+                    StoryId           = storyId,
                     Title             = string.IsNullOrWhiteSpace(_viewModel.Title) ? null : _viewModel.Title,
                     ChapterText       = chapterText,
                     TopAuthorsNote    = topNote,
@@ -376,7 +376,7 @@ else
                     VersionName       = _viewModel.VersionName
                 });
                 created = true;
-                await OpenCreatedChapterAsync(chapterId);
+                await OpenCreatedChapterAsync(storyId, chapterId);
             }
             else if (_contentId.HasValue)
             {
@@ -391,6 +391,7 @@ else
                     VersionName       = _viewModel.VersionName
                 });
                 if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
+                if (_reloading) return; // the author has gone on to another editor, and the story asked below is its own
                 // A draft, before the read or by now, leaves though the read failed: the story's editor always opens, and
                 // so does the reading page of a chapter this page has just published.
                 bool wasDraft = !IsPublished;
@@ -399,13 +400,17 @@ else
                 if (read || ((wasDraft || !IsPublished) && !_reloading)) NavigationManager.NavigateTo(ReturnUrl);
             }
         }
+        catch (Exception ex) when (_reloading)
+        {
+            Logger.LogUnshown(ex, "Saving a chapter of story {StoryId}, content {ChapterContentId}, failed after its page was left", storyId, _contentId);
+        }
         catch (UnauthorizedAccessException)
         {
             _forbidden = true;
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Saving chapter failed unexpectedly for story {StoryId}, content {ChapterContentId}", StoryId, _contentId);
+            Logger.LogUnexpected(ex, "Saving chapter failed unexpectedly for story {StoryId}, content {ChapterContentId}", storyId, _contentId);
             _viewModel.ShowServerError(ex);
             await ReloadVersionsAfterRefusalAsync(ex);
         }
@@ -419,23 +424,24 @@ else
     // read by its id: another tab may have added a chapter after it since, or moved it.
     // A failure here is never the create's refusal: the form goes, since a second Create would add the chapter again,
     // and with it the local backup, which would offer the same text for a new one.
-    private async Task OpenCreatedChapterAsync(int chapterId)
+    private async Task OpenCreatedChapterAsync(int storyId, int chapterId)
     {
         try
         {
             if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-            IReadOnlyList<ChapterListEntryDto> chapters = await ChapterService.GetChapterListAsync(StoryId);
+            IReadOnlyList<ChapterListEntryDto> chapters = await ChapterService.GetChapterListAsync(storyId);
+            if (_reloading) return; // the author has gone on to another editor
             // forceLoad: same-component create→edit redirect on a Quill-hosting page — an
             // in-place re-render fine-grained-diffs around Quill's JS-inserted toolbar and
             // crashes the WASM renderer (Blazored.TextEditor#71; Global Flip wave finding —
             // see StoryEditorPage's twin comment). [PersistentState] hydrates the reload.
-            NavigationManager.NavigateTo($"/story/{StoryId}/chapter/{chapters.First(c => c.ChapterId == chapterId).ChapterNumber}/edit", forceLoad: true);
+            NavigationManager.NavigateTo($"/story/{storyId}/chapter/{chapters.First(c => c.ChapterId == chapterId).ChapterNumber}/edit", forceLoad: true);
         }
         catch (Exception ex)
         {
             // Neither "try again" nor "reload the page" would help here.
             _loadError = "The chapter was created and is listed in the story's editor, but its own editor could not be opened. "
-                + Logger.UserMessageFor(ex, "Opening the chapter just created in story {StoryId} failed unexpectedly", StoryId)
+                + Logger.UserMessageFor(ex, "Opening the chapter just created in story {StoryId} failed unexpectedly", storyId)
                     .Replace(ExceptionPresenter.GenericMessage, "Something went wrong on our end.");
             _loadErrorIsSessionExpired = ex is SessionExpiredException;
         }
@@ -449,12 +455,13 @@ else
     private async Task<Dictionary<string, string?>?> CaptureDraftAsync()
     {
         if (_form is null || _isLoading) return null;
+        (string chapterText, string? topNote, string? bottomNote) = await _form.GetTextsAsync();
         return new Dictionary<string, string?>
         {
             ["Title"] = _viewModel.Title,
-            ["ChapterText"] = await _form.GetChapterTextAsync(),
-            ["TopAuthorsNote"] = await _form.GetTopNoteAsync(),
-            ["BottomAuthorsNote"] = await _form.GetBottomNoteAsync(),
+            ["ChapterText"] = chapterText,
+            ["TopAuthorsNote"] = topNote,
+            ["BottomAuthorsNote"] = bottomNote,
             ["VersionName"] = _viewModel.VersionName,
         };
     }

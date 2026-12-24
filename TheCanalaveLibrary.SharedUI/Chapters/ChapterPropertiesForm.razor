@@ -3,7 +3,7 @@
 @* Presentational form for chapter create/edit. No @inject — all I/O lives in ChapterEditorPage.
    Contract:
      - ViewModel carries field values + validation errors.
-     - OnValidSubmit fires when EditForm validation passes; the page calls GetChapterTextAsync()
+     - OnValidSubmit fires when EditForm validation passes; the page calls GetTextsAsync()
        before mapping to the write DTO.
      - StoryRating constrains the Rating picker (floor invariant: override ≥ story rating).
      - IsPrimary locks the Rating picker to inherit/equal-story (primary invariant).
@@ -125,18 +125,15 @@
     private EditorView? _topNoteEditor;
     private EditorView? _bottomNoteEditor;
 
-    public async Task<string> GetChapterTextAsync() => _textEditor is not null ? await _textEditor.GetHtmlAsync() : string.Empty;
-    public async Task<string?> GetTopNoteAsync()
+    /// <summary>What the three editors hold. Each is asked before any has answered: on a circuit the author may leave the
+    /// page meanwhile, and an editor asked after that is gone, with the chapter's text.</summary>
+    public async Task<(string ChapterText, string? TopNote, string? BottomNote)> GetTextsAsync()
     {
-        if (_topNoteEditor is null) return null;
-        string html = await _topNoteEditor.GetHtmlAsync();
-        return string.IsNullOrWhiteSpace(html) ? null : html;
-    }
-    public async Task<string?> GetBottomNoteAsync()
-    {
-        if (_bottomNoteEditor is null) return null;
-        string html = await _bottomNoteEditor.GetHtmlAsync();
-        return string.IsNullOrWhiteSpace(html) ? null : html;
+        string[] html = await Task.WhenAll(new[] { _textEditor, _topNoteEditor, _bottomNoteEditor }
+            .Select(editor => editor?.GetHtmlAsync() ?? Task.FromResult(string.Empty)));
+        return (html[0], NullIfBlank(html[1]), NullIfBlank(html[2]));
+
+        static string? NullIfBlank(string note) => string.IsNullOrWhiteSpace(note) ? null : note;
     }
 
     // Push counterparts for draft restore (DraftAutosave) — Quill ignores later Html parameter

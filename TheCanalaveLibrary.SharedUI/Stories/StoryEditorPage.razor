@@ -499,6 +499,8 @@ else
 
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
+        // On a circuit the text comes a round trip later, when the address may already name another story, or a new one.
+        int? storyId = StoryId;
 
         try
         {
@@ -513,12 +515,12 @@ else
             List<StoryCharacterDto> characters   = _viewModel.SelectedCharacters;
             List<StoryCharacterPairingDto> pairings = _viewModel.SelectedPairings;
 
-            if (StoryId.HasValue)
+            if (storyId.HasValue)
             {
                 // Edit path.
                 var updateDto = new StoryUpdateDTO
                 {
-                    StoryId = StoryId.Value,
+                    StoryId = storyId.Value,
                     Title = _viewModel.Title,
                     ShortDescription = _viewModel.ShortDescription,
                     Rating = _viewModel.Rating,
@@ -541,7 +543,7 @@ else
                 // tolerated it; found in the Global Flip wave). A full document nav tears down the
                 // whole region root-first, which is safe — and [PersistentState] makes the reload
                 // hydrate from the prerender payload, so the cost is invisible.
-                NavigationManager.NavigateTo($"/story/{StoryId.Value}/edit", forceLoad: true);
+                if (!_reloading) NavigationManager.NavigateTo($"/story/{storyId.Value}/edit", forceLoad: true);
             }
             else
             {
@@ -564,13 +566,17 @@ else
                 await OpenCreatedStoryAsync(await StoryWriteService.CreateStoryAsync(createDto));
             }
         }
+        catch (Exception ex) when (_reloading)
+        {
+            Logger.LogUnshown(ex, "Saving story {StoryId} failed after its page was left", storyId);
+        }
         catch (UnauthorizedAccessException)
         {
             _forbidden = true;
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Saving story {StoryId} failed unexpectedly", StoryId);
+            Logger.LogUnexpected(ex, "Saving story {StoryId} failed unexpectedly", storyId);
             _viewModel.ShowServerError(ex);
             _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }
@@ -606,6 +612,7 @@ else
         }
 
         if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
+        if (_reloading) return; // the author has gone on to another editor
         // forceLoad: same-component create→edit redirect — see the update path's comment.
         if (_loadError is null) NavigationManager.NavigateTo($"/story/{storyId}/edit", forceLoad: true);
         // Last: "New Story" reloads the page from here on, which would lose the message while a call above is unanswered.

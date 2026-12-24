@@ -92,9 +92,12 @@ else
 
         @* ── Thread pane ── *@
         <section class="flex flex-1 flex-col overflow-hidden">
+            @{
+                (ConversationThreadDto? open, int load) = (_threadHeader, _loads);
+            }
             <MessageThread @ref="_thread"
                            Thread="EffectiveThread"
-                           OnSendReply="HandleSendReplyAsync"
+                           OnSendReply="html => HandleSendReplyAsync(open!, load, html)"
                            OnLoadOlderMessages="HandleLoadOlderAsync"
                            OnToggleArchive="HandleToggleArchiveAsync"
                            OnReportMessage="@(id => _reportDialog.OpenAsync(ReportedEntityType.Message, id))"
@@ -119,6 +122,9 @@ else
                               ErrorMessage="@_composeError"
                               ErrorIsSessionExpired="@_composeErrorIsSessionExpired" />
 }
+
+@* Outside the above, which Loading… takes the place of when a conversation is opened. *@
+<NoticeDialog @ref="_notice" Title="Reply not sent" />
 
 @code {
     // ── Route / query params ──────────────────────────────────────────────────
@@ -182,6 +188,7 @@ else
     // The thread pane, for emptying its reply composer after a successful send.
     private MessageThread? _thread;
     private ReportDialog _reportDialog = default!;
+    private NoticeDialog _notice = null!; // a refused reply's, once its conversation has been left
 
     /// <summary>
     /// Accumulated messages in newest-first order ([newest,...,oldest]).
@@ -253,7 +260,7 @@ else
     }
 
     // Counts the conversations this page has opened, so that a load, a reply or an older page asked for in one
-    // it has since left is answered to nothing here.
+    // it has since left changes nothing in the one open by then; a reply's refusal is told in the notice.
     private int _loads;
 
     private async Task LoadThreadAsync()
@@ -340,18 +347,21 @@ else
 
     // ── Event handlers ────────────────────────────────────────────────────────
 
-    private async Task HandleSendReplyAsync(string html)
+    // `thread` and `load` are those of the conversation whose Send Reply was pressed, never the open one's: on a circuit
+    // the text comes a round trip later, when another may be open.
+    private async Task HandleSendReplyAsync(ConversationThreadDto thread, int load, string html)
     {
-        if (!ConversationId.HasValue || _replying) return;
-
-        int load = _loads;
-        _replying = true;
-        _replyError = null;
-        _replyErrorIsSessionExpired = false;
+        if (load == _loads)
+        {
+            if (_replying) return;
+            _replying = true;
+            _replyError = null;
+            _replyErrorIsSessionExpired = false;
+        }
 
         try
         {
-            MessageDto sent = await WriteService.SendMessageAsync(ConversationId.Value, html);
+            MessageDto sent = await WriteService.SendMessageAsync(thread.ConversationId, html);
             Saves?.Announce(this, new ConversationRead()); // a reply marks what came in before it read
             if (load == _loads)
             {
@@ -361,6 +371,12 @@ else
                 await ClearComposerAfterSendAsync(load);
             }
             await RefreshListsAfterActionAsync(); // the sidebar's preview
+        }
+        catch (Exception ex) when (load != _loads)
+        {
+            string message = Logger.UserMessageFor(ex, "Sending a reply in conversation {ConversationId} failed unexpectedly after it was left", thread.ConversationId);
+            _notice.Show($"Your reply to {thread.OtherParticipant?.Username ?? "[deleted user]"} in \"{SocialDescriptionHelper.FromPlainText(thread.Subject, 60)}\" was not sent. {message}",
+                ex is SessionExpiredException);
         }
         catch (Exception ex)
         {

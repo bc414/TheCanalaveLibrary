@@ -318,6 +318,12 @@ messaging, profile bio) proves identical to one of these, extract then — not n
 `EditorView` and call `await _editor.TryGetHtmlAsync()` in the submit handler, sending nothing when it answers
 null, since the editor then says itself that its text could not be read; a page whose handler already shows a
 failure calls `GetHtmlAsync()`, which throws it. Never bind two-way.
+On a circuit the text comes a round trip after the press, when something else may be open and the editors gone, so what
+it is for is settled first: a page copies its route's id before it asks, a form of several editors asks them all before
+it awaits one (`ChapterPropertiesForm.GetTextsAsync`; `LateTextTests` of the unit tests finds a handler that does either
+too late), and a host of several shells gives each a callback that names its own entity, and the flags beside its text,
+as drawn (`CommentSection`, `MessagesPage`). After a Cancel that closes the shell before its text has come, nothing is
+sent (`CommentEditor`).
 The owning composite (never the shell leaf) sanitizes and persists.
 
 ## Chapter Versioning — Progressive Disclosure
