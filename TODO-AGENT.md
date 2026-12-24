@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0455
+next id: TA-0457
 
 ## Entries
 
@@ -1390,4 +1390,17 @@ next id: TA-0455
 - do: a button that shows words or a number is named by them, or by a name that holds them as they are shown: the submit buttons of the story, chapter and announcement forms; `+ Add link` and `Delete story…` in the story editor; `Unpublish instead` in the story's delete dialog; `Clone to my lists` on a list's page; `Recommend this story`; on a recommendation's card `Mark as Hidden Gem`, `Spotlight`, `Request revision` and `Saved for later`; `Yes, it helped` under a recommendation; and the likes of a comment and of a recommendation, whose names leave out the count beside the heart; a button on a component with a text editor keeps an `aria-label`, as testing.md asks, made of what it shows, as the blog-post form's is
 - why: a fixed `aria-label` replaces what the button shows, so `Create Story` is read as `Save story properties`, saying what is on the button does not press it, and no screen reader hears how many likes there are; found by TA-0059's builder, reviewers and finisher on 2026-12-24 by comparing the `aria-label` of every button and link in the .razor files with what it shows
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationHelpfulPrompt.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
+- added: 2026-12-24
+
+### TA-0455 · bug · A report on an id past the integer range is taken as one on another item
+- do: a report whose id is wider than a story's, a blog post's, a recommendation's or an account's id can be is refused as not found, as one on any other id that does not exist
+- why: the submission cuts the id to an integer for the check, the answerable account and the counter, and stores it whole, so one caller can report the same story again and again under ids that are 4,294,967,296 apart, past the one open report for each reporter, raising its count each time with a report that names nothing; seen by TA-0451's builder on 2026-12-24, whose report on story 4294967298 answered 204, was stored under that id and raised story 2's count; older than that item
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- added: 2026-12-24
+
+### TA-0456 · bug · An author-only action answers a hidden item's id otherwise than one that does not exist
+- do: an edit, a delete or another action that only an item's author may take answers an id the caller may not see (a draft or removed story or chapter, an unpublished post, a comment or a recommendation on something hidden) as not found, as it answers one that does not exist
+- why: these load the item without the visibility rules and refuse anyone but its author with 403, so a signed-in caller who counts up the ids can tell a taken one from a free one, though nothing of the item is told or changed; seen by TA-0451's correctness reviewer on 2026-12-24 on the deletes of a comment on a private wall and of a recommendation of a hidden story, the others by reading; older than that item
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostReadService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- blocked: won't fix: only someone sending requests by hand on ids that are not theirs learns it, and only that an id is taken, which the ids' order tells anyway, while the fix asks every owner check in these services, and each one written later, to ask first whether the caller may see the item, 2026-12-24
 - added: 2026-12-24
