@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0355
+next id: TA-0359
 
 ## Entries
 
@@ -949,4 +949,28 @@ next id: TA-0355
 - do: on /polls `Loading…` stands only while no polls have been read, so the list stays in place while it is read again, and with it what a poll's block says: its refusal, and that its action went through while the poll shown is out of date; a poll that could not be read again after a refusal then has the page read its list once more, as one after an accepted action does; `PollsPageTests` asserts today that no poll is drawn during such a reload, and asserts the opposite then
 - why: a poll's change redraws the page during the reload after a save, and the `Loading…` that takes the list's place disposes of the block that holds the refusal, so a moderator who saves one poll and then acts on another is not told that the second was refused; seen by TA-0317's correctness reviewer in WebAssembly on 2026-12-24, where `Update vote` on a poll closed elsewhere was refused while the list was held 1.5 seconds and no alert appeared at any point; the page did so before TA-0317, and the two other messages are by its finisher's reading
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.Tests.RazorComponents/PollsPageTests.cs
+- added: 2026-12-24
+
+### TA-0355 · bug · A write that was stored is reported as refused when a read made after it for its answer fails
+- do: a write whose own change has been committed answers as accepted when what follows it for its answer fails: what the answer needs is known before the write or from its own statement where it can be, as a sent message's sender, a tag's missing-sprite warning and a new verification code can, and where it cannot, as the count after a like, a poll after a vote and how many authors a new fanon link's invitations reached, the failure is logged as a warning and the answer says that the change went through; the same goes for the cleanup of a notification setting that is back at its defaults
+- why: the read's failure reaches the caller as the write's own, so someone who tries again sends the message twice or takes the like back, and a moderator is told that the tag or the link is already there; TA-0268 corrected the counters, which the daily recompute heals, and the steps beside them that no answer waits for, while here each answer needs a choice of its own; found by TA-0268's builder and correctness reviewer on 2026-12-24 by reading, not driven
+- code: TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Notifications/NotificationSettingUpsert.cs
+- added: 2026-12-24
+
+### TA-0356 · bug · A member who earns a badge before their first daily recount never gets it
+- do: a member whose credit as a beta reader is accepted, or whose recommendation helped a reader, has the badge from then on, also when their counters have no row yet or could not be moved
+- why: the award asks the counter whether there is anything to award, and a new member has no row of counters until the daily recompute makes one, so the counter reads 0 and no badge is given; the recompute then sets the count to 1 and by ruling awards nothing, so the badge comes only with a second credit; seen by TA-0268's builder on 2026-12-24 in a throwaway integration test for the credit, the recommendation by reading
+- code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
+- added: 2026-12-24
+
+### TA-0357 · bug · A chapter marked read is reported as refused when its story's start or completion after it fails
+- do: marking a chapter, or all of a story's chapters, as read stores the marks and what they bring with them, the story started and, at the last chapter of a completed story, completed, in one transaction, so that a refusal has stored nothing; the counters move after it
+- why: each of the three is a commit of its own, so a failure of the second or third tells the reader that the mark was refused while it is stored, and unless they try again the story whose chapters are read stays neither started nor completed, which no recompute heals; found by TA-0268's correctness reviewer on 2026-12-24 by reading, not driven
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs
+- added: 2026-12-24
+
+### TA-0358 · polish · Five notifications that fail after their write are logged as errors, not warnings
+- do: a notification that fails after a write that is stored is logged as a warning, as the logging conventions say of every best-effort step, when a credit is asked for, a lineage link is asked for or approved, a spotlight slot is granted and a fanon link invites authors
+- why: the write went through and the loss is accepted by design, so an error in the log sends whoever reads it after nothing, while the same failure in every other service is a warning; found by TA-0268's finisher on 2026-12-24 by reading
+- code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - added: 2026-12-24
