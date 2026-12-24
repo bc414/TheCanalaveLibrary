@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0331
+next id: TA-0334
 
 ## Entries
 
@@ -887,4 +887,22 @@ next id: TA-0331
 - do: on a page answered with an error page (one that needs signing in, one the reader may not open, one that does not exist), the header's `Log in`, and the return address that `Log out` carries in the header's menu and in the account standing banner, lead back to the address the reader asked for, as the `Sign in` link in the middle of the sign-in-required page does
 - why: the error page is made at `/status-code/<code>` inside the same request, so the address the header reads is that one; a visitor who opened `/settings` signed out and signed in from the header landed on `/status-code/401`, which told them, signed in, to sign in to continue; seen by TA-0221's correctness reviewer on the running app on 2026-12-23 on `/settings` and `/Account/Manage/ExternalLogins`; the pages answered 403 and 404, and `Log out`, by reading
 - code: TheCanalaveLibrary.Server/ContentGate/StatusCodePage.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/Identity/SignInLink.cs
+- added: 2026-12-23
+
+### TA-0331 · bug · The tree search forgets the reader's own exclusions once reading them has failed
+- do: on the tree search, a search sent after the read of the reader's search defaults has failed reads them again first, whichever Apply sends it, until they are known, and goes with them; a box of the filter panel that was drawn unticked only because they were not known does not count as the reader's choice
+- why: a filter applied from the panel then counts as the reader's own, so `SeedFilterAsync` never reads the defaults again and every later search from that root shows what the reader's settings hide; seen by TA-0207's second look in WebAssembly on /discover/user/4 on 2026-12-23 with that read failing once, where `Apply Filters` and then the controls' Apply each sent no exclusions and the stored default is one
+- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor
+- added: 2026-12-23
+
+### TA-0332 · bug · The tree search's filter panel forgets what was typed in it after a look at another tab
+- do: on the tree search, what a reader has typed or picked in the filter panel and not applied is still there when they come back from Explore or Deep Dive, and the tags of an applied filter still show in it as chips
+- why: the panel is taken away with the Automatic tab and made anew from the applied filter alone, and the page gives it no `InitialIncludedTags` as Discover does, so the chips are gone while their filter still holds; the typed text seen by TA-0207's second look on the circuit on /discover/user/4 on 2026-12-23, the chips by reading; older than TA-0207
+- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor
+- added: 2026-12-23
+
+### TA-0333 · bug · The profile form stores its tagline and its bio in two saves, so half of it can be stored
+- do: the settings page's profile form stores the tagline and the bio together or neither, so a save that fails on the bio leaves the old tagline, and of two saves sent at once one is stored whole
+- why: `UpdateProfileAsync` saves the tagline and then writes the bio in a transaction of its own, so a failure between them says that the save failed with half of it stored; seen by TA-0218's second look on the running app on 2026-12-23, where five saves at once, each with a tagline and a bio that belong together, left the tagline of one beside the bio of another
+- code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
 - added: 2026-12-23

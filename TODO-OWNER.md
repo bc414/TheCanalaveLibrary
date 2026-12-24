@@ -63,10 +63,10 @@ next id: TO-0014
 - code: TheCanalaveLibrary.Server/wwwroot/img/og-default.png, TheCanalaveLibrary.Core/Seo/SeoDefaults.cs
 - added: 2026-12-01
 
-### TO-0011 · decide · launch · New values for the tag-type colours and the status tint that fail the contrast policy
-- meanwhile: the character and genre tag chips keep white text on their locked type colours, and the success tint keeps its locked recipe, each below the 4.5:1 contrast `.claude/rules/layers/style.md` requires for all text
-- why: the failing values are tokens locked at the design gate with Brian, and any fix changes either a locked colour or the ratified white-on-colour chip recipe, so the new values, or another treatment such as darker ink or an outlined chip, are his to pick against the design gallery; once picked, the build applies them and re-measures contrast (was tracker H11, tracker F6b, workplan Planned: WU-A11y-Keyboard)
-- code: TheCanalaveLibrary.Server/Styles/app.css
+### TO-0011 · decide · launch · New values for the tag-type colours and the status tints that fail the contrast policy
+- meanwhile: the character and genre tag chips keep white text on their locked type colours, and the success tint and the error box of the account pages, danger text on the danger tint over the page, keep the locked recipe, each below the 4.5:1 contrast `.claude/rules/layers/style.md` requires for all text
+- why: the failing values are tokens locked at the design gate with Brian, the error box measuring 3.31:1 on /Account/Login on 2026-12-23, and any fix changes either a locked colour or the ratified white-on-colour chip recipe, so the new values, or another treatment such as darker ink or an outlined chip, are his to pick against the design gallery; once picked, the build applies them and re-measures contrast (was tracker H11, tracker F6b, workplan Planned: WU-A11y-Keyboard)
+- code: TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.Server/Identity/Shared/StatusMessage.razor
 - added: 2026-12-01
 
 ### TO-0012 · check · launch · Run a screen reader over the site's forms, dialogs and typeahead
