@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0417
+next id: TA-0427
 
 ## Entries
 
@@ -114,7 +114,7 @@ next id: TA-0417
 
 ### TA-0018 · bug · An author can reach the delete of their own taken-down story
 - do: an author reaches the delete-only editor of their own taken-down story from the site, without knowing its address
-- why: the delete-only editor exists, but the Authored tab, the story page and the takedown notification all lead elsewhere, so the author's delete is unreachable once the story is taken down (was roadmap row 27, tracker F24)
+- why: the delete-only editor exists, but the Authored tab, the story page and the takedown notification all lead elsewhere, so the author's delete is unreachable once the story is taken down; the use pass of 2026-12-24 met it: for its moderator, looking as the author, two stories hidden from the report queue were gone from My Stories and from the profile's Stories without a word, their own page answered Page not found, and only the editor's address, typed in, said what had happened (was roadmap row 27, tracker F24)
 - code: TheCanalaveLibrary.SharedUI/Stories, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
 - added: 2026-12-01
 
@@ -182,7 +182,7 @@ next id: TA-0417
 
 ### TA-0034 · bug · An author can delete their own blog post from the site
 - do: an author can delete their own blog post of every kind (profile, group, site announcement) from the site after a confirmation, and the account-deletion page names that delete among the content to delete first instead of saying blog posts can't be deleted
-- why: the delete routes work but nothing on the site calls them, so an author cannot remove a post before deleting their account, which the deletion ruling requires so that anonymized content does not still identify its author (was tracker B25)
+- why: the delete routes work but nothing on the site calls them, so an author cannot remove a post before deleting their account, which the deletion ruling requires so that anonymized content does not still identify its author; the use pass of 2026-12-24 met it for all three kinds: its author looked for it on a profile's and a group's post, its moderator on an announcement (was tracker B25)
 - code: TheCanalaveLibrary.SharedUI/BlogPosts, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/DeletePersonalData.razor, TheCanalaveLibrary.Tests.Integration/StaticSsrPageRenderTests.cs
 - added: 2026-12-01
 
@@ -282,9 +282,9 @@ next id: TA-0417
 - source: .claude/rules/features/identity.md
 - added: 2026-12-01
 
-### TA-0064 · polish · The moderation pages name a submission's status and a reported comment in plain words
+### TA-0064 · bug · The moderation pages name a submission's status and a reported comment in plain words
 - do: a story submission's card names the status it publishes as in the words the author's lifecycle panel uses, and a reported comment's label in the report queue and a user's moderation history reads as its text, never its stored markup, with no tag cut in half
-- why: the card prints the status enum's raw name (`InProgress`), and the comment label is cut from the stored HTML at 80 characters, so moderators read `<p>…</p>` and a cut can split a tag (was tracker H15 item 1, tracker H20 item 1)
+- why: the card prints the status enum's raw name (`InProgress`), and the comment label is cut from the stored HTML at 80 characters, so moderators read `<p>…</p>` and a cut can split a tag; the use pass of 2026-12-24 met it: its moderator read a reported comment as its markup in the queue; what else the queue leaves out is TA-0420's (was tracker H15 item 1, tracker H20 item 1)
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs
 - added: 2026-12-01
 
@@ -407,14 +407,14 @@ next id: TA-0417
 
 ### TA-0232 · bug · A moderator without a mouse cannot edit or delete a tag
 - do: each tag's Edit and Delete buttons on /tags are reached and used from the keyboard and on a touch screen, not only while a mouse is over the row
-- why: both are `display: none` until the row is hovered, in a style that applies only where the device can hover, so the Tab key skips them and a touch never shows them; TA-0188's builder found the buttons not visible without the mouse in the browser on 2026-12-22, the keyboard and touch by reading
+- why: both are `display: none` until the row is hovered, in a style that applies only where the device can hover, so the Tab key skips them and a touch never shows them; TA-0188's builder found the buttons not visible without the mouse in the browser on 2026-12-22, the keyboard and touch by reading; the use pass of 2026-12-24 met it: its moderator, in a browser that reports no hover as a tablet does, could reach neither button
 - code: TheCanalaveLibrary.SharedUI/Tags/TagDirectorySection.razor
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
 ### TA-0233 · bug · The tag form's sprite example gives a name that finds no sprite
 - do: the example under Sprite Identifier in the tag form is one that works when followed: the sprite's name with no file ending
-- why: the hint says `bulbasaur.png`, while the site adds the ending itself, so an identifier typed that way asks for `lucas.png.png` and shows the unknown sprite; seen by TA-0188's builder in the browser on 2026-12-22, the requests answering 404
+- why: the hint says `bulbasaur.png`, while the site adds the ending itself, so an identifier typed that way asks for `lucas.png.png` and shows the unknown sprite; seen by TA-0188's builder in the browser on 2026-12-22, the requests answering 404; the use pass of 2026-12-24 met it: its moderator typed `bulbasaur.png` as told and was refused
 - code: TheCanalaveLibrary.SharedUI/Tags/TagEditorForm.razor
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
@@ -674,8 +674,8 @@ next id: TA-0417
 - added: 2026-12-23
 
 ### TA-0326 · bug · A story's refused save names the tags at fault by number
-- do: when a story's save is refused for a tag that a moderator has deleted, given another type or closed to custom names since the form loaded, the message names each such tag as the form showed it, and the form lets go of what it can no longer save, as DF-0039 has it, the deleted or retyped tag, or the custom name of one closed to them, and keeps the rest, so that the next save goes through or asks for what is then missing
-- why: `Tag(s) 12 don't exist.` tells an author with a dozen tags on the form nothing, and every save is refused until the right one is off it; found by TA-0238's builder on 2026-12-23 by reading
+- do: when a story's save is refused for a tag that a moderator has deleted, given another type or closed to custom names since the form loaded, the message names each such tag as the form showed it, and the form lets go of what it can no longer save, as DF-0039 has it, the deleted or retyped tag, or the custom name of one closed to them, and keeps the rest, so that the next save goes through or asks for what is then missing; and a form opened after a tag was closed to custom names shows the custom name the story still has on it, with a way to take it off, and says before a save that it can no longer be kept
+- why: `Tag(s) 12 don't exist.` tells an author with a dozen tags on the form nothing, and every save is refused until the right one is off it; found by TA-0238's builder on 2026-12-23 by reading; the use pass of 2026-12-24 met it: its moderator closed a tag in use to custom names, and from then on the story's author could save nothing, not even an unchanged story, for `Tag(s) 48 do not allow custom names.`, while the editor showed neither the name nor a field to clear it
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
 - added: 2026-12-23
 
@@ -1218,4 +1218,64 @@ next id: TA-0417
 - do: every menu and panel that opens from a button stays inside the window at every width from 320 pixels up, and where it is taller than the window, as on a phone held on its side, it scrolls by itself so that its last entry can be reached; a list's name of any length wraps or is shortened inside the card's `Add to list`
 - why: they are hung from their button's right edge with a width of their own and no height limit, and the page does not scroll to the left; seen by the reader and the visitor on a phone of the use pass of 2026-12-24: at 375 the notifications' panel lost the start of every line and the Write menu read `w Story`, at 320 New Story, New Group and New Series could not be seen at all, at 667 by 375 Log out and Settings lay below the screen, and a list's name of 140 letters took a card's whole menu off the left edge
 - code: TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor
+- added: 2026-12-24
+
+### TA-0417 · bug · A moderator cannot open the story they are asked to approve, nor one that was taken down
+- do: a moderator who follows a link of a moderation page to a story, one that waits for approval or was taken down, can read it with its chapters, whatever its status, and is told which of the two it is; nobody else sees more than now, and its author's rights stay as they are
+- why: the reads of a story and its chapters leave out what is not public for everyone but the author, so the queue's own links answer Page not found and a story can only be approved or rejected unread; seen by the moderator of the use pass of 2026-12-24 with both staff accounts, for three pending stories and one just hidden
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/StoryVisibilityGuard.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, .claude/skills/canalave-conventions/content-safety.md
+- added: 2026-12-24
+
+### TA-0418 · bug · The account standing banner is missing or wrong on every full page load
+- do: the banner shows an account's standing as it is now on a full page load as after a move inside the site: a warning, a suspension with its end or a ban given since the sign-in, and nothing once the account is reinstated; and a suspension whose end has passed counts as over in the banner and on the moderators' page of the account
+- why: the first look goes by what the sign-in wrote down, which holds no date and is not renewed, and only a move inside the site asks anew; seen by the moderator of the use pass of 2026-12-24: a member suspended or banned while signed in saw an ordinary site on each full load, and one signed in after the suspension had run out read `This account is suspended until .`, even after a reinstatement, while the moderators' page still said `Suspended until` a time gone by
+- code: TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.Server/Identity/ApplicationUserClaimsPrincipalFactory.cs
+- added: 2026-12-24
+
+### TA-0419 · bug · A member is never told why they were warned, suspended or banned, nor what was taken down
+- do: a member whose content was taken down reads which it was and the reason given, and one warned, suspended or banned reads the reason, in the notification, in the banner and where a sign-in is refused, with the day and time a suspension ends; the moderator's name stays out of all of it, and the boxes in which a moderator writes such a reason say that the member will read it
+- why: the reason the form requires reaches only the moderators' own pages, though the conventions have the author told why; a removal's notice names nothing and leads nowhere, and only a rejected story's reason is shown; seen by the moderator of the use pass of 2026-12-24, looking as the two members they had acted on
+- code: TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
+- added: 2026-12-24
+
+### TA-0420 · bug · The report queue does not show what a moderator has to decide on
+- do: a row of the queue, and the panel in which it is acted on, show whose content is reported, the content itself, a comment, a recommendation or a private message by its text, a link to where it stands, and what the reporter wrote; the panel names the account a warning, a suspension or a ban would land on
+- why: the reporter's notes show only in the reported person's history, which the queue does not link to; a comment and a blog post have no link and no author, a recommendation reads `Recommendation on Story#3` and a message `Private Message #3`, with `Warn on Private Message #3` over the panel; seen by the moderator of the use pass of 2026-12-24 with both staff accounts; that a comment shows its markup is TA-0064's
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.Core/Moderation/ModerationDtos.cs, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor
+- added: 2026-12-24
+
+### TA-0421 · bug · Hiding a comment hides the replies other people wrote to it
+- do: when a comment is taken down, the replies to it that nobody took down are still shown, as comments of their own, as they are once a comment is deleted; the same for a chapter's, a blog post's, a group's and a profile's comments
+- why: a page of comments is read as its top comments and then the replies to those, so a reply whose parent is hidden belongs to nothing that is read; seen twice by the moderator of the use pass of 2026-12-24 on /story/1/1, where another member's reply went with the reported comment
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs
+- added: 2026-12-24
+
+### TA-0422 · bug · A moderator can ban the site's administrator
+- do: a warning, a suspension, a ban and a change of auto-approve on an account that is an Admin are refused to a moderator who is none, from the account's page and from a report alike, and the page of such an account, and the moderator's own, offers none of them
+- why: the actions ask only whether the caller is a moderator and whether the account is their own, so any moderator can lock the administrator out; seen by the moderator of the use pass of 2026-12-24, who banned AdminUser and then reinstated it; one's own page offers buttons that the service refuses, by reading
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- added: 2026-12-24
+
+### TA-0423 · bug · A member's moderation history does not say what was done
+- do: each row of a member's report history says which action was taken, a warning, a suspension with its end, a ban, a reinstatement, a removal or a change of auto-approve, beside the moderator's note, and it is stored with the report; and `Reported users` on the look-up lists each member once
+- why: `Action taken` holds the note alone, so the only record of an account's sanctions cannot tell a warning from a ban, and what is stored now can never say it later; seen by the moderator of the use pass of 2026-12-24, for whom one member stood three times under `Reported users`, once for a report and twice for the moderator's own reinstatement and suspension; TA-0341 is about that list too
+- code: TheCanalaveLibrary.Core/Moderation/Report.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- added: 2026-12-24
+
+### TA-0424 · bug · A story without a chapter can be published
+- do: a story with no published chapter is refused when its author submits it for publication, with a message that says it needs one, on the direct way of a trusted author as on the way to the moderators' queue
+- why: only the status to publish as is asked for, so readers find a story of `0 words` with nothing to read, even as `Complete`, on Discover; seen by the author and the moderator of the use pass of 2026-12-24 for four stories, one of them approved from the queue, which gave no hint of it
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Stories/StoryLifecycle.cs, TheCanalaveLibrary.SharedUI/Stories/StoryLifecyclePanel.razor
+- added: 2026-12-24
+
+### TA-0425 · bug · A save in the story, blog post and announcement editors reloads the page without a word
+- do: after an accepted save each of the three editors says that it was saved, in view, and links to the story, the post or the announcement as readers see it
+- why: the save loads the editor anew at its top and shows nothing, so the author cannot tell it from a page that was reloaded for a fault, and no way leads on to what was saved; seen by the author, the moderator and the visitor on a phone of the use pass of 2026-12-24, several times on each page
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor
+- added: 2026-12-24
+
+### TA-0426 · polish · The spotlight's story search offers stories that cannot be spotlighted
+- do: the search on the Community Spotlight page leaves out the member's own stories and those that are not public
+- why: the page says `any public story except your own`, and the search finds the member's own ones, drafts included, which the booking refuses only as its last step; seen by the moderator of the use pass of 2026-12-24, looking as an author
+- code: TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryTitlePicker.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
 - added: 2026-12-24
