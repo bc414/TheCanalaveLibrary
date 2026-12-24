@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0375
+next id: TA-0378
 
 ## Entries
 
@@ -977,4 +977,22 @@ next id: TA-0375
 - do: a press on an on/off button does what the button said when it was pressed, so the second of two quick clicks on a button that the browser still shows as it was changes nothing: Follow and its alerts, the like of a comment, a recommendation and a blog post, Hidden Gem and Author's Picks, a list's Make public, a chapter's read mark, a site poll's Archive and the story buttons
 - why: on a circuit the browser shows the answer a round trip after the press, and the handler goes by what the page holds and not by what its button said, so the second click undoes the first without a word, and a list made public is private again; Follow seen on the circuit by TA-0249's correctness reviewer on 2026-12-24, two presses 106 ms apart with 100 ms put on each way, both on `Follow`, which read `Follow` again at the end; the others by its finisher's reading; TA-0243 left these buttons out as turning back by what they say, which does not hold for that time
 - code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor
+- added: 2026-12-24
+
+### TA-0375 · bug · A reply still on its way when its conversation is left and opened again is not shown there
+- do: on /messages, a reply that is stored after its conversation was left and opened again is shown in that conversation once, as one stored while it stays open is, without taking away what is typed in its box meanwhile
+- why: the conversation opened again is read before the reply is stored, and the reply's answer goes by which opening it was sent in, so only the list beside it shows the new message and the member may send it a second time; found by the reading of TA-0373's builder on 2026-12-24, not driven, older than that item
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
+- added: 2026-12-24
+
+### TA-0376 · bug · A reply or an edit refused once something else was opened has lost its text
+- do: a reply in Messages, a reply to a comment or a comment's edit that is refused, or whose text the browser never hands over, after another conversation or another comment's box was opened, leaves the member its text, to send again or to copy
+- why: the box goes with what was left, and the notice or the message says what was not sent or saved and why, not what it held, so a long message that a limit or an ended session refused has to be written again; and where a circuit loses the call for the text, the editor that would say so has gone too and only the log has it; the notice seen in the browser by TA-0373's builder on 2026-12-24, the lost call by reading, both older than that item
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor
+- added: 2026-12-24
+
+### TA-0377 · bug · A comment's edit or reply refused after its page of comments was turned does not say which one it was
+- do: once the page of comments is turned, a refused edit or reply, or one whose text comes while another save is on its way, says which comment it was about, as it does once its box is closed, and the way back to that page opens no box that holds the old text
+- why: turning the page takes the box off the screen but leaves it marked as open, so a refusal stands under other comments with its reason alone, one turned away for another save is not told at all, and the box is there again on the way back without what was typed in it; found by the reading of TA-0373's builder and finisher on 2026-12-24, not driven, older than that item
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
 - added: 2026-12-24
