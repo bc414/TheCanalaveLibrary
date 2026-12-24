@@ -229,12 +229,13 @@
     /// <summary>Call via @ref after a successful submit — the persisted save supersedes the form's backup, and leaves
     /// a draft still on offer where it is, unless <paramref name="offersToo"/>, for content that is gone. A failure is
     /// logged and goes no further: read as the submit's, it would keep the user on a form whose content is stored, to
-    /// create it again.</summary>
-    public async Task ClearAsync(bool offersToo = false)
+    /// create it again. A form that stays open passes what it <paramref name="saved"/>: left to the next capture, what
+    /// was typed since would count as saved too, and never be backed up.</summary>
+    public async Task ClearAsync(bool offersToo = false, Dictionary<string, string?>? saved = null)
     {
         _presses++;
         _own = null;
-        _baselineJson = null; // next capture re-baselines to the just-saved content
+        _baselineJson = saved is null ? null : FieldsJson(saved); // null: the next capture is the content just saved
         if (offersToo) _offers.Clear();
         else if (!_storedRead) return; // nothing of this visit is on the device, and what is there has not been offered
         try

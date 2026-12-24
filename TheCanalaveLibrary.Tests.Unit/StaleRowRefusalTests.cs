@@ -18,7 +18,7 @@ public class StaleRowRefusalTests
     // Handlers whose write never refuses because a listed row is gone or already handled, each with why.
     private static readonly Dictionary<string, string> NoRowToGoStale = new()
     {
-        ["ChapterEditorPage.razor SetPublishedAsync"] = "acts on the chapter the page edits, not on a listed one",
+        ["ChapterEditorPage.razor UnpublishAsync"] = "acts on the chapter the page edits, not on a listed one",
         ["ChapterEditorPage.razor AddImportAsVersionAsync"] = "adds to the chapter the page edits, not to a listed one",
         ["TagAdoptionsPage.razor UndismissAsync"] = "only a deleted tag is refused, and a listed one, which a fanon link names, cannot be",
         ["GroupPage.razor HandleLeaveAsync"] = "a group already left is accepted",

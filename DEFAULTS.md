@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0063
+next id: DF-0064
 
 ## Entries
 
@@ -368,4 +368,10 @@ next id: DF-0063
 - default: to what was open when its button was pressed: a page whose address names what it edits, or that it makes something new, keeps that before it asks for the text, and a host that can open another conversation or another comment's box meanwhile gives each editor a callback that already names its own one, and any flag beside the text, or, as the dialog for a new message does, takes no change of whom the text is for until it has come
 - why: on a circuit the text comes a round trip after the press, and a handler that asked only then what is open sent a private message to another person, saved one comment's text over another's and stored a post's edit as a new post; `LateTextTests` of the unit tests finds a component that reads its own parameter after the text has come, not a property that reads one, nor a host whose editor hands it the text
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.Tests.Unit/LateTextTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LateTextTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
+- taken: 2026-12-24
+
+### DF-0063 · convention · What a button that puts an editor's text before readers does with what its form holds and has not saved
+- default: a button that publishes the text, submits it or makes it the version readers get saves the form first, as the form's own button does and with the same last write wins (DF-0012), and puts nothing out where that save is refused; one that takes the text back from readers saves nothing
+- why: a button that sends its own change alone puts out the text the author has just replaced while the editor shows the new one, as the chapter's Publish and `Set as default` and the story's `Submit for publication` each did, and nothing fails when a new such button leaves the form out
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - taken: 2026-12-24

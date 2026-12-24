@@ -251,6 +251,54 @@ public class StoryEditorPageTests : BunitContext
         cut.Markup.Should().Contain("Submitted for review.").And.NotContain("out of date");
     }
 
+    // The press changed the story's status alone, so readers, or the moderator, got what the author had just replaced.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Submit_SavesWhatTheFormHolds_AndSubmitsNothingWhereThatIsRefused(bool saveRefused, bool submitRefused)
+    {
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Typed.</p>");
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        await cut.Find("#story-title").ChangeAsync(new() { Value = "Typed" });
+        StoryPropertiesViewModel form = cut.FindComponent<StoryPropertiesForm>().Instance.ViewModel;
+        form.ExternalLinks.Add(new() { ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/1" });
+        _reads.EditDto!.ExternalLinks = [new() { StoryExternalLinkId = 71, ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/1" }];
+        if (saveRefused) _writes.SaveFailure = new StoryValidationException(["Refused."]);
+        if (submitRefused) _writes.Failure = new StoryValidationException(["Refused."]);
+        _writes.Result = StoryStatusEnum.Completed;
+
+        await ClickAsync(cut, "Submit for publication");
+
+        (_writes.SavedByTransition?.Title, _writes.SavedByTransition?.LongDescription).Should().Be(saveRefused ? (null, null) : ("Typed", "<p>Typed.</p>"));
+        _writes.Requested.Should().HaveCount(saveRefused ? 0 : 1);
+        ShownStatus(cut).Should().Be(StoryDisplayFormat.StatusLabel(saveRefused || submitRefused ? StoryStatusEnum.Draft : StoryStatusEnum.Completed));
+        cut.Find("[role='alert']").TextContent.Should().Contain(
+            saveRefused ? "The story was not submitted, because your changes could not be saved."
+            : submitRefused ? "Your changes were saved, but the story was not submitted."
+            : "Published.");
+        // The page stays open, on what is stored by now.
+        form.Title.Should().Be("Typed");
+        cut.FindComponent<StoryDeleteDialog>().Instance.StoryTitle.Should().Be(saveRefused ? "Lifecycle Story" : "Typed");
+        form.ExternalLinks.Should().ContainSingle().Which.StoryExternalLinkId.Should().Be(saveRefused ? 0 : 71);
+    }
+
+    // Both save the form, and a refused save leaves the page open, so the submit's message stayed over the save's.
+    [Fact]
+    public async Task ASaveRefusedAfterARefusedSubmit_TakesTheSubmitsMessageAway()
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        _writes.SaveFailure = new SessionExpiredException();
+        await ClickAsync(cut, "Submit for publication");
+        cut.Markup.Should().Contain("The story was not submitted");
+        _writes.SaveFailure = new StoryValidationException(["Refused."]);
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Markup.Should().Contain("Refused.").And.NotContain("The story was not submitted");
+        cut.SignInLinks().Should().Be(0);
+    }
+
     [Fact]
     public async Task ForbiddenTransition_RendersTheForbiddenState()
     {
@@ -469,7 +517,7 @@ public class StoryEditorPageTests : BunitContext
         PickCover(cut);
         await cut.InvokeAsync(() => cut.FindComponent<StoryPropertiesForm>().Instance.OnRemoveCover.InvokeAsync());
         await cut.Find("form").SubmitAsync();
-        _writes.Calls.Should().BeEmpty("no cover call and no save starts under a status change");
+        _writes.Calls.Should().Equal(["Update"], "no cover call and no save starts under a submit but its own");
 
         _writes.TransitionGate.SetResult();
         await transition;
@@ -1408,6 +1456,11 @@ public class StoryEditorPageTests : BunitContext
         public TaskCompletionSource? TransitionGate { get; set; }
 
         public List<StoryStatusEnum> Requested { get; } = [];
+
+        /// <summary>What was stored when the last transition came.</summary>
+        public StoryUpdateDTO? SavedByTransition { get; private set; }
+        private StoryUpdateDTO? _saved;
+
         public int CreatedStoryId { get; set; } = 42;
         public string UploadedPath { get; set; } = "/uploads/stories/7/cover-22222222-2222-2222-2222-222222222222.png";
 
@@ -1418,6 +1471,7 @@ public class StoryEditorPageTests : BunitContext
         public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus)
         {
             Requested.Add(targetStatus);
+            SavedByTransition = _saved;
             if (TransitionGate is not null) await TransitionGate.Task;
             if (Failure is not null) throw Failure;
             return Result;
@@ -1434,6 +1488,7 @@ public class StoryEditorPageTests : BunitContext
             Calls.Add("Update");
             if (SaveGate is not null) await SaveGate.Task;
             if (SaveFailure is not null) throw SaveFailure;
+            _saved = dto;
         }
 
         public async Task<string> UploadCoverArtAsync(Stream content, string contentType, int storyId)

@@ -683,8 +683,9 @@ public class AcceptedActionReloadTests
                 "[aria-label='Profile tabs']", [], RemoveAVouch(8), RemoveAVouch(9), RemoveAVouch(10)),
             new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "RemoveCoverArtAsync", "RequestLinkVerificationAsync", "GetStoryForEditAsync", "#story-title",
                 [cut => cut.Find("#story-title").Change("typed")], Raise<StoryPropertiesForm>(f => f.OnRemoveCover.InvokeAsync()), RequestReview(71), RequestReview(72)),
-            new(typeof(ChapterEditorPage), OnAChapter, "SetPublishedAsync", "AddAlternateVersionAsync", "GetChapterForEditAsync", "#chapter-title",
-                [cut => cut.Find("#chapter-title").Change("typed")], Press("Publish"), Press("Set as default"), Press("+ Add alternate version")),
+            new(typeof(ChapterEditorPage), OnAChapter, "UpdateChapterContentAsync", "AddAlternateVersionAsync", "GetChapterForEditAsync", "#chapter-title",
+                [cut => cut.Find("#chapter-title").Change("typed"), Raise<ChapterFileImport>(i => i.OnImported.InvokeAsync(new("A title", "<p>Text</p>", 1, [])))],
+                Press("Publish"), Press("Add as new version"), Press("+ Add alternate version")),
         ];
     }
 
@@ -941,7 +942,7 @@ public class AcceptedActionReloadTests
                 Says: "Your request was sent, but the accounts below are out of date"),
             new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetStoryForEditAsync", "RemoveCoverArtAsync", RequestReview(71),
                 Raise<StoryPropertiesForm>(f => f.OnRemoveCover.InvokeAsync()), "a request", RequestReview(72), Says: "but the links shown here are out of date"),
-            new(typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", "SetPublishedAsync", Press("Set as default"), Press("Publish"),
+            new(typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", "UpdateChapterContentAsync", Press("Set as default"), Press("Publish"),
                 "a publish", Press("Publish"), Says: "but the chapter number and versions shown on this page are out of date"),
         ];
     }

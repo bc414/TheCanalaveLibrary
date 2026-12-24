@@ -241,8 +241,8 @@ else
     private bool CoverChangeBlocked => _coverUploadBusy || _viewModel.IsLoading || _transitioning || _deleting;
 
     // Author story delete (owner ruling, WU-AuthorStoryDelete). _savedTitle is the PERSISTED title —
-    // the dialog's confirmation string — captured at load, so an unsaved title edit in the form never
-    // becomes what the author must type (the save path reloads the page, which recaptures it).
+    // the dialog's confirmation string — set at load and by each save, a submit's own too, so an unsaved
+    // title edit in the form never becomes what the author must type.
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
     private string _savedTitle = "";
     private bool _deleteDialogOpen;
@@ -252,7 +252,7 @@ else
 
     // Lifecycle state (WU-StoryLifecycle, owner ruling), loaded from the edit DTO's read echoes. A new story
     // is always Draft. _savedPostApprovalStatus is the PERSISTED value — the form's select edits
-    // _viewModel.PostApprovalStatus, which only reaches the server on Save (and Save reloads).
+    // _viewModel.PostApprovalStatus, which reaches the server only with a save, a submit's own too.
     private StoryStatusEnum _currentStatus = StoryStatusEnum.Draft;
     private StoryStatusEnum _savedPostApprovalStatus;
     private string? _rejectionReason;
@@ -436,6 +436,8 @@ else
         if (target == _currentStatus || (target == StoryStatusEnum.PendingApproval && _currentStatus != StoryStatusEnum.Draft)) return;
 
         bool wasPublished = StoryLifecycle.IsPublished(_currentStatus);
+        int storyId = StoryId.Value; // a submit saves first, by whose end the address may name another story
+        bool submits = target == StoryStatusEnum.PendingApproval, saved = false;
         _transitioning = true;
         _lifecycleNotice = null;
         _lifecycleErrors.Clear();
@@ -443,7 +445,14 @@ else
 
         try
         {
-            StoryStatusEnum result = await StoryWriteService.TransitionStatusAsync(StoryId.Value, target);
+            // Readers, or the moderator, get what the form holds, and nothing is submitted where that cannot be saved.
+            if (submits)
+            {
+                _viewModel.ClearServerErrors();
+                await SaveEditAsync(storyId);
+                saved = true;
+            }
+            StoryStatusEnum result = await StoryWriteService.TransitionStatusAsync(storyId, target);
             _currentStatus = result;
             if (result != StoryStatusEnum.Rejected) _rejectionReason = null;
             _lifecycleNotice = result switch
@@ -458,13 +467,21 @@ else
             // As after a refusal: the notice has said that this move went through.
             if (StatusLoader.OutOfDate is not null) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
         }
+        catch (Exception ex) when (_reloading)
+        {
+            Logger.LogUnshown(ex, "Changing the status of story {StoryId} failed after its page was left", storyId);
+        }
         catch (UnauthorizedAccessException)
         {
             _forbidden = true;
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Changing the status of story {StoryId} failed unexpectedly", StoryId);
+            Logger.LogUnexpected(ex, "Changing the status of story {StoryId} failed unexpectedly", storyId);
+            if (submits)
+                _lifecycleErrors.Add(saved
+                    ? "Your changes were saved, but the story was not submitted."
+                    : "The story was not submitted, because your changes could not be saved.");
             _lifecycleErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is StoryValidationException or KeyNotFoundException) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
@@ -473,6 +490,10 @@ else
         {
             _transitioning = false;
         }
+
+        // The save gave each new link an id, by which its review is asked for.
+        if (saved && !_reloading && _viewModel.ExternalLinks.Exists(l => l.StoryExternalLinkId == 0))
+            await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
     }
 
     private PageLoader StatusLoader => field ??= new(Logger, "the status of story {StoryId}", () => [StoryId]);
@@ -499,44 +520,16 @@ else
 
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
+        _lifecycleErrors.Clear(); // a submit saves the same form, and its refusal may be about that
+        _lifecycleErrorIsSessionExpired = false;
         // On a circuit the text comes a round trip later, when the address may already name another story, or a new one.
         int? storyId = StoryId;
 
         try
         {
-            // Pull long description from the EditorView (pull-on-submit — Blazored.TextEditor pattern).
-            string longDescription = _form is not null
-                ? await _form.GetLongDescriptionAsync()
-                : string.Empty;
-            _viewModel.LongDescription = longDescription;
-
-            // Structured collections — built by the form on every selection change.
-            List<IStoryTag> flatTags = _viewModel.SelectedFlatTags.Cast<IStoryTag>().ToList();
-            List<StoryCharacterDto> characters   = _viewModel.SelectedCharacters;
-            List<StoryCharacterPairingDto> pairings = _viewModel.SelectedPairings;
-
             if (storyId.HasValue)
             {
-                // Edit path.
-                var updateDto = new StoryUpdateDTO
-                {
-                    StoryId = storyId.Value,
-                    Title = _viewModel.Title,
-                    ShortDescription = _viewModel.ShortDescription,
-                    Rating = _viewModel.Rating,
-                    LongDescription = _viewModel.LongDescription,
-                    PostApprovalStatus = _viewModel.PostApprovalStatus,
-                    StoryTags = flatTags,
-                    StoryCharacters = characters,
-                    StoryCharacterPairings = pairings,
-                    ExternalLinks = _viewModel.ExternalLinks,
-                    OriginalPublishedDate = _viewModel.OriginalPublishedDate,
-                    OriginalLastUpdatedDate = _viewModel.OriginalLastUpdatedDate
-                };
-
-                // No cover here: it was persisted the moment it was picked (HandleCoverSelectedAsync).
-                await StoryWriteService.UpdateStoryAsync(updateDto);
-                if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
+                await SaveEditAsync(storyId.Value);
                 // forceLoad: same-component redirect on a Quill-hosting page. An in-place re-render
                 // fine-grained-diffs around Quill's JS-inserted toolbar DOM and crashes the WASM
                 // renderer with removeChild-of-null (Blazored.TextEditor#71 — the circuit renderer
@@ -547,6 +540,7 @@ else
             }
             else
             {
+                _viewModel.LongDescription = await _form!.GetLongDescriptionAsync();
                 // Create path — AuthorId is server-stamped in CreateStoryAsync.
                 var createDto = new CreateStoryDTO
                 {
@@ -555,9 +549,9 @@ else
                     Rating = _viewModel.Rating,
                     LongDescription = _viewModel.LongDescription,
                     PostApprovalStatus = _viewModel.PostApprovalStatus,
-                    StoryTags = flatTags,
-                    StoryCharacters = characters,
-                    StoryCharacterPairings = pairings,
+                    StoryTags = _viewModel.SelectedFlatTags.Cast<IStoryTag>().ToList(),
+                    StoryCharacters = _viewModel.SelectedCharacters,
+                    StoryCharacterPairings = _viewModel.SelectedPairings,
                     ExternalLinks = _viewModel.ExternalLinks,
                     OriginalPublishedDate = _viewModel.OriginalPublishedDate,
                     OriginalLastUpdatedDate = _viewModel.OriginalLastUpdatedDate
@@ -580,6 +574,35 @@ else
             _viewModel.ShowServerError(ex);
             _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }
+    }
+
+    // Stores what the form holds, for the form's own button and for a submit. No cover here: it was persisted the moment it
+    // was picked (HandleCoverSelectedAsync).
+    private async Task SaveEditAsync(int storyId)
+    {
+        // Pull long description from the EditorView (pull-on-submit — Blazored.TextEditor pattern).
+        _viewModel.LongDescription = await _form!.GetLongDescriptionAsync();
+        Dictionary<string, string?> saved = DraftFields(_viewModel.LongDescription);
+        // The structured collections are built by the form on every selection change.
+        var updateDto = new StoryUpdateDTO
+        {
+            StoryId = storyId,
+            Title = _viewModel.Title,
+            ShortDescription = _viewModel.ShortDescription,
+            Rating = _viewModel.Rating,
+            LongDescription = _viewModel.LongDescription,
+            PostApprovalStatus = _viewModel.PostApprovalStatus,
+            StoryTags = _viewModel.SelectedFlatTags.Cast<IStoryTag>().ToList(),
+            StoryCharacters = _viewModel.SelectedCharacters,
+            StoryCharacterPairings = _viewModel.SelectedPairings,
+            ExternalLinks = _viewModel.ExternalLinks,
+            OriginalPublishedDate = _viewModel.OriginalPublishedDate,
+            OriginalLastUpdatedDate = _viewModel.OriginalLastUpdatedDate
+        };
+
+        await StoryWriteService.UpdateStoryAsync(updateDto);
+        (_savedTitle, _savedPostApprovalStatus) = (updateDto.Title, updateDto.PostApprovalStatus); // a submit leaves the page open
+        if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
     }
 
     // Uploads the picked cover, now that the story has an id, and lands in the story's editor. A refused cover does not
@@ -811,7 +834,8 @@ else
     // The rows whose review was asked for, by their link: a read may have to show the new status of more than one.
     private readonly Dictionary<int, StoryExternalLinkEditDto> _linksAsked = [];
 
-    // What the requests change or are refused for, and nothing else of the form, which may hold unsaved edits.
+    // What the requests change or are refused for, the ids of links stored since the page read them, and nothing else of
+    // the form, which may hold unsaved edits.
     private async Task<Action> ReadLinksAsync()
     {
         StoryUpdateDTO? saved = await StoryReadService.GetStoryForEditAsync(StoryId!.Value);
@@ -819,6 +843,11 @@ else
         return () =>
         {
             VerifiedPlatformIds = verified;
+            foreach (StoryExternalLinkEditDto link in saved?.ExternalLinks ?? [])
+                if (_viewModel.ExternalLinks.Find(l => l.StoryExternalLinkId == 0
+                        && (l.ExternalPlatformId, l.Url) == (link.ExternalPlatformId, link.Url)) is { } row)
+                    (row.StoryExternalLinkId, row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
+                        (link.StoryExternalLinkId, link.VerificationStatus, link.VerificationRequested, link.RejectionReason);
             foreach ((int id, StoryExternalLinkEditDto row) in _linksAsked)
                 if (saved?.ExternalLinks.Find(l => l.StoryExternalLinkId == id) is { } link)
                     (row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
@@ -834,13 +863,15 @@ else
     private async Task<Dictionary<string, string?>?> CaptureDraftAsync()
     {
         if (_form is null || _isLoading) return null;
-        return new Dictionary<string, string?>
-        {
-            ["Title"] = _viewModel.Title,
-            ["ShortDescription"] = _viewModel.ShortDescription,
-            ["LongDescription"] = await _form.GetLongDescriptionAsync(),
-        };
+        return DraftFields(await _form.GetLongDescriptionAsync());
     }
+
+    private Dictionary<string, string?> DraftFields(string? longDescription) => new()
+    {
+        ["Title"] = _viewModel.Title,
+        ["ShortDescription"] = _viewModel.ShortDescription,
+        ["LongDescription"] = longDescription,
+    };
 
     private async Task RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
     {

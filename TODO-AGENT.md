@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0445
+next id: TA-0446
 
 ## Entries
 
@@ -1286,12 +1286,6 @@ next id: TA-0445
 - code: TheCanalaveLibrary.Server/Security/ServerWriteRateLimitService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-24
 
-### TA-0428 · bug · Publish in the chapter editor publishes the old text while the editor shows the new
-- do: Publish in the chapter editor publishes what the form holds: it saves the form first, and where that save is refused it publishes nothing and says why; the status never reads Published over text that is not saved
-- why: the press changes the chapter's status alone and says nothing of what is typed, so readers get the text the author meant to replace, and the author leaves in the belief that the new one is out; seen by the author of the use pass of 2026-12-24 on two chapters, whose readers read the old text while the editor showed the new one beside `Status: Published`
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
-- added: 2026-12-24
-
 ### TA-0429 · bug · Taking an option out of a poll throws its votes away unasked
 - do: a poll's editor asks before a save that takes off an option with votes, naming the option and how many votes go with it, and the save tells the server which votes were agreed to, so that one cast since is asked about too
 - why: an open poll's options stay editable by ruling, and the votes go with the option for good, while the same form says that the voting settings are locked because the poll has votes; seen twice by the author of the use pass of 2026-12-24, `1 voter` becoming `0 voters` with no word
@@ -1386,4 +1380,10 @@ next id: TA-0445
 - do: a comment marked as a spoiler opens for the story's author without the question whether they have finished the story, as a blog post's does for its author
 - why: the comment asks only whether the viewer has marked the story completed, which an author cannot do of their own; seen by the visitor on a phone of the use pass of 2026-12-24
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
+- added: 2026-12-24
+
+### TA-0445 · bug · Publish, Set as default or Submit, pressed in an older tab where nothing was typed, stores that tab's old text over a newer one
+- do: the chapter editor's Publish and `Set as default` and the story editor's `Submit for publication` save the form only where something in it was changed since the page loaded or last saved it, its text, title, notes, ratings, tags, characters, pairings, links and dates alike; where nothing was, the press changes the status or the default alone, so that a text saved since from another tab or device stays and is what readers get, and the story's update date stays as it was; what cannot be told from what was loaded, as where the browser's first answer came late, counts as changed
+- why: since TA-0428 each of the three saves all that the form holds before it puts it out, by DF-0012's last write wins, but an author who typed nothing in that tab did not mean to save: the newer text is gone from the database without a word, and a story taken back and submitted again shows readers the day's date as its update, which TransitionStatusAsync itself never does; seen in the browser by TA-0428's correctness reviewer on 2026-12-24 for Publish, by reading for the other two and for the date; the forms' tags, links and dates are not in what `DraftAutosave` compares, so its baseline alone does not answer it
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
 - added: 2026-12-24

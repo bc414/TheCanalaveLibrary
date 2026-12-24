@@ -37,6 +37,7 @@ public class ChapterEditorPageErrorTests : BunitContext
     };
 
     private Exception? _publishException;
+    private Exception? _addException;
     private Exception? _defaultException;
     private Exception? _saveException;
     private Exception? _chapterReadFailure;
@@ -50,6 +51,7 @@ public class ChapterEditorPageErrorTests : BunitContext
     private long _default = ContentId;
     private Task<IReadOnlyList<ChapterVersionDto>>? _heldVersions;
     private Task? _heldPublish;
+    private UpdateChapterContentDto? _savedWhenPutOut; // what was stored when the publish or the new default came
 
     public ChapterEditorPageErrorTests()
     {
@@ -66,6 +68,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             .On(nameof(IChapterWriteService.AddAlternateVersionAsync), args =>
             {
                 CreateChapterDto dto = (CreateChapterDto)args[1]!;
+                if (_addException is not null) return Task.FromException<long>(_addException);
                 if (dto.CanSave(_storyRating) is { Count: > 0 } errors) return Task.FromException<long>(new ChapterValidationException(errors));
                 _addedVersion = dto;
                 return Task.FromResult(ContentId + 1);
@@ -81,6 +84,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             .On(nameof(IChapterWriteService.CreateChapterAsync), _ => Task.FromResult(ChapterId))
             .On(nameof(IChapterWriteService.SetPrimaryVersionAsync), args =>
             {
+                _savedWhenPutOut = _saved;
                 if (_defaultException is not null) return Task.FromException(_defaultException);
                 _default = (long)args[1]!;
                 return Task.CompletedTask;
@@ -89,7 +93,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             {
                 if (_saveException is not null) return Task.FromException(_saveException);
                 UpdateChapterContentDto dto = (UpdateChapterContentDto)args[0]!;
-                dto.ChapterText = "<p>Text.</p>"; // no browser holds the editor's here
+                dto.ChapterText ??= "<p>Text.</p>"; // no browser holds the editor's here, unless a test types in it
                 if (dto.CanSave(_storyRating, _default == ContentId) is { Count: > 0 } errors)
                     return Task.FromException(new ChapterValidationException(errors));
                 _saved = dto;
@@ -98,6 +102,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             .On(nameof(IChapterWriteService.SetPublishedAsync), args =>
             {
                 _publishCalls.Add(((int)args[0]!, (bool)args[1]!));
+                _savedWhenPutOut = _saved;
                 if (_publishException is not null) return Task.FromException(_publishException);
                 _published = (bool)args[1]!;
                 return _heldPublish ?? Task.CompletedTask;
@@ -115,6 +120,10 @@ public class ChapterEditorPageErrorTests : BunitContext
         return _addedVersion is null ? [version(ContentId, 1)] : [version(ContentId, 1), version(ContentId + 1, 2)];
     }
 
+    private static Task ImportAFileAsync(IRenderedComponent<ChapterEditorPage> cut) =>
+        cut.InvokeAsync(() => cut.FindComponent<Stub<ChapterFileImport>>().Instance.Parameters.Get(i => i.OnImported)
+            .InvokeAsync(new ImportedChapterDraft(null, "<p>Imported.</p>", 1, [])));
+
     [Fact]
     public async Task Publish_AfterAFailedAttempt_ClearsTheEarlierFailure()
     {
@@ -125,16 +134,78 @@ public class ChapterEditorPageErrorTests : BunitContext
         _publishException = new SessionExpiredException();
         await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
 
-        cut.Markup.Should().Contain("session has expired");
+        cut.Markup.Should().Contain("The chapter was saved, but it was not published.").And.Contain("session has expired");
         cut.SignInLinks().Should().Be(1);
 
         _publishException = null;
         await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
 
         _publishCalls.Should().Equal((ChapterId, true), (ChapterId, true));
-        cut.Markup.Should().Contain("Published");
+        cut.Markup.Should().Contain("Published, as last saved");
         cut.Markup.Should().NotContain("session has expired", "a success clears the earlier failure");
         cut.SignInLinks().Should().Be(0);
+    }
+
+    // Each press changed the status or the default alone, so readers got the text that the author had just replaced.
+    [Theory]
+    [InlineData("Publish", false, false, null)]
+    [InlineData("Publish", true, false, "The chapter was not published, because it could not be saved.")]
+    [InlineData("Set as default", false, false, null)]
+    [InlineData("Set as default", true, false, "The version was not made the default, because it could not be saved.")]
+    [InlineData("Set as default", false, true, "The version was saved, but it was not made the default.")]
+    public async Task PublishAndSetAsDefault_SaveWhatTheFormHolds_AndPutNothingOutWhereThatIsRefused(
+        string action, bool saveRefused, bool thenRefused, string? says)
+    {
+        _published = action != "Publish";
+        _addedVersion = new CreateChapterDto();
+        _default = ContentId + 1;
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Typed.</p>");
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1)
+            .Add(c => c.VersionOrder, 1));
+        cut.Find("#chapter-title").Change("Typed");
+        if (saveRefused) _saveException = new ChapterValidationException(["Refused."]);
+        if (thenRefused) _defaultException = new ChapterValidationException(["Refused."]);
+
+        await cut.FindButton(action).ClickAsync(new MouseEventArgs());
+
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be("http://localhost/");
+        cut.Find("#chapter-title").GetAttribute("value").Should().Be("Typed");
+        if (saveRefused) _savedWhenPutOut.Should().BeNull("nothing was put out");
+        else (_savedWhenPutOut!.ChapterContentId, _savedWhenPutOut.Title, _savedWhenPutOut.ChapterText).Should().Be((ContentId, "Typed", "<p>Typed.</p>"));
+        cut.FindAll("[role='alert']").Should().HaveCount(says is null ? 0 : 1);
+        if (says is null)
+        {
+            cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().NotContain(action);
+            return;
+        }
+        cut.Find("[role='alert']").TextContent.Should().Contain(says).And.Contain("Refused.");
+        cut.FindButton(action).HasAttribute("disabled").Should().BeFalse();
+    }
+
+    // Both save the form, and a save leaves the page.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASaveAndAPublish_AreNotTakenTogether(bool publishFirst)
+    {
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+        _heldPublish = new TaskCompletionSource().Task;
+        _heldVersions = new TaskCompletionSource<IReadOnlyList<ChapterVersionDto>>().Task;
+
+        if (publishFirst) cut.FindButton("Publish").Click();
+        else cut.Find("form").Submit();
+        _saved.Should().NotBeNull();
+        _saved = null;
+
+        cut.FindButton("Save Changes").HasAttribute("disabled").Should().BeTrue();
+        cut.FindButton("Publish").HasAttribute("disabled").Should().BeTrue();
+        if (publishFirst) await cut.Find("form").SubmitAsync(); // a press that beat the render
+        _saved.Should().BeNull();
+        _publishCalls.Should().HaveCount(publishFirst ? 1 : 0);
     }
 
     // The story's edit read ran outside the load's try, so its refusals reached the page boundary.
@@ -216,16 +287,15 @@ public class ChapterEditorPageErrorTests : BunitContext
         Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(expected);
     }
 
-    // The page stays open to its own Publish and Unpublish while a save reads the chapter again. An Unpublish not yet
-    // answered sent the author to Page not found, and a draft published meanwhile kept them here without a word.
+    // The page stays open to its own Unpublish while a save reads the chapter again. One not yet answered sent the author
+    // to Page not found.
     [Theory]
-    [InlineData("Unpublish", false, "http://localhost/story/7/edit")]
-    [InlineData("Unpublish", true, "http://localhost/story/7/edit")]
-    [InlineData("Publish", false, "http://localhost/story/7/edit")]
-    [InlineData("Publish", true, "http://localhost/story/7/1")]
-    public async Task ASave_WithThisPagesPublishOrUnpublishPressedMeanwhile_LandsWhereItCanBeOpened(string action, bool answered, string expected)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASave_WithThisPagesUnpublishPressedMeanwhile_LandsWhereItCanBeOpened(bool answered)
     {
-        _published = action == "Unpublish";
+        const string expected = "http://localhost/story/7/edit";
+        _published = true;
         IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
             .Add(c => c.StoryId, StoryId)
             .Add(c => c.ChapterNumber, 1));
@@ -234,7 +304,7 @@ public class ChapterEditorPageErrorTests : BunitContext
         cut.Find("form").Submit();
         _heldVersions = null;
         if (!answered) _heldPublish = new TaskCompletionSource().Task;
-        cut.FindButton(action).Click();
+        cut.FindButton("Unpublish").Click();
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
         navigation.Uri.Should().Be("http://localhost/", "the save has yet to read the chapter again");
 
@@ -251,19 +321,17 @@ public class ChapterEditorPageErrorTests : BunitContext
     public async Task ASaveOfAPublishedChapter_OvertakenByAnotherAction_LandsOnIt_OrSaysThatItWentThrough(bool laterReadFails)
     {
         _published = true;
-        _addedVersion = new CreateChapterDto();
-        _default = ContentId + 1;
         IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
             .Add(c => c.StoryId, StoryId)
-            .Add(c => c.ChapterNumber, 1)
-            .Add(c => c.VersionOrder, 1));
+            .Add(c => c.ChapterNumber, 1));
+        await ImportAFileAsync(cut);
         TaskCompletionSource<IReadOnlyList<ChapterVersionDto>> saves = new();
         _heldVersions = saves.Task;
         cut.Find("form").Submit();
         _saved.Should().NotBeNull();
         _heldVersions = null;
         if (laterReadFails) _chapterReadFailure = new InvalidOperationException("A fault.");
-        await cut.FindButton("Set as default").ClickAsync(new MouseEventArgs());
+        await cut.FindButton("Add as new version").ClickAsync(new MouseEventArgs());
 
         await cut.InvokeAsync(() => saves.SetResult(Versions()));
 
@@ -271,28 +339,23 @@ public class ChapterEditorPageErrorTests : BunitContext
         cut.FindAll("[role='alert']").Select(a => a.TextContent.Contains("Your action went through")).Should().Equal(laterReadFails ? [true] : []);
     }
 
-    // Leaving would take the refusal away before its author has read it. Only the one of a new default is read again after.
+    // Leaving would take the refusal away before its author has read it. Only the one of a new version is read again after.
     [Theory]
-    [InlineData("Publish", false, false)]
-    [InlineData("Unpublish", true, false)]
-    [InlineData("Set as default", true, false)]
-    [InlineData("Set as default", true, true)]
-    public async Task ASave_WithAnotherActionRefusedMeanwhile_StaysWithTheRefusal_AndSaysOnceThatItWentThrough(
-        string refused, bool published, bool laterReadFails)
+    [InlineData("Unpublish", false)]
+    [InlineData("+ Add alternate version", false)]
+    [InlineData("+ Add alternate version", true)]
+    public async Task ASave_WithAnotherActionRefusedMeanwhile_StaysWithTheRefusal_AndSaysOnceThatItWentThrough(string refused, bool laterReadFails)
     {
-        _published = published;
-        _addedVersion = new CreateChapterDto();
-        _default = ContentId + 1;
+        _published = true;
         IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
             .Add(c => c.StoryId, StoryId)
-            .Add(c => c.ChapterNumber, 1)
-            .Add(c => c.VersionOrder, 1));
+            .Add(c => c.ChapterNumber, 1));
         TaskCompletionSource<IReadOnlyList<ChapterVersionDto>> saves = new();
         _heldVersions = saves.Task;
         cut.Find("form").Submit();
         _saved.Should().NotBeNull();
         _heldVersions = null;
-        _publishException = _defaultException = new ChapterValidationException(["Refused."]);
+        _publishException = _addException = new ChapterValidationException(["Refused."]);
         if (laterReadFails) _chapterReadFailure = new InvalidOperationException("A fault.");
         await cut.FindButton(refused).ClickAsync(new MouseEventArgs());
 
@@ -440,8 +503,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             .Add(c => c.StoryId, StoryId)
             .Add(c => c.ChapterNumber, 1));
         cut.Find("#chapter-title").Change("Typed");
-        await cut.InvokeAsync(() => cut.FindComponent<Stub<ChapterFileImport>>().Instance.Parameters.Get(i => i.OnImported)
-            .InvokeAsync(new ImportedChapterDraft(null, "<p>Imported.</p>", 1, [])));
+        await ImportAFileAsync(cut);
 
         await cut.FindButton("Add as new version").ClickAsync(new MouseEventArgs());
 
@@ -469,8 +531,7 @@ public class ChapterEditorPageErrorTests : BunitContext
             .Add(c => c.StoryId, StoryId)
             .Add(c => c.ChapterNumber, 1)
             .Add(c => c.VersionOrder, 2));
-        await cut.InvokeAsync(() => cut.FindComponent<Stub<ChapterFileImport>>().Instance.Parameters.Get(i => i.OnImported)
-            .InvokeAsync(new ImportedChapterDraft(null, "<p>Imported.</p>", 1, [])));
+        await ImportAFileAsync(cut);
         _number = 2;
 
         await cut.FindButton(action).ClickAsync(new MouseEventArgs());

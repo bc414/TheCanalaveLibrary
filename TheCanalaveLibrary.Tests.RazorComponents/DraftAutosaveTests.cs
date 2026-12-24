@@ -269,6 +269,19 @@ public class DraftBackupTests : BunitContext
         Kept().Should().Equal(gone ? [] : ["unanswered"]);
     }
 
+    // A chapter's publish saves the form and leaves it open: what is typed before the next round is not saved yet.
+    [Fact]
+    public async Task WhatIsTypedRightAfterASaveThatLeavesTheFormOpen_IsBackedUp()
+    {
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BePositive());
+        _browser.Html = "typed since";
+
+        await cut.InvokeAsync(() => cut.Instance.ClearAsync(saved: new() { ["Text"] = "saved" }));
+
+        await EventuallyAsync(() => Kept().Should().Equal("typed since"));
+    }
+
     [Fact]
     public async Task ARestoreThatIsLost_SaysSo_AndTheDraftStaysOnOffer()
     {

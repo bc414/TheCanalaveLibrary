@@ -81,7 +81,8 @@ else
                         @if (!_currentVersion.IsPrimary)
                         {
                             <button type="button"
-                                    class="text-sm text-(--color-action-ink) hover:underline"
+                                    class="text-sm text-(--color-action-ink) hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                                    disabled="@_viewModel.IsLoading"
                                     @onclick="SetAsPrimaryAsync">
                                 Set as default
                             </button>
@@ -102,15 +103,17 @@ else
                 <span class="text-sm font-semibold text-(--color-text)">Status:</span>
                 @if (IsPublished)
                 {
-                    <span class="text-sm text-(--color-text-muted)">Published</span>
+                    @* True whatever has been typed since: no event tells the page when an editor's text changes. *@
+                    <span class="text-sm text-(--color-text-muted)">Published, as last saved</span>
                     <button type="button" class="text-sm text-(--color-danger) hover:underline"
-                            @onclick="() => SetPublishedAsync(false)">Unpublish</button>
+                            @onclick="UnpublishAsync">Unpublish</button>
                 }
                 else
                 {
                     <span class="text-sm text-(--color-text-muted)">Draft</span>
-                    <button type="button" class="text-sm text-(--color-action-ink) hover:underline"
-                            @onclick="() => SetPublishedAsync(true)">Publish</button>
+                    <button type="button" class="text-sm text-(--color-action-ink) hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled="@_viewModel.IsLoading"
+                            @onclick="PublishAsync">Publish</button>
                 }
             </div>
         }
@@ -360,11 +363,9 @@ else
         int storyId = StoryId; // on a circuit the text comes a round trip later, when the address may name another story
         try
         {
-            (string chapterText, string? topNote, string? bottomNote) =
-                _form is not null ? await _form.GetTextsAsync() : (string.Empty, null, null);
-
             if (_isNew)
             {
+                (string chapterText, string? topNote, string? bottomNote) = await _form!.GetTextsAsync();
                 int chapterId = await ChapterService.CreateChapterAsync(new CreateChapterDto
                 {
                     StoryId           = storyId,
@@ -380,24 +381,12 @@ else
             }
             else if (_contentId.HasValue)
             {
-                await ChapterService.UpdateChapterContentAsync(new UpdateChapterContentDto
-                {
-                    ChapterContentId  = _contentId.Value,
-                    Title             = string.IsNullOrWhiteSpace(_viewModel.Title) ? null : _viewModel.Title,
-                    ChapterText       = chapterText,
-                    TopAuthorsNote    = topNote,
-                    BottomAuthorsNote = bottomNote,
-                    Rating            = _viewModel.Rating,
-                    VersionName       = _viewModel.VersionName
-                });
-                if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
+                await SaveVersionAsync(_contentId.Value);
                 if (_reloading) return; // the author has gone on to another editor, and the story asked below is its own
-                // A draft, before the read or by now, leaves though the read failed: the story's editor always opens, and
-                // so does the reading page of a chapter this page has just published.
-                bool wasDraft = !IsPublished;
                 bool read = await ReloadVersionsAfterActionAsync();
                 if (StaysForARefusal("The chapter was saved.")) return;
-                if (read || ((wasDraft || !IsPublished) && !_reloading)) NavigationManager.NavigateTo(ReturnUrl);
+                // A draft leaves though the read failed: the story's editor always opens.
+                if (read || (!IsPublished && !_reloading)) NavigationManager.NavigateTo(ReturnUrl);
             }
         }
         catch (Exception ex) when (_reloading)
@@ -418,6 +407,24 @@ else
         {
             _viewModel.IsLoading = created; // the page is on its way out: a press before it has gone would create another
         }
+    }
+
+    // Stores what the form holds in the version edited, for the form's own button, a publish and a new default.
+    private async Task SaveVersionAsync(long contentId)
+    {
+        (string chapterText, string? topNote, string? bottomNote) = await _form!.GetTextsAsync();
+        Dictionary<string, string?> saved = DraftFields(chapterText, topNote, bottomNote);
+        await ChapterService.UpdateChapterContentAsync(new UpdateChapterContentDto
+        {
+            ChapterContentId  = contentId,
+            Title             = string.IsNullOrWhiteSpace(_viewModel.Title) ? null : _viewModel.Title,
+            ChapterText       = chapterText,
+            TopAuthorsNote    = topNote,
+            BottomAuthorsNote = bottomNote,
+            Rating            = _viewModel.Rating,
+            VersionName       = _viewModel.VersionName
+        });
+        if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
     }
 
     // Lands on the new draft's edit page, so the author can publish it. The route takes the chapter's number, which is
@@ -456,15 +463,17 @@ else
     {
         if (_form is null || _isLoading) return null;
         (string chapterText, string? topNote, string? bottomNote) = await _form.GetTextsAsync();
-        return new Dictionary<string, string?>
-        {
-            ["Title"] = _viewModel.Title,
-            ["ChapterText"] = chapterText,
-            ["TopAuthorsNote"] = topNote,
-            ["BottomAuthorsNote"] = bottomNote,
-            ["VersionName"] = _viewModel.VersionName,
-        };
+        return DraftFields(chapterText, topNote, bottomNote);
     }
+
+    private Dictionary<string, string?> DraftFields(string chapterText, string? topNote, string? bottomNote) => new()
+    {
+        ["Title"] = _viewModel.Title,
+        ["ChapterText"] = chapterText,
+        ["TopAuthorsNote"] = topNote,
+        ["BottomAuthorsNote"] = bottomNote,
+        ["VersionName"] = _viewModel.VersionName,
+    };
 
     private async Task RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
     {
@@ -574,47 +583,71 @@ else
         }
     }
 
-    private async Task SetPublishedAsync(bool publish)
+    private Task PublishAsync() => SaveAndPutOutAsync("chapter", "published", async () =>
     {
-        string action = publish ? "publish" : "unpublish"; // each its own: Unpublish is offered while a publish is still being shown
-        if (_chapterId is null || !_inFlight.Add(action)) return;
+        await ChapterService.SetPublishedAsync(_chapterId!.Value, true);
+        EditSource = EditSource! with { IsPublished = true };
+    });
+
+    private Task SetAsPrimaryAsync() => SaveAndPutOutAsync("version", "made the default", async () =>
+    {
+        await ChapterService.SetPrimaryVersionAsync(_chapterId!.Value, _contentId!.Value);
+        _currentVersion = _currentVersion! with { IsPrimary = true };
+    });
+
+    // Readers get what the form holds, so it is saved first, and nothing is put out where that is refused. Takes the
+    // form's busy flag, since each saves it.
+    private async Task SaveAndPutOutAsync(string what, string outcome, Func<Task> putOut)
+    {
+        if (_chapterId is null || _contentId is null || _viewModel.IsLoading) return;
+        _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
+        bool saved = false;
         try
         {
-            await ChapterService.SetPublishedAsync(_chapterId.Value, publish);
-            EditSource = EditSource! with { IsPublished = publish };
-            await ReloadVersionsAfterActionAsync(); // a published chapter's back link is built from its number
+            await SaveVersionAsync(_contentId.Value);
+            saved = true;
+            await putOut();
+            await ReloadVersionsAfterActionAsync(); // the back link of a published chapter is built from its number
+        }
+        catch (Exception ex) when (_reloading)
+        {
+            Logger.LogUnshown(ex, "Chapter {ChapterId} was not {Outcome}, after its page was left", _chapterId, outcome);
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Setting publish state failed unexpectedly for chapter {ChapterId}", _chapterId);
+            Logger.LogUnexpected(ex, "Chapter {ChapterId} was not {Outcome}, unexpectedly", _chapterId, outcome);
             _viewModel.ShowServerError(ex);
+            _viewModel.ServerValidationErrors.Insert(0, saved
+                ? $"The {what} was saved, but it was not {outcome}."
+                : $"The {what} was not {outcome}, because it could not be saved.");
+            if (saved) await VersionsLoader.ReloadAsync(ReadVersionsAsync, refused: true); // the page still holds what was stored before
+            else await ReloadVersionsAfterRefusalAsync(ex);
         }
         finally
         {
-            _inFlight.Remove(action);
+            _viewModel.IsLoading = false;
         }
     }
 
-    private async Task SetAsPrimaryAsync()
+    private async Task UnpublishAsync()
     {
-        if (_chapterId is null || _contentId is null || _currentVersion is null || !_inFlight.Add("default")) return;
+        if (_chapterId is null || !_inFlight.Add("unpublish")) return;
         _viewModel.ClearServerErrors();
         try
         {
-            await ChapterService.SetPrimaryVersionAsync(_chapterId.Value, _contentId.Value);
-            _currentVersion = _currentVersion with { IsPrimary = true };
+            await ChapterService.SetPublishedAsync(_chapterId.Value, false);
+            EditSource = EditSource! with { IsPublished = false };
             await ReloadVersionsAfterActionAsync();
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Setting primary version failed unexpectedly for chapter {ChapterId}", _chapterId);
+            Logger.LogUnexpected(ex, "Unpublishing chapter {ChapterId} failed unexpectedly", _chapterId);
             _viewModel.ShowServerError(ex);
-            await ReloadVersionsAfterRefusalAsync(ex);
         }
         finally
         {
-            _inFlight.Remove("default");
+            _inFlight.Remove("unpublish");
         }
     }
 
