@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0371
+next id: TA-0373
 
 ## Entries
 
@@ -984,4 +984,16 @@ next id: TA-0371
 - do: a save that ends by leaving its page, or by loading it anew, does so only once every other action the page has sent is answered, and where one was refused the page stays with that refusal and says that the save went through, as the chapter editor does for an action refused by then: in the chapter editor for one still unanswered, in the story editor for a link's `Request verification`, in the blog post editor for a poll's action, and on /settings, where a changed choice on mature content loads the page anew, for another section's save
 - why: the refusal goes with the page before it is read, or comes when nothing is left to show it, so the member takes what was refused for done; found by the reading of TA-0319's finisher on 2026-12-24, not driven, older than that item, which corrected the chapter editor for a refusal already there
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
+- added: 2026-12-24
+
+### TA-0371 · bug · The reader preferences and the appearance saved on /settings do not reach the pages opened after it
+- do: once the reader preferences are saved, what the reader opens next by a link shows the font, size, line height, width, justification and background that were saved, as a full page load does; and once the appearance is saved, the sprites are the chosen theme's, moving or still as chosen, without signing in again
+- why: `ReaderDisplayProvider`, above the whole page, reads the preferences once as the site is loaded, though its comment says that a navigation brings them, and the theme and the choice of moving sprites are claims of the sign-in, which the save leaves as they were; for the font size seen by TA-0260's correctness reviewer in WebAssembly on 2026-12-24, where 31 was saved and a chapter opened by a link showed 16 until a full page load; the appearance by its finisher's reading, as the comment on `ApplicationUserClaimsPrincipalFactory` says of it too
+- code: TheCanalaveLibrary.SharedUI/RichText/ReaderDisplayProvider.razor, TheCanalaveLibrary.SharedUI/Sprites/ThemeContextProvider.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/Identity/ApplicationUserClaimsPrincipalFactory.cs
+- added: 2026-12-24
+
+### TA-0372 · bug · A list's page read again after another action takes away a card whose Add to list is open, with what is typed there
+- do: while the Add to list menu of a card on a list's page is open, no reload of the list takes that card away, though its story is off the list by then; it goes once the menu has closed
+- why: the menu itself tells the page of its saves only once it has closed, but a reload after another action, such as another card's Remove answered slowly, drops the card of a story just unticked, or taken off in another tab, and the name typed for a new list goes with it, as DF-0039 says it must not; seen in a throwaway component test by TA-0260's finisher on 2026-12-24, not driven in the browser, older than that item
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor
 - added: 2026-12-24
