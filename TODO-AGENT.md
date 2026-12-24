@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0359
+next id: TA-0362
 
 ## Entries
 
@@ -961,4 +961,22 @@ next id: TA-0359
 - do: a notification that fails after a write that is stored is logged as a warning, as the logging conventions say of every best-effort step, when a credit is asked for, a lineage link is asked for or approved, a spotlight slot is granted and a fanon link invites authors
 - why: the write went through and the loss is accepted by design, so an error in the log sends whoever reads it after nothing, while the same failure in every other service is a warning; found by TA-0268's finisher on 2026-12-24 by reading
 - code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
+- added: 2026-12-24
+
+### TA-0359 · bug · A link pasted or typed in an editor with no site in its address leads to a page of this site that does not exist
+- do: rich text written in an editor keeps a link only to where its author meant it to lead: an address typed in the link box with no scheme, such as `example.com/page`, is stored as `https://example.com/page`; one with an http, https or mailto scheme, one that names its site as `//example.com/page` does, and a path of this site that begins with a single `/` are stored as they are; of any other, such as the `#_ftn1` of a pasted footnote mark or `chapter2.html`, the text is kept and the link left out
+- why: the browser resolves an address with no scheme against this site, so the reader is led to Home or to a page that does not exist, in a new tab; the sanitizer checks the scheme alone and so keeps every address without one; the pasted one seen by TA-0241's correctness reviewer on 2026-12-24 on the running app, where a comment posted on /story/1/1 with `#_ftn1` opened Home in a second tab; the typed one by its finisher's reading of Quill 2.0.3, which stores what the link box holds, and by a throwaway run of the sanitizer's package with the site's schemes, which kept `example.com/page`, `www.example.com` and `chapter2.html`; TA-0336 holds the same for an import, which also warns
+- code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
+- added: 2026-12-24
+
+### TA-0360 · polish · The keyboard's focus is lost when a page that has just loaded becomes interactive
+- do: where the user has moved the keyboard's focus before a loaded page becomes interactive, by the Tab key or by `Skip to content`, it is at the same place once the page has become so
+- why: the first interactive render puts new elements in place of the prerendered ones, and the focus goes with the one that had it, so the next Tab starts again from the top of the page; seen by TA-0241's correctness reviewer on 2026-12-24 in WebAssembly on /tags, where `Skip to content` followed while the page was still static had moved the focus to the main content; any other focus by reading
+- code: TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.Server/Components/App.razor
+- added: 2026-12-24
+
+### TA-0361 · polish · Three pages have no main heading, so the keyboard's focus stays behind when one opens
+- do: /tags, the bookshelves and the tree search pages (`/discover/me`, `/discover/user/{id}`, `/discover/story/{id}`) each have one `h1` that names the page, as the other pages have
+- why: the router moves the focus to the new page's `h1` after an in-app move (`FocusOnNavigate`), which on these finds none, so a screen reader is not told that the page changed and has no main heading to go to; /tags seen by TA-0241's correctness reviewer in the browser on 2026-12-24, the others by its finisher's search of every page and the components it is made of for an `h1`
+- code: TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
 - added: 2026-12-24
