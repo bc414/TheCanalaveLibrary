@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0404
+next id: TA-0417
 
 ## Entries
 
@@ -175,8 +175,8 @@ next id: TA-0404
 - added: 2026-12-01
 
 ### TA-0033 · bug · Every notification points at the most specific entity of its event
-- do: every notification type a producer mints names, as its related entity, the single most specific entity of its event, so its title and link resolve to that entity: the recommendation for the recommendation and Hidden Gem types, the comment for the comment and reply types, the lineage or external-link row for those types, and the poll for a poll update; a pairing with no key of its own, such as a lineage link, is given one
-- why: these types still name the story, the recommender, the comment's context or nothing, so their notifications cannot open what they announce, and the re-point is cheapest before live rows carry the old meanings (was tracker B23)
+- do: every notification type a producer mints names, as its related entity, the single most specific entity of its event, so its title and link resolve to that entity: the recommendation for the recommendation and Hidden Gem types, the comment for the comment and reply types, the lineage or external-link row for those types, and the poll for a poll update; a pairing with no key of its own, such as a lineage link, is given one; and one that announces a comment or a reply opens its page with that comment in view
+- why: these types still name the story, the recommender, the comment's context or nothing, so their notifications cannot open what they announce, and the re-point is cheapest before live rows carry the old meanings; the use pass of 2026-12-24 met it: for its reader a click on `replied to your comment` went nowhere, in the bell and on /notifications, and for its visitor on a phone a new comment's opened the chapter at its top, sixty paragraphs above the comment (was tracker B23)
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, TheCanalaveLibrary.Server/Notifications/INotificationProducer.cs
 - added: 2026-12-01
 
@@ -877,7 +877,7 @@ next id: TA-0404
 
 ### TA-0359 · bug · A link pasted or typed in an editor with no site in its address leads to a page of this site that does not exist
 - do: rich text written in an editor keeps a link only to where its author meant it to lead: an address typed in the link box with no scheme, such as `example.com/page`, is stored as `https://example.com/page`; one with an http, https or mailto scheme, one that names its site as `//example.com/page` does, and a path of this site that begins with a single `/` are stored as they are; of any other, such as the `#_ftn1` of a pasted footnote mark or `chapter2.html`, the text is kept and the link left out
-- why: the browser resolves an address with no scheme against this site, so the reader is led to Home or to a page that does not exist, in a new tab; the sanitizer checks the scheme alone and so keeps every address without one; the pasted one seen by TA-0241's correctness reviewer on 2026-12-24 on the running app, where a comment posted on /story/1/1 with `#_ftn1` opened Home in a second tab; the typed one by its finisher's reading of Quill 2.0.3, which stores what the link box holds, and by a throwaway run of the sanitizer's package with the site's schemes, which kept `example.com/page`, `www.example.com` and `chapter2.html`; TA-0336 holds the same for an import, which also warns
+- why: the browser resolves an address with no scheme against this site, so the reader is led to Home or to a page that does not exist, in a new tab; the sanitizer checks the scheme alone and so keeps every address without one; the pasted one seen by TA-0241's correctness reviewer on 2026-12-24 on the running app, where a comment posted on /story/1/1 with `#_ftn1` opened Home in a second tab; the typed one by its finisher's reading of Quill 2.0.3, which stores what the link box holds, and by a throwaway run of the sanitizer's package with the site's schemes, which kept `example.com/page`, `www.example.com` and `chapter2.html`; the use pass of 2026-12-24 met the typed one: its reader linked words to `example.com/page` in a chapter's comment and to `www.example.com` on a profile, and both led to pages of this site that do not exist; TA-0336 holds the same for an import, which also warns
 - code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
 - added: 2026-12-24
 
@@ -888,8 +888,8 @@ next id: TA-0404
 - added: 2026-12-24
 
 ### TA-0361 · polish · Three pages have no main heading, so the keyboard's focus stays behind when one opens
-- do: /tags, the bookshelves and the tree search pages (`/discover/me`, `/discover/user/{id}`, `/discover/story/{id}`) each have one `h1` that names the page, as the other pages have
-- why: the router moves the focus to the new page's `h1` after an in-app move (`FocusOnNavigate`), which on these finds none, so a screen reader is not told that the page changed and has no main heading to go to; /tags seen by TA-0241's correctness reviewer in the browser on 2026-12-24, the others by its finisher's search of every page and the components it is made of for an `h1`
+- do: /tags, the bookshelves and the tree search pages (`/discover/me`, `/discover/user/{id}`, `/discover/story/{id}`) each have one `h1` that names the page, as the other pages have; and the tree search pages have a tab title
+- why: the router moves the focus to the new page's `h1` after an in-app move (`FocusOnNavigate`), which on these finds none, so a screen reader is not told that the page changed and has no main heading to go to; /tags seen by TA-0241's correctness reviewer in the browser on 2026-12-24, the others by its finisher's search of every page and the components it is made of for an `h1`; the reader of the use pass of 2026-12-24 found the tree search with no title in its tab either
 - code: TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
 - added: 2026-12-24
 
@@ -1140,4 +1140,82 @@ next id: TA-0404
 - do: `Default search sort` on /settings offers the sorts Discover can open with, Random and Date published, under the names Discover gives them, and a stored value of another kind counts as Random
 - why: the box lists every value of the enum by its code name, and Discover takes up `DatePublished` alone; seen by the reader of the use pass of 2026-12-24, for whom RecentlyRead, Score and Relevance were each saved and Discover opened on Random, and by its newcomer
 - code: TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs
+- added: 2026-12-24
+
+### TA-0404 · bug · Discover shows All of these chosen while it searches by Any of these
+- do: the filter panel's `Match included tags` shows the choice the results were found with, after a reload, a return to the page and an applied filter as while it is being picked, and a click on either choice makes it the one that is applied
+- why: the tag filter holds a choice of its own that starts at `All of these` and is never told the filter's, so a kept filter comes back with `Any of these` in force and `All of these` lit, and a click on the lit one changes nothing; seen by the reader of the use pass of 2026-12-24 in both render modes, and confirmed in the panel's markup, which passes the tags alone
+- code: TheCanalaveLibrary.SharedUI/Tags/TagFilter.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor
+- added: 2026-12-24
+
+### TA-0405 · polish · A tag selection saved with Any of these comes back as All of these without a word
+- do: the box that saves a tag selection says, where `Any of these` is chosen, that it keeps the tags and not that choice, and loading one leaves the choice on the page as it stands
+- why: the conventions keep a saved selection to its tags alone, and nothing tells its owner; the reader of the use pass of 2026-12-24 saved two tags that found 4 stories, and loaded again or opened by its public link the selection found none
+- code: TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialog.razor, TheCanalaveLibrary.SharedUI/Tags/TagFilter.razor
+- added: 2026-12-24
+
+### TA-0406 · bug · Nothing on the site leads to the tree search
+- do: the tree search is reached from the site: one's own from Discover, a story's from its page and from its card's menu, and a member's from their profile and from their card's menu
+- why: no page links to `/discover/me`, `/discover/user/{id}` or `/discover/story/{id}`, though the spec has the links; the reader of the use pass of 2026-12-24 looked everywhere with three accounts and found the address only in the spec, and a search of the code finds it only in the page's own file
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
+- added: 2026-12-24
+
+### TA-0407 · bug · Deep Dive's panel is empty for whatever a reload brought back
+- do: a node of a Deep Dive tree brought back from the device opens the same panel as before the reload, with its story's or member's card and the recommendation it was reached by, and shows the same picture in the tree
+- why: the panel takes the story and the recommendation only from what was read as the node was added, which the device does not keep, so it says `Reached via Hidden Gem` and nothing else; seen by the reader of the use pass of 2026-12-24 after two reloads in WebAssembly, where a member's node showed a bare letter in place of the avatar too
+- code: TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs
+- added: 2026-12-24
+
+### TA-0408 · bug · A story cannot be reported from its own page
+- do: a signed-in reader who is not its author can report a story from its page and from its chapters' pages, as a comment, a recommendation and a blog post are reported where they are read
+- why: Report stands only in the menu of the story's card in a list, so whoever is reading has to go and find the story in one; seen by the reader and the moderator of the use pass of 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor
+- added: 2026-12-24
+
+### TA-0409 · bug · A notification of an announcement, a spotlight slot or a checked account opens nothing
+- do: the notification of a site announcement names the announcement and opens it, that of a granted spotlight slot opens the page where the slot is used, and those of an outside account verified or refused open the settings' section on it
+- why: these types carry no address, though the first holds the announcement's id and the others have a page of their own, so the click leaves the reader where they were; seen by the reader and the moderator of the use pass of 2026-12-24, in the bell and on /notifications, the outside account by reading
+- code: TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs
+- added: 2026-12-24
+
+### TA-0410 · bug · The notification settings offer six notifications that the site never sends
+- do: the notification settings list only what the site sends; a new story or recommendation by someone followed, a new favorite, a new follower of a story, a highlighted recommendation and one that helped a reader are listed once something sends them
+- why: nothing makes a notification of these six types, and `.claude/rules/cross-cutting/product.md` leaves them unbuilt until someone asks, but the settings describe each as if it came; the reader of the use pass of 2026-12-24 waited for three of them and its author for a followed author's new story three times
+- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs
+- added: 2026-12-24
+
+### TA-0411 · bug · A member can count their own recommendation as helpful
+- do: whoever wrote a recommendation is never asked whether it helped them, and their own `Read now` or Read It Later on it records nothing that counts, as a story's author's does
+- why: the check that lets a visit count leaves out the story's author and not the recommender, so the number that shows how good a recommendation is, and the badge that goes by it, can be raised by its writer; seen by the reader of the use pass of 2026-12-24 with two accounts, each count going from 1 to 2
+- code: TheCanalaveLibrary.Server/Recommendations/RecommendationAttribution.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs
+- added: 2026-12-24
+
+### TA-0412 · bug · The vouch dialog says that the vouch will appear on the other member's profile
+- do: the dialog says where a vouch shows: on the profile of the member who gives it
+- why: `Your vouch will appear on their profile` is the opposite of what the spec decided and the site does, since vouches received, shown on a profile, would become a mark of status; seen by the reader and the visitor on a phone of the use pass of 2026-12-24, who looked for it there in vain
+- code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
+- added: 2026-12-24
+
+### TA-0413 · bug · A message to a name typed in full, but not picked from the list, is refused as to nobody
+- do: a new message whose `To` box holds a member's name goes to that member, picked from the list or not; a name nobody has is refused by that name, and an empty box with the word that a recipient is missing
+- why: the dialog sends the picked member alone, so all three answer `User "" not found.` with the name still in the box; seen by the reader in both render modes and by the visitor on a phone of the use pass of 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Users/UserPicker.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
+- added: 2026-12-24
+
+### TA-0414 · bug · A cancelled new message comes back with its recipient and subject but without its text
+- do: a new message given up by Cancel starts empty the next time, its recipient and subject too
+- why: the dialog keeps the two and its editor is made anew, so what comes back is half a draft that could go to the wrong person; seen twice by the reader of the use pass of 2026-12-24 in WebAssembly
+- code: TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor
+- added: 2026-12-24
+
+### TA-0415 · bug · A claim on a report that another moderator has, and a story already in the group, are answered as if they went through
+- do: a moderator who claims a report that another has claimed since is told who has it, and the queue's row names the moderator who has a claimed report; and a story added to a group that holds it already is said to be there; both as DF-0053 has it, and acting on another moderator's claimed report stays allowed
+- why: both writes leave what is stored as it was and answer nothing, so two moderators work on one report, and a member sees the panel close as after an add; the claim seen by the moderator of the use pass of 2026-12-24 with two accounts, the group's story twice by its reader
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Core/Groups/IGroupWriteService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
+- added: 2026-12-24
+
+### TA-0416 · bug · On a phone the header's menus and a card's menu open past the edge of the screen
+- do: every menu and panel that opens from a button stays inside the window at every width from 320 pixels up, and where it is taller than the window, as on a phone held on its side, it scrolls by itself so that its last entry can be reached; a list's name of any length wraps or is shortened inside the card's `Add to list`
+- why: they are hung from their button's right edge with a width of their own and no height limit, and the page does not scroll to the left; seen by the reader and the visitor on a phone of the use pass of 2026-12-24: at 375 the notifications' panel lost the start of every line and the Write menu read `w Story`, at 320 New Story, New Group and New Series could not be seen at all, at 667 by 375 Log out and Settings lay below the screen, and a list's name of 140 letters took a card's whole menu off the left edge
+- code: TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor
 - added: 2026-12-24
