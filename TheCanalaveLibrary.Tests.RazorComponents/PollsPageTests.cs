@@ -78,7 +78,7 @@ public class PollsPageTests : BunitContext
         if (!archive) await ClickAsync(cut, "New Site Poll");
         read = readAgain.Task;
         Task acting = ClickAsync(cut, archive ? "Archive" : "Create Poll");
-        cut.FindAll("input[type=radio]").Should().HaveCount(archive ? 2 : 0);
+        cut.FindAll("input[type=radio]").Should().HaveCount(2, "the polls stay in place while they are read again");
         readAgain.SetResult([poll with { }]);
         await acting;
 

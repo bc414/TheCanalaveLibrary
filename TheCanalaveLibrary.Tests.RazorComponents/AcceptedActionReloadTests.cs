@@ -47,8 +47,6 @@ public class AcceptedActionReloadTests
         Action<IRenderedComponent<DynamicComponent>> confirm = cut => _ = cut.InvokeAsync(
             () => cut.FindComponents<ConfirmDialog>().First(d => d.Instance.IsOpen).Instance.OnConfirm.InvokeAsync());
         Action<IRenderedComponent<DynamicComponent>> warn = Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)));
-        Action<IRenderedComponent<DynamicComponent>> editPoll = Raise<PollView>(p => p.OnEditRequested.InvokeAsync(p.Poll));
-        Action<IRenderedComponent<DynamicComponent>> savePoll = Raise<PollEditorForm>(p => p.OnSubmit.InvokeAsync());
         Action<IRenderedComponent<DynamicComponent>> pickStory = Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author")));
         Action<IRenderedComponent<DynamicComponent>> pickUser = Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(9, "Someone", null, null, [])));
         Action<IRenderedComponent<DynamicComponent>> card(Func<RecommendationCard, EventCallback<int>> callback) =>
@@ -65,9 +63,9 @@ public class AcceptedActionReloadTests
             new("warn", typeof(ModUsersPage), user, "GetReportQueueAsync", Press("Warn"), warn),
             new("auto-approve", typeof(ModUsersPage), user, "GetUserModerationHistoryAsync",
                 Press("Restore auto-approve"), type("#auto-approve-reason", "A reason"), Press("Confirm")),
-            new("save a poll", typeof(PollsPage), [], "GetSitePollsAsync", editPoll, savePoll),
+            new("save a poll", typeof(PollsPage), [], "GetSitePollsAsync", EditAPoll, SaveThePoll),
             new("archive a poll", typeof(PollsPage), [], "GetPollAsync", Press("Archive")),
-            new("save a poll", typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "GetPollsForBlogPostAsync", editPoll, savePoll),
+            new("save a poll", typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "GetPollsForBlogPostAsync", EditAPoll, SaveThePoll),
             new("grant", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", pickUser, Press("Grant slot")),
             new("revoke", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", Press("Revoke")),
             new("book", typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync", PickASpotlight, Press("Book the spotlight")),
@@ -426,6 +424,11 @@ public class AcceptedActionReloadTests
         new("an approval", typeof(ModSubmissionsPage), [], "GetPendingSubmissionsAsync", Press("Approve")),
         new("a revoke", typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", Press("Revoke")),
         new("a booking", typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync", PickASpotlight, Press("Book the spotlight")),
+        new("a poll's edit", typeof(PollsPage), [], "GetSitePollsAsync", EditAPoll, SaveThePoll),
+        new("a poll's edit", typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "GetPollsForBlogPostAsync", EditAPoll, SaveThePoll),
+        new("an archived poll", typeof(PollsPage), [], "GetPollAsync", Press("Archive")),
+        new("a folder's move", typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "GetByIdAsync", Press("↓")),
+        new("a series' removal", typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "GetSeriesByIdAsync", Press("Remove")),
     ];
 
     [Theory]
@@ -438,8 +441,14 @@ public class AcceptedActionReloadTests
         foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Act[..^1]) step(cut);
         await desk.SettleAsync();
 
-        desk.HoldCall(1, @case.Component.Name.Contains("Spotlight")
-            ? new SpotlightValidationException("Refused.") : new ModerationValidationException(["Refused."]));
+        desk.HoldCall(1, @case.Component.Name switch
+        {
+            string name when name.Contains("Spotlight") => new SpotlightValidationException("Refused."),
+            nameof(PollsPage) or nameof(BlogPostEditorPage) => new PollValidationException("Refused."),
+            nameof(GroupFolderManagementPage) => new GroupValidationException(["Refused."]),
+            nameof(SeriesCreateEditPage) => new SeriesValidationException(["Refused."]),
+            _ => new ModerationValidationException(["Refused."]),
+        });
         @case.Act[^1](cut);
         desk.RefuseNext(@case.Held, new InvalidOperationException("A fault."));
         await desk.ReleaseAsync();
@@ -447,6 +456,9 @@ public class AcceptedActionReloadTests
         string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent)).Should().Contain("Refused.")
             .And.Contain("Reload the page").And.NotContain("try again").And.NotContain("went through");
     }
+
+    private static readonly Action<IRenderedComponent<DynamicComponent>> EditAPoll = Raise<PollView>(p => p.OnEditRequested.InvokeAsync(p.Poll));
+    private static readonly Action<IRenderedComponent<DynamicComponent>> SaveThePoll = Raise<PollEditorForm>(p => p.OnSubmit.InvokeAsync());
 
     /// <summary>Picks a story and a week, as before a booking.</summary>
     private static void PickASpotlight(IRenderedComponent<DynamicComponent> cut)
@@ -771,6 +783,11 @@ public class AcceptedActionReloadTests
             PickASpotlight(cut);
             Press("Book the spotlight")(cut);
         };
+        Action<IRenderedComponent<DynamicComponent>> savePoll = cut =>
+        {
+            EditAPoll(cut);
+            SaveThePoll(cut);
+        };
         return
         [
             new(typeof(MyListsPage), [], "GetMyListsAsync", "DeleteListAsync", DeleteAList(0), DeleteAList(1), "a delete", DeleteAList(1)),
@@ -797,7 +814,219 @@ public class AcceptedActionReloadTests
             new(typeof(ModSubmissionsPage), [], "GetPendingSubmissionsAsync", "ApproveStoryAsync", Press("Approve"), Press("Approve"), "an approval", Press("Approve")),
             new(typeof(ModSpotlightPage), [], "GetRecentGrantsAsync", "RevokeSlotAsync", Press("Revoke"), Press("Revoke"), "a revoke", Press("Revoke")),
             new(typeof(SpotlightRedemptionPage), [], "GetMyBookingsAsync", "RedeemSlotAsync", book, book, "a booking", Press("Book the spotlight")),
+            new(typeof(PollsPage), [], "GetSitePollsAsync", "UpdatePollAsync", savePoll, savePoll, "a saved poll", SaveThePoll),
+            new(typeof(PollsPage), [], "GetPollAsync", "SetSitePollArchivedAsync", Press("Archive"), Press("Archive"), "an archived poll", Press("Archive")),
+            new(typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "GetPollsForBlogPostAsync", "UpdatePollAsync", savePoll, savePoll,
+                "a saved poll", SaveThePoll),
+            new(typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "GetByIdAsync", "SwapFoldersAsync", Press("↓"), Press("↓"), "a move", Press("↓")),
+            new(typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "GetSeriesByIdAsync", "RemoveStoryAsync", Press("Remove"), Press("Remove"),
+                "a removal", Press("Remove")),
         ];
+    }
+
+    [Fact]
+    public async Task ASeriesLeftOutOfDate_SaysSo_ThoughAMoveThatReadsNothingAgainIsAccepted()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SeriesCreateEditPage), new Route { ["SeriesId"] = 7 });
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(ISeriesReadService.GetSeriesByIdAsync), new InvalidOperationException("A fault."));
+        Press("Remove")(cut);
+        await desk.SettleAsync();
+        string[] titles() => [.. cut.FindAll("ol li span.flex-1").Select(s => s.TextContent)];
+        string[] before = titles();
+
+        Press("↓")(cut);
+        await desk.SettleAsync();
+
+        titles().Should().Equal(before.Reverse());
+        cut.Find("[role='alert']").TextContent.Should().Contain("out of date");
+    }
+
+    [Theory]
+    [InlineData(typeof(GroupFolderManagementPage), "GroupId", "↓", "This group doesn't exist or isn't visible to you.")]
+    [InlineData(typeof(SeriesCreateEditPage), "SeriesId", "Remove", "What this page shows is out of date")]
+    public async Task APageWhoseSubjectIsGoneAfterARefusal_SaysSo_BesideTheRefusal(Type page, string id, string button, string said)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, new Route { [id] = 7 });
+        await desk.SettleAsync();
+        desk.HoldCall(1, page == typeof(SeriesCreateEditPage) ? new SeriesValidationException(["Refused."]) : new GroupValidationException(["Refused."]));
+        desk.NothingThere = true;
+
+        Press(button)(cut);
+        await desk.ReleaseAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("Refused.");
+        cut.Markup.Should().Contain(said);
+        if (page == typeof(GroupFolderManagementPage)) cut.FindAll("button, select, input").Should().BeEmpty("nothing is offered on a group that is gone");
+        desk.NotFounds.Should().Be(0);
+    }
+
+    // The save is accepted first, and the other poll's action while the polls are read again, which may still answer
+    // with that poll as it was.
+    [Theory]
+    [InlineData(typeof(PollsPage), nameof(IPollReadService.GetSitePollsAsync))]
+    [InlineData(typeof(BlogPostEditorPage), nameof(IPollReadService.GetPollsForBlogPostAsync))]
+    public async Task APollChangedWhileThePollsAreReadAgain_HasThemReadOnceMore(Type page, string read)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, page == typeof(PollsPage) ? [] : new Route { ["BlogPostId"] = 7 });
+        await desk.SettleAsync();
+        int already = desk.Calls.Count(c => c.StartsWith(read));
+
+        desk.HoldNext(read);
+        EditAPoll(cut);
+        SaveThePoll(cut);
+        DeleteTheOtherPoll(cut);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        desk.Calls.Count(c => c.StartsWith(read)).Should().Be(already + 2, "the first answer may be older than the action");
+        cut.Markup.Should().NotContain("Loading");
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    // A poll is closed or archived, and a rename saved after that, or of the other poll before it, has the polls read again
+    // while the first one's own read is still on its way. Nothing tells which of the two answers is the older.
+    [Theory]
+    [InlineData(typeof(PollsPage), "Archive", true, true)]
+    [InlineData(typeof(PollsPage), "Archive", true, false)]
+    [InlineData(typeof(PollsPage), "Close now", true, false)]
+    [InlineData(typeof(PollsPage), "Close now", false, true)]
+    [InlineData(typeof(PollsPage), "Close now", false, false)]
+    [InlineData(typeof(BlogPostEditorPage), "Close now", true, true)]
+    [InlineData(typeof(BlogPostEditorPage), "Close now", true, false)]
+    [InlineData(typeof(BlogPostEditorPage), "Close now", false, true)]
+    [InlineData(typeof(BlogPostEditorPage), "Close now", false, false)]
+    [InlineData(typeof(PollsPage), "Archive", true, true, true)]
+    public async Task APollsOwnRead_AnsweredAfterThePolls_LeavesNoOlderPollShown(
+        Type page, string button, bool renamedAfter, bool ownReadFails, bool pollsNotReadOnceMore = false)
+    {
+        PollDto poll(int id) => new(id, $"Poll {id}", null, DateTime.UtcNow.AddDays(-1), null, false, PollResultsVisibility.Always,
+            PollAnonymityMode.Public, AnswerDesk.Viewer, "viewer", false, null, PollStatus.Open, true, false, [], false, 0,
+            [new PollOptionResultDto(id * 10, "Sinnoh", 0, 0, []), new PollOptionResultDto((id * 10) + 1, "Johto", 1, 0, [])]);
+        static PollDto read(PollDto p) => p with { Options = [.. p.Options] }; // no two answers share an object
+        List<PollDto> stored = [poll(7), poll(8)];
+        Task change(object? id, Func<PollDto, PollDto> to)
+        {
+            stored = [.. stored.Select(p => p.PollId == (int)id! ? to(p) : p)];
+            return Task.CompletedTask;
+        }
+        TaskCompletionSource listGiven = new(), ownGiven = new();
+        bool opened = false;
+        async Task<PollDto[]> list()
+        {
+            if (pollsNotReadOnceMore && listGiven.Task.IsCompleted) throw new InvalidOperationException("A fault.");
+            PollDto[] answer = [.. stored.Select(read)];
+            if (opened) await listGiven.Task;
+            return answer;
+        }
+        async Task<PollDto?> own(object? id)
+        {
+            PollDto answer = read(stored.Single(p => p.PollId == (int)id!));
+            await ownGiven.Task;
+            return ownReadFails ? throw new InvalidOperationException("A fault.") : answer;
+        }
+        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IPollReadService.GetSitePollsAsync), _ => list())
+            .On(nameof(IPollReadService.GetPollsForBlogPostAsync), _ => list())
+            .On(nameof(IPollReadService.GetPollAsync), args => own(args[0]))
+            .On(nameof(IPollWriteService.ClosePollAsync), args => change(args[0], p => p with { Status = PollStatus.Closed }))
+            .On(nameof(IPollWriteService.SetSitePollArchivedAsync), args => change(args[0], p => p with { IsArchived = true }))
+            .On(nameof(IPollWriteService.UpdatePollAsync), args => change(args[0], p => p with { PollName = "Renamed" }));
+        await using AnswerDesk desk = new(services => services.AddSingleton(polls));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, page == typeof(PollsPage) ? [] : new Route { ["BlogPostId"] = 7 });
+        await desk.SettleAsync();
+        opened = true;
+
+        if (renamedAfter) Press(button)(cut);
+        RaiseNth<PollView>(renamedAfter ? 0 : 1, p => p.OnEditRequested.InvokeAsync(p.Poll))(cut);
+        SaveThePoll(cut);
+        if (!renamedAfter) Press(button)(cut);
+        await cut.InvokeAsync(listGiven.SetResult);
+        await cut.InvokeAsync(ownGiven.SetResult);
+
+        cut.FindComponents<PollView>().Select(v => v.Instance.Poll).Should().BeEquivalentTo(stored);
+        cut.FindAll("[role='alert']").Should().HaveCount(pollsNotReadOnceMore ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(typeof(PollsPage), nameof(IPollReadService.GetSitePollsAsync), false)]
+    [InlineData(typeof(PollsPage), nameof(IPollReadService.GetSitePollsAsync), true)]
+    [InlineData(typeof(BlogPostEditorPage), nameof(IPollReadService.GetPollsForBlogPostAsync), true)]
+    public async Task APollRefusedWhileThePollsAreReadAgain_KeepsItsRefusal(Type page, string read, bool notReadAgain)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, page == typeof(PollsPage) ? [] : new Route { ["BlogPostId"] = 7 });
+        await desk.SettleAsync();
+        int already = desk.Calls.Count(c => c.StartsWith(read));
+        desk.HoldNext(read);
+        EditAPoll(cut);
+        SaveThePoll(cut);
+        await desk.SettleAsync();
+        desk.RefuseNext(nameof(IPollWriteService.DeletePollAsync), new PollValidationException("Refused."));
+        DeleteTheOtherPoll(cut);
+        if (notReadAgain) desk.RefuseNext(nameof(IPollReadService.GetPollAsync), new InvalidOperationException("A fault."));
+        await desk.SettleAsync();
+        cut.Find("[role='alert']").TextContent.Should().Contain("Refused.");
+
+        await desk.ReleaseAsync();
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("Refused.").And.NotContain("out of date");
+        desk.Calls.Count(c => c.StartsWith(read)).Should().Be(already + 2, "the first answer may be older than the refusal");
+    }
+
+    private static void DeleteTheOtherPoll(IRenderedComponent<DynamicComponent> cut) =>
+        _ = cut.InvokeAsync(() => cut.FindComponents<PollView>()[1].FindComponent<ConfirmDialog>().Instance.OnConfirm.InvokeAsync());
+
+    [Theory]
+    [InlineData(typeof(PollsPage), nameof(IPollReadService.GetSitePollsAsync), false)]
+    [InlineData(typeof(PollsPage), nameof(IPollReadService.GetSitePollsAsync), true)]
+    [InlineData(typeof(BlogPostEditorPage), nameof(IPollReadService.GetPollsForBlogPostAsync), false)]
+    [InlineData(typeof(BlogPostEditorPage), nameof(IPollReadService.GetPollsForBlogPostAsync), true)]
+    public async Task PollsReadOnceMoreInVain_AreSaidToFollowAnAction_OnlyWhereOneWentThrough(Type page, string read, bool saved)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(page, page == typeof(PollsPage) ? [] : new Route { ["BlogPostId"] = 7 });
+        await desk.SettleAsync();
+        desk.HoldNext(read);
+        EditAPoll(cut);
+        if (!saved) desk.RefuseNext(nameof(IPollWriteService.UpdatePollAsync), new PollValidationException("Refused."));
+        SaveThePoll(cut);
+        desk.RefuseNext(nameof(IPollWriteService.DeletePollAsync), new PollValidationException("Refused."));
+        DeleteTheOtherPoll(cut);
+        desk.RefuseNext(read, new InvalidOperationException("A fault."));
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        cut.Markup.Should().Contain("this page shows is out of date");
+        cut.Markup.Contains("went through").Should().Be(saved);
+    }
+
+    // As the polls page can be used before they are there.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APollCreatedBeforeThePollsAreRead_IsNotTakenOffByTheFirstReadsLateAnswer(bool reloadFails)
+    {
+        await using AnswerDesk desk = new();
+        const string read = nameof(IPollReadService.GetSitePollsAsync);
+        desk.HoldNext(read, reloadFails ? null : new InvalidOperationException("A fault."));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(PollsPage), new Route());
+        Press("New Site Poll")(cut);
+        if (reloadFails) desk.RefuseNext(read, new InvalidOperationException("Another."));
+        Press("Create Poll")(cut);
+        await desk.SettleAsync();
+        string shown = AnswerDesk.Shows(cut);
+        cut.FindComponents<PollView>().Should().HaveCount(reloadFails ? 0 : 2);
+
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(cut).Should().Be(shown, "a later read has been asked for");
+        shown.Should().NotContain("Loading").And.NotContain("No polls right now");
+        shown.Contains("Your action went through").Should().Be(reloadFails);
     }
 
     // An action refused for an expired session reads nothing again.

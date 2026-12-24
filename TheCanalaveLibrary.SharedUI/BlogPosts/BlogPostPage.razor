@@ -181,7 +181,7 @@ else
                         <PollView @key="poll.PollId"
                                   Poll="poll"
                                   CurrentUserId="_currentUserId"
-                                  OnPollChanged="p => Polls = PollView.ApplyChange(Polls, poll.PollId, p)" />
+                                  OnPollChanged="change => Polls = PollView.ApplyChange(Polls, change)" />
                     }
                 </div>
             </CanalaveErrorBoundary>

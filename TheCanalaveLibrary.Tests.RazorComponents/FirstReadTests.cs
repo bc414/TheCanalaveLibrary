@@ -31,7 +31,6 @@ public class FirstReadTests
     // The reads whose failure still takes away something a reader could be using.
     private static readonly string[] Known =
     [
-        "PollsPage GetSitePollsAsync", // whose reading is to go through PageLoader
         // One tick box beside what is read, and a tick reads anew, which drops the failure of the read before it.
         "ModReportsPage GetReportQueueAsync",
         // The same, but its first read is not dropped yet.
@@ -88,6 +87,7 @@ public class FirstReadTests
         { typeof(HomePage), nameof(IPollReadService.GetSitePollsAsync), [] },
         { typeof(HomePage), nameof(ISpotlightReadService.GetActiveSpotlightsAsync), [] },
         { typeof(MyListsPage), nameof(ICustomListReadService.GetMyListsAsync), [] },
+        { typeof(PollsPage), nameof(IPollReadService.GetSitePollsAsync), [] },
         { typeof(BlogPostPage), nameof(ICommentReadService.GetBlogPostCommentsAsync), new Route { ["BlogPostId"] = Entity } },
         { typeof(StoryPage), nameof(IRecommendationReadService.GetForStoryAsync), new Route { ["StoryId"] = Entity } },
         { typeof(StoryEditorPage), nameof(IChapterReadService.GetChapterListAsync), new Route { ["StoryId"] = Entity } }, // the chapters' panel's
@@ -187,6 +187,26 @@ public class FirstReadTests
         cut.Markup.Should().Contain(ExceptionPresenter.GenericMessage);
     }
 
+    [Fact]
+    public async Task APollTypedBeforeThePollsCouldNotBeRead_Stays_AndIsShownWithTheOthersOnceCreated()
+    {
+        await using AnswerDesk desk = Desk();
+        IRenderedComponent<DynamicComponent> cut = await OpenAndFailAsync(desk, typeof(PollsPage), nameof(IPollReadService.GetSitePollsAsync), [],
+            meanwhile: page =>
+            {
+                LateAnswerTests.Press("New Site Poll")(page);
+                page.Find("input[maxlength='256']").Change("typed");
+            });
+        cut.Find("input[maxlength='256']").GetAttribute("value").Should().Be("typed");
+        cut.FindAll("[data-error-boundary]").Should().ContainSingle();
+
+        LateAnswerTests.Press("Create Poll")(cut);
+        await desk.SettleAsync();
+
+        cut.FindComponents<PollEditorForm>().Should().BeEmpty();
+        cut.FindComponents<PollView>().Should().NotBeEmpty();
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
 
     [Fact]
     public async Task AListMadeAfterTheListsCouldNotBeRead_ShowsWithTheOthers()

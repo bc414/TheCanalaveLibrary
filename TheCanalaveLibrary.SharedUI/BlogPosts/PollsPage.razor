@@ -42,11 +42,15 @@
         </div>
     }
 
-    <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
+    <ErrorAlert Messages="@Loader.OutOfDate" ShowSignIn="@Loader.OutOfDateIsSessionExpired" />
 
-    @if (_isLoading)
+    @if (_isLoading && Polls is null)
     {
         <p class="text-(--color-text-muted)"><em>Loading…</em></p>
+    }
+    else if (Polls is null)
+    {
+        <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadAsync" />
     }
     else
     {
@@ -65,7 +69,7 @@
                               CurrentUserId="_currentUserId"
                               CanManage="_isManager"
                               ShowArchiveToggle="_isManager"
-                              OnPollChanged="p => Polls = PollView.ApplyChange(Polls, poll.PollId, p)"
+                              OnPollChanged="ShowPollChangeAsync"
                               OnEditRequested="StartEdit" />
                 }
             </div>
@@ -86,7 +90,7 @@
                                   CurrentUserId="_currentUserId"
                                   CanManage="_isManager"
                                   ShowArchiveToggle="_isManager"
-                                  OnPollChanged="p => Polls = PollView.ApplyChange(Polls, poll.PollId, p)"
+                                  OnPollChanged="ShowPollChangeAsync"
                                   OnEditRequested="StartEdit" />
                     }
                 </div>
@@ -102,7 +106,7 @@
     // (layer5-wasm.md §"Avoiding the double fetch"). Safe to persist: PollDto carries only what
     // PollView renders — voter identities appear solely in PollOptionResultDto.PublicVoters, which
     // the service already zeroes/empties when results aren't visible to the viewer, and anonymous
-    // votes never leave the server as identities. Post-write reloads (LoadAsync) stay plain fetches.
+    // votes never leave the server as identities.
     [PersistentState] public PollDto[]? Polls { get; set; }
 
     private bool _isLoading = true;
@@ -117,14 +121,13 @@
     private IReadOnlyList<string>? _editorErrors;
     private bool _editorErrorsIsSessionExpired;
 
-    // The page's own slot, for a reload that fails once the accepted save has closed the editor.
-    private string? _reloadError;
-    private bool _reloadErrorIsSessionExpired;
+    private string? _loadError; // the first read's, shown where the polls would be: a new poll may be typed above by then
+    private bool _loadErrorIsSessionExpired;
 
     private PollDto[] ActivePolls => (Polls ?? []).Where(p => !p.IsArchived).ToArray();
     private PollDto[] ArchivedPolls => (Polls ?? []).Where(p => p.IsArchived).ToArray();
 
-    // Kept here by poll, so that a tick not yet sent outlasts the poll's move between the two lists and a reload.
+    // Kept here by poll, so that a tick not yet sent outlasts the poll's move between the two lists.
     private readonly Dictionary<int, PollView.Picks> _picks = [];
 
     private PollView.Picks PicksOn(int pollId) =>
@@ -139,32 +142,55 @@
             _isManager = state.User.IsInRole("Moderator") || state.User.IsInRole("Admin");
         }
 
-        // ??= restore-or-fetch: skip the fetch when [PersistentState] restored the prerender value.
-        Polls ??= await PollService.GetSitePollsAsync(includeArchived: true);
-        _isLoading = false;
+        if (Polls is null) await LoadAsync(); // restore-or-fetch
+        else _isLoading = false;
     }
 
-    // Post-write reload — plain assignment on purpose: must not short-circuit on persisted state.
+    private PageLoader Loader => field ??= new(Logger, "the site polls", () => []);
+
     private async Task LoadAsync()
     {
         _isLoading = true;
-        try { Polls = await PollService.GetSitePollsAsync(includeArchived: true); }
-        finally { _isLoading = false; } // a failed reload leaves the polls it had on screen
-    }
-
-    /// <summary>The reload after an accepted save, whose editor has closed: its failure is the list's.</summary>
-    private async Task ReloadAfterActionAsync()
-    {
         try
         {
-            await LoadAsync();
+            await Loader.ShowAsync(ReadPollsAsync);
         }
         catch (Exception ex)
         {
-            _reloadError = "The poll was saved, but the polls below are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the site polls after a save failed unexpectedly");
-            _reloadErrorIsSessionExpired = ex is SessionExpiredException;
+            _loadError = Logger.UserMessageFor(ex, "Loading the site polls failed unexpectedly");
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
         }
+        _isLoading = false;
+    }
+
+    private async Task ReloadAsync(bool refused = false)
+    {
+        _isLoading = true;
+        await Loader.ReloadAsync(ReadPollsAsync, refused);
+        _isLoading = false;
+    }
+
+    // Another moderator may have closed, edited or deleted the poll being edited, or a member voted on it: the editor
+    // keeps what was typed but for what the poll no longer takes.
+    private async Task<Action> ReadPollsAsync()
+    {
+        PollDto[] polls = await PollService.GetSitePollsAsync(includeArchived: true);
+        return () =>
+        {
+            Polls = polls;
+            if (_editing is null || polls.FirstOrDefault(p => p.PollId == _editingPollId) is not { } stored) return;
+            PollEditorForm.DropRefused(_editing, stored);
+            _editingConfigLocked = stored.ConfigLocked;
+        };
+    }
+
+    // Read again as after a refusal, since the poll's block says itself whether its action went through; a save that did
+    // is not forgotten.
+    private async Task ShowPollChangeAsync(PollView.Change change)
+    {
+        bool readSince = _isLoading || Polls?.Contains(change.From) != true;
+        Polls = PollView.ApplyChange(Polls, change);
+        if (readSince) await ReloadAsync(refused: true);
     }
 
     private void StartCreate()
@@ -200,8 +226,6 @@
         _saving = true;
         _editorErrors = null;
         _editorErrorsIsSessionExpired = false;
-        _reloadError = null;
-        _reloadErrorIsSessionExpired = false;
 
         try
         {
@@ -211,37 +235,18 @@
                 await PollService.CreateSitePollAsync(_editing);
 
             CancelEditor();
-            await ReloadAfterActionAsync();
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Saving site poll {PollId} failed unexpectedly", _editingPollId);
             _editorErrors = ExceptionPresenter.GetUserMessages(ex);
             _editorErrorsIsSessionExpired = ex is SessionExpiredException;
-            if (_editingPollId is not null && ex is PollValidationException or KeyNotFoundException) await ReloadAfterRefusalAsync();
+            if (_editingPollId is not null && ex is PollValidationException or KeyNotFoundException) await ReloadAsync(refused: true);
         }
         finally
         {
             _saving = false;
-        }
-    }
-
-    // Another moderator may have closed, edited or deleted the poll, or a member voted on it: reload the list below the
-    // editor, which keeps what was typed but for what the poll no longer takes. A failed reload is added after the
-    // refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
-    {
-        try
-        {
-            await LoadAsync();
-            if (_editing is null || Polls?.FirstOrDefault(p => p.PollId == _editingPollId) is not { } stored) return;
-            PollEditorForm.DropRefused(_editing, stored);
-            _editingConfigLocked = stored.ConfigLocked;
-        }
-        catch (Exception ex)
-        {
-            _editorErrors = [.. _editorErrors ?? [], Logger.UserMessageFor(ex, "Reloading the site polls after a refusal failed unexpectedly")];
-            _editorErrorsIsSessionExpired = ex is SessionExpiredException;
         }
     }
 }

@@ -178,10 +178,7 @@
         </div>
     }
 
-    @if (_error is not null)
-    {
-        <ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" />
-    }
+    <ErrorAlert Message="@_error" Messages="@_outOfDate" ShowSignIn="@(_errorIsSessionExpired || _outOfDateIsSessionExpired)" />
 
     @* ── Manage row (owner / mods; service gates are the authority) ───────── *@
     @if (CanManage)
@@ -237,21 +234,31 @@
     /// <summary>Site polls only: show the Archive/Unarchive toggle.</summary>
     [Parameter] public bool ShowArchiveToggle { get; set; }
 
-    /// <summary>Raised with the refreshed poll after a vote/close/archive, or null after delete or after a
-    /// vote withdrawal on a poll the viewer can no longer see.</summary>
-    [Parameter] public EventCallback<PollDto?> OnPollChanged { get; set; }
+    /// <summary>Raised after an accepted vote or delete, and after a close, an archiving or a refusal once this block has read
+    /// the poll again or could not. Not raised where that read finds the poll gone or, after a refusal, moved to or from the
+    /// archive, nor after a refusal that has nothing read again. The read is this block's own, so a host that reads its polls
+    /// again has to see for itself which of the two answers is the newer: one that is still reading, or whose list no longer
+    /// holds <see cref="Change.From"/>, reads once more.</summary>
+    [Parameter] public EventCallback<Change> OnPollChanged { get; set; }
 
-    /// <summary>A host's list after <see cref="OnPollChanged"/> for poll <paramref name="pollId"/>:
-    /// the refreshed poll replaces it, null removes it.</summary>
-    public static PollDto[] ApplyChange(PollDto[]? polls, int pollId, PollDto? updated) => updated is null
-        ? (polls ?? []).Where(p => p.PollId != pollId).ToArray()
-        : (polls ?? []).Select(p => p.PollId == pollId ? updated : p).ToArray();
+    /// <summary>What became of a poll.</summary>
+    /// <param name="From">The poll as it was shown when the action was pressed.</param>
+    /// <param name="To">The poll now: null after a delete, or a vote withdrawn from a poll the viewer can no longer see, and
+    /// <paramref name="From"/> itself where it could not be read again.</param>
+    public sealed record Change(PollDto From, PollDto? To);
+
+    /// <summary>A host's list after <paramref name="change"/>. A poll that could not be read again leaves the list as it is,
+    /// since the one there may be newer.</summary>
+    public static PollDto[] ApplyChange(PollDto[]? polls, Change change) =>
+        change.To is null ? (polls ?? []).Where(p => p.PollId != change.From.PollId).ToArray()
+        : change.To == change.From ? polls ?? []
+        : (polls ?? []).Select(p => p.PollId == change.To.PollId ? change.To : p).ToArray();
 
     /// <summary>Raised when the manager clicks Edit — the parent owns the edit form.</summary>
     [Parameter] public EventCallback<PollDto> OnEditRequested { get; set; }
 
-    /// <summary>What the viewer has picked. A host that moves the poll to another list, or draws none while it reads them
-    /// again, passes its own, since a new <see cref="PollView"/> draws the poll after that.</summary>
+    /// <summary>What the viewer has picked. A host that moves the poll to another list passes its own, since a new
+    /// <see cref="PollView"/> draws the poll after that.</summary>
     [Parameter] public Picks Picked { get; set; } = new();
 
     /// <summary>A viewer's picks on a poll, sent or not.</summary>
@@ -265,10 +272,17 @@
     }
 
     private bool _busy;
+    private PollDto? _from; // the poll as shown when the action on its way was pressed: the host may bring another meanwhile
     private bool _confirmDelete;
     private bool _gone; // a refused action's re-read found no poll here
     private string? _error;
     private bool _errorIsSessionExpired;
+
+    // That the poll could not be read again, which is said until a newer one is shown. No PageLoader: a vote's answer
+    // and the host bring a newer poll too, and `_busy` lets no second read be asked for.
+    private IReadOnlyList<string>? _outOfDate;
+    private bool _outOfDateIsSessionExpired;
+    private bool _accepted; // an action after which it could not be read went through
 
     private bool CanSelect => CurrentUserId is not null && Poll.Status == PollStatus.Open;
 
@@ -304,6 +318,12 @@
     {
         PickStoredOptions();
         Picked.Anonymously = Poll.ViewerVotedAnonymously;
+        SetLastShown();
+    }
+
+    private void SetLastShown()
+    {
+        if (!ReferenceEquals(Picked.Poll, Poll)) (_outOfDate, _outOfDateIsSessionExpired, _accepted) = (null, false, false);
         Picked.Poll = Poll;
     }
 
@@ -322,7 +342,7 @@
         bool unsent = !Picked.Options.SetEquals(last.ViewerVotedOptionIds);
         bool noneLeft = Picked.Options.RemoveWhere(id => Poll.Options.All(o => o.PollOptionId != id)) > 0 && Picked.Options.Count == 0;
         if (!unsent || noneLeft || (!Poll.AllowMultiple && Picked.Options.Count > 1)) PickStoredOptions();
-        Picked.Poll = Poll;
+        SetLastShown();
     }
 
     private void ToggleOption(int optionId)
@@ -356,39 +376,42 @@
             Poll = updated;
             PickStoredVote();
         }
-        await OnPollChanged.InvokeAsync(updated);
+        await RaiseAsync(updated);
     }
+
+    private Task RaiseAsync(PollDto? to) => OnPollChanged.InvokeAsync(new(_from!, to));
 
     private Task CloseAsync() => RunAsync(async () =>
     {
         await PollService.ClosePollAsync(Poll.PollId);
-        await ReloadAfterActionAsync();
+        await ReloadAsync();
     });
 
     private Task ToggleArchiveAsync() => RunAsync(async () =>
     {
         await PollService.SetSitePollArchivedAsync(Poll.PollId, !Poll.IsArchived);
-        await ReloadAfterActionAsync();
+        await ReloadAsync();
     });
 
     private Task DeleteAsync() => RunAsync(async () =>
     {
         _confirmDelete = false;
         await PollService.DeletePollAsync(Poll.PollId);
-        await OnPollChanged.InvokeAsync(null);
+        await RaiseAsync(null);
     });
 
     private async Task ApplyUpdatedAsync(PollDto updated)
     {
         Poll = updated;
         KeepUnsentPicks();
-        await OnPollChanged.InvokeAsync(updated);
+        await RaiseAsync(updated);
     }
 
     private async Task RunAsync(Func<Task> action)
     {
         if (_busy) return;
         _busy = true;
+        _from = Poll;
         _error = null;
         _errorIsSessionExpired = false;
         try
@@ -399,7 +422,7 @@
         {
             _error = Logger.UserMessageFor(ex, "An action on poll {PollId} failed unexpectedly", Poll.PollId);
             _errorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is PollValidationException or KeyNotFoundException) await ReloadAfterRefusalAsync();
+            if (ex is PollValidationException or KeyNotFoundException) await ReloadAsync(refused: true);
         }
         finally
         {
@@ -407,38 +430,24 @@
         }
     }
 
-    // Shows the poll as an accepted action left it. A failed read is the poll's, never the action's refusal.
-    private async Task ReloadAfterActionAsync()
+    // Shows the poll as an action left it. A refused one means that it was closed, edited or deleted since it was read,
+    // so it stops offering what was refused. The host is not told of a poll gone or archived meanwhile, since dropping it
+    // or moving it to its archived list would drop the refusal too, as the host's next read of its polls still does.
+    private async Task ReloadAsync(bool refused = false)
     {
         try
         {
-            if (await PollService.GetPollAsync(Poll.PollId) is { } updated) await ApplyUpdatedAsync(updated);
+            PollDto? current = await PollService.GetPollAsync(Poll.PollId);
+            if (refused && current?.IsArchived != Poll.IsArchived) _gone = true;
+            else if (current is not null) await ApplyUpdatedAsync(current);
         }
         catch (Exception ex)
         {
-            _error = "Your action went through, but the poll shown here is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading poll {PollId} after an action failed unexpectedly", Poll.PollId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
-        }
-    }
-
-    // The poll was closed, edited or deleted since it loaded: show it as it is now, so it stops offering what was
-    // refused. A gone poll keeps its place, and so does one archived meanwhile, since the host dropping it or
-    // moving it to its archived list would drop the refusal too. A failed reload is added after the refusal,
-    // never instead of it.
-    private async Task ReloadAfterRefusalAsync()
-    {
-        try
-        {
-            if (await PollService.GetPollAsync(Poll.PollId) is { } current && current.IsArchived == Poll.IsArchived)
-                await ApplyUpdatedAsync(current);
-            else
-                _gone = true;
-        }
-        catch (Exception ex)
-        {
-            _error += " " + Logger.UserMessageFor(ex, "Reloading poll {PollId} after a refusal failed unexpectedly", Poll.PollId);
-            _errorIsSessionExpired = ex is SessionExpiredException;
+            _accepted |= !refused;
+            _outOfDate = [$"{(_accepted ? "Your action went through, but the" : "The")} poll shown here is out of date. "
+                + Logger.ReloadMessageFor(ex, "Reading poll {PollId} again failed unexpectedly", Poll.PollId)];
+            _outOfDateIsSessionExpired = ex is SessionExpiredException;
+            await RaiseAsync(_from);
         }
     }
 

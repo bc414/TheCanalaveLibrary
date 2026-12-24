@@ -69,11 +69,11 @@
                                       Poll="poll"
                                       CurrentUserId="@ResolvedUserId"
                                       CanManage="true"
-                                      OnPollChanged="p => _polls = PollView.ApplyChange(_polls, poll.PollId, p)"
+                                      OnPollChanged="ShowPollChangeAsync"
                                       OnEditRequested="StartPollEdit" />
                         }
 
-                        <ErrorAlert Message="@_pollReloadError" ShowSignIn="@_pollReloadErrorIsSessionExpired" />
+                        <ErrorAlert Messages="@PollsLoader.OutOfDate" ShowSignIn="@PollsLoader.OutOfDateIsSessionExpired" />
 
                         @if (_pollEditing is not null)
                         {
@@ -139,10 +139,9 @@
     private int? _pollEditingId;          // null = creating
     private bool _pollEditingConfigLocked;
     private bool _pollSaving;
+    private bool _pollsReading;
     private IReadOnlyList<string>? _pollErrors;
     private bool _pollErrorsIsSessionExpired;
-    private string? _pollReloadError; // the list's own slot, for a reload that fails once an accepted save has closed the editor
-    private bool _pollReloadErrorIsSessionExpired;
     private int? ResolvedUserId { get; set; }
 
     // The route this instance last saw: null = /blog/new, an id = its edit route. A move to another of
@@ -217,7 +216,7 @@
             }
 
             PopulateViewModelFromEdit(EditSource);
-            _polls = await PollService.GetPollsForBlogPostAsync(BlogPostId.Value);
+            await PollsLoader.ShowAsync(ReadPollsAsync);
         }
 
         _authorStories = await storiesTask;
@@ -259,8 +258,6 @@
         _pollSaving = true;
         _pollErrors = null;
         _pollErrorsIsSessionExpired = false;
-        _pollReloadError = null;
-        _pollReloadErrorIsSessionExpired = false;
 
         try
         {
@@ -270,7 +267,7 @@
                 await PollService.CreateBlogPostPollAsync(BlogPostId.Value, _pollEditing);
 
             CancelPollEditor();
-            await ReloadPollsAfterActionAsync(BlogPostId.Value);
+            await ReloadPollsAsync();
         }
         catch (Exception ex)
         {
@@ -279,7 +276,7 @@
             _pollErrors = ExceptionPresenter.GetUserMessages(ex);
             _pollErrorsIsSessionExpired = ex is SessionExpiredException;
             if (_pollEditingId is not null && ex is PollValidationException or KeyNotFoundException)
-                await ReloadPollsAfterRefusalAsync(BlogPostId.Value);
+                await ReloadPollsAsync(refused: true);
         }
         finally
         {
@@ -287,38 +284,36 @@
         }
     }
 
-    // The reload after an accepted save, whose editor has closed: its failure is the list's.
-    private async Task ReloadPollsAfterActionAsync(int blogPostId)
+    private PageLoader PollsLoader => field ??= new(Logger, "the polls of blog post {BlogPostId}", () => [BlogPostId]);
+
+    private async Task ReloadPollsAsync(bool refused = false)
     {
-        try
-        {
-            _polls = await PollService.GetPollsForBlogPostAsync(blogPostId);
-        }
-        catch (Exception ex)
-        {
-            _pollReloadError = "The poll was saved, but the polls above are out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the polls of blog post {BlogPostId} after a save failed unexpectedly", blogPostId);
-            _pollReloadErrorIsSessionExpired = ex is SessionExpiredException;
-        }
+        _pollsReading = true;
+        await PollsLoader.ReloadAsync(ReadPollsAsync, refused);
+        _pollsReading = false;
     }
 
-    // Another tab may have closed, edited or deleted the poll, or a reader voted on it: reload the list above the
-    // editor, which keeps what was typed but for what the poll no longer takes. A failed reload is added after the
-    // refusal, never instead of it.
-    private async Task ReloadPollsAfterRefusalAsync(int blogPostId)
+    // Another tab may have closed, edited or deleted the poll being edited, or a reader voted on it: the editor keeps
+    // what was typed but for what the poll no longer takes.
+    private async Task<Action> ReadPollsAsync()
     {
-        try
+        PollDto[] polls = await PollService.GetPollsForBlogPostAsync(BlogPostId!.Value);
+        return () =>
         {
-            _polls = await PollService.GetPollsForBlogPostAsync(blogPostId);
-            if (_pollEditing is null || _polls.FirstOrDefault(p => p.PollId == _pollEditingId) is not { } stored) return;
+            _polls = polls;
+            if (_pollEditing is null || polls.FirstOrDefault(p => p.PollId == _pollEditingId) is not { } stored) return;
             PollEditorForm.DropRefused(_pollEditing, stored);
             _pollEditingConfigLocked = stored.ConfigLocked;
-        }
-        catch (Exception ex)
-        {
-            _pollErrors = [.. _pollErrors ?? [], Logger.UserMessageFor(ex, "Reloading the polls of blog post {BlogPostId} after a refusal failed unexpectedly", blogPostId)];
-            _pollErrorsIsSessionExpired = ex is SessionExpiredException;
-        }
+        };
+    }
+
+    // Read again as after a refusal, since the poll's block says itself whether its action went through; a save that did
+    // is not forgotten.
+    private async Task ShowPollChangeAsync(PollView.Change change)
+    {
+        bool readSince = _pollsReading || !_polls.Contains(change.From);
+        _polls = PollView.ApplyChange(_polls, change);
+        if (readSince) await ReloadPollsAsync(refused: true);
     }
 
     private async Task<IReadOnlyList<(int Id, string Title)>> LoadAuthorStoriesAsync(int authorId)

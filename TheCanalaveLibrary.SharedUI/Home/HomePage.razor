@@ -156,9 +156,8 @@
 
     private void HandleSpotlightsLoaded(bool hasLiveSpotlights) => _blurbExpanded = !hasLiveSpotlights;
 
-    private void HandlePollChanged(PollDto? updated)
+    private void HandlePollChanged(PollView.Change change)
     {
-        if (updated is null || SitePolls is null) return;
-        SitePolls = SitePolls.Select(p => p.PollId == updated.PollId ? updated : p).ToArray();
+        if (change.To is not null) SitePolls = PollView.ApplyChange(SitePolls, change);
     }
 }

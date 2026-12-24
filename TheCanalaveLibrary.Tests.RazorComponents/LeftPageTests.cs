@@ -21,8 +21,8 @@ public class LeftPageTests
     {
         await using AnswerDesk desk = new();
         desk.Renderer.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true)); // the layout writes it
-        desk.HoldNext(nameof(IPollWriteService.GetSitePollsAsync), new TimeoutException());
-        desk.Navigation.NavigateTo("/polls");
+        desk.HoldNext(nameof(IFanonReadService.GetMyAdoptionIndexAsync), new TimeoutException());
+        desk.Navigation.NavigateTo("/tag-adoptions");
         IRenderedComponent<Routes> cut = desk.Render<Routes>();
         await desk.SettleAsync();
         if (left)
