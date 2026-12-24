@@ -26,13 +26,14 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
 {
     private readonly FakeSavedTagSelectionReadService _readService = new();
     private readonly FakeSavedTagSelectionWriteService _writeService = new();
+    private readonly FakeUserSettingsService _settingsService = new();
     private readonly BunitAuthorizationContext _auth;
 
     public SavedTagSelectionLoadFlyoutTests()
     {
         Services.AddScoped<ISavedTagSelectionReadService>(_ => _readService);
         Services.AddScoped<ISavedTagSelectionWriteService>(_ => _writeService);
-        Services.AddScoped<IUserSettingsService>(_ => new FakeUserSettingsService());
+        Services.AddScoped<IUserSettingsService>(_ => _settingsService);
         _auth = this.AddAuthorization(); // anonymous/not-authorized by default
     }
 
@@ -59,6 +60,27 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
         cut.Markup.Should().Contain("cozy note");
         cut.Markup.Should().Contain("2 included");
         cut.Markup.Should().Contain("1 excluded");
+    }
+
+    [Theory]
+    [InlineData(null, SavedTagSelectionSortEnum.DateCreatedAsc)] // the reader's own
+    [InlineData(SavedTagSelectionSortEnum.NicknameDesc, SavedTagSelectionSortEnum.NicknameDesc)]
+    public async Task OpenedBeforeTheSettingsAreRead_ListsInTheReadersOwnSort_OrTheOnePickedMeanwhile(
+        SavedTagSelectionSortEnum? picked, SavedTagSelectionSortEnum expected)
+    {
+        _auth.SetAuthorized("user");
+        _settingsService.SavedTagSelectionSort = SavedTagSelectionSortEnum.DateCreatedAsc;
+        TaskCompletionSource settingsRead = new();
+        _settingsService.SettingsRead = settingsRead.Task;
+        IRenderedComponent<SavedTagSelectionLoadFlyout> cut = Render<SavedTagSelectionLoadFlyout>();
+        cut.Find("button").Click();
+        if (picked is { } sort) cut.Find("select").Change(((short)sort).ToString());
+
+        await cut.InvokeAsync(settingsRead.SetResult);
+
+        _readService.SortsAsked.Should().Equal(expected);
+        cut.Find("select").GetAttribute("value").Should().Be(((short)expected).ToString());
+        cut.Markup.Should().NotContain("Loading…");
     }
 
     [Fact]

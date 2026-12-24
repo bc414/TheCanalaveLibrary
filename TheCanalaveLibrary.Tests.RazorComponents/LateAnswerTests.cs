@@ -557,7 +557,7 @@ public class LateAnswerTests
         (desk.Held, desk.HeldBy).Should().Be((held, page));
         StoryFilterDto applied = new()
         {
-            TextQuery = "applied", Sort = DefaultSortOrder.Relevance, PageSize = 7,
+            TextQuery = "applied", Sort = DefaultSortOrder.Relevance,
             ExcludedInteractions = [UserStoryInteractionTypeEnum.Complete],
         };
         Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(applied))(cut);

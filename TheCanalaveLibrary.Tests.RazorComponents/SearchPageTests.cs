@@ -344,6 +344,41 @@ public class SearchPageTests : BunitContext
         _storyReadService.LastListingsFilter!.PageSize.Should().Be(35);
     }
 
+    [Theory]
+    [InlineData(DefaultSortOrder.DatePublished)]
+    [InlineData(DefaultSortOrder.Random)]
+    [InlineData(null)] // Give me more
+    public void Authenticated_PressedBeforeTheSettingsAreRead_StillGetsTheReaderSettingsPageSize(DefaultSortOrder? applied)
+    {
+        _auth.SignInAs(7);
+        _settingsService.DefaultSearchSort = DefaultSortOrder.Random;
+        _settingsService.DefaultPaginationSize = 35;
+        TaskCompletionSource settingsRead = new();
+        _settingsService.SettingsRead = settingsRead.Task;
+        _storyReadService.ListingsResult = ([MakeStory(1)], 1);
+        IRenderedComponent<SearchPage> cut = RenderPage();
+
+        if (applied is { } sort)
+        {
+            cut.Find("#rfp-sort").Change(((short)sort).ToString());
+            cut.Find("#rfp-apply").Click();
+        }
+        else
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Give me more").Click();
+        }
+        settingsRead.SetResult();
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindComponents<StoryCard>().Should().NotBeEmpty();
+            if (applied == DefaultSortOrder.DatePublished)
+                _storyReadService.LastListingsFilter!.PageSize.Should().Be(35);
+            else
+                _storyReadService.LastRequestedBatchSize.Should().Be(35);
+        });
+    }
+
     [Fact]
     public void Authenticated_DeviceLocalRestore_KeepsTheReaderSettingsPageSize()
     {

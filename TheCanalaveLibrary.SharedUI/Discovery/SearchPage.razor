@@ -164,11 +164,6 @@ else if (_selectionUnavailable)
     /// </summary>
     [Parameter] public string? Slug { get; set; }
 
-    // Reader-setting default (WU-DiscoveryOverrideUI, closes the "stubbed to a
-    // constant 20" clause). Resolved from ReaderSettingsDto.DefaultPaginationSize in
-    // OnInitializedAsync for authenticated viewers; anonymous viewers keep this default.
-    private int _randomBatchSize = 20;
-
     private int? _currentUserId;
     private StoryFilterDto _filter = new() { Sort = DefaultSortOrder.Random };
 
@@ -290,37 +285,24 @@ else if (_selectionUnavailable)
 
     private async Task LoadFirstAsync()
     {
+        _readerSettings = null; // a Try again reads them anew
+
         // Seed filter with §8.7 defaults for the SearchPage surface (??= restore-or-fetch idiom).
         DefaultExcludedInteractions ??=
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.SearchPage)];
 
         SeedFilter(f => f with { ExcludedInteractions = DefaultExcludedInteractions });
 
-        // Reader-setting defaults (WU-DiscoveryOverrideUI): DefaultPaginationSize governs the
-        // random-mode batch size and the sorted page size; DefaultSearchSort seeds the initial sort.
-        // Anonymous viewers keep the hardcoded fallbacks (20, Sort=Random from _filter's field
-        // initializer). A later device-local restore (OnAfterRenderAsync) still wins over the sort —
-        // it runs after this and only applies when it narrows differently (owner ruling) — but
-        // never over the sizes: the snapshot stores ids only.
-        ReaderSettingsDto? reader = await SettingsService.GetViewerReaderSettingsAsync(_currentUserId, Logger);
-        if (reader is not null)
-        {
-            // The same setting sizes a sorted page: it rides _filter.PageSize into the
-            // first sorted load and, through the panel's InitialFilter echo, every Apply after it.
-            if (reader.DefaultPaginationSize > 0)
-            {
-                _randomBatchSize = reader.DefaultPaginationSize;
-                SeedFilter(f => f with { PageSize = reader.DefaultPaginationSize });
-            }
-
-            // Only DatePublished is valid as this surface's INITIAL sort besides Random: Relevance
-            // needs a live text query (none exists pre-load — ResultsFilterPanel itself hides
-            // Relevance from its dropdown for the same reason), and Score/RecentlyRead aren't in
-            // this surface's AvailableSorts at all. A default set to either falls back to Random
-            // rather than silently misapplying an inapplicable sort.
-            if (reader.DefaultSearchSort == DefaultSortOrder.DatePublished)
-                SeedFilter(f => f with { Sort = DefaultSortOrder.DatePublished });
-        }
+        // The reader's DefaultSearchSort seeds the initial sort; anonymous viewers keep Random from
+        // _filter's field initializer. A later device-local restore (OnAfterRenderAsync) still wins over
+        // it: it runs after this and only applies when it narrows differently (owner ruling).
+        // Only DatePublished is valid as this surface's INITIAL sort besides Random: Relevance
+        // needs a live text query (none exists pre-load — ResultsFilterPanel itself hides
+        // Relevance from its dropdown for the same reason), and Score/RecentlyRead aren't in
+        // this surface's AvailableSorts at all. A default set to either falls back to Random
+        // rather than silently misapplying an inapplicable sort.
+        if (await SizePagesAsync() is { DefaultSearchSort: DefaultSortOrder.DatePublished })
+            SeedFilter(f => f with { Sort = DefaultSortOrder.DatePublished });
 
         // Permalink: the artifact contributes the tag axis only — sort and interaction exclusions
         // above stay this viewer's own, which is what keeps it a shared tag combination rather than
@@ -353,6 +335,20 @@ else if (_selectionUnavailable)
     private void SeedFilter(Func<StoryFilterDto, StoryFilterDto> seed)
     {
         if (!_filterApplied) _filter = seed(_filter);
+    }
+
+    private Task<ReaderSettingsDto?>? _readerSettings;
+
+    // How many stories a page or a batch holds is the viewer's setting and no choice of the panel's, so every load of
+    // stories asks here first: the panel and Give me more take a press before the first load has read the settings.
+    // Anonymous viewers, and those whose settings could not be read, keep the filter's own 20.
+    private async Task<ReaderSettingsDto?> SizePagesAsync()
+    {
+        ReaderSettingsDto? reader =
+            await (_readerSettings ??= SettingsService.GetViewerReaderSettingsAsync(_currentUserId, Logger));
+        if (reader is { DefaultPaginationSize: > 0 })
+            _filter = _filter with { PageSize = reader.DefaultPaginationSize };
+        return reader;
     }
 
     // Counts the loads that replace what is listed, so that the answer to one a later filter, page or restore
@@ -439,9 +435,7 @@ else if (_selectionUnavailable)
         // has applied a filter of their own meanwhile.
         if (_filterApplied || !NarrowsDifferently(restored)) return;
 
-        // The snapshot stores ids only, so ToFilter's PageSize is the DTO default: keep the viewer's.
-        await LoadUnaskedAsync(() => ShowFilterAsync(restored with { PageSize = _filter.PageSize }, remember: false)
-            .UnlessOvertaken(() => _loads, Logger));
+        await LoadUnaskedAsync(() => ShowFilterAsync(restored, remember: false).UnlessOvertaken(() => _loads, Logger));
 
         StateHasChanged();
     }
@@ -509,6 +503,8 @@ else if (_selectionUnavailable)
 
     private async Task LoadSortedPageAsync(int load)
     {
+        await SizePagesAsync();
+        if (load != _loads) return;
         (StoryListingDto[] items, int totalCount) = await StoryReadService.GetListingsAsync(_filter);
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(items);
         if (load != _loads) return;
@@ -527,7 +523,9 @@ else if (_selectionUnavailable)
 
     private async Task LoadRandomBatchAsync(bool append, int load)
     {
-        StoryListingDto[] batch = await StoryReadService.GetRandomBatchAsync(_filter, _randomBatchSize);
+        await SizePagesAsync();
+        if (load != _loads) return;
+        StoryListingDto[] batch = await StoryReadService.GetRandomBatchAsync(_filter, _filter.PageSize);
 
         // Each draw is stateless, so it can repeat a story already shown; StoryDeck keys its cards by
         // StoryId, and a repeat would throw a duplicate-key render error.

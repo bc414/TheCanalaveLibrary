@@ -166,6 +166,7 @@
     private bool _loading;
     private string _nicknameFilter = string.Empty;
     private SavedTagSelectionSortEnum _sort = SavedTagSelectionSortEnum.DateCreatedDesc;
+    private bool _sortKnown; // the viewer's preference has been read, or they have picked one: no load goes out before
     private List<SavedTagSelectionSummaryDto> _selections = [];
     private List<string> _errors = []; // the last action's: no reload takes it away
     private bool _errorsIsSessionExpired;
@@ -196,7 +197,7 @@
         try
         {
             UserSettingsDto settings = await SettingsService.GetMySettingsAsync();
-            _sort = settings.Reader.SavedTagSelectionSort;
+            if (!_sortKnown) _sort = settings.Reader.SavedTagSelectionSort;
         }
         catch (Exception ex)
         {
@@ -206,6 +207,9 @@
             // filter (WU-TrackerFixes review fixes). The flyout keeps its default sort.
             Logger.LogWarning(ex, "Saved-selection sort preference read failed — keeping {Sort}", _sort);
         }
+        if (_sortKnown) return;
+        _sortKnown = true;
+        if (_loading) await RefreshAsync(); // the flyout was opened meanwhile
     }
 
     private async Task ToggleAsync()
@@ -233,6 +237,7 @@
         int load = ++_loads;
         _loading = true;
         ClearLoadErrors();
+        if (!_sortKnown) return; // OnInitializedAsync loads the list once it is
         try
         {
             List<SavedTagSelectionSummaryDto> selections = await ReadService.GetMySelectionsAsync(_sort);
@@ -300,7 +305,7 @@
     private async Task OnSortChangedAsync(ChangeEventArgs e)
     {
         if (short.TryParse(e.Value?.ToString(), out short v))
-            _sort = (SavedTagSelectionSortEnum)v;
+            (_sort, _sortKnown) = ((SavedTagSelectionSortEnum)v, true);
         ClearErrors();
         await RefreshAsync();
     }

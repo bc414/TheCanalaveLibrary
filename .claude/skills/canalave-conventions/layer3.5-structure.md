@@ -415,7 +415,10 @@ The rule these components follow — "the panel is injection-free" is not a blan
   `SavedTagSelectionLoadFlyoutInner`'s sort read, which renders inside these pages' `TagFilter`. The
   panel copies the page size in `OnParametersSet` **before** the `_userHasInteracted` early return,
   because no panel control edits it, and echoes it on Apply; it never writes a literal. A
-  device-local restore keeps the viewer's size, since the snapshot stores ids only.
+  device-local restore keeps the viewer's size, since the snapshot stores ids only. `SearchPage`,
+  whose panel takes an Apply before that read has answered, waits for it in every load of stories
+  (`SizePagesAsync`), and the flyout, which can be opened before then, in the load of its list, unless
+  a sort was picked meanwhile.
 - **Every interaction-mark read a page or section makes goes through `UserStoryInteractionMarks`,**
   never the read service directly. An expired session's refusal (`SessionExpiredException`) logs at
   Warning and the stories render unmarked, or `StoryPage`'s re-read after a recommendation's save

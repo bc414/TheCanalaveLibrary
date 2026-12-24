@@ -24,8 +24,14 @@ internal sealed class FakeSavedTagSelectionReadService : ISavedTagSelectionReadS
     /// <summary>Thrown by the owner list read, if set (a refused open or sort change).</summary>
     public Exception? MySelectionsException { get; set; }
 
-    public Task<List<SavedTagSelectionSummaryDto>> GetMySelectionsAsync(SavedTagSelectionSortEnum sort) =>
-        MySelectionsException is null ? Task.FromResult(MySelections) : Task.FromException<List<SavedTagSelectionSummaryDto>>(MySelectionsException);
+    /// <summary>The sort of each owner list read, in turn.</summary>
+    public List<SavedTagSelectionSortEnum> SortsAsked { get; } = [];
+
+    public Task<List<SavedTagSelectionSummaryDto>> GetMySelectionsAsync(SavedTagSelectionSortEnum sort)
+    {
+        SortsAsked.Add(sort);
+        return MySelectionsException is null ? Task.FromResult(MySelections) : Task.FromException<List<SavedTagSelectionSummaryDto>>(MySelectionsException);
+    }
 
     public Task<SavedTagSelectionDetailDto?> GetSelectionDetailAsync(int id) =>
         Task.FromResult(DetailsById.GetValueOrDefault(id));
@@ -80,6 +86,8 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
     /// original hardcoded value for every test that doesn't care about this field.</summary>
     public DefaultSortOrder DefaultSearchSort { get; set; } = DefaultSortOrder.DatePublished;
 
+    public SavedTagSelectionSortEnum SavedTagSelectionSort { get; set; } = SavedTagSelectionSortEnum.DateCreatedDesc;
+
     /// <summary>How many times a page read the viewer's settings (anonymous viewers must
     /// never call it — the WASM client's read is auth-required).</summary>
     public int GetMySettingsCalls { get; private set; }
@@ -88,7 +96,14 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
     /// prerender (the pages' page-size read is best-effort — WU-TrackerFixes review fixes).</summary>
     public Exception? GetMySettingsException { get; set; }
 
-    public Task<UserSettingsDto> GetMySettingsAsync() => Task.FromResult(Settings());
+    /// <summary>What <see cref="GetMySettingsAsync"/> waits for: pending to hold its answer back.</summary>
+    public Task SettingsRead { get; set; } = Task.CompletedTask;
+
+    public async Task<UserSettingsDto> GetMySettingsAsync()
+    {
+        await SettingsRead;
+        return Settings();
+    }
 
     private UserSettingsDto Settings()
     {
@@ -101,7 +116,7 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
             PrefersAnimatedSprites: true,
             Reader: new ReaderSettingsDto(
                 "Georgia", 16, 1.5f, 800, false, true, DefaultPaginationSize,
-                DefaultSearchSort, ReadingBackgroundEnum.SiteDefault, SavedTagSelectionSortEnum.DateCreatedDesc),
+                DefaultSearchSort, ReadingBackgroundEnum.SiteDefault, SavedTagSelectionSort),
             Privacy: new PrivacySettingsDto(
                 ProfileVisibility.Public, true, SocialInteractionPermission.Public,
                 SocialInteractionPermission.UsersOnly, true, false, false),
