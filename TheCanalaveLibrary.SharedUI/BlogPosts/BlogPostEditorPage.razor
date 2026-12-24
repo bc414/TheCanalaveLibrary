@@ -49,6 +49,7 @@
                     <BlogPostPropertiesForm @ref="_form"
                                             ViewModel="_viewModel"
                                             AuthorStories="_authorStories"
+                                            PublishNote="@(BlogPostId.HasValue ? null : "This post is saved as a draft only you can see. To publish it, choose Edit on its page once it is created.")"
                                             SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Post")"
                                             OnValidSubmit="HandleValidSubmit" />
                 </div>

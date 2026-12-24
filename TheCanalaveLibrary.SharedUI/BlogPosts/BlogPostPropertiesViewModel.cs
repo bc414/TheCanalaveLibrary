@@ -24,10 +24,8 @@ public class BlogPostPropertiesViewModel : EditorFormViewModel
     public int? StoryId { get; set; }
 
     /// <summary>
-    /// Tracks the draft/publish toggle. New posts default to draft (<c>false</c>); the author
-    /// explicitly publishes via the form toggle. The write service sets <c>IsPublished</c> directly
-    /// from <see cref="UpdateBlogPostDto.IsPublished"/>; on create it is always <c>false</c>
-    /// (server default).
+    /// The form's Publish choice, saved through <see cref="UpdateBlogPostDto.IsPublished"/>. A create saves none, so its
+    /// form offers none (<see cref="BlogPostPropertiesForm.PublishNote"/>).
     /// </summary>
     public bool IsPublished { get; set; }
 

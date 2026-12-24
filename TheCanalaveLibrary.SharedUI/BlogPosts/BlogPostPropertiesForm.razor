@@ -69,18 +69,25 @@
     }
 
     @* ── Publish toggle ───────────────────────────────────────────────────────── *@
-    <div class="flex items-center gap-3">
-        <InputCheckbox @bind-Value="ViewModel.IsPublished" id="is-published"
-                       class="h-4 w-4 rounded border-(--color-border) text-(--color-action-ink) focus:ring-(--color-action-ink)" />
-        <label for="is-published" class="text-sm text-(--color-text)">
-            Publish <span class="text-(--color-text-muted)">(uncheck to save as draft)</span>
-        </label>
-    </div>
+    @if (PublishNote is not null)
+    {
+        <p class="text-sm text-(--color-text-muted)">@PublishNote</p>
+    }
+    else
+    {
+        <div class="flex items-center gap-3">
+            <InputCheckbox @bind-Value="ViewModel.IsPublished" id="is-published"
+                           class="h-4 w-4 rounded border-(--color-border) text-(--color-action-ink) focus:ring-(--color-action-ink)" />
+            <label for="is-published" class="text-sm text-(--color-text)">
+                Publish <span class="text-(--color-text-muted)">(uncheck to save as draft)</span>
+            </label>
+        </div>
+    }
 
     @* ── Submit ──────────────────────────────────────────────────────────────── *@
     <button type="submit"
             disabled="@ViewModel.IsLoading"
-            aria-label="Save blog post"
+            aria-label="@SubmitLabel"
             class="self-start rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
         @(ViewModel.IsLoading ? "Saving…" : SubmitLabel)
     </button>
@@ -95,6 +102,10 @@
     /// Pass an empty list to show the picker with only the "— none —" option (author has no stories).
     /// </summary>
     [Parameter] public IReadOnlyList<(int Id, string Title)>? AuthorStories { get; set; }
+
+    /// <summary>What a save that takes no publish choice does with the post, said in the choice's place. Null = offer the
+    /// choice.</summary>
+    [Parameter] public string? PublishNote { get; set; }
 
     [Parameter] public string SubmitLabel { get; set; } = "Save";
 

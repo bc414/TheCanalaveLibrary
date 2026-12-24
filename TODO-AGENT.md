@@ -232,12 +232,6 @@ next id: TA-0450
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0059 · bug · A blog-post create form offers a publish choice its save ignores
-- do: no blog-post create form offers a publish choice its save ignores: creating a profile post says it is saved as a draft to publish from its editor, and creating a group post, which publishes at once, offers no draft choice
-- why: both create forms show the shared form's Publish checkbox, but a profile post is always created as a draft and a group post always published, so a ticked box saves a draft and an unticked one publishes; hiding the choice keeps each kind's create as built; the use pass of 2026-12-24 met both: a group post its author had left as a draft was public at once and read by someone who is no member, twice, and three posts the visitor on a phone had ticked `Publish` for were stored as drafts (was tracker F12)
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
-- added: 2026-12-01
-
 ### TA-0060 · feature · A report on content its author deletes is closed, not left open
 - do: an author's own delete of reported content (a comment, a recommendation, a blog post with its comments, a chapter's comments, a story with its chapters' comments) and the moderation hard delete's removal of the comments under what it deletes close every open or claimed report on what they destroy, in the delete's own transaction, the way the account deletion closes the reports on what it destroys
 - why: only the account deletion closes such reports, so every other delete leaves them open, dropped from the queue and never resolvable; closing them as the account deletion does keeps one rule for every destroyed target (was tracker F13)
