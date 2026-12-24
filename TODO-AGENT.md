@@ -216,11 +216,10 @@ next id: TA-0375
 - code: TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-01
 
-### TA-0047 · ruling · A component's restored state never comes back over a newer value
+### TA-0047 · bug · A component's restored state never comes back over a newer value
 - do: every persisted property a page or child component reassigns after it first loads keeps its newer value through the component's next parameter set, as `MessagesPage`'s conversation list already does
 - why: after a full load .NET 10 supplies the restored snapshot again on the next parameter set and overwrites what the component assigned since, so an action's result vanishes until a reload; only `MessagesPage`'s conversation list and the list of reported users in `ModUsersPage` were fixed; on a member's own profile the first change of tab puts the header of the full load back over the one read again after a vouch's removal, seen in a component test by TA-0316's builder on 2026-12-23; on a story's page a recommendation just submitted goes from the list with the first Read It Later pressed on a card, seen by TA-0318's correctness reviewer on 2026-12-24 (was tracker D20)
 - code: TheCanalaveLibrary.SharedUI, TheCanalaveLibrary.Tests.RazorComponents
-- source: .claude/rules/layers/components.md
 - added: 2026-12-01
 
 ### TA-0049 · ruling · A story no longer rejected keeps no stale rejection reason in its takedown columns
@@ -256,7 +255,7 @@ next id: TA-0375
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
 - added: 2026-12-01
 
-### TA-0059 · feature · A blog-post create form offers a publish choice its save ignores
+### TA-0059 · bug · A blog-post create form offers a publish choice its save ignores
 - do: no blog-post create form offers a publish choice its save ignores: creating a profile post says it is saved as a draft to publish from its editor, and creating a group post, which publishes at once, offers no draft choice
 - why: both create forms show the shared form's Publish checkbox, but a profile post is always created as a draft and a group post always published, so a ticked box saves a draft and an unticked one publishes; hiding the choice keeps each kind's create as built (was tracker F12)
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
