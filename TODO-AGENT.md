@@ -112,25 +112,22 @@ next id: TA-0381
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Security/ServerWriteRateLimitService.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-01
 
-### TA-0018 · ruling · An author can reach the delete of their own taken-down story
+### TA-0018 · bug · An author can reach the delete of their own taken-down story
 - do: an author reaches the delete-only editor of their own taken-down story from the site, without knowing its address
 - why: the delete-only editor exists, but the Authored tab, the story page and the takedown notification all lead elsewhere, so the author's delete is unreachable once the story is taken down (was roadmap row 27, tracker F24)
 - code: TheCanalaveLibrary.SharedUI/Stories, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
-- source: .claude/rules/features/stories.md
 - added: 2026-12-01
 
-### TA-0019 · ruling · A group's data names no story its viewer cannot open
+### TA-0019 · bug · A group's data names no story its viewer cannot open
 - do: the group data a viewer receives names no story that viewer cannot open: another author's Draft, PendingApproval or Rejected story, or a taken-down one, is absent from its story list and its folders; a story hidden only by the viewer's mature-content setting stays, for the count-line disclosure
 - why: the group endpoint sends every filed story's id unfiltered, so an author's own draft filed into a group reaches every viewer's data though the page shows it to no one (was roadmap row 31, tracker F28)
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Tests.Integration/GroupServiceTests.cs
-- source: .claude/rules/features/content-gate.md
 - added: 2026-12-01
 
-### TA-0020 · ruling · The credit and lineage pages show no title of another author's story the viewer cannot open
+### TA-0020 · bug · The credit and lineage pages show no title of another author's story the viewer cannot open
 - do: a pending credit or lineage request shows the credited user or the lineage target no title of a story they cannot open, an unpublished or taken-down one included; and the requester's outgoing lineage list shows a target story that has since been unpublished, rejected or taken down without its title, the row staying so the request can still be withdrawn, while the requester's own source story keeps its title
 - why: the request lists read both sides of every link with the status and takedown filters lifted, so a hidden story's title reaches the other author, though tracker D21's fix took it out of the notifications (was roadmap row 32, tracker F29, tracker D22)
 - code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageReadService.cs, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
-- source: .claude/rules/features/content-gate.md
 - added: 2026-12-01
 
 ### TA-0021 · ruling · Long-form text has a length cap, so an unthrottled edit stays bounded
@@ -177,18 +174,16 @@ next id: TA-0381
 - code: TheCanalaveLibrary.Server/Data/DataSeeder.cs, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - added: 2026-12-01
 
-### TA-0033 · ruling · Every notification points at the most specific entity of its event
+### TA-0033 · bug · Every notification points at the most specific entity of its event
 - do: every notification type a producer mints names, as its related entity, the single most specific entity of its event, so its title and link resolve to that entity: the recommendation for the recommendation and Hidden Gem types, the comment for the comment and reply types, the lineage or external-link row for those types, and the poll for a poll update; a pairing with no key of its own, such as a lineage link, is given one
 - why: these types still name the story, the recommender, the comment's context or nothing, so their notifications cannot open what they announce, and the re-point is cheapest before live rows carry the old meanings (was tracker B23)
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, TheCanalaveLibrary.Server/Notifications/INotificationProducer.cs
-- source: .claude/rules/features/notifications.md
 - added: 2026-12-01
 
-### TA-0034 · ruling · An author can delete their own blog post from the site
+### TA-0034 · bug · An author can delete their own blog post from the site
 - do: an author can delete their own blog post of every kind (profile, group, site announcement) from the site after a confirmation, and the account-deletion page names that delete among the content to delete first instead of saying blog posts can't be deleted
 - why: the delete routes work but nothing on the site calls them, so an author cannot remove a post before deleting their account, which the deletion ruling requires so that anonymized content does not still identify its author (was tracker B25)
 - code: TheCanalaveLibrary.SharedUI/BlogPosts, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/DeletePersonalData.razor, TheCanalaveLibrary.Tests.Integration/StaticSsrPageRenderTests.cs
-- source: .claude/rules/features/account-deletion.md
 - added: 2026-12-01
 
 ### TA-0035 · ruling · The reads the index matrix left unmeasured or unindexed are measured, and indexed where they scan
@@ -198,13 +193,13 @@ next id: TA-0381
 - source: .claude/rules/layers/data-model.md
 - added: 2026-12-01
 
-### TA-0036 · feature · A chapter's first publication moves its story's Updated date
+### TA-0036 · bug · A chapter's first publication moves its story's Updated date
 - do: publishing a chapter for the first time stamps its story's Updated date, and republishing a chapter that was unpublished leaves the date where it is
 - why: the date moves only on a story-details edit, so the story page's Updated line and the exports ignore new chapters, the commonest reason a story changes; first publication alone, since republication is not a publication event (was tracker D7)
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-01
 
-### TA-0043 · feature · An import commits all of its chapters or none
+### TA-0043 · bug · An import commits all of its chapters or none
 - do: committing an import creates every chapter it holds or none of them, spending the write throttle once for the whole import, so an import of more than five chapters is never cut short and a commit retried after a refusal never duplicates a chapter
 - why: the page creates one chapter per call and each call spends a content-create token, so the sixth create is refused with five committed and a retry creates those five again; one charge per import keeps imports throttled while the import's own limits bound its size (was tracker D16)
 - code: TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Core/Import/ImportLimits.cs, .claude/skills/canalave-conventions/security.md
@@ -229,7 +224,7 @@ next id: TA-0381
 - source: .claude/rules/features/moderation.md
 - added: 2026-12-01
 
-### TA-0055 · polish · Dialogs, menus and the typeahead work from the keyboard and announce their state
+### TA-0055 · bug · Dialogs, menus and the typeahead work from the keyboard and announce their state
 - do: every modal dialog holds keyboard focus inside itself while open, its rich-text editor included, returns focus to the control that opened it when it closes, closes on Escape ahead of any flyout behind it, and only then is announced as modal, while every flyout still closes as it does today; the typeahead is announced as a combobox with its list and options; every toggle and disclosure button announces its pressed or expanded state as true or false; a comment's edited date reaches keyboard and screen-reader users, not only a hover title; a keyboard-only pass reaches every control in order, the comment edit form's spoiler checkbox right after the editor; and an axe scan of the sign-in and register pages finds no violation
 - why: the shared modal deliberately has no focus trap or modal flag yet, the typeahead has no combobox roles, and buttons bound to a bool render their pressed or expanded state as an empty or missing attribute, so keyboard and screen-reader users lose their place in dialogs and hear no toggle state; the sign-in pages went unscanned while they answered 500 (was tracker F6b, tracker H16, workplan Planned: WU-A11y-Keyboard)
 - code: TheCanalaveLibrary.SharedUI/Dialogs/Modal.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/dismiss.js, TheCanalaveLibrary.SharedUI/Controls/CanalaveTypeahead.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, scripts/check-a11y.ps1
@@ -249,7 +244,7 @@ next id: TA-0381
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
-### TA-0058 · feature · A profile wall closed to comments shows its comments to no one but its owner
+### TA-0058 · bug · A profile wall closed to comments shows its comments to no one but its owner
 - do: when a profile's owner allows comments from nobody, the wall's comments go to its owner alone, through the page and the API alike, and any other viewer gets none
 - why: the page hides such a wall from everyone but its owner while the comment read returns it to anyone who may see the profile, so the setting is an affordance and not a control; following what the page already shows keeps one meaning (was tracker F10 item 4)
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
@@ -267,11 +262,10 @@ next id: TA-0381
 - code: TheCanalaveLibrary.Server/Moderation/ReportLedger.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
 - added: 2026-12-01
 
-### TA-0061 · ruling · The blog-posts-written counter counts what its recompute counts
+### TA-0061 · bug · The blog-posts-written counter counts what its recompute counts
 - do: a user's blog-posts-written count moves on every create and delete of a post they authored, profile, group and site posts alike, the moderation hard delete included, so the nightly recompute corrects nothing after any of them
 - why: the live path moves it for profile posts only while the recompute, ratified unchanged with the other user-stat aggregates, counts every authored post, so each nightly pass rewrites the count of every group poster and moderator; the counter rulings make the recompute the definition and put the fix in the write path (was tracker F16)
 - code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
-- source: .claude/rules/layers/services.md
 - added: 2026-12-01
 
 ### TA-0062 · ruling · A recommender can erase a recommendation the story's author removed
@@ -321,11 +315,10 @@ next id: TA-0381
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-06
 
-### TA-0102 · ruling · A moderator can hard-delete illegal content from the report queue
+### TA-0102 · bug · A moderator can hard-delete illegal content from the report queue
 - do: the report queue's action panel offers, for a Story, Comment, BlogPost or Recommendation target, a separate illegal-content removal beside Hide content that resolves the report with ResolveWithRemovalAsync's hard delete after a confirmation that it cannot be undone, in both render modes; Hide content stays the default soft takedown, and a User or Message target gets no such control, a message's removal already being a delete
 - why: the hard delete is built through the service, the endpoint's hardDelete parameter and the WASM client, but ModReportsPage's removal always calls ResolveWithRemovalAsync without it, so a moderator reaches the ruling's illegal-content path only with a hand-built POST; found as C1R2-01 and seen on 2026-12-07, when AdminUser's action panel on /mod/reports for a story report offered only No action, Hide content, Warn user, Suspend user, Ban user and Cancel
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
-- source: .claude/rules/features/moderation.md
 - added: 2026-12-07
 
 ### TA-0109 · polish · INotificationReadService's doc comment says the notification bell injects it
@@ -594,7 +587,7 @@ next id: TA-0381
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-23
 
-### TA-0302 · feature · A moderator cannot take back the link of a custom name to a tag
+### TA-0302 · bug · A moderator cannot take back the link of a custom name to a tag
 - do: a moderator removes the link of a custom name on the fanon page where it was made; from then on no author is offered that tag for that name, the name can be linked to another tag, and the link no longer keeps its two tags from being deleted or given another type; what authors have already adopted stays as it is; an adoption running at that moment still finds the tag at its type, which today only the stored link assures (DF-0042)
 - why: a link made to the wrong tag stands for good, since nothing on the site removes one: its authors go on being offered the wrong tag, and the delete and the change of type of both tags are refused over a use the moderator cannot clear; found by TA-0215's correctness and fidelity reviewers on 2026-12-23 and confirmed by its finisher, both by reading
 - code: TheCanalaveLibrary.Core/Tags/IFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/FanonEndpoints.cs, TheCanalaveLibrary.Client/Tags/ClientFanonWriteService.cs, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
