@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0350
+next id: TA-0354
 
 ## Entries
 
@@ -932,4 +932,28 @@ next id: TA-0350
 - do: while a chapter comment or a blog post marked as a spoiler is hidden, its text is hidden from a screen reader and no link in it can be reached by the keyboard, until Reveal spoiler has shown it
 - why: the text is only blurred and kept from the mouse by `pointer-events-none`, so a reader who uses a screen reader hears the spoiler before being asked, and the Tab key goes through the links under the blur; found by TA-0240's finisher on 2026-12-24 by reading, not driven; older than that item
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor
+- added: 2026-12-24
+
+### TA-0350 · bug · A long chapter title or tag name without a space still pushes its row out
+- do: a run of characters with no place to break breaks inside its own column in the chapter picker and the version picker of the reading page, their buttons and their lists, and in the rows and pick lists that show a tag's name on the fanon page, the story form, the tag selector and the ship filter, and in the table of a member's passkeys; the unit tests' list of rows still held open ends empty
+- why: these rows do not wrap, so the text keeps its row as wide as its longest word: a chapter's title of 255 such characters makes the reading page scroll sideways, seen by TA-0229's builder on 2026-12-24 in the browser at 1280, 996 and 768 pixels; TA-0229 left the chapter navigation to the item built beside it, and the tag names, which only moderators write, and the passkeys by reading
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterNavigation.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Stories/FlatTagOverlayEntry.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor, TheCanalaveLibrary.SharedUI/Discovery/ShipFilter.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Passkeys.razor, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs
+- added: 2026-12-24
+
+### TA-0351 · bug · The folder select over a group's story card runs over the card beside it and off the window
+- do: on a group's page, the `Move … to folder` select that an admin has over each story card stays inside its card, however long the folders' names are, with or without spaces
+- why: a select is as wide as its longest option, whose text never wraps, and the box over the card sets no width for it; seen by TA-0229's correctness reviewer on 2026-12-24 in the browser at 1280 pixels, with folder names of 100 characters: two selects 762 pixels wide on cards of 253, one lying over the card beside it, one running off the left edge of the window
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor
+- added: 2026-12-24
+
+### TA-0352 · bug · A long arc title leaves no room for the chapter's title in the story editor's arc preview
+- do: in the arc preview of the story editor, a chapter that begins an arc shows its own title and the arc's side by side, each shortened with an ellipsis where the two do not fit
+- why: the arc's title carries `shrink-0 truncate`, so it is never shortened: it is cut at the box's edge without an ellipsis and squeezes the chapter's title to nothing; seen by TA-0229's correctness reviewer on 2026-12-24 in the browser on /story/1/edit at 1280 pixels
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- added: 2026-12-24
+
+### TA-0353 · bug · A comment with nothing in it is posted once Bold has been pressed in the editor
+- do: a rich text that holds nothing visible, such as the mark U+FEFF alone, counts as blank: a comment, a message, a chapter, a blog post or a story's long description of it is refused as an empty one is, and an optional text of it, such as an author's note, a vouch or a profile's text, is stored as none
+- why: the editor puts U+FEFF at the caret when a style such as Bold is pressed before anything is typed, and `RichTextContent.IsBlank` asks only for white space, which .NET does not count that mark as; seen by TA-0229's correctness reviewer on 2026-12-24 on the running app, where Bold and then Post Comment stored an empty comment on /group/1; the mark in the published source of Quill 2.0.3 and .NET's answer in a throwaway program by its finisher, the other texts by reading; the same question for plain text is TA-0297's
+- code: TheCanalaveLibrary.Core/RichText/RichTextContent.cs, TheCanalaveLibrary.Tests.Unit/RichTextBlankTests.cs
 - added: 2026-12-24
