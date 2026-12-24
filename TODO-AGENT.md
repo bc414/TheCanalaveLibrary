@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0338
+next id: TA-0339
 
 ## Entries
 
@@ -897,4 +897,10 @@ next id: TA-0338
 - do: the text of a link that has no address is exported to Markdown as that text alone, and to Word and PDF without the look of a link; and a link whose address holds a space or a closing bracket with no opening one is exported to Markdown as a link to the whole address, by the form `[text](<address>)`
 - why: the sanitizer removes an address whose scheme it does not allow and keeps the `<a>`, which the Markdown file holds as `[text]()`, a link to nothing, seen by TA-0223's correctness reviewer on 2026-12-23 on the running app, and which the Word and PDF writers colour and underline as a link, by reading; `[text](mailto:a@example.com?subject=hello world)` and `[text](https://example.com/story/1#a b)` are read back as plain text, and `[text](https://example.com/a)b)` as a link that ends at the first bracket, seen by TA-0223's finisher the same day in the Markdown reader the import uses, while MarkdownWriter puts the address between the brackets as it stands
 - code: TheCanalaveLibrary.Server/Export/MarkdownWriter.cs, TheCanalaveLibrary.Server/Export/DocxWriter.cs, TheCanalaveLibrary.Server/Export/PdfWriter.cs
+- added: 2026-12-23
+
+### TA-0338 · bug · A page goes on saying that it loads after a move away and back during an action whose reload failed
+- do: a member acts on a tag's adoption page, a group's page or a list's page, moves to another tag, group or list and back before the answer, and the answer comes while the page is read anew: when the reload after that action then fails, the page no longer says only `Loading…`, but shows what it read for the move or says that it could not be read
+- why: the reload takes the place of the move's read, whose good answer is dropped, and its failure is said only on a page that shows something, so nothing more is on its way; seen in a component test on the three pages by TA-0315's builder on 2026-12-23, and on the running adoption page in WebAssembly by its correctness reviewer that day; older than that item on the adoption page too, by reading
+- code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-23
