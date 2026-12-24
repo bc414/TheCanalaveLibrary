@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0341
+next id: TA-0342
 
 ## Entries
 
@@ -891,3 +891,9 @@ next id: TA-0341
 - why: these pages take the answer as it is, though it may be older than the save, so the button goes back to not pressed while the mark is stored; on Discover and in the Spotlight the cards of a full load are there before that read is answered, and on Discover only a story the viewer already holds something on is affected; in Explore it is the read that Show more makes under the cards already shown; it takes an answer slower than the 2 seconds a press waits before it is sent, and the save itself; by reading, by TA-0261's correctness reviewer and finisher on 2026-12-23, and seen by that reviewer in WebAssembly on the card of a tree search's root before that item corrected it there; older than that item
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor
 - added: 2026-12-23
+
+### TA-0341 · bug · The list of reported users leaves out the report that an auto-approve change has just filed
+- do: once a moderator has revoked or restored a user's auto-approve, the list of reported users on the look-up shows the report which that change filed, as it does after a warning, and says that it is out of date where it could not be read again
+- why: the change files a report on the user as its record, but the page reads only the account again after it, so the list lacks that row until another action or a full load reads it; seen on the circuit by TA-0316's correctness reviewer on 2026-12-23, where the user's own page listed four reports and the look-up three; older than that item
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- added: 2026-12-24
