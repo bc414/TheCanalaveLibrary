@@ -46,10 +46,10 @@ public class ServerStoryLineageWriteService(
         if (targetAuthorId is not int realTargetAuthorId) return;
         if (realTargetAuthorId == sourceAuthorId) return; // same-author link — not a real inspiration credit
 
-        await writeDb.UserStats
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.AcknowledgedAsInspirationCount), realTargetAuthorId, () => writeDb.UserStats
             .Where(us => us.UserId == realTargetAuthorId)
             .ExecuteUpdateAsync(s => s.SetProperty(
-                us => us.AcknowledgedAsInspirationCount, us => us.AcknowledgedAsInspirationCount + delta));
+                us => us.AcknowledgedAsInspirationCount, us => us.AcknowledgedAsInspirationCount + delta)));
     }
 
     public async Task RequestLineageAsync(CreateStoryLineageDto dto)
@@ -156,6 +156,9 @@ public class ServerStoryLineageWriteService(
         if (target is null || target.AuthorId != userId)
             throw new UnauthorizedAccessException("You must own the target story to approve a lineage request.");
 
+        // Read before the write: a read that fails after it would refuse an approval that is stored.
+        Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId);
+
         // Pending → Approved only, as one conditional write (the AcceptAsync guard shape, made
         // race-proof). This method used to overwrite the status unconditionally, so a double approve
         // (a double click, or two tabs) incremented AcknowledgedAsInspirationCount twice and sent a
@@ -168,8 +171,6 @@ public class ServerStoryLineageWriteService(
 
         if (approved == 0)
             throw new StoryLineageValidationException(["This lineage request is no longer pending."]);
-
-        Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId);
 
         await AdjustInspirationCounterAsync(typeId, target.AuthorId, source?.AuthorId, delta: 1);
 
@@ -203,6 +204,7 @@ public class ServerStoryLineageWriteService(
         // already-Approved row — capture that BEFORE mutating, so the counter only unwinds a
         // genuine Approved→Rejected transition, never a Pending→Rejected one (never counted).
         bool wasApproved = link.StatusId == StoryLineageStatus.Approved;
+        Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId); // before the write, as in ApproveLineageAsync
 
         // Kept as a Rejected row (not deleted) for the audit trail and so a later re-request reuses
         // the composite key. The row is NOT a spam guard: the source author can delete it and ask
@@ -213,10 +215,7 @@ public class ServerStoryLineageWriteService(
         await writeDb.SaveChangesAsync();
 
         if (wasApproved)
-        {
-            Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId);
             await AdjustInspirationCounterAsync(typeId, target.AuthorId, source?.AuthorId, delta: -1);
-        }
     }
 
     public async Task DeleteLineageAsync(int sourceStoryId, int targetStoryId, short typeId)
@@ -231,6 +230,7 @@ public class ServerStoryLineageWriteService(
         Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId);
         if (source is null || source.AuthorId != userId)
             throw new UnauthorizedAccessException("You must own the source story to remove a lineage link.");
+        Story? target = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == targetStoryId); // before the write, as in ApproveLineageAsync
 
         // Transition-delta — same reasoning as RejectLineageAsync: the status is the one the delete
         // removed, returned by the delete itself, so a concurrent delete's loser removes nothing and
@@ -242,9 +242,6 @@ public class ServerStoryLineageWriteService(
             """).ToListAsync());
 
         if (wasApproved is [true])
-        {
-            Story? target = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == targetStoryId);
             await AdjustInspirationCounterAsync(typeId, target?.AuthorId, source.AuthorId, delta: -1);
-        }
     }
 }

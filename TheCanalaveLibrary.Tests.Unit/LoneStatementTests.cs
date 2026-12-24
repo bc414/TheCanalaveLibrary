@@ -24,7 +24,7 @@ public class LoneStatementTests
         .. Enumerable.Repeat("TptDelete.cs", 9),
         // An ExecuteUpdate whose second run finds the same rows, so it answers as the first did: 0 means the row
         // is not there.
-        "MessagingEmailEndpoints.cs", "ServerFollowingWriteService.cs", "ServerMessagingWriteService.cs",
+        "MessagingEmailEndpoints.cs", "ServerChapterWriteService.cs", "ServerFollowingWriteService.cs", "ServerMessagingWriteService.cs",
         "ServerUserSettingsService.cs", "ServerUserSettingsService.cs",
         // An ExecuteUpdate whose second run does find 0 rows, and 0 only leads to a look for the account.
         "NotificationSettingUpsert.cs",

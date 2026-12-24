@@ -183,12 +183,14 @@ public class ServerRecommendationWriteService(
         }
 
         // Increment UserStats counters (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.RecommendationsWritten, us => us.RecommendationsWritten + 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.RecommendationsWritten), userId, () => writeDb.UserStats
+            .Where(us => us.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.RecommendationsWritten, us => us.RecommendationsWritten + 1)));
         // AuthorId is nullable (stories with no explicit author skip the author-stat update).
         if (storyAuthorId.HasValue)
-            await writeDb.UserStats.Where(us => us.UserId == storyAuthorId.Value)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.RecommendationsReceived, us => us.RecommendationsReceived + 1));
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.RecommendationsReceived), storyAuthorId.Value, () => writeDb.UserStats
+                .Where(us => us.UserId == storyAuthorId.Value)
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.RecommendationsReceived, us => us.RecommendationsReceived + 1)));
 
         // Best-effort post-commit: tell the story author a new recommendation is live on their story.
         if (storyAuthorId is int authorId)
@@ -235,19 +237,18 @@ public class ServerRecommendationWriteService(
         }
         await writeDb.SaveChangesAsync();
 
+        // Best-effort post-commit: tell the story AUTHOR the flagged rec is live again (their
+        // recourse is Remove). The recommender is not self-notified — their own edit caused it.
         if (wasNeedsRevision)
-        {
-            // Best-effort post-commit: tell the story AUTHOR the flagged rec is live again (their
-            // recourse is Remove). The recommender is not self-notified — their own edit caused it.
-            int? storyAuthorId = await writeDb.Stories
-                .Where(s => s.StoryId == rec.StoryId)
-                .Select(s => s.AuthorId)
-                .FirstOrDefaultAsync();
-            if (storyAuthorId is int authorId)
-                await NotifyBestEffortAsync(
-                    () => notifications.NotifyRecommendationRevisedAsync(authorId, userId, rec.StoryId),
-                    "RecommendationRevised", rec.RecommendationId);
-        }
+            await NotifyBestEffortAsync(async () =>
+            {
+                int? storyAuthorId = await writeDb.Stories
+                    .Where(s => s.StoryId == rec.StoryId)
+                    .Select(s => s.AuthorId)
+                    .FirstOrDefaultAsync();
+                if (storyAuthorId is int authorId)
+                    await notifications.NotifyRecommendationRevisedAsync(authorId, userId, rec.StoryId);
+            }, "RecommendationRevised", rec.RecommendationId);
     }
 
     // ── Delete ───────────────────────────────────────────────────────────────────
@@ -326,9 +327,9 @@ public class ServerRecommendationWriteService(
         // Atomic counter update — see layer2-services.md §"Counter mutation rule" for why
         // ExecuteUpdateAsync is used here instead of tracked read-modify-write.
         if (delta != 0)
-            await writeDb.Recommendations
+            await PostCommitCounter.MoveAsync(logger, nameof(Recommendation.LikeCount), recommendationId, () => writeDb.Recommendations
                 .Where(r => r.RecommendationId == recommendationId)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount + delta));
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount + delta)));
 
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike under a now-hidden story has landed, but its aggregate is not disclosed.
@@ -546,10 +547,10 @@ public class ServerRecommendationWriteService(
         // Atomic delta after the insert commits (layer2-services.md counter rule — a tracked ++
         // is a read-modify-write that loses updates when concurrent readers trigger the same
         // recommendation). Gated on the insert's rows-affected, so a lost race never counts.
-        await writeDb.Recommendations
+        await PostCommitCounter.MoveAsync(logger, nameof(Recommendation.SuccessfulRecCount), recommendationId, () => writeDb.Recommendations
             .Where(r => r.RecommendationId == recommendationId)
             .ExecuteUpdateAsync(s => s.SetProperty(
-                r => r.SuccessfulRecCount, r => r.SuccessfulRecCount + 1));
+                r => r.SuccessfulRecCount, r => r.SuccessfulRecCount + 1)));
 
         // ── Tastemaker badge check (WU36; no-tiers model WU-StatBadgeProducers) ──────────────
         // Anti-self-farm: skip if the reader IS the recommender, or if the rec is anonymous.
@@ -563,22 +564,21 @@ public class ServerRecommendationWriteService(
             // at registration: UserStatRecalculator's missing-row insert is the first populator, and
             // its next pass recomputes this counter from recommendation_successes. Integration tests
             // must seed a row explicitly.
-            await writeDb.UserStats
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.RecommendationSuccessesEarned), recommenderId.Value, () => writeDb.UserStats
                 .Where(us => us.UserId == recommenderId.Value)
                 .ExecuteUpdateAsync(s => s.SetProperty(
                     us => us.RecommendationSuccessesEarned,
-                    us => us.RecommendationSuccessesEarned + 1));
-
-            // Read the new total and award/keep EarnedCount in step. No tiers (RecommenderSilver
-            // retired): a badge is
-            // earned at ≥1 and displays this count.
-            int total = await writeDb.UserStats
-                .Where(us => us.UserId == recommenderId.Value)
-                .Select(us => us.RecommendationSuccessesEarned)
-                .FirstOrDefaultAsync();
+                    us => us.RecommendationSuccessesEarned + 1)));
 
             try
             {
+                // Read the new total and award/keep EarnedCount in step. No tiers (RecommenderSilver
+                // retired): a badge is
+                // earned at ≥1 and displays this count.
+                int total = await writeDb.UserStats
+                    .Where(us => us.UserId == recommenderId.Value)
+                    .Select(us => us.RecommendationSuccessesEarned)
+                    .FirstOrDefaultAsync();
                 if (total >= 1) await badges.AwardAsync(recommenderId.Value, SiteBadges.Recommender, total);
             }
             catch (Exception ex)

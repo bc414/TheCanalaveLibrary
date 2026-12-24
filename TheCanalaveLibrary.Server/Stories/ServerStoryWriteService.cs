@@ -44,8 +44,9 @@ public class ServerStoryWriteService(
         }
 
         // Increment StoriesWritten counter for the author (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == authorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesWritten, us => us.StoriesWritten + 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesWritten), authorId, () => writeDb.UserStats
+            .Where(us => us.UserId == authorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesWritten, us => us.StoriesWritten + 1)));
 
         return storyId;
     }

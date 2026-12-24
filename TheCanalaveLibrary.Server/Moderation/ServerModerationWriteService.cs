@@ -177,7 +177,8 @@ public class ServerModerationWriteService(
             await writeDb.SaveChangesAsync();
         }
 
-        await AdjustActiveReportCountAsync(request.EntityType, request.EntityId, +1);
+        await PostCommitCounter.MoveAsync(logger, $"{request.EntityType}.{nameof(IModeratableContent.ActiveReportCount)}",
+            request.EntityId, () => AdjustActiveReportCountAsync(request.EntityType, request.EntityId, +1));
 
         if (reporterId is int reporter)
         {

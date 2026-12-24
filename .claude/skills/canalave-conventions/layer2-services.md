@@ -2095,14 +2095,13 @@ person's cooperation — an acknowledgment accepted, a lineage link approved), n
 **Pattern:**
 
 ```csharp
-// After primary SaveChangesAsync + counter ExecuteUpdateAsync:
-int total = await writeDb.UserStats
-    .Where(us => us.UserId == targetUserId)
-    .Select(us => us.SomeCounter)
-    .FirstOrDefaultAsync();
-
+// After primary SaveChangesAsync + counter PostCommitCounter.MoveAsync:
 try
 {
+    int total = await writeDb.UserStats
+        .Where(us => us.UserId == targetUserId)
+        .Select(us => us.SomeCounter)
+        .FirstOrDefaultAsync();
     // AwardAsync is idempotent and sets UserBadge.EarnedCount = total in the same call —
     // no separate write keeps the two in step.
     if (total >= 1) await badgeService.AwardAsync(targetUserId, SiteBadges.SomeBadge, total);
@@ -2130,6 +2129,10 @@ cycles since `IBadgeWriteService` depends only on `ApplicationDbContext` /
 `.claude/rules/layers/services.md` §"Counter transactionality wording"). A counter is moved in a
 second, separately committed `ExecuteUpdateAsync` *after* the primary write's `SaveChangesAsync`.
 
+- **It runs in `PostCommitCounter.MoveAsync`** (`Server/Data/PostCommitCounter.cs`, whose doc comment says
+  why; `PostCommitCounterTests` finds one that does not): a failure is logged as a warning, and the write,
+  which is stored, still answers as accepted. A read that only the counter needs is made in it, or before
+  the write.
 - The moderation resolve paths move `ActiveReportCount` *inside* their lock transaction, committed
   together with the status flip and never ahead of it (§"Resolve paths — lock, guard, then
   transition"). That satisfies the order rule; it is not an exception to it.
@@ -2173,9 +2176,9 @@ Every denormalized counter must be adjusted with an **atomic** `ExecuteUpdateAsy
 
 ```csharp
 // ✓ Correct — one SQL `SET counter = counter + delta`; concurrent callers can't collide
-await writeDb.Recommendations
+await PostCommitCounter.MoveAsync(logger, nameof(Recommendation.LikeCount), id, () => writeDb.Recommendations
     .Where(r => r.RecommendationId == id)
-    .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount + delta));
+    .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount + delta)));
 
 // ✗ Wrong — tracked read-modify-write; two concurrent readers both see the old value → lost update
 rec.LikeCount++;

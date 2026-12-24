@@ -219,9 +219,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_chapter_comments_chapters_chapter_id", $"Chapter {dto.ChapterId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on chapter {dto.ChapterId}.");
 
-        // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + 1));
+        await MoveCommentsWrittenAsync(userId, delta: 1);
 
         // Best-effort post-commit notifications (WU-B2): story author (NewStoryComment) + parent
         // author on replies (CommentReply, relatedId = context chapterId — current behavior; the old
@@ -302,9 +300,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_blog_post_comments_blog_posts_blog_post_id", $"Blog post {dto.BlogPostId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on blog post {dto.BlogPostId}.");
 
-        // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + 1));
+        await MoveCommentsWrittenAsync(userId, delta: 1);
 
         // Best-effort post-commit notifications (WU-B2): blog post author (NewCommentOnBlog — TPT
         // root, covers profile and group posts) + parent author on replies (CommentReply,
@@ -384,9 +380,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_group_comments_groups_group_id", $"Group {dto.GroupId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on group {dto.GroupId}.");
 
-        // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + 1));
+        await MoveCommentsWrittenAsync(userId, delta: 1);
 
         // Best-effort post-commit notification (WU-B2): replies only — a group wall has no single
         // comment-owner and no NotifyForNewComment membership flag, so top-level group comments
@@ -463,9 +457,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_user_profile_comments_users_profile_user_id", $"Profile user {dto.ProfileUserId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on profile {dto.ProfileUserId}.");
 
-        // Increment CommentsWritten counter (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + 1));
+        await MoveCommentsWrittenAsync(userId, delta: 1);
 
         // Best-effort post-commit notifications (WU-B2): profile owner (NewCommentOnYourProfile —
         // dto.ProfileUserId IS the owner, no lookup) + parent author on replies (CommentReply,
@@ -565,13 +557,15 @@ public class ServerCommentWriteService(
         writeDb.BaseComments.Remove(comment);
         await writeDb.SaveChangesAsync();
 
-        // Decrement CommentsWritten counter for the comment's author (layer2-services.md §"UserStats Updates").
         if (authorId.HasValue)
-        {
-            await writeDb.UserStats.Where(us => us.UserId == authorId.Value)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten - 1));
-        }
+            await MoveCommentsWrittenAsync(authorId.Value, delta: -1);
     }
+
+    /// <summary>Moves a comment author's CommentsWritten counter (layer2-services.md §"UserStats Updates").</summary>
+    private Task MoveCommentsWrittenAsync(int userId, int delta) =>
+        PostCommitCounter.MoveAsync(logger, nameof(UserStat.CommentsWritten), userId, () => writeDb.UserStats
+            .Where(us => us.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + delta)));
 
     public async Task<LikeResultDto> ToggleLikeAsync(long commentId)
     {
@@ -621,9 +615,9 @@ public class ServerCommentWriteService(
         // Atomic counter update — see layer2-services.md §"Counter mutation rule" for why
         // ExecuteUpdateAsync is used here instead of tracked read-modify-write.
         if (delta != 0)
-            await writeDb.BaseComments
+            await PostCommitCounter.MoveAsync(logger, nameof(BaseComment.LikeCount), commentId, () => writeDb.BaseComments
                 .Where(c => c.CommentId == commentId)
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.LikeCount, c => c.LikeCount + delta));
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.LikeCount, c => c.LikeCount + delta)));
 
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike on a now-hidden comment has landed, but its aggregate is not disclosed.

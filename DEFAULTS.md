@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0058
+next id: DF-0059
 
 ## Entries
 
@@ -338,4 +338,10 @@ next id: DF-0058
 - default: a run of characters with no place to break, in text shown whole, breaks inside its own column, so neither the page nor a box on it scrolls sideways for it: words break at their line's end on the whole site, and what would stay as wide as its longest word, as an item of a flex row that does not wrap, a grid's track, a box that shrinks to its text or a table's cell does, is let go where it stands, never by a rule that lets every label break at any letter
 - why: one web address in a group's description made its page nineteen times as wide as the window, while a rule that breaks every text anywhere squeezes the short label beside a long text to a few letters; `LongWordTests` of the unit tests finds such a row where the row and its text are in one file, not one spread over two files or that is a row only on a wide window, an item kept whole by `shrink-0`, a grid, a column's item, a cell or classes made in code
 - code: TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor, TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, .claude/skills/canalave-conventions/layer4-style.md
+- taken: 2026-12-24
+
+### DF-0058 · convention · How a write answers when a step after its commit fails
+- default: as accepted: a step that follows the commit and that the answer does not wait for, a counter, a notification, a badge or a cleanup, has its failure caught and logged as a warning, and a read that only such a step needs is made under the same catch or before the write
+- why: answered as a refusal, it has the caller make a stored write a second time; `PostCommitCounterTests` of the unit tests finds a counter moved by an amount outside `PostCommitCounter.MoveAsync`, but not one set to a new total, a read made after the write, or any other step
+- code: TheCanalaveLibrary.Server/Data/PostCommitCounter.cs, TheCanalaveLibrary.Tests.Unit/PostCommitCounterTests.cs, .claude/skills/canalave-conventions/layer2-services.md
 - taken: 2026-12-24

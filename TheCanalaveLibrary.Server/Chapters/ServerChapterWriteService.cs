@@ -190,9 +190,9 @@ public class ServerChapterWriteService(
         // concurrent increments. Atomic and post-commit like every sibling counter (owner ruling;
         // layer2-services.md §"Counter mutation rule"). The tracked `chapter` keeps its stale value,
         // which nothing saves: EF writes only modified properties.
-        await writeDb.Chapters
+        await PostCommitCounter.MoveAsync(logger, nameof(Chapter.VersionCount), chapterId, () => writeDb.Chapters
             .Where(c => c.ChapterId == chapterId)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.VersionCount, c => c.VersionCount + 1));
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.VersionCount, c => c.VersionCount + 1)));
 
         return altVersionId;
     }
@@ -504,35 +504,33 @@ public class ServerChapterWriteService(
     // primary switch or delete (each a delta 0 for a draft). An absolute recompute, not a ±delta, so
     // it has no lost update to lose (layer2-services.md §"Counter mutation rule"). Also moves the
     // author's WordsWritten by the delta (layer2-services.md §"UserStats Updates"). The same
-    // expression is ContentCounterRecalculator's stories.word_count spec.
-    private async Task RefreshStoryWordCountAsync(int storyId)
-    {
-        // Chapters with null PrimaryContentId (brief create window) contribute 0.
-        int totalWords = await writeDb.Chapters
-            .Where(c => c.StoryId == storyId && c.IsPublished && c.PrimaryContentId != null)
-            .SumAsync(c => c.PrimaryContent!.WordCount);
-
-        Story? story = await writeDb.Stories.FindAsync(storyId);
-        if (story is not null)
+    // expression is ContentCounterRecalculator's stories.word_count spec. Set-based, so a failure leaves no
+    // tracked change for the save of the notification that follows to run into.
+    private Task RefreshStoryWordCountAsync(int storyId) =>
+        PostCommitCounter.MoveAsync(logger, nameof(Story.WordCount), storyId, async () =>
         {
-            int wordDelta = totalWords - story.WordCount;
-            story.WordCount = totalWords;
-            try
-            {
-                await writeDb.SaveChangesAsync();
-            }
-            // The story was deleted since the change this follows was stored, and its count with it.
-            catch (RowDeletedException)
-            {
-                return;
-            }
+            // Chapters with null PrimaryContentId (brief create window) contribute 0.
+            int totalWords = await writeDb.Chapters
+                .Where(c => c.StoryId == storyId && c.IsPublished && c.PrimaryContentId != null)
+                .SumAsync(c => c.PrimaryContent!.WordCount);
 
-            // Update the author's WordsWritten counter by the word-count delta.
-            if (wordDelta != 0)
-            {
-                await writeDb.UserStats.Where(us => us.UserId == story.AuthorId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(us => us.WordsWritten, us => us.WordsWritten + wordDelta));
-            }
-        }
-    }
+            var story = await writeDb.Stories
+                .Where(s => s.StoryId == storyId)
+                .Select(s => new { s.AuthorId, s.WordCount })
+                .FirstOrDefaultAsync();
+            if (story is null || story.WordCount == totalWords) return;
+
+            // No row: the story was deleted since the read above, and its count with it.
+            if (await writeDb.Stories
+                    .Where(s => s.StoryId == storyId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.WordCount, totalWords)) == 0) return;
+
+            // Update the author's WordsWritten counter by the word-count delta, as a move of its own, so that
+            // its failure is not logged as the story's.
+            int wordDelta = totalWords - story.WordCount;
+            if (story.AuthorId is int authorId)
+                await PostCommitCounter.MoveAsync(logger, nameof(UserStat.WordsWritten), authorId, () => writeDb.UserStats
+                    .Where(us => us.UserId == authorId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(us => us.WordsWritten, us => us.WordsWritten + wordDelta)));
+        });
 }

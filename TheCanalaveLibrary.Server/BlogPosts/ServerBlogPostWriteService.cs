@@ -77,11 +77,10 @@ public class ServerBlogPostWriteService(
             throw LinkedStoryNotOwned();
         }
 
-        // Increment UserStats.BlogPostsWritten — ExecuteUpdateAsync pattern (layer2-services.md
-        // §"UserStats Updates"). Best-effort: stat drift is recovered by the background recalculator.
-        await writeDb.UserStats
+        // Increment BlogPostsWritten counter (layer2-services.md §"UserStats Updates").
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.BlogPostsWritten), authorId, () => writeDb.UserStats
             .Where(us => us.UserId == authorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten + 1));
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten + 1)));
 
         // No notification on create (WU-B2): profile posts are drafts here (IsPublished = false).
         // The follower/story fan-out fires on the publish transition in UpdateBlogPostAsync.
@@ -214,8 +213,9 @@ public class ServerBlogPostWriteService(
         await DeleteWithDependentsAsync(blogPostId);
 
         // Decrement BlogPostsWritten post-commit (owner ruling; layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == authorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten - 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.BlogPostsWritten), authorId, () => writeDb.UserStats
+            .Where(us => us.UserId == authorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten - 1)));
     }
 
     /// <summary>
@@ -288,11 +288,11 @@ public class ServerBlogPostWriteService(
         // lost-update window under concurrent likes by different users). The clamp keeps
         // the old Math.Max(0, …) guard against pre-existing drift.
         if (delta != 0)
-            await writeDb.BlogPosts
+            await PostCommitCounter.MoveAsync(logger, nameof(BaseBlogPost.LikeCount), blogPostId, () => writeDb.BlogPosts
                 .Where(b => b.BlogPostId == blogPostId)
                 .ExecuteUpdateAsync(s => s.SetProperty(
                     b => b.LikeCount,
-                    b => b.LikeCount + delta < 0 ? 0 : b.LikeCount + delta));
+                    b => b.LikeCount + delta < 0 ? 0 : b.LikeCount + delta)));
 
         // A clear's response is a read and stays gated (identity-and-authorization.md §"Raises vs
         // clears"): the unlike on a post now hidden from the caller has landed, but its current

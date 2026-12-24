@@ -91,8 +91,9 @@ public class ServerGroupWriteService(
         // group_members row, and the recompute (COUNT(*) FROM group_members) counts it. Without this
         // +1, create-then-leave drove GroupsJoined to −1. Post-commit, after the member row saves
         // (owner ruling; layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == creatorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.GroupsJoined, us => us.GroupsJoined + 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.GroupsJoined), creatorId, () => writeDb.UserStats
+            .Where(us => us.UserId == creatorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.GroupsJoined, us => us.GroupsJoined + 1)));
 
         return group.GroupId;
     }
@@ -176,8 +177,9 @@ public class ServerGroupWriteService(
         // The counter moves only for the insert that landed a row, so a concurrent double join
         // counts once (layer2-services.md §"UserStats Updates").
         if (inserted == 0) return;
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.GroupsJoined, us => us.GroupsJoined + 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.GroupsJoined), userId, () => writeDb.UserStats
+            .Where(us => us.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.GroupsJoined, us => us.GroupsJoined + 1)));
     }
 
     public async Task LeaveAsync(int groupId)
@@ -192,8 +194,9 @@ public class ServerGroupWriteService(
         if (deleted == 0) return;
 
         // Decrement GroupsJoined counter (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.GroupsJoined, us => us.GroupsJoined - 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.GroupsJoined), userId, () => writeDb.UserStats
+            .Where(us => us.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.GroupsJoined, us => us.GroupsJoined - 1)));
     }
 
     // ── Story management ──────────────────────────────────────────────────────────

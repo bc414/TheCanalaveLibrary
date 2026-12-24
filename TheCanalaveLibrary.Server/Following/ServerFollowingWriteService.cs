@@ -81,10 +81,12 @@ public class ServerFollowingWriteService(
                 .FirstOrDefaultAsync();
 
         // Increment UserStats counters for both sides (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == targetUserId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.FollowerCount, us => us.FollowerCount + 1));
-        await writeDb.UserStats.Where(us => us.UserId == actorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.AuthorsFollowed, us => us.AuthorsFollowed + 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.FollowerCount), targetUserId, () => writeDb.UserStats
+            .Where(us => us.UserId == targetUserId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.FollowerCount, us => us.FollowerCount + 1)));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.AuthorsFollowed), actorId, () => writeDb.UserStats
+            .Where(us => us.UserId == actorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.AuthorsFollowed, us => us.AuthorsFollowed + 1)));
 
         // Best-effort post-commit notification (WU22). Primary save already committed above;
         // a notification failure must not roll back the follow. See layer2-services.md §"Notification Generation".
@@ -109,10 +111,12 @@ public class ServerFollowingWriteService(
         if (deleted == 0) return; // idempotent
 
         // Decrement UserStats counters for both sides (layer2-services.md §"UserStats Updates").
-        await writeDb.UserStats.Where(us => us.UserId == targetUserId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.FollowerCount, us => us.FollowerCount - 1));
-        await writeDb.UserStats.Where(us => us.UserId == actorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.AuthorsFollowed, us => us.AuthorsFollowed - 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.FollowerCount), targetUserId, () => writeDb.UserStats
+            .Where(us => us.UserId == targetUserId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.FollowerCount, us => us.FollowerCount - 1)));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.AuthorsFollowed), actorId, () => writeDb.UserStats
+            .Where(us => us.UserId == actorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.AuthorsFollowed, us => us.AuthorsFollowed - 1)));
     }
 
     public async Task SetReceiveAlertsAsync(int targetUserId, bool receiveAlerts)

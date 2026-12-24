@@ -127,18 +127,17 @@ public class ServerStoryAcknowledgmentWriteService(
 
         if (roleId != BetaReaderRoleId) return;
 
-        await writeDb.UserStats
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.AcknowledgedAsBetaReaderCount), userId, () => writeDb.UserStats
             .Where(us => us.UserId == userId)
             .ExecuteUpdateAsync(s => s.SetProperty(
-                us => us.AcknowledgedAsBetaReaderCount, us => us.AcknowledgedAsBetaReaderCount + 1));
-
-        int total = await writeDb.UserStats
-            .Where(us => us.UserId == userId)
-            .Select(us => us.AcknowledgedAsBetaReaderCount)
-            .FirstOrDefaultAsync();
+                us => us.AcknowledgedAsBetaReaderCount, us => us.AcknowledgedAsBetaReaderCount + 1)));
 
         try
         {
+            int total = await writeDb.UserStats
+                .Where(us => us.UserId == userId)
+                .Select(us => us.AcknowledgedAsBetaReaderCount)
+                .FirstOrDefaultAsync();
             if (total >= 1) await badges.AwardAsync(userId, SiteBadges.BetaReader, total);
         }
         catch (Exception ex)
@@ -191,9 +190,9 @@ public class ServerStoryAcknowledgmentWriteService(
 
         // Transition-delta: the credit WAS counted (Accepted), so removing it must undo that —
         // mirrors the UserStoryInteraction-derived counters' rule (layer2-services.md).
-        await writeDb.UserStats
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.AcknowledgedAsBetaReaderCount), acknowledgedUserId, () => writeDb.UserStats
             .Where(us => us.UserId == acknowledgedUserId)
             .ExecuteUpdateAsync(s => s.SetProperty(
-                us => us.AcknowledgedAsBetaReaderCount, us => us.AcknowledgedAsBetaReaderCount - 1));
+                us => us.AcknowledgedAsBetaReaderCount, us => us.AcknowledgedAsBetaReaderCount - 1)));
     }
 }

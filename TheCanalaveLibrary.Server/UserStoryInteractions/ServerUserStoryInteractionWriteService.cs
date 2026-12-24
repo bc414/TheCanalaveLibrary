@@ -29,7 +29,8 @@ namespace TheCanalaveLibrary.Server;
 public class ServerUserStoryInteractionWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     ApplicationDbContext writeDb,
-    IActiveUserContext activeUser)
+    IActiveUserContext activeUser,
+    ILogger<ServerUserStoryInteractionWriteService> logger)
     : ServerUserStoryInteractionReadService(readDbFactory, activeUser), IUserStoryInteractionWriteService
 {
     /// <summary>
@@ -142,14 +143,23 @@ public class ServerUserStoryInteractionWriteService(
 
         // Sparse cleanup: a row whose bits (including the read-only HasStarted) are all false goes, its
         // attribution, if any, with it (FK cascade, owner ruling). The stored bits decide, not this copy's:
-        // one set elsewhere since the load keeps the row.
+        // one set elsewhere since the load keeps the row. Best-effort: the bits are stored, and the row it
+        // would leave behind is the harmless one EnsureRowAsync describes.
         if (!AnyBitTrue(update))
         {
-            await writeDb.UserStoryInteractions
-                .Where(i => i.UserId == userId && i.StoryId == storyId && !i.HasStarted
-                            && !i.IsFavorite && !i.IsHiddenFavorite && !i.IsFollowed
-                            && !i.IsCompleted && !i.IsReadItLater && !i.IsIgnored)
-                .ExecuteDeleteAsync();
+            try
+            {
+                await writeDb.UserStoryInteractions
+                    .Where(i => i.UserId == userId && i.StoryId == storyId && !i.HasStarted
+                                && !i.IsFavorite && !i.IsHiddenFavorite && !i.IsFollowed
+                                && !i.IsCompleted && !i.IsReadItLater && !i.IsIgnored)
+                    .ExecuteDeleteAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Cleanup of the emptied interaction row of user {UserId} on story {StoryId} failed — the row stays",
+                    userId, storyId);
+            }
         }
 
         // ── Transition-delta UserStats updates ───────────────────────────────────
@@ -162,18 +172,21 @@ public class ServerUserStoryInteractionWriteService(
         bool willBeFavorite = row.IsFavorite;
         if (willBeFavorite != wasFavorite)
         {
-            // Anonymous-type projection so a null AuthorId (authorless story) is not confused with
-            // "row not found" (layer2-services.md §"Scalar projections on nullable FK columns").
-            var storyRow = await writeDb.Stories
-                .Where(s => s.StoryId == storyId)
-                .Select(s => new { s.AuthorId })
-                .FirstOrDefaultAsync();
-            if (storyRow is { AuthorId: int storyAuthorId })
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.FavoritesOnStories), storyId, async () =>
             {
-                int delta = willBeFavorite ? 1 : -1;
-                await writeDb.UserStats.Where(us => us.UserId == storyAuthorId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(us => us.FavoritesOnStories, us => us.FavoritesOnStories + delta));
-            }
+                // Anonymous-type projection so a null AuthorId (authorless story) is not confused with
+                // "row not found" (layer2-services.md §"Scalar projections on nullable FK columns").
+                var storyRow = await writeDb.Stories
+                    .Where(s => s.StoryId == storyId)
+                    .Select(s => new { s.AuthorId })
+                    .FirstOrDefaultAsync();
+                if (storyRow is { AuthorId: int storyAuthorId })
+                {
+                    int delta = willBeFavorite ? 1 : -1;
+                    await writeDb.UserStats.Where(us => us.UserId == storyAuthorId)
+                        .ExecuteUpdateAsync(s => s.SetProperty(us => us.FavoritesOnStories, us => us.FavoritesOnStories + delta));
+                }
+            });
         }
 
         // StoriesRead / StoriesInProgress / StoriesIgnored → acting user's stat.
@@ -185,20 +198,23 @@ public class ServerUserStoryInteractionWriteService(
         if (willBeCompleted != wasCompleted)
         {
             int delta = willBeCompleted ? 1 : -1;
-            await writeDb.UserStats.Where(us => us.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesRead, us => us.StoriesRead + delta));
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesRead), userId, () => writeDb.UserStats
+                .Where(us => us.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesRead, us => us.StoriesRead + delta)));
         }
         if (willBeInProgress != wasInProgress)
         {
             int delta = willBeInProgress ? 1 : -1;
-            await writeDb.UserStats.Where(us => us.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress + delta));
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesInProgress), userId, () => writeDb.UserStats
+                .Where(us => us.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress + delta)));
         }
         if (willBeIgnored != wasIgnored)
         {
             int delta = willBeIgnored ? 1 : -1;
-            await writeDb.UserStats.Where(us => us.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesIgnored, us => us.StoriesIgnored + delta));
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesIgnored), userId, () => writeDb.UserStats
+                .Where(us => us.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesIgnored, us => us.StoriesIgnored + delta)));
         }
     }
 
@@ -441,8 +457,9 @@ public class ServerUserStoryInteractionWriteService(
 
         if (!alreadyStarted && !wasCompleted)
         {
-            await writeDb.UserStats.Where(us => us.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress + 1));
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesInProgress), userId, () => writeDb.UserStats
+                .Where(us => us.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress + 1)));
         }
     }
 
@@ -481,13 +498,15 @@ public class ServerUserStoryInteractionWriteService(
 
         // StoriesRead +1 (wasCompleted was false); StoriesInProgress −1 only when the user had
         // started (mirrors SetUserStoryInteractionStateAsync's transition-delta handling).
-        await writeDb.UserStats.Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesRead, us => us.StoriesRead + 1));
+        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesRead), userId, () => writeDb.UserStats
+            .Where(us => us.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesRead, us => us.StoriesRead + 1)));
 
         if (wasInProgress)
         {
-            await writeDb.UserStats.Where(us => us.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress - 1));
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesInProgress), userId, () => writeDb.UserStats
+                .Where(us => us.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress - 1)));
         }
     }
 

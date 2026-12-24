@@ -520,12 +520,6 @@ next id: TA-0354
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
 - added: 2026-12-23
 
-### TA-0268 · bug · A write that was stored is reported as refused when the counter moved after it fails
-- do: a write whose own change has been committed answers as accepted when moving a counter after it fails, the failure logged as a warning, the counter left for the daily recompute to heal; the counter stays a second statement of its own after the commit, as the ruling on counters has it (`.claude/rules/layers/services.md`, Counter transactionality wording)
-- why: the counter's failure reaches the caller as the write's own, so someone who tries again posts the comment, or makes the chapter, twice; seen by TA-0198's second look on 2026-12-22 on the circuit, where the delete of a chapter said `Something went wrong` and the chapter was gone; the chapter's other writes and the other services by reading, each with a counter statement after its commit and nothing around it
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Following/ServerFollowingWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs
-- added: 2026-12-23
-
 ### TA-0269 · bug · A refused arc's message stays over a row that a chapter change has rebuilt
 - do: when a moved, deleted or imported chapter makes the story editor's arcs panel build an arc's row anew, the message of that row's refused save goes with the row it was about
 - why: the panel keeps the message whatever happens to the row, a choice TA-0198's commit records after TA-0068, so it speaks of a range that is no longer there; seen by its second look on 2026-12-22 in WebAssembly, `End chapter must not be before the start chapter.` over a row rebuilt as 4 to 5
