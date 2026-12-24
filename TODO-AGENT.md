@@ -1155,9 +1155,9 @@ next id: TA-0445
 - added: 2026-12-24
 
 ### TA-0406 · bug · Nothing on the site leads to the tree search
-- do: the tree search is reached from the site: one's own from Discover, a story's from its page and from its card's menu, and a member's from their profile and from their card's menu
-- why: no page links to `/discover/me`, `/discover/user/{id}` or `/discover/story/{id}`, though the spec has the links; the reader of the use pass of 2026-12-24 looked everywhere with three accounts and found the address only in the spec, and a search of the code finds it only in the page's own file
-- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor
+- do: the tree search is reached from the site: one's own from Discover, a story's from its page and from its card's menu, and a member's from their profile and from their card's menu; and a unit test takes every page's address and fails for one that no link, form or move of another file of the site leads to, but for a short list of pages reached otherwise, each with its reason
+- why: no page links to `/discover/me`, `/discover/user/{id}` or `/discover/story/{id}`, though the spec has the links; the reader of the use pass of 2026-12-24 looked everywhere with three accounts and found the address only in the spec, and a search of the code finds it only in the page's own file; it is the third page nothing leads to, after the account pages and the new chapter's, which every tier passed, since each opens a page by its address
+- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.Tests.Unit
 - added: 2026-12-24
 
 ### TA-0407 · bug · Deep Dive's panel is empty for whatever a reload brought back
