@@ -68,16 +68,21 @@ public class ServerExternalVerificationWriteService(
 
         rateLimit.EnsureAllowed(WriteActionKind.VerificationRequest, userId);
 
-        if (!SafeUri.TryCreate(request.ProfileUrl, out Uri? uri) ||
+        // Cleaned here, since the context's own cleaning does not see the statement that stores them.
+        string profileUrl = PlainText.Stored(request.ProfileUrl, "Profile URL");
+        string handle = PlainText.Stored(request.Handle, "Handle");
+
+        if (!SafeUri.TryCreate(profileUrl, out Uri? uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             throw new ExternalVerificationValidationException(["Profile URL must be an absolute http or https URL."]);
-        if (request.ProfileUrl.Length > ExternalVerificationConstants.MaxProfileUrlLength)
+        if (profileUrl.Length > ExternalVerificationConstants.MaxProfileUrlLength)
             throw new ExternalVerificationValidationException(
                 [$"Profile URL must be {ExternalVerificationConstants.MaxProfileUrlLength} characters or fewer."]);
 
-        if (string.IsNullOrWhiteSpace(request.Handle))
+        if (string.IsNullOrWhiteSpace(handle))
             throw new ExternalVerificationValidationException(["Handle is required."]);
-        if (request.Handle.Trim().Length > ExternalVerificationConstants.MaxHandleLength)
+        handle = handle.Trim();
+        if (handle.Length > ExternalVerificationConstants.MaxHandleLength)
             throw new ExternalVerificationValidationException(
                 [$"Handle must be {ExternalVerificationConstants.MaxHandleLength} characters or fewer."]);
 
@@ -90,26 +95,21 @@ public class ServerExternalVerificationWriteService(
         // The code must exist before the author is told to go place it.
         await EnsureMyVerificationCodeAsync();
 
-        UserExternalIdentity? identity = await writeDb.UserExternalIdentities
-            .SingleOrDefaultAsync(i => i.UserId == userId && i.ExternalPlatformId == request.ExternalPlatformId);
-
-        if (identity is null)
-        {
-            identity = new UserExternalIdentity { UserId = userId, ExternalPlatformId = request.ExternalPlatformId };
-            writeDb.UserExternalIdentities.Add(identity);
-        }
-
         // Upsert to Unverified — a re-submit after Rejected clears the prior review, same as a
         // fresh submission (settled: one row per user × platform, resubmission just resets it).
-        identity.ProfileUrl = request.ProfileUrl;
-        identity.Handle = request.Handle.Trim();
-        identity.VerificationStatus = VerificationStatusEnum.Unverified;
-        identity.DateRequested = DateTime.UtcNow;
-        identity.DateReviewed = null;
-        identity.ReviewedByModeratorUserId = null;
-        identity.RejectionReason = null;
-
-        await writeDb.SaveChangesAsync();
+        // An account verified as it is asked for is left alone: a page opened before a moderator approved it
+        // still offers the button, and the reset would undo the approval. In one statement, so that this also holds
+        // for an approval stored while the request was on its way.
+        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+            INSERT INTO user_external_identities AS stored
+                (user_id, external_platform_id, profile_url, handle, verification_status, date_requested)
+            VALUES ({userId}, {request.ExternalPlatformId}, {profileUrl}, {handle}, {(short)VerificationStatusEnum.Unverified}, {DateTime.UtcNow})
+            ON CONFLICT (user_id, external_platform_id) DO UPDATE SET
+                profile_url = EXCLUDED.profile_url, handle = EXCLUDED.handle, verification_status = EXCLUDED.verification_status,
+                date_requested = EXCLUDED.date_requested, date_reviewed = NULL, reviewed_by_moderator_user_id = NULL, rejection_reason = NULL
+            WHERE stored.verification_status <> {(short)VerificationStatusEnum.Verified}
+                OR stored.profile_url <> EXCLUDED.profile_url OR stored.handle <> EXCLUDED.handle
+            """));
     }
 
     // ── Author — per-link tier ────────────────────────────────────────────────────

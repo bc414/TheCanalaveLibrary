@@ -9,7 +9,8 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
     /// <summary>
     /// Submits (or re-submits after rejection) an external account for account-tier review.
     /// Upserts the (caller, platform) <see cref="UserExternalIdentity"/> to <c>Unverified</c>,
-    /// clearing any prior <c>DateReviewed</c>/<c>RejectionReason</c>. Throws
+    /// clearing any prior <c>DateReviewed</c>/<c>RejectionReason</c>; an account already <c>Verified</c>
+    /// with that URL and handle is left as it is. Throws
     /// <see cref="ExternalVerificationValidationException"/> if the URL isn't absolute http/https, the
     /// handle is blank, either is over-long, or the platform doesn't exist or support verification.
     /// </summary>

@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -153,6 +154,74 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
 
         account.Status.Should().Be(VerificationStatusEnum.Unverified);
         account.RejectionReason.Should().BeNull("re-submitting clears the prior rejection reason");
+    }
+
+    private async Task<UserExternalIdentity> GetIdentityAsync()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserExternalIdentities
+            .AsNoTracking().SingleAsync(i => i.UserId == _authorId && i.ExternalPlatformId == 1);
+    }
+
+    [Theory]
+    [InlineData("gengarlover", null)]
+    [InlineData(" \u2068gengarlover\u2069 ", "https://example-platform-1.test/users/gengarlover\u202C")] // as copied, stored without the marks
+    public async Task SubmitAccountForVerificationAsync_OnAnAccountVerifiedAsAskedFor_ChangesNothing(string handle, string? profileUrl)
+    {
+        // A settings page left open while a moderator approved the account still offers Request review.
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+        UserExternalIdentity approved = await GetIdentityAsync();
+
+        await SubmitAccountAsync(_authorId, 1, handle, profileUrl);
+
+        approved.VerificationStatus.Should().Be(VerificationStatusEnum.Verified);
+        (await GetIdentityAsync()).Should().BeEquivalentTo(approved, "a stale click must not undo a moderator's approval");
+    }
+
+    [Theory]
+    [InlineData("mimikyulover", "https://example-platform-1.test/users/gengarlover")]
+    [InlineData("gengarlover", "https://example-platform-1.test/users/mimikyulover")]
+    public async Task SubmitAccountForVerificationAsync_WithAnotherHandleOrAddress_PutsAVerifiedAccountBackToPending(string handle, string profileUrl)
+    {
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+
+        await SubmitAccountAsync(_authorId, 1, handle, profileUrl);
+
+        (await GetIdentityAsync()).Should().Match<UserExternalIdentity>(i =>
+            i.VerificationStatus == VerificationStatusEnum.Unverified && i.Handle == handle && i.ProfileUrl == profileUrl
+            && i.DateReviewed == null && i.ReviewedByModeratorUserId == null);
+    }
+
+    [Theory]
+    [InlineData("gengarlover", VerificationStatusEnum.Verified)]
+    [InlineData("mimikyulover", VerificationStatusEnum.Unverified)]
+    public async Task SubmitAccountForVerificationAsync_WhileAModeratorApproves_KeepsOnlyAnApprovalOfWhatItAsksFor(
+        string handle, VerificationStatusEnum expected)
+    {
+        await SubmitAccountAsync(_authorId, 1, "gengarlover");
+        UserExternalIdentity asked = await GetIdentityAsync();
+
+        await WhileUncommittedAsync($"""
+            UPDATE user_external_identities SET verification_status = {(short)VerificationStatusEnum.Verified}, date_reviewed = now(),
+                reviewed_by_moderator_user_id = {_modId}
+            WHERE user_external_identity_id = {asked.UserExternalIdentityId}
+            """, () => SubmitAccountAsync(_authorId, 1, handle, asked.ProfileUrl));
+
+        UserExternalIdentity stored = await GetIdentityAsync();
+        stored.VerificationStatus.Should().Be(expected, "nobody has reviewed another handle");
+        stored.Handle.Should().Be(handle);
+        stored.ReviewedByModeratorUserId.Should().Be(expected == VerificationStatusEnum.Verified ? _modId : null);
+    }
+
+    [Fact]
+    public async Task SubmitAccountForVerificationAsync_SentTwiceAtOnce_AnswersBoth()
+    {
+        await WhileUncommittedAsync($"""
+            INSERT INTO user_external_identities (user_id, external_platform_id, profile_url, handle, verification_status)
+            VALUES ({_authorId}, 1, 'https://example-platform-1.test/users/gengarlover', 'gengarlover', {(short)VerificationStatusEnum.Unverified})
+            """, () => SubmitAccountAsync(_authorId, 1, "gengarlover"));
+
+        (await GetIdentityAsync()).VerificationStatus.Should().Be(VerificationStatusEnum.Unverified);
     }
 
     [Fact]

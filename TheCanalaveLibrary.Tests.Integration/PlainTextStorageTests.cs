@@ -145,6 +145,16 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
     }
 
     [Fact]
+    public async Task AnOutsideAccountsAddressAndHandle_AreCheckedAndStoredWithoutThem()
+    {
+        string longest = new('a', ExternalVerificationConstants.MaxHandleLength);
+        await CallAsync<IExternalVerificationWriteService>(s => s.SubmitAccountForVerificationAsync(
+            new(1, "\u202Ahttps://a.test/\u202C", $"\u2068 {longest} \u2069")));
+        (await ReadAsync(db => db.UserExternalIdentities.Select(i => i.ProfileUrl + "|" + i.Handle)))
+            .Should().Be($"https://a.test/|{longest}");
+    }
+
+    [Fact]
     public async Task AReadersFontName_IsStoredWithoutThem()
     {
         await CallAsync<IUserSettingsService>(s => s.UpdateReaderSettingsAsync(

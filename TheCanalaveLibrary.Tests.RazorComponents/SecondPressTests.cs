@@ -431,6 +431,25 @@ public class SecondPressTests
         desk.Calls.Should().ContainSingle(c => c.StartsWith("SubmitAccountForVerificationAsync("));
     }
 
+    // Shown as pending, or as rejected where another tab has asked for the review anew.
+    [Theory]
+    [InlineData(VerificationStatusEnum.Unverified, 0)]
+    [InlineData(VerificationStatusEnum.Rejected, 1)]
+    public async Task AnAccountVerifiedSinceItWasShown_IsSaidToBeVerified(VerificationStatusEnum shown, int requests)
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers["GetMyExternalAccountsAsync"] = AnAccount(shown);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SettingsPage), new Route());
+        await desk.SettleAsync();
+
+        desk.Answers["GetMyExternalAccountsAsync"] = AnAccount(VerificationStatusEnum.Verified);
+        cut.Find("[aria-label^='Request review for']").Click();
+        await desk.SettleAsync();
+
+        desk.Calls.Count(c => c.StartsWith("SubmitAccountForVerificationAsync(")).Should().Be(requests);
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Your A site account is already verified.");
+    }
+
     // The reply's box goes with its answer, and what the browser is then asked for is not there: a fault in the log.
     [Fact]
     public async Task APressOnAReplysButton_OnceTheReplyIsPosted_ReadsNothing()

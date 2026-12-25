@@ -306,21 +306,26 @@ else
             {
                 // A second request for what is still pending would use up one more of the few allowed and put the account
                 // last in the review queue. Read again first, since a moderator may have answered since.
-                if (IsPending(request)) await AccountsLoader.ReloadAsync(ReadAccountsAsync);
-                if (!IsPending(request))
+                if (IsPendingOrVerified(request)) await AccountsLoader.ReloadAsync(ReadAccountsAsync);
+                if (!IsPendingOrVerified(request))
                 {
                     await ExternalVerificationWriteService.SubmitAccountForVerificationAsync(request);
                     await AccountsLoader.ReloadAsync(ReadAccountsAsync);
                 }
                 // Once: where the reload failed, its message confirms the request.
-                if (AccountsLoader.OutOfDate is null) _successMessage = "Verification requested — a moderator will review it soon.";
+                if (AccountsLoader.OutOfDate is null)
+                    _successMessage = AccountOn(request.ExternalPlatformId) is { Status: VerificationStatusEnum.Verified } verified
+                        ? $"Your {verified.PlatformName} account is already verified."
+                        : "Verification requested — a moderator will review it soon.";
             },
             successMsg: null);
     }
 
-    private bool IsPending(AddExternalAccountRequest request) => ExternalAccounts?.Any(a =>
-        a.Status == VerificationStatusEnum.Unverified && a.ExternalPlatformId == request.ExternalPlatformId
-        && a.ProfileUrl == request.ProfileUrl && a.Handle == request.Handle) is true;
+    private ExternalAccountDto? AccountOn(short platformId) => ExternalAccounts?.FirstOrDefault(a => a.ExternalPlatformId == platformId);
+
+    private bool IsPendingOrVerified(AddExternalAccountRequest request) =>
+        AccountOn(request.ExternalPlatformId) is { Status: VerificationStatusEnum.Unverified or VerificationStatusEnum.Verified } account
+        && account.ProfileUrl == request.ProfileUrl && account.Handle == request.Handle;
 
     // The accounts are all that an action here reads again; the page's own first load is made once.
     private PageLoader AccountsLoader => field ??= new(Logger, "a member's external accounts", () => []);
