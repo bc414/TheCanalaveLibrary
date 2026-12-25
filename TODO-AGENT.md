@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0484
+next id: TA-0486
 
 ## Entries
 
@@ -1509,4 +1509,16 @@ next id: TA-0484
 - do: the default version of a chapter is never rated above its story: lowering a story's rating below that of a default version is refused and names the chapter, and a version made the default at the moment another save rates it above the story, or lowers the story, gets the refusal it gets once that save is stored, whichever of the two comes second
 - why: a version's rating is held to the story's only where the version is saved or made the default, on rows read without a lock, and the story's edit never looks at its versions, so the chapter's own text stands behind the mature gate on a story rated below it; seen by TA-0478's correctness reviewer on the running app on 2026-12-24 for a version rated Mature in a transaction still open as it was made the default; the lowered story by TA-0478's finisher, by reading; older than that item
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
+- added: 2026-12-24
+
+### TA-0484 · bug · A vote sent from a page that still calls the poll anonymous shows the voter's name
+- do: a vote is stored only where the poll shows its voters' names as the voter's page said it does: once the owner has changed that, which only a poll without votes allows, a vote from a page read before is refused and says why, and the poll is read again with the voter's ticks kept
+- why: `VoteAsync` goes by the setting that is stored by then and is not told which one the voter saw, so a vote sent under `Anonymous` is stored and shown with the voter's name to everyone who may see the results; seen by TA-0479's builder on the running app on 2026-12-24 on /polls, where a moderator had made the poll public after the voter's page was read; older than that item
+- code: TheCanalaveLibrary.Core/BlogPosts/IPollWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/PollEndpoints.cs, TheCanalaveLibrary.Client/BlogPosts/ClientPollWriteService.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
+- added: 2026-12-24
+
+### TA-0485 · polish · Two scans of the source each hold the expression that cuts a file into its methods
+- do: `UnlockedReplacementTests` takes a source's methods and their names from `SplitSaveTests.MethodsWhere`, and holds neither expression itself
+- why: the two copies say one thing and would have to change together; found by TA-0479's lean reviewer on 2026-12-24 and left by its finisher, since `SplitSaveTests` was TA-0478's to change in the same step
+- code: TheCanalaveLibrary.Tests.Unit/UnlockedReplacementTests.cs, TheCanalaveLibrary.Tests.Unit/SplitSaveTests.cs
 - added: 2026-12-24
