@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0472
+next id: TA-0477
 
 ## Entries
 
@@ -1474,4 +1474,34 @@ next id: TA-0472
 - why: Hide content has no way back, so a removal made by mistake stands until someone edits the database; missed by the moderator of the use pass of 2026-12-24; what a moderator sees of hidden content is TA-0417's
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs
 - source: .claude/rules/features/moderation.md
+- added: 2026-12-24
+
+### TA-0472 · bug · A message that comes in is not shown in the conversation that is open, not even when it is pressed in the list
+- do: on /messages, a press on the conversation that is open, and a reply sent in it, bring the messages that have come in since into the thread and mark them read, and take nothing away of what is typed in the reply box meanwhile
+- why: the page reads a conversation only when another one was open before, so with one unread message counted beside the open conversation and in the header a press on it does nothing, and it can be read only by opening another conversation or loading the page anew; seen by TA-0285's builder in WebAssembly on 2026-12-24, after a reply sent with a message come in since, which until that item was stored as read unseen
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ConversationListItem.razor
+- added: 2026-12-24
+
+### TA-0473 · bug · A story is stored as completed though a chapter was published while its reader read the last one
+- do: reading to the end of the chapter that was a completed story's last one when the page was read marks the story completed only while no later chapter is published, as marking that chapter read in the story's chapter list does
+- why: the reading page goes by whether there was a next chapter when it was read, and the server takes its word, so the story counts as completed with a chapter its reader has never been shown; found by TA-0285's builder on 2026-12-24 by reading, not run
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.Core/UserStoryInteractions/IUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/UserStoryInteractionEndpoints.cs, TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionWriteService.cs
+- added: 2026-12-24
+
+### TA-0474 · bug · A chapter published while its reader was on the story is never marked New
+- do: a chapter published after the reader's story page or chapter page was read carries the New mark on their next visit to the story, where its place in the list allows one, also when they have read on or marked chapters on that page since
+- why: New goes by the time of the reader's last mark or reading in the story, which every scroll and every press moves on, so a chapter that came in before it counts as known; the mark was settled so on 2026-07-12, published after that time and every earlier chapter read or itself New (`.claude/audit/Chapters.md` in commit 4c878031), so the reason for it is to be found before the first half is changed, and the second half stays; seen by TA-0285's builder in WebAssembly on 2026-12-24, where a third chapter published while the story's page was open stood without New after Mark all read had marked the first two
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs, TheCanalaveLibrary.Core/Chapters/ChapterListSegmenter.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
+- added: 2026-12-24
+
+### TA-0475 · bug · A notification or message still being stored while its list is read is marked read with the rest, though it was never shown
+- do: Mark all read, in the bell and on the notifications page, leaves unread a notification that was not yet stored when the list it stands on was read, also where its id is lower than the newest one there; and opening a conversation leaves unread a message of the other party's that was not yet stored when the thread was read, also where it was sent before the newest one shown
+- why: an id and a message's time are given before the row can be read, so one that takes longer to store than one given its own later comes in below the newest that the page names: the notifications of all of a story's followers are stored in one transaction, and another made meanwhile can be there first; ordinary people acting at one moment cause it; what is left of TA-0285, seen by its correctness reviewer in WebAssembly on 2026-12-24 with an insert held back for 9 seconds, which Mark all read stored as read while the bell counted none; the message by reading, where the other party sends two at one moment; a list of the unread ids would hold it for the notifications, but unread ones are never pruned, so the bell would read them all on every page opened
+- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs, TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.Core/Notifications/NotificationFeedDto.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs
+- added: 2026-12-24
+
+### TA-0476 · bug · A notification whose own press was refused says so though Mark all read has marked it since
+- do: in the notification bell and on the notifications page, a notification's own mark that is refused only after the same control's Mark all read was accepted is logged and not shown, as it is when the other of the two has marked it (DF-0037)
+- why: each of the two drops what a mark covers from its own marks on their way only when the other announces it, never after its own Mark all read, so the refusal stands over a notification that is read; found by TA-0285's finisher on 2026-12-24 in a throwaway component test of both; older than that item
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor
 - added: 2026-12-24
