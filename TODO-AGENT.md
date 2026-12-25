@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0488
+next id: TA-0490
 
 ## Entries
 
@@ -509,9 +509,9 @@ next id: TA-0488
 - added: 2026-12-23
 
 ### TA-0298 · bug · A name pasted with an invisible direction mark finds nobody and nothing
-- do: a username typed as a message's recipient, and the term of the search for a member, a story's title, a tag or a custom name, find what they would without the marks TA-0227 leaves out of stored text (U+202A to U+202E, U+2066 to U+2069)
-- why: such a mark comes along unseen with a copied name, and no stored name holds one, so the lookup matches nothing and the page says there is no such member or result; the null character is left out of a lookup already; found by TA-0227's finisher on 2026-12-23, by reading
-- code: TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Tags/ServerTagReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
+- do: a username typed as a message's recipient, and the term of the search for a member, a story's title, a tag or a custom name, find what they would without the marks TA-0227 leaves out of stored text (U+202A to U+202E, U+2066 to U+2069); and on /settings an outside account's address and handle typed with such marks are known for the ones already stored, so a second Request review sends nothing
+- why: such a mark comes along unseen with a copied name, and no stored name holds one, so the lookup matches nothing and the page says there is no such member or result; the null character is left out of a lookup already; found by TA-0227's finisher on 2026-12-23, by reading; the outside account's by TA-0381's second look in WebAssembly on 2026-12-24, where `IsPendingOrVerified` compared the text as typed with the cleaned one, which DF-0047 rules out, and the repeat put the account last in the moderators' queue
+- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Tags/ServerTagReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
 - added: 2026-12-23
 
 ### TA-0299 · bug · Granting a spotlight slot as a donation answers an internal error
@@ -956,8 +956,8 @@ next id: TA-0488
 - added: 2026-12-24
 
 ### TA-0386 · bug · The header's menus do nothing on the pages that are never interactive, and the account pages have no way back to the site
-- do: on the pages drawn by the server alone, the refused and missing pages and the account pages, a signed-in member can open the Write menu, the notifications and the user menu, or is given there what works without them, and log out; and the pages under /Account/Manage lead back to the site
-- why: the header's menus open by a handler that only an interactive page runs, so on the Page not found page and on /Account/Register a press did nothing, seen by the newcomer of the use pass of 2026-12-24; and the account pages have a header of their own that holds the user's name and Log out alone, seen by the newcomer and by the visitor on a phone
+- do: on the pages drawn by the server alone, the refused and missing pages and the account pages, a signed-in member can open the Write menu, the notifications and the user menu, or is given there what works without them, and log out; and the pages under /Account/Manage lead back to the site and have a `main` landmark
+- why: the header's menus open by a handler that only an interactive page runs, so on the Page not found page and on /Account/Register a press did nothing, seen by the newcomer of the use pass of 2026-12-24; and the account pages have a header of their own that holds the user's name and Log out alone, seen by the newcomer and by the visitor on a phone; the landmark, which /Account/Login has, missed by TA-0357's second look the same day on /Account/Manage/TwoFactorAuthentication
 - code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.Server/ContentGate/StatusCodePage.razor, TheCanalaveLibrary.Server/Components/Layout/MainLayout.razor
 - added: 2026-12-24
 
@@ -1410,10 +1410,10 @@ next id: TA-0488
 - code: TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor
 - added: 2026-12-24
 
-### TA-0467 · polish · Two leftovers in the tests
-- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings
-- why: left by TA-0431 and TA-0344, seen by their second looks on 2026-12-24
-- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs
+### TA-0467 · polish · Small leftovers in the tests
+- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings; `CompletionProducerTests` no longer says that `MarkStartedAsync` is the sole producer of the StoriesInProgress increment, which a chapter's read mark moves too; and `AVote_NamesTheAnonymityShown_AndWhereThatHasChanged_IsSentAgainAsThePollIsNow` of `PollViewTests` passes however slowly its two clicks follow, where now the second has to come within a second of the refusal
+- why: left by TA-0431, TA-0344, TA-0357 and TA-0484, seen by their second looks on 2026-12-24
+- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs, TheCanalaveLibrary.Tests.Integration/CompletionProducerTests.cs, TheCanalaveLibrary.Tests.RazorComponents/PollViewTests.cs
 - blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
@@ -1470,8 +1470,8 @@ next id: TA-0488
 - added: 2026-12-24
 
 ### TA-0476 · bug · A notification whose own press was refused says so though Mark all read has marked it since
-- do: in the notification bell and on the notifications page, a notification's own mark that is refused only after the same control's Mark all read was accepted is logged and not shown, as it is when the other of the two has marked it (DF-0037)
-- why: each of the two drops what a mark covers from its own marks on their way only when the other announces it, never after its own Mark all read, so the refusal stands over a notification that is read; found by TA-0285's finisher on 2026-12-24 in a throwaway component test of both; older than that item
+- do: in the notification bell and on the notifications page, a notification's own mark that is refused only after the same control's Mark all read was accepted is logged and not shown, as it is when the other of the two has marked it (DF-0037); and so is a refused Mark all read of one control where the other's was accepted meanwhile, also after that control's own second press
+- why: each of the two drops what a mark covers from its own marks on their way only when the other announces it, never after its own Mark all read, so the refusal stands over a notification that is read; found by TA-0285's finisher on 2026-12-24 in a throwaway component test of both; older than that item; Mark all read's seen by its second look the same day in WebAssembly, where the page's second press put back the key by which its first is known, and the page kept `Something went wrong on our end` while the bell counted none, the bell by reading
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor
 - added: 2026-12-24
 
@@ -1512,7 +1512,7 @@ next id: TA-0488
 - added: 2026-12-24
 
 ### TA-0486 · bug · A double click on a save stores what is left of it once the first click was refused
-- do: after a refused save of a poll's edit, of a new folder or of a spotlight booking, the second click of a double click sends nothing, so that the refusal is read before anything is stored without what it tells of; a press made later still saves
+- do: after a refused save of a poll's edit, of a new folder or of a spotlight booking, the second click of a double click sends nothing, so that the refusal is read before anything is stored without what it tells of; a press made later still saves; and DF-0061 names this pause, which Vote on a poll already keeps, as the exception to taking a press again once a save was refused
 - why: these refusals have the page read again and drop what can no longer be had, so a second click that comes after that is accepted and takes the refusal with it: a poll is saved without the option another removed or with the voting settings a vote has locked, a folder is made at the top level or with a lower rating, and a spotlight is booked without its recommendation, or with the next slot; found by TA-0484's finisher on 2026-12-24 by reading, after its correctness reviewer had seen the like on a poll's Vote, which since then takes no press for a second after a refusal; that a second press on the poll's save is accepted is what `APollVotedOn_OrLackingAnOption_WhileItWasEdited` in `StaleRowReloadTests` shows; older than that item
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor
 - added: 2026-12-24
@@ -1522,3 +1522,15 @@ next id: TA-0488
 - why: the page notes each as done before it sends it, so one request lost on a poor connection leaves a story read to its end neither started nor completed until the chapter is opened again, and nothing says so; found by TA-0357's builder on 2026-12-24 by reading, not run
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor
 - added: 2026-12-24
+
+### TA-0488 · bug · A chapter saved with its title while it is being deleted makes both wait a second
+- do: a save of a chapter's text and title and a delete of the same chapter at the same moment take their locks in one order, so neither waits for the other to be broken off
+- why: the save locks `chapter_contents` and then updates `chapters`, the delete locks `chapters` and then removes the contents, so the database breaks one off and it is tried again; seen by TA-0333's second look on the running app on 2026-12-24, once in five rounds, over 900 ms with 40P01 in the log and every answer right; older than that item
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs
+- added: 2026-12-25
+
+### TA-0489 · polish · The page that edits a series does not say that it has saved
+- do: after an accepted Save Changes the page says that the series was saved, as /settings and the spotlight page do, and a screen reader is told
+- why: the save leads to the address it is already on, so nothing on the page changes; seen by TA-0333's second look in WebAssembly on 2026-12-24, with the row stored
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor
+- added: 2026-12-25
