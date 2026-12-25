@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0478
+next id: TA-0480
 
 ## Entries
 
@@ -589,7 +589,7 @@ next id: TA-0478
 
 ### TA-0314 · polish · The test of a story's view ping whose registration lost its answer fails on a slow start
 - do: `AStorysViewPing_ThatHasCome_IsNotRegisteredAgain_ThoughItsAnswerWasLost` of `LostBrowserCallTests` passes however long the story's page takes to open, by counting only the registrations made after the ping has come
-- why: the stand-in browser gives up on a call after 100 ms and the page then rightly registers again, so where the page takes longer than that to open the second registration comes before the ping the test sends; one full check on 2026-12-23 failed on it, 2 registrations where 1 was expected, the test taking 895 ms as the first of its tier, and it passed in the next full check and in three runs of its class on the same code; seen by TA-0306's finisher
+- why: the stand-in browser gives up on a call after 100 ms and the page then rightly registers again, so where the page takes longer than that to open the second registration comes before the ping the test sends; one full check on 2026-12-23 failed on it, 2 registrations where 1 was expected, the test taking 895 ms as the first of its tier, and it passed in the next full check and in three runs of its class on the same code; seen by TA-0306's finisher, and again on 2026-12-24 by the lander of TA-0333 and TA-0381, 2 registrations in 930 ms, gone in the next full check on the same code
 - code: TheCanalaveLibrary.Tests.RazorComponents/LostBrowserCallTests.cs, TheCanalaveLibrary.Tests.RazorComponents/CircuitJSRuntime.cs
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-23
@@ -1491,4 +1491,16 @@ next id: TA-0478
 - do: what someone types in a story's, a chapter's, a blog post's, a group post's or a site announcement's editor between the press that saves it and the page's leaving is not lost once the save is accepted: it is kept on the device and offered when that editor next opens, or the form takes no typing from the press on
 - why: only the button is disabled while the save is on its way; the accepted save clears the form's backup from the device, and the page then leaves or loads itself anew with the text that was sent, so on a slow connection the rest of a sentence is gone with no way back; found by TA-0296's builder on 2026-12-24, by reading, not driven, older than that item; TA-0379 has the same for the boxes and the smaller forms
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
+- added: 2026-12-24
+
+### TA-0478 · bug · A decision on a recommendation, a credit or a lineage link replaces another stored at that moment
+- do: every change of the state of a recommendation, a credit or a lineage link is decided on what is stored as it is saved, so that the second of two at once gets the answer it gets when the other came first, changes nothing and tells nobody: a recommendation that its writer revises or deletes as its story's author removes it stays removed, one removed at that moment is not made a Hidden Gem or spotlighted, and a credit or a link that is accepted and declined at once keeps the first answer, with its counter
+- why: each loads the row, checks its state and saves without a lock, so a revision puts a removal back to live and the removed text is shown on the story again, a delete takes away the row that keeps its writer from posting another, a Hidden Gem stays on the removed recommendation and takes one of its writer's places, and an acceptance replaces a refusal; seen on 2026-12-24 by the finishers of TA-0333 and TA-0381 in throwaway interleaving tests for the revision and the delete beside the removal and for Accept beside a Decline, the revision found by TA-0381's correctness reviewer; the Hidden Gem, the spotlight and the lineage link by reading; older than those items
+- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs
+- added: 2026-12-24
+
+### TA-0479 · bug · Two votes of one person on one poll at the same moment store the choices of both
+- do: of two votes that one person sends at once on a poll that allows several choices, the one saved last is stored whole, as it is when they come one after the other
+- why: `VoteAsync` adds and removes what differs from the votes it has read, without a lock, and where several choices are allowed no key refuses the result, so the tally counts a set that nobody sent; seen by TA-0333's finisher on 2026-12-24 in a throwaway integration test, where a vote for the first option stored during one for the second and third left all three; a person who has not voted has no row of their own to lock, and which lock a vote takes on its poll is also what TA-0292 changes
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - added: 2026-12-24
