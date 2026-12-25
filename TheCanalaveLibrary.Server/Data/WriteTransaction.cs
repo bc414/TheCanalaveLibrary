@@ -41,7 +41,7 @@ internal static class WriteTransaction
         {
             try
             {
-                return await CommitOnceAsync(writeDb, _ =>
+                return await CommitAsync(writeDb, _ =>
                 {
                     writeDb.ChangeTracker.Clear();
                     return write();
@@ -65,9 +65,13 @@ internal static class WriteTransaction
     /// <summary>
     /// <see cref="RunAsync{T}"/> without emptying the change tracker, for the context's own save, whose write is
     /// what it tracks, and for a statement run while a caller's tracked changes still wait for theirs. Everything
-    /// else calls <see cref="RunAsync{T}"/>.
+    /// else calls <see cref="RunAsync{T}"/>. Inside a transaction already open, the write is a part of that one.
     /// </summary>
-    internal static async Task<T> CommitOnceAsync<T>(
+    internal static Task<T> CommitOnceAsync<T>(
+        ApplicationDbContext writeDb, Func<CancellationToken, Task<T>> write, CancellationToken cancellationToken) =>
+        writeDb.Database.CurrentTransaction is null ? CommitAsync(writeDb, write, cancellationToken) : write(cancellationToken);
+
+    private static async Task<T> CommitAsync<T>(
         ApplicationDbContext writeDb, Func<CancellationToken, Task<T>> write, CancellationToken cancellationToken)
     {
         string transactionId = "";

@@ -240,9 +240,9 @@ withdraw, so the guard runs and a hidden poll answers exactly like a missing one
 withdrawals.
 
 *Read-mark asymmetry.* `SetChapterReadAsync(id, false)`/`SetAllChaptersReadAsync(id, false)` are
-ungated clears; the `isRead: true` paths keep the full guard, and their cascade into
-`MarkStartedAsync`/`MarkCompletedAsync` stays guarded because those only ever *set* bits (raises by
-construction). `HasStarted` remains non-clearable by any surface (`Has-` = permanent past event).
+ungated clears; the `isRead: true` paths keep the full guard, which also covers the story's start and
+completion stored with the marks. `MarkStartedAsync`/`MarkCompletedAsync` are guarded because they only
+ever *set* bits (raises by construction). `HasStarted` remains non-clearable by any surface (`Has-` = permanent past event).
 
 *Raises on the caller's own content are out of scope.* `SetHiddenGemAsync(true)` and
 `SetHighlightedByAuthorAsync(true)` raise flags on the caller's own recommendation with no parent

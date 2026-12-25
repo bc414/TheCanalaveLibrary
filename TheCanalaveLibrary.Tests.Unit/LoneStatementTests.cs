@@ -26,8 +26,6 @@ public class LoneStatementTests
         // is not there.
         "MessagingEmailEndpoints.cs", "ServerChapterWriteService.cs", "ServerFollowingWriteService.cs", "ServerMessagingWriteService.cs",
         "ServerUserSettingsService.cs", "ServerUserSettingsService.cs",
-        // An ExecuteUpdate whose second run does find 0 rows, and 0 only leads to a look for the account.
-        "NotificationSettingUpsert.cs",
         // Run again by what drives it: the buffer takes a failed batch back, and the next daily pass recomputes
         // every counter.
         "ReadingProgressFlusher.cs", "UserActivityFlusher.cs", "ViewCountFlusher.cs",

@@ -49,9 +49,8 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     /// <paramref name="storyId"/>. Called by the reading page when Ch.1 reaches ≥90% scroll
     /// (WU26). Never clears other interaction flags. Anonymous viewers are silently ignored.
     /// On a genuine false→true flip (and only when not already completed), also applies the
-    /// <c>StoriesInProgress</c> transition-delta — this is the sole real-time
-    /// producer of that counter's increment; <see cref="MarkCompletedAsync"/>'s decrement depends
-    /// on it having run first.
+    /// <c>StoriesInProgress</c> transition-delta, which <see cref="MarkCompletedAsync"/>'s decrement
+    /// takes back. A manual read-mark (<see cref="IChapterReadMarkWriteService"/>) starts a story the same way.
     /// <para><b>Direct-link attribution (owner ruling):</b> <paramref name="attributedRecommendationId"/>
     /// is the <c>?rec=</c> a reader arrived with. In the same save, it becomes the viewer's attribution
     /// for the story when none exists yet and the recommendation is attributable (belongs to this story,

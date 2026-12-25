@@ -56,8 +56,19 @@ public class CanalaveSignInManager(
         _ => null,
     };
 
-    public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode) =>
-        await GetTwoFactorAuthenticationUserAsync() is { } user && !await CanSignInAsync(user)
-            ? SignInResult.NotAllowed
-            : await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+    /// <summary>
+    /// The framework takes the code in one write and clears the count of wrong passwords in a second, whose failure
+    /// refused the sign-in with the code spent. Cleared before it, the count is saved by the code's own write; a wrong
+    /// code saves nothing.
+    /// </summary>
+    public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode)
+    {
+        if (await GetTwoFactorAuthenticationUserAsync() is { } user)
+        {
+            if (!await CanSignInAsync(user)) return SignInResult.NotAllowed;
+            user.AccessFailedCount = 0;
+        }
+
+        return await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+    }
 }

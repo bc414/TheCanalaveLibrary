@@ -633,6 +633,25 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     }
 
     [Fact]
+    public async Task MarkChapterRead_AConcurrentClearDeletingTheStorysRowBeforeItsStart_LandsOnARecreatedRow()
+    {
+        int chapterId = await SeedPublishedChapterAsync();
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId, IsFavorite = true });
+        SetActiveUser(_readerId);
+        await LoseRaceAsync<ServerChapterReadMarkWriteService>("UPDATE user_story_interactions",
+            $"DELETE FROM user_story_interactions WHERE user_id = {_readerId} AND story_id = {_storyId};",
+            svc => svc.SetChapterReadAsync(chapterId, true));
+
+        using IServiceScope verify = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(verify);
+        (await db.UserChapterInteractions.SingleAsync(i => i.UserId == _readerId)).IsRead.Should().BeTrue();
+        UserStoryInteraction row = await db.UserStoryInteractions.SingleAsync(i => i.UserId == _readerId && i.StoryId == _storyId);
+        (row.HasStarted, row.IsFavorite).Should().Be((true, false));
+        (await db.UserStats.Where(us => us.UserId == _readerId).Select(us => us.StoriesInProgress).SingleAsync())
+            .Should().Be(1, "one genuine start, counted once");
+    }
+
+    [Fact]
     public async Task RecordSuccess_ACompetingYesLandingBeforeTheRecord_AnswersAsAlreadyRecorded_AndCountsNothing()
     {
         int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);

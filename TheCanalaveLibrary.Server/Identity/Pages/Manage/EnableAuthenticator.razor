@@ -110,7 +110,16 @@ else
             return;
         }
 
-        if (!(await UserManager.SetTwoFactorEnabledAsync(user, true)).Succeeded)
+        bool hasCodes = await UserManager.CountRecoveryCodesAsync(user) > 0;
+        if (!hasCodes)
+        {
+            // What SetTwoFactorEnabledAsync sets, saved by the codes' own write, so a failure leaves it off.
+            user.TwoFactorEnabled = true;
+            user.SecurityStamp = Guid.NewGuid().ToString();
+            recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+        }
+
+        if (hasCodes ? !(await UserManager.SetTwoFactorEnabledAsync(user, true)).Succeeded : recoveryCodes is null)
         {
             // A second press of Verify is refused by the first, which turned it on.
             bool isOn = await UserManager.Users.AnyAsync(u => u.Id == user.Id && u.TwoFactorEnabled);
@@ -128,21 +137,7 @@ else
 
         message = "Your authenticator app has been verified.";
 
-        if (await UserManager.CountRecoveryCodesAsync(user) == 0)
-        {
-            recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
-            if (recoveryCodes is null)
-            {
-                RedirectManager.RedirectToWithStatus(
-                    "Account/Manage/TwoFactorAuthentication",
-                    "Error: Your authenticator app has been verified, but your recovery codes were not stored, because your account was changed at the same moment.",
-                    HttpContext);
-            }
-        }
-        else
-        {
-            RedirectManager.RedirectToWithStatus("Account/Manage/TwoFactorAuthentication", message, HttpContext);
-        }
+        if (hasCodes) RedirectManager.RedirectToWithStatus("Account/Manage/TwoFactorAuthentication", message, HttpContext);
     }
 
     private async ValueTask LoadSharedKeyAndQrCodeUriAsync(User user)

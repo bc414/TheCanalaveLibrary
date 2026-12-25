@@ -82,6 +82,39 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
             "absent row already means unread — sparse semantics, no row created");
     }
 
+    /// <summary>The story's start and completion are stored with the marks or not at all, so a refused mark can be made again.</summary>
+    [Theory]
+    [InlineData("INSERT INTO user_story_interactions", false)]
+    [InlineData("INSERT INTO user_story_interactions", true)]
+    [InlineData("INSERT INTO user_story_interaction_dates", false)]
+    [InlineData("INSERT INTO user_story_interaction_dates", true)]
+    public async Task MarkRead_WhoseStorysStartOrCompletionFails_StoresNothing(string statement, bool all)
+    {
+        await SeedUserStatAsync(_userId);
+        await ExecuteAsync($"UPDATE stories SET story_status_id = {(short)StoryStatusEnum.Completed} WHERE story_id = {_storyId};");
+        InterleavingCommandInterceptor fails = new(ConnectionString, statement, failWith: new DbUpdateException("The statement failed."));
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (ServerChapterReadMarkWriteService marks, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerChapterReadMarkWriteService>(scope, ConnectionString, fails);
+        Task MarkAsync() => all ? marks.SetAllChaptersReadAsync(_storyId, [_chapterId], isRead: true) : marks.SetChapterReadAsync(_chapterId, isRead: true);
+
+        await using (writeDb)
+        {
+            await FluentActions.Awaiting(MarkAsync).Should().ThrowAsync<DbUpdateException>();
+            (await CountAsync($"SELECT (SELECT COUNT(*) FROM user_chapter_interactions)::int + (SELECT COUNT(*) FROM user_story_interactions)::int AS \"Value\""))
+                .Should().Be(0);
+
+            await MarkAsync();
+        }
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_story_interactions WHERE has_started AND is_completed")).Should().Be(1);
+        (await CountersAsync()).Should().Be(10, "the story is read, and not in progress");
+        await scope.ServiceProvider.GetRequiredService<UserStatRecalculator>().RecalculateAllAsync();
+        (await CountersAsync()).Should().Be(10, "the recompute agrees with what the mark moved");
+
+        Task<int> CountersAsync() =>
+            CountAsync($"SELECT stories_read * 10 + stories_in_progress AS \"Value\" FROM user_stats WHERE user_id = {_userId}");
+    }
+
     [Fact]
     public async Task MarkRead_MissingChapter_ThrowsKeyNotFound()
     {

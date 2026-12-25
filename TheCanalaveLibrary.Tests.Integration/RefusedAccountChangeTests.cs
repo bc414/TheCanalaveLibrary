@@ -59,15 +59,28 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
         }
     }
 
-    [Fact]
-    public async Task ARefusedSetUp_LeavesTwoFactorOff_AndMakesNoCodes()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASetUp_TurnsTwoFactorOnWithItsCodes_OrChangesNothing(bool refused)
     {
         int userId = await SeedMemberAsync();
+        Account before = await StoredAsync(userId);
 
-        using HttpResponseMessage response = await SendAsync(userId, refused: true, () => VerifyAsync(userId));
+        using HttpResponseMessage response = await SendAsync(userId, refused, () => VerifyAsync(userId));
 
-        (await StoredAsync(userId)).Should().Match<Account>(a => !a.TwoFactor && a.Codes == 0);
-        await ShouldSayNotStoredAsync(response);
+        Account after = await StoredAsync(userId);
+        if (refused)
+        {
+            after.Should().Be(before);
+            await ShouldSayNotStoredAsync(response);
+        }
+        else
+        {
+            after.Should().Be(before with { TwoFactor = true, Codes = 10, Stamp = after.Stamp });
+            after.Stamp.Should().NotBe(before.Stamp, "it ends the account's other sessions");
+            Regex.Count(await response.Content.ReadAsStringAsync(), "class=\"recovery-code ").Should().Be(10);
+        }
     }
 
     [Fact]
@@ -82,24 +95,19 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
     }
 
     [Fact]
-    public async Task ASetUpWhoseCodesAreRefused_SaysSo()
+    public async Task ASetUpWhoseCodesAreRefused_LeavesTwoFactorOff()
     {
         int userId = await SeedMemberAsync();
-        await using NpgsqlConnection other = new(ConnectionString);
-        await other.OpenAsync();
-        await using NpgsqlTransaction codes = await other.BeginTransactionAsync();
-        await using (NpgsqlCommand insert = new(
-            $"INSERT INTO \"AspNetUserTokens\" VALUES ({userId}, '[AspNetUserStore]', 'RecoveryCodes', 'other')", other, codes))
-            await insert.ExecuteNonQueryAsync();
+        HttpResponseMessage? response = null;
 
-        Task<HttpResponseMessage> verifying = VerifyAsync(userId);
-        (await WaitUntilAsync(AnyLockWaitAsync)).Should().BeTrue("two-factor sign-in is on, and the codes wait for the other row");
-        await ExecuteAsync($"UPDATE \"AspNetUsers\" SET concurrency_stamp = 'changed' WHERE id = {userId}");
-        await codes.RollbackAsync();
-        using HttpResponseMessage response = await verifying;
+        await WhileUncommittedAsync($"INSERT INTO \"AspNetUserTokens\" VALUES ({userId}, '[AspNetUserStore]', 'RecoveryCodes', 'other')",
+            async () => response = await VerifyAsync(userId));
 
-        (await StoredAsync(userId)).Should().Match<Account>(a => a.TwoFactor && a.Codes == 0);
-        await ShouldSayNotStoredAsync(response);
+        using (response)
+        {
+            (await StoredAsync(userId)).TwoFactor.Should().BeFalse("the member was shown no codes");
+            await ShouldSayNotStoredAsync(response!);
+        }
     }
 
     [Fact]
@@ -159,7 +167,7 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
         session.Principal.FindFirst(ActiveUserClaimTypes.ShowMatureContent)!.Value.Should().Be("True");
     }
 
-    private sealed record Account(bool TwoFactor, string? Key, int Codes, bool Mature);
+    private sealed record Account(bool TwoFactor, string? Key, int Codes, bool Mature, string? Stamp);
 
     private async Task<Account> StoredAsync(int userId)
     {
@@ -169,7 +177,7 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
         string? key = await users.GetAuthenticatorKeyAsync(user);
         // As the setup page prints it.
         return new(user.TwoFactorEnabled, key is null ? null : string.Join(' ', key.ToLowerInvariant().Chunk(4).Select(c => new string(c))),
-            await users.CountRecoveryCodesAsync(user), user.ShowMatureContent);
+            await users.CountRecoveryCodesAsync(user), user.ShowMatureContent, user.SecurityStamp);
     }
 
     private async Task<int> SeedMemberAsync(bool twoFactor = false)

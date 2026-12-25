@@ -465,9 +465,12 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         (await hierarchy.GetExpansionMapAsync()).Expand(_baseTagId).Should().Contain(stored.TagId);
     }
 
-    [Fact]
-    public async Task LinkGroupAsync_RefusedWithANewTag_LeavesNoTagBehind()
+    [Theory]
+    [InlineData("INSERT INTO fanon_links")]
+    [InlineData("INSERT INTO tag_adoption_states")]
+    public async Task LinkGroupAsync_RefusedWithANewTag_LeavesNoTagBehind(string statement)
     {
+        await SeedClusterStoryAsync(_authorA, "Other");
         string newName = $"New-{Guid.NewGuid():N}"[..12];
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using IServiceScope scope = NewScope();
@@ -476,8 +479,9 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
 
         await fanon.Awaiting(f => f.LinkGroupAsync(new FanonLinkCreateDto("riley", _baseTagId, null, newName)))
             .Should().ThrowAsync<TagValidationException>().WithMessage("*already linked*");
-        // The link fails after its tag was inserted, as when another moderator links the group at that moment.
-        InterleavingCommandInterceptor fault = new(ConnectionString, "INSERT INTO fanon_links",
+        // The link fails after its tag was inserted, as when another moderator links the group at that moment, or
+        // its authors' invitations fail after both.
+        InterleavingCommandInterceptor fault = new(ConnectionString, statement,
             failWith: new InvalidOperationException("A fault."), interceptReaders: true);
         (ServerFanonWriteService service, ApplicationDbContext writeDb) =
             InterleavingCommandInterceptor.CreateService<ServerFanonWriteService>(scope, ConnectionString, fault);
@@ -488,6 +492,7 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         fault.Fired.Should().BeTrue();
         (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Tags.AnyAsync(t => t.TagName == newName))
             .Should().BeFalse();
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM fanon_links")).Should().Be(1, "only the first link is stored");
     }
 
     [Fact]

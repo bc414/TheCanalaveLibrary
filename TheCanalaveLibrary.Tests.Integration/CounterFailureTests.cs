@@ -106,6 +106,11 @@ public class CounterFailureTests(PostgresFixture postgres) : IntegrationTestBase
         ["user_stats.favorites_on_stories · SetUserStoryInteractionState"] = (t, counter) =>
             t.IsAcceptedAsync<ServerUserStoryInteractionWriteService>(counter, t._authorId, before: 0, after: 1,
                 s => s.SetUserStoryInteractionStateAsync(t._storyId, new(IsFavorite: true))),
+        ["user_stats.stories_in_progress · SetChapterRead"] = async (t, counter) =>
+        {
+            int chapterId = await t.SeedChapterAsync(t._storyId);
+            await t.IsAcceptedAsync<ServerChapterReadMarkWriteService>(counter, t._readerId, before: 0, after: 1, s => s.SetChapterReadAsync(chapterId, true));
+        },
         ["stories.active_report_count · SubmitReport"] = async (t, counter) =>
         {
             await t.IsAcceptedAsync<ServerModerationWriteService>(counter, t._storyId, before: 0, after: 1,

@@ -43,7 +43,7 @@ public class ServerFanonWriteService(
         if ((dto.TargetTagId is null) == (dto.NewTargetTagName is null))
             throw new TagValidationException("A fanon link names either an existing tag or a new one.");
 
-        FanonLink link = await WriteTransaction.RunAsync(writeDb, async () =>
+        (FanonLink link, List<int> invited) = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             // Locked until the commit as the link's own FK check locks them, before they are read: neither tag is
             // deleted or changes type in between.
@@ -86,11 +86,12 @@ public class ServerFanonWriteService(
             };
             writeDb.FanonLinks.Add(created);
             await writeDb.SaveChangesAsync();
-            return created;
+            return (created, await InviteNewAuthorsAsync(created, created.TagTypeId));
         });
         if (dto.NewTargetTagName is not null) tagHierarchyCache.Invalidate();
 
-        return await NotifyNewAuthorsCoreAsync(link, link.TagTypeId);
+        await NotifyInvitedAsync(link, invited);
+        return invited.Count;
     }
 
     public async Task<int> NotifyNewAuthorsAsync(string name, int baseTagId)
@@ -103,7 +104,9 @@ public class ServerFanonWriteService(
                              .FirstOrDefaultAsync(l => l.NormalizedName == normalized && l.BaseTagId == baseTagId)
                          ?? throw new KeyNotFoundException($"No fanon link exists for “{name}”.");
 
-        return await NotifyNewAuthorsCoreAsync(link, link.BaseTag.TagTypeId);
+        List<int> invited = await WriteTransaction.RunAsync(writeDb, () => InviteNewAuthorsAsync(link, link.BaseTag.TagTypeId));
+        await NotifyInvitedAsync(link, invited);
+        return invited.Count;
     }
 
     public async Task<AdoptResultDto> AdoptAsync(int targetTagId, int storyId)
@@ -148,8 +151,10 @@ public class ServerFanonWriteService(
     /// filters"), so the takedown exclusion is the explicit <c>!IsTakenDown</c> below. This doc used to
     /// claim an "IsTakenDown filter" stayed active; there was none, and moderator-removed stories drew
     /// adoption invites (fixed WU-ParityAndRemaining, 2026-10-13).
+    /// <para>Runs inside its caller's <see cref="WriteTransaction"/> and returns the authors invited, for
+    /// <see cref="NotifyInvitedAsync"/> once it has committed.</para>
     /// </summary>
-    private async Task<int> NotifyNewAuthorsCoreAsync(FanonLink link, TagTypeEnum axis)
+    private async Task<List<int>> InviteNewAuthorsAsync(FanonLink link, TagTypeEnum axis)
     {
         List<int> authorIds = axis == TagTypeEnum.Character
             ? await writeDb.StoryCharacters
@@ -171,7 +176,7 @@ public class ServerFanonWriteService(
                 .Distinct()
                 .ToListAsync();
 
-        if (authorIds.Count == 0) return 0;
+        if (authorIds.Count == 0) return [];
 
         // Never notify the same author twice for the same tag — DateNotified is the record.
         HashSet<int> alreadyTold = (await writeDb.TagAdoptionStates
@@ -181,34 +186,34 @@ public class ServerFanonWriteService(
                 .ToListAsync())
             .ToHashSet();
         List<int> fresh = authorIds.Where(a => !alreadyTold.Contains(a)).ToList();
-        if (fresh.Count == 0) return 0;
+        if (fresh.Count == 0) return [];
 
         DateTime now = DateTime.UtcNow;
-        List<int> invited = await WriteTransaction.RunAsync(writeDb, async () =>
+        // Only the authors still there, locked until the commit as the rows' own FK check locks them: one
+        // whose account is deleted meanwhile is left out instead of failing every author's invitation.
+        List<int> present = await writeDb.Database.SqlQuery<int>($"""
+            SELECT id AS "Value" FROM "AspNetUsers" WHERE id = ANY({fresh.ToArray()}) ORDER BY id FOR KEY SHARE
+            """).ToListAsync();
+        Dictionary<int, TagAdoptionState> existing = await writeDb.TagAdoptionStates
+            .Where(s => s.TargetTagId == link.TargetTagId && present.Contains(s.UserId))
+            .ToDictionaryAsync(s => s.UserId);
+        foreach (int authorId in present)
         {
-            // Only the authors still there, locked until the commit as the rows' own FK check locks them: one
-            // whose account is deleted meanwhile is left out instead of failing every author's invitation.
-            List<int> present = await writeDb.Database.SqlQuery<int>($"""
-                SELECT id AS "Value" FROM "AspNetUsers" WHERE id = ANY({fresh.ToArray()}) ORDER BY id FOR KEY SHARE
-                """).ToListAsync();
-            Dictionary<int, TagAdoptionState> existing = await writeDb.TagAdoptionStates
-                .Where(s => s.TargetTagId == link.TargetTagId && present.Contains(s.UserId))
-                .ToDictionaryAsync(s => s.UserId);
-            foreach (int authorId in present)
-            {
-                if (existing.TryGetValue(authorId, out TagAdoptionState? state))
-                    state.DateNotified = now;
-                else
-                    writeDb.TagAdoptionStates.Add(new TagAdoptionState
-                    {
-                        UserId = authorId, TargetTagId = link.TargetTagId, DateNotified = now
-                    });
-            }
-            await writeDb.SaveChangesAsync();
-            return present;
-        });
+            if (existing.TryGetValue(authorId, out TagAdoptionState? state))
+                state.DateNotified = now;
+            else
+                writeDb.TagAdoptionStates.Add(new TagAdoptionState
+                {
+                    UserId = authorId, TargetTagId = link.TargetTagId, DateNotified = now
+                });
+        }
+        await writeDb.SaveChangesAsync();
+        return present;
+    }
 
-        // Best-effort post-commit (layer2-services.md §"Notification Generation").
+    /// <summary>Best-effort post-commit (layer2-services.md §"Notification Generation").</summary>
+    private async Task NotifyInvitedAsync(FanonLink link, List<int> invited)
+    {
         try
         {
             // Null-sourced: the invitation is a moderation act, so the moderator is not named (owner ruling). A
@@ -226,8 +231,6 @@ public class ServerFanonWriteService(
                 "Tag-adoption notification failed for link {FanonLinkId} (target tag {TargetTagId})",
                 link.FanonLinkId, link.TargetTagId);
         }
-
-        return invited.Count;
     }
 
     /// <summary>

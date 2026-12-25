@@ -186,6 +186,36 @@ public sealed class RefusedSignInTests(PostgresFixture postgres) : IntegrationTe
         (await response.Content.ReadAsStringAsync()).Should().Contain(Banned);
     }
 
+    [Fact]
+    public async Task ARecoveryCode_WhoseSignInFailsToClearTheWrongPasswordsBeforeIt_IsNotSpent()
+    {
+        string code = "";
+        await WithUserAsync(async (users, user) =>
+        {
+            (await users.SetTwoFactorEnabledAsync(user, true)).Succeeded.Should().BeTrue();
+            code = (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 1))!.Single();
+        });
+        await GuessWrongAsync(1);
+        using HttpResponseMessage first = await PasswordSignInAsync();
+        Task<HttpResponseMessage> SignInAsync() =>
+            SubmitAsync("/Account/LoginWithRecoveryCode", "login-with-recovery-code", new() { ["Input.RecoveryCode"] = code });
+
+        await ExecuteAsync("ALTER TABLE \"AspNetUsers\" ADD CONSTRAINT never_cleared CHECK (access_failed_count > 0) NOT VALID");
+        try
+        {
+            using HttpResponseMessage failed = await SignInAsync();
+            failed.StatusCode.Should().NotBe(HttpStatusCode.Redirect, "the count could not be cleared");
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE \"AspNetUsers\" DROP CONSTRAINT never_cleared");
+        }
+
+        using HttpResponseMessage signedIn = await SignInAsync();
+        signedIn.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await StoredAsync()).AccessFailedCount.Should().Be(0);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

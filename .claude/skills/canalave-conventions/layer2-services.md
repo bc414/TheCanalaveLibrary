@@ -220,7 +220,7 @@ A form is saved by a call that commits once, never by a page's loop of calls, so
 it. Where it sets several fields of a loaded row, the save locks that row before it loads it
 (`SELECT 1 … FOR NO KEY UPDATE`, inside `WriteTransaction.RunAsync`): a tracked save writes only what differs from
 what it read, so of two saves at once without the lock a part of each would be stored. `SplitSaveTests` finds a
-method that commits twice, a page's loop and a form's save without the lock. A save that takes rows away and adds
+method that commits twice, by itself or through what it calls, a page's loop and a form's save without the lock. A save that takes rows away and adds
 others by those it has read, as a story's move between folders does, or numbers them anew, as a series' move does,
 takes the lock before it reads them, on a row all such saves share: where the rows hang on a person alone, as a vote
 does before the first one, on their account. `UnlockedReplacementTests` finds one that takes none.
@@ -1199,20 +1199,22 @@ foundational services, never the reverse. `ServerSpotlightReadService` → `ISto
 correct; `ServerStoryReadService` → `ISpotlightReadService` would be a design smell.
 
 **Write → write edges are a closed list.** A write service never injects another feature's write
-service, except these three sanctioned kinds:
+service, except these two sanctioned kinds:
 1. **`INotificationProducer`** — the standard dependency of every write service that fires a
    notification (§"Notification Generation"). It injects no feature service back.
 2. **`IBadgeWriteService`** — `ServerRecommendationWriteService` and
    `ServerStoryAcknowledgmentWriteService` award inline (§"Synchronous Inline Badge Awards"). It
    injects only its two contexts and `IActiveUserContext`.
-3. **`ServerChapterReadMarkWriteService` → `IUserStoryInteractionWriteService`** — a manual read-mark
-   is the durable producer of `MarkStartedAsync`/`MarkCompletedAsync` (§"`IsCompleted`
-   auto-producer"). There is no back-edge: the interaction service injects only its contexts and
-   `IActiveUserContext`.
+
+Both follow the commit, and their failure is only logged. A write that needs another feature's change stored with
+its own calls an `internal static` step of that feature's service inside its own `WriteTransaction`, on its own
+context, as a manual read-mark calls `StoreStartAsync` and `StoreCompletionAsync` of
+`ServerUserStoryInteractionWriteService`: an injected service commits by itself, so its failure would be told as the
+refusal of a write that is already stored.
 
 To re-check: `grep -rnE "I[A-Za-z]+(WriteService|Producer)\s+[A-Za-z_][A-Za-z0-9_]*\s*[,)]" TheCanalaveLibrary.Server --include=*.cs`,
-ignoring the `*Endpoints.cs` files; it returns exactly the three kinds above (the parameter name may
-be camelCase, e.g. `usiWrite`). A fourth kind is a design change: record it here first.
+ignoring the `*Endpoints.cs` files; it returns exactly the two kinds above. A third kind is a design change:
+record it here first.
 
 **Hot-path escape hatch:** For performance-critical queries, a single optimized JOIN that bypasses
 composition is permitted as a documented exception. Interface and DTO don't change; only the method
@@ -2279,7 +2281,7 @@ written to its current value (idempotent call from an optimistic-UI retry).
 
 **Capture the `was*` values after the ensure-row re-read.** A create site that found no row inserts one
 with `ON CONFLICT DO NOTHING` and then re-reads the tracked row (§"Check-then-act posture"). The
-`was*` / `hadStarted` captures, and `MarkCompletedAsync`'s already-complete early return, are taken
+`was*` / `hadStarted` captures, and `StoreCompletionAsync`'s already-complete early return, are taken
 from the re-read row, so the loser of a create-create race computes its transition against the
 winner's committed state. Under true concurrency two callers can still both see the same "before"
 and both apply one flip's delta: the counters are a cache, and the recompute heals them. Do not lock
@@ -2288,9 +2290,11 @@ to defend them (`.claude/rules/layers/services.md` §"Check-then-act posture per
 ### `IsCompleted` auto-producer — durable direct write, never the reading buffer
 
 `IsCompleted` has two producers: the interaction panel (`SetUserStoryInteractionStateAsync`, "mark as
-read elsewhere") and `IUserStoryInteractionWriteService.MarkCompletedAsync(int storyId)` — the
-application-side producer for spec §5.12's *"set `IsCompleted` when the user reads the last chapter of
-a story the author has marked Complete."*
+read elsewhere") and the application-side one for spec §5.12's *"set `IsCompleted` when the user reads
+the last chapter of a story the author has marked Complete."* The second is
+`ServerUserStoryInteractionWriteService.StoreCompletionAsync`, which
+`IUserStoryInteractionWriteService.MarkCompletedAsync(int storyId)` runs for the reading page, and
+`ServerChapterReadMarkWriteService` runs for a manual read-mark, in the mark's own transaction.
 
 **Mirrors `MarkStartedAsync` exactly, for the same reason.** `HasStarted` is set by a durable direct
 write triggered from the reading page at Ch.1 ≥90% scroll — deliberately bypassing the
@@ -2301,7 +2305,7 @@ bookshelf tab, `StoriesRead`/`StoriesInProgress`, and the spoiler-reveal gate), 
 `MarkCompletedAsync` is built the same way. **The reading-progress buffer/flusher are never touched
 by this producer.**
 
-**Gate — Completed stories only.** `MarkCompletedAsync` only ever fires when
+**Gate — Completed stories only.** Both callers complete a story only when
 `Story.StoryStatusId == StoryStatusEnum.Completed`. For an ongoing story, "caught up with everything
 published" stays the existing query-time computation (`user_chapters_read < PublishedChapterCount`) —
 never a stored-flag auto-set. This is deliberate: the V3 reading-status design already considered and
@@ -2309,13 +2313,13 @@ rejected a stored `CaughtUp` state specifically because it required a publish-ti
 un-set it when a new chapter posts. Gating the producer to Completed stories keeps that worker
 unnecessary — an ongoing story publishing a new chapter never needs any completion state touched.
 
-**No auto-clear.** `MarkCompletedAsync` only ever sets `IsCompleted = true`; nothing clears it
+**No auto-clear.** `StoreCompletionAsync` only ever sets `IsCompleted = true`; nothing clears it
 automatically. The rare case of a Completed story reopening and gaining a new chapter accepts brief
 staleness (a previously-auto-completed reader stays marked complete) rather than reintroduce the
 rejected publish-time worker. The flag remains user-mutable via the panel.
 
-**Idempotent.** No-op if the row is already `IsCompleted = true` (no double counter increment) and
-no-op for anonymous callers. Why `MarkStartedAsync` carries the matching `StoriesInProgress` +1:
+**Idempotent.** No-op if the row is already `IsCompleted = true` (no double counter increment), and
+`MarkCompletedAsync` is a no-op for anonymous callers. Why the start carries the matching `StoriesInProgress` +1:
 `.claude/rules/layers/services.md` §"`IsCompleted` auto-producer".
 
 ### Check-then-act posture

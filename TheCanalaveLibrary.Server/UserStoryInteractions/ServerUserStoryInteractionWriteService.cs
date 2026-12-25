@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Npgsql;
 using TheCanalaveLibrary.Core;
 
@@ -15,7 +14,8 @@ namespace TheCanalaveLibrary.Server;
 /// re-read — and creates a missing date partition through <see cref="EnsureDatePartitionAsync"/>, so
 /// a double-submit never 500s on the primary key. The ensure step is a mutation, so it always runs
 /// after the raise guard. A write that loses any other race on its pair to the same user's
-/// concurrent write starts over through <see cref="RetryLostRaceAsync"/>. Doctrine:
+/// concurrent write starts over through <see cref="RetryLostRaceAsync"/>, or through
+/// <see cref="WriteTransaction"/> where it is a part of a caller's. Doctrine:
 /// <c>layer2-services.md</c> §"Check-then-act posture".</para>
 /// <para><b>Recommendation attribution (owner ruling, WU-InertFeatures).</b> The attribution row
 /// hangs off the interaction row and describes how its <c>IsReadItLater</c> bit was set. Two producers
@@ -65,7 +65,7 @@ public class ServerUserStoryInteractionWriteService(
         // Empty extension point — spec §4's zero-coupling model forbids no combination today.
         ValidateCombination(update);
 
-        await RetryLostRaceAsync(userId, storyId, () => SetStateOnceAsync(userId, storyId, update));
+        await RetryLostRaceAsync(() => SetStateOnceAsync(userId, storyId, update));
     }
 
     private async Task SetStateOnceAsync(int userId, int storyId, UserStoryInteractionStateUpdate update)
@@ -93,7 +93,7 @@ public class ServerUserStoryInteractionWriteService(
         // ── 3. Mutate — every write below this line is authorized ────────────────────
         // The ensure-row upsert is a mutation, so it sits after the guard. A concurrent create
         // lands as 0 rows here and the re-read returns the winner's row (owner ruling).
-        row ??= await EnsureRowAsync(userId, storyId,
+        row ??= await EnsureRowAsync(writeDb, userId, storyId,
             q => q.Include(i => i.InteractionDatePartition).Include(i => i.RecommendationSource));
 
         // Capture derived state BEFORE applying the update, from the (re-)read row (transition-delta
@@ -108,7 +108,7 @@ public class ServerUserStoryInteractionWriteService(
         // Apply the bits the caller sent — HasStarted is intentionally untouched.
         DateTime now = DateTime.UtcNow;
         if (AnyBitTrue(update))
-            await EnsureDatePartitionAsync(row);
+            await EnsureDatePartitionAsync(writeDb, row);
 
         row.IsFavorite = update.IsFavorite ?? row.IsFavorite;
         row.IsHiddenFavorite = update.IsHiddenFavorite ?? row.IsHiddenFavorite;
@@ -231,12 +231,10 @@ public class ServerUserStoryInteractionWriteService(
     /// <para>A recommendation deleted before its attribution's insert starts the write over too: the next
     /// attempt no longer finds it attributable, so the reader's bit lands without it, as if saved just before
     /// the delete.</para>
-    /// <para>Before a retry only the pair's tracked entries are dropped, never
-    /// <c>ChangeTracker.Clear()</c>: the scoped write context is shared with callers
-    /// (<see cref="ServerChapterReadMarkWriteService"/>) whose tracked state must survive, and a tracked
-    /// query would otherwise hand the next attempt the stale instances.</para>
+    /// <para>Before a retry the tracker is emptied: a tracked query would otherwise hand the next attempt the
+    /// stale instances.</para>
     /// </summary>
-    private async Task RetryLostRaceAsync(int userId, int storyId, Func<Task> write)
+    private async Task RetryLostRaceAsync(Func<Task> write)
     {
         for (int attempt = 1; ; attempt++)
         {
@@ -251,13 +249,7 @@ public class ServerUserStoryInteractionWriteService(
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_user_story_interactions_u")
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_recommendations_source_re")))
             {
-                foreach (EntityEntry entry in writeDb.ChangeTracker.Entries().ToList())
-                {
-                    if (entry.Entity is UserStoryInteraction i && i.UserId == userId && i.StoryId == storyId
-                        || entry.Entity is UserStoryInteractionDate d && d.UserId == userId && d.StoryId == storyId
-                        || entry.Entity is UserStoryRecommendationSource s && s.UserId == userId && s.StoryId == storyId)
-                        entry.State = EntityState.Detached;
-                }
+                writeDb.ChangeTracker.Clear();
             }
         }
     }
@@ -269,18 +261,18 @@ public class ServerUserStoryInteractionWriteService(
     /// see "no row", both <c>Add</c>, and the loser 500'd on <c>pk_user_story_interactions</c>; now the
     /// loser's insert lands 0 rows and the re-read hands it the winner's committed row, so its
     /// transition-delta captures are taken against real state.
-    /// <para>The insert commits on its own, so until the caller's <c>SaveChangesAsync</c> the row is
-    /// all-false. If the request dies there, or that save fails, the all-false row stays. No read
-    /// notices it, because every bookshelf query filters on a flag. Only a panel write on the pair that
-    /// sends no true bit removes it.</para>
+    /// <para>Outside a transaction the insert commits on its own, so until the caller's
+    /// <c>SaveChangesAsync</c> the row is all-false. If the request dies there, or that save fails, the
+    /// all-false row stays. No read notices it, because every bookshelf query filters on a flag. Only a panel
+    /// write on the pair that sends no true bit removes it.</para>
     /// <para>The re-read can find nothing: such a write by the same user can sparse-delete the row
-    /// between the insert and the read. That is a lost race, which
-    /// <see cref="RetryLostRaceAsync"/> answers by starting the write over. Never <c>FirstAsync</c>
+    /// between the insert and the read. That is a lost race, answered by starting the write over (the class
+    /// summary says by what). Never <c>FirstAsync</c>
     /// here: its <c>InvalidOperationException</c> maps to a 401 at the endpoint (<c>EndpointHelpers</c>'
     /// auth safety net).</para>
     /// </summary>
-    private async Task<UserStoryInteraction> EnsureRowAsync(
-        int userId, int storyId,
+    private static async Task<UserStoryInteraction> EnsureRowAsync(
+        ApplicationDbContext writeDb, int userId, int storyId,
         Func<IQueryable<UserStoryInteraction>, IQueryable<UserStoryInteraction>> include)
     {
         // Values from a C#-built entity, so its initializers stay the single source of defaults. The
@@ -314,7 +306,7 @@ public class ServerUserStoryInteractionWriteService(
     /// it missing both <c>Add</c> it. Same ON-CONFLICT shape, then the partition is read with a tracked
     /// query and set on the row. Every date column is nullable, so only the key is written.
     /// </summary>
-    private async Task EnsureDatePartitionAsync(UserStoryInteraction row)
+    private static async Task EnsureDatePartitionAsync(ApplicationDbContext writeDb, UserStoryInteraction row)
     {
         if (row.InteractionDatePartition is not null) return;
 
@@ -331,7 +323,7 @@ public class ServerUserStoryInteractionWriteService(
             // A partition only disappears with its parent (FK cascade; nothing deletes it alone), so a
             // miss here means a concurrent sparse cleanup (or story/account deletion) removed the row
             // this write is updating: re-creating the partition alone would only move the failure to
-            // SaveChangesAsync. The update-vs-delete case, which RetryLostRaceAsync starts over.
+            // SaveChangesAsync. The update-vs-delete case, which starts the write over.
             ?? throw new RowDeletedException(
                 $"The interaction row for user {row.UserId} on story {row.StoryId} was deleted concurrently.");
     }
@@ -369,8 +361,7 @@ public class ServerUserStoryInteractionWriteService(
         // A raise (owner ruling): the full story-visibility guard, before any write.
         await RequireStoryVisibleAsync(rec.StoryId);
 
-        await RetryLostRaceAsync(userId, rec.StoryId,
-            () => SetReadItLaterOnceAsync(userId, rec.StoryId, recommendationId));
+        await RetryLostRaceAsync(() => SetReadItLaterOnceAsync(userId, rec.StoryId, recommendationId));
     }
 
     private async Task SetReadItLaterOnceAsync(int userId, int storyId, int recommendationId)
@@ -379,7 +370,7 @@ public class ServerUserStoryInteractionWriteService(
             .Include(i => i.InteractionDatePartition)
             .Include(i => i.RecommendationSource)
             .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId)
-            ?? await EnsureRowAsync(userId, storyId,
+            ?? await EnsureRowAsync(writeDb, userId, storyId,
                 q => q.Include(i => i.InteractionDatePartition).Include(i => i.RecommendationSource));
 
         // The owner ruling's defining sentence: the attribution records how the IsReadItLater bit came to be set.
@@ -389,7 +380,7 @@ public class ServerUserStoryInteractionWriteService(
 
         DateTime now = DateTime.UtcNow;
         row.IsReadItLater = true; // every other bit untouched — no counter moves on this bit
-        await EnsureDatePartitionAsync(row);
+        await EnsureDatePartitionAsync(writeDb, row);
         row.InteractionDatePartition!.ReadItLaterDate ??= now;
 
         // First attribution wins within one attribution's life; the story's author never gets one.
@@ -417,15 +408,25 @@ public class ServerUserStoryInteractionWriteService(
 
         await RequireStoryVisibleAsync(storyId);
 
-        await RetryLostRaceAsync(userId, storyId, () => MarkStartedOnceAsync(userId, storyId, attributedRecommendationId));
+        await RetryLostRaceAsync(async () =>
+        {
+            int storiesInProgress = await StoreStartAsync(writeDb, userId, storyId, attributedRecommendationId);
+            await MoveReadingCountersAsync(writeDb, logger, userId, storiesRead: 0, storiesInProgress);
+        });
     }
 
-    private async Task MarkStartedOnceAsync(int userId, int storyId, int? attributedRecommendationId)
+    /// <summary>
+    /// Stores the start and returns what it adds to <c>StoriesInProgress</c>, for <see cref="MoveReadingCountersAsync"/>
+    /// once it has committed. Run in a caller's <see cref="WriteTransaction"/>, it commits with the rest of it. The
+    /// caller has checked that the story is visible.
+    /// </summary>
+    internal static async Task<int> StoreStartAsync(
+        ApplicationDbContext writeDb, int userId, int storyId, int? attributedRecommendationId = null)
     {
         UserStoryInteraction row = await writeDb.UserStoryInteractions
             .Include(i => i.RecommendationSource)
             .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId)
-            ?? await EnsureRowAsync(userId, storyId, q => q.Include(i => i.RecommendationSource));
+            ?? await EnsureRowAsync(writeDb, userId, storyId, q => q.Include(i => i.RecommendationSource));
 
         // Capture BEFORE applying the write, from the (re-)read row (transition-delta rule) —
         // StoriesInProgress mirrors the recompute formula (HasStarted && !IsCompleted)
@@ -455,12 +456,7 @@ public class ServerUserStoryInteractionWriteService(
 
         await writeDb.SaveChangesAsync();
 
-        if (!alreadyStarted && !wasCompleted)
-        {
-            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesInProgress), userId, () => writeDb.UserStats
-                .Where(us => us.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress + 1)));
-        }
+        return !alreadyStarted && !wasCompleted ? 1 : 0;
     }
 
     public async Task MarkCompletedAsync(int storyId)
@@ -469,20 +465,29 @@ public class ServerUserStoryInteractionWriteService(
 
         await RequireStoryVisibleAsync(storyId);
 
-        await RetryLostRaceAsync(userId, storyId, () => MarkCompletedOnceAsync(userId, storyId));
+        await RetryLostRaceAsync(async () =>
+        {
+            (int storiesRead, int storiesInProgress) = await StoreCompletionAsync(writeDb, userId, storyId);
+            await MoveReadingCountersAsync(writeDb, logger, userId, storiesRead, storiesInProgress);
+        });
     }
 
-    private async Task MarkCompletedOnceAsync(int userId, int storyId)
+    /// <summary>
+    /// <see cref="StoreStartAsync"/> for the completion. In a caller's transaction it follows the start, whose bit
+    /// keeps the row from being cleaned up under it.
+    /// </summary>
+    internal static async Task<(int StoriesRead, int StoriesInProgress)> StoreCompletionAsync(
+        ApplicationDbContext writeDb, int userId, int storyId)
     {
         UserStoryInteraction row = await writeDb.UserStoryInteractions
             .Include(i => i.InteractionDatePartition)
             .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId)
-            ?? await EnsureRowAsync(userId, storyId, q => q.Include(i => i.InteractionDatePartition));
+            ?? await EnsureRowAsync(writeDb, userId, storyId, q => q.Include(i => i.InteractionDatePartition));
 
         // Idempotent: already complete → no-op (guards against a double StoriesRead increment on a
         // re-visit/re-scroll of the final chapter — "re-visit behavior" is fire-once per completion).
         // Evaluated on the (re-)read row, so the loser of a concurrent first completion returns here.
-        if (row.IsCompleted) return;
+        if (row.IsCompleted) return (0, 0);
 
         // Capture derived state BEFORE applying the write (transition-delta rule — layer2-services.md
         // §"Transition-delta rule for UserStoryInteraction-derived counters"). wasCompleted is always
@@ -491,23 +496,29 @@ public class ServerUserStoryInteractionWriteService(
 
         DateTime now = DateTime.UtcNow;
         row.IsCompleted = true;
-        await EnsureDatePartitionAsync(row);
+        await EnsureDatePartitionAsync(writeDb, row);
         row.InteractionDatePartition!.CompletedDate = now;
 
         await writeDb.SaveChangesAsync();
 
         // StoriesRead +1 (wasCompleted was false); StoriesInProgress −1 only when the user had
         // started (mirrors SetUserStoryInteractionStateAsync's transition-delta handling).
-        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesRead), userId, () => writeDb.UserStats
-            .Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesRead, us => us.StoriesRead + 1)));
+        return (1, wasInProgress ? -1 : 0);
+    }
 
-        if (wasInProgress)
-        {
+    /// <summary>Moves the reader's counters by what <see cref="StoreStartAsync"/> and <see cref="StoreCompletionAsync"/>
+    /// returned, once they have committed.</summary>
+    internal static async Task MoveReadingCountersAsync(
+        ApplicationDbContext writeDb, ILogger logger, int userId, int storiesRead, int storiesInProgress)
+    {
+        if (storiesRead != 0)
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesRead), userId, () => writeDb.UserStats
+                .Where(us => us.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesRead, us => us.StoriesRead + storiesRead)));
+        if (storiesInProgress != 0)
             await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesInProgress), userId, () => writeDb.UserStats
                 .Where(us => us.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress - 1)));
-        }
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.StoriesInProgress, us => us.StoriesInProgress + storiesInProgress)));
     }
 
     private static void ValidateCombination(UserStoryInteractionStateUpdate update)

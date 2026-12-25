@@ -13,15 +13,16 @@ namespace TheCanalaveLibrary.Core;
 /// stale fraction behind would let the next flush silently resurrect the overridden state. The
 /// implementation also discards any pending buffered ping for the affected chapters.</para>
 ///
-/// <para>Mark-read additionally flips the story's <c>HasStarted</c> via the existing idempotent
-/// <c>MarkStartedAsync</c> ("read it elsewhere" case); mark-unread never un-sets it (permanent
+/// <para>Mark-read additionally flips the story's <c>HasStarted</c>, as <c>MarkStartedAsync</c> does
+/// ("read it elsewhere" case); mark-unread never un-sets it (permanent
 /// past event). Anonymous callers throw — the UI gates these controls behind AuthorizeView.</para>
 ///
-/// <para><b>2026-07-24:</b> mark-read additionally calls the idempotent
-/// <c>MarkCompletedAsync</c> when the marked chapter is the story's last published chapter and
+/// <para>Mark-read also completes the story, as <c>MarkCompletedAsync</c> does,
+/// when the marked chapter is the story's last published chapter and
 /// <c>Story.StoryStatusId == StoryStatusEnum.Completed</c> — the manual-path half of the
 /// story-completion auto-producer (layer2-services.md §"<c>IsCompleted</c> auto-producer"). Never
-/// fires for ongoing stories; mark-unread never un-sets <c>IsCompleted</c>.</para>
+/// fires for ongoing stories; mark-unread never un-sets <c>IsCompleted</c>. The marks, the start and the
+/// completion are stored together: a call that throws has stored none of them.</para>
 ///
 /// <para><b>Raises vs clears (owner ruling, WU-AccessGateSweep2):</b> mark-read is a raise and
 /// requires the chapter/story to be visible to the caller. Mark-unread is a clear of the caller's

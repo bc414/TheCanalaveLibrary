@@ -25,7 +25,7 @@ public class ServerChapterReadMarkWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     IActiveUserContext activeUser,
     ReadingProgressBuffer progressBuffer,
-    IUserStoryInteractionWriteService usiWrite) : IChapterReadMarkWriteService
+    ILogger<ServerChapterReadMarkWriteService> logger) : IChapterReadMarkWriteService
 {
     /// <summary>
     /// The raise guard for a single chapter. <c>writeDb</c> is unfiltered, so the guard needs a
@@ -59,7 +59,7 @@ public class ServerChapterReadMarkWriteService(
                 c.StoryId,
                 // Is this chapter the story's last published chapter? (mirrors ChapterReadingDto's
                 // NextChapterNumber-is-null check). Combined with StoryStatusId below to gate the
-                // MarkCompletedAsync trigger to Completed stories only.
+                // completion to Completed stories only.
                 IsLastPublished = !c.Story.Chapters.Any(other => other.IsPublished && other.ChapterNumber > c.ChapterNumber),
                 c.Story.StoryStatusId
             })
@@ -69,17 +69,12 @@ public class ServerChapterReadMarkWriteService(
         // Drop any in-flight buffered ping BEFORE saving — its high-water merge on the next flush
         // would otherwise resurrect the overridden progress (the whole reason for this seam).
         progressBuffer.Discard(userId, chapterId);
-        if (await MarkReadAsync(userId, [chapterId]) == 0)
-            throw new KeyNotFoundException($"Chapter {chapterId} not found.");
-
-        // "Read it elsewhere" implies reading began; idempotent, never clears other flags.
-        await usiWrite.MarkStartedAsync(chapter.StoryId);
-
         // Auto-complete on reaching the final chapter of a Completed story.
         // Gated to Completed stories only — an ongoing story's completion stays un-set (its
         // "caught up" state is the existing query-time computation, layer2-services.md).
-        if (chapter.IsLastPublished && chapter.StoryStatusId == StoryStatusEnum.Completed)
-            await usiWrite.MarkCompletedAsync(chapter.StoryId);
+        if (!await MarkReadAsync(userId, chapter.StoryId, [chapterId],
+                completes: chapter.IsLastPublished && chapter.StoryStatusId == StoryStatusEnum.Completed))
+            throw new KeyNotFoundException($"Chapter {chapterId} not found.");
     }
 
     public async Task SetAllChaptersReadAsync(int storyId, IReadOnlyList<int> listedChapterIds, bool isRead)
@@ -93,8 +88,8 @@ public class ServerChapterReadMarkWriteService(
             return;
         }
 
-        // StoryStatusId gates the MarkCompletedAsync trigger below (fetched alongside the
-        // existence check rather than a second round-trip).
+        // StoryStatusId gates the completion below (fetched alongside the existence check rather than a
+        // second round-trip).
         var story = await writeDb.Stories
             .Where(s => s.StoryId == storyId)
             .Select(s => new { s.StoryStatusId })
@@ -115,19 +110,12 @@ public class ServerChapterReadMarkWriteService(
         if (chapterIds.Count == 0) return;
 
         progressBuffer.Discard(userId, chapterIds);
-        // Every chapter was deleted since its id was read: the same answer as finding none, or no story.
-        if (await MarkReadAsync(userId, chapterIds) == 0)
-        {
-            if (!await writeDb.Stories.AnyAsync(s => s.StoryId == storyId))
-                throw new KeyNotFoundException($"Story {storyId} not found.");
-            return;
-        }
-
-        await usiWrite.MarkStartedAsync(storyId);
-
-        // Only where the final chapter was among them, and for Completed stories only, same as the single-chapter path.
-        if (chapterIds[^1] == published[^1] && story.StoryStatusId == StoryStatusEnum.Completed)
-            await usiWrite.MarkCompletedAsync(storyId);
+        // Completed only where the final chapter was among them, and for Completed stories only, same as the
+        // single-chapter path. Every chapter was deleted since its id was read: the same answer as finding none, or no story.
+        if (!await MarkReadAsync(userId, storyId, chapterIds,
+                completes: chapterIds[^1] == published[^1] && story.StoryStatusId == StoryStatusEnum.Completed)
+            && !await writeDb.Stories.AnyAsync(s => s.StoryId == storyId))
+            throw new KeyNotFoundException($"Story {storyId} not found.");
     }
 
     // ── Clears (owner ruling: never visibility-guarded, never existence-checked) ───────────────────────
@@ -186,17 +174,33 @@ public class ServerChapterReadMarkWriteService(
     /// the same chapter lands on the winner's row instead of a 500 on its key. The ids go in sorted, so
     /// two concurrent marks of one story lock its rows in one order and never deadlock. A chapter deleted
     /// since the caller read its id is left out: the select locks each chapter as the row's FK check does,
-    /// so none can go before the commit. Returns the number of chapters marked.
+    /// so none can go before the commit. False, with nothing stored, where none is left.
+    /// <para>The story is started with them ("read it elsewhere" implies reading began) and, where
+    /// <paramref name="completes"/>, completed, all in one transaction, so that a refusal has stored none of it.</para>
     /// </summary>
-    private Task<int> MarkReadAsync(int userId, List<int> chapterIds) =>
-        WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date)
-            SELECT {userId}, c.chapter_id, TRUE, 1, {DateTime.UtcNow}
-            FROM chapters c WHERE c.chapter_id = ANY({chapterIds.ToArray()})
-            ORDER BY c.chapter_id FOR KEY SHARE
-            ON CONFLICT (user_id, chapter_id) DO UPDATE SET
-                is_read = TRUE, read_progress = 1, last_interaction_date = EXCLUDED.last_interaction_date
-            """));
+    private async Task<bool> MarkReadAsync(int userId, int storyId, List<int> chapterIds, bool completes)
+    {
+        (bool marked, int storiesRead, int storiesInProgress) = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            if (await writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date)
+                SELECT {userId}, c.chapter_id, TRUE, 1, {DateTime.UtcNow}
+                FROM chapters c WHERE c.chapter_id = ANY({chapterIds.ToArray()})
+                ORDER BY c.chapter_id FOR KEY SHARE
+                ON CONFLICT (user_id, chapter_id) DO UPDATE SET
+                    is_read = TRUE, read_progress = 1, last_interaction_date = EXCLUDED.last_interaction_date
+                """) == 0)
+                return (false, 0, 0);
+
+            int started = await ServerUserStoryInteractionWriteService.StoreStartAsync(writeDb, userId, storyId);
+            (int read, int inProgress) = completes
+                ? await ServerUserStoryInteractionWriteService.StoreCompletionAsync(writeDb, userId, storyId)
+                : (0, 0);
+            return (true, read, started + inProgress);
+        });
+        await ServerUserStoryInteractionWriteService.MoveReadingCountersAsync(writeDb, logger, userId, storiesRead, storiesInProgress);
+        return marked;
+    }
 
     /// <summary>Published chapters only, in reading order — drafts are invisible to readers and stay untouched.</summary>
     private Task<List<int>> GetPublishedChapterIdsAsync(int storyId) =>

@@ -24,8 +24,8 @@ namespace TheCanalaveLibrary.Server;
 /// parameterized <c>INSERT … ON CONFLICT (user_id, notification_type_id) DO UPDATE</c> that sets only
 /// the writer's columns, so two concurrent writers for one key (two re-POSTs of the same unsubscribe
 /// link — mail clients and link scanners both do it) cannot collide on the primary key. A statement
-/// that can leave both columns NULL is followed by <see cref="DeleteIfBothDefaultAsync"/>, whose
-/// <c>IS NULL</c> predicate makes it safe against a concurrent writer that has just set a column.
+/// that can leave both columns NULL is followed, in one transaction, by
+/// <see cref="DeleteIfBothDefaultAsync"/>, whose <c>IS NULL</c> predicate keeps a row that has a column set.
 /// Nothing here tracks a <see cref="UserNotificationSetting"/> entity, so the shared scoped write
 /// context never holds a stale copy of a row these statements change.</para>
 ///
@@ -62,14 +62,17 @@ public static class NotificationSettingUpsert
         bool? storedEmail = emailEnabled is bool email ? StoredValue(email, type.DefaultEmailEnabled) : null;
         bool? storedCollapsed = collapsed is bool fold ? StoredValue(fold, type.DefaultCollapsed) : null;
 
-        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
-            INSERT INTO user_notification_settings AS stored (user_id, notification_type_id, email_enabled, collapsed)
-            VALUES ({userId}, {(short)notifType}, {storedEmail}, {storedCollapsed})
-            ON CONFLICT (user_id, notification_type_id)
-            DO UPDATE SET email_enabled = CASE WHEN {emailEnabled.HasValue} THEN EXCLUDED.email_enabled ELSE stored.email_enabled END,
-                          collapsed = CASE WHEN {collapsed.HasValue} THEN EXCLUDED.collapsed ELSE stored.collapsed END
-            """, cancellationToken));
-        await DeleteIfBothDefaultAsync(writeDb, userId, notifType, cancellationToken);
+        await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            await writeDb.Database.ExecuteSqlAsync($"""
+                INSERT INTO user_notification_settings AS stored (user_id, notification_type_id, email_enabled, collapsed)
+                VALUES ({userId}, {(short)notifType}, {storedEmail}, {storedCollapsed})
+                ON CONFLICT (user_id, notification_type_id)
+                DO UPDATE SET email_enabled = CASE WHEN {emailEnabled.HasValue} THEN EXCLUDED.email_enabled ELSE stored.email_enabled END,
+                              collapsed = CASE WHEN {collapsed.HasValue} THEN EXCLUDED.collapsed ELSE stored.collapsed END
+                """, cancellationToken);
+            await DeleteIfBothDefaultAsync(writeDb, userId, notifType, cancellationToken);
+        });
     }
 
     /// <summary>
@@ -121,10 +124,14 @@ public static class NotificationSettingUpsert
 
         // The type already defaults email off: drop an email override if one exists (no row → no-op),
         // then remove the row if that left both columns NULL.
-        int cleared = await writeDb.UserNotificationSettings
-            .Where(s => s.UserId == userId && s.NotificationTypeId == notifType && s.EmailEnabled != null)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EmailEnabled, (bool?)null), cancellationToken);
-        await DeleteIfBothDefaultAsync(writeDb, userId, notifType, cancellationToken);
+        int cleared = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            int updated = await writeDb.UserNotificationSettings
+                .Where(s => s.UserId == userId && s.NotificationTypeId == notifType && s.EmailEnabled != null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.EmailEnabled, (bool?)null), cancellationToken);
+            await DeleteIfBothDefaultAsync(writeDb, userId, notifType, cancellationToken);
+            return updated;
+        });
 
         // Nothing to clear is the normal idempotent case — unless the account itself is gone, which
         // answers the same way as the insert branch above.

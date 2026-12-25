@@ -556,6 +556,31 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         row.Collapsed.Should().BeTrue();
     }
 
+    /// <summary>A setting put back to its default is stored with the removal of its row or not at all.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASettingBackAtItsDefault_WhoseRowCannotBeRemoved_StaysAsItWas(bool byUnsubscribe)
+    {
+        NotificationTypeEnum type = byUnsubscribe ? NotificationTypeEnum.NewVouchOnYou : NotificationTypeEnum.NewFollowerOnYou; // off by default, and on
+        SetActiveUser(_recipientId);
+        await CallSetSettingAsync(type, emailEnabled: byUnsubscribe, collapsed: false);
+
+        InterleavingCommandInterceptor fails = new(ConnectionString, "DELETE FROM user_notification_settings", failWith: new DbUpdateException("The statement failed."));
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (ServerNotificationWriteService service, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerNotificationWriteService>(scope, ConnectionString, fails);
+        await using ReadOnlyApplicationDbContext readDb = await scope.ServiceProvider
+            .GetRequiredService<IDbContextFactory<ReadOnlyApplicationDbContext>>().CreateDbContextAsync();
+        await using (writeDb)
+            await FluentActions.Awaiting(() => byUnsubscribe
+                    ? NotificationSettingUpsert.UnsubscribeAsync(writeDb, readDb, _recipientId, type)
+                    : service.SetSettingAsync(type, emailEnabled: true, collapsed: null))
+                .Should().ThrowAsync<DbUpdateException>();
+
+        (await SettingRowAsync(_recipientId, type))!.EmailEnabled.Should().Be(byUnsubscribe);
+    }
+
     // ── GetFeedAsync ─────────────────────────────────────────────────────────────
 
     [Fact]
