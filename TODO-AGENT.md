@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0486
+next id: TA-0487
 
 ## Entries
 
@@ -1509,4 +1509,10 @@ next id: TA-0486
 - do: `UnlockedReplacementTests` takes a source's methods and their names from `SplitSaveTests.MethodsWhere`, and holds neither expression itself
 - why: the two copies say one thing and would have to change together; found by TA-0479's lean reviewer on 2026-12-24 and left by its finisher, since `SplitSaveTests` was TA-0478's to change in the same step
 - code: TheCanalaveLibrary.Tests.Unit/UnlockedReplacementTests.cs, TheCanalaveLibrary.Tests.Unit/SplitSaveTests.cs
+- added: 2026-12-24
+
+### TA-0486 · bug · A double click on a save stores what is left of it once the first click was refused
+- do: after a refused save of a poll's edit, of a new folder or of a spotlight booking, the second click of a double click sends nothing, so that the refusal is read before anything is stored without what it tells of; a press made later still saves
+- why: these refusals have the page read again and drop what can no longer be had, so a second click that comes after that is accepted and takes the refusal with it: a poll is saved without the option another removed or with the voting settings a vote has locked, a folder is made at the top level or with a lower rating, and a spotlight is booked without its recommendation, or with the next slot; found by TA-0484's finisher on 2026-12-24 by reading, after its correctness reviewer had seen the like on a poll's Vote, which since then takes no press for a second after a refusal; that a second press on the poll's save is accepted is what `APollVotedOn_OrLackingAnOption_WhileItWasEdited` in `StaleRowReloadTests` shows; older than that item
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor
 - added: 2026-12-24
