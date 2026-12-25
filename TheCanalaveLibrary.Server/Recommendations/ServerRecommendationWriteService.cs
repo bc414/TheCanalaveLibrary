@@ -67,24 +67,32 @@ public class ServerRecommendationWriteService(
     }
 
     /// <summary>
-    /// Loads a recommendation and authorizes the caller as the author of its story. Co-authors
+    /// Loads a recommendation, locked to the end of the caller's <see cref="WriteTransaction"/>: whoever changes its
+    /// status or flags decides on what is stored as it saves, so the second of two at once waits, then gets the
+    /// answer it gets after the first.
+    /// </summary>
+    private async Task<Recommendation> LockRecommendationAsync(int recommendationId) =>
+        (await writeDb.Recommendations
+            .FromSql($"SELECT * FROM recommendations WHERE recommendation_id = {recommendationId} FOR NO KEY UPDATE")
+            .ToListAsync()).SingleOrDefault()
+        ?? throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
+
+    /// <summary>
+    /// <see cref="LockRecommendationAsync"/> for the author of its story, and nobody else. Co-authors
     /// deliberately excluded until the dormant CoAuthor feature is built.
     /// </summary>
-    private async Task<(Recommendation rec, int userId)> RequireStoryAuthorAsync(int recommendationId)
+    private async Task<Recommendation> LockAsStoryAuthorAsync(int recommendationId)
     {
         int userId = ActiveUser.RequireUserId();
 
-        Recommendation? rec = await writeDb.Recommendations
-            .FirstOrDefaultAsync(r => r.RecommendationId == recommendationId);
-        if (rec is null)
-            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
+        Recommendation rec = await LockRecommendationAsync(recommendationId);
 
         bool isStoryAuthor = await writeDb.Stories
             .AnyAsync(s => s.StoryId == rec.StoryId && s.AuthorId == userId);
         if (!isStoryAuthor)
             throw new UnauthorizedAccessException("Only the story author can manage recommendations on their story.");
 
-        return (rec, userId);
+        return rec;
     }
 
     /// <summary>Fires a best-effort post-commit notification; failures are logged and swallowed.</summary>
@@ -188,60 +196,58 @@ public class ServerRecommendationWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        Recommendation? rec = await writeDb.Recommendations
-            .Include(r => r.RecommendationDetail)
-            .FirstOrDefaultAsync(r => r.RecommendationId == dto.RecommendationId);
-        if (rec is null)
-            throw new KeyNotFoundException($"Recommendation {dto.RecommendationId} not found.");
-        if (rec.RecommenderId != userId)
-            throw new UnauthorizedAccessException("You can only edit your own recommendations.");
-
-        // Sticky removal (WU-RecLifecycle): a Rejected rec is out of the recommender's hands —
-        // only the story author's Unblock can revive it.
-        if (rec.StatusId == RejectedStatusId)
-            throw new UnauthorizedAccessException(
-                "This recommendation was removed by the story author and can no longer be edited.");
-
-        string sanitizedText = sanitizer.Sanitize(dto.Text);
-
-        List<string> errors = dto.CanSave(sanitizedText);
-        if (errors.Count > 0) throw new RecommendationValidationException(errors);
-
-        bool wasNeedsRevision = rec.StatusId == NeedsRevisionStatusId;
-
-        rec.RecommendationDetail.Text = sanitizedText;
-        if (wasNeedsRevision)
+        Recommendation? revised = await WriteTransaction.RunAsync<Recommendation?>(writeDb, async () =>
         {
-            // The edit IS the revision — auto-return to live, no author re-blessing step.
-            rec.StatusId = ApprovedStatusId;
-            rec.RevisionRequestNote = null;
-        }
-        await writeDb.SaveChangesAsync();
+            Recommendation rec = await LockRecommendationAsync(dto.RecommendationId);
+            if (rec.RecommenderId != userId)
+                throw new UnauthorizedAccessException("You can only edit your own recommendations.");
+
+            // Sticky removal (WU-RecLifecycle): a Rejected rec is out of the recommender's hands —
+            // only the story author's Unblock can revive it.
+            if (rec.StatusId == RejectedStatusId)
+                throw new UnauthorizedAccessException(
+                    "This recommendation was removed by the story author and can no longer be edited.");
+
+            string sanitizedText = sanitizer.Sanitize(dto.Text);
+
+            List<string> errors = dto.CanSave(sanitizedText);
+            if (errors.Count > 0) throw new RecommendationValidationException(errors);
+
+            bool wasNeedsRevision = rec.StatusId == NeedsRevisionStatusId;
+
+            await writeDb.Entry(rec).Reference(r => r.RecommendationDetail).LoadAsync();
+            rec.RecommendationDetail.Text = sanitizedText;
+            if (wasNeedsRevision)
+            {
+                // The edit IS the revision — auto-return to live, no author re-blessing step.
+                rec.StatusId = ApprovedStatusId;
+                rec.RevisionRequestNote = null;
+            }
+            await writeDb.SaveChangesAsync();
+            return wasNeedsRevision ? rec : null;
+        });
 
         // Best-effort post-commit: tell the story AUTHOR the flagged rec is live again (their
         // recourse is Remove). The recommender is not self-notified — their own edit caused it.
-        if (wasNeedsRevision)
+        if (revised is not null)
             await NotifyBestEffortAsync(async () =>
             {
                 int? storyAuthorId = await writeDb.Stories
-                    .Where(s => s.StoryId == rec.StoryId)
+                    .Where(s => s.StoryId == revised.StoryId)
                     .Select(s => s.AuthorId)
                     .FirstOrDefaultAsync();
                 if (storyAuthorId is int authorId)
-                    await notifications.NotifyRecommendationRevisedAsync(authorId, userId, rec.StoryId);
-            }, "RecommendationRevised", rec.RecommendationId);
+                    await notifications.NotifyRecommendationRevisedAsync(authorId, userId, revised.StoryId);
+            }, "RecommendationRevised", revised.RecommendationId);
     }
 
     // ── Delete ───────────────────────────────────────────────────────────────────
 
-    public async Task DeleteAsync(int recommendationId)
+    public Task DeleteAsync(int recommendationId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
 
-        Recommendation? rec = await writeDb.Recommendations
-            .FirstOrDefaultAsync(r => r.RecommendationId == recommendationId);
-        if (rec is null)
-            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
+        Recommendation rec = await LockRecommendationAsync(recommendationId);
         if (rec.RecommenderId != userId)
             throw new UnauthorizedAccessException("You can only delete your own recommendations.");
 
@@ -254,7 +260,7 @@ public class ServerRecommendationWriteService(
 
         writeDb.Recommendations.Remove(rec);
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     // ── Like toggle ──────────────────────────────────────────────────────────────
 
@@ -332,42 +338,43 @@ public class ServerRecommendationWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        Recommendation? rec = await writeDb.Recommendations
-            .FirstOrDefaultAsync(r => r.RecommendationId == recommendationId);
-        if (rec is null)
-            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
-        if (rec.RecommenderId != userId)
-            throw new UnauthorizedAccessException("You can only manage your own Hidden Gem designations.");
-
-        // Flag invariant (WU-RecLifecycle): curation flags only ever true on live (Approved) recs.
-        if (isHiddenGem && rec.StatusId != ApprovedStatusId)
-            throw new RecommendationValidationException(
-                ["Only a live recommendation can be designated a Hidden Gem."]);
-
-        if (rec.IsHiddenGem == isHiddenGem) return; // already in desired state
-
-        if (isHiddenGem)
+        Recommendation? designated = await WriteTransaction.RunAsync<Recommendation?>(writeDb, async () =>
         {
-            // Reject-at-limit: count active Hidden Gems for this user (writeDb for consistency).
-            int currentCount = await writeDb.Recommendations
-                .CountAsync(r => r.RecommenderId == userId && r.IsHiddenGem);
-            if (currentCount >= RecommendationConstants.MaxHiddenGemsPerUser)
-                throw new RecommendationValidationException(
-                    [$"You already have {RecommendationConstants.MaxHiddenGemsPerUser} Hidden Gem designations. " +
-                     "Remove one before adding another."]);
-        }
+            Recommendation rec = await LockRecommendationAsync(recommendationId);
+            if (rec.RecommenderId != userId)
+                throw new UnauthorizedAccessException("You can only manage your own Hidden Gem designations.");
 
-        rec.IsHiddenGem = isHiddenGem;
-        await writeDb.SaveChangesAsync();
+            // Flag invariant (WU-RecLifecycle): curation flags only ever true on live (Approved) recs.
+            if (isHiddenGem && rec.StatusId != ApprovedStatusId)
+                throw new RecommendationValidationException(
+                    ["Only a live recommendation can be designated a Hidden Gem."]);
+
+            if (rec.IsHiddenGem == isHiddenGem) return null; // already in desired state
+
+            if (isHiddenGem)
+            {
+                // Reject-at-limit: count active Hidden Gems for this user (writeDb for consistency).
+                int currentCount = await writeDb.Recommendations
+                    .CountAsync(r => r.RecommenderId == userId && r.IsHiddenGem);
+                if (currentCount >= RecommendationConstants.MaxHiddenGemsPerUser)
+                    throw new RecommendationValidationException(
+                        [$"You already have {RecommendationConstants.MaxHiddenGemsPerUser} Hidden Gem designations. " +
+                         "Remove one before adding another."]);
+            }
+
+            rec.IsHiddenGem = isHiddenGem;
+            await writeDb.SaveChangesAsync();
+            return isHiddenGem ? rec : null;
+        });
 
         // Best-effort post-commit notification to story author.
-        if (isHiddenGem)
+        if (designated is not null)
             await NotifyBestEffortAsync(async () =>
             {
                 // Anonymous-type projection so null AuthorId (authorless story) is not confused
                 // with "row not found" — mirrors SubmitAsync's projection above.
                 var storyRow = await writeDb.Stories
-                    .Where(s => s.StoryId == rec.StoryId)
+                    .Where(s => s.StoryId == designated.StoryId)
                     .Select(s => new { s.AuthorId })
                     .FirstOrDefaultAsync();
                 if (storyRow is { AuthorId: int storyAuthorId })
@@ -377,9 +384,9 @@ public class ServerRecommendationWriteService(
 
     // ── Author spotlight ─────────────────────────────────────────────────────────
 
-    public async Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted)
+    public Task SetHighlightedByAuthorAsync(int recommendationId, bool isHighlighted) => WriteTransaction.RunAsync(writeDb, async () =>
     {
-        (Recommendation rec, _) = await RequireStoryAuthorAsync(recommendationId);
+        Recommendation rec = await LockAsStoryAuthorAsync(recommendationId);
 
         // Flag invariant (WU-RecLifecycle): curation flags only ever true on live (Approved) recs.
         if (isHighlighted && rec.StatusId != ApprovedStatusId)
@@ -399,37 +406,43 @@ public class ServerRecommendationWriteService(
 
         rec.IsHighlightedByAuthor = isHighlighted;
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     // ── Author lifecycle actions (WU-RecLifecycle) ───────────────────────────────
 
     public async Task RequestRevisionAsync(int recommendationId, string note)
     {
-        (Recommendation rec, int userId) = await RequireStoryAuthorAsync(recommendationId);
+        int userId = ActiveUser.RequireUserId();
 
-        // "Correct" path — inapplicable to a removed rec (use Unblock first if reconsidering).
-        if (rec.StatusId == RejectedStatusId)
-            throw new UnauthorizedAccessException(
-                "This recommendation is removed. Unblock it before requesting a revision.");
+        Recommendation flagged = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            Recommendation rec = await LockAsStoryAuthorAsync(recommendationId);
 
-        string trimmedNote = note?.Trim() ?? string.Empty;
-        if (trimmedNote.Length == 0)
-            throw new RecommendationValidationException(
-                ["A revision request needs a note telling the recommender what to fix."]);
-        if (trimmedNote.Length > MaxRevisionNoteLength)
-            throw new RecommendationValidationException(
-                [$"The revision note must be {MaxRevisionNoteLength} characters or fewer."]);
+            // "Correct" path — inapplicable to a removed rec (use Unblock first if reconsidering).
+            if (rec.StatusId == RejectedStatusId)
+                throw new UnauthorizedAccessException(
+                    "This recommendation is removed. Unblock it before requesting a revision.");
 
-        rec.StatusId = NeedsRevisionStatusId;
-        rec.RevisionRequestNote = trimmedNote; // repeat requests overwrite the note
-        // Flag invariant: leaving Live clears both curation flags (slots freed, not auto-restored).
-        rec.IsHiddenGem = false;
-        rec.IsHighlightedByAuthor = false;
-        await writeDb.SaveChangesAsync();
+            string trimmedNote = note?.Trim() ?? string.Empty;
+            if (trimmedNote.Length == 0)
+                throw new RecommendationValidationException(
+                    ["A revision request needs a note telling the recommender what to fix."]);
+            if (trimmedNote.Length > MaxRevisionNoteLength)
+                throw new RecommendationValidationException(
+                    [$"The revision note must be {MaxRevisionNoteLength} characters or fewer."]);
 
-        if (rec.RecommenderId is int recommenderId)
+            rec.StatusId = NeedsRevisionStatusId;
+            rec.RevisionRequestNote = trimmedNote; // repeat requests overwrite the note
+            // Flag invariant: leaving Live clears both curation flags (slots freed, not auto-restored).
+            rec.IsHiddenGem = false;
+            rec.IsHighlightedByAuthor = false;
+            await writeDb.SaveChangesAsync();
+            return rec;
+        });
+
+        if (flagged.RecommenderId is int recommenderId)
             await NotifyBestEffortAsync(
-                () => notifications.NotifyRecommendationRevisionRequestedAsync(recommenderId, userId, rec.StoryId),
+                () => notifications.NotifyRecommendationRevisionRequestedAsync(recommenderId, userId, flagged.StoryId),
                 "RecommendationRevisionRequested", recommendationId);
     }
 
@@ -437,7 +450,7 @@ public class ServerRecommendationWriteService(
     // meanwhile starts it over.
     public Task RemoveAsync(int recommendationId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
-        (Recommendation rec, _) = await RequireStoryAuthorAsync(recommendationId);
+        Recommendation rec = await LockAsStoryAuthorAsync(recommendationId);
 
         if (rec.StatusId == RejectedStatusId) return; // already removed — idempotent
 
@@ -456,17 +469,23 @@ public class ServerRecommendationWriteService(
 
     public async Task UnblockAsync(int recommendationId)
     {
-        (Recommendation rec, int userId) = await RequireStoryAuthorAsync(recommendationId);
+        int userId = ActiveUser.RequireUserId();
 
-        if (rec.StatusId != RejectedStatusId)
-            throw new RecommendationValidationException(["Only a removed recommendation can be unblocked."]);
+        Recommendation unblocked = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            Recommendation rec = await LockAsStoryAuthorAsync(recommendationId);
 
-        rec.StatusId = ApprovedStatusId; // straight to live — the author already read it when removing
-        await writeDb.SaveChangesAsync();
+            if (rec.StatusId != RejectedStatusId)
+                throw new RecommendationValidationException(["Only a removed recommendation can be unblocked."]);
 
-        if (rec.RecommenderId is int recommenderId)
+            rec.StatusId = ApprovedStatusId; // straight to live — the author already read it when removing
+            await writeDb.SaveChangesAsync();
+            return rec;
+        });
+
+        if (unblocked.RecommenderId is int recommenderId)
             await NotifyBestEffortAsync(
-                () => notifications.NotifyRecommendationApprovedAsync(recommenderId, userId, rec.StoryId),
+                () => notifications.NotifyRecommendationApprovedAsync(recommenderId, userId, unblocked.StoryId),
                 "RecommendationApproved", recommendationId);
     }
 

@@ -119,11 +119,10 @@ public class ServerBlogPostWriteService(
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
 
         // One probe on the PROFILE child set (an owner ruling's per-subtype lifecycle): a group or site
-        // id is not found here, so it never runs the base-table half of the update below. The prior
-        // published state (WU-B2) rides the same projection — it detects the false→true transition.
+        // id is not found here, so it never runs the base-table half of the update below.
         var existing = await writeDb.ProfileBlogPosts
             .Where(p => p.BlogPostId == dto.BlogPostId)
-            .Select(p => new { p.AuthorId, p.IsPublished })
+            .Select(p => new { p.AuthorId })
             .FirstOrDefaultAsync();
 
         if (existing is null)
@@ -136,14 +135,13 @@ public class ServerBlogPostWriteService(
         // Ownership gate on the optional story link (WU-B2) — same control as the create path.
         await EnsureLinkedStoryOwnedAsync(dto.StoryId, userId);
 
-        bool wasPublished = existing.IsPublished;
-
         string sanitizedContent = sanitizer.Sanitize(dto.Content);
 
         // One transaction, so an edit whose story link is refused changes nothing.
+        bool publishes;
         try
         {
-            await WriteTransaction.RunAsync(writeDb, async () =>
+            publishes = await WriteTransaction.RunAsync(writeDb, async () =>
             {
                 // Base-table columns: Title and Content only (author_id never changes after creation).
                 int updated = await writeDb.BlogPosts
@@ -154,6 +152,11 @@ public class ServerBlogPostWriteService(
                 // Deleted after its check: the same answer as a missing one.
                 if (updated == 0) throw new KeyNotFoundException($"Blog post {dto.BlogPostId} not found.");
 
+                // Read once the update above holds the post's row, so of two saves at once that publish it the
+                // second finds it published and tells nobody again.
+                bool wasPublished = await writeDb.ProfileBlogPosts
+                    .Where(p => p.BlogPostId == dto.BlogPostId).Select(p => p.IsPublished).SingleAsync();
+
                 // Child-table columns: discovery + profile-specific fields.
                 await writeDb.ProfileBlogPosts
                     .Where(p => p.BlogPostId == dto.BlogPostId)
@@ -163,6 +166,7 @@ public class ServerBlogPostWriteService(
                         .SetProperty(p => p.LastUpdatedDate, DateTime.UtcNow)
                         .SetProperty(p => p.HasSpoilers,     dto.HasSpoilers)
                         .SetProperty(p => p.StoryId,         dto.StoryId));
+                return !wasPublished && dto.IsPublished;
             });
         }
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, LinkedStoryForeignKey))
@@ -174,7 +178,7 @@ public class ServerBlogPostWriteService(
         // false→true edge — drafts stay silent, and a republish after unpublish re-notifies
         // (intentional; the create-core's unread-dedup absorbs back-to-back bursts). Recipient
         // resolution + 13>14>15>16 precedence live in NotifyNewProfileBlogPostAsync.
-        if (!wasPublished && dto.IsPublished)
+        if (publishes)
         {
             try
             {
@@ -442,18 +446,14 @@ public class ServerBlogPostWriteService(
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
 
-        var existing = await writeDb.SiteBlogPosts
-            .Where(p => p.BlogPostId == dto.BlogPostId)
-            .Select(p => new { p.IsPublished, p.NotifiedAtUtc })
-            .FirstOrDefaultAsync();
-
-        if (existing is null)
+        // Probed first: another subtype's id must not run the base-table half of the update below.
+        if (!await writeDb.SiteBlogPosts.AnyAsync(p => p.BlogPostId == dto.BlogPostId))
             throw new KeyNotFoundException($"Site announcement {dto.BlogPostId} not found.");
 
         string sanitizedContent = sanitizer.Sanitize(dto.Content);
 
         // One transaction, so a delete waits for both halves and nothing is announced that was not stored.
-        await WriteTransaction.RunAsync(writeDb, async () =>
+        bool announces = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             // Base-table columns: Title and Content only (author_id never changes after creation).
             int updated = await writeDb.BlogPosts
@@ -464,6 +464,10 @@ public class ServerBlogPostWriteService(
             // Deleted after its check: the same answer as a missing one.
             if (updated == 0) throw new KeyNotFoundException($"Site announcement {dto.BlogPostId} not found.");
 
+            // Read under the update's row lock, as in UpdateBlogPostAsync.
+            var stored = await writeDb.SiteBlogPosts
+                .Where(p => p.BlogPostId == dto.BlogPostId).Select(p => new { p.IsPublished, p.NotifiedAtUtc }).SingleAsync();
+
             // Child-table columns.
             await writeDb.SiteBlogPosts
                 .Where(p => p.BlogPostId == dto.BlogPostId)
@@ -471,14 +475,16 @@ public class ServerBlogPostWriteService(
                     .SetProperty(p => p.IsPublished,     dto.IsPublished)
                     .SetProperty(p => p.LastUpdatedDate, DateTime.UtcNow)
                     .SetProperty(p => p.NotifyAllUsers,  dto.NotifyAllUsers));
+
+            // Fire-once guard (SiteBlogPost.NotifiedAtUtc doc): only the false→true publish
+            // transition, only when NotifyAllUsers is set, and only if it hasn't already fired — a
+            // later edit (including flipping NotifyAllUsers back on after the first fan-out) never
+            // re-notifies. There is no quiet-period debounce here (unlike BasePoll's edit-notification
+            // sweep) — a single staff post either announces once or it doesn't.
+            return !stored.IsPublished && dto.IsPublished && dto.NotifyAllUsers && stored.NotifiedAtUtc is null;
         });
 
-        // Fire-once guard (SiteBlogPost.NotifiedAtUtc doc): only the false→true publish
-        // transition, only when NotifyAllUsers is set, and only if it hasn't already fired — a
-        // later edit (including flipping NotifyAllUsers back on after the first fan-out) never
-        // re-notifies. There is no quiet-period debounce here (unlike BasePoll's edit-notification
-        // sweep) — a single staff post either announces once or it doesn't.
-        if (existing.IsPublished == false && dto.IsPublished && dto.NotifyAllUsers && existing.NotifiedAtUtc is null)
+        if (announces)
             await FireAnnouncementFanOutAsync(dto.BlogPostId, userId);
     }
 

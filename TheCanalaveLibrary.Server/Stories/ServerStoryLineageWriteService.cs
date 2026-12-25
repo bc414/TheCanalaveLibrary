@@ -14,14 +14,12 @@ namespace TheCanalaveLibrary.Server;
 /// <para><b>Producer of <c>UserStat.AcknowledgedAsInspirationCount</c> (WU-StatBadgeProducers)</b> —
 /// type id 1 ("Inspired By") only, counted toward the TARGET story's author (the person who
 /// inspired), guarded against same-author links. Increments on <see cref="ApproveLineageAsync"/>,
-/// which enforces a genuine Pending→Approved transition with a conditional write (<c>WHERE status =
-/// Pending</c>; anything else is a <see cref="StoryLineageValidationException"/> — WU-CounterSymmetry;
-/// before it, approve had no precondition and a double approve counted twice). A self-owned link
+/// which only ever answers a Pending request. A self-owned link
 /// auto-approves via <see cref="RequestLineageAsync"/> instead, but is always same-author and so never
 /// passes the guard, meaning no increment call is needed there. Decrements on
-/// <see cref="RejectLineageAsync"/> / <see cref="DeleteLineageAsync"/> only when the row was Approved
-/// beforehand — the transition-delta rule (<c>layer2-services.md</c>) — since both methods can act on
-/// an already-Approved row by design (revoking or removing an approved link).</para>
+/// <see cref="DeleteLineageAsync"/> only when the row was Approved beforehand — the transition-delta
+/// rule (<c>layer2-services.md</c>); <see cref="RejectLineageAsync"/> answers a Pending request, which
+/// was never counted.</para>
 /// </summary>
 public class ServerStoryLineageWriteService(
     ApplicationDbContext writeDb,
@@ -145,36 +143,40 @@ public class ServerStoryLineageWriteService(
         }
     }
 
+    /// <summary>
+    /// Stores the answer of the target story's owner to a request still Pending, as one conditional write, and returns
+    /// the source story's author. Of two answers at once (a double click, or two tabs) the first holds: the second
+    /// finds no Pending row and is refused as it is after the first, before it moves a counter or tells anyone.
+    /// </summary>
+    private async Task<int?> AnswerAsync(int sourceStoryId, int targetStoryId, short typeId, int userId, StoryLineageStatus answer)
+    {
+        IQueryable<StoryLineage> link = writeDb.StoryLineages.Where(l =>
+            l.SourceStoryId == sourceStoryId && l.TargetStoryId == targetStoryId && l.RelationshipTypeId == typeId);
+
+        // Read before the write: a read that fails after it would refuse an answer that is stored.
+        var stories = await link.Select(l => new { SourceAuthorId = l.SourceStory.AuthorId, TargetAuthorId = l.TargetStory.AuthorId })
+            .SingleOrDefaultAsync();
+        if (stories is null) throw new KeyNotFoundException("Lineage link not found.");
+        if (stories.TargetAuthorId != userId)
+            throw new UnauthorizedAccessException("You must own the target story to answer a lineage request.");
+
+        int answered = await WriteTransaction.RunAsync(writeDb, () => link
+            .Where(l => l.StatusId == StoryLineageStatus.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.StatusId, answer)));
+        if (answered > 0) return stories.SourceAuthorId;
+
+        if (!await link.AnyAsync()) throw new KeyNotFoundException("Lineage link not found.");
+        throw new StoryLineageValidationException(["This lineage request is no longer pending."]);
+    }
+
     public async Task ApproveLineageAsync(int sourceStoryId, int targetStoryId, short typeId)
     {
         int userId = RequireAuthenticatedUser();
+        int? requesterId = await AnswerAsync(sourceStoryId, targetStoryId, typeId, userId, StoryLineageStatus.Approved);
 
-        StoryLineage? link = await writeDb.StoryLineages.FindAsync(sourceStoryId, targetStoryId, typeId);
-        if (link is null) throw new KeyNotFoundException("Lineage link not found.");
+        await AdjustInspirationCounterAsync(typeId, userId, requesterId, delta: 1);
 
-        Story? target = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == targetStoryId);
-        if (target is null || target.AuthorId != userId)
-            throw new UnauthorizedAccessException("You must own the target story to approve a lineage request.");
-
-        // Read before the write: a read that fails after it would refuse an approval that is stored.
-        Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId);
-
-        // Pending → Approved only, as one conditional write (the AcceptAsync guard shape, made
-        // race-proof). This method used to overwrite the status unconditionally, so a double approve
-        // (a double click, or two tabs) incremented AcknowledgedAsInspirationCount twice and sent a
-        // second StoryLineageApproved — and approving an already-Approved self-owned link did the same.
-        // The loser of a race finds no Pending row and is refused like a sequential re-approve.
-        int approved = await WriteTransaction.RunAsync(writeDb, () => writeDb.StoryLineages
-            .Where(l => l.SourceStoryId == sourceStoryId && l.TargetStoryId == targetStoryId
-                        && l.RelationshipTypeId == typeId && l.StatusId == StoryLineageStatus.Pending)
-            .ExecuteUpdateAsync(s => s.SetProperty(l => l.StatusId, StoryLineageStatus.Approved)));
-
-        if (approved == 0)
-            throw new StoryLineageValidationException(["This lineage request is no longer pending."]);
-
-        await AdjustInspirationCounterAsync(typeId, target.AuthorId, source?.AuthorId, delta: 1);
-
-        if (source?.AuthorId is int sourceAuthorId)
+        if (requesterId is int sourceAuthorId)
         {
             try
             {
@@ -193,29 +195,12 @@ public class ServerStoryLineageWriteService(
     {
         int userId = RequireAuthenticatedUser();
 
-        StoryLineage? link = await writeDb.StoryLineages.FindAsync(sourceStoryId, targetStoryId, typeId);
-        if (link is null) throw new KeyNotFoundException("Lineage link not found.");
-
-        Story? target = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == targetStoryId);
-        if (target is null || target.AuthorId != userId)
-            throw new UnauthorizedAccessException("You must own the target story to reject a lineage request.");
-
-        // Transition-delta: this method carries no status precondition, so it can act on an
-        // already-Approved row — capture that BEFORE mutating, so the counter only unwinds a
-        // genuine Approved→Rejected transition, never a Pending→Rejected one (never counted).
-        bool wasApproved = link.StatusId == StoryLineageStatus.Approved;
-        Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId); // before the write, as in ApproveLineageAsync
-
         // Kept as a Rejected row (not deleted) for the audit trail and so a later re-request reuses
         // the composite key. The row is NOT a spam guard: the source author can delete it and ask
         // again. Re-request notification spam is bounded by the RepeatRequest bucket in
         // RequestLineageAsync (owner ruling). No notification (silent rejection, matching the
-        // moderation model).
-        link.StatusId = StoryLineageStatus.Rejected;
-        await writeDb.SaveChangesAsync();
-
-        if (wasApproved)
-            await AdjustInspirationCounterAsync(typeId, target.AuthorId, source?.AuthorId, delta: -1);
+        // moderation model), and no counter: a Pending link was never counted.
+        await AnswerAsync(sourceStoryId, targetStoryId, typeId, userId, StoryLineageStatus.Rejected);
     }
 
     public async Task DeleteLineageAsync(int sourceStoryId, int targetStoryId, short typeId)
@@ -230,9 +215,9 @@ public class ServerStoryLineageWriteService(
         Story? source = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == sourceStoryId);
         if (source is null || source.AuthorId != userId)
             throw new UnauthorizedAccessException("You must own the source story to remove a lineage link.");
-        Story? target = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == targetStoryId); // before the write, as in ApproveLineageAsync
+        Story? target = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == targetStoryId); // before the write, as in AnswerAsync
 
-        // Transition-delta — same reasoning as RejectLineageAsync: the status is the one the delete
+        // Transition-delta: only an Approved link was counted. The status is the one the delete
         // removed, returned by the delete itself, so a concurrent delete's loser removes nothing and
         // moves no counter.
         List<bool> wasApproved = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.SqlQuery<bool>($"""

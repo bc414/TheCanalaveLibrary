@@ -328,62 +328,71 @@ public class ServerChapterWriteService(
 
     public async Task SetPublishedAsync(int chapterId, bool isPublished)
     {
-        Chapter? chapter = await writeDb.Chapters
-            .Include(c => c.Story)
-            .FirstOrDefaultAsync(c => c.ChapterId == chapterId);
-        if (chapter is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
-
         int userId = ActiveUser.RequireUserId();
-        if (chapter.Story.AuthorId != userId)
-            throw new UnauthorizedAccessException("You must be the author of this story.");
 
-        // The new-chapter fan-out fires on the chapter's FIRST publication only — exactly the call
-        // that performs the FirstPublishedDate null→non-null stamp below (the anchor and the anti-bump
-        // rider, owner rulings: first publication only, permanently, per artifact). Republish never qualifies.
-        bool firstPublication = isPublished && !chapter.IsPublished && chapter.FirstPublishedDate is null;
-
-        if (isPublished && !chapter.IsPublished)
+        (Chapter stored, bool isFirst) = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // Chapter anchor (owner ruling): stamped on the FIRST publish only and never moved — unpublish and
-            // republish both keep it (??=). Every version still unstamped becomes publicly readable
-            // at this moment, so each gets its per-version provenance date too — tracked, so the
-            // stamps commit in the same SaveChanges as the flag. Unpublish touches no date.
-            DateTime now = DateTime.UtcNow;
-            chapter.FirstPublishedDate ??= now;
-            List<ChapterContent> unstamped = await writeDb.ChapterContents
-                .Where(cc => cc.ChapterId == chapterId && cc.PublishDate == null)
-                .ToListAsync();
-            foreach (ChapterContent version in unstamped)
-                version.PublishDate = now;
-        }
+            // Locked until the commit, before it is read, as AddAlternateVersionAsync locks it: of two publishes at
+            // once the second finds the chapter published, and a version added meanwhile is stamped with the others.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM chapters WHERE chapter_id = {chapterId} FOR NO KEY UPDATE");
+            Chapter? chapter = await writeDb.Chapters
+                .Include(c => c.Story)
+                .FirstOrDefaultAsync(c => c.ChapterId == chapterId);
+            if (chapter is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
 
-        chapter.IsPublished = isPublished;
-        await writeDb.SaveChangesAsync();
+            if (chapter.Story.AuthorId != userId)
+                throw new UnauthorizedAccessException("You must be the author of this story.");
+
+            // The new-chapter fan-out fires on the chapter's FIRST publication only — exactly the call
+            // that performs the FirstPublishedDate null→non-null stamp below (the anchor and the anti-bump
+            // rider, owner rulings: first publication only, permanently, per artifact). Republish never qualifies.
+            bool firstPublication = isPublished && !chapter.IsPublished && chapter.FirstPublishedDate is null;
+
+            if (isPublished && !chapter.IsPublished)
+            {
+                // Chapter anchor (owner ruling): stamped on the FIRST publish only and never moved — unpublish and
+                // republish both keep it (??=). Every version still unstamped becomes publicly readable
+                // at this moment, so each gets its per-version provenance date too — tracked, so the
+                // stamps commit in the same SaveChanges as the flag. Unpublish touches no date.
+                DateTime now = DateTime.UtcNow;
+                chapter.FirstPublishedDate ??= now;
+                List<ChapterContent> unstamped = await writeDb.ChapterContents
+                    .Where(cc => cc.ChapterId == chapterId && cc.PublishDate == null)
+                    .ToListAsync();
+                foreach (ChapterContent version in unstamped)
+                    version.PublishDate = now;
+            }
+
+            chapter.IsPublished = isPublished;
+            await writeDb.SaveChangesAsync();
+            return (chapter, firstPublication);
+        });
 
         // Story.WordCount counts published chapters only, so the publish and
         // unpublish transitions are where a chapter's words enter and leave it — and the author's
         // WordsWritten by the same delta. Idempotent: a no-change call refreshes to delta 0.
         // (Story.ChapterCount is not a stored column — projections compute it from
         // Chapters.Count(IsPublished) — so there is no chapter count to maintain.)
-        await RefreshStoryWordCountAsync(chapter.StoryId);
+        await RefreshStoryWordCountAsync(stored.StoryId);
 
         // New-chapter fan-out (type 10), best-effort post-commit. Default, not an owner ruling:
         // only while the story itself is publicly published — the explicit status
         // predicate, NOT StoryVisibilityGuard, whose author clause would call a Draft "visible" to the
         // publishing author. A chapter first-published while its story is unpublished therefore never
         // notifies: its anchor is already stamped when the story later goes live.
-        if (firstPublication
-            && StoryLifecycle.IsPublished(chapter.Story.StoryStatusId)
-            && !chapter.Story.IsTakenDown)
+        if (isFirst
+            && StoryLifecycle.IsPublished(stored.Story.StoryStatusId)
+            && !stored.Story.IsTakenDown)
         {
             try
             {
-                await notifications.NotifyNewChapterAsync(chapter.StoryId, chapter.ChapterId, userId);
+                await notifications.NotifyNewChapterAsync(stored.StoryId, chapterId, userId);
             }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "NewChapterOnFollowedStory notification failed for chapter {ChapterId} of story {StoryId}",
-                    chapter.ChapterId, chapter.StoryId);
+                    chapterId, stored.StoryId);
             }
         }
     }

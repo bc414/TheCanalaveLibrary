@@ -573,11 +573,9 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
-    public async Task RejectLineage_PreviouslyApproved_DecrementsCounter()
+    public async Task RejectLineage_PreviouslyApproved_IsRefused_AndKeepsTheApprovalAndItsCount()
     {
-        // RejectLineageAsync can act on an already-Approved row (no status guard in the write
-        // service) — the producer must still only decrement on a genuine Approved→not-Approved
-        // transition, mirroring the UserStoryInteraction transition-delta rule.
+        // A page opened before another tab approved the request still offers Reject.
         await SeedUserStatAsync(_otherUserId);
         int sourceStoryId = await SeedStoryAsync(authorId: _authorId);
         int targetStoryId = await SeedStoryAsync(authorId: _otherUserId);
@@ -588,10 +586,11 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
         await ApproveLineageAsync(sourceStoryId, targetStoryId, 1);
         (await LoadInspirationCounterAsync(_otherUserId)).Should().Be(1);
 
-        await RejectLineageAsync(sourceStoryId, targetStoryId, 1);
+        await FluentActions.Awaiting(() => RejectLineageAsync(sourceStoryId, targetStoryId, 1))
+            .Should().ThrowAsync<StoryLineageValidationException>().WithMessage("*no longer pending*");
 
-        (await LoadInspirationCounterAsync(_otherUserId)).Should().Be(0,
-            "the link WAS approved, so rejecting it must undo the counter");
+        (await GetRawLineageAsync(sourceStoryId, targetStoryId, 1))!.StatusId.Should().Be(StoryLineageStatus.Approved);
+        (await LoadInspirationCounterAsync(_otherUserId)).Should().Be(1);
     }
 
     [Fact]

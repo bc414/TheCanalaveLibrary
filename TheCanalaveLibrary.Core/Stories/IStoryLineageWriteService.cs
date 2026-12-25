@@ -37,19 +37,17 @@ public interface IStoryLineageWriteService : IStoryLineageReadService
     /// Approves a Pending request. Caller must own the <b>target</b> story — throws
     /// <see cref="UnauthorizedAccessException"/> otherwise; throws <see cref="KeyNotFoundException"/>
     /// if no such link exists, and <see cref="StoryLineageValidationException"/> when the link is not
-    /// Pending (already approved or rejected — including the loser of two concurrent approves), so the
+    /// Pending (already approved or rejected — including the later of two answers at once), so the
     /// inspiration counter and the notification fire once per approval. Sends a best-effort
     /// <c>StoryLineageApproved</c> notification to the source story's author.
     /// </summary>
     Task ApproveLineageAsync(int sourceStoryId, int targetStoryId, short typeId);
 
     /// <summary>
-    /// Rejects a link (kept as a <see cref="StoryLineageStatus.Rejected"/> row, not deleted — an
-    /// audit trail, and a later re-request reuses the composite key). <b>There is no status
-    /// precondition</b> (unlike <see cref="ApproveLineageAsync"/>): the only UI entry point,
-    /// <c>MyStoryLineagesPage</c>'s incoming-requests list, offers it on Pending rows, but a direct
-    /// call on an Approved link is accepted and unwinds the target author's inspiration counter (the
-    /// transition-delta rule), and on an already-Rejected row it changes nothing. The row is not a
+    /// Rejects a Pending request (kept as a <see cref="StoryLineageStatus.Rejected"/> row, not deleted — an
+    /// audit trail, and a later re-request reuses the composite key). Refused like
+    /// <see cref="ApproveLineageAsync"/> once the link is not Pending, so a page opened before another tab
+    /// approved it does not take the approval back. The row is not a
     /// spam guard (the source author can delete it and ask again); re-request notification spam is
     /// bounded by <see cref="RequestLineageAsync"/>'s <see cref="WriteActionKind.RepeatRequest"/>
     /// bucket (owner ruling). Caller must own the <b>target</b> story. No notification (silent

@@ -90,6 +90,32 @@ public class NewChapterNotificationTests(PostgresFixture postgres) : Integration
     }
 
     [Fact]
+    public async Task TheSecondOfTwoPublishesAtOnce_NotifiesNobody_AndKeepsTheFirstsDate()
+    {
+        int chapterId = await CreateChapterAsync(_storyId);
+
+        await WhileUncommittedAsync("UPDATE chapters SET is_published = TRUE, first_published_date = '2026-01-01Z'",
+            () => SetPublishedAsync(chapterId, true));
+
+        (await LoadType10Async()).Should().BeEmpty("the first publish tells the followers");
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapters WHERE first_published_date = '2026-01-01Z'")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AVersionAddedAsTheChapterIsPublished_GetsItsDateWithTheOthers()
+    {
+        int chapterId = await CreateChapterAsync(_storyId);
+
+        await WhileUncommittedAsync("""
+            SELECT 1 FROM chapters FOR NO KEY UPDATE;
+            INSERT INTO chapter_contents (chapter_id, author_id, sort_order, chapter_text, word_count)
+            SELECT chapter_id, author_id, 1, chapter_text, word_count FROM chapter_contents
+            """, () => SetPublishedAsync(chapterId, true));
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM chapter_contents WHERE publish_date IS NOT NULL")).Should().Be(2);
+    }
+
+    [Fact]
     public async Task AlternateVersion_PrimarySwitch_AndContentEdit_NeverNotify()
     {
         int chapterId = await CreateChapterAsync(_storyId);

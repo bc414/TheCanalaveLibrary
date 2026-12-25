@@ -1256,9 +1256,9 @@ next id: TA-0481
 - added: 2026-12-24
 
 ### TA-0437 · bug · An author cannot take back the approval of a lineage link to their story
-- do: the Story Lineage page lists the links to one's own stories that one has approved, each with a way to take the approval back
-- why: the service takes back an approved link, but the page offers it only while the request waits, and says `No pending requests.` once it is approved, so a link approved by mistake stands for good on another author's story; seen by the author of the use pass of 2026-12-24
-- code: TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Server/Stories/ServerStoryLineageReadService.cs, TheCanalaveLibrary.Core/Stories/IStoryLineageReadService.cs
+- do: the Story Lineage page lists the links to one's own stories that one has approved, each with a way to take the approval back, and the write behind it takes back an approval that still stands, and its count with it
+- why: the page offers an answer only while the request waits, and says `No pending requests.` once it is approved, and the service refuses Reject on an approved link, so that a page opened before another tab approved the request does not undo the approval; nothing takes one back, and a link approved by mistake stands for good on another author's story; seen by the author of the use pass of 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Server/Stories/ServerStoryLineageReadService.cs, TheCanalaveLibrary.Core/Stories/IStoryLineageReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Core/Stories/IStoryLineageWriteService.cs, TheCanalaveLibrary.Server/Stories/StoryLineageEndpoints.cs, TheCanalaveLibrary.Client/Stories/ClientStoryLineageWriteService.cs
 - added: 2026-12-24
 
 ### TA-0438 · bug · On a phone a conversation can hardly be read, and a reply of a few lines cannot be sent
@@ -1491,12 +1491,6 @@ next id: TA-0481
 - do: what someone types in a story's, a chapter's, a blog post's, a group post's or a site announcement's editor between the press that saves it and the page's leaving is not lost once the save is accepted: it is kept on the device and offered when that editor next opens, or the form takes no typing from the press on
 - why: only the button is disabled while the save is on its way; the accepted save clears the form's backup from the device, and the page then leaves or loads itself anew with the text that was sent, so on a slow connection the rest of a sentence is gone with no way back; found by TA-0296's builder on 2026-12-24, by reading, not driven, older than that item; TA-0379 has the same for the boxes and the smaller forms
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
-- added: 2026-12-24
-
-### TA-0478 · bug · A decision on a recommendation, a credit or a lineage link replaces another stored at that moment
-- do: every change of the state of a recommendation, a credit or a lineage link is decided on what is stored as it is saved, so that the second of two at once gets the answer it gets when the other came first, changes nothing and tells nobody: a recommendation that its writer revises or deletes as its story's author removes it stays removed, one removed at that moment is not made a Hidden Gem or spotlighted, and a credit or a link that is accepted and declined at once keeps the first answer, with its counter
-- why: each loads the row, checks its state and saves without a lock, so a revision puts a removal back to live and the removed text is shown on the story again, a delete takes away the row that keeps its writer from posting another, a Hidden Gem stays on the removed recommendation and takes one of its writer's places, and an acceptance replaces a refusal; seen on 2026-12-24 by the finishers of TA-0333 and TA-0381 in throwaway interleaving tests for the revision and the delete beside the removal and for Accept beside a Decline, the revision found by TA-0381's correctness reviewer; the Hidden Gem, the spotlight and the lineage link by reading; older than those items
-- code: TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs
 - added: 2026-12-24
 
 ### TA-0479 · bug · Two votes of one person on one poll at the same moment store the choices of both

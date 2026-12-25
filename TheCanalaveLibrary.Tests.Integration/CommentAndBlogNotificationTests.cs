@@ -439,6 +439,19 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
         (await CountNotificationsAsync(followerId, NotificationTypeEnum.NewBlogPostByFollowedUser)).Should().Be(2);
     }
 
+    [Fact]
+    public async Task TheSecondOfTwoPublishesAtOnce_FiresNothing()
+    {
+        int followerId = await SeedUserAsync("Follower");
+        await SeedFollowAsync(followerId, _authorId, receiveAlerts: true);
+        int postId = await CreateProfilePostAsync(_authorId);
+
+        await WhileUncommittedAsync("UPDATE base_blog_posts SET title = 'Theirs'; UPDATE profile_blog_posts SET is_published = TRUE",
+            () => UpdateProfilePostAsync(postId, isPublished: true));
+
+        (await CountNotificationsAsync(followerId)).Should().Be(0, "the first publish tells the followers");
+    }
+
     // ── StoryId ownership gate ───────────────────────────────────────────────────
 
     [Fact]

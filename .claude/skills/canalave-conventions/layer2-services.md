@@ -1364,7 +1364,7 @@ pre-publication gate was rejected: `.claude/rules/features/recommendations.md`.
 - **Flag invariant:** `IsHiddenGem`/`IsHighlightedByAuthor` are only ever true on Approved recs.
   Both lifecycle exits clear both flags (slots freed); return to Approved does NOT restore them;
   both setters refuse on non-Approved.
-- Story-author authorization goes through `ServerRecommendationWriteService.RequireStoryAuthorAsync`
+- Story-author authorization goes through `ServerRecommendationWriteService.LockAsStoryAuthorAsync`
   (`Stories.AnyAsync(s => s.StoryId == rec.StoryId && s.AuthorId == userId)`); co-authors
   deliberately excluded until the dormant `CoAuthor` feature is built.
 - Deliberate asymmetry with comment removal: `.claude/rules/features/recommendations.md`.
@@ -2387,6 +2387,12 @@ once among them, still throws. A number read as `MAX + 1` cannot be
 resolved in the statement at Read Committed: its create locks the parent row (`FOR NO KEY UPDATE`)
 before the read, so the next create waits and reads the number after it, while the unique index stays
 the guarantee.
+
+**A change of status decided on a loaded row locks that row before it loads it** (`FOR NO KEY UPDATE`, or the lock
+its cluster shares, inside `WriteTransaction.RunAsync`), unless its statement names the status it may leave
+(`WHERE status_id = Pending`) and a refusal, a counter or a notification goes by its rows-affected. On a plain load,
+the second of two decisions at once replaces the first, which its actor was told had been stored.
+`UnlockedDecisionTests` finds a method that reads or sets a loaded row's status, and saves it, without a lock.
 
 **A tracked save whose row was deleted since it was read answers as the same call does once it is gone.**
 `ApplicationDbContext` turns EF's `DbUpdateConcurrencyException` into `RowDeletedException`, a

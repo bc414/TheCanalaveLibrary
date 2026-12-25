@@ -126,8 +126,8 @@ public class ServerExternalVerificationWriteService(
         if (link.Story.AuthorId != userId)
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
-        // A verified link has nothing to request: an editor left open while a moderator approved it
-        // still offers the button, and the reset below would undo the approval.
+        // A verified link has nothing to request, though an editor left open while a moderator approved it
+        // still offers the button: nothing is charged for it.
         if (link.VerificationStatus == VerificationStatusEnum.Verified)
             return;
 
@@ -147,11 +147,17 @@ public class ServerExternalVerificationWriteService(
         rateLimit.EnsureAllowed(WriteActionKind.VerificationRequest, userId);
 
         // Back to pending, clearing the prior review, as the account tier's re-submit does: the link
-        // queue lists only Unverified links, so a Rejected link left Rejected would never reach it.
-        link.VerificationStatus = VerificationStatusEnum.Unverified;
-        link.DateVerificationRequested = DateTime.UtcNow;
-        link.RejectionReason = null;
-        await writeDb.SaveChangesAsync();
+        // queue lists only Unverified links, so a Rejected link left Rejected would never reach it. The
+        // write itself leaves a verified link alone, since a moderator may have approved it meanwhile.
+        DateTime now = DateTime.UtcNow;
+        int requested = await WriteTransaction.RunAsync(writeDb, () => writeDb.StoryExternalLinks
+            .Where(l => l.StoryExternalLinkId == storyExternalLinkId && l.VerificationStatus != VerificationStatusEnum.Verified)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(l => l.VerificationStatus, VerificationStatusEnum.Unverified)
+                .SetProperty(l => l.DateVerificationRequested, now)
+                .SetProperty(l => l.RejectionReason, (string?)null)));
+        if (requested == 0 && !await writeDb.StoryExternalLinks.AnyAsync(l => l.StoryExternalLinkId == storyExternalLinkId))
+            throw new KeyNotFoundException($"Story link {storyExternalLinkId} was not found.");
     }
 
     // ── Moderator — account tier ──────────────────────────────────────────────────

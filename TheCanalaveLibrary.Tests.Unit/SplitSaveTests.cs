@@ -47,7 +47,6 @@ public class SplitSaveTests
             .Should().BeEquivalentTo(
             [
                 "ServerStoryWriteService.cs StoreNewStoryAsync", // it stores a new story
-                "ServerRecommendationWriteService.cs EditAsync", // its form has one field
             ], "of two saves at once, each would leave a part");
 
     [Theory]
@@ -123,7 +122,7 @@ public class SplitSaveTests
             && !Regex.IsMatch(method, @"FOR NO KEY UPDATE|\bLock\w+Async\("));
 
     /// <summary>The names of the source's methods whose text the condition holds for.</summary>
-    private static IEnumerable<string> MethodsWhere(string source, Func<string, bool> condition) =>
+    internal static IEnumerable<string> MethodsWhere(string source, Func<string, bool> condition) =>
         Regex.Split(source, @"(?m)^(?=    (?:public|private|protected|internal)\b[^\n=;]*\()")
             .Where(condition)
             .Select(method => Regex.Match(method, @"(\w+)(?:<\w+>)?\(").Groups[1].Value);

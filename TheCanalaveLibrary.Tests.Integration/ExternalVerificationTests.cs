@@ -467,6 +467,39 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
             .VerificationStatus.Should().Be(VerificationStatusEnum.Verified, "a stale click must not undo a moderator's approval");
     }
 
+    [Theory]
+    [InlineData(VerificationStatusEnum.Rejected, VerificationStatusEnum.Verified, VerificationStatusEnum.Verified)]
+    [InlineData(VerificationStatusEnum.Unverified, VerificationStatusEnum.Rejected, VerificationStatusEnum.Unverified)]
+    public async Task RequestLinkVerificationAsync_WhileAModeratorDecides_KeepsAnApprovalAndAsksAnewAfterARejection(
+        VerificationStatusEnum read, VerificationStatusEnum decided, VerificationStatusEnum expected)
+    {
+        int linkId = await SeedExternalLinkAsync(await SeedStoryAsync(_authorId), requestedAt: DateTime.UtcNow);
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+        await ExecuteAsync($"UPDATE story_external_links SET verification_status = {(short)read}");
+
+        SetActiveUser(_authorId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await WhileUncommittedAsync($"UPDATE story_external_links SET verification_status = {(short)decided}, rejection_reason = 'No'",
+            () => scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>().RequestLinkVerificationAsync(linkId));
+
+        using IServiceScope verifyScope = Factory.Services.CreateScope();
+        verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().StoryExternalLinks.Single()
+            .VerificationStatus.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task RequestLinkVerificationAsync_AsTheLinkIsRemoved_IsNotFound()
+    {
+        int linkId = await SeedExternalLinkAsync(await SeedStoryAsync(_authorId));
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+
+        SetActiveUser(_authorId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await FluentActions.Awaiting(() => WhileUncommittedAsync("DELETE FROM story_external_links",
+                () => scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>().RequestLinkVerificationAsync(linkId)))
+            .Should().ThrowAsync<KeyNotFoundException>().WithMessage($"Story link {linkId} was not found.");
+    }
+
     [Fact]
     public async Task AModeratorReviewingTheirOwnAccountAndLink_GetsNoOutcomeNotification()
     {

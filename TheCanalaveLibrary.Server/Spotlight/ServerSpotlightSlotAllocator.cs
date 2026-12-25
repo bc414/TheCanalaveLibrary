@@ -83,9 +83,12 @@ public class ServerSpotlightSlotAllocator(
         return slot.SlotId;
     }
 
-    public async Task RevokeSlotAsync(int slotId)
+    public Task RevokeSlotAsync(int slotId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         activeUser.RequireModerator();
+
+        // A redemption reads the slot under this lock, so of the two at once the second finds what the first stored.
+        await writeDb.Database.ExecuteSqlRawAsync(SpotlightLocks.BookingLockSql);
 
         SpotlightSlot? slot = await writeDb.SpotlightSlots.FirstOrDefaultAsync(s => s.SlotId == slotId);
         if (slot is null)
@@ -95,7 +98,7 @@ public class ServerSpotlightSlotAllocator(
 
         slot.Status = SpotlightSlotStatus.Revoked;
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     public async Task<int> GetRemainingMonthlyGrantCapacityAsync()
     {

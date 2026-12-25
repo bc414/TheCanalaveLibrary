@@ -128,6 +128,17 @@ public class SiteAnnouncementServiceTests(PostgresFixture postgres) : Integratio
     }
 
     [Fact]
+    public async Task Update_PublishedAsAnotherPublishLands_LeavesTheFanOutToThatOne()
+    {
+        int id = await CreatePostAsync(isPublished: false, notifyAllUsers: true);
+
+        await WhileUncommittedAsync("UPDATE base_blog_posts SET title = 'Theirs'; UPDATE site_blog_posts SET is_published = TRUE",
+            () => CallUpdateAsync(id, isPublished: true, notifyAllUsers: true));
+
+        (await GetSiteAnnouncementRecipientsAsync(id)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Update_AfterAlreadyNotified_DoesNotReNotify()
     {
         int id = await CreatePostAsync(isPublished: true, notifyAllUsers: true);

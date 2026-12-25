@@ -112,18 +112,31 @@ public class ServerStoryAcknowledgmentWriteService(
         }
     }
 
+    /// <summary>
+    /// Stores the credited user's answer to a credit still Pending, as one conditional write: of an accept and a
+    /// decline at once the first holds, and the second is refused as it is after the first.
+    /// </summary>
+    private async Task AnswerAsync(int storyId, int userId, short roleId, StoryAcknowledgmentStatus answer)
+    {
+        IQueryable<StoryAcknowledgment> credit = writeDb.StoryAcknowledgments.Where(a =>
+            a.StoryId == storyId && a.AcknowledgedUserId == userId && a.AcknowledgmentRoleId == roleId);
+
+        DateTime now = DateTime.UtcNow;
+        int answered = await WriteTransaction.RunAsync(writeDb, () => credit
+            .Where(a => a.StatusId == StoryAcknowledgmentStatus.Pending)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.StatusId, answer)
+                .SetProperty(a => a.DateResponded, now)));
+        if (answered > 0) return;
+
+        if (!await credit.AnyAsync()) throw new KeyNotFoundException("Acknowledgment not found.");
+        throw new StoryAcknowledgmentValidationException(["This credit is no longer pending."]);
+    }
+
     public async Task AcceptAsync(int storyId, short roleId)
     {
         int userId = RequireAuthenticatedUser();
-
-        StoryAcknowledgment? credit = await writeDb.StoryAcknowledgments.FindAsync(storyId, userId, roleId);
-        if (credit is null) throw new KeyNotFoundException("Acknowledgment not found.");
-        if (credit.StatusId != StoryAcknowledgmentStatus.Pending)
-            throw new StoryAcknowledgmentValidationException(["This credit is no longer pending."]);
-
-        credit.StatusId = StoryAcknowledgmentStatus.Accepted;
-        credit.DateResponded = DateTime.UtcNow;
-        await writeDb.SaveChangesAsync();
+        await AnswerAsync(storyId, userId, roleId, StoryAcknowledgmentStatus.Accepted);
 
         if (roleId != BetaReaderRoleId) return;
 
@@ -151,16 +164,9 @@ public class ServerStoryAcknowledgmentWriteService(
     {
         int userId = RequireAuthenticatedUser();
 
-        StoryAcknowledgment? credit = await writeDb.StoryAcknowledgments.FindAsync(storyId, userId, roleId);
-        if (credit is null) throw new KeyNotFoundException("Acknowledgment not found.");
-        if (credit.StatusId != StoryAcknowledgmentStatus.Pending)
-            throw new StoryAcknowledgmentValidationException(["This credit is no longer pending."]);
-
         // Kept as a Declined row (not deleted) — allows a later re-credit to reuse the row. No
         // counter change: a Pending credit was never counted, so there is nothing to undo.
-        credit.StatusId = StoryAcknowledgmentStatus.Declined;
-        credit.DateResponded = DateTime.UtcNow;
-        await writeDb.SaveChangesAsync();
+        await AnswerAsync(storyId, userId, roleId, StoryAcknowledgmentStatus.Declined);
     }
 
     public async Task RevokeAsync(int storyId, int acknowledgedUserId, short roleId)

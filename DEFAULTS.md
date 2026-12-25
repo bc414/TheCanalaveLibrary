@@ -35,10 +35,10 @@ next id: DF-0066
 - taken: 2026-12-01
 
 ### DF-0005 · convention · Which writes take the Spotlight booking lock
-- default: every transaction that books a spotlight placement against block capacity or the per-story cooldown, or releases a placement's slot ahead of the story delete that cascades the placement, takes the one shared `SpotlightLocks.BookingLockSql` advisory lock first
-- why: block capacity and the cooldown are count-then-insert checks no database constraint can hold, so only this lock serializes them, and nothing fails when a new writer forgets to take it
-- code: TheCanalaveLibrary.Server/Spotlight/SpotlightLocks.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightWriteService.cs, TheCanalaveLibrary.Server/Spotlight/SpotlightPlacementRelease.cs
-- taken: 2026-12-01
+- default: every transaction that books a spotlight placement against block capacity or the per-story cooldown, releases a placement's slot ahead of the story delete that cascades the placement, or revokes a slot takes the one shared `SpotlightLocks.BookingLockSql` advisory lock first
+- why: block capacity and the cooldown are count-then-insert checks no database constraint can hold, and a slot being booked must not be revoked, so only this lock serializes them, and nothing fails when a new writer forgets to take it
+- code: TheCanalaveLibrary.Server/Spotlight/SpotlightLocks.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightWriteService.cs, TheCanalaveLibrary.Server/Spotlight/SpotlightPlacementRelease.cs, TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs
+- taken: 2026-12-24
 
 ### DF-0006 · convention · Who holds a story's interaction bits when the interaction panel and other components show them
 - default: the host that renders a `UserStoryInteractionPanel` holds the one copy of the viewer's interaction state: it updates that copy from the panel's `OnStateSaved` after every flush the server accepted, re-reads it and passes the panel the new `State` after another component writes one of the panel's bits, and every sibling that derives from those bits reads the host's copy and never latches its own copy of a bit the panel can change
