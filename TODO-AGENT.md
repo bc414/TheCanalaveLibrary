@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0481
+next id: TA-0484
 
 ## Entries
 
@@ -1491,4 +1491,22 @@ next id: TA-0481
 - do: a moderator's approval or refusal of an outside account holds only for the address and the handle the queue showed them; where the member has asked with another one since, nothing is stored or sent, and the moderator is told that the request has changed and sees it as it is now
 - why: `DecideAccountAsync` names the request by its id alone and asks only whether it is still pending, so a member who sends another handle or address while the moderator has the profile open is verified for one nobody has looked at, and it is shown to readers as the author's confirmed account; seen by TA-0381's builder on the running app on 2026-12-24, the queue showing `gengarlover` and the press verifying `someone-else`, whose row was changed in the database since the request limit was spent; older than that item
 - code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ExternalVerificationEndpoints.cs, TheCanalaveLibrary.Client/Stories/ClientExternalVerificationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
+- added: 2026-12-24
+
+### TA-0481 · bug · A story saved from a recommendation as that recommendation is removed keeps the removed one as what led the reader to it
+- do: a recommendation that its story's author removes, or a moderator takes down, at the moment a reader saves the story from its card or reads the first chapter through its link is not recorded as what led the reader to the story, as it is not once it is gone, so that the next one they follow there is
+- why: `IsAttributableAsync` reads the recommendation's state and the record is stored by a later save without a lock, so the removal, which takes away the records it finds, misses this one; the first record holds, so another recommendation the reader then follows to the story is not recorded and they are never asked whether it helped; seen by TA-0478's builder on 2026-12-24 in a throwaway integration test for the card beside the author's removal, the link and the takedown by reading; older than that item
+- code: TheCanalaveLibrary.Server/Recommendations/RecommendationAttribution.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs
+- added: 2026-12-24
+
+### TA-0482 · bug · Closing a poll as its opening is moved into the future answers an internal error
+- do: closing a poll at the moment another save closes it or moves its opening into the future gets the answer it gets after that save, that only an open poll can be closed, and changes nothing
+- why: `ClosePollAsync` decides on the poll it has read and saves it without the lock that the poll's edit and delete take, so the check on the poll's dates refuses the save with a 500, and of two closes at once the second moves the closing time; seen by TA-0478's builder on 2026-12-24 in a throwaway integration test for the opening, the two closes by reading; older than that item, whose search found it in a file that TA-0479 was changing
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-24
+
+### TA-0483 · bug · A chapter's default version can be left rated above its story
+- do: the default version of a chapter is never rated above its story: lowering a story's rating below that of a default version is refused and names the chapter, and a version made the default at the moment another save rates it above the story, or lowers the story, gets the refusal it gets once that save is stored, whichever of the two comes second
+- why: a version's rating is held to the story's only where the version is saved or made the default, on rows read without a lock, and the story's edit never looks at its versions, so the chapter's own text stands behind the mature gate on a story rated below it; seen by TA-0478's correctness reviewer on the running app on 2026-12-24 for a version rated Mature in a transaction still open as it was made the default; the lowered story by TA-0478's finisher, by reading; older than that item
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
 - added: 2026-12-24
