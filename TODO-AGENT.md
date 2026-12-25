@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0480
+next id: TA-0481
 
 ## Entries
 
@@ -1503,4 +1503,10 @@ next id: TA-0480
 - do: of two votes that one person sends at once on a poll that allows several choices, the one saved last is stored whole, as it is when they come one after the other
 - why: `VoteAsync` adds and removes what differs from the votes it has read, without a lock, and where several choices are allowed no key refuses the result, so the tally counts a set that nobody sent; seen by TA-0333's finisher on 2026-12-24 in a throwaway integration test, where a vote for the first option stored during one for the second and third left all three; a person who has not voted has no row of their own to lock, and which lock a vote takes on its poll is also what TA-0292 changes
 - code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-24
+
+### TA-0480 · bug · A moderator's approval of an outside account takes in a handle or address changed since the queue was read
+- do: a moderator's approval or refusal of an outside account holds only for the address and the handle the queue showed them; where the member has asked with another one since, nothing is stored or sent, and the moderator is told that the request has changed and sees it as it is now
+- why: `DecideAccountAsync` names the request by its id alone and asks only whether it is still pending, so a member who sends another handle or address while the moderator has the profile open is verified for one nobody has looked at, and it is shown to readers as the author's confirmed account; seen by TA-0381's builder on the running app on 2026-12-24, the queue showing `gengarlover` and the press verifying `someone-else`, whose row was changed in the database since the request limit was spent; older than that item
+- code: TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ExternalVerificationEndpoints.cs, TheCanalaveLibrary.Client/Stories/ClientExternalVerificationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
 - added: 2026-12-24
