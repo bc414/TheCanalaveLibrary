@@ -122,7 +122,8 @@ else
         <div class="mb-4">
             <DraftAutosave @ref="_autosave" @key="@DraftKey"
                            DraftKey="@DraftKey"
-                           Capture="CaptureDraftAsync"
+                           Fields="DraftFields"
+                           Texts="DraftTextsAsync"
                            OnRestore="RestoreDraftAsync" />
         </div>
 
@@ -430,7 +431,7 @@ else
         if (changesOnly && fields == _storedFields && texts == stored) return false;
 
         (string chapterText, string? topNote, string? bottomNote) = texts;
-        Dictionary<string, string?> saved = DraftFields(chapterText, topNote, bottomNote);
+        Dictionary<string, string?> saved = new(DraftFields().Concat(DraftTexts(texts)));
         await ChapterService.UpdateChapterContentAsync(new UpdateChapterContentDto
         {
             ChapterContentId  = contentId,
@@ -478,21 +479,20 @@ else
         ? $"draft:chapter:new:{StoryId}"
         : $"draft:chapter:{_contentId}";
 
-    private async Task<Dictionary<string, string?>?> CaptureDraftAsync()
-    {
-        if (_form is null || _isLoading) return null;
-        (string chapterText, string? topNote, string? bottomNote) = await _form.GetTextsAsync();
-        return DraftFields(chapterText, topNote, bottomNote);
-    }
-
-    private Dictionary<string, string?> DraftFields(string chapterText, string? topNote, string? bottomNote) => new()
+    private Dictionary<string, string?> DraftFields() => new()
     {
         ["Title"] = _viewModel.Title,
-        ["ChapterText"] = chapterText,
-        ["TopAuthorsNote"] = topNote,
-        ["BottomAuthorsNote"] = bottomNote,
         ["VersionName"] = _viewModel.VersionName,
         ["Rating"] = _viewModel.Rating?.ToString(),
+    };
+
+    private async Task<Dictionary<string, string?>> DraftTextsAsync(bool asLoaded) => DraftTexts(await _form!.GetTextsAsync(asLoaded));
+
+    private static Dictionary<string, string?> DraftTexts((string ChapterText, string? TopNote, string? BottomNote) texts) => new()
+    {
+        ["ChapterText"] = texts.ChapterText,
+        ["TopAuthorsNote"] = texts.TopNote,
+        ["BottomAuthorsNote"] = texts.BottomNote,
     };
 
     private async Task<IReadOnlyList<string>> RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)

@@ -111,9 +111,9 @@
 
     private EditorView? _editor;
 
-    /// <summary>Pull the current editor HTML. Called by the page on submit before building the DTO.</summary>
-    public async Task<string> GetContentAsync() =>
-        _editor is not null ? await _editor.GetHtmlAsync() : string.Empty;
+    /// <summary>Pull the current editor HTML, or what the editor opened with. Called by the page on submit before building the DTO.</summary>
+    public async Task<string> GetContentAsync(bool asLoaded = false) =>
+        _editor is null ? string.Empty : await (asLoaded ? _editor.GetLoadedHtmlAsync() : _editor.GetHtmlAsync());
 
     // Push counterpart for draft restore (DraftAutosave) — Quill ignores later Html parameter
     // changes, so restored content must go through EditorView.SetHtmlAsync.

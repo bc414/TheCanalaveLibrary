@@ -1,5 +1,4 @@
 @namespace TheCanalaveLibrary.SharedUI
-@using System.Diagnostics
 @using Microsoft.Extensions.Logging
 @implements IDisposable
 @inject DeviceStore Store
@@ -9,12 +8,11 @@
 @* Editor draft-safety component (error-handling.md §"Editor draft safety"). Embed once inside
    a long-form edit page's form branch; it (1) offers to restore a device-local backup left by a
    previous session/teardown, and (2) autosaves the in-progress draft every 10 seconds while
-   the user edits. The hosting editor supplies Capture (pull current field values — same
+   the user edits. The hosting editor supplies Fields and Texts (pull what the form holds — same
    pull-don't-push contract as EditorView) and OnRestore (apply a draft back onto the form), and
    calls ClearAsync via @ref after a successful submit and Rebase where it changes the form itself.
-   A form nobody typed in is not backed up (current == baseline is skipped), except where the browser's
-   first answer came late or was lost, since what was typed by then cannot be told from what was loaded:
-   if the content is changed elsewhere before the next visit, that visit offers the untouched copy as a draft.
+   A form nobody typed in is not backed up: it is compared with what it held as it was loaded, however late the
+   browser first answers. Else a later visit would offer an old text that nobody typed, over one stored elsewhere since.
    A stored draft leaves the device only once it is restored or discarded: until then every backup
    keeps it beside the form's own, and a later visit offers each of them. *@
 
@@ -48,11 +46,15 @@
     /// <summary>Stable per-target key, e.g. "draft:chapter:123" or "draft:story:new".</summary>
     [Parameter, EditorRequired] public string DraftKey { get; set; } = default!;
 
+    /// <summary>Answers with all that the form holds but its rich-text editors' texts.</summary>
+    [Parameter, EditorRequired] public Func<Dictionary<string, string?>> Fields { get; set; } = default!;
+
     /// <summary>
-    /// Pulls the editor's current field values, all that its form holds. Return null to skip a tick (form not ready).
+    /// Pulls the texts of the form's rich-text editors or, given true, those they opened with
+    /// (<see cref="EditorView.GetLoadedHtmlAsync"/>).
     /// May be called before Quill finishes initializing — throwing is tolerated (tick skipped).
     /// </summary>
-    [Parameter, EditorRequired] public Func<Task<Dictionary<string, string?>?>> Capture { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<bool, Task<Dictionary<string, string?>>> Texts { get; set; } = default!;
 
     /// <summary>Applies a restored draft's fields back onto the form (including Quill content), and answers with a message
     /// naming each thing that can no longer be brought back, such as a tag deleted since.</summary>
@@ -62,12 +64,13 @@
     [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
 
     private readonly List<DraftEnvelope> _offers = []; // what the device held, neither restored nor discarded yet
-    private bool _storedRead;        // until the device has answered, nothing is saved over what it may hold
+    private bool _storedRead;        // until the browser has answered, nothing is saved over what the device may hold
     private bool _restoring;         // meanwhile the form is half filled, and nothing of it is backed up
     private string? _restoreError;
     private IReadOnlyList<string> _leftOut = []; // of the draft restored last
     private int _presses;            // counts restores, discards and submits: a round begun before one is dropped
-    private string? _baselineJson;   // the loaded (already-persisted) content — never worth saving
+    private Dictionary<string, string?> _loaded = []; // the content as this page loaded it, whatever it has saved since
+    private Dictionary<string, string?>? _baseline; // the loaded or last saved content — never worth saving
     private DraftEnvelope? _own;     // what the device holds of the form itself
     private bool _saveFailureLogged;
     private bool _tickFailureLogged;
@@ -76,6 +79,9 @@
     protected override void OnAfterRender(bool firstRender)
     {
         if (!firstRender) return;
+
+        _loaded = Fields(); // before anything typed can have reached the form; its texts can still be asked for later
+        _baseline = new(_loaded);
 
         // JS interop is unavailable during prerender; first render after interactivity is the
         // earliest safe moment for both the localStorage read and the autosave loop.
@@ -120,21 +126,20 @@
 
     private async Task OfferStoredAsync()
     {
-        int presses = _presses;
-        long asked = Stopwatch.GetTimestamp();
         DraftEnvelope? stored = await Store.LoadAsync<DraftEnvelope>(DraftKey);
-        string? current = await TryCaptureJsonAsync();
-        // The form as first read is the loaded content. After a lost call it may hold a minute's typing, so then all of
-        // it counts as typed: the backup of an untouched one is cleared on the next visit if it is still what is loaded.
-        if (presses == _presses)
-            _baselineJson = current is not null && Stopwatch.GetElapsedTime(asked) < Interval ? current : string.Empty;
+        if (await TryReadTextsAsync(asLoaded: true) is not { } loaded) return; // the next round asks again
+        foreach ((string key, string? text) in loaded)
+        {
+            _loaded[key] = text;
+            _baseline?.TryAdd(key, text); // one saved meanwhile has its own
+        }
         _storedRead = true;
         if (stored is null) return;
 
-        // One identical to what's already in the form is a leftover (e.g. a save landed but the clear never ran) —
-        // nothing unsaved to offer.
+        // One identical to the loaded content is a leftover (e.g. a save landed but the clear never ran), and so is one
+        // identical to what this page has saved before the browser answered — nothing unsaved to offer.
         _offers.AddRange([.. new[] { stored with { Others = null } }.Concat(stored.Others ?? [])
-            .Where(d => FieldsJson(d.Fields) != current)]);
+            .Where(d => !Same(d.Fields, _loaded) && !Same(d.Fields, _baseline))]);
         if (_offers.Count == 0) await Store.ClearAsync(DraftKey);
         else StateHasChanged();
     }
@@ -143,12 +148,11 @@
     {
         if (_restoring) return;
         int presses = _presses;
-        Dictionary<string, string?>? fields = await TryCaptureAsync();
-        if (fields is null || presses != _presses) return;
+        if (await TryReadTextsAsync(asLoaded: false) is not { } texts || presses != _presses) return;
 
-        string json = FieldsJson(fields);
-        _baselineJson ??= json; // after a submit, the next capture is the content just saved
-        if (json == _baselineJson || (_own is not null && json == FieldsJson(_own.Fields))) return;
+        Dictionary<string, string?> fields = new(Fields().Concat(texts));
+        _baseline ??= fields; // after a submit, the next capture is the content just saved
+        if (Same(fields, _baseline) || Same(fields, _own?.Fields)) return;
 
         DraftEnvelope form = new(DateTime.UtcNow, fields);
         if (await StoreAsync(form))
@@ -173,26 +177,20 @@
         return true;
     }
 
-    private async Task<Dictionary<string, string?>?> TryCaptureAsync()
+    private async Task<Dictionary<string, string?>?> TryReadTextsAsync(bool asLoaded)
     {
         try
         {
-            return await Capture();
+            return await Texts(asLoaded);
         }
         catch (Exception)
         {
-            // sanctioned-silent: per-tick capture skip — Quill not initialized yet / transient
+            // sanctioned-silent: per-tick skip — Quill not initialized yet / transient
             // interop failure; the loop retries on the next tick and nothing captured was lost.
             // Logging would fire every tick while the condition persists (see logging.md §"No
             // Silent Catches").
             return null;
         }
-    }
-
-    private async Task<string?> TryCaptureJsonAsync()
-    {
-        Dictionary<string, string?>? fields = await TryCaptureAsync();
-        return fields is null ? null : FieldsJson(fields);
     }
 
     private async Task RestoreAsync(DraftEnvelope draft)
@@ -238,7 +236,7 @@
     {
         _presses++;
         _own = null;
-        _baselineJson = saved is null ? null : FieldsJson(saved); // null: the next capture is the content just saved
+        _baseline = saved; // null: the next capture is the content just saved
         if (offersToo) _offers.Clear();
         else if (!_storedRead) return; // nothing of this visit is on the device, and what is there has not been offered
         try
@@ -253,17 +251,10 @@
 
     /// <summary>Call via @ref when the page itself has changed a field of the form, such as a rating read again. That is no
     /// change of the user's: an untouched form would be backed up, and offered as a draft once its text is changed elsewhere.</summary>
-    public void Rebase(string field, string? value)
-    {
-        if (string.IsNullOrEmpty(_baselineJson)) return; // none yet, or all that the form holds counts as typed
-        Dictionary<string, string?> baseline = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(_baselineJson)!;
-        baseline[field] = value;
-        _baselineJson = FieldsJson(baseline);
-    }
+    public void Rebase(string field, string? value) => _baseline?[field] = value;
 
-    private static string FieldsJson(Dictionary<string, string?> fields)
-        => System.Text.Json.JsonSerializer.Serialize(fields.OrderBy(kv => kv.Key, StringComparer.Ordinal)
-            .ToDictionary(kv => kv.Key, kv => kv.Value));
+    private static bool Same(Dictionary<string, string?> fields, Dictionary<string, string?>? others) =>
+        fields.Count == others?.Count && fields.All(f => others.TryGetValue(f.Key, out string? other) && other == f.Value);
 
     private static string RelativeTime(DateTime savedAtUtc)
     {

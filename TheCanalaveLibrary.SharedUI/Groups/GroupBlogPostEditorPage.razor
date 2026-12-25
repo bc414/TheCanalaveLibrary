@@ -50,7 +50,8 @@
                 <div class="mb-4">
                     <DraftAutosave @ref="_autosave"
                                    DraftKey="@($"draft:groupblogpost:new:{GroupId}")"
-                                   Capture="CaptureDraftAsync"
+                                   Fields="DraftFields"
+                                   Texts="DraftTextsAsync"
                                    OnRestore="RestoreDraftAsync" />
                 </div>
 
@@ -179,17 +180,14 @@
     }
 
     // ── Draft safety (DraftAutosave contract) ─────────────────────────────────────
-    private async Task<Dictionary<string, string?>?> CaptureDraftAsync()
+    private Dictionary<string, string?> DraftFields() => new()
     {
-        if (_form is null || _isLoading) return null;
-        return new Dictionary<string, string?>
-        {
-            ["Title"] = _viewModel.Title,
-            ["Content"] = await _form.GetContentAsync(),
-            ["Rating"] = _viewModel.Rating.ToString(),
-            ["HasSpoilers"] = _viewModel.HasSpoilers.ToString(),
-        };
-    }
+        ["Title"] = _viewModel.Title,
+        ["Rating"] = _viewModel.Rating.ToString(),
+        ["HasSpoilers"] = _viewModel.HasSpoilers.ToString(),
+    };
+
+    private async Task<Dictionary<string, string?>> DraftTextsAsync(bool asLoaded) => new() { ["Content"] = await _form!.GetContentAsync(asLoaded) };
 
     private async Task<IReadOnlyList<string>> RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
     {

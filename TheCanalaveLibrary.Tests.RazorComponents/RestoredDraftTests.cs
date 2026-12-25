@@ -119,6 +119,25 @@ public class RestoredDraftTests
         Held(Form(cut), editor).Should().Equal(before);
     }
 
+    // Each editor has to ask for the texts it opened with, or what it holds when the browser first answers counts as loaded.
+    [Theory]
+    [MemberData(nameof(Editors))]
+    public async Task ATextTypedBeforeTheBrowserFirstAnswers_IsBackedUp_AndAnUntouchedOneIsNot(Editor editor)
+    {
+        await using AnswerDesk untouched = new(), typed = new();
+        foreach ((AnswerDesk desk, string text) in new[] { (untouched, "<p>Loaded.</p>"), (typed, "<p>Typed.</p>") })
+        {
+            desk.JSInterop.Setup<string>("canalaveEditor.getLoadedHtml", _ => true).SetResult("<p>Loaded.</p>");
+            desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult(text);
+
+            await (await OpenAsync(desk, editor)).BackUpDraftAsync();
+        }
+
+        untouched.JSInterop.Invocations["canalaveDeviceStore.save"].Should().BeEmpty();
+        typed.JSInterop.Invocations["canalaveDeviceStore.save"].Should().ContainSingle().Which.Arguments[1].Should().BeOfType<string>()
+            .Which.Should().Contain("Typed.").And.NotContain("Loaded.");
+    }
+
     // Unticked by a draft from before, Publish had the next save take the published post down.
     [Theory]
     [InlineData(typeof(BlogPostEditorPage))]
@@ -134,7 +153,7 @@ public class RestoredDraftTests
                 [nameof(IBlogPostWriteService.GetSiteAnnouncementForEditAsync)] = new SiteAnnouncementEditDto(9, null, "Title", "", IsPublished: true, false),
             },
         };
-        Dictionary<string, string?> draft = await DraftOfAsync(await OpenAsync(left, editor));
+        Dictionary<string, string?> draft = await (await OpenAsync(left, editor)).DraftAsync();
         IRenderedComponent<DynamicComponent> cut = await OpenAsync(opened, editor);
 
         await RestoreAsync(opened, cut, draft);
@@ -165,7 +184,7 @@ public class RestoredDraftTests
         editor.Fill(cut, form);
         Dictionary<string, string> held = Held(form, editor);
         held.Intersect(untouched).Should().BeEmpty("a property left as it was shows nothing of whether the draft holds it");
-        return (await DraftOfAsync(cut), held);
+        return (await cut.DraftAsync(), held);
     }
 
     private static async Task<IRenderedComponent<DynamicComponent>> OpenAsync(AnswerDesk desk, Editor editor)
@@ -174,9 +193,6 @@ public class RestoredDraftTests
         await desk.SettleAsync();
         return cut;
     }
-
-    private static async Task<Dictionary<string, string?>> DraftOfAsync(IRenderedComponent<DynamicComponent> cut) =>
-        (await cut.InvokeAsync(() => cut.FindComponent<DraftAutosave>().Instance.Capture()))!;
 
     private static async Task<IReadOnlyList<string>> RestoreAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut, Dictionary<string, string?> draft)
     {
@@ -187,7 +203,7 @@ public class RestoredDraftTests
 
     private static EditorFormViewModel Form(IRenderedComponent<DynamicComponent> cut)
     {
-        object page = cut.FindComponent<DraftAutosave>().Instance.Capture.Target!;
+        object page = cut.FindComponent<DraftAutosave>().Instance.Fields.Target!;
         return (EditorFormViewModel)page.GetType().GetField("_viewModel", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page)!;
     }
 

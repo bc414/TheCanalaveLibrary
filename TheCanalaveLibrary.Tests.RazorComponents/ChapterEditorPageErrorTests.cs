@@ -730,12 +730,12 @@ public class ChapterEditorPageErrorTests : BunitContext
             .Add(c => c.VersionOrder, 1));
         IRenderedComponent<ChapterEditorPage> left = open();
         left.Find("select[aria-label='Version Rating']").Change("T");
-        Dictionary<string, string?>? draft = await left.InvokeAsync(() => left.FindComponent<DraftAutosave>().Instance.Capture());
+        Dictionary<string, string?> draft = await left.DraftAsync();
         _storyRating = storyRating;
         if (isDefaultNow) _default = ContentId;
         IRenderedComponent<ChapterEditorPage> opened = open();
 
-        IReadOnlyList<string> leftOut = await opened.InvokeAsync(() => opened.FindComponent<DraftAutosave>().Instance.OnRestore(draft!));
+        IReadOnlyList<string> leftOut = await opened.InvokeAsync(() => opened.FindComponent<DraftAutosave>().Instance.OnRestore(draft));
 
         opened.FindComponent<ChapterPropertiesForm>().Instance.ViewModel.Rating.Should().Be(back);
         leftOut.Where(m => m.Contains("version rating, T,")).Should().HaveCount(back is null ? 1 : 0);

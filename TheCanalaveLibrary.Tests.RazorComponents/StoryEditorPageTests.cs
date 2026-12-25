@@ -441,9 +441,6 @@ public class StoryEditorPageTests : BunitContext
 
     // ── The draft backup (that it holds every field of the form: RestoredDraftTests) ─────────────
 
-    private static async Task<Dictionary<string, string?>> DraftOfAsync(IRenderedComponent<StoryEditorPage> cut) =>
-        (await cut.InvokeAsync(() => cut.FindComponent<DraftAutosave>().Instance.Capture()))!;
-
     private static Task<IReadOnlyList<string>> RestoreAsync(IRenderedComponent<StoryEditorPage> cut, Dictionary<string, string?> draft) =>
         cut.InvokeAsync(() => cut.FindComponent<DraftAutosave>().Instance.OnRestore(draft));
 
@@ -456,13 +453,13 @@ public class StoryEditorPageTests : BunitContext
     {
         IRenderedComponent<StoryEditorPage> left = OpenADraftWithTagsAndALink();
         foreach (object[] change in Changes) ((Action<IRenderedComponent<StoryEditorPage>>)change[1])(left);
-        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        Dictionary<string, string?> draft = await left.DraftAsync();
         IRenderedComponent<StoryEditorPage> opened = OpenAgain();
-        (await DraftOfAsync(opened)).Should().NotBeEquivalentTo(draft);
+        (await opened.DraftAsync()).Should().NotBeEquivalentTo(draft);
 
         (await RestoreAsync(opened, draft)).Should().BeEmpty();
 
-        (await DraftOfAsync(opened)).Should().BeEquivalentTo(draft);
+        (await opened.DraftAsync()).Should().BeEquivalentTo(draft);
         shown(opened).Should().Equal(shown(left)).And.NotContain("Drama", "its tag had been taken off");
 
         static IEnumerable<string> shown(IRenderedComponent<StoryEditorPage> cut) => cut.FindComponents<TagChip>().Select(c => c.Instance.Tag.TagName);
@@ -480,7 +477,7 @@ public class StoryEditorPageTests : BunitContext
             new StoryCharacterDto { CharacterTagId = 1, IsOc = true, CustomName = "Sparky" }));
         await left.InvokeAsync(() => left.FindComponent<PairingBuilder>().Instance.OnPairingsChanged.InvokeAsync(
             [new StoryCharacterPairingDto { MemberIndexes = [0, 1] }, new StoryCharacterPairingDto { MemberIndexes = [1, 2] }]));
-        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        Dictionary<string, string?> draft = await left.DraftAsync();
         tags.RemoveAll(t => t.TagName == "Pikachu");
         tags.Single(t => t.TagName == "Drama").TagTypeId = TagTypeEnum.Setting;
         (_reads.EditDto!.StoryTags, _reads.EditDto.StoryCharacters) = ([], []);
@@ -508,7 +505,7 @@ public class StoryEditorPageTests : BunitContext
         TagSelector selector = left.FindComponents<TagSelector>().Single(s => s.Instance.TagType == since).Instance;
         drama.TagTypeId = since;
         await left.InvokeAsync(() => selector.OnSelectionChanged.InvokeAsync([.. selector.SelectedTags, drama]));
-        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        Dictionary<string, string?> draft = await left.DraftAsync();
         IRenderedComponent<StoryEditorPage> opened = OpenAgain();
 
         (await RestoreAsync(opened, draft)).Should().ContainSingle().Which.Should().EndWith(": Drama.");
@@ -524,7 +521,7 @@ public class StoryEditorPageTests : BunitContext
     {
         IRenderedComponent<StoryEditorPage> left = RenderEditor(StoryStatusEnum.Draft);
         left.Find("#story-post-approval-status").Change("Draft");
-        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        Dictionary<string, string?> draft = await left.DraftAsync();
         _reads.EditDto!.StoryStatusId = StoryStatusEnum.Completed;
         IRenderedComponent<StoryEditorPage> opened = OpenAgain();
 
@@ -811,7 +808,7 @@ public class StoryEditorPageTests : BunitContext
     {
         IRenderedComponent<StoryEditorPage> left = Render<StoryEditorPage>();
         PickCover(left);
-        Dictionary<string, string?> draft = await DraftOfAsync(left);
+        Dictionary<string, string?> draft = await left.DraftAsync();
         IRenderedComponent<StoryEditorPage> opened = Render<StoryEditorPage>();
 
         (await RestoreAsync(opened, draft)).Should().ContainSingle().Which.Should().Contain("cover.png");

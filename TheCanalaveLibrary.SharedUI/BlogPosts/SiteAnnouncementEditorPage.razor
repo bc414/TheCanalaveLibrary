@@ -43,7 +43,8 @@
                 <div class="mb-4">
                     <DraftAutosave @ref="_autosave" @key="@DraftKey"
                                    DraftKey="@DraftKey"
-                                   Capture="CaptureDraftAsync"
+                                   Fields="DraftFields"
+                                   Texts="DraftTextsAsync"
                                    OnRestore="RestoreDraftAsync" />
                 </div>
 
@@ -196,18 +197,15 @@
     // ── Draft safety (DraftAutosave contract) ─────────────────────────────────────
     private string DraftKey => BlogPostId.HasValue ? $"draft:siteannouncement:{BlogPostId.Value}" : "draft:siteannouncement:new";
 
-    private async Task<Dictionary<string, string?>?> CaptureDraftAsync()
+    private Dictionary<string, string?> DraftFields() => new()
     {
-        if (_form is null || _isLoading) return null;
-        return new Dictionary<string, string?>
-        {
-            ["Title"] = _viewModel.Title,
-            ["Content"] = await _form.GetContentAsync(),
-            ["NotifyAllUsers"] = _viewModel.NotifyAllUsers.ToString(),
-            // Only where the moderator has changed it: a post published since would be taken down by the save.
-            ["IsPublished"] = _viewModel.IsPublished == EditSource?.IsPublished ? null : _viewModel.IsPublished.ToString(),
-        };
-    }
+        ["Title"] = _viewModel.Title,
+        ["NotifyAllUsers"] = _viewModel.NotifyAllUsers.ToString(),
+        // Only where the moderator has changed it: a post published since would be taken down by the save.
+        ["IsPublished"] = _viewModel.IsPublished == EditSource?.IsPublished ? null : _viewModel.IsPublished.ToString(),
+    };
+
+    private async Task<Dictionary<string, string?>> DraftTextsAsync(bool asLoaded) => new() { ["Content"] = await _form!.GetContentAsync(asLoaded) };
 
     private async Task<IReadOnlyList<string>> RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)
     {

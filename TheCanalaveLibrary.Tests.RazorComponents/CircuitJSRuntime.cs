@@ -23,6 +23,9 @@ internal sealed class CircuitJSRuntime : JSRuntime
     /// <summary>The text in the editor.</summary>
     public string Html { get; set; } = "";
 
+    /// <summary>The text the editor opened with.</summary>
+    public string LoadedHtml { get; set; } = "";
+
     private readonly ConcurrentQueue<string> _calls = [];
 
     /// <summary>How often a function was called, the lost calls included.</summary>
@@ -50,6 +53,7 @@ internal sealed class CircuitJSRuntime : JSRuntime
             case "canalaveDeviceStore.save": Device[args[0].GetString()!] = args[1].GetString()!; return true;
             case "canalaveDeviceStore.clear": Device.TryRemove(args[0].GetString()!, out _); return null;
             case "canalaveEditor.getHtml": return Html;
+            case "canalaveEditor.getLoadedHtml": return LoadedHtml;
             case "canalaveEditor.loadHtml": Html = args[1].GetString()!; return null;
             default: return null;
         }

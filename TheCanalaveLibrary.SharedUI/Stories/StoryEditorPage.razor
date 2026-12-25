@@ -74,7 +74,8 @@ else
             <div class="mb-4">
                 <DraftAutosave @ref="_autosave" @key="@DraftKey"
                                DraftKey="@DraftKey"
-                               Capture="CaptureDraftAsync"
+                               Fields="DraftFields"
+                               Texts="DraftTextsAsync"
                                OnRestore="RestoreDraftAsync" />
             </div>
 
@@ -616,7 +617,7 @@ else
         if (changesOnly && fields == _storedFields && description == stored) return false;
 
         _viewModel.LongDescription = description;
-        Dictionary<string, string?> saved = DraftFields(description);
+        Dictionary<string, string?> saved = new(DraftFields()) { ["LongDescription"] = description };
         StoryUpdateDTO updateDto = EditedFields();
         (updateDto.StoryId, updateDto.LongDescription) = (storyId, description);
 
@@ -890,18 +891,16 @@ else
     // ── Draft safety (DraftAutosave contract) ─────────────────────────────────────
     private string DraftKey => StoryId.HasValue ? $"draft:story:{StoryId.Value}" : "draft:story:new";
 
-    private async Task<Dictionary<string, string?>?> CaptureDraftAsync()
-    {
-        if (_form is null || _isLoading) return null;
-        return DraftFields(await _form.GetLongDescriptionAsync());
-    }
-
-    private Dictionary<string, string?> DraftFields(string? longDescription) => new()
+    private Dictionary<string, string?> DraftFields() => new()
     {
         ["Story"] = FieldsJson(), // all but the long description
-        ["LongDescription"] = longDescription,
         ["TagNames"] = JsonSerializer.Serialize(_viewModel.TagNames),
         ["Cover"] = _pendingCoverFile?.Name,
+    };
+
+    private async Task<Dictionary<string, string?>> DraftTextsAsync(bool asLoaded) => new()
+    {
+        ["LongDescription"] = await (asLoaded ? _form!.GetLoadedLongDescriptionAsync() : _form!.GetLongDescriptionAsync()),
     };
 
     private async Task<IReadOnlyList<string>> RestoreDraftAsync(IReadOnlyDictionary<string, string?> fields)

@@ -7,7 +7,7 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Element lookups many component tests share, and an editor's backup round. Button text isn't a CSS selector, so a button is
+/// Element lookups many component tests share, and an editor's backup round and draft. Button text isn't a CSS selector, so a button is
 /// found by its exact trimmed text rather than a brittle <c>:contains()</c> compound selector.
 /// </summary>
 public static class RenderedComponentQueries
@@ -25,4 +25,12 @@ public static class RenderedComponentQueries
     public static Task BackUpDraftAsync(this IRenderedComponent<IComponent> cut) =>
         cut.InvokeAsync(() => (Task)typeof(DraftAutosave).GetMethod("BackUpAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(cut.FindComponent<DraftAutosave>().Instance, null)!);
+
+    /// <summary>The draft an editor's page would be backed up as now.</summary>
+    public static Task<Dictionary<string, string?>> DraftAsync(this IRenderedComponent<IComponent> cut) => cut.InvokeAsync(async () =>
+    {
+        DraftAutosave autosave = cut.FindComponent<DraftAutosave>().Instance;
+        Dictionary<string, string?> texts = await autosave.Texts(false);
+        return new Dictionary<string, string?>(autosave.Fields().Concat(texts));
+    });
 }
