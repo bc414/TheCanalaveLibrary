@@ -652,7 +652,7 @@ public class NotificationEmailFanOutTests(PostgresFixture postgres) : Integratio
         SetActiveUser(userId);
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<INotificationWriteService>().MarkAllAsReadAsync();
+            await scope.ServiceProvider.GetRequiredService<INotificationWriteService>().MarkAllAsReadAsync(long.MaxValue);
         }
         SetActiveUser(previous ?? _actorId);
     }

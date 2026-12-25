@@ -82,14 +82,14 @@ public class ServerChapterReadMarkWriteService(
             await usiWrite.MarkCompletedAsync(chapter.StoryId);
     }
 
-    public async Task SetAllChaptersReadAsync(int storyId, bool isRead)
+    public async Task SetAllChaptersReadAsync(int storyId, IReadOnlyList<int> listedChapterIds, bool isRead)
     {
         int userId = activeUser.RequireUserId();
 
         // Mark-all-unread is a clear: no story existence check, no guard (owner ruling).
         if (!isRead)
         {
-            await ClearStoryAsync(userId, storyId);
+            await ClearStoryAsync(userId, storyId, listedChapterIds);
             return;
         }
 
@@ -110,7 +110,8 @@ public class ServerChapterReadMarkWriteService(
                 throw new KeyNotFoundException($"Story {storyId} not found.");
         }
 
-        List<int> chapterIds = await GetPublishedChapterIdsAsync(storyId);
+        List<int> published = await GetPublishedChapterIdsAsync(storyId);
+        List<int> chapterIds = [.. published.Intersect(listedChapterIds)];
         if (chapterIds.Count == 0) return;
 
         progressBuffer.Discard(userId, chapterIds);
@@ -124,10 +125,8 @@ public class ServerChapterReadMarkWriteService(
 
         await usiWrite.MarkStartedAsync(storyId);
 
-        // Mark-all covers every published chapter by definition (chapterIds is
-        // built from IsPublished above and guarded non-empty), so it always reaches the final
-        // chapter — gate to Completed stories only, same as the single-chapter path.
-        if (story.StoryStatusId == StoryStatusEnum.Completed)
+        // Only where the final chapter was among them, and for Completed stories only, same as the single-chapter path.
+        if (chapterIds[^1] == published[^1] && story.StoryStatusId == StoryStatusEnum.Completed)
             await usiWrite.MarkCompletedAsync(storyId);
     }
 
@@ -142,13 +141,13 @@ public class ServerChapterReadMarkWriteService(
     private Task ClearChapterAsync(int userId, int chapterId) => ClearRowsAsync(userId, [chapterId]);
 
     /// <summary>
-    /// Flips the caller's existing rows on the story's <b>published</b> chapters to unread
+    /// Flips the caller's existing rows on the story's <b>published</b> chapters among the listed ones to unread
     /// (published-only, WU45 settled; absent rows stay absent — sparse semantics). An absent or
     /// chapterless story is a silent no-op, indistinguishable from a hidden one.
     /// </summary>
-    private async Task ClearStoryAsync(int userId, int storyId)
+    private async Task ClearStoryAsync(int userId, int storyId, IReadOnlyList<int> listedChapterIds)
     {
-        List<int> chapterIds = await GetPublishedChapterIdsAsync(storyId);
+        List<int> chapterIds = [.. (await GetPublishedChapterIdsAsync(storyId)).Intersect(listedChapterIds)];
         if (chapterIds.Count == 0) return;
 
         await ClearRowsAsync(userId, chapterIds);
@@ -199,10 +198,11 @@ public class ServerChapterReadMarkWriteService(
                 is_read = TRUE, read_progress = 1, last_interaction_date = EXCLUDED.last_interaction_date
             """));
 
-    /// <summary>Published chapters only — drafts are invisible to readers and stay untouched.</summary>
+    /// <summary>Published chapters only, in reading order — drafts are invisible to readers and stay untouched.</summary>
     private Task<List<int>> GetPublishedChapterIdsAsync(int storyId) =>
         writeDb.Chapters
             .Where(c => c.StoryId == storyId && c.IsPublished)
+            .OrderBy(c => c.ChapterNumber)
             .Select(c => c.ChapterId)
             .ToListAsync();
 }

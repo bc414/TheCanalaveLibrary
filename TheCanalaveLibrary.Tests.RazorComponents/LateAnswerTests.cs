@@ -307,7 +307,7 @@ public class LateAnswerTests
                 cut => { if (cut.FindAll("select").Count == 0) Press("Load saved")(cut); cut.Find("select").Change("3"); }),
             new("the cards after an Author's Pick", typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, "GetForStoryAsync",
                 AcceptedActionReloadTests.Highlight(0), AcceptedActionReloadTests.Highlight(1), Before: AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)),
-            new("the feed after Mark all read and the other view", typeof(NotificationsPage), [], "GetNotificationsAsync",
+            new("the feed after Mark all read and the other view", typeof(NotificationsPage), [], "GetFeedAsync",
                 Press("Mark all read"), Press("By category")),
             new("applies", typeof(TagFilter), [], "GetSelectionDetailAsync", PressNth("Apply", 0), PressNth("Apply", 1), Before: Press("Load saved")),
             new("picks", typeof(SpotlightRedemptionPage), [], "GetForStoryAsync",

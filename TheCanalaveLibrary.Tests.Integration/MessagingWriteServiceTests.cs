@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -279,7 +280,30 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
         await CallMarkReadAsync(convId);
 
         int after = await CallGetUnreadCountAsync();
-        after.Should().Be(0, "MarkConversationReadAsync advances LastReadTimestamp past all messages");
+        after.Should().Be(0, "MarkConversationReadAsync advances LastReadTimestamp to the newest message shown");
+    }
+
+    [Fact]
+    public async Task AMessageThatCameInSinceTheThreadWasRead_StaysUnread_WhenItIsMarkedAndWhenItIsAnswered_ThroughTheWasmClient()
+    {
+        int convId = await CallStartAsync("Subject", "<p>Shown</p>");
+        ClientMessagingWriteService client = new(Factory.CreateClient());
+        SetActiveUser(_recipientId);
+        long shown = (await client.GetConversationThreadAsync(convId, 1, 30)).Messages.Single().MessageId;
+        SetActiveUser(_senderId);
+        long since = (await CallSendAsync(convId, "<p>Came in since</p>")).MessageId;
+        SetActiveUser(_recipientId);
+        async Task<int> unread() => (await client.GetConversationsAsync()).Single().UnreadCount;
+
+        await client.MarkConversationReadAsync(convId, shown);
+        (await unread()).Should().Be(1);
+        await client.SendMessageAsync(convId, "<p>A reply</p>");
+        (await unread()).Should().Be(1, "the reply was written without it on the page");
+
+        await client.MarkConversationReadAsync(convId, since);
+        (await unread()).Should().Be(0);
+        await client.MarkConversationReadAsync(convId, shown);
+        (await unread()).Should().Be(0, "a tab that shows less puts nothing back");
     }
 
     // ── SetArchivedAsync ──────────────────────────────────────────────────────────
@@ -583,7 +607,7 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IMessagingWriteService svc = scope.ServiceProvider.GetRequiredService<IMessagingWriteService>();
-        await svc.MarkConversationReadAsync(conversationId);
+        await svc.MarkConversationReadAsync(conversationId, long.MaxValue);
     }
 
     private async Task CallSetArchivedAsync(int conversationId, bool archived)

@@ -1714,7 +1714,8 @@ participant row of a conversation the batch names when all of these hold:
   run rule: a Banned or currently Suspended recipient cannot sign in to read, so their runs never
   reopen, and they get at most one mail per conversation until they read again.
 
-The sender drops out by construction: sending stamps the sender's own `LastReadTimestamp`.
+The sender is mailed only about a message from the other party that they have not been shown:
+replying marks nothing read, and opening a conversation marks only up to the newest message shown.
 
 The read goes through the **write context** (`AsNoTracking`; write-side read, Case 1): the composer
 checks a watermark it writes itself, so replica lag must never make it mail a run twice. The newest
@@ -1725,7 +1726,7 @@ unread message's date and sender name are two scalar subqueries, not one multi-c
 **Stamp after the send.** The after-send hook sets `LastNotifiedTimestamp` to the `DateSent` of the
 newest other-party message the mail covered, guarded by `last_notified_timestamp IS NULL OR
 last_notified_timestamp < @stamp`. A recipient who reads between compose and stamp has
-`LastReadTimestamp` past the stamp, so the run correctly reopens. A failed send restores the item
+`LastReadTimestamp` at the stamp or past it, so the run correctly reopens. A failed send restores the item
 unstamped and the retry mails, which makes it exactly-once at N=1. At N≥2 two nodes that drain the
 same run in one window can both mail (`horizontal-scaling.md` §6); claim-before-send is not built.
 

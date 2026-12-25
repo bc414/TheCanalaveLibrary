@@ -6,14 +6,18 @@ public partial class ConversationParticipant
 
     public int UserId { get; set; }
 
+    /// <summary>
+    /// The <c>DateSent</c> of the newest other-party message the thread has shown this participant, or, for who
+    /// started the conversation, when they did. NULL = nothing read. A message from the other party after it is unread.
+    /// </summary>
     public DateTime? LastReadTimestamp { get; set; }
 
     /// <summary>
     /// The private-message email watermark (owner ruling, WU-PrivateMessageEmail): the
     /// <c>DateSent</c> of the newest other-party message the last new-message email to this participant
     /// covered. NULL = never mailed. The current unread run counts as notified while this is set and
-    /// later than <see cref="LastReadTimestamp"/>; reading the conversation (or replying, which stamps
-    /// <see cref="LastReadTimestamp"/>) reopens it, so the next new message mails once more. Written
+    /// later than <see cref="LastReadTimestamp"/>; being shown that message
+    /// reopens it, so the next new message mails once more. Written
     /// only by <c>PrivateMessageEmailComposer</c>'s after-send hook, set-based, after the mail left.
     /// See <c>layer2-services.md</c> §"Private-Message Email".
     /// </summary>

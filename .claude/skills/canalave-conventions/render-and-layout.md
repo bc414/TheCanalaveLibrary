@@ -122,8 +122,8 @@ Rules for this component:
 - **UserCard caret pattern** flyout, NOT the `fixed inset-0` modal pattern (notifications are a
   glanceable peripheral feed, not a blocking action).
 - No live push (the app has zero app-defined Hubs, permanently — see `cross-cutting.md`
-  §"Private Messaging Architecture"); count refreshes on render/navigation, and follows what the
-  notifications page marks read (`SaveBroadcast` below).
+  §"Private Messaging Architecture"); count refreshes on render/navigation and after Mark all read,
+  and follows what the notifications page marks read (`SaveBroadcast` below).
 
 **Messages nav link** (`SharedUI/Messaging/MessagesNavLink.razor`) — the second legitimate
 cross-cutting layout injection, parallel to the bell: injects `IMessagingReadService` for the unread

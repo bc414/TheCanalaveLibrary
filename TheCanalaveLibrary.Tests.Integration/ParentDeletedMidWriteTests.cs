@@ -313,7 +313,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         {
             int secondId = await t.SeedChapterAsync(t._storyId, chapterNumber: 2);
             await t.InterleaveAsync<ServerChapterReadMarkWriteService>("INSERT INTO user_chapter_interactions", t.DeleteChapter,
-                s => s.SetAllChaptersReadAsync(t._storyId, isRead: true));
+                s => s.SetAllChaptersReadAsync(t._storyId, [t._chapterId, secondId], isRead: true));
             (await t.CountAsync($"SELECT chapter_id AS \"Value\" FROM user_chapter_interactions WHERE is_read"))
                 .Should().Be(secondId, "the deleted chapter is left out and the rest is marked");
         },
@@ -321,13 +321,13 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         {
             await t.ExecuteAsync($"UPDATE stories SET story_status_id = {(short)StoryStatusEnum.Completed} WHERE story_id = {t._storyId};");
             await t.InterleaveAsync<ServerChapterReadMarkWriteService>("INSERT INTO user_chapter_interactions", t.DeleteChapter,
-                s => s.SetAllChaptersReadAsync(t._storyId, isRead: true));
+                s => s.SetAllChaptersReadAsync(t._storyId, [t._chapterId], isRead: true));
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_story_interactions"))
                 .Should().Be(0, "a story none of whose chapters was marked is neither started nor completed");
         },
         ["user_chapter_interactions.chapter_id · SetAllChaptersRead, the story deleted"] = t => t.RefusesAsync<ServerChapterReadMarkWriteService, KeyNotFoundException>(
             "INSERT INTO user_chapter_interactions", t.DeleteStory,
-            s => s.SetAllChaptersReadAsync(t._storyId, isRead: true), $"Story {t._storyId} not found."),
+            s => s.SetAllChaptersReadAsync(t._storyId, [t._chapterId], isRead: true), $"Story {t._storyId} not found."),
 
         ["user_story_interactions.story_id · SetState"] = t => t.RefusesAsync<ServerUserStoryInteractionWriteService, KeyNotFoundException>(
             "INSERT INTO user_story_interactions", t.DeleteStory,
@@ -504,10 +504,10 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         },
         ["a chapter's mark · SetAllChaptersRead, unread"] = async t =>
         {
-            await t.SeedChapterAsync(t._storyId, chapterNumber: 2);
-            await t.WithAsync<IChapterReadMarkWriteService>(s => s.SetAllChaptersReadAsync(t._storyId, isRead: true));
+            int[] listed = [t._chapterId, await t.SeedChapterAsync(t._storyId, chapterNumber: 2)];
+            await t.WithAsync<IChapterReadMarkWriteService>(s => s.SetAllChaptersReadAsync(t._storyId, listed, isRead: true));
             await t.InterleaveAsync<ServerChapterReadMarkWriteService>("SELECT 1 FROM user_chapter_interactions", t.DeleteChapter,
-                s => s.SetAllChaptersReadAsync(t._storyId, isRead: false));
+                s => s.SetAllChaptersReadAsync(t._storyId, listed, isRead: false));
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_chapter_interactions WHERE is_read")).Should().Be(0);
         },
 
@@ -608,7 +608,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         {
             int conversationId = await t.WithAsync<IMessagingWriteService, int>(s => s.StartConversationAsync(new(t._targetId, "Hi", "<p>hi</p>")));
             await t.InterleaveAsync<ServerMessagingWriteService>("UPDATE conversation_participants", $"DELETE FROM conversation_participants WHERE user_id = {t._actorId};",
-                s => s.MarkConversationReadAsync(conversationId));
+                s => s.MarkConversationReadAsync(conversationId, long.MaxValue));
         },
         ["a login of the account · RemoveLogin"] = async t =>
         {

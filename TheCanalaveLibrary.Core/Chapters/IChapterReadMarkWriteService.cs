@@ -36,10 +36,12 @@ public interface IChapterReadMarkWriteService
     Task SetChapterReadAsync(int chapterId, bool isRead);
 
     /// <summary>
-    /// Marks every <b>published</b> chapter of the story read (creating missing interaction rows)
-    /// or unread (flipping existing rows only — absent rows are already unread; sparse semantics).
+    /// Marks every <b>published</b> chapter of the story that the caller's list held read (creating missing
+    /// interaction rows) or unread (flipping existing rows only — absent rows are already unread; sparse semantics).
     /// </summary>
+    /// <param name="listedChapterIds">The chapters the list showed: one published since, which the reader has not been
+    /// shown, stays as it is, and as the story's last one keeps the story from being completed.</param>
     /// <exception cref="KeyNotFoundException">Mark-read only: story not found or not visible to the caller.</exception>
     /// <exception cref="InvalidOperationException">Anonymous caller.</exception>
-    Task SetAllChaptersReadAsync(int storyId, bool isRead);
+    Task SetAllChaptersReadAsync(int storyId, IReadOnlyList<int> listedChapterIds, bool isRead);
 }

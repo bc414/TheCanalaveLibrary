@@ -14,10 +14,14 @@ public sealed class SaveBroadcast
     public void Announce(object sender, object save) => Saved?.Invoke(sender, save);
 }
 
-/// <summary>The viewer's notification was marked read, or with 0 all of them were.</summary>
-public sealed record NotificationRead(long NotificationId);
+/// <summary>The viewer's notification was marked read, or with <paramref name="AndOlder"/> it and all before it.</summary>
+public sealed record NotificationRead(long NotificationId, bool AndOlder = false)
+{
+    /// <summary>Whether what <paramref name="other"/> marks is read once this one is accepted.</summary>
+    public bool Covers(NotificationRead other) => AndOlder ? other.NotificationId <= NotificationId : other == this;
+}
 
-/// <summary>What was unread in one of the viewer's conversations is read.</summary>
+/// <summary>One of the viewer's conversations was read, or the list of them read again after a reply.</summary>
 public sealed record ConversationRead;
 
 /// <summary>A story was put on one of the viewer's lists, or taken off it.</summary>

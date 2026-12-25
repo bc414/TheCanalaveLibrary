@@ -22,13 +22,6 @@ public interface INotificationReadService
     Task<int> GetUnreadCountAsync();
 
     /// <summary>
-    /// Returns the total number of notifications for the current user (read + unread).
-    /// Used by <c>PaginationControls</c> on the <c>/notifications</c> page. Returns 0
-    /// for anonymous callers. Added additively in WU33 — existing callers unaffected.
-    /// </summary>
-    Task<int> GetTotalCountAsync();
-
-    /// <summary>
     /// Returns a page of notifications for the current user. Returns an empty array for
     /// anonymous callers.
     /// </summary>
@@ -42,6 +35,12 @@ public interface INotificationReadService
         int page,
         int pageSize,
         NotificationFeedOrder order = NotificationFeedOrder.NewestFirst);
+
+    /// <summary>
+    /// The page of <see cref="GetNotificationsAsync"/> that <c>/notifications</c> shows, with what its pager and
+    /// its Mark all read need. Empty for anonymous callers.
+    /// </summary>
+    Task<NotificationFeedDto> GetFeedAsync(int page, int pageSize, NotificationFeedOrder order);
 
     /// <summary>
     /// Returns all notification types with the current user's effective preferences, resolved

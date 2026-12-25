@@ -120,10 +120,8 @@ public class ServerMessagingWriteService(
             throw new MessagingValidationException(errors);
 
         // Guard: current user must be a participant in this conversation.
-        ConversationParticipant? myParticipant = await writeDb.ConversationParticipants
-            .FirstOrDefaultAsync(cp => cp.ConversationId == conversationId && cp.UserId == senderId);
-
-        if (myParticipant is null)
+        if (!await writeDb.ConversationParticipants
+                .AnyAsync(cp => cp.ConversationId == conversationId && cp.UserId == senderId))
             throw new KeyNotFoundException($"Conversation {conversationId} not found.");
 
         // Sanitize-once-on-save.
@@ -136,11 +134,9 @@ public class ServerMessagingWriteService(
             MessageText = sanitizedMessage,
             DateSent = DateTime.UtcNow
         };
+        // The sender's own read mark stays: their own messages never count as unread, and one from the other party that
+        // came in since they opened the conversation has not been shown to them.
         writeDb.PrivateMessages.Add(message);
-
-        // Advance sender's read timestamp so they don't count their own message as unread.
-        myParticipant.LastReadTimestamp = message.DateSent;
-
         await writeDb.SaveChangesAsync();
         EnqueueNewMessageEmail(message.MessageId);
 
@@ -160,15 +156,23 @@ public class ServerMessagingWriteService(
             IsOwnMessage: true);
     }
 
-    public async Task MarkConversationReadAsync(int conversationId)
+    public async Task MarkConversationReadAsync(int conversationId, long newestMessageId)
     {
         int? viewerId = ActiveUser.UserId;
         if (viewerId is null) return;   // anonymous — no-op
 
-        // Set-based: not a participant, or one whose account goes at that moment, is a no-op.
+        // The other party's alone, which are all that is ever unread: a message of the viewer's own can be
+        // later than one of theirs that is still being stored.
+        DateTime? newestShown = await writeDb.PrivateMessages
+            .Where(m => m.ConversationId == conversationId && m.SenderUserId != viewerId && m.MessageId <= newestMessageId)
+            .MaxAsync(m => (DateTime?)m.DateSent);
+
+        // Set-based: not a participant, or one whose account goes at that moment, is a no-op. Never backwards:
+        // another tab may have shown more.
         await writeDb.ConversationParticipants
-            .Where(cp => cp.ConversationId == conversationId && cp.UserId == viewerId)
-            .ExecuteUpdateAsync(set => set.SetProperty(cp => cp.LastReadTimestamp, DateTime.UtcNow));
+            .Where(cp => cp.ConversationId == conversationId && cp.UserId == viewerId
+                         && (cp.LastReadTimestamp == null || cp.LastReadTimestamp < newestShown))
+            .ExecuteUpdateAsync(set => set.SetProperty(cp => cp.LastReadTimestamp, newestShown));
     }
 
     public async Task SetArchivedAsync(int conversationId, bool archived)

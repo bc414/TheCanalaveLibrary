@@ -78,11 +78,13 @@ public class ServerNotificationWriteService(
             .ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true));
     }
 
-    public async Task MarkAllAsReadAsync()
+    // Known gap: an id is given at the insert, so a notification still being stored when the list was read can have a lower
+    // id than the newest there, and is then marked with it though it was not shown.
+    public async Task MarkAllAsReadAsync(long newestId)
     {
         int userId = ActiveUser.RequireUserId();
         await writeDb.Notifications
-            .Where(n => n.RecipientUserId == userId && !n.IsRead)
+            .Where(n => n.RecipientUserId == userId && n.NotificationId <= newestId && !n.IsRead)
             .ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true));
     }
 

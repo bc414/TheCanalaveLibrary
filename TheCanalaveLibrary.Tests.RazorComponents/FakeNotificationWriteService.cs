@@ -24,15 +24,17 @@ public sealed class FakeNotificationWriteService : INotificationWriteService
 
     // ── Read side ─────────────────────────────────────────────────────────────
     public Task<int> GetUnreadCountAsync() => Task.FromResult(UnreadCount);
-    public Task<int> GetTotalCountAsync() => Task.FromResult(0);
     public Task<NotificationDto[]> GetNotificationsAsync(
         int page, int pageSize, NotificationFeedOrder order = NotificationFeedOrder.NewestFirst) =>
         FeedFailure is null ? Task.FromResult(Notifications) : Task.FromException<NotificationDto[]>(FeedFailure);
+    public async Task<NotificationFeedDto> GetFeedAsync(int page, int pageSize, NotificationFeedOrder order) =>
+        new(await GetNotificationsAsync(page, pageSize, order), Notifications.Length,
+            Notifications.Select(n => n.NotificationId).DefaultIfEmpty().Max());
     public Task<NotificationSettingDto[]> GetSettingsAsync() => Task.FromResult(Settings);
 
     // ── User-facing writes ────────────────────────────────────────────────────
     public Task MarkAsReadAsync(long notificationId) => Write();
-    public Task MarkAllAsReadAsync() => Write();
+    public Task MarkAllAsReadAsync(long newestId) => Write();
     public Task SetSettingAsync(NotificationTypeEnum notifType, bool? emailEnabled, bool? collapsed)
     { SettingCalls.Add((notifType, emailEnabled, collapsed)); return Write(); }
 

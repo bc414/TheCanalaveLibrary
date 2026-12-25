@@ -121,7 +121,7 @@ public class AcceptedActionReloadTests
             new("save an arc", typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Press("Save")),
             new("delete an arc", typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Press("Delete")),
             new("delete a chapter", typeof(ChapterManagerPanel), story, "GetChapterListAsync", Press("Delete"), confirm),
-            new("mark all read", typeof(NotificationsPage), [], "GetNotificationsAsync", Press("Mark all read")),
+            new("mark all read", typeof(NotificationsPage), [], "GetFeedAsync", Press("Mark all read")),
             new("reply", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),
             new("archive", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
             new("share a selection", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync",
@@ -631,7 +631,7 @@ public class AcceptedActionReloadTests
 
     [Fact]
     public Task AFeedThatCannotBeReadAgain_LeavesTheRefusalOfANotificationMarkedMeanwhile() =>
-        LeavesTheLaterRefusalAsync(typeof(NotificationsPage), [], "GetNotificationsAsync", "MarkAsReadAsync",
+        LeavesTheLaterRefusalAsync(typeof(NotificationsPage), [], "GetFeedAsync", "MarkAsReadAsync",
             first: Press("Mark all read"), second: Raise<NotificationItem>(n => n.OnActivate.InvokeAsync()), reloadFails: true);
 
     public sealed record Overlap(Type Component, Route Parameters, string Refused, string Accepted, string Read, string Typed,
@@ -932,7 +932,7 @@ public class AcceptedActionReloadTests
                 "a removal", Press("Remove")),
             new(typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", "SetHighlightedByAuthorAsync", Highlight(0), Highlight(1),
                 "an Author's Pick", Highlight(1), Cards(RecommendationStatusEnum.Approved), "but the recommendations above are out of date"),
-            new(typeof(NotificationsPage), [], "GetNotificationsAsync", "MarkAsReadAsync", Press("Mark all read"),
+            new(typeof(NotificationsPage), [], "GetFeedAsync", "MarkAsReadAsync", Press("Mark all read"),
                 Raise<NotificationItem>(n => n.OnActivate.InvokeAsync()), "the other view", Press("By category")),
             new(typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync", "UpdateAsync", Share(0), Share(1),
                 "a sort", cut => cut.Find("select").Change("2"), Press("Load saved"), "but the selections below are out of date"),
@@ -1212,7 +1212,7 @@ public class AcceptedActionReloadTests
         new("a Hidden Gem", typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", Highlight(0),
             RaiseNth<RecommendationCard>(1, c => c.OnToggleHiddenGem.InvokeAsync(c.Rec.RecommendationId)),
             Cards(RecommendationStatusEnum.Approved, own: true)),
-        new("a notification marked read", typeof(NotificationsPage), [], "GetNotificationsAsync", Press("Mark all read"),
+        new("a notification marked read", typeof(NotificationsPage), [], "GetFeedAsync", Press("Mark all read"),
             Raise<NotificationItem>(n => n.OnActivate.InvokeAsync())),
     ];
 
@@ -1299,7 +1299,7 @@ public class AcceptedActionReloadTests
         desk.HoldNext(nameof(INotificationWriteService.MarkAllAsReadAsync));
         Press("Mark all read")(cut);
         Press("By category")(cut);
-        if (reloadFails) desk.RefuseNext(nameof(INotificationReadService.GetNotificationsAsync), new InvalidOperationException("A fault."));
+        if (reloadFails) desk.RefuseNext(nameof(INotificationReadService.GetFeedAsync), new InvalidOperationException("A fault."));
 
         await desk.ReleaseAsync();
 

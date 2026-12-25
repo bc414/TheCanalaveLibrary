@@ -71,6 +71,11 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
             t.SetBadgeDisplayAsync(s, new([SiteBadges.BetaReader, SiteBadges.BetaReader], []))),
         ["IBadgeWriteService.SetDisplayOrderAsync.display.HiddenKeys"] = (null, (t, s) =>
             t.SetBadgeDisplayAsync(s, new([], [SiteBadges.BetaReader, SiteBadges.BetaReader]))),
+        ["IChapterReadMarkWriteService.SetAllChaptersReadAsync.listedChapterIds"] = (null, async (t, s) =>
+        {
+            int chapterId = await t.SeedChapterAsync(t._storyId);
+            await Get<IChapterReadMarkWriteService>(s).SetAllChaptersReadAsync(t._storyId, [chapterId, chapterId], isRead: true);
+        }),
     };
 
     public static TheoryData<string> Lists => new(Writes.Keys);

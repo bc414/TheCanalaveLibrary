@@ -20,10 +20,10 @@ public sealed class ClientNotificationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task MarkAllAsReadAsync()
+    public async Task MarkAllAsReadAsync(long newestId)
     {
         HttpResponseMessage response =
-            await Http.PostAsync("api/notifications/mark-all-read", content: null);
+            await Http.PostAsync($"api/notifications/mark-all-read?newestId={newestId}", content: null);
         await ThrowIfWriteFailedAsync(response);
     }
 

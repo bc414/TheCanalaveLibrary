@@ -34,10 +34,10 @@ public sealed class ClientMessagingWriteService(HttpClient http)
         return (await response.Content.ReadFromJsonAsync<MessageDto>())!;
     }
 
-    public async Task MarkConversationReadAsync(int conversationId)
+    public async Task MarkConversationReadAsync(int conversationId, long newestMessageId)
     {
         HttpResponseMessage response = await Http.PutAsync(
-            $"api/messaging/conversations/{conversationId}/read", content: null);
+            $"api/messaging/conversations/{conversationId}/read?newestMessageId={newestMessageId}", content: null);
         await ThrowIfWriteFailedAsync(response);
     }
 

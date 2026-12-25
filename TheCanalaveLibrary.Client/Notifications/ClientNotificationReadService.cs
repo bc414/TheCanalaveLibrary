@@ -20,8 +20,9 @@ public class ClientNotificationReadService(HttpClient http) : INotificationReadS
     public async Task<int> GetUnreadCountAsync() =>
         await Http.GetFromJsonAsync<int>("api/notifications/unread-count");
 
-    public async Task<int> GetTotalCountAsync() =>
-        await Http.GetFromJsonAsync<int>("api/notifications/total-count");
+    public async Task<NotificationFeedDto> GetFeedAsync(int page, int pageSize, NotificationFeedOrder order) =>
+        (await Http.GetFromJsonAsync<NotificationFeedDto>(
+            $"api/notifications/feed?page={page}&pageSize={pageSize}&order={(int)order}"))!;
 
     public async Task<NotificationDto[]> GetNotificationsAsync(
         int page,

@@ -192,22 +192,22 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task SetAllChaptersReadAsync_CompletedStory_MarksCompleted()
     {
         int storyId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
-        await SeedChapterAsync(storyId, chapterNumber: 1);
-        await SeedChapterAsync(storyId, chapterNumber: 2);
+        int first = await SeedChapterAsync(storyId, chapterNumber: 1), last = await SeedChapterAsync(storyId, chapterNumber: 2);
 
-        await SetAllChaptersReadAsync(storyId, true);
+        await SetAllChaptersReadAsync(storyId, first);
+        (await GetRowAsync(_userId, storyId))!.IsCompleted.Should().BeFalse("the last was published since the list was read");
 
-        (await GetRowAsync(_userId, storyId))!.IsCompleted.Should().BeTrue(
-            "mark-all covers every published chapter by definition, so it always reaches the final one");
+        await SetAllChaptersReadAsync(storyId, first, last);
+        (await GetRowAsync(_userId, storyId))!.IsCompleted.Should().BeTrue();
     }
 
     [Fact]
     public async Task SetAllChaptersReadAsync_OngoingStory_DoesNotMarkCompleted()
     {
         int storyId = await SeedStoryAsync(status: StoryStatusEnum.InProgress);
-        await SeedChapterAsync(storyId, chapterNumber: 1);
+        int chapterId = await SeedChapterAsync(storyId, chapterNumber: 1);
 
-        await SetAllChaptersReadAsync(storyId, true);
+        await SetAllChaptersReadAsync(storyId, chapterId);
 
         UserStoryInteraction? row = await GetRowAsync(_userId, storyId);
         (row?.IsCompleted ?? false).Should().BeFalse();
@@ -239,12 +239,12 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
         await svc.SetChapterReadAsync(chapterId, isRead);
     }
 
-    private async Task SetAllChaptersReadAsync(int storyId, bool isRead)
+    private async Task SetAllChaptersReadAsync(int storyId, params int[] listedChapterIds)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IChapterReadMarkWriteService svc =
             scope.ServiceProvider.GetRequiredService<IChapterReadMarkWriteService>();
-        await svc.SetAllChaptersReadAsync(storyId, isRead);
+        await svc.SetAllChaptersReadAsync(storyId, listedChapterIds, isRead: true);
     }
 
     private async Task<UserStoryInteraction?> GetRowAsync(int userId, int storyId)

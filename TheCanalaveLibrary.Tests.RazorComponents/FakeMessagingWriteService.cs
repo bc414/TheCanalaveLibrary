@@ -81,7 +81,7 @@ public class FakeMessagingWriteService : IMessagingWriteService
     // ── Write tracking ────────────────────────────────────────────────────────────
 
     public List<(int ConversationId, string MessageHtml)> SendMessageCalls { get; } = [];
-    public List<int> MarkReadCalls { get; } = [];
+    public List<(int ConversationId, long NewestMessageId)> MarkReadCalls { get; } = [];
     public List<(int ConversationId, bool Archived)> SetArchivedCalls { get; } = [];
 
     public Task<int> StartConversationAsync(StartConversationDto dto) => Task.FromResult(99);
@@ -105,9 +105,9 @@ public class FakeMessagingWriteService : IMessagingWriteService
             IsOwnMessage: true));
     }
 
-    public Task MarkConversationReadAsync(int conversationId)
+    public Task MarkConversationReadAsync(int conversationId, long newestMessageId)
     {
-        MarkReadCalls.Add(conversationId);
+        MarkReadCalls.Add((conversationId, newestMessageId));
 
         // Mirror the real service: advancing LastReadTimestamp zeroes the unread count, so a
         // follow-up GetConversationsAsync reflects the read. Without this, tests of the

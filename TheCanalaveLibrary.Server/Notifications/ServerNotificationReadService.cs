@@ -57,14 +57,19 @@ public class ServerNotificationReadService(
             .CountAsync(n => n.RecipientUserId == userId && !n.IsRead);
     }
 
-    public async Task<int> GetTotalCountAsync()
+    public async Task<NotificationFeedDto> GetFeedAsync(int page, int pageSize, NotificationFeedOrder order)
     {
         int? userId = activeUser.UserId;
-        if (userId is null) return 0;
+        if (userId is null) return new NotificationFeedDto([], 0, 0);
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
-        return await readDb.Notifications
-            .CountAsync(n => n.RecipientUserId == userId);
+        // Before the page: one that comes in between the two is shown and not counted as seen, never the reverse.
+        var all = await readDb.Notifications
+            .Where(n => n.RecipientUserId == userId)
+            .GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), NewestId = g.Max(n => n.NotificationId) })
+            .SingleOrDefaultAsync();
+        return new NotificationFeedDto(await GetNotificationsAsync(page, pageSize, order), all?.Count ?? 0, all?.NewestId ?? 0);
     }
 
     public async Task<NotificationDto[]> GetNotificationsAsync(

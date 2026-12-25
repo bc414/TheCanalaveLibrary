@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Client;
@@ -22,10 +23,10 @@ public sealed class ClientChapterReadMarkWriteService(HttpClient http) : IChapte
             response, errs => new InvalidOperationException(string.Join(" ", errs)));
     }
 
-    public async Task SetAllChaptersReadAsync(int storyId, bool isRead)
+    public async Task SetAllChaptersReadAsync(int storyId, IReadOnlyList<int> listedChapterIds, bool isRead)
     {
-        HttpResponseMessage response = await http.PutAsync(
-            $"api/chapter-read-marks/story/{storyId}?isRead={isRead}", content: null);
+        HttpResponseMessage response = await http.PutAsJsonAsync(
+            $"api/chapter-read-marks/story/{storyId}?isRead={isRead}", listedChapterIds);
         await ClientHttpHelpers.ThrowIfWriteFailedAsync(
             response, errs => new InvalidOperationException(string.Join(" ", errs)));
     }

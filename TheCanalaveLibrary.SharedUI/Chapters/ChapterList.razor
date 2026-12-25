@@ -226,13 +226,14 @@
     {
         if (_marksInFlight.Count > 0) return;
         _marksInFlight.Add(0);
+        int[] listed = [.. Chapters.Where(c => c.IsPublished).Select(c => c.ChapterId)]; // one published since has not been seen
         try
         {
             _errorMessage = null;
             _errorMessageIsSessionExpired = false;
-            await ReadMarkWriteService.SetAllChaptersReadAsync(StoryId, isRead);
-            foreach (ChapterListEntryDto c in Chapters.Where(c => c.IsPublished))
-                _readOverrides[c.ChapterId] = (isRead, isRead ? 1f : 0f);
+            await ReadMarkWriteService.SetAllChaptersReadAsync(StoryId, listed, isRead);
+            foreach (int chapterId in listed)
+                _readOverrides[chapterId] = (isRead, isRead ? 1f : 0f);
         }
         catch (Exception ex)
         {

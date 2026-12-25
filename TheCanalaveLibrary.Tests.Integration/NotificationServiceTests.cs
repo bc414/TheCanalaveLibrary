@@ -298,6 +298,22 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         count.Should().Be(0, "MarkAllAsReadAsync must clear all unread notifications for the current user");
     }
 
+    [Fact]
+    public async Task MarkAllAsReadAsync_LeavesOneThatCameInAfterTheFeedWasRead_ThroughTheWasmClient()
+    {
+        await CallNotifyNewFollowerAsync(_recipientId, _actorId);
+        await CallNotifyNewVouchAsync(_recipientId, _actorId);
+        SetActiveUser(_recipientId);
+        ClientNotificationWriteService client = new(Factory.CreateClient());
+        NotificationFeedDto feed = await client.GetFeedAsync(page: 2, pageSize: 1, NotificationFeedOrder.NewestFirst);
+        feed.Items.Should().ContainSingle().Which.NotificationId.Should().BeLessThan(feed.NewestId, "the newest is on page 1");
+        await CallNotifyNewFollowerAsync(_recipientId, await SeedUserAsync("NS-E"));
+
+        await client.MarkAllAsReadAsync(feed.NewestId);
+
+        (await client.GetNotificationsAsync(1, 10)).Select(n => n.IsRead).Should().Equal(false, true, true);
+    }
+
     // ── Settings: GetSettingsAsync ───────────────────────────────────────────────
 
     [Fact]
@@ -540,29 +556,31 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         row.Collapsed.Should().BeTrue();
     }
 
-    // ── WU33: GetTotalCountAsync ─────────────────────────────────────────────────
+    // ── GetFeedAsync ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task GetTotalCountAsync_ReturnsCountOfAllNotificationsForCurrentUser()
+    public async Task GetFeedAsync_CountsAllNotificationsOfTheCurrentUser()
     {
         await CallNotifyNewFollowerAsync(_recipientId, _actorId);
         await CallNotifyNewVouchAsync(_recipientId, _actorId);
 
         SetActiveUser(_recipientId);
-        int total = await CallGetTotalCountAsync();
-        total.Should().Be(2, "exactly two notifications were seeded for the recipient");
+        (await CallGetFeedAsync()).TotalCount.Should().Be(2, "exactly two notifications were seeded for the recipient");
     }
 
     [Fact]
-    public async Task GetTotalCountAsync_Anonymous_ReturnsZero()
+    public async Task GetFeedAsync_AnonymousOrWithoutAny_IsEmpty()
     {
         await CallNotifyNewFollowerAsync(_recipientId, _actorId);
+        NotificationFeedDto empty = new([], 0, 0);
+
+        SetActiveUser(_actorId);
+        (await CallGetFeedAsync()).Should().BeEquivalentTo(empty);
 
         Factory.Services.GetRequiredService<FakeActiveUserContext>().UserId = null;
         Factory.Services.GetRequiredService<FakeActiveUserContext>().IsAuthenticated = false;
 
-        int total = await CallGetTotalCountAsync();
-        total.Should().Be(0, "anonymous callers receive 0 for total count");
+        (await CallGetFeedAsync()).Should().BeEquivalentTo(empty);
     }
 
     // ── WU33: Two-pass enrichment — SourceUserName ──────────────────────────────
@@ -834,11 +852,11 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         return await svc.GetNotificationsAsync(page, pageSize, order);
     }
 
-    private async Task<int> CallGetTotalCountAsync()
+    private async Task<NotificationFeedDto> CallGetFeedAsync()
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         INotificationReadService svc = scope.ServiceProvider.GetRequiredService<INotificationReadService>();
-        return await svc.GetTotalCountAsync();
+        return await svc.GetFeedAsync(page: 1, pageSize: 10, NotificationFeedOrder.NewestFirst);
     }
 
     /// <summary>
@@ -914,7 +932,7 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         INotificationWriteService svc = scope.ServiceProvider.GetRequiredService<INotificationWriteService>();
-        await svc.MarkAllAsReadAsync();
+        await svc.MarkAllAsReadAsync(long.MaxValue);
     }
 
     private async Task<NotificationSettingDto[]> CallGetSettingsAsync()

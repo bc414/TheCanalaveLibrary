@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0065
+next id: DF-0066
 
 ## Entries
 
@@ -380,4 +380,10 @@ next id: DF-0065
 - default: in the author's order, by a key that every read of the list names, never in the order the table gives, and by a place of its own that the save stores where the rows' ids can stand in another
 - why: a read that names no order gives the rows as the last write of one of them left the table, and a save can give the ids in another order than the list's, so the main character came back third and a corrected link last, and nothing fails when a new read leaves the order out
 - code: TheCanalaveLibrary.Core/Stories/StoryMappers.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionReadService.cs
+- taken: 2026-12-24
+
+### DF-0065 · convention · What a mark that takes in all of a list or a thread names
+- default: it names what the page has shown, and never leaves the server to take whatever there is by then: the ids the page's list holds, or, where the page holds only a part of the list, the newest there was when it was read, and in a conversation the other party's newest message shown; what came in since stays as it is
+- why: what came in between the reading and the press was stored as read though nobody had been shown it, and nothing told of it; a new mark of this kind that names only the member, the story or the conversation compiles and passes every test
+- code: TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.Core/Notifications/NotificationFeedDto.cs, TheCanalaveLibrary.Core/Chapters/IChapterReadMarkWriteService.cs, TheCanalaveLibrary.Core/Messaging/IMessagingWriteService.cs
 - taken: 2026-12-24

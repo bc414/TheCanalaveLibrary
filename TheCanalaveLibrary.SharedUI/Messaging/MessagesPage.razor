@@ -295,8 +295,10 @@ else
             _allMessages = thread.Messages.Reverse().ToList();
             _totalMessageCount = thread.TotalMessageCount;
 
-            // Mark read + refresh list (updates unread counts in sidebar).
-            await WriteService.MarkConversationReadAsync(conversationId);
+            // Mark what is shown read, up to the other party's highest id, as only theirs are ever unread (where the page
+            // holds none, theirs are all older) + refresh list (updates unread counts in sidebar).
+            long newestShown = _allMessages.MaxBy(m => (!m.IsOwnMessage, m.MessageId))?.MessageId ?? 0;
+            await WriteService.MarkConversationReadAsync(conversationId, newestShown);
             Saves?.Announce(this, new ConversationRead());
             await RefreshListsAsync().UnlessOvertaken(() => _listReads, Logger); // by the read after a reply sent in the conversation left
         }
@@ -360,7 +362,7 @@ else
         try
         {
             MessageDto sent = await WriteService.SendMessageAsync(thread.ConversationId, html);
-            Saves?.Announce(this, new ConversationRead()); // a reply marks what came in before it read
+            Saves?.Announce(this, new ConversationRead()); // the header counts anew, as the sidebar does below
             if (load == _loads)
             {
                 // Prepend newest message at index 0 — appears at bottom in flex-col-reverse.

@@ -123,6 +123,19 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
+    public async Task AMessageThatCameInBeforeAReply_AndWasNotShown_IsStillMailed()
+    {
+        int conversationId = await StartAsync();
+        await MarkReadAsync(conversationId, _recipientId);
+        await SendAsync(conversationId, _senderId);
+        await SendAsync(conversationId, _recipientId);
+
+        await FlushAsync();
+
+        Transport.Sent.Select(m => m.UserId).Should().BeEquivalentTo(new int?[] { _recipientId, _senderId });
+    }
+
+    [Fact]
     public async Task TheStamp_IsTheNewestCoveredMessagesDateSent()
     {
         int conversationId = await StartAsync();
@@ -402,7 +415,7 @@ public class PrivateMessageEmailTests(PostgresFixture postgres) : IntegrationTes
     }
 
     private Task MarkReadAsync(int conversationId, int asUserId) =>
-        AsUserAsync(asUserId, svc => svc.MarkConversationReadAsync(conversationId));
+        AsUserAsync(asUserId, svc => svc.MarkConversationReadAsync(conversationId, long.MaxValue));
 
     private async Task AsUserAsync(int userId, Func<IMessagingWriteService, Task> act)
     {

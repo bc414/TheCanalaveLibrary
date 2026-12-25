@@ -1245,13 +1245,13 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         // The existing IsPublished chapter filter already made an all-draft story a no-op; a story
         // with PUBLISHED chapters that is itself hidden was the case it did not cover.
         int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Draft);
-        await SeedChapterAsync(storyId, isPublished: true);
+        int chapterId = await SeedChapterAsync(storyId, isPublished: true);
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
 
         Func<Task> act = () => Resolve<IChapterReadMarkWriteService>(scope)
-            .SetAllChaptersReadAsync(storyId, true);
+            .SetAllChaptersReadAsync(storyId, [chapterId], true);
 
         await act.Should().ThrowAsync<KeyNotFoundException>();
     }
@@ -1537,7 +1537,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         await marks.Invoking(m => m.SetChapterReadAsync(999_999, false)).Should().NotThrowAsync(
             "the clear path does no chapter lookup — 'hidden succeeds, absent 404s' would be an oracle");
-        await marks.Invoking(m => m.SetAllChaptersReadAsync(999_999, false)).Should().NotThrowAsync(
+        await marks.Invoking(m => m.SetAllChaptersReadAsync(999_999, [999_999], false)).Should().NotThrowAsync(
             "same for mark-all-unread: an absent story is an empty chapter list");
     }
 
@@ -1551,7 +1551,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using (IServiceScope scope = Factory.Services.CreateScope())
-            await Resolve<IChapterReadMarkWriteService>(scope).SetAllChaptersReadAsync(storyId, false);
+            await Resolve<IChapterReadMarkWriteService>(scope).SetAllChaptersReadAsync(storyId, [chapterId], false);
 
         (await LoadReadMarkAsync(_strangerId, chapterId))!.IsRead.Should().BeFalse(
             "mark-all-unread is a clear of the caller's own rows");

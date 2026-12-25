@@ -160,9 +160,31 @@ public class MessagesPageTests : BunitContext
         // (bUnit v2 re-sets parameters on the same instance via cut.Render, per SeriesCreateEditPageTests).
         cut.Render(p => p.Add(c => c.ConversationId, 3));
 
-        _fakeService.MarkReadCalls.Should().Contain(3);
+        _fakeService.MarkReadCalls.Should().ContainSingle().Which.ConversationId.Should().Be(3);
         cut.Markup.Should().NotContain("unread messages",
             "the archived sidebar list must be refreshed after mark-read, not left stale");
+    }
+
+    /// <summary>The viewer's own message can be the last one shown and have the lower id, both sent at one moment, or a
+    /// higher one than a message of the other party's that is still being stored.</summary>
+    /// <param name="shown">The ids, oldest first; the viewer's own are negative.</param>
+    [Theory]
+    [InlineData(9, 5, 9, -8)]
+    [InlineData(9, 5, 9, -12)]
+    [InlineData(12, -11, -12)] // the other party's are all on older pages
+    public void OpeningAThread_MarksUpToTheOtherPartysNewestMessageShown(long marked, params int[] shown)
+    {
+        _fakeService.SetConversations(NewConversation(3, "Ash"));
+        _fakeService.SetThread(NewThread(3, isArchived: false) with
+        {
+            Messages = [.. shown.Select(id => new MessageDto(Math.Abs(id), 3, 103, "Ash", "/img/default-avatar.svg", "<p>Hi</p>",
+                DateTime.UtcNow, IsOwnMessage: id < 0))],
+            TotalMessageCount = shown.Length,
+        });
+
+        Render<MessagesPage>(p => p.Add(c => c.ConversationId, 3));
+
+        _fakeService.MarkReadCalls.Should().Equal((3, marked));
     }
 
     // ── Archive round trip ────────────────────────────────────────────────────────

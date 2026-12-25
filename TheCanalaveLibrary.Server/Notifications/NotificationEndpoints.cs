@@ -38,8 +38,9 @@ public static class NotificationEndpoints
         group.MapGet("/unread-count", async (INotificationReadService notifications) =>
             Results.Ok(await notifications.GetUnreadCountAsync()));
 
-        group.MapGet("/total-count", async (INotificationReadService notifications) =>
-            Results.Ok(await notifications.GetTotalCountAsync()));
+        group.MapGet("/feed", async (
+                INotificationReadService notifications, int page, int pageSize, NotificationFeedOrder order) =>
+            Results.Ok(await notifications.GetFeedAsync(page, pageSize, order)));
 
         group.MapGet("/", async (
                 INotificationReadService notifications,
@@ -57,8 +58,8 @@ public static class NotificationEndpoints
             (INotificationWriteService notifications, long notificationId) =>
                 EndpointHelpers.NoContentAsync(() => notifications.MarkAsReadAsync(notificationId)));
 
-        group.MapPost("/mark-all-read", (INotificationWriteService notifications) =>
-            EndpointHelpers.NoContentAsync(() => notifications.MarkAllAsReadAsync()));
+        group.MapPost("/mark-all-read", (INotificationWriteService notifications, long newestId) =>
+            EndpointHelpers.NoContentAsync(() => notifications.MarkAllAsReadAsync(newestId)));
 
         group.MapPut("/settings/{notifType}", (
                 INotificationWriteService notifications,

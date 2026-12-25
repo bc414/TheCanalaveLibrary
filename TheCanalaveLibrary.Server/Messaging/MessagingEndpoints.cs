@@ -74,8 +74,8 @@ public static class MessagingEndpoints
                         Results.Ok(await messaging.SendMessageAsync(conversationId, messageHtml))));
 
         group.MapPut("/conversations/{conversationId:int}/read",
-                (IMessagingWriteService messaging, int conversationId) =>
-                    EndpointHelpers.NoContentAsync(() => messaging.MarkConversationReadAsync(conversationId)));
+                (IMessagingWriteService messaging, int conversationId, long newestMessageId) =>
+                    EndpointHelpers.NoContentAsync(() => messaging.MarkConversationReadAsync(conversationId, newestMessageId)));
 
         group.MapPut("/conversations/{conversationId:int}/archived",
                 (IMessagingWriteService messaging, int conversationId, bool archived) =>

@@ -626,7 +626,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         await LoseRaceAsync<ServerChapterReadMarkWriteService>("INSERT INTO user_chapter_interactions",
             $"INSERT INTO user_chapter_interactions (user_id, chapter_id, is_read, read_progress, last_interaction_date) VALUES ({_readerId}, {chapterId}, false, 0.5, now());",
-            svc => svc.SetAllChaptersReadAsync(_storyId, true));
+            svc => svc.SetAllChaptersReadAsync(_storyId, [chapterId], true));
 
         using IServiceScope verify = Factory.Services.CreateScope();
         (await Db(verify).UserChapterInteractions.SingleAsync(i => i.UserId == _readerId)).IsRead.Should().BeTrue();

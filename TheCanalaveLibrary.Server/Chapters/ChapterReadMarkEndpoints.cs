@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -22,8 +23,8 @@ public static class ChapterReadMarkEndpoints
                     EndpointHelpers.NoContentAsync(() => marks.SetChapterReadAsync(chapterId, isRead)));
 
         group.MapPut("/story/{storyId:int}",
-                (IChapterReadMarkWriteService marks, int storyId, bool isRead) =>
-                    EndpointHelpers.NoContentAsync(() => marks.SetAllChaptersReadAsync(storyId, isRead)));
+                (IChapterReadMarkWriteService marks, int storyId, [FromBody] int[] listedChapterIds, bool isRead) =>
+                    EndpointHelpers.NoContentAsync(() => marks.SetAllChaptersReadAsync(storyId, listedChapterIds, isRead)));
 
         return app;
     }

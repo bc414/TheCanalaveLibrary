@@ -24,7 +24,8 @@ namespace TheCanalaveLibrary.Server;
 /// reason (account-action notices are what a restricted user must receive), which does not carry over
 /// here. What bounds it is the run rule: a Banned or currently Suspended recipient cannot sign in to
 /// read, so their runs never reopen — at most one mail per conversation until they read again. The
-/// sender drops out by construction: sending stamps the sender's own <c>LastReadTimestamp</c>.</para>
+/// sender is mailed only about a message from the other party that they have not been shown: replying
+/// marks nothing read.</para>
 ///
 /// <para><b>Write-side read, Case 1.</b> Reads use the write context, untracked: this checks a
 /// watermark it writes itself, so replica lag must never let it mail a run twice (the
@@ -34,7 +35,7 @@ namespace TheCanalaveLibrary.Server;
 /// <c>DateSent</c> of the newest other-party message the mail covered, guarded so it only ever moves
 /// forward. A failed send restores the item unstamped and the retry mails: exactly once at N=1
 /// (<c>horizontal-scaling.md</c> §6 has the N≥2 caveat). A recipient who reads between compose and
-/// stamp ends with <c>LastReadTimestamp</c> past the stamp, which correctly reopens the run.</para>
+/// stamp ends with <c>LastReadTimestamp</c> at the stamp or past it, which correctly reopens the run.</para>
 ///
 /// <para><b>Restore key:</b> the newest enqueued message id of the conversation. Composing it again
 /// re-evaluates every participant of that conversation, so it re-mails exactly the recipients whose

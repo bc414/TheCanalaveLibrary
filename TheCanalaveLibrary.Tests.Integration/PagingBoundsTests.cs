@@ -55,6 +55,7 @@ public class PagingBoundsTests(PostgresFixture postgres) : IntegrationTestBase(p
             $"/api/blog-posts/site?{q}",
             $"/api/messaging/conversations/{conversationId}?{q}",
             $"/api/notifications/?{q}",
+            $"/api/notifications/feed?order={NotificationFeedOrder.NewestFirst}&{q}",
             $"/api/fanon/groups?axis={TagTypeEnum.Character}&{q}",
             $"/api/site-daily-stats/series?days={pageSize}",
         ];

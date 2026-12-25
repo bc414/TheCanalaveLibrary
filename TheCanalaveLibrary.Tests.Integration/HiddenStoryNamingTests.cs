@@ -114,6 +114,8 @@ public partial class HiddenStoryNamingTests(PostgresFixture postgres) : Integrat
         ["IContentRevealService.GetMyRevealsAsync"] = async (_, s) => await Get<IContentRevealService>(s).GetMyRevealsAsync(),
         ["INotificationReadService.GetNotificationsAsync"] = async (_, s) =>
             await Get<INotificationReadService>(s).GetNotificationsAsync(1, 10),
+        ["INotificationReadService.GetFeedAsync"] = async (_, s) =>
+            await Get<INotificationReadService>(s).GetFeedAsync(1, 10, NotificationFeedOrder.NewestFirst),
     };
 
     /// <summary>
@@ -128,7 +130,7 @@ public partial class HiddenStoryNamingTests(PostgresFixture postgres) : Integrat
         "IStoryAcknowledgmentReadService.GetManageDataForUserAsync", "IStoryLineageReadService.GetManageDataForUserAsync",
         "IStoryReadService.GetStoryGateAsync", "IStoryReadService.GetGatedCardsAsync", "IStoryReadService.GetGatedStoriesByAuthorAsync",
         "ICustomListReadService.GetListHiddenMatureAsync", "IContentRevealService.GetMyRevealsAsync",
-        "INotificationReadService.GetNotificationsAsync",
+        "INotificationReadService.GetNotificationsAsync", "INotificationReadService.GetFeedAsync",
     ];
 
     /// <summary>A request is answered, and a reveal removed, by the story's id, so these keep it and lose the title alone.</summary>

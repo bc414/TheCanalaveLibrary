@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -138,7 +139,7 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
         int ch2      = await SeedChapterAsync(_storyId, chapterNumber: 2);
         int draftCh3 = await SeedChapterAsync(_storyId, chapterNumber: 3, isPublished: false);
 
-        await SetAllReadAsync(_storyId, true);
+        await SetAllReadAsync(_storyId, true, _chapterId, ch2, draftCh3);
 
         (await LoadRowAsync(_userId, _chapterId))!.IsRead.Should().BeTrue();
         (await LoadRowAsync(_userId, ch2))!.IsRead.Should().BeTrue();
@@ -147,13 +148,27 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
         (await LoadHasStartedAsync(_userId, _storyId)).Should().BeTrue();
     }
 
+    /// <summary>A chapter published after the page was read, and one read in another tab since, stay as they are.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MarkAll_TouchesOnlyTheChaptersTheListHeld_ThroughTheWasmClient(bool isRead)
+    {
+        int publishedSince = await SeedChapterAsync(_storyId, chapterNumber: 2);
+        foreach (int id in new[] { _chapterId, publishedSince }) await SetReadAsync(id, !isRead);
+
+        await new ClientChapterReadMarkWriteService(Factory.CreateClient()).SetAllChaptersReadAsync(_storyId, [_chapterId], isRead);
+
+        (await GetChapterListAsync(_storyId)).Select(c => c.IsRead).Should().Equal(isRead, !isRead);
+    }
+
     [Fact]
     public async Task MarkAllUnread_FlipsExistingRows_AndCreatesNone()
     {
         int ch2 = await SeedChapterAsync(_storyId, chapterNumber: 2);
         await SetReadAsync(_chapterId, true); // only chapter 1 has a row
 
-        await SetAllReadAsync(_storyId, false);
+        await SetAllReadAsync(_storyId, false, _chapterId, ch2);
 
         UserChapterInteraction? row1 = await LoadRowAsync(_userId, _chapterId);
         row1!.IsRead.Should().BeFalse();
@@ -172,7 +187,7 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
         await ExecuteAsync("ANALYZE user_chapter_interactions;"); // or the planner walks the key, which is in chapter order
 
         await WhileUncommittedAsync($"SELECT 1 FROM user_chapter_interactions WHERE chapter_id = {_chapterId} FOR UPDATE",
-            () => SetAllReadAsync(_storyId, false),
+            () => SetAllReadAsync(_storyId, false, ch2, _chapterId),
             then: $"SELECT 1 FROM user_chapter_interactions WHERE chapter_id = {ch2} FOR UPDATE NOWAIT");
 
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_chapter_interactions WHERE is_read")).Should().Be(0);
@@ -181,7 +196,7 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
     [Fact]
     public async Task MarkAll_MissingStory_ThrowsKeyNotFound()
     {
-        Func<Task> act = () => SetAllReadAsync(999_999, true);
+        Func<Task> act = () => SetAllReadAsync(999_999, true, _chapterId);
         await act.Should().ThrowAsync<KeyNotFoundException>();
     }
 
@@ -226,12 +241,12 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
         await svc.SetChapterReadAsync(chapterId, isRead);
     }
 
-    private async Task SetAllReadAsync(int storyId, bool isRead)
+    private async Task SetAllReadAsync(int storyId, bool isRead, params int[] listedChapterIds)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IChapterReadMarkWriteService svc =
             scope.ServiceProvider.GetRequiredService<IChapterReadMarkWriteService>();
-        await svc.SetAllChaptersReadAsync(storyId, isRead);
+        await svc.SetAllChaptersReadAsync(storyId, listedChapterIds, isRead);
     }
 
     private async Task RecordProgressAsync(int chapterId, float progress)

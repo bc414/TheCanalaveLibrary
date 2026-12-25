@@ -36,10 +36,10 @@ public interface IMessagingWriteService : IMessagingReadService
 
     /// <summary>
     /// Advances the current user's <c>LastReadTimestamp</c> for a conversation to
-    /// <see cref="DateTime.UtcNow"/>, clearing all unread state for that thread.
-    /// No-ops when the current user is not a participant.
+    /// <paramref name="newestMessageId"/>, the highest id among the other party's messages that the thread has shown
+    /// them, so that one that came in since stays unread. No-ops when the current user is not a participant.
     /// </summary>
-    Task MarkConversationReadAsync(int conversationId);
+    Task MarkConversationReadAsync(int conversationId, long newestMessageId);
 
     /// <summary>
     /// Toggles the <c>IsArchived</c> flag on the current user's participant row for a

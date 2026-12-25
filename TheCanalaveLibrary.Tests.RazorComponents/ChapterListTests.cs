@@ -394,16 +394,16 @@ public class ChapterListTests : BunitContext
     }
 
     [Fact]
-    public void Wu45_MarkAll_CallsService()
+    public void Wu45_MarkAll_NamesThePublishedChaptersTheListHolds()
     {
         IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
-            .Add(c => c.Chapters, (IReadOnlyList<ChapterListEntryDto>)[MakeChapter()])
+            .Add(c => c.Chapters, [MakeChapter(1), MakeChapter(2), MakeChapter(3, isPublished: false)])
             .Add(c => c.StoryId, StoryId)
             .Add(c => c.CanMarkRead, true));
 
         cut.FindAll("button").First(b => b.TextContent.Contains("Mark all read")).Click();
 
-        _fakeReadMarks.SetAllCalls.Should().ContainSingle().Which.Should().Be((StoryId, true));
+        _fakeReadMarks.SetAllCalls.Should().ContainSingle().Which.Should().BeEquivalentTo((StoryId, new[] { 101, 102 }, true));
     }
 
     [Fact]

@@ -19,7 +19,8 @@ public class SaveBroadcastTests : BunitContext
     private const int ListId = 7, Viewer = 3;
 
     // What the server holds.
-    private readonly bool[] _read = new bool[13]; // by notification id: 12 is the newest, and the bell previews 5 to 12
+    private readonly bool[] _read = new bool[14]; // by notification id: 12 is the newest at first, and the bell previews 5 to 12
+    private int _newest = 12;
     private readonly List<int> _onList = [1, 2, 3];
     private int _unreadConversations = 2;
 
@@ -64,14 +65,15 @@ public class SaveBroadcastTests : BunitContext
 
     private (IRenderedComponent<NotificationBell> Bell, IRenderedComponent<NotificationsPage> Page) RenderNotifications()
     {
+        NotificationDto[] rows(int size) => [.. Enumerable.Range(1, _newest).Reverse().Take(size)
+            .Select(id => new NotificationDto(id, NotificationTypeEnum.NewFollowerOnYou, NotificationCategoryEnum.YourProfile,
+                3, $"Follower{id}.", null, null, 3, _read[id], DateTime.UtcNow, Collapsed: false))];
         Script<INotificationWriteService>()
-            .On(nameof(INotificationReadService.GetUnreadCountAsync), _ => CountAsync(_read.Skip(1).Count(read => !read)))
-            .On(nameof(INotificationReadService.GetTotalCountAsync), _ => Task.FromResult(12))
-            .On(nameof(INotificationReadService.GetNotificationsAsync), args => Task.FromResult(Enumerable.Range(1, 12).Reverse()
-                .Take((int)args[1]!).Select(id => new NotificationDto(id, NotificationTypeEnum.NewFollowerOnYou, NotificationCategoryEnum.YourProfile,
-                    3, $"Follower{id}.", null, null, 3, _read[id], DateTime.UtcNow, Collapsed: false)).ToArray()))
+            .On(nameof(INotificationReadService.GetUnreadCountAsync), _ => CountAsync(rows(_newest).Count(n => !n.IsRead)))
+            .On(nameof(INotificationReadService.GetFeedAsync), args => Task.FromResult(new NotificationFeedDto(rows((int)args[1]!), _newest, _newest)))
+            .On(nameof(INotificationReadService.GetNotificationsAsync), args => Task.FromResult(rows((int)args[1]!)))
             .On(nameof(INotificationWriteService.MarkAsReadAsync), args => WriteAsync(() => _read[(long)args[0]!] = true))
-            .On(nameof(INotificationWriteService.MarkAllAsReadAsync), _ => WriteAsync(() => Array.Fill(_read, true)));
+            .On(nameof(INotificationWriteService.MarkAllAsReadAsync), args => WriteAsync(() => Array.Fill(_read, true, 0, (int)(long)args[0]! + 1)));
         IRenderedComponent<CascadingValue<SaveBroadcast>> cut = Render<CascadingValue<SaveBroadcast>>(p => p
             .Add(c => c.Value, new SaveBroadcast()).AddChildContent<NotificationBell>().AddChildContent<NotificationsPage>());
         cut.Find("button").Click(); // the bell
@@ -112,6 +114,56 @@ public class SaveBroadcastTests : BunitContext
         Unread(page).Should().Be(unreadOnThePage);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OneThatCameInSince_IsNotMarkedWithAllThatWereShown_AndIsCounted(bool byTheBell)
+    {
+        (IRenderedComponent<NotificationBell> bell, IRenderedComponent<NotificationsPage> page) = RenderNotifications();
+        _newest = 13;
+
+        MarkRead(byTheBell ? bell : page, 0);
+
+        _read.Skip(1).Should().Equal(Enumerable.Range(1, 13).Select(id => id <= 12));
+        Badge(bell).Should().Be("1 unread notifications");
+        Unread(bell).Should().Be(1);
+        Unread(page).Should().Be(byTheBell ? 0 : 1, "the page reads again only after a mark of its own");
+    }
+
+    [Fact]
+    public void WhatTheBellNeverShowed_StaysUnreadOnAPageThatShowsIt()
+    {
+        (IRenderedComponent<NotificationBell> bell, IRenderedComponent<NotificationsPage> page) = RenderNotifications();
+        _newest = 13;
+        page.FindButton("Oldest unread first").Click();
+
+        MarkRead(bell, 0);
+
+        Unread(page).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASecondMarkAllRead_WhileTheFirstIsOnItsWay_SendsNothing_ThoughANewerOneIsShownByThen(bool byTheBell)
+    {
+        (IRenderedComponent<NotificationBell> bell, IRenderedComponent<NotificationsPage> page) = RenderNotifications();
+        IRenderedComponent<IComponent> pressed = byTheBell ? bell : page;
+        TaskCompletionSource write = new();
+        _writes.Enqueue(write.Task);
+        MarkRead(pressed, 0);
+        _newest = 13;
+        if (byTheBell) Services.GetRequiredService<NavigationManager>().NavigateTo("/series"); // the bell reads them again
+        else page.FindButton("Oldest unread first").Click();
+        pressed.Markup.Should().Contain("Follower13.");
+
+        MarkRead(pressed, 0);
+
+        _read.Should().NotContain(true);
+        await pressed.InvokeAsync(() => write.SetException(new SessionExpiredException()));
+        AssertRefused(pressed, true);
+    }
+
     /// <summary>None while prerendering: the bell would read again for a request that has ended.</summary>
     [Theory]
     [InlineData(true)]
@@ -125,6 +177,7 @@ public class SaveBroadcastTests : BunitContext
             [nameof(MainLayout.Body)] = (RenderFragment)(body => { body.OpenComponent<NotificationsPage>(0); body.CloseComponent(); }),
         });
         await desk.SettleAsync();
+        desk.Answers[nameof(INotificationReadService.GetUnreadCountAsync)] = 0;
 
         cut.FindButton("Mark all read").Click();
         await desk.SettleAsync();
@@ -361,7 +414,7 @@ public class SaveBroadcastTests : BunitContext
     // ── The messages badge and the messages page ─────────────────────────────────
 
     [Fact]
-    public async Task AConversationOpenedOrAnswered_LeavesTheBadge_WhateverACountAskedForBeforeItSays()
+    public async Task AConversationOpened_LeavesTheBadge_WhateverACountAskedForBeforeItSays_AndAReplyCountsWhatCameInSince()
     {
         IMessagingWriteService service = ScriptedProxy.Create<IMessagingWriteService>(out ScriptedProxy script);
         script.On(nameof(IMessagingReadService.GetUnreadConversationCountAsync), _ => CountAsync(_unreadConversations))
@@ -369,10 +422,7 @@ public class SaveBroadcastTests : BunitContext
             .On(nameof(IMessagingReadService.GetConversationThreadAsync), _ => Task.FromResult(new ConversationThreadDto(1, "Hello", null, [], 0, false)))
             .On(nameof(IMessagingWriteService.MarkConversationReadAsync), _ => WriteAsync(() => _unreadConversations--))
             .On(nameof(IMessagingWriteService.SendMessageAsync), _ =>
-            {
-                _unreadConversations--;
-                return Task.FromResult(new MessageDto(1, 1, Viewer, "viewer", "/img/default-avatar.svg", "", DateTime.UtcNow, true));
-            });
+                Task.FromResult(new MessageDto(1, 1, Viewer, "viewer", "/img/default-avatar.svg", "", DateTime.UtcNow, true)));
         Services.AddSingleton(service).AddSingleton<IMessagingReadService>(service);
         TaskCompletionSource count = new();
         _counts.Enqueue(count.Task);
@@ -385,8 +435,8 @@ public class SaveBroadcastTests : BunitContext
         await cut.InvokeAsync(count.SetResult);
         cut.Find("a[href='/messages']").GetAttribute("aria-label").Should().Be("Messages — 1 unread");
 
-        _unreadConversations = 1; // a message has come in since, which the reply marks read
+        _unreadConversations = 2; // a message has come in since, which the thread has not shown
         await cut.InvokeAsync(() => cut.FindComponent<MessageThread>().Instance.OnSendReply.InvokeAsync("<p>Hi</p>"));
-        cut.Find("a[href='/messages']").GetAttribute("aria-label").Should().Be("Messages");
+        cut.Find("a[href='/messages']").GetAttribute("aria-label").Should().Be("Messages — 2 unread");
     }
 }
