@@ -581,13 +581,6 @@ next id: TA-0490
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
 - added: 2026-12-23
 
-### TA-0314 · polish · The test of a story's view ping whose registration lost its answer fails on a slow start
-- do: `AStorysViewPing_ThatHasCome_IsNotRegisteredAgain_ThoughItsAnswerWasLost` of `LostBrowserCallTests` passes however long the story's page takes to open, by counting only the registrations made after the ping has come
-- why: the stand-in browser gives up on a call after 100 ms and the page then rightly registers again, so where the page takes longer than that to open the second registration comes before the ping the test sends; one full check on 2026-12-23 failed on it, 2 registrations where 1 was expected, the test taking 895 ms as the first of its tier, and it passed in the next full check and in three runs of its class on the same code; seen by TA-0306's finisher, and again on 2026-12-24 by the lander of TA-0333 and TA-0381, 2 registrations in 930 ms, gone in the next full check on the same code
-- code: TheCanalaveLibrary.Tests.RazorComponents/LostBrowserCallTests.cs, TheCanalaveLibrary.Tests.RazorComponents/CircuitJSRuntime.cs
-- blocked: small, for the batch outside the run, 2026-12-23
-- added: 2026-12-23
-
 ### TA-0320 · bug · A save refused after its box was cancelled does not say what was not saved
 - do: a refusal that comes once the box or panel it was made in has been cancelled, or is open for something else, says what was not saved, as DF-0032 has it and as the comments, the recommendations and a group's picked story do: a list's new name, an imported text added as a new version of a chapter, a saved tag selection's rename while the selections are still shown, and an action on a report, whose refusal then shows over the queue
 - why: these four show the reason alone, so it reads as being about what the user has gone on to, such as the rename box of another selection or the report opened next; the list, the chapter and the selections found by TA-0248's finisher on 2026-12-23 with the component test that cancels each editor while its save is on its way, the report's by reading

@@ -260,15 +260,21 @@ public class LostBrowserCallTests : BunitContext
     public async Task AStorysViewPing_ThatHasCome_IsNotRegisteredAgain_ThoughItsAnswerWasLost()
     {
         await using AnswerDesk desk = Desk();
-        _browser.Lose("viewPing.register", times: 9, answerAlone: true);
+        _browser.Lose("viewPing.register", times: int.MaxValue, answerAlone: true);
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryPage), new Route { ["StoryId"] = 7 });
-        await desk.SettleAsync();
+        await EventuallyAsync(desk, () => _browser.Calls("viewPing.register") > 0);
 
-        _ = cut.InvokeAsync(cut.FindComponent<StoryPage>().Instance.OnViewPing);
+        StoryPage page = cut.FindComponent<StoryPage>().Instance;
+        int registered = 0; // by the time of the ping: more than one where the test was slow to send it
+        await cut.InvokeAsync(() =>
+        {
+            _ = page.OnViewPing();
+            registered = _browser.Calls("viewPing.register");
+        });
         await Task.Delay(400);
         await desk.SettleAsync();
 
-        _browser.Calls("viewPing.register").Should().Be(1, "a second registration counts a second view");
+        _browser.Calls("viewPing.register").Should().Be(registered, "a registration after the ping counts a second view");
     }
 
     // ── What the device keeps ─────────────────────────────────────────────────────
