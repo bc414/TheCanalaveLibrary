@@ -73,3 +73,8 @@ What a report means and what closes it, why review surfaces ignore a moderator's
 
 - **`new_`/`total_` rule**: a stock (`total_`) column exists only where the cumulative level is a headline platform-size curve AND the population can shrink (deletions/ takedowns) — exactly three: users, stories, words; everything else is flow-only. (chosen 2026-07-10)
 - **Deliberately excluded** (settled, not oversights): `new_series` (rearranges existing stories, not new content), `new_vouches` (capped ≤5/user and swapped out as authors `make it` — not an accumulation metric), `new_badges_awarded` (badge semantics too non-uniform to sum meaningfully), message/conversation counts (private content, not tracked), and any **like** count — `CommentLike` and its siblings carry no date (why: the spec's §6.11). (chosen 2026-07-10)
+
+## Undoing a removal
+
+- **A moderator can put back what a soft removal hid,** since a removal made by mistake, or whose reason the author has
+  since put right, otherwise stands until someone edits the database (typed 2026-12-24: "1 and 4 make sense.").

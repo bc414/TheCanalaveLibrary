@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0468
+next id: TA-0472
 
 ## Entries
 
@@ -1142,9 +1142,9 @@ next id: TA-0468
 - code: TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs
 - added: 2026-12-24
 
-### TA-0410 · bug · The notification settings offer six notifications that the site never sends
-- do: the notification settings list only what the site sends; a new story or recommendation by someone followed, a new favorite, a new follower of a story, a highlighted recommendation and one that helped a reader are listed once something sends them
-- why: nothing makes a notification of these six types, and `.claude/rules/cross-cutting/product.md` leaves them unbuilt until someone asks, but the settings describe each as if it came; the reader of the use pass of 2026-12-24 waited for three of them and its author for a followed author's new story three times
+### TA-0410 · bug · The notification settings offer notifications that the site never sends
+- do: the notification settings list only what the site sends, and a new story by someone followed, which is to be built; a new recommendation by someone followed, a new favorite, a new follower of a story, a highlighted recommendation and one that helped a reader are listed once something sends them
+- why: nothing makes a notification of these types nor of a new story, and `.claude/rules/cross-cutting/product.md` leaves the others unbuilt until someone asks, but the settings describe each as if it came; the reader of the use pass of 2026-12-24 waited for three of them and its author for a followed author's new story three times
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs
 - added: 2026-12-24
 
@@ -1458,4 +1458,32 @@ next id: TA-0468
 - why: left by TA-0431 and TA-0344, seen by their second looks on 2026-12-24
 - code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs
 - blocked: small, for the batch outside the run, 2026-12-24
+- added: 2026-12-24
+
+### TA-0468 · ruling · A tag opens the stories that carry it
+- do: a tag on a story's card and page, and one in the tag directory, is a link to Discover showing the stories that carry it, with that tag in the filter as if it had been picked there, at an address that can be shared; a chip that a form or a filter offers to take off is no link
+- why: nothing leads from a tag to its stories but typing its name again into the matching filter; missed by two visitors of the use pass of 2026-12-24, the reader and the one on a phone, and seen by its newcomer
+- code: TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- source: .claude/rules/features/discovery.md
+- added: 2026-12-24
+
+### TA-0469 · ruling · A follower is told when a person they follow publishes a new story
+- do: the first time a story is published, by its author or by a moderator's approval, everyone who follows the author with alerts on gets one notification that opens the story, as the settings for that type say; its rating keeps no follower from being told, as `.claude/rules/features/content-gate.md` has it, and publishing it again tells no one
+- why: the settings describe the type and nothing sends it; waited for three times by the author of the use pass of 2026-12-24, whose new chapters and blog posts did notify
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Notifications, TheCanalaveLibrary.Core/Notifications/NotificationType.cs
+- source: .claude/rules/features/notifications.md
+- added: 2026-12-24
+
+### TA-0470 · ruling · A member can open the list of the people they follow
+- do: a member opens, from their own profile's count of people followed, the list of them, each with a link to their profile and the Follow control; the list is the member's own to see, and everyone else sees the count alone, as now
+- why: the count is plain text and the Following shelf holds stories only, so a member can find someone they follow by name alone; missed by the reader of the use pass of 2026-12-24
+- code: TheCanalaveLibrary.SharedUI/Following, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor, TheCanalaveLibrary.Core/Following/IFollowingReadService.cs, TheCanalaveLibrary.Server/Following
+- source: .claude/rules/features/following.md
+- added: 2026-12-24
+
+### TA-0471 · ruling · A moderator can undo a removal
+- do: from the report that hid it, and from what they see of a hidden story, comment, blog post or recommendation, a moderator can put it back after a confirmation that asks for a reason; the flag goes with its date and reason, the report stays resolved, the moderation history says who put it back and why, and the author is told; a hard delete cannot be undone and offers nothing
+- why: Hide content has no way back, so a removal made by mistake stands until someone edits the database; missed by the moderator of the use pass of 2026-12-24; what a moderator sees of hidden content is TA-0417's
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs
+- source: .claude/rules/features/moderation.md
 - added: 2026-12-24

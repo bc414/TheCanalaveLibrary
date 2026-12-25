@@ -74,3 +74,8 @@ What a notification row may say and who receives it, and why.
 - Explicitly *not* taken: a three-state `default / on / off` control that would let a user pin a value against future default changes (see the accepted cost below). (chosen 2026-08-07)
 - The general form, which is what goes in the doc: **a sparse-override row must be sparse at the granularity at which the user actually expresses preferences.** Two independently settable fields sharing one row's existence is a category error. `IDiscoveryFilterSettingsService`'s mirror-of-this-contract ([IDiscoveryFilterSettingsService.cs:33-36](TheCanalaveLibrary.Core/Discovery/IDiscoveryFilterSettingsService.cs#L33-L36)) is **correct as-is and stays row-level** — its rows carry one settable field, so row-level *is* per-field there. That is the distinction, not a second exception. (chosen 2026-08-07)
 - *Accepted cost, recorded so it is not re-litigated as a defect.* Under this rule `explicitly chose the value that happens to be today's default` is stored as NULL — identical to `never chose.` A user who deliberately wants email on for a type whose default later flips to off loses it silently. That is the price of not building the three-state control, and it is the right trade at this scale: the pinning affordance costs UI, vocabulary, and test surface to serve a case that a `SiteAnnouncement` about the default change covers adequately. (chosen 2026-08-07)
+
+## A new story by someone followed
+
+- **A follower is told when a person they follow publishes a new story,** which is what most people follow an author for
+  (typed 2026-12-24: "2 and 3 are clear things that should be made.").

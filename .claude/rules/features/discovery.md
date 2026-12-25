@@ -36,3 +36,8 @@ Where search-result narrowing lives, where `/discover` and tree-search filter st
 ## Horizontal line crossed / discovery mart family
 
 - Full decision set (rCTE affirmed vs. a precomputed story→story matrix after auditing the original GeminiDiscussions deliberations; narrow `(user_id, story_id, edge_type)` mart superseding the wide-boolean design; six-edge taxonomy, every edge worth 1, no weights — two sort orders instead of spec §5.4's `scoring weights`; vouch = projection onto the vouchee's published stories in both tree searches, superseding spec §5.8's `strengthen edge weights`; author-spotlight first-class; hidden-favorite edge-owner consent → plain Favorite edge, `boosted` flag removed; path materialization service-required on chain-of-trust edge sets only; rating + exclusions at the presentation join): `layer8-data-marts.md`. (chosen 2026-07-07)
+
+## A tag leads to its stories
+
+- **A tag shown on a story, on its card or in the tag directory opens Discover on the stories that carry it:** a reader who
+  likes one story of a kind looks for the next by the word in front of them (typed 2026-12-24: "1 and 4 make sense.").
