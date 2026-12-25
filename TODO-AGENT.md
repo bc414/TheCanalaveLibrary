@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0477
+next id: TA-0478
 
 ## Entries
 
@@ -1504,4 +1504,10 @@ next id: TA-0477
 - do: in the notification bell and on the notifications page, a notification's own mark that is refused only after the same control's Mark all read was accepted is logged and not shown, as it is when the other of the two has marked it (DF-0037)
 - why: each of the two drops what a mark covers from its own marks on their way only when the other announces it, never after its own Mark all read, so the refusal stands over a notification that is read; found by TA-0285's finisher on 2026-12-24 in a throwaway component test of both; older than that item
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor
+- added: 2026-12-24
+
+### TA-0477 · bug · What is typed on in a long-form editor after its save was pressed is lost once the save is accepted
+- do: what someone types in a story's, a chapter's, a blog post's, a group post's or a site announcement's editor between the press that saves it and the page's leaving is not lost once the save is accepted: it is kept on the device and offered when that editor next opens, or the form takes no typing from the press on
+- why: only the button is disabled while the save is on its way; the accepted save clears the form's backup from the device, and the page then leaves or loads itself anew with the text that was sent, so on a slow connection the rest of a sentence is gone with no way back; found by TA-0296's builder on 2026-12-24, by reading, not driven, older than that item; TA-0379 has the same for the boxes and the smaller forms
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
 - added: 2026-12-24
