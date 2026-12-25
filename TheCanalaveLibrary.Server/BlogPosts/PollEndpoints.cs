@@ -81,9 +81,10 @@ public static class PollEndpoints
         // The result is null after a withdrawal from a poll the caller can no longer see (owner ruling);
         // Results.Ok(null) writes an empty 200 body, which the client reads back as null.
         group.MapPost("/{pollId:int}/vote", (
-                IPollWriteService polls, int pollId, [FromQuery] int[] optionIds, bool voteAnonymously) =>
+                IPollWriteService polls, int pollId, [FromQuery] int[] optionIds, bool voteAnonymously,
+                PollAnonymityMode anonymityShown) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await polls.VoteAsync(pollId, optionIds, voteAnonymously))))
+                    Results.Ok(await polls.VoteAsync(pollId, optionIds, voteAnonymously, anonymityShown))))
             .RequireAuthorization();
 
         return app;

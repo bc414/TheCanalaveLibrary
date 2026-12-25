@@ -141,14 +141,14 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
     public async Task Vote_WhileTheSameVotersOtherVoteIsStored_ReplacesItWhole(bool allowMultiple, int[] before, int[] theirs, int[] mine)
     {
         (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple, PollAnonymityMode.VoterChoice);
-        await VoteAsync(pollId, _voterId, [.. before.Select(i => options[i])]);
+        await VoteAsync(pollId, _voterId, [.. before.Select(i => options[i])], PollAnonymityMode.VoterChoice);
 
         await WhileUncommittedAsync(
             $"SELECT 1 FROM \"AspNetUsers\" WHERE id = {_voterId} FOR NO KEY UPDATE;"
             + $"DELETE FROM poll_votes WHERE poll_option_id <> ALL(ARRAY[{string.Join(',', theirs.Select(i => options[i]))}]::int[]);"
             + string.Concat(theirs.Select(i => VoteSql(pollId, options[i], _voterId, allowMultiple, isAnonymous: true)
                 + " ON CONFLICT (poll_option_id, user_id) DO UPDATE SET is_anonymous = TRUE;")),
-            () => VoteAsync(pollId, _voterId, [.. mine.Select(i => options[i])]));
+            () => VoteAsync(pollId, _voterId, [.. mine.Select(i => options[i])], PollAnonymityMode.VoterChoice));
 
         (await LiveVotesAsync(pollId, _voterId)).Should().Equal(mine.Select(i => options[i]));
         (await VoteAnonymityAsync(pollId, _voterId)).Should().OnlyContain(anonymous => !anonymous);
@@ -158,6 +158,7 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
     /// vote waits before it holds anything the other still wants, where the two deadlocked.</summary>
     [Theory]
     [InlineData("UPDATE base_polls SET allow_multiple = TRUE", null, null)]
+    [InlineData("UPDATE base_polls SET anonymity_mode = 0", typeof(PollValidationException), "This poll no longer shows the names *")]
     [InlineData("DELETE FROM poll_options WHERE sort_order = 0", typeof(PollValidationException), "One of the selected options does not belong to this poll.")]
     [InlineData("DELETE FROM poll_options; DELETE FROM base_polls", typeof(KeyNotFoundException), "Poll * not found.")]
     public async Task Vote_WhileThePollIsEditedOrDeleted_GoesByWhatThatLeft(string change, Type? refusal, string? message)
@@ -246,11 +247,11 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
         Options = [new PollOptionEditDto(options[0], "Turtwig"), new PollOptionEditDto(options[1], "Chimchar")],
     };
 
-    private async Task VoteAsync(int pollId, int userId, int[] optionIds)
+    private async Task VoteAsync(int pollId, int userId, int[] optionIds, PollAnonymityMode shown = PollAnonymityMode.Public)
     {
         SetActiveUser(userId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IPollWriteService>().VoteAsync(pollId, optionIds, false);
+        await scope.ServiceProvider.GetRequiredService<IPollWriteService>().VoteAsync(pollId, optionIds, false, shown);
     }
 
     private static string VoteSql(int pollId, int optionId, int? userId, bool allowMultiple, bool isAnonymous = false) =>

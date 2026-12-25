@@ -95,7 +95,7 @@ public class PollsPageTests : BunitContext
         public Task<int> CreateSitePollAsync(PollEditDto dto) =>
             CreateException is null ? Task.FromResult(1) : throw CreateException;
 
-        public Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously) => throw new NotSupportedException();
+        public Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously, PollAnonymityMode anonymityShown) => throw new NotSupportedException();
         public Task<int> CreateBlogPostPollAsync(int blogPostId, PollEditDto dto) => throw new NotSupportedException();
         public Task UpdatePollAsync(int pollId, PollEditDto dto) => throw new NotSupportedException();
         public Task ClosePollAsync(int pollId) => throw new NotSupportedException();

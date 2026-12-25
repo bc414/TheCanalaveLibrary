@@ -504,11 +504,11 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = _throttledFactory.Services.CreateScope();
         IPollWriteService voter = scope.ServiceProvider.GetRequiredService<IPollWriteService>();
 
-        await voter.VoteAsync(pollId, [optionIds[0]], voteAnonymously: false); // vote
-        await voter.VoteAsync(pollId, [optionIds[1]], voteAnonymously: false); // change
-        await voter.VoteAsync(pollId, [], voteAnonymously: false);             // retraction — one method, one token
+        await voter.VoteAsync(pollId, [optionIds[0]], voteAnonymously: false, PollAnonymityMode.Anonymous); // vote
+        await voter.VoteAsync(pollId, [optionIds[1]], voteAnonymously: false, PollAnonymityMode.Anonymous); // change
+        await voter.VoteAsync(pollId, [], voteAnonymously: false, PollAnonymityMode.Anonymous);             // retraction — one method, one token
 
-        Func<Task> overLimit = () => voter.VoteAsync(pollId, [optionIds[0]], voteAnonymously: false);
+        Func<Task> overLimit = () => voter.VoteAsync(pollId, [optionIds[0]], voteAnonymously: false, PollAnonymityMode.Anonymous);
 
         (await overLimit.Should().ThrowAsync<WriteRateLimitExceededException>())
             .Which.Kind.Should().Be(WriteActionKind.Vote);

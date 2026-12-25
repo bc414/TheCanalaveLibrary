@@ -282,7 +282,7 @@ public class ServerPollWriteService(
         await writeDb.SaveChangesAsync();
     });
 
-    public async Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously)
+    public async Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously, PollAnonymityMode anonymityShown)
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Voting requires an authenticated user.");
@@ -291,7 +291,7 @@ public class ServerPollWriteService(
         rateLimit.EnsureAllowed(WriteActionKind.Vote, userId);
 
         bool isWithdrawal = await WriteTransaction.RunAsync(writeDb, () =>
-            StoreVoteAsync(pollId, userId, [.. optionIds.Distinct()], voteAnonymously));
+            StoreVoteAsync(pollId, userId, [.. optionIds.Distinct()], voteAnonymously, anonymityShown));
 
         // The response is a read and applies the same kind-(g) guard. After a withdrawal from a poll
         // the caller can no longer see it is null: the clear landed, and the hidden poll's content
@@ -306,7 +306,8 @@ public class ServerPollWriteService(
 
     /// <summary><see cref="VoteAsync"/>'s work, inside its transaction. Returns whether it only took back votes
     /// of the caller's own.</summary>
-    private async Task<bool> StoreVoteAsync(int pollId, int userId, int[] picked, bool voteAnonymously)
+    private async Task<bool> StoreVoteAsync(
+        int pollId, int userId, int[] picked, bool voteAnonymously, PollAnonymityMode anonymityShown)
     {
         // Both locked until the commit, before anything is read. The voter's account, since one who has not voted here
         // has no other row to lock: a second vote of theirs waits, then replaces what the first stored. And the poll,
@@ -364,6 +365,15 @@ public class ServerPollWriteService(
         // Not a visibility guard: the Open window is the poll's own rule and binds withdrawals too.
         if (PollRules.StatusFor(poll.DateOpened, poll.DateClosed, DateTime.UtcNow) != PollStatus.Open)
             throw new PollValidationException("This poll is not open for voting.");
+
+        // Before the options are checked: that refusal would have the page read the poll again without a word on this.
+        if (poll.AnonymityMode != anonymityShown && picked.Length > 0 && !isWithdrawal)
+            throw new PollValidationException(poll.AnonymityMode switch
+            {
+                PollAnonymityMode.Public => "This poll now shows the name of everyone who votes.",
+                PollAnonymityMode.VoterChoice => "This poll now shows the name of everyone who votes, unless they choose to hide it.",
+                _ => "This poll no longer shows the names of those who vote.",
+            } + " That was changed after you opened it, so your vote was not saved. Vote again if you still want to.");
 
         if (picked.Except(poll.OptionIds).Any())
             throw new PollValidationException("One of the selected options does not belong to this poll.");

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -87,14 +88,17 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         return poll!;
     }
 
-    private async Task<PollDto> VoteAsync(int pollId, int userId, int[] optionIds, bool anonymously = false)
+    /// <summary>Votes from a page read just before, or from one that showed the poll as <paramref name="shown"/>.</summary>
+    private async Task<PollDto> VoteAsync(
+        int pollId, int userId, int[] optionIds, bool anonymously = false, PollAnonymityMode? shown = null)
     {
         SetActiveUser(userId);
         using IServiceScope scope = NewScope();
         IPollWriteService service = scope.ServiceProvider.GetRequiredService<IPollWriteService>();
         // Every poll here is visible to its voter, so the owner ruling's null (a withdrawal from a hidden poll —
         // ParentVisibilityContractTests) never arises.
-        PollDto? result = await service.VoteAsync(pollId, optionIds, anonymously);
+        PollDto? result = await service.VoteAsync(
+            pollId, optionIds, anonymously, shown ?? (await service.GetPollAsync(pollId))!.AnonymityMode);
         result.Should().NotBeNull();
         return result!;
     }
@@ -361,6 +365,45 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         option = (await GetPollAsync(pollId, _authorId)).Options.Single(o => o.PollOptionId == optionId);
         option.VoteCount.Should().Be(2);
         option.PublicVoters.Should().ContainSingle().Which.UserId.Should().Be(_voter2Id);
+    }
+
+    [Theory]
+    [InlineData(PollAnonymityMode.Anonymous, PollAnonymityMode.Public, "*now shows the name of everyone who votes. *")]
+    [InlineData(PollAnonymityMode.Anonymous, PollAnonymityMode.VoterChoice, "*unless they choose to hide it*")]
+    [InlineData(PollAnonymityMode.VoterChoice, PollAnonymityMode.Public, "*now shows the name of everyone who votes. *")]
+    [InlineData(PollAnonymityMode.Public, PollAnonymityMode.Anonymous, "*no longer shows the names*")]
+    public async Task AVote_FromAPageReadBeforeTheAnonymityChanged_IsRefused_ButNotAWithdrawal(
+        PollAnonymityMode shown, PollAnonymityMode now, string message)
+    {
+        int pollId = await CreateSitePollAsync(NewDto(anonymity: shown));
+        int[] options = [.. (await GetPollAsync(pollId, _voterId)).Options.Select(o => o.PollOptionId)];
+        PollEditDto edit = NewDto(anonymity: now);
+        edit.Options = [new(options[1], "Chimchar"), new(options[2], "Piplup"), new(null, "Rowlet")];
+        edit.RemovedOptionVotes = new() { [options[0]] = 0 };
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using (IServiceScope scope = NewScope())
+            await scope.ServiceProvider.GetRequiredService<IPollWriteService>().UpdatePollAsync(pollId, edit);
+
+        foreach (int picked in options[..2]) // the first is gone, which is not all there is to say
+            await FluentActions.Awaiting(() => VoteAsync(pollId, _voterId, [picked], anonymously: true, shown))
+                .Should().ThrowAsync<PollValidationException>().WithMessage(message);
+
+        (await VoteAsync(pollId, _voterId, [], shown: shown)).ConfigLocked.Should().BeFalse("nothing was stored, nor is there anything to take back");
+        (await VoteAsync(pollId, _voterId, [options[1]], shown: now)).ViewerVotedOptionIds.Should().Equal(options[1]);
+        (await VoteAsync(pollId, _voterId, [], shown: shown)).ViewerVotedOptionIds.Should().BeEmpty("a vote can always be taken back");
+    }
+
+    [Fact]
+    public async Task AVoteOverHttp_ReachesTheServiceWithTheAnonymityThePageShowed()
+    {
+        int pollId = await CreateSitePollAsync(NewDto(anonymity: PollAnonymityMode.Public));
+        int option = (await GetPollAsync(pollId, _voterId)).Options[0].PollOptionId;
+        ClientPollWriteService client = new(Factory.CreateClient());
+
+        await client.Invoking(c => c.VoteAsync(pollId, [option], voteAnonymously: false, PollAnonymityMode.Anonymous))
+            .Should().ThrowAsync<PollValidationException>().WithMessage("This poll now shows the name of everyone who votes. *");
+        (await client.VoteAsync(pollId, [option], voteAnonymously: false, PollAnonymityMode.Public))!
+            .ViewerVotedOptionIds.Should().Equal(option);
     }
 
     // ── Update: config lock + option reconcile + LastEditedAt stamping ───────────

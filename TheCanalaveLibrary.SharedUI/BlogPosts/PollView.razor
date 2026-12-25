@@ -152,10 +152,11 @@
     @* ── Vote controls ───────────────────────────────────────────────────── *@
     @if (CanSelect)
     {
+        PollAnonymityMode shown = Poll.AnonymityMode; // beside this button: on a circuit, a press on it can come after the poll has changed
         <div class="flex flex-wrap items-center gap-3">
             <button type="button"
                     disabled="@(_busy || !VoteChanged)"
-                    @onclick="SubmitVoteAsync"
+                    @onclick="() => SubmitVoteAsync(shown)"
                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
                 @(Poll.ViewerVotedOptionIds.Length > 0 ? "Update vote" : "Vote")
             </button>
@@ -277,6 +278,7 @@
     private bool _gone; // a refused action's re-read found no poll here
     private string? _error;
     private bool _errorIsSessionExpired;
+    private System.Diagnostics.Stopwatch? _sinceRefusal; // started once the poll was read again
 
     // That the poll could not be read again, which is said until a newer one is shown. No PageLoader: a vote's answer
     // and the host bring a newer poll too, and `_busy` lets no second read be asked for.
@@ -362,19 +364,22 @@
         }
     }
 
-    private Task SubmitVoteAsync() => VoteAsync([.. Picked.Options]);
+    // The second click of a double click is no answer to a refusal nobody has read yet: it would send the vote as the poll
+    // takes it now, and take the refusal away.
+    private Task SubmitVoteAsync(PollAnonymityMode shown) =>
+        _sinceRefusal is { ElapsedMilliseconds: < 1000 } ? Task.CompletedTask : VoteAsync([.. Picked.Options], shown);
 
-    private Task RetractVoteAsync() => VoteAsync([]);
+    private Task RetractVoteAsync() => VoteAsync([], Poll.AnonymityMode);
 
     /// <summary>
     /// A null vote result means the withdrawal landed on a poll this viewer can no longer see (its
     /// post was hidden after the page loaded — owner ruling). The parent drops it, exactly as
     /// after a delete.
     /// </summary>
-    private Task VoteAsync(int[] optionIds) => RunAsync(async () =>
+    private Task VoteAsync(int[] optionIds, PollAnonymityMode shown) => RunAsync(async () =>
     {
         (int[] picked, bool anonymously) = ([.. Picked.Options], Picked.Anonymously);
-        PollDto? updated = await PollService.VoteAsync(Poll.PollId, optionIds, anonymously);
+        PollDto? updated = await PollService.VoteAsync(Poll.PollId, optionIds, anonymously, shown);
         if (updated is not null)
         {
             Poll = updated;
@@ -432,7 +437,11 @@
         {
             _error = Logger.UserMessageFor(ex, "An action on poll {PollId} failed unexpectedly", Poll.PollId);
             _errorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is PollValidationException or KeyNotFoundException) await ReloadAsync(refused: true);
+            if (ex is PollValidationException or KeyNotFoundException)
+            {
+                await ReloadAsync(refused: true);
+                _sinceRefusal = System.Diagnostics.Stopwatch.StartNew();
+            }
         }
         finally
         {

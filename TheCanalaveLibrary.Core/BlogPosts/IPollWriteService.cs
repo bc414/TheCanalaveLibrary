@@ -47,6 +47,10 @@ public interface IPollWriteService : IPollReadService
     /// <c>VoterChoice</c>. Of two calls of one caller at once, the later is stored whole. Returns the refreshed
     /// viewer-relative poll.
     /// <para>
+    /// <paramref name="anonymityShown"/> is the anonymity mode the caller's page showed: a vote is refused where the
+    /// poll has another by now, so that no name is shown that the page said would not be. Taking votes back is not.
+    /// </para>
+    /// <para>
     /// Kind (g), raise only (owner ruling): adding a vote, or flipping the anonymity of a kept
     /// one, requires the parent blog post to be visible to the caller. A <b>pure withdrawal</b> —
     /// dropping some or all of the caller's existing votes, nothing else — is a clear and succeeds
@@ -58,11 +62,11 @@ public interface IPollWriteService : IPollReadService
     /// <returns>The refreshed poll, or <c>null</c> after a withdrawal from a poll the caller can no
     /// longer see.</returns>
     /// <exception cref="KeyNotFoundException">Poll not found, or (anything but a withdrawal) its parent post is not visible to the caller.</exception>
-    /// <exception cref="PollValidationException">Poll not open; option not on this poll; several options on a
-    /// single-choice poll.</exception>
+    /// <exception cref="PollValidationException">Poll not open; anonymity mode not the one shown; option not on this
+    /// poll; several options on a single-choice poll.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     /// <exception cref="WriteRateLimitExceededException">The caller's <see cref="WriteActionKind.Vote"/>
     /// bucket is empty (owner ruling). Every call spends a token, a retraction included, before
     /// any other check.</exception>
-    Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously);
+    Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously, PollAnonymityMode anonymityShown);
 }

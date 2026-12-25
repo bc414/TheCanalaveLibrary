@@ -123,7 +123,7 @@ public class WriteThrottleWireContractTests
         { "ContentCreate", http => new ClientChapterWriteService(http).CreateChapterAsync(new CreateChapterDto { StoryId = 1, ChapterText = "<p>x</p>" }) },
         { "ContentCreate", http => new ClientChapterWriteService(http).CreateImportedChaptersAsync(new ImportChaptersDto(1, [])) },
         { "ContentCreate", http => new ClientCustomListWriteService(http).CloneListAsync(3) },
-        { "Vote", http => new ClientPollWriteService(http).VoteAsync(5, [1], voteAnonymously: false) },
+        { "Vote", http => new ClientPollWriteService(http).VoteAsync(5, [1], voteAnonymously: false, PollAnonymityMode.Public) },
         { "RepeatRequest", http => new ClientStoryAcknowledgmentWriteService(http).RequestAcknowledgmentAsync(
             new CreateStoryAcknowledgmentDto { StoryId = 1, AcknowledgedUserId = 2, AcknowledgmentRoleId = 1 }) },
         { "Message", http => new ClientMessagingWriteService(http).SendMessageAsync(7, "<p>hi</p>") },
@@ -169,7 +169,7 @@ public class WriteThrottleWireContractTests
             """{"status":429,"detail":"slow down","writeActionKind":"Vote"}""");
         ClientPollWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.VoteAsync(5, [1], voteAnonymously: false);
+        Func<Task> act = () => svc.VoteAsync(5, [1], voteAnonymously: false, PollAnonymityMode.Public);
 
         (await act.Should().ThrowAsync<WriteRateLimitExceededException>())
             .Which.RetryAfter.Should().Be(TimeSpan.FromSeconds(60));

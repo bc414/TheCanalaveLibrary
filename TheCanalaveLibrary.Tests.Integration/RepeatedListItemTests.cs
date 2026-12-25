@@ -59,7 +59,7 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
         ["IPollWriteService.VoteAsync.optionIds"] = (null, async (_, s) =>
         {
             (int pollId, int option) = await CreatePollAsync(s);
-            await Get<IPollWriteService>(s).VoteAsync(pollId, [option, option], voteAnonymously: false);
+            await Get<IPollWriteService>(s).VoteAsync(pollId, [option, option], voteAnonymously: false, PollAnonymityMode.Anonymous);
         }),
         ["ISavedTagSelectionWriteService.CreateAsync.input.IncludedTagIds"] = (null, (t, s) => t.CreateSelectionAsync(s, [t._genreTagId, t._genreTagId], [])),
         ["ISavedTagSelectionWriteService.CreateAsync.input.ExcludedTagIds"] = (null, (t, s) => t.CreateSelectionAsync(s, [], [t._genreTagId, t._genreTagId])),

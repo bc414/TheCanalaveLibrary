@@ -55,11 +55,11 @@ public sealed class ClientPollWriteService(HttpClient http) : ClientPollReadServ
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously)
+    public async Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously, PollAnonymityMode anonymityShown)
     {
         // optionIds may be empty (retract all votes) — build the query without a stray leading
         // '&' in that case.
-        string query = $"voteAnonymously={voteAnonymously}";
+        string query = $"voteAnonymously={voteAnonymously}&anonymityShown={(short)anonymityShown}";
         if (optionIds.Length > 0) query = ClientHttpHelpers.IdsQuery("optionIds", optionIds) + "&" + query;
         HttpResponseMessage response = await Http.PostAsync($"api/polls/{pollId}/vote?{query}", content: null);
         await ThrowIfWriteFailedAsync(response);

@@ -220,7 +220,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
 
-        Func<Task> act = () => Resolve<IPollWriteService>(scope).VoteAsync(pollId, [optionId], false);
+        Func<Task> act = () => Resolve<IPollWriteService>(scope).VoteAsync(pollId, [optionId], false, PollAnonymityMode.Public);
 
         await act.Should().ThrowAsync<KeyNotFoundException>(
             "voting on a draft's poll sets ConfigLocked and freezes the author's config pre-publication");
@@ -1728,7 +1728,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         SetActiveUser(_strangerId);
         PollDto? result;
         using (IServiceScope scope = Factory.Services.CreateScope())
-            result = await Resolve<IPollWriteService>(scope).VoteAsync(pollId, [], false);
+            result = await Resolve<IPollWriteService>(scope).VoteAsync(pollId, [], false, PollAnonymityMode.Public);
 
         result.Should().BeNull(
             "the withdrawal lands, but the hidden poll's content and tallies are not the caller's to learn");
@@ -1741,13 +1741,13 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     public async Task Polls_RaiseOverExistingVote_PostUnpublished_RefusedWhole_VoteUnchanged(string raise)
     {
         bool flip = raise == "anonymity flip";
-        (int pollId, int optionA, int optionB) = await SeedVoteThenHidePostAsync(
-            flip ? PollAnonymityMode.VoterChoice : PollAnonymityMode.Public);
+        PollAnonymityMode mode = flip ? PollAnonymityMode.VoterChoice : PollAnonymityMode.Public;
+        (int pollId, int optionA, int optionB) = await SeedVoteThenHidePostAsync(mode);
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
         Func<Task> act = () => Resolve<IPollWriteService>(scope).VoteAsync(
-            pollId, flip ? [optionA] : [optionB], voteAnonymously: flip);
+            pollId, flip ? [optionA] : [optionB], voteAnonymously: flip, mode);
 
         await act.Should().ThrowAsync<KeyNotFoundException>(
             $"a {raise} edits what others see — a raise, so the whole call is guarded");
@@ -1766,9 +1766,9 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         using IServiceScope scope = Factory.Services.CreateScope();
         IPollWriteService polls = Resolve<IPollWriteService>(scope);
 
-        await polls.Invoking(p => p.VoteAsync(pollId, [], false)).Should().ThrowAsync<KeyNotFoundException>(
+        await polls.Invoking(p => p.VoteAsync(pollId, [], false, PollAnonymityMode.Public)).Should().ThrowAsync<KeyNotFoundException>(
             "with no vote there is nothing to withdraw, so the guard runs");
-        await polls.Invoking(p => p.VoteAsync(999_999, [], false)).Should().ThrowAsync<KeyNotFoundException>(
+        await polls.Invoking(p => p.VoteAsync(999_999, [], false, PollAnonymityMode.Public)).Should().ThrowAsync<KeyNotFoundException>(
             "and a hidden poll answers exactly like a missing one — no existence oracle");
     }
 
@@ -2027,7 +2027,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
             await Resolve<ICommentWriteService>(scope).Invoking(s => s.PostBlogPostCommentAsync(
                     new PostBlogPostCommentDto { BlogPostId = postId, CommentText = "<p>should not land</p>" }))
                 .Should().ThrowAsync<KeyNotFoundException>();
-            await Resolve<IPollWriteService>(scope).Invoking(s => s.VoteAsync(pollId, [optionId], false))
+            await Resolve<IPollWriteService>(scope).Invoking(s => s.VoteAsync(pollId, [optionId], false, PollAnonymityMode.Public))
                 .Should().ThrowAsync<KeyNotFoundException>();
             await Resolve<IBlogPostWriteService>(scope).Invoking(s => s.ToggleLikeAsync(postId))
                 .Should().ThrowAsync<KeyNotFoundException>();

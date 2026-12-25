@@ -1,6 +1,7 @@
 using System.Net;
 using FluentAssertions;
 using TheCanalaveLibrary.Client;
+using TheCanalaveLibrary.Core;
 using static TheCanalaveLibrary.Tests.Unit.HttpTestSupport;
 
 namespace TheCanalaveLibrary.Tests.Unit;
@@ -12,13 +13,13 @@ namespace TheCanalaveLibrary.Tests.Unit;
 public class ClientIdsQueryTests
 {
     [Theory]
-    [InlineData(new[] { 3, 4 }, "/api/polls/5/vote?optionIds=3&optionIds=4&voteAnonymously=True")]
-    [InlineData(new int[0], "/api/polls/5/vote?voteAnonymously=True")]
+    [InlineData(new[] { 3, 4 }, "/api/polls/5/vote?optionIds=3&optionIds=4&voteAnonymously=True&anonymityShown=2")]
+    [InlineData(new int[0], "/api/polls/5/vote?voteAnonymously=True&anonymityShown=2")]
     public async Task VoteAsync_PutsTheOptionIdsBeforeTheAnonymityFlag(int[] optionIds, string expected)
     {
         CannedHandler handler = new(HttpStatusCode.OK, "");
 
-        await new ClientPollWriteService(NewClient(handler)).VoteAsync(5, optionIds, voteAnonymously: true);
+        await new ClientPollWriteService(NewClient(handler)).VoteAsync(5, optionIds, voteAnonymously: true, PollAnonymityMode.VoterChoice);
 
         handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(expected);
     }

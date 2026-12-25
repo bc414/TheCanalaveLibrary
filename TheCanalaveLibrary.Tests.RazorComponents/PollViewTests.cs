@@ -156,6 +156,41 @@ public class PollViewTests : BunitContext
         HideMyName(cut).HasAttribute("checked").Should().BeTrue("it was picked, or not touched and stored so since");
     }
 
+    [Fact]
+    public async Task AVote_NamesTheAnonymityShown_AndWhereThatHasChanged_IsSentAgainAsThePollIsNow()
+    {
+        PollDto stored = VotedPoll(70) with { ViewerVotedOptionIds = [], AnonymityMode = PollAnonymityMode.Anonymous };
+        List<object?> named = [];
+        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromResult<PollDto?>(stored))
+            .On(nameof(IPollWriteService.VoteAsync), args =>
+            {
+                named.Add(args[3]);
+                return Task.FromException<PollDto?>(new PollValidationException("Refused."));
+            });
+        Services.AddSingleton(polls);
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p.Add(c => c.Poll, stored).Add(c => c.CurrentUserId, 5));
+        stored = stored with { AnonymityMode = PollAnonymityMode.Public };
+        cut.FindAll("input[name='poll-7']")[1].Change(true);
+
+        await cut.FindButton("Vote").ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("Refused.");
+        cut.FindAll("span").Should().NotContain(s => s.TextContent == "Anonymous");
+        cut.FindAll("input[name='poll-7']")[1].HasAttribute("checked").Should().BeTrue();
+
+        await cut.FindButton("Vote").ClickAsync(new());
+
+        named.Should().Equal([PollAnonymityMode.Anonymous], "a double click's second click is no answer to the refusal");
+        cut.Find("[role=alert]").TextContent.Should().Contain("Refused.");
+
+        await Task.Delay(1100);
+        await cut.FindButton("Vote").ClickAsync(new());
+
+        named.Should().Equal(PollAnonymityMode.Anonymous, PollAnonymityMode.Public);
+    }
+
     [Theory]
     [InlineData("the host draws it again", true)]
     [InlineData("a refused vote", true)]
@@ -247,7 +282,7 @@ public class PollViewTests : BunitContext
         public PollDto? NextVoteResult { get; set; }
         public (int PollId, int[] OptionIds, bool Anonymously)? LastVote { get; private set; }
 
-        public Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously)
+        public Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously, PollAnonymityMode anonymityShown)
         {
             LastVote = (pollId, optionIds, voteAnonymously);
             return Task.FromResult(NextVoteResult);

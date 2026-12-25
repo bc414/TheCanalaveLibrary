@@ -293,7 +293,7 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
             });
             PollOptionResultDto[] options = (await s.GetPollAsync(pollId))!.Options;
             (first, second) = (options[0].PollOptionId, options[1].PollOptionId);
-            await s.VoteAsync(pollId, [first], voteAnonymously: false);
+            await s.VoteAsync(pollId, [first], voteAnonymously: false, PollAnonymityMode.Anonymous);
         });
 
         await CallAsync<IPollWriteService>(s => s.UpdatePollAsync(pollId, new()

@@ -426,7 +426,7 @@ public class LaterClickTests
         Press("Update vote")(cut);
         await desk.SettleAsync();
         desk.Arguments.OfType<int[]>().Last().Should().BeEquivalentTo([70, 72]);
-        desk.Calls.Last(c => c.StartsWith("VoteAsync")).Should().EndWith("True)");
+        desk.Calls.Last(c => c.StartsWith("VoteAsync")).Should().EndWith("True, VoterChoice)");
     }
 
     // ── A refusal answered once its box or its tab was left ─────────────────────────
