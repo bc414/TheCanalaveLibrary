@@ -14,24 +14,24 @@ public class ServerSiteSettingsWriteService(
     IActiveUserContext activeUser)
     : ServerSiteSettingsReadService(readDbFactory), ISiteSettingsWriteService
 {
-    public async Task SetIntAsync(string settingKey, int value)
+    public async Task SetIntsAsync(Dictionary<string, int> values)
     {
         activeUser.RequireModerator();
 
         // A key outside the catalog would store a row nothing reads, or overrun the key's column.
-        SiteSettingDefinition definition = SiteSettingKeys.All.FirstOrDefault(s => s.Key == settingKey)
-            ?? throw new SiteSettingValidationException(["That site setting doesn't exist."]);
-        if (definition.RangeError(value) is string error)
-            throw new SiteSettingValidationException([error]);
+        if (values.Keys.Except(SiteSettingKeys.All.Select(s => s.Key)).Any())
+            throw new SiteSettingValidationException(["That site setting doesn't exist."]);
+        List<string> errors = [.. SiteSettingKeys.All.Where(s => values.ContainsKey(s.Key))
+            .Select(s => s.RangeError(values[s.Key])).OfType<string>()];
+        if (errors.Count > 0) throw new SiteSettingValidationException(errors);
 
-        SiteSetting? existing = await writeDb.SiteSettings
-            .FirstOrDefaultAsync(s => s.SettingKey == settingKey);
-
-        if (existing is null)
-            writeDb.SiteSettings.Add(new SiteSetting { SettingKey = settingKey, Value = value.ToString() });
-        else
-            existing.Value = value.ToString();
-
-        await writeDb.SaveChangesAsync();
+        // Every value sent is written, also one that stands as sent, so of two saves at once the later is stored
+        // whole; by key, so that two never deadlock.
+        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+            INSERT INTO site_settings (setting_key, value)
+            SELECT setting_key, value::text FROM unnest({values.Keys.ToArray()}, {values.Values.ToArray()}) AS sent (setting_key, value)
+            ORDER BY setting_key
+            ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value
+            """));
     }
 }

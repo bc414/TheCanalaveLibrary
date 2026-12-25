@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -46,11 +45,8 @@ public static class SiteSettingsEndpoints
                 async (ISiteSettingsReadService settings, string settingKey, int fallback) =>
                     Results.Ok(await settings.GetIntAsync(settingKey, fallback)));
 
-        // [FromBody] pins the bare int to the JSON body (layer5-wasm.md — minimal APIs don't bind a
-        // plain scalar from the body implicitly; mirrors GroupEndpoints'/FollowingEndpoints' pattern).
-        group.MapPost("/{settingKey}",
-                (ISiteSettingsWriteService settings, string settingKey, [FromBody] int value) =>
-                    EndpointHelpers.NoContentAsync(() => settings.SetIntAsync(settingKey, value)));
+        group.MapPost("/", (ISiteSettingsWriteService settings, Dictionary<string, int> values) =>
+                EndpointHelpers.NoContentAsync(() => settings.SetIntsAsync(values)));
 
         return app;
     }

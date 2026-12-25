@@ -98,7 +98,7 @@ public class ServerGroupWriteService(
         return group.GroupId;
     }
 
-    public async Task UpdateGroupAsync(UpdateGroupDto dto)
+    public Task UpdateGroupAsync(UpdateGroupDto dto) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
         await RequireAdminAsync(dto.GroupId, userId);
@@ -106,6 +106,8 @@ public class ServerGroupWriteService(
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new GroupValidationException(errors);
 
+        // Locked until the commit, before it is read: a second save waits, then replaces all that the first stored.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM groups WHERE group_id = {dto.GroupId} FOR NO KEY UPDATE");
         Group? group = await writeDb.Groups.FirstOrDefaultAsync(g => g.GroupId == dto.GroupId);
         if (group is null) throw new KeyNotFoundException($"Group {dto.GroupId} not found.");
 
@@ -131,7 +133,7 @@ public class ServerGroupWriteService(
             // A concurrent create or rename took the name after the pre-check. Same refusal.
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
         }
-    }
+    });
 
     // ── Membership ────────────────────────────────────────────────────────────────
 
@@ -316,7 +318,8 @@ public class ServerGroupWriteService(
         await writeDb.SaveChangesAsync();
     }
 
-    public async Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId)
+    // The load runs in the transaction too: a story taken out of the old folder meanwhile starts it over.
+    public Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId, int? fromFolderId = null) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -330,27 +333,29 @@ public class ServerGroupWriteService(
 
         GroupFolder folder = await RequireFolderForStoryAsync(groupFolderId, gs.Story?.Rating ?? Rating.E, gs.GroupId);
 
+        if (gs.GroupFolders.FirstOrDefault(f => f.GroupFolderId == fromFolderId && f.GroupFolderId != groupFolderId) is GroupFolder from)
+            gs.GroupFolders.Remove(from);
+
         // Idempotent — no-op if already in this folder.
         if (gs.GroupFolders.All(f => f.GroupFolderId != groupFolderId))
-        {
             gs.GroupFolders.Add(folder);
-            try
-            {
-                await writeDb.SaveChangesAsync();
-            }
-            // The folder, or the story's place in the group, was deleted after its check: the same answer
-            // as a missing one.
-            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FiledFolderForeignKey))
-            {
-                throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
-            }
-            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
-                                                   "fk_group_folder_group_story_group_stories_group_stories_group_"))
-            {
-                throw new KeyNotFoundException($"GroupStory {groupStoryId} not found.");
-            }
+
+        try
+        {
+            await writeDb.SaveChangesAsync();
         }
-    }
+        // The folder, or the story's place in the group, was deleted after its check: the same answer
+        // as a missing one.
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FiledFolderForeignKey))
+        {
+            throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
+        }
+        catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
+                                               "fk_group_folder_group_story_group_stories_group_stories_group_"))
+        {
+            throw new KeyNotFoundException($"GroupStory {groupStoryId} not found.");
+        }
+    });
 
     // The load runs in the transaction too: a story taken out of the folder meanwhile starts it over, and nothing is
     // left to take out.

@@ -85,13 +85,14 @@ public interface IGroupWriteService : IGroupReadService
     Task RemoveStoryAsync(int groupStoryId);
 
     /// <summary>
-    /// Assigns an existing <see cref="GroupStory"/> to a folder within the same group (admin).
+    /// Assigns an existing <see cref="GroupStory"/> to a folder within the same group (admin), and in the same
+    /// save takes it out of <paramref name="fromFolderId"/> when one is given and it is still there.
     /// Validates <c>folder.MaxRating ≥ story.Rating</c>.
     /// </summary>
     /// <exception cref="ContentRatingExceededException">Story rating exceeds folder ceiling.</exception>
     /// <exception cref="KeyNotFoundException">GroupStory or folder not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not an Admin of this group.</exception>
-    Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId);
+    Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId, int? fromFolderId = null);
 
     /// <summary>Removes a <see cref="GroupStory"/> from a folder (admin). Does not remove the story from the group.</summary>
     /// <exception cref="KeyNotFoundException">GroupStory or folder not found.</exception>

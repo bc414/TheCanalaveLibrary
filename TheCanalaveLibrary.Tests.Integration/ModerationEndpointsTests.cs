@@ -88,7 +88,7 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
 
         HttpClient client = Factory.CreateClient();
         HttpResponseMessage response = await client.PostAsJsonAsync(
-            $"/api/site-settings/{SiteSettingKeys.SpotlightPositionCount}", 99);
+            "/api/site-settings", new Dictionary<string, int> { [SiteSettingKeys.SpotlightPositionCount] = 9 });
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
             "site-setting writes carry the same edge RequireModerator policy — a non-mod must not " +
@@ -102,26 +102,31 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
 
         // One past the key column's 128 characters, which the insert answered with a 500.
         HttpResponseMessage response = await Factory.CreateClient()
-            .PostAsJsonAsync($"/api/site-settings/{new string('k', 129)}", 1);
+            .PostAsJsonAsync("/api/site-settings", new Dictionary<string, int> { [SiteSettingKeys.SpotlightPositionCount] = 5, [new string('k', 129)] = 1 });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM site_settings")).Should().Be(0);
     }
 
     [Fact]
-    public async Task SetSiteSetting_OutsideItsRange_Returns400NamingTheSetting_AndStoresNothing()
+    public async Task SetSiteSetting_OutsideItsRange_Returns400NamingTheSetting_AndStoresNoneOfThoseSentWithIt()
     {
         SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("mod")));
         HttpClient client = Factory.CreateClient();
+        Dictionary<string, int> values = SiteSettingKeys.All.ToDictionary(s => s.Key, s => s.Default);
 
         foreach (SiteSettingDefinition setting in SiteSettingKeys.All)
         foreach (int value in new[] { setting.Min - 1, setting.Max + 1 })
         {
-            HttpResponseMessage response = await client.PostAsJsonAsync($"/api/site-settings/{setting.Key}", value);
+            HttpResponseMessage response = await client.PostAsJsonAsync("/api/site-settings",
+                new Dictionary<string, int>(values) { [setting.Key] = value });
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "{0} is outside {1}", value, setting);
             (await response.Content.ReadAsStringAsync()).Should().Contain(setting.Name);
         }
+
+        HttpResponseMessage allWrong = await client.PostAsJsonAsync("/api/site-settings", SiteSettingKeys.All.ToDictionary(s => s.Key, s => s.Max + 1));
+        (await allWrong.Content.ReadAsStringAsync()).Should().ContainAll(SiteSettingKeys.All.Select(s => s.Name), "one refusal names each of them");
 
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM site_settings")).Should().Be(0);
     }
@@ -132,12 +137,28 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("mod")));
         HttpClient client = Factory.CreateClient();
 
-        foreach (SiteSettingDefinition setting in SiteSettingKeys.All)
-        foreach (int value in new[] { setting.Min, setting.Max })
+        foreach (Func<SiteSettingDefinition, int> end in new Func<SiteSettingDefinition, int>[] { s => s.Min, s => s.Max })
         {
-            (await client.PostAsJsonAsync($"/api/site-settings/{setting.Key}", value)).EnsureSuccessStatusCode();
-            (await client.GetFromJsonAsync<int>($"/api/site-settings/{setting.Key}?fallback=-1")).Should().Be(value);
+            await new ClientSiteSettingsWriteService(client).SetIntsAsync(SiteSettingKeys.All.ToDictionary(s => s.Key, end));
+            foreach (SiteSettingDefinition setting in SiteSettingKeys.All)
+                (await client.GetFromJsonAsync<int>($"/api/site-settings/{setting.Key}?fallback=-1")).Should().Be(end(setting));
         }
+    }
+
+    [Fact]
+    public async Task SetSiteSettings_WhileAnotherModeratorsSaveIsStored_AreStoredWhole()
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("mod")));
+        ClientSiteSettingsWriteService settings = new(Factory.CreateClient());
+        Dictionary<string, int> mine = SiteSettingKeys.Spotlight.ToDictionary(s => s.Key, s => s.Default);
+        await settings.SetIntsAsync(mine);
+
+        // The second save finds most of its values stored as it sends them, until the other's lands.
+        mine[SiteSettingKeys.SpotlightPositionCount]++;
+        await WhileUncommittedAsync("UPDATE site_settings SET value = '1'", () => settings.SetIntsAsync(mine));
+
+        foreach ((string key, int value) in mine)
+            (await settings.GetIntAsync(key, -1)).Should().Be(value, key);
     }
 
     // ── WU-ModerationIntegrity (statuses fixed at the throw sites) ────────

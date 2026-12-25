@@ -132,9 +132,10 @@ Mechanics:
   throws "another instance with the same key value … is already being tracked". Within a call, detach
   what the set-based write touched, or never track it; the gate's clear ends the staleness with the call.
   A write from **another** scope (an HTTP request, another user's circuit) between a call's load and its
-  save is not seen at all. That is harmless while the copy only feeds a tracked save, which writes the
-  columns it changed; a full-row write (`DbContext.Update`) silently undoes the other one, so never make
-  one (`FullRowWriteTests`). Which writes lock an account before they decide on its status or its
+  save is not seen at all. A tracked save writes only the columns it changed, so what the other one set
+  elsewhere stays, which is right for a write of one value and wrong for a form's (§"Command Path"); a
+  full-row write (`DbContext.Update`) silently undoes the other one, so never make one
+  (`FullRowWriteTests`). Which writes lock an account before they decide on its status or its
   auto-approve standing: `DEFAULTS.md`.
   **A gate that only reads another entity's values projects them; it never tracks the entity**
   (`.claude/rules/layers/services.md`, Gates project what they read).
@@ -214,6 +215,12 @@ A write that needs several statements to commit together runs through `WriteTran
 raw `ExecuteSqlAsync`, and an `ExecuteUpdateAsync`, `ExecuteDeleteAsync` or returned row that decides what
 follows, a refusal, a counter or a notification (`LoneStatementTests` holds this). A lone `SaveChangesAsync`
 needs no wrapping: the write context runs it the same way.
+
+A form is saved by a call that commits once, never by a page's loop of calls, so that a refusal has stored none of
+it. Where it sets several fields of a loaded row, the save locks that row before it loads it
+(`SELECT 1 … FOR NO KEY UPDATE`, inside `WriteTransaction.RunAsync`): a tracked save writes only what differs from
+what it read, so of two saves at once without the lock a part of each would be stored. `SplitSaveTests` finds a
+method that commits twice, a page's loop and a form's save without the lock.
 
 Durable user intent — including Favorite/Follow/Ignore toggles — always takes this direct path
 (the old "Redis write-behind for interactions" plan was a SQL-Server-era artifact: its

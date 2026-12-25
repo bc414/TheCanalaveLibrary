@@ -63,9 +63,12 @@ public class ServerBadgeWriteService(
     }
 
     /// <inheritdoc/>
-    public async Task SetDisplayOrderAsync(BadgeDisplayDto display)
+    public Task SetDisplayOrderAsync(BadgeDisplayDto display) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
+
+        // Locked until the commit, before they are read: a second order waits, then replaces all that the first stored.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM user_badges WHERE user_id = {userId} ORDER BY badge_key FOR NO KEY UPDATE");
 
         // Load all earned badges into the change tracker (typically ≤10 rows; safe for SaveChanges).
         List<UserBadge> earned = await writeDb.UserBadges
@@ -94,5 +97,5 @@ public class ServerBadgeWriteService(
             ub.DisplayOrder = visible.IndexOf(ub.BadgeKey) + 1;
 
         await writeDb.SaveChangesAsync();
-    }
+    });
 }

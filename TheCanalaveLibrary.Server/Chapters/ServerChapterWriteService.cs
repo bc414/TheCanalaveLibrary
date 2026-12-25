@@ -243,41 +243,49 @@ public class ServerChapterWriteService(
 
     public async Task UpdateChapterContentAsync(UpdateChapterContentDto dto)
     {
-        ChapterContent? content = await writeDb.ChapterContents
-            .Include(cc => cc.Chapter)
-                .ThenInclude(c => c.Story)
-            .FirstOrDefaultAsync(cc => cc.ChapterContentId == dto.ChapterContentId);
-        if (content is null)
-            throw new KeyNotFoundException($"ChapterContent {dto.ChapterContentId} not found.");
+        int storyId = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            // Locked until the commit, before it is read: a second save waits, then replaces all that the first
+            // stored, the chapter's title among it.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM chapter_contents WHERE chapter_content_id = {dto.ChapterContentId} FOR NO KEY UPDATE");
+            ChapterContent? content = await writeDb.ChapterContents
+                .Include(cc => cc.Chapter)
+                    .ThenInclude(c => c.Story)
+                .FirstOrDefaultAsync(cc => cc.ChapterContentId == dto.ChapterContentId);
+            if (content is null)
+                throw new KeyNotFoundException($"ChapterContent {dto.ChapterContentId} not found.");
 
-        int userId = ActiveUser.RequireUserId();
-        if (content.Chapter.Story.AuthorId != userId)
-            throw new UnauthorizedAccessException("You must be the author of this story.");
+            int userId = ActiveUser.RequireUserId();
+            if (content.Chapter.Story.AuthorId != userId)
+                throw new UnauthorizedAccessException("You must be the author of this story.");
 
-        bool isPrimary = content.ChapterContentId == content.Chapter.PrimaryContentId;
-        Rating storyRating = content.Chapter.Story.Rating;
-        List<string> errors = dto.CanSave(storyRating, isPrimary);
-        if (errors.Count > 0) throw new ChapterValidationException(errors);
+            bool isPrimary = content.ChapterContentId == content.Chapter.PrimaryContentId;
+            Rating storyRating = content.Chapter.Story.Rating;
+            List<string> errors = dto.CanSave(storyRating, isPrimary);
+            if (errors.Count > 0) throw new ChapterValidationException(errors);
 
-        string sanitizedText    = sanitizer.Sanitize(dto.ChapterText);
-        string? sanitizedTop    = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote));
-        string? sanitizedBottom = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
+            string sanitizedText    = sanitizer.Sanitize(dto.ChapterText);
+            string? sanitizedTop    = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote));
+            string? sanitizedBottom = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.BottomAuthorsNote));
 
-        content.ChapterText      = sanitizedText;
-        content.TopAuthorsNote   = sanitizedTop;
-        content.BottomAuthorsNote = sanitizedBottom;
-        content.WordCount        = ChapterText.CountWords(sanitizedText);
-        content.Rating           = dto.Rating;
-        content.VersionName      = dto.VersionName;
+            content.ChapterText      = sanitizedText;
+            content.TopAuthorsNote   = sanitizedTop;
+            content.BottomAuthorsNote = sanitizedBottom;
+            content.WordCount        = ChapterText.CountWords(sanitizedText);
+            content.Rating           = dto.Rating;
+            content.VersionName      = dto.VersionName;
 
-        // If a title was supplied, also update the parent chapter's title.
-        if (!string.IsNullOrWhiteSpace(dto.Title))
-            content.Chapter.Title = dto.Title;
+            // If a title was supplied, also update the parent chapter's title.
+            if (!string.IsNullOrWhiteSpace(dto.Title))
+                content.Chapter.Title = dto.Title;
 
-        await writeDb.SaveChangesAsync();
+            await writeDb.SaveChangesAsync();
+            return content.Chapter.StoryId;
+        });
 
         // Recompute Story.WordCount (published primary versions — editing a draft moves nothing).
-        await RefreshStoryWordCountAsync(content.Chapter.StoryId);
+        await RefreshStoryWordCountAsync(storyId);
     }
 
     public async Task SetPrimaryVersionAsync(int chapterId, long chapterContentId)

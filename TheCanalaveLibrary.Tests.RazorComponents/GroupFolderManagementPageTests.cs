@@ -471,7 +471,7 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
     public List<int> DeleteFolderCalls { get; } = [];
     public List<(int UpperFolderId, int LowerFolderId)> SwapFoldersCalls { get; } = [];
     public List<int> RemoveStoryCalls { get; } = [];
-    public List<(int GroupStoryId, int GroupFolderId)> AssignStoryToFolderCalls { get; } = [];
+    public List<(int GroupStoryId, int GroupFolderId, int? FromFolderId)> AssignStoryToFolderCalls { get; } = [];
     public List<(int GroupStoryId, int GroupFolderId)> UnassignStoryFromFolderCalls { get; } = [];
 
     // ── Reads (stubbed — not exercised by this page beyond GetByIdAsync/GetCurrentUserRoleAsync) ──
@@ -524,9 +524,9 @@ internal sealed class FakeGroupWriteService : IGroupWriteService
         return RemoveStoryException is null ? Task.CompletedTask : throw RemoveStoryException;
     }
 
-    public Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId)
+    public Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId, int? fromFolderId = null)
     {
-        AssignStoryToFolderCalls.Add((groupStoryId, groupFolderId));
+        AssignStoryToFolderCalls.Add((groupStoryId, groupFolderId, fromFolderId));
         return AssignStoryException is null ? Task.CompletedTask : throw AssignStoryException;
     }
 

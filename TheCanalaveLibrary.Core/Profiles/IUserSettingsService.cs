@@ -24,7 +24,7 @@ public interface IUserSettingsService
 
     /// <summary>
     /// Updates the Profile sub-form: tagline (hot column on <c>User</c>) and bio
-    /// (<c>UserProfile.Text</c>, cold partition). Bio is sanitized before persisting.
+    /// (<c>UserProfile.Text</c>, cold partition), together or neither. Bio is sanitized before persisting.
     /// A <c>null</c> field in <paramref name="dto"/> means "leave unchanged."
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>

@@ -49,10 +49,12 @@ public class ServerSeriesWriteService(
         return series.SeriesId;
     }
 
-    public async Task UpdateSeriesAsync(UpdateSeriesDto dto)
+    public Task UpdateSeriesAsync(UpdateSeriesDto dto) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
 
+        // Locked until the commit, before it is read: a second save waits, then replaces all that the first stored.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM series WHERE series_id = {dto.SeriesId} FOR NO KEY UPDATE");
         Series? series = await writeDb.Series.FirstOrDefaultAsync(s => s.SeriesId == dto.SeriesId);
         if (series is null) throw new KeyNotFoundException($"Series {dto.SeriesId} not found.");
         RequireOwner(series, userId);
@@ -73,7 +75,7 @@ public class ServerSeriesWriteService(
         series.Description = dto.Description;
 
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     public async Task DeleteSeriesAsync(int seriesId)
     {

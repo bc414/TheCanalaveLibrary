@@ -7,9 +7,9 @@ namespace TheCanalaveLibrary.Core;
 /// </summary>
 public interface ISiteSettingsWriteService : ISiteSettingsReadService
 {
-    /// <summary>Upserts <paramref name="settingKey"/> to <paramref name="value"/>.
+    /// <summary>Upserts each setting of <paramref name="values"/>, by its key, all of them or none.
     /// Throws <see cref="UnauthorizedAccessException"/> for non-moderators and
     /// <see cref="SiteSettingValidationException"/> for a key <see cref="SiteSettingKeys"/> does not name
-    /// or a value outside its key's range.</summary>
-    Task SetIntAsync(string settingKey, int value);
+    /// or, naming each, for values outside their keys' ranges.</summary>
+    Task SetIntsAsync(Dictionary<string, int> values);
 }

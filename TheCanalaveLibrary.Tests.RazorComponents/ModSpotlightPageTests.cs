@@ -201,10 +201,12 @@ public class ModSpotlightPageTests : BunitContext
                 ? Task.FromException<int>(new TaskCanceledException())
                 : Task.FromResult(Values.TryGetValue(settingKey, out int v) ? v : fallback);
 
-        public Task SetIntAsync(string settingKey, int value)
+        public Task SetIntsAsync(Dictionary<string, int> values)
         {
             if (Refusal is not null) return Task.FromException(Refusal);
-            Values[settingKey] = value;
+            List<string> errors = [.. SiteSettingKeys.Spotlight.Select(s => s.RangeError(values[s.Key])).OfType<string>()];
+            if (errors.Count > 0) return Task.FromException(new SiteSettingValidationException(errors));
+            foreach ((string key, int value) in values) Values[key] = value;
             return Task.CompletedTask;
         }
     }

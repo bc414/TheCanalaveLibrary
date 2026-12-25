@@ -59,10 +59,11 @@ public sealed class ClientGroupWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId)
+    public async Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId, int? fromFolderId = null)
     {
         HttpResponseMessage response = await Http.PutAsync(
-            $"api/groups/stories/{groupStoryId}/folder/{groupFolderId}", content: null);
+            $"api/groups/stories/{groupStoryId}/folder/{groupFolderId}{(fromFolderId is null ? "" : $"?fromFolderId={fromFolderId}")}",
+            content: null);
         await ThrowIfWriteFailedAsync(response);
     }
 

@@ -90,8 +90,8 @@ public static class GroupEndpoints
             .RequireAuthorization();
 
         group.MapPut("/stories/{groupStoryId:int}/folder/{groupFolderId:int}",
-                (IGroupWriteService groups, int groupStoryId, int groupFolderId) =>
-                    EndpointHelpers.NoContentAsync(() => groups.AssignStoryToFolderAsync(groupStoryId, groupFolderId)))
+                (IGroupWriteService groups, int groupStoryId, int groupFolderId, int? fromFolderId) =>
+                    EndpointHelpers.NoContentAsync(() => groups.AssignStoryToFolderAsync(groupStoryId, groupFolderId, fromFolderId)))
             .RequireAuthorization();
 
         group.MapDelete("/stories/{groupStoryId:int}/folder/{groupFolderId:int}",

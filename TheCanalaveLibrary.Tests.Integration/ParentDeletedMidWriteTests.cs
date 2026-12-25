@@ -457,7 +457,9 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
     /// that row is gone, refused where it was the record itself, done with the rest where it was a part of the work.</summary>
     private static readonly Dictionary<string, Func<ParentDeletedMidWriteTests, Task>> RowWrites = new()
     {
-        ["the series · UpdateSeries"] = t => t.RefusesAsync<ServerSeriesWriteService, KeyNotFoundException>("UPDATE series",
+        ["the list · RenameList"] = t => t.RefusesAsync<ServerCustomListWriteService, KeyNotFoundException>("UPDATE custom_lists",
+            $"DELETE FROM custom_lists WHERE custom_list_id = {t._listId};", s => s.RenameListAsync(t._listId, "Renamed"), "*"),
+        ["the series · UpdateSeries"] = t => t.WaitsAndRefusesAsync<ISeriesWriteService, KeyNotFoundException>(
             $"DELETE FROM series WHERE series_id = {t._seriesId};", s => s.UpdateSeriesAsync(new() { SeriesId = t._seriesId, Name = "Renamed" }), "*"),
         ["the series · DeleteSeries"] = t => t.RefusesAsync<ServerSeriesWriteService, KeyNotFoundException>("DELETE FROM series",
             $"DELETE FROM series WHERE series_id = {t._seriesId};", s => s.DeleteSeriesAsync(t._seriesId), "*"),
@@ -551,6 +553,14 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
             await t.InterleaveAsync<ServerGroupWriteService>("DELETE FROM group_folder_group_story", "DELETE FROM group_folder_group_story;",
                 s => s.UnassignStoryFromFolderAsync(t._groupStoryId, t._folderId));
         },
+        ["the story's place in the old folder · AssignStoryToFolder"] = async t =>
+        {
+            int secondId = await t.WithAsync<IGroupWriteService, int>(s => s.CreateFolderAsync(new() { GroupId = t._groupId, Name = "Second" }));
+            await t.WithAsync<IGroupWriteService>(s => s.AssignStoryToFolderAsync(t._groupStoryId, t._folderId));
+            await t.InterleaveAsync<ServerGroupWriteService>("DELETE FROM group_folder_group_story", "DELETE FROM group_folder_group_story;",
+                s => s.AssignStoryToFolderAsync(t._groupStoryId, secondId, fromFolderId: t._folderId));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM group_folder_group_story")).Should().Be(1, "it is filed in the new one");
+        },
         ["the folder · SwapFolders"] = async t =>
         {
             int secondId = await t.WithAsync<IGroupWriteService, int>(s => s.CreateFolderAsync(new() { GroupId = t._groupId, Name = "Second" }));
@@ -586,14 +596,14 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         {
             int userId = await t.SeedUserAsync();
             t.SetActiveUser(userId);
-            await t.RefusesAsync<ServerUserSettingsService, KeyNotFoundException>("SELECT concurrency_stamp",
+            await t.WaitsAndRefusesAsync<IUserSettingsService, KeyNotFoundException>(
                 $"DELETE FROM \"AspNetUsers\" WHERE id = {userId};", s => s.UpdateProfileAsync(new("Hello", null)), $"User {userId} not found.");
         },
         ["the account · UpdateProfile, its bio"] = async t =>
         {
             int userId = await t.SeedUserAsync();
             t.SetActiveUser(userId);
-            await t.RefusesAsync<ServerUserSettingsService, KeyNotFoundException>("INSERT INTO user_profiles",
+            await t.WaitsAndRefusesAsync<IUserSettingsService, KeyNotFoundException>(
                 $"DELETE FROM \"AspNetUsers\" WHERE id = {userId};", s => s.UpdateProfileAsync(new(null, "<p>Hello</p>")), $"User {userId} not found.");
         },
         ["the account · UploadProfilePicture"] = async t =>

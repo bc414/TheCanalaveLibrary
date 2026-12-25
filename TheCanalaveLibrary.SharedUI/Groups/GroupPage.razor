@@ -730,7 +730,7 @@ else
                             class="rounded border border-(--color-border) bg-(--color-surface) px-1 py-0.5 text-xs text-(--color-text) disabled:opacity-50"
                             disabled="@IsFiling(groupStoryId)"
                             @bind:get="currentFolder"
-                            @bind:set="folderId => HandleFolderAssignmentChangedAsync(groupStoryId, currentFolders, folderId)">
+                            @bind:set="folderId => HandleFolderAssignmentChangedAsync(groupStoryId, currentFolder, folderId)">
                         <option value="">(unfiled)</option>
                         @foreach ((int id, string label) in _folderOptions)
                         {
@@ -753,13 +753,11 @@ else
             </div>;
 
     /// <summary>
-    /// Reconciles a story's folder membership toward <paramref name="newFolderId"/> (null =
-    /// unfiled) from its <paramref name="currentFolderIds"/> — only ever called with 0 or 1
-    /// current folders (see the &gt;1 branch in <see cref="AdminStoryOverlay"/>, which never
-    /// offers this control).
+    /// Files a story in <paramref name="newFolderId"/> instead of <paramref name="oldFolderId"/>, either null for
+    /// unfiled, in one save. A story in several folders is never offered this control (see
+    /// <see cref="AdminStoryOverlay"/>).
     /// </summary>
-    private async Task HandleFolderAssignmentChangedAsync(
-        int groupStoryId, IReadOnlyList<int> currentFolderIds, int? newFolderId)
+    private async Task HandleFolderAssignmentChangedAsync(int groupStoryId, int? oldFolderId, int? newFolderId)
     {
         int groupId = GroupId;
         string action = $"file {groupStoryId}";
@@ -767,14 +765,8 @@ else
         ClearFilingErrors();
         try
         {
-            // The new folder first: it may refuse the story, which then stays filed where it was.
-            if (newFolderId is int folderId && !currentFolderIds.Contains(folderId))
-                await GroupService.AssignStoryToFolderAsync(groupStoryId, folderId);
-            foreach (int oldFolderId in currentFolderIds)
-            {
-                if (oldFolderId != newFolderId)
-                    await GroupService.UnassignStoryFromFolderAsync(groupStoryId, oldFolderId);
-            }
+            if (newFolderId is int to) await GroupService.AssignStoryToFolderAsync(groupStoryId, to, fromFolderId: oldFolderId);
+            else if (oldFolderId is int from) await GroupService.UnassignStoryFromFolderAsync(groupStoryId, from);
             if (groupId == GroupId) await ReloadAsync(Place.Stories);
         }
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Filing a story"); }

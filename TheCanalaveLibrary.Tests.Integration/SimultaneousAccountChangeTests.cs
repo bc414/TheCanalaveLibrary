@@ -9,7 +9,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// Two changes to one account saved at the same moment both hold where they set different things. Each write here
-/// has read the account while the other change waits to commit, and saves once it has.
+/// meets the other change before it is committed, and saves once it is.
 /// Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
@@ -127,9 +127,23 @@ public class SimultaneousAccountChangeTests(PostgresFixture postgres) : Integrat
         await WhileUncommittedAsync($"INSERT INTO user_profiles (user_id, text) VALUES ({_userId}, '<p>theirs</p>')",
             () => Settings(scope.ServiceProvider).UpdateProfileAsync(new("mine", "<p>mine</p>")));
 
-        (await StoredAsync()).Tagline.Should().Be("mine");
-        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserProfiles.AsNoTracking()
-            .SingleAsync(p => p.UserId == _userId)).Text.Should().Be("<p>mine</p>");
+        (await StoredProfileAsync()).Should().Be(("mine", "<p>mine</p>"));
+    }
+
+    [Fact]
+    public async Task AProfileWhoseBioCannotBeStored_KeepsItsTagline()
+    {
+        SetActiveUser(_userId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await Settings(scope.ServiceProvider).UpdateProfileAsync(new("before", "<p>before</p>"));
+        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO user_profiles", failWith: new InvalidDataException());
+        (ServerUserSettingsService failing, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerUserSettingsService>(scope, ConnectionString, interceptor);
+
+        await using (writeDb)
+            await FluentActions.Awaiting(() => failing.UpdateProfileAsync(new("after", "<p>after</p>"))).Should().ThrowAsync<InvalidDataException>();
+
+        (await StoredProfileAsync()).Should().Be(("before", "<p>before</p>"));
     }
 
     private static readonly Dictionary<string, (bool ByModerator, Func<SimultaneousAccountChangeTests, IServiceProvider, Task> Write, Func<User, bool> Holds)> OtherWrites = new()
@@ -218,5 +232,12 @@ public class SimultaneousAccountChangeTests(PostgresFixture postgres) : Integrat
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == _userId);
+    }
+
+    private async Task<(string? Tagline, string? Bio)> StoredProfileAsync()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return ((await StoredAsync()).Tagline, (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .UserProfiles.AsNoTracking().SingleAsync(p => p.UserId == _userId)).Text);
     }
 }

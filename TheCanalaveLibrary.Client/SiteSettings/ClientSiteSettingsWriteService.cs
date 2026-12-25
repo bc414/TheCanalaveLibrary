@@ -15,10 +15,9 @@ namespace TheCanalaveLibrary.Client;
 public sealed class ClientSiteSettingsWriteService(HttpClient http)
     : ClientSiteSettingsReadService(http), ISiteSettingsWriteService
 {
-    public async Task SetIntAsync(string settingKey, int value)
+    public async Task SetIntsAsync(Dictionary<string, int> values)
     {
-        HttpResponseMessage response =
-            await Http.PostAsJsonAsync($"api/site-settings/{Uri.EscapeDataString(settingKey)}", value);
+        HttpResponseMessage response = await Http.PostAsJsonAsync("api/site-settings", values);
         await ClientHttpHelpers.ThrowIfWriteFailedAsync(
             response, errs => new SiteSettingValidationException(errs));
     }

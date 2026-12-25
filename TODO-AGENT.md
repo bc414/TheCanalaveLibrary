@@ -673,12 +673,6 @@ next id: TA-0478
 - code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor
 - added: 2026-12-23
 
-### TA-0333 · bug · The profile form stores its tagline and its bio in two saves, so half of it can be stored
-- do: the settings page's profile form stores the tagline and the bio together or neither, so a save that fails on the bio leaves the old tagline, and of two saves sent at once one is stored whole
-- why: `UpdateProfileAsync` saves the tagline and then writes the bio in a transaction of its own, so a failure between them says that the save failed with half of it stored; seen by TA-0218's second look on the running app on 2026-12-23, where five saves at once, each with a tagline and a bio that belong together, left the tagline of one beside the bio of another
-- code: TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
-- added: 2026-12-23
-
 ### TA-0334 · bug · The comments go on saying that they load after a comment posted during their first read could not be shown
 - do: once a comment was posted while the comments were still being read for the first time and the reload after it has failed, the section no longer says `Loading comments…` above the word that the comments are out of date, as `MyListsPage` does with its lists
 - why: the first read's answer is dropped as overtaken, so nothing is on its way any more; by reading, by TA-0312's builder and finisher on 2026-12-23, older than that item
@@ -817,7 +811,7 @@ next id: TA-0478
 
 ### TA-0357 · bug · A chapter marked read is reported as refused when its story's start or completion after it fails
 - do: marking a chapter, or all of a story's chapters, as read stores the marks and what they bring with them, the story started and, at the last chapter of a completed story, completed, in one transaction, so that a refusal has stored nothing; the counters move after it
-- why: each of the three is a commit of its own, so a failure of the second or third tells the reader that the mark was refused while it is stored, and unless they try again the story whose chapters are read stays neither started nor completed, which no recompute heals; found by TA-0268's correctness reviewer on 2026-12-24 by reading, not driven
+- why: each of the three is a commit of its own, so a failure of the second or third tells the reader that the mark was refused while it is stored, and unless they try again the story whose chapters are read stays neither started nor completed, which no recompute heals; found by TA-0268's correctness reviewer on 2026-12-24 by reading, and seen by TA-0333's the same day in WebAssembly on /story/6 with a trigger that failed the story's row: the button stayed as it was, the mark was stored, and after a reload the next press marks the chapter unread
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs
 - added: 2026-12-24
 

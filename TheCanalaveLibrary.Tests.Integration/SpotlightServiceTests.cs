@@ -450,9 +450,9 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
             ISiteSettingsWriteService settings = scope.ServiceProvider.GetRequiredService<ISiteSettingsWriteService>();
-            await settings.SetIntAsync(SiteSettingKeys.SpotlightPositionCount, 5);
+            await settings.SetIntsAsync(new Dictionary<string, int> { [SiteSettingKeys.SpotlightPositionCount] = 5 });
             (await settings.GetIntAsync(SiteSettingKeys.SpotlightPositionCount, 3)).Should().Be(5);
-            await settings.SetIntAsync(SiteSettingKeys.SpotlightPositionCount, 4); // upsert path
+            await settings.SetIntsAsync(new Dictionary<string, int> { [SiteSettingKeys.SpotlightPositionCount] = 4 }); // upsert path
             (await settings.GetIntAsync(SiteSettingKeys.SpotlightPositionCount, 3)).Should().Be(4);
         }
 
@@ -460,7 +460,7 @@ public class SpotlightServiceTests(PostgresFixture postgres) : IntegrationTestBa
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
             ISiteSettingsWriteService settings = scope.ServiceProvider.GetRequiredService<ISiteSettingsWriteService>();
-            Func<Task> act = () => settings.SetIntAsync(SiteSettingKeys.SpotlightPositionCount, 99);
+            Func<Task> act = () => settings.SetIntsAsync(new Dictionary<string, int> { [SiteSettingKeys.SpotlightPositionCount] = 9 });
             await act.Should().ThrowAsync<UnauthorizedAccessException>();
         }
     }

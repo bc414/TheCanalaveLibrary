@@ -101,30 +101,41 @@ public class ServerUserSettingsService(
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
-        User user = await writeDb.Users.FindAsync(userId)
-            ?? throw new KeyNotFoundException($"User {userId} not found.");
-
-        if (dto.Tagline is not null)
-            user.Tagline = dto.Tagline.Trim();
-
-        await writeDb.SaveChangesAsync();
-
-        // Update the cold partition (UserProfile.Text) only when the caller passed a value.
-        if (dto.ProfileTextHtml is not null)
+        // One transaction: the form's two fields are stored together or neither is.
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // An emptied bio editor clears the bio.
-            string? sanitized = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.ProfileTextHtml));
+            User user = await LockAccountAsync(userId);
 
-            // A member's first bio makes the row, and two sent at once may both be the first.
-            int rows = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
-                INSERT INTO user_profiles (user_id, text)
-                SELECT id, {sanitized}::text FROM "AspNetUsers" WHERE id = {userId} FOR KEY SHARE
-                ON CONFLICT (user_id) DO UPDATE SET text = EXCLUDED.text
-                """));
-            if (rows == 0)
-                throw new KeyNotFoundException($"User {userId} not found.");
-        }
+            if (dto.Tagline is not null)
+                user.Tagline = dto.Tagline.Trim();
+
+            await writeDb.SaveChangesAsync();
+
+            // Update the cold partition (UserProfile.Text) only when the caller passed a value.
+            if (dto.ProfileTextHtml is not null)
+            {
+                // An emptied bio editor clears the bio.
+                string? sanitized = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.ProfileTextHtml));
+
+                // A member's first bio makes the row.
+                await writeDb.Database.ExecuteSqlAsync($"""
+                    INSERT INTO user_profiles (user_id, text) VALUES ({userId}, {sanitized})
+                    ON CONFLICT (user_id) DO UPDATE SET text = EXCLUDED.text
+                    """);
+            }
+        });
     }
+
+    /// <summary>
+    /// Locks the caller's account to the end of the caller's transaction, and returns it tracked. A save stores only
+    /// what differs from what it read, so of two saves of one form at once the later waits here, then reads what the
+    /// first stored and replaces all of it.
+    /// </summary>
+    private async Task<User> LockAccountAsync(int userId) =>
+        (await writeDb.Users
+            .FromSql($"""SELECT * FROM "AspNetUsers" WHERE id = {userId} FOR NO KEY UPDATE""")
+            .ToListAsync()).SingleOrDefault()
+        ?? throw new KeyNotFoundException($"User {userId} not found.");
 
     // ── Write — JSON group sections ─────────────────────────────────────────────
 
@@ -167,24 +178,26 @@ public class ServerUserSettingsService(
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new UserSettingsValidationException(errors);
 
-        User user = await writeDb.Users.FindAsync(userId)
-            ?? throw new KeyNotFoundException($"User {userId} not found.");
-
-        user.PrivacySettings = new PrivacySettings
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            ProfileVisibility    = dto.ProfileVisibility,
-            ShowActivityStatus   = dto.ShowActivityStatus,
-            AllowProfileComments = dto.AllowProfileComments,
-            AllowPrivateMessages = dto.AllowPrivateMessages,
-            ShowUserStats        = dto.ShowUserStats
-        };
+            User user = await LockAccountAsync(userId);
 
-        // Patch the hot scalar columns that live outside the JSON blob.
-        // These are updated atomically in the same SaveChangesAsync call as the JSON group.
-        user.ShowMatureContent                  = dto.ShowMatureContent;
-        user.AllowDiscoveryFromHiddenFavorites  = dto.AllowDiscoveryFromHiddenFavorites;
+            user.PrivacySettings = new PrivacySettings
+            {
+                ProfileVisibility    = dto.ProfileVisibility,
+                ShowActivityStatus   = dto.ShowActivityStatus,
+                AllowProfileComments = dto.AllowProfileComments,
+                AllowPrivateMessages = dto.AllowPrivateMessages,
+                ShowUserStats        = dto.ShowUserStats
+            };
 
-        await writeDb.SaveChangesAsync();
+            // Patch the hot scalar columns that live outside the JSON blob.
+            // These are updated atomically in the same SaveChangesAsync call as the JSON group.
+            user.ShowMatureContent                  = dto.ShowMatureContent;
+            user.AllowDiscoveryFromHiddenFavorites  = dto.AllowDiscoveryFromHiddenFavorites;
+
+            await writeDb.SaveChangesAsync();
+        });
     }
 
     /// <inheritdoc/>
@@ -194,9 +207,6 @@ public class ServerUserSettingsService(
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new UserSettingsValidationException(errors);
-
-        User user = await writeDb.Users.FindAsync(userId)
-            ?? throw new KeyNotFoundException($"User {userId} not found.");
 
         // Pinned Story (WU40): the UI only offers the user's own stories, but the
         // gate lives here — the pinned story must be the caller's own AND publicly visible
@@ -217,15 +227,20 @@ public class ServerUserSettingsService(
                 throw NotPinnable();
         }
 
-        user.PinnedStoryId = dto.PinnedStoryId;
-        user.AuthorSettings = new AuthorSettings
-        {
-            DefaultStoryRating = dto.DefaultStoryRating
-        };
-
         try
         {
-            await writeDb.SaveChangesAsync();
+            await WriteTransaction.RunAsync(writeDb, async () =>
+            {
+                User user = await LockAccountAsync(userId);
+
+                user.PinnedStoryId = dto.PinnedStoryId;
+                user.AuthorSettings = new AuthorSettings
+                {
+                    DefaultStoryRating = dto.DefaultStoryRating
+                };
+
+                await writeDb.SaveChangesAsync();
+            });
         }
         // The story was deleted after its check: the same answer as a missing one.
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_asp_net_users_stories_pinned_story_id"))

@@ -244,12 +244,7 @@
         _settingsError = null;
         try
         {
-            // All checked before the first is saved: each is its own save, and one refused midway would keep those before it.
-            List<string> errors = SiteSettingKeys.Spotlight.Select(s => s.RangeError(_settingValues[s.Key])).OfType<string>().ToList();
-            if (errors.Count > 0) throw new SiteSettingValidationException(errors);
-
-            foreach (SiteSettingDefinition setting in SiteSettingKeys.Spotlight)
-                await Settings.SetIntAsync(setting.Key, _settingValues[setting.Key]);
+            await Settings.SetIntsAsync(_settingValues);
             Toasts.Show("Spotlight settings saved.", ToastLevel.Success);
         }
         catch (Exception ex)

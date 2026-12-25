@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -524,6 +525,30 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         GroupDetailDto? after = await GetGroupAsync(groupId);
         after!.FolderTree.Single(f => f.GroupFolderId == folderId).Stories
             .Should().ContainSingle(s => s.GroupStoryId == groupStoryId && s.StoryId == storyId);
+    }
+
+    [Fact]
+    public async Task AssignStoryToFolder_FromAnother_MovesIt_OrLeavesItWhereItWas()
+    {
+        SetActiveUser(_userId);
+        int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Group" });
+        int storyId = await SeedStoryAsync();
+        int oldId = await CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Old" });
+        int newId = await CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "New" });
+        await AddStoryAsync(new AddGroupStoryDto { GroupId = groupId, StoryId = storyId, GroupFolderId = oldId });
+        int groupStoryId = (await GetGroupAsync(groupId))!.Stories.Single().GroupStoryId;
+        async Task<int[]> foldersAsync() =>
+            [.. (await GetGroupAsync(groupId))!.FolderTree.Where(f => f.Stories.Count > 0).Select(f => f.GroupFolderId)];
+
+        await FluentActions.Awaiting(() => AssignStoryToFolderAsync(groupStoryId, 999_999, oldId)).Should().ThrowAsync<KeyNotFoundException>();
+        (await foldersAsync()).Should().Equal(oldId);
+
+        await AssignStoryToFolderAsync(groupStoryId, oldId, oldId);
+        (await foldersAsync()).Should().Equal([oldId], "it is moved nowhere");
+
+        // Over HTTP, as WebAssembly sends it.
+        await new ClientGroupWriteService(Factory.CreateClient()).AssignStoryToFolderAsync(groupStoryId, newId, oldId);
+        (await foldersAsync()).Should().Equal(newId);
     }
 
     [Fact]
@@ -1057,11 +1082,11 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await svc.DeleteFolderAsync(folderId);
     }
 
-    private async Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId)
+    private async Task AssignStoryToFolderAsync(int groupStoryId, int groupFolderId, int? fromFolderId = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IGroupWriteService svc = scope.ServiceProvider.GetRequiredService<IGroupWriteService>();
-        await svc.AssignStoryToFolderAsync(groupStoryId, groupFolderId);
+        await svc.AssignStoryToFolderAsync(groupStoryId, groupFolderId, fromFolderId);
     }
 
     private async Task UnassignStoryFromFolderAsync(int groupStoryId, int groupFolderId)

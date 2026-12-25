@@ -454,7 +454,7 @@ public class ServerCommentWriteService(
         return comment.CommentId;
     }
 
-    public async Task EditCommentAsync(UpdateCommentDto dto)
+    public Task EditCommentAsync(UpdateCommentDto dto) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Editing a comment requires an authenticated user.");
@@ -462,6 +462,8 @@ public class ServerCommentWriteService(
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new CommentValidationException(errors);
 
+        // Locked until the commit, before it is read: a second edit waits, then replaces all that the first stored.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM base_comments WHERE comment_id = {dto.CommentId} FOR NO KEY UPDATE");
         BaseComment? comment = await writeDb.BaseComments
             .FirstOrDefaultAsync(c => c.CommentId == dto.CommentId);
         if (comment is null)
@@ -489,7 +491,7 @@ public class ServerCommentWriteService(
         if (spoilerChanged) chapterComment!.IsSpoiler = dto.IsSpoiler!.Value;
         comment.DateEdited = DateTime.UtcNow;
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     /// <summary>The refusal for a spoiler flag on a non-chapter comment.</summary>
     internal const string SpoilerNotChapterMessage = "Only chapter comments can be marked as spoilers.";
