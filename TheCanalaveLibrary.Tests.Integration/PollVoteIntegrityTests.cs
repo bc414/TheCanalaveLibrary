@@ -11,15 +11,14 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// The owner ruling's poll restructure (WU-PollVoteIntegrity, 2026-10-13): single-choice is a database
 /// constraint, and the <c>ConfigLocked</c> rider freezes <c>AllowMultiple</c> in the data
-/// (<c>layer2-services.md</c> §"Check-then-act posture").
+/// (<c>layer2-services.md</c> §"Check-then-act posture"); and a vote beside another write of its voter's votes or
+/// of its poll, where each is decided on what the first stored.
 /// <list type="bullet">
 ///   <item><description><b>Schema</b> — one raw statement per rule on its own connection, asserting the
 ///   SQLSTATE and the exact constraint name (<c>testing.md</c> §"A CHECK, FK or unique index is pinned
 ///   with one raw statement").</description></item>
-///   <item><description><b>Service</b> — the competing write lands between <c>VoteAsync</c>'s (or
-///   <c>UpdatePollAsync</c>'s) read and its write, through <see cref="InterleavingCommandInterceptor"/>
-///   (<c>testing.md</c> §"Testing a check-then-act guard: interleave, don't race"). Every such test
-///   asserts <c>interceptor.Fired</c>.</description></item>
+///   <item><description><b>Service</b> — the competing write, with the locks the service gives it, is still
+///   uncommitted when the one under test comes (<see cref="IntegrationTestBase.WhileUncommittedAsync"/>).</description></item>
 /// </list>
 /// <b>Seeding plan (canalave-conventions/testing.md's integration rules):</b> <c>InitializeAsync</c> seeds a moderator (site-poll
 /// owner) and two voters via <c>SeedUserAsync</c>. Polls are site polls created through the service (no
@@ -126,244 +125,75 @@ public class PollVoteIntegrityTests(PostgresFixture postgres) : IntegrationTestB
             PostgresErrorCodes.ForeignKeyViolation, PollVoteConfiguration.PollModeForeignKey);
     }
 
-    // ── Service: a vote that loses a race is a 400, never a 500 ─────────────────
+    // ── Service: of two writes at once, the second is decided on what the first stored ──
 
-    [Fact]
-    public async Task Vote_SingleChoice_TheSameVotersOtherVoteLandsFirst_IsRefused_OneRowStands_AndTheContextIsClean()
-    {
-        // Two tabs: this call loaded no vote, then the other tab's vote on option B committed before this
-        // call's INSERT of option A. Before the owner ruling both rows landed (two live votes on a single-choice poll).
-        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",
-            interleavedSql: VoteSql(pollId, options[1], _voterId, allowMultiple: false), interceptReaders: true);
-
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (IPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateGatedService<IPollWriteService, ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            (await FluentActions.Awaiting(() => svc.VoteAsync(pollId, [options[0]], false))
-                    .Should().ThrowAsync<PollValidationException>())
-                .WithMessage(ServerPollWriteService.VoteRaceMessage);
-            interceptor.Fired.Should().BeTrue();
-            (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[1]], "the database kept one vote");
-
-            // The same circuit retries: the WriteGate dropped the refused row, so the replace lands cleanly.
-            PollDto? retried = await svc.VoteAsync(pollId, [options[0]], false);
-            retried!.ViewerVotedOptionIds.Should().Equal([options[0]]);
-        }
-        (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[0]]);
-    }
-
-    [Fact]
-    public async Task Vote_MultiChoice_TheSameVotersOtherPickLandsFirst_BothRowsStand()
-    {
-        // Multi-choice is untouched by the guard: the competing pick and this call's pick both land.
-        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: true);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",
-            interleavedSql: VoteSql(pollId, options[1], _voterId, allowMultiple: true), interceptReaders: true);
-
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            await FluentActions.Awaiting(() => svc.VoteAsync(pollId, [options[0]], false)).Should().NotThrowAsync();
-        }
-        interceptor.Fired.Should().BeTrue();
-        (await LiveVotesAsync(pollId, _voterId)).Should().BeEquivalentTo([options[0], options[1]]);
-    }
-
+    /// <summary>The member's other vote, an anonymous one, is being stored when this one comes, which is not. Without the
+    /// lock a poll that allows several choices counted what both had sent, or, in the second case, neither.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Vote_TheSameVotersIdenticalVoteLandsFirst_CountsAsCast_AndTheContextIsClean(bool allowMultiple)
+    [InlineData(true,  new int[0],     new[] { 1 }, new[] { 0 })]
+    [InlineData(true,  new[] { 0, 1 }, new[] { 1 }, new[] { 0 })]
+    [InlineData(true,  new[] { 0 },    new int[0],  new[] { 0, 1 })]
+    [InlineData(true,  new int[0],     new[] { 0 }, new[] { 0 })]
+    [InlineData(false, new int[0],     new[] { 1 }, new[] { 0 })]
+    [InlineData(false, new int[0],     new[] { 0 }, new[] { 0 })]
+    [InlineData(false, new[] { 0 },    new int[0],  new[] { 1 })]
+    [InlineData(false, new[] { 0 },    new int[0],  new int[0])]
+    public async Task Vote_WhileTheSameVotersOtherVoteIsStored_ReplacesItWhole(bool allowMultiple, int[] before, int[] theirs, int[] mine)
     {
-        // A double submit (two tabs, a client retry): this call loaded no vote, then the voter's other request
-        // cast the same vote before this call's INSERT. The INSERT collides on the (option, user) index: the
-        // only index a multi-choice row reaches, and on single choice the older of the two, so Postgres checks
-        // it first. The vote stands exactly as asked, so the call succeeds (the owner ruling's create-create rows count a
-        // racing duplicate as done).
-        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",
-            interleavedSql: VoteSql(pollId, options[0], _voterId, allowMultiple), interceptReaders: true);
-
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (IPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateGatedService<IPollWriteService, ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            PollDto? cast = await svc.VoteAsync(pollId, [options[0]], false);
-            interceptor.Fired.Should().BeTrue();
-            cast!.ViewerVotedOptionIds.Should().Equal([options[0]]);
-            (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[0]], "the vote was cast once");
-
-            // The WriteGate dropped the refused INSERT, so the circuit's next vote does not replay it.
-            PollDto? changed = await svc.VoteAsync(pollId, [options[1]], false);
-            changed!.ViewerVotedOptionIds.Should().Equal([options[1]]);
-        }
-        (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[1]]);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Vote_TheSameVotersOtherTabVotesTheSameOptionWithTheOtherVisibility_IsRefused(bool allowMultiple)
-    {
-        // VoterChoice: the other tab voted for the same option anonymously, and this call asks for a public vote
-        // on it. The INSERT collides on the (option, user) index, and the row that stands is not the one asked for.
         (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple, PollAnonymityMode.VoterChoice);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",
-            interleavedSql: VoteSql(pollId, options[0], _voterId, allowMultiple, isAnonymous: true),
-            interceptReaders: true);
+        await VoteAsync(pollId, _voterId, [.. before.Select(i => options[i])]);
 
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
+        await WhileUncommittedAsync(
+            $"SELECT 1 FROM \"AspNetUsers\" WHERE id = {_voterId} FOR NO KEY UPDATE;"
+            + $"DELETE FROM poll_votes WHERE poll_option_id <> ALL(ARRAY[{string.Join(',', theirs.Select(i => options[i]))}]::int[]);"
+            + string.Concat(theirs.Select(i => VoteSql(pollId, options[i], _voterId, allowMultiple, isAnonymous: true)
+                + " ON CONFLICT (poll_option_id, user_id) DO UPDATE SET is_anonymous = TRUE;")),
+            () => VoteAsync(pollId, _voterId, [.. mine.Select(i => options[i])]));
+
+        (await LiveVotesAsync(pollId, _voterId)).Should().Equal(mine.Select(i => options[i]));
+        (await VoteAnonymityAsync(pollId, _voterId)).Should().OnlyContain(anonymous => !anonymous);
+    }
+
+    /// <summary>The owner's edit of the poll, or its delete, has the poll's row and not yet the rest when a vote comes. The
+    /// vote waits before it holds anything the other still wants, where the two deadlocked.</summary>
+    [Theory]
+    [InlineData("UPDATE base_polls SET allow_multiple = TRUE", null, null)]
+    [InlineData("DELETE FROM poll_options WHERE sort_order = 0", typeof(PollValidationException), "One of the selected options does not belong to this poll.")]
+    [InlineData("DELETE FROM poll_options; DELETE FROM base_polls", typeof(KeyNotFoundException), "Poll * not found.")]
+    public async Task Vote_WhileThePollIsEditedOrDeleted_GoesByWhatThatLeft(string change, Type? refusal, string? message)
+    {
+        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
+
+        await WhileUncommittedAsync("SELECT 1 FROM base_polls FOR NO KEY UPDATE", async () =>
         {
-            (await FluentActions.Awaiting(() => svc.VoteAsync(pollId, [options[0]], false))
-                    .Should().ThrowAsync<PollValidationException>())
-                .WithMessage(ServerPollWriteService.VoteRaceMessage);
-        }
-        interceptor.Fired.Should().BeTrue();
-        (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[0]]);
-        (await VoteAnonymityAsync(pollId, _voterId)).Should().Equal([true], "the other tab's anonymous vote stands");
+            Func<Task> vote = () => VoteAsync(pollId, _voterId, [options[0]]);
+            if (refusal is null) await vote.Should().NotThrowAsync();
+            else (await vote.Should().ThrowAsync<Exception>()).WithMessage(message).Which.Should().BeOfType(refusal);
+        }, then: change);
+
+        (await LiveVotesAsync(pollId, _voterId)).Should().Equal(refusal is null ? [options[0]] : Array.Empty<int>());
     }
 
     [Fact]
-    public async Task Vote_TheOwnerChangesTheModeBeforeTheInsert_IsRefused_AndNoRowLands()
-    {
-        // The vote read AllowMultiple = false; the owner switched to multiple choice (legal: no votes yet)
-        // before the INSERT. A row carrying the old mode is refused by the mode FK.
-        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",
-            interleavedSql: $"UPDATE base_polls SET allow_multiple = true WHERE poll_id = {pollId}", interceptReaders: true);
-
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            (await FluentActions.Awaiting(() => svc.VoteAsync(pollId, [options[0]], false))
-                    .Should().ThrowAsync<PollValidationException>())
-                .WithMessage(ServerPollWriteService.VoteRaceMessage);
-        }
-        interceptor.Fired.Should().BeTrue();
-        (await LiveVotesAsync(pollId, _voterId)).Should().BeEmpty();
-        (await PollModeAsync(pollId)).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Vote_TheOptionIsRemovedBeforeTheInsert_IsRefused_NotA500()
+    public async Task UpdatePoll_ModeChangedWhileTheFirstVoteIsStored_IsRefusedAsLocked_AndNothingIsWritten()
     {
         (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO poll_votes",
-            interleavedSql: $"DELETE FROM poll_options WHERE poll_option_id = {options[0]}", interceptReaders: true);
-
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            (await FluentActions.Awaiting(() => svc.VoteAsync(pollId, [options[0]], false))
-                    .Should().ThrowAsync<PollValidationException>())
-                .WithMessage(ServerPollWriteService.VoteRaceMessage);
-        }
-        interceptor.Fired.Should().BeTrue();
-        (await LiveVotesAsync(pollId, _voterId)).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Vote_TheVotersOwnRowIsRemovedBeforeTheChange_IsRefused_NotA500()
-    {
-        // Delete-delete: this call loaded the vote on A to replace it with B; the other tab retracted first,
-        // so this call's DELETE affects no row (DbUpdateConcurrencyException).
-        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
-        await VoteAsync(pollId, _voterId, [options[0]]);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "DELETE FROM poll_votes",
-            interleavedSql: $"DELETE FROM poll_votes WHERE poll_id = {pollId} AND user_id = {_voterId}",
-            interceptReaders: true);
-
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            (await FluentActions.Awaiting(() => svc.VoteAsync(pollId, [options[1]], false))
-                    .Should().ThrowAsync<PollValidationException>())
-                .WithMessage(ServerPollWriteService.VoteRaceMessage);
-        }
-        interceptor.Fired.Should().BeTrue();
-        (await LiveVotesAsync(pollId, _voterId)).Should().BeEmpty("the save rolled back as a whole");
-    }
-
-    [Fact]
-    public async Task Vote_TheSameVotersOtherTabRetractsFirst_TheRetractionCountsAsDone()
-    {
-        // Both tabs retract: this call loaded the vote on A, the other tab's retraction committed first, and this
-        // call's DELETE affects no row (DbUpdateConcurrencyException). The voter holds no vote, as asked.
-        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
-        await VoteAsync(pollId, _voterId, [options[0]]);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "DELETE FROM poll_votes",
-            interleavedSql: $"DELETE FROM poll_votes WHERE poll_id = {pollId} AND user_id = {_voterId}",
-            interceptReaders: true);
-
-        SetActiveUser(_voterId);
-        using IServiceScope scope = Factory.Services.CreateScope();
-        (ServerPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateService<ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            PollDto? retracted = await svc.VoteAsync(pollId, [], false);
-            retracted!.ViewerVotedOptionIds.Should().BeEmpty();
-        }
-        interceptor.Fired.Should().BeTrue();
-        (await LiveVotesAsync(pollId, _voterId)).Should().BeEmpty();
-    }
-
-    // ── Service: the ConfigLocked rider (a first vote racing a mode edit) ────────
-
-    [Fact]
-    public async Task UpdatePoll_AFirstVoteLandsBeforeTheModeChange_IsRefusedAsLocked_AndNothingIsWritten()
-    {
-        // The edit read hasVotes = false; a first vote committed before its mode UPDATE. Before the rider the
-        // mode flipped under a cast vote; now the mode FK refuses it and the whole edit rolls back.
-        (int pollId, int[] options) = await CreateSitePollAsync(allowMultiple: false);
-        InterleavingCommandInterceptor interceptor = new(ConnectionString, "UPDATE base_polls",
-            interleavedSql: VoteSql(pollId, options[0], _voterId, allowMultiple: false));
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         using IServiceScope scope = Factory.Services.CreateScope();
-        (IPollWriteService svc, ApplicationDbContext writeDb) =
-            InterleavingCommandInterceptor.CreateGatedService<IPollWriteService, ServerPollWriteService>(scope, ConnectionString, interceptor);
-        await using (writeDb)
-        {
-            (await FluentActions.Awaiting(() => svc.UpdatePollAsync(pollId, EditDto("Renamed", allowMultiple: true, options)))
+        await WhileUncommittedAsync(
+            $"SELECT 1 FROM base_polls FOR SHARE; {VoteSql(pollId, options[0], _voterId, allowMultiple: false)}",
+            async () => (await FluentActions.Awaiting(() => scope.ServiceProvider.GetRequiredService<IPollWriteService>()
+                    .UpdatePollAsync(pollId, EditDto("Renamed", allowMultiple: true, options)))
                     .Should().ThrowAsync<PollValidationException>())
-                .WithMessage(ServerPollWriteService.VoteModeLockedMessage);
+                .WithMessage(ServerPollWriteService.VoteModeLockedMessage));
 
-            // The scope models the circuit. The WriteGate dropped the refused edit's pending rename, so the
-            // circuit's next save (the moderator voting) cannot write it.
-            writeDb.ChangeTracker.Entries().Should().BeEmpty("a refused edit leaves nothing pending on the context");
-            await svc.VoteAsync(pollId, [options[1]], false);
-        }
-        interceptor.Fired.Should().BeTrue();
+        ApplicationDbContext writeDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        writeDb.ChangeTracker.Entries().Should().BeEmpty("a refused edit leaves nothing pending for the circuit's next save");
         (await PollModeAsync(pollId)).Should().BeFalse("the vote was cast under single choice");
         (await LiveVotesAsync(pollId, _voterId)).Should().Equal([options[0]]);
-        (await LiveVotesAsync(pollId, _modId)).Should().Equal([options[1]]);
-        using IServiceScope verify = Factory.Services.CreateScope();
-        (await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().Polls
-                .Where(p => p.PollId == pollId).Select(p => p.PollName).SingleAsync())
-            .Should().Be("Favorite starter?",
-                "the rename rolled back with the refused mode change, and the circuit's next save did not replay it");
+        (await writeDb.Polls.Where(p => p.PollId == pollId).Select(p => p.PollName).SingleAsync())
+            .Should().Be("Favorite starter?", "the refused edit's new name was not stored either");
     }
 
     [Fact]

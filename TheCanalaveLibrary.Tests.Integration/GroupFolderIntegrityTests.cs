@@ -526,7 +526,61 @@ public class GroupFolderIntegrityTests(PostgresFixture postgres) : IntegrationTe
         (await GetGroupAsync(groupId))!.FolderTree.Select(f => f.GroupFolderId).Should().Equal(a, c, b);
     }
 
+    /// <summary>Another admin's move is still being stored when a move comes. Without the lock a mix of both orders was
+    /// stored, and both were answered as done.</summary>
+    [Fact]
+    public async Task SwapFolders_WhileAnotherMoveIsStored_GoesByTheOrderThatLeft()
+    {
+        int groupId = await CreateGroupAsync();
+        int a = await CreateFolderAsync(groupId, "A");
+        int b = await CreateFolderAsync(groupId, "B");
+        int c = await CreateFolderAsync(groupId, "C");
+
+        await WhileUncommittedAsync(MoveSql(groupId, a, b), () => FluentActions.Awaiting(() => SwapFoldersAsync(b, c))
+            .Should().ThrowAsync<GroupValidationException>("B no longer stands right above C"));
+
+        (await GetGroupAsync(groupId))!.FolderTree.Select(f => f.GroupFolderId).Should().Equal(b, a, c);
+    }
+
+    /// <summary>The same beside the delete of the folder they are in, which put the moved ones back as they were.</summary>
+    [Fact]
+    public async Task DeleteFolder_WhileItsSubFoldersAreMoved_KeepsTheMove()
+    {
+        int groupId = await CreateGroupAsync();
+        int parent = await CreateFolderAsync(groupId, "Parent");
+        int a = await CreateFolderAsync(groupId, "A", parent);
+        int b = await CreateFolderAsync(groupId, "B", parent);
+
+        await WhileUncommittedAsync(MoveSql(groupId, a, b), () => DeleteFolderAsync(parent));
+
+        (await GetGroupAsync(groupId))!.FolderTree.Select(f => f.GroupFolderId).Should().Equal(b, a);
+    }
+
+    /// <summary>A delete is moving three sub-folders to the top level when a new folder is created there: it is listed after
+    /// them, where it took a place among them.</summary>
+    [Fact]
+    public async Task CreateFolder_WhileADeleteMovesSubFoldersUp_IsListedLast()
+    {
+        int groupId = await CreateGroupAsync();
+        int parent = await CreateFolderAsync(groupId, "Parent");
+        int[] moved = [await CreateFolderAsync(groupId, "A", parent), await CreateFolderAsync(groupId, "B", parent), await CreateFolderAsync(groupId, "C", parent)];
+        int late = 0;
+
+        await WhileUncommittedAsync($"""
+            SELECT 1 FROM groups WHERE group_id = {groupId} FOR NO KEY UPDATE;
+            DELETE FROM group_folders WHERE group_folder_id = {parent};
+            """, async () => late = await CreateFolderAsync(groupId, "Late"));
+
+        (await GetGroupAsync(groupId))!.FolderTree.Select(f => f.GroupFolderId).Should().Equal([.. moved, late]);
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
+
+    /// <summary>What a move of the first two of their siblings stores, with the lock it takes.</summary>
+    private static string MoveSql(int groupId, int first, int second) => $"""
+        SELECT 1 FROM groups WHERE group_id = {groupId} FOR NO KEY UPDATE;
+        UPDATE group_folders SET sort_order = 1 - sort_order WHERE group_folder_id IN ({first}, {second});
+        """;
 
     private async Task SwapFoldersAsync(int upperFolderId, int lowerFolderId)
     {

@@ -156,6 +156,8 @@ public class ServerSeriesWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
+        // The series is locked before its stories are read: a second move waits, then goes by the order the first left.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM series WHERE series_id = {seriesId} FOR NO KEY UPDATE");
         Series? series = await writeDb.Series.FirstOrDefaultAsync(s => s.SeriesId == seriesId);
         if (series is null) throw new KeyNotFoundException($"Series {seriesId} not found.");
         RequireOwner(series, userId);

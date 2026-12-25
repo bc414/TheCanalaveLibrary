@@ -44,7 +44,8 @@ public interface IPollWriteService : IPollReadService
     /// Replaces the caller's votes on <paramref name="pollId"/> with <paramref name="optionIds"/>
     /// (empty = retract all). Single-choice polls accept at most one id. Only while Open.
     /// <paramref name="voteAnonymously"/> is honored only when the poll's anonymity mode is
-    /// <c>VoterChoice</c>. Returns the refreshed viewer-relative poll.
+    /// <c>VoterChoice</c>. Of two calls of one caller at once, the later is stored whole. Returns the refreshed
+    /// viewer-relative poll.
     /// <para>
     /// Kind (g), raise only (owner ruling): adding a vote, or flipping the anonymity of a kept
     /// one, requires the parent blog post to be visible to the caller. A <b>pure withdrawal</b> —
@@ -58,10 +59,7 @@ public interface IPollWriteService : IPollReadService
     /// longer see.</returns>
     /// <exception cref="KeyNotFoundException">Poll not found, or (anything but a withdrawal) its parent post is not visible to the caller.</exception>
     /// <exception cref="PollValidationException">Poll not open; option not on this poll; several options on a
-    /// single-choice poll; or the poll or the caller's own votes changed between the load and the save
-    /// (another tab, the owner's edit). The database holds single-choice and the vote mode (owner ruling),
-    /// and a lost race is never a 500: when the caller's votes already stand exactly as asked (their
-    /// own double submit) the call succeeds, and otherwise it is this refusal.</exception>
+    /// single-choice poll.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     /// <exception cref="WriteRateLimitExceededException">The caller's <see cref="WriteActionKind.Vote"/>
     /// bucket is empty (owner ruling). Every call spends a token, a retraction included, before

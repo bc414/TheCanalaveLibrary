@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TheCanalaveLibrary.Core;
-using TheCanalaveLibrary.Server.Data.Configurations;
 
 namespace TheCanalaveLibrary.Server;
 
@@ -19,17 +18,15 @@ namespace TheCanalaveLibrary.Server;
 /// mismatch) — prevents retroactive anonymity exposure and multi→single vote invalidation. The
 /// <c>AllowMultiple</c> half is also held by the data (an owner ruling's <c>ConfigLocked</c> rider,
 /// WU-PollVoteIntegrity 2026-10-13): each vote row's FK <c>(poll_id, allow_multiple)</c> →
-/// <c>base_polls</c> has no ON UPDATE action, so an edit that races the first vote is refused by the
-/// database and answered here as the same lock error. The other three fields are the service check
-/// only.
+/// <c>base_polls</c> has no ON UPDATE action, so no write can change the mode under a vote. The other
+/// three fields are the service check only.
 /// </para>
 /// <para>
-/// <b>Single-choice is a constraint</b> (owner ruling): the vote row's generated guard
-/// <c>single_choice_poll_id</c> is unique with <c>user_id</c>. <see cref="VoteAsync"/>'s diff is the
-/// friendly path. A vote that loses a race to the schema is never a 500: it succeeds when the voter's rows
-/// already stand exactly as asked (their own double submit), and is otherwise a
-/// <see cref="PollValidationException"/> (<see cref="VoteRaceMessage"/>) (<c>layer2-services.md</c>
-/// §"Check-then-act posture").
+/// <b>Of two writes at once, the second is decided on what the first stored:</b> an edit, a delete and a
+/// vote lock the poll before they read it, and a vote the voter's account before that. So a vote never
+/// meets the schema's own guards, which hold for any other writer: the FK above and, for the single
+/// choice (owner ruling), the generated <c>single_choice_poll_id</c>, unique with <c>user_id</c>
+/// (<c>layer2-services.md</c> §"Check-then-act posture").
 /// </para>
 /// <para>
 /// <b>Edit notification:</b> a material edit (name/description/option change) to a voted-on poll
@@ -44,19 +41,8 @@ public class ServerPollWriteService(
     IWriteRateLimitService rateLimit)
     : ServerPollReadService(readDbFactory, activeUser), IPollWriteService
 {
-    /// <summary>
-    /// <see cref="VoteAsync"/>'s answer when its save loses a race and the voter's rows do not end up as
-    /// the call asked: the voter's own other tab voting differently, the owner's edit (an option removed,
-    /// or the vote mode changed before the first vote), or the poll's deletion changed what the call had
-    /// loaded. Not retried: a retry would cast the vote under settings the voter never saw.
-    /// </summary>
-    public const string VoteRaceMessage =
-        "This poll or your vote on it changed while your vote was being saved. Reload the page and vote again.";
-
-    /// <summary>The config-lock error for a vote-mode change, from the service check or the database.</summary>
+    /// <summary>The config-lock error for a vote-mode change.</summary>
     public const string VoteModeLockedMessage = "Vote mode is locked once votes exist.";
-
-    private const string OptionForeignKey = "fk_poll_votes_poll_options_poll_id_poll_option_id";
 
     private const string BlogPostForeignKey = "fk_blog_post_polls_base_blog_posts_blog_post_id";
 
@@ -198,21 +184,9 @@ public class ServerPollWriteService(
         // a key property read-only once saved, so a pre-vote mode change is written set-based
         // (layer1-data-model.md §"Column Conventions").
         if (!hasVotes && dto.AllowMultiple != poll.AllowMultiple)
-        {
-            try
-            {
-                await writeDb.Polls
-                    .Where(p => p.PollId == poll.PollId)
-                    .ExecuteUpdateAsync(set => set.SetProperty(p => p.AllowMultiple, dto.AllowMultiple));
-            }
-            // A first vote committed after the hasVotes read: the mode FK (no ON UPDATE action) refuses
-            // the UPDATE and the transaction rolls back. Same answer as the service check.
-            catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
-                                           PollVoteConfiguration.PollModeForeignKey))
-            {
-                throw new PollValidationException(VoteModeLockedMessage);
-            }
-        }
+            await writeDb.Polls
+                .Where(p => p.PollId == poll.PollId)
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.AllowMultiple, dto.AllowMultiple));
 
         if (materialChange && hasVotes)
             poll.LastEditedAt = now;   // sweep picks this up after the 30-min quiet period
@@ -225,10 +199,7 @@ public class ServerPollWriteService(
         // temporary text, two options trading texts is a cycle that EF refuses to save.
         if (removed.Count > 0)
         {
-            // Locked before their votes are counted: a vote being cast is counted here, or finds its option gone.
             int[] removedIds = [.. removed.Select(o => o.PollOptionId)];
-            await writeDb.Database.ExecuteSqlAsync(
-                $"SELECT 1 FROM poll_options WHERE poll_option_id = ANY({removedIds}) ORDER BY poll_option_id FOR UPDATE");
             var voted = await writeDb.PollOptions
                 .Where(o => removedIds.Contains(o.PollOptionId))
                 .OrderBy(o => o.SortOrder)
@@ -319,6 +290,32 @@ public class ServerPollWriteService(
         // one method. Before any DB work, so a vote on a missing or hidden poll spends one too.
         rateLimit.EnsureAllowed(WriteActionKind.Vote, userId);
 
+        bool isWithdrawal = await WriteTransaction.RunAsync(writeDb, () =>
+            StoreVoteAsync(pollId, userId, [.. optionIds.Distinct()], voteAnonymously));
+
+        // The response is a read and applies the same kind-(g) guard. After a withdrawal from a poll
+        // the caller can no longer see it is null: the clear landed, and the hidden poll's content
+        // and tallies are not disclosed. After a raise it can only come back null if the parent post
+        // was hidden between the check and here (author unpublished it, or a mod took it down
+        // mid-vote) — report that as the poll being gone rather than returning null.
+        PollDto? refreshed = await GetPollAsync(pollId);
+        if (refreshed is null && !isWithdrawal)
+            throw new KeyNotFoundException($"Poll {pollId} not found.");
+        return refreshed;
+    }
+
+    /// <summary><see cref="VoteAsync"/>'s work, inside its transaction. Returns whether it only took back votes
+    /// of the caller's own.</summary>
+    private async Task<bool> StoreVoteAsync(int pollId, int userId, int[] picked, bool voteAnonymously)
+    {
+        // Both locked until the commit, before anything is read. The voter's account, since one who has not voted here
+        // has no other row to lock: a second vote of theirs waits, then replaces what the first stored. And the poll,
+        // in a lock its voters share: an edit or a delete waits for the vote, or the vote waits and finds what it left.
+        await writeDb.Database.ExecuteSqlAsync($"""
+            SELECT 1 FROM "AspNetUsers" WHERE id = {userId} FOR NO KEY UPDATE;
+            SELECT 1 FROM base_polls WHERE poll_id = {pollId} FOR SHARE
+            """);
+
         var poll = await writeDb.Polls
             .Where(p => p.PollId == pollId)
             .Select(p => new
@@ -330,8 +327,6 @@ public class ServerPollWriteService(
             .FirstOrDefaultAsync();
         if (poll is null)
             throw new KeyNotFoundException($"Poll {pollId} not found.");
-
-        int[] picked = optionIds.Distinct().ToArray();
 
         // IsAnonymous is only meaningful under VoterChoice; forced false otherwise so a later
         // display never has stray flags to honor.
@@ -379,80 +374,18 @@ public class ServerPollWriteService(
             writeDb.PollVotes.Remove(vote);
         foreach (PollVote vote in existing.Where(v => picked.Contains(v.PollOptionId)))
             vote.IsAnonymous = isAnonymous;
-        // A new row carries the poll's mode as read above. The mode FK refuses it if the owner changed the
-        // mode since (possible only before the first vote), and the generated guard refuses a second live
-        // row on a single-choice poll (owner ruling).
-        List<PollVote> added = picked.Except(existing.Select(v => v.PollOptionId))
+        writeDb.PollVotes.AddRange(picked.Except(existing.Select(v => v.PollOptionId))
             .Select(optionId => new PollVote
             {
                 PollId = pollId, PollOptionId = optionId, UserId = userId,
                 AllowMultiple = poll.AllowMultiple, IsAnonymous = isAnonymous,
-            })
-            .ToList();
-        writeDb.PollVotes.AddRange(added);
+            }));
 
-        try
-        {
-            await writeDb.SaveChangesAsync();
-        }
-        catch (Exception ex) when (IsLostVoteRace(ex))
-        {
-            // Lost to a request that left exactly what this one asked for (the voter's own double submit:
-            // two tabs, a client retry): the vote stands as cast, so this is a success, as an owner ruling's
-            // create-create rows count a racing duplicate as already done. Any other result is a refusal.
-            if (!await VotesStandAsRequestedAsync(pollId, userId, picked, isAnonymous))
-                throw new PollValidationException(VoteRaceMessage);
-        }
-
-        // The response is a read and applies the same kind-(g) guard. After a withdrawal from a poll
-        // the caller can no longer see it is null: the clear landed, and the hidden poll's content
-        // and tallies are not disclosed. After a raise it can only come back null if the parent post
-        // was hidden between the check above and here (author unpublished it, or a mod took it down
-        // mid-vote) — report that as the poll being gone rather than returning null.
-        PollDto? refreshed = await GetPollAsync(pollId);
-        if (refreshed is null && !isWithdrawal)
-            throw new KeyNotFoundException($"Poll {pollId} not found.");
-        return refreshed;
+        await writeDb.SaveChangesAsync();
+        return isWithdrawal;
     }
 
     // ── Private helpers ──────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Whether a vote save failed because the poll or the voter's own rows changed between
-    /// <see cref="VoteAsync"/>'s load and its save (the caller then decides, by
-    /// <see cref="VotesStandAsRequestedAsync"/>, between success and <see cref="VoteRaceMessage"/>). Each
-    /// constraint is matched by name, so any other failure stays a genuine fault:
-    /// <list type="bullet">
-    ///   <item>a 0-row delete or update (<see cref="RowDeletedException"/>): another request
-    ///   removed the row first;</item>
-    ///   <item>23505 on the single-choice guard or the (option, user) index: the same voter's other
-    ///   request inserted first;</item>
-    ///   <item>23503 on the mode FK (the owner changed the mode before the first vote) or on the option
-    ///   FK (the option, or the whole poll, was deleted).</item>
-    /// </list>
-    /// </summary>
-    private static bool IsLostVoteRace(Exception ex) =>
-        ex is RowDeletedException
-        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.SingleChoiceIndex)
-        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, PollVoteConfiguration.OptionUserIndex)
-        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, PollVoteConfiguration.PollModeForeignKey)
-        || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, OptionForeignKey);
-
-    /// <summary>
-    /// After a lost race: whether the caller's rows on the poll are now exactly what
-    /// <see cref="VoteAsync"/> asked for, namely the options in <paramref name="picked"/> and no others, each
-    /// with <paramref name="isAnonymous"/>. The (option, user) index makes the rows distinct by option, so
-    /// the count and containment checks together amount to set equality. Untracked: the rows are only compared.
-    /// </summary>
-    private async Task<bool> VotesStandAsRequestedAsync(int pollId, int userId, int[] picked, bool isAnonymous)
-    {
-        var rows = await writeDb.PollVotes.AsNoTracking()
-            .Where(v => v.PollId == pollId && v.UserId == userId)
-            .Select(v => new { v.PollOptionId, v.IsAnonymous })
-            .ToListAsync();
-        return rows.Count == picked.Length
-            && rows.All(r => picked.Contains(r.PollOptionId) && r.IsAnonymous == isAnonymous);
-    }
 
     /// <summary>Cleans the texts first, as the context would only at the save: the options must differ as they are
     /// stored, and an edit compares each text with the stored one to tell whether its voters are told.</summary>

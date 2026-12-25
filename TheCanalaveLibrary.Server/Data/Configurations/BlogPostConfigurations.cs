@@ -152,13 +152,13 @@ public sealed class BlogPostLikeConfiguration : IEntityTypeConfiguration<BlogPos
 
 public sealed class PollVoteConfiguration : IEntityTypeConfiguration<PollVote>
 {
-    /// <summary>The single-choice guard index (owner ruling). Named here for the service's catch.</summary>
+    /// <summary>The single-choice guard index (owner ruling).</summary>
     public const string SingleChoiceIndex = "ix_poll_votes_single_choice_poll_id_user_id";
 
-    /// <summary>One live vote per (option, user) (owner ruling). Named here for the service's catch.</summary>
+    /// <summary>One live vote per (option, user) (owner ruling).</summary>
     public const string OptionUserIndex = "ix_poll_votes_poll_option_id_user_id";
 
-    /// <summary>The vote → poll mode FK (the owner ruling's ConfigLocked rider). Named here for the service's catch.</summary>
+    /// <summary>The vote → poll mode FK (the owner ruling's ConfigLocked rider).</summary>
     public const string PollModeForeignKey = "fk_poll_votes_base_polls_poll_id_allow_multiple";
 
     public void Configure(EntityTypeBuilder<PollVote> builder)

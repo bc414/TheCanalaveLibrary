@@ -93,8 +93,8 @@ next id: TA-0481
 - added: 2026-12-01
 
 ### TA-0015 · ruling · A poll's anonymity mode cannot change once it has a vote
-- do: once a poll has a vote, the database refuses any change to its anonymity mode, so an owner's edit racing the first vote cannot put a name on a vote cast anonymously
-- why: only `UpdatePollAsync`'s vote check freezes the mode, so an edit crossing the first vote lands, though the public voter list depends on it as the tallies depend on the vote mode the database already freezes (was roadmap row 24, tracker F21)
+- do: once a poll has a vote, the database refuses any change to its anonymity mode, so no write can put a name on a vote cast anonymously
+- why: only `UpdatePollAsync`'s vote check freezes the mode, which holds as long as every vote and every edit locks the poll first, though the public voter list depends on it as the tallies depend on the vote mode the database already freezes (was roadmap row 24, tracker F21)
 - code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/BlogPostConfigurations.cs
 - source: .claude/rules/layers/services.md
 - added: 2026-12-01
@@ -465,10 +465,10 @@ next id: TA-0481
 - code: TheCanalaveLibrary.Core/Http/SafeUri.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-23
 
-### TA-0287 · bug · Making, renaming or filing the same thing twice at once answers an internal error
-- do: a custom list, a series or a saved tag selection made or renamed to a name another request of the same member has just stored is refused with the message it gets when the other came first; a custom list cloned, or a saved tag selection copied, at that moment is stored under the next free name, as it is when the other came first; and a mature work's reveal, or a story filed into a group's folder, sent twice at once, answers both as the one that landed
-- why: each looks for the name or the row first and stores after, so the second meets the unique index or the key (23505: `ix_custom_lists_user_id_list_name`, `ix_series_author_id_name`, `ix_saved_tag_selections_user_id_nickname`, `pk_user_content_reveals`, `pk_group_folder_group_story`), which nothing translates: a 500 and an Error line, and nothing stored wrongly; seen on 2026-12-23 by TA-0213's builder in throwaway interleaving tests of the three creates and the reveal, and by its correctness reviewer on the running app for the filing; the renames, the clone and the copy by reading; the mistake TA-0039 fixed in other services
-- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentRevealRecorder.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs
+### TA-0287 · bug · Making or renaming the same thing twice at once answers an internal error
+- do: a custom list, a series or a saved tag selection made or renamed to a name another request of the same member has just stored is refused with the message it gets when the other came first; a custom list cloned, or a saved tag selection copied, at that moment is stored under the next free name, as it is when the other came first; and a mature work's reveal sent twice at once answers both as the one that landed
+- why: each looks for the name or the row first and stores after, so the second meets the unique index or the key (23505: `ix_custom_lists_user_id_list_name`, `ix_series_author_id_name`, `ix_saved_tag_selections_user_id_nickname`, `pk_user_content_reveals`), which nothing translates: a 500 and an Error line, and nothing stored wrongly; seen on 2026-12-23 by TA-0213's builder in throwaway interleaving tests of the three creates and the reveal; the renames, the clone and the copy by reading; the mistake TA-0039 fixed in other services
+- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentRevealRecorder.cs
 - added: 2026-12-23
 
 ### TA-0288 · bug · A story saved with one web address on two platforms answers an internal error
@@ -481,12 +481,6 @@ next id: TA-0481
 - do: once the privacy form has been saved, the session shows mature content exactly when the account now does, also where the choice was changed elsewhere in the same browser after the settings page was opened
 - why: the page renews the session only when the form differs from what the page had loaded, so a choice made since on the consent page, which changed the account and the session, is put back in the account alone; seen by TA-0219's second look on 2026-12-23 in WebAssembly: the account said no and the session went on showing mature content
 - code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
-- added: 2026-12-23
-
-### TA-0292 · bug · A vote sent while its poll is being deleted makes both wait a second
-- do: a vote and the delete of its poll at the same moment take their locks in one order, so that neither is given up on by the database and made again
-- why: the vote holds the poll's row for its foreign key and waits for the option, which the delete has taken before it wants the poll's row; nothing is stored wrongly, since the write that lost is made again; seen by TA-0213's second look on 2026-12-23 on the running app in 35 of 40 rounds; the lock the delete takes first lets the vote's stand beside it
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - added: 2026-12-23
 
 ### TA-0293 · polish · The web address box of an Also posted on row has no name for a screen reader
@@ -1491,12 +1485,6 @@ next id: TA-0481
 - do: what someone types in a story's, a chapter's, a blog post's, a group post's or a site announcement's editor between the press that saves it and the page's leaving is not lost once the save is accepted: it is kept on the device and offered when that editor next opens, or the form takes no typing from the press on
 - why: only the button is disabled while the save is on its way; the accepted save clears the form's backup from the device, and the page then leaves or loads itself anew with the text that was sent, so on a slow connection the rest of a sentence is gone with no way back; found by TA-0296's builder on 2026-12-24, by reading, not driven, older than that item; TA-0379 has the same for the boxes and the smaller forms
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
-- added: 2026-12-24
-
-### TA-0479 · bug · Two votes of one person on one poll at the same moment store the choices of both
-- do: of two votes that one person sends at once on a poll that allows several choices, the one saved last is stored whole, as it is when they come one after the other
-- why: `VoteAsync` adds and removes what differs from the votes it has read, without a lock, and where several choices are allowed no key refuses the result, so the tally counts a set that nobody sent; seen by TA-0333's finisher on 2026-12-24 in a throwaway integration test, where a vote for the first option stored during one for the second and third left all three; a person who has not voted has no row of their own to lock, and which lock a vote takes on its poll is also what TA-0292 changes
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
 - added: 2026-12-24
 
 ### TA-0480 · bug · A moderator's approval of an outside account takes in a handle or address changed since the queue was read

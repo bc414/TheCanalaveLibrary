@@ -323,6 +323,9 @@ public class ServerGroupWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
+        // The group is locked before the story's folders are read: a second move waits, then goes by where the first left it.
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM groups WHERE group_id = (SELECT group_id FROM group_stories WHERE group_story_id = {groupStoryId}) FOR NO KEY UPDATE");
         GroupStory? gs = await writeDb.GroupStories
             .Include(gs => gs.Story)
             .Include(gs => gs.GroupFolders)
@@ -383,7 +386,7 @@ public class ServerGroupWriteService(
     // and unique among siblings byte-wise, a parent is in the same group, and a delete moves the
     // sub-folders to the top level. layer2-services.md §"Group Folder Integrity".
 
-    public async Task<int> CreateFolderAsync(CreateFolderDto dto)
+    public Task<int> CreateFolderAsync(CreateFolderDto dto) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
         await RequireAdminAsync(dto.GroupId, userId);
@@ -402,6 +405,9 @@ public class ServerGroupWriteService(
 
         if (errors.Count > 0) throw new GroupValidationException(errors);
         string name = dto.Name.Trim();
+
+        // The group is locked before its folders are read, so this one is last after what a delete at that moment moves up.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM groups WHERE group_id = {dto.GroupId} FOR NO KEY UPDATE");
 
         // The parent must be a folder of this group. A nonexistent id and another group's id get the same
         // answer (the shape in RequireFolderForStoryAsync), so the response never discloses
@@ -434,7 +440,7 @@ public class ServerGroupWriteService(
         }
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
-            // A sibling with this name was created after the check: the same answer as the check.
+            // A sibling was given this name after the check, by a rename, which takes no lock: the same answer as the check.
             throw new GroupValidationException([GroupFolderValidations.DuplicateName(name)]);
         }
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, FolderParentForeignKey))
@@ -443,7 +449,7 @@ public class ServerGroupWriteService(
             throw new KeyNotFoundException($"Folder {dto.ParentFolderId} not found.");
         }
         return folder.GroupFolderId;
-    }
+    });
 
     public async Task RenameFolderAsync(int groupFolderId, string newName)
     {
@@ -492,14 +498,13 @@ public class ServerGroupWriteService(
         // Top-level names are unique, so a sub-folder named like an existing top-level folder would make
         // the database refuse the whole delete. Refuse it here first, naming each clash, and delete
         // nothing. Refusing rather than renaming is a default, not an owner ruling.
-        var children = await writeDb.GroupFolders
-            .Where(f => f.ParentFolderId == groupFolderId)
-            .OrderBy(f => f.SortOrder).ThenBy(f => f.GroupFolderId)
-            .Select(f => new { f.GroupFolderId, f.Name })
-            .ToListAsync();
-
-        async Task<(List<string> Collisions, int NextTopLevelSortOrder)> CheckPromotionAsync()
+        async Task<(List<int> ChildIds, List<string> Collisions, int NextTopLevelSortOrder)> CheckPromotionAsync()
         {
+            var children = await writeDb.GroupFolders
+                .Where(f => f.ParentFolderId == groupFolderId)
+                .OrderBy(f => f.SortOrder).ThenBy(f => f.GroupFolderId)
+                .Select(f => new { f.GroupFolderId, f.Name })
+                .ToListAsync();
             var topLevel = await writeDb.GroupFolders
                 .Where(f => f.GroupId == folder.GroupId && f.ParentFolderId == null && f.GroupFolderId != groupFolderId)
                 .Select(f => new { f.Name, f.SortOrder })
@@ -510,21 +515,24 @@ public class ServerGroupWriteService(
                 .Where(c => topLevelNames.Contains(c.Name))
                 .Select(c => GroupFolderValidations.DeleteWouldDuplicate(folder.Name, c.Name))
                 .ToList();
-            return (collisions, topLevel.Count == 0 ? 0 : topLevel.Max(f => f.SortOrder) + 1);
+            return ([.. children.Select(c => c.GroupFolderId)], collisions, topLevel.Count == 0 ? 0 : topLevel.Max(f => f.SortOrder) + 1);
         }
-
-        (List<string> collisions, int nextSortOrder) = await CheckPromotionAsync();
-        if (collisions.Count > 0) throw new GroupValidationException(collisions);
 
         try
         {
             await WriteTransaction.RunAsync(writeDb, async () =>
             {
+                // The group is locked before its folders are read, so this goes by the order that a move or another
+                // delete at that moment leaves.
+                await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM groups WHERE group_id = {folder.GroupId} FOR NO KEY UPDATE");
+                (List<int> childIds, List<string> collisions, int nextSortOrder) = await CheckPromotionAsync();
+                if (collisions.Count > 0) throw new GroupValidationException(collisions);
+
                 // Promoted sub-folders sort after the existing top-level folders, in their own order,
                 // instead of tie-sorting against them.
-                for (int i = 0; i < children.Count; i++)
+                for (int i = 0; i < childIds.Count; i++)
                 {
-                    int childId = children[i].GroupFolderId;
+                    int childId = childIds[i];
                     int sortOrder = nextSortOrder + i;
                     await writeDb.GroupFolders
                         .Where(f => f.GroupFolderId == childId)
@@ -543,9 +551,9 @@ public class ServerGroupWriteService(
         }
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
         {
-            // A top-level folder with a promoted sub-folder's name was created after the check. The
+            // A top-level folder was given a promoted sub-folder's name after the check, by a rename. The
             // transaction rolled back; answer as the check would have.
-            (List<string> late, _) = await CheckPromotionAsync();
+            (_, List<string> late, _) = await CheckPromotionAsync();
             throw new GroupValidationException(late.Count > 0 ? late : [GroupFolderValidations.DeleteWouldDuplicateAny(folder.Name)]);
         }
     }
@@ -556,6 +564,9 @@ public class ServerGroupWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
+        // The group is locked before its folders are read: a second move waits, then goes by the order the first left.
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM groups WHERE group_id = (SELECT group_id FROM group_folders WHERE group_folder_id = {upperFolderId}) FOR NO KEY UPDATE");
         var folder = await writeDb.GroupFolders
             .Where(f => f.GroupFolderId == upperFolderId)
             .Select(f => new { f.GroupId, f.ParentFolderId })

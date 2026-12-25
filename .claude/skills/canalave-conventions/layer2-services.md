@@ -220,7 +220,10 @@ A form is saved by a call that commits once, never by a page's loop of calls, so
 it. Where it sets several fields of a loaded row, the save locks that row before it loads it
 (`SELECT 1 … FOR NO KEY UPDATE`, inside `WriteTransaction.RunAsync`): a tracked save writes only what differs from
 what it read, so of two saves at once without the lock a part of each would be stored. `SplitSaveTests` finds a
-method that commits twice, a page's loop and a form's save without the lock.
+method that commits twice, a page's loop and a form's save without the lock. A save that takes rows away and adds
+others by those it has read, as a story's move between folders does, or numbers them anew, as a series' move does,
+takes the lock before it reads them, on a row all such saves share: where the rows hang on a person alone, as a vote
+does before the first one, on their account. `UnlockedReplacementTests` finds one that takes none.
 
 Durable user intent — including Favorite/Follow/Ignore toggles — always takes this direct path
 (the old "Redis write-behind for interactions" plan was a SQL-Server-era artifact: its
@@ -725,12 +728,14 @@ admin commit in one save:** `.claude/rules/features/groups.md`, Creating a group
   never discloses that the id exists elsewhere (`identity-and-authorization.md`'s non-disclosure rule).
   No operation moves a folder to a new parent, so no cycle can form; `ck_group_folders_no_self` forbids
   the one-row cycle anyway. The same-group guarantee is the service's.
+- **Order.** A write that goes by the order the folders hold, or by the folders a story is in, locks the group's row
+  before it reads them.
 - **Delete moves sub-folders to the top level.** The self-FK is `ON DELETE SET NULL`
   (`.claude/rules/layers/data-model.md`, Delete Policy Summary). If a sub-folder's name equals an
   existing top-level name (byte-wise), `DeleteFolderAsync` throws `GroupValidationException` naming each
   one, and deletes nothing. The database's SET NULL moves the sub-folders up; it runs after the parent
   row is gone, so a sub-folder that shares its deleted parent's name may take the parent's top-level
-  name. The same 23505 catch covers a top-level folder created between the check and the delete.
+  name. The same 23505 catch covers a top-level folder renamed between the check and the delete.
   **Rejecting rather than auto-renaming is a default, not an owner ruling.** It follows the check-then-act ruling's
   loud-failure posture, mutates nothing the admin did not ask for, and is a one-method change.
 
@@ -2324,8 +2329,8 @@ lives.
 
 **The poll single-choice restructure.** Every constraint that makes the single-choice guard and the
 `ConfigLocked` rider sound, and why they hold under concurrency, is documented on
-`PollVoteConfiguration` (`BlogPostConfigurations.cs`); what the service does with a refusal (never a
-500, never retried) is documented on `ServerPollWriteService`.
+`PollVoteConfiguration` (`BlogPostConfigurations.cs`); the locks by which a vote, an edit and a delete
+never meet one are documented on `ServerPollWriteService`.
 
 **`AllowMultiple` is a key column, so the one legal change is set-based.** EF holds every key property
 read-only once saved and refuses to configure it otherwise (`layer1-data-model.md` §"Column
@@ -2336,12 +2341,12 @@ context at the end of the call, so nothing after that write in the call reads th
 stale"). A future writer that assigns `AllowMultiple` on a tracked
 poll fails loudly in EF, which is the intended tripwire.
 
-**Not covered — the other three locked fields.** `AnonymityMode`, `ResultsVisibility` and `DateOpened`
-also freeze at the first vote, but only through the `hasVotes` check-then-act. The check-then-act ruling's rider names
-`AllowMultiple` only. Under the classification test `ResultsVisibility` and `DateOpened` read as
-policies (no tally or name is wrong when they move), but an `AnonymityMode` flip that races a first
-vote can publish the name of a voter who voted under `Anonymous`. That is arguably a constraint; the same
-FK would cover it with one more column.
+**Not covered — the other three locked fields.** `AnonymityMode`, `ResultsVisibility` and `DateOpened` also
+freeze at the first vote, but only through the edit's `hasVotes` check, which holds because the edit and every
+vote lock the poll first. The check-then-act ruling's rider names `AllowMultiple` only. Under the
+classification test `ResultsVisibility` and `DateOpened` read as policies (no tally or name is wrong when they
+move), but an `AnonymityMode` changed by a writer that skips the check publishes the names of those who voted
+under `Anonymous`. That is arguably a constraint; the same FK would cover it with one more column.
 
 **Stated-soft limits (the check-then-act ruling's conditional, written down so it is not left implied).** That ruling said the counter-recompute ruling
 "owes recompute paths for `IsHiddenGem`, `IsHighlightedByAuthor`, and vouch counts", and that if it

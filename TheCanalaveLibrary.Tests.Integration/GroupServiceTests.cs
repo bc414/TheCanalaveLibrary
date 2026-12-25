@@ -551,6 +551,47 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         (await foldersAsync()).Should().Equal(newId);
     }
 
+    /// <summary>A story filed in two folders and moved from each to the other at once: without the lock both moves took it
+    /// out of the folder the other counted on, and it was left in none.</summary>
+    [Fact]
+    public async Task AssignStoryToFolder_WhileItIsMovedTheOtherWay_LeavesItInOneFolder()
+    {
+        SetActiveUser(_userId);
+        int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Group" });
+        int storyId = await SeedStoryAsync();
+        int oneId = await CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "One" });
+        int otherId = await CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Other" });
+        await AddStoryAsync(new AddGroupStoryDto { GroupId = groupId, StoryId = storyId, GroupFolderId = oneId });
+        int groupStoryId = (await GetGroupAsync(groupId))!.Stories.Single().GroupStoryId;
+        await AssignStoryToFolderAsync(groupStoryId, otherId);
+
+        await WhileUncommittedAsync($"""
+            SELECT 1 FROM groups WHERE group_id = {groupId} FOR NO KEY UPDATE;
+            DELETE FROM group_folder_group_story WHERE group_folders_group_folder_id = {oneId};
+            """, () => AssignStoryToFolderAsync(groupStoryId, oneId, otherId));
+
+        (await GetGroupAsync(groupId))!.FolderTree.Where(f => f.Stories.Count > 0).Should().ContainSingle()
+            .Which.GroupFolderId.Should().Be(oneId);
+    }
+
+    /// <summary>One filing sent twice at once: without the lock the second met the key of the first's row, an internal error.</summary>
+    [Fact]
+    public async Task AssignStoryToFolder_WhileTheSameFilingIsStored_CountsAsDone()
+    {
+        SetActiveUser(_userId);
+        int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Group" });
+        await AddStoryAsync(new AddGroupStoryDto { GroupId = groupId, StoryId = await SeedStoryAsync() });
+        int folderId = await CreateFolderAsync(new CreateFolderDto { GroupId = groupId, Name = "Folder" });
+        int groupStoryId = (await GetGroupAsync(groupId))!.Stories.Single().GroupStoryId;
+
+        await WhileUncommittedAsync($"""
+            SELECT 1 FROM groups WHERE group_id = {groupId} FOR NO KEY UPDATE;
+            INSERT INTO group_folder_group_story (group_folders_group_folder_id, group_stories_group_story_id) VALUES ({folderId}, {groupStoryId});
+            """, () => AssignStoryToFolderAsync(groupStoryId, folderId));
+
+        (await GetGroupAsync(groupId))!.FolderTree.Single().Stories.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task UnassignStoryFromFolder_Admin_RemovesStoryFromFolder()
     {

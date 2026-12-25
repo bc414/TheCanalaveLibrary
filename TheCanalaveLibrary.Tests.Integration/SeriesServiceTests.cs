@@ -305,6 +305,22 @@ public class SeriesServiceTests(PostgresFixture postgres) : IntegrationTestBase(
         (await GetSeriesAsync(seriesId))!.OrderedStoryIds.Should().Equal(s[0], s[2], s[1]);
     }
 
+    /// <summary>A move from another tab is still being stored when this one comes. Without the lock a mix of both orders
+    /// was stored, and both were answered as done.</summary>
+    [Fact]
+    public async Task Swap_WhileAnotherMoveIsStored_GoesByTheOrderThatLeft()
+    {
+        (int seriesId, int[] s) = await SeedSeriesOfAsync(3);
+
+        await WhileUncommittedAsync($"""
+            SELECT 1 FROM series WHERE series_id = {seriesId} FOR NO KEY UPDATE;
+            UPDATE series_entries SET order_index = 1 - order_index WHERE story_id IN ({s[0]}, {s[1]});
+            """, () => FluentActions.Awaiting(() => SwapAsync(seriesId, s[1], s[2]))
+                .Should().ThrowAsync<SeriesValidationException>("the second story no longer stands above the third"));
+
+        (await GetSeriesAsync(seriesId))!.OrderedStoryIds.Should().Equal(s[1], s[0], s[2]);
+    }
+
     // ─────────────────────────────────────────────────────────────────────────────
     // Reads — GetSeriesByAuthorAsync
     // ─────────────────────────────────────────────────────────────────────────────

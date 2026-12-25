@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0066
+next id: DF-0067
 
 ## Entries
 
@@ -386,4 +386,10 @@ next id: DF-0066
 - default: it names what the page has shown, and never leaves the server to take whatever there is by then: the ids the page's list holds, or, where the page holds only a part of the list, the newest there was when it was read, and in a conversation the other party's newest message shown; what came in since stays as it is
 - why: what came in between the reading and the press was stored as read though nobody had been shown it, and nothing told of it; a new mark of this kind that names only the member, the story or the conversation compiles and passes every test
 - code: TheCanalaveLibrary.Core/Notifications/INotificationWriteService.cs, TheCanalaveLibrary.Core/Notifications/NotificationFeedDto.cs, TheCanalaveLibrary.Core/Chapters/IChapterReadMarkWriteService.cs, TheCanalaveLibrary.Core/Messaging/IMessagingWriteService.cs
+- taken: 2026-12-24
+
+### DF-0066 · convention · Which writes lock a poll, and a voter's account, before they decide on its votes
+- default: a member's own vote, cast, changed or taken back, locks the member's account (`FOR NO KEY UPDATE`) and then the poll (`FOR SHARE`) before it reads either; an edit that changes a poll's options or settings by the votes it has, and a delete that reads the poll first, lock the poll (`FOR NO KEY UPDATE`) before that read
+- why: a vote that skips the account's lock is mixed with another of the same member, one that skips the poll's is deleted uncounted with an option an edit removes, or deadlocks with the poll's delete, and the account comes first because its deletion takes it before the polls it owns; `UnlockedReplacementTests` finds a method that takes votes away and adds others without any lock, not one that only adds or that takes the wrong one
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Tests.Unit/UnlockedReplacementTests.cs
 - taken: 2026-12-24

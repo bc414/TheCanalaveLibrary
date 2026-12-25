@@ -515,6 +515,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
             .Which.Errors.Should().ContainSingle(e => e.Contains("\"Piplup\" has 2 votes"));
         if (castBesideTheSave)
             await WhileUncommittedAsync($"""
+                SELECT 1 FROM base_polls WHERE poll_id = {pollId} FOR SHARE;
                 INSERT INTO poll_votes (poll_id, poll_option_id, user_id, allow_multiple, is_anonymous)
                 VALUES ({pollId}, {ids[2]}, {_voter2Id}, FALSE, FALSE)
                 """, RefusedAsync);
