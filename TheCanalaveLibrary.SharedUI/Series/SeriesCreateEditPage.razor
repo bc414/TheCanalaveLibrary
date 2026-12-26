@@ -97,11 +97,11 @@
                                     <li class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
                                         <span class="w-6 shrink-0 text-sm text-(--color-text-muted)">@(index + 1).</span>
                                         <span class="flex-1 truncate text-sm text-(--color-text)">@member.Title</span>
-                                        <button type="button" @onclick="() => HandleSwapAsync(members[index - 1].StoryId, member.StoryId)"
+                                        <button type="button" data-single-click @onclick="() => HandleSwapAsync(members[index - 1].StoryId, member.StoryId)"
                                                 disabled="@(index == 0 || _memberBusy)"
                                                 aria-label="Move up"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&uarr;</button>
-                                        <button type="button" @onclick="() => HandleSwapAsync(member.StoryId, members[index + 1].StoryId)"
+                                        <button type="button" data-single-click @onclick="() => HandleSwapAsync(member.StoryId, members[index + 1].StoryId)"
                                                 disabled="@(index == members.Count - 1 || _memberBusy)"
                                                 aria-label="Move down"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&darr;</button>

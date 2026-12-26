@@ -49,17 +49,17 @@
                         </button>
                         @if (idx > 0)
                         {
-                            <button type="button" class="text-(--color-text-muted) hover:text-(--color-text) hover:underline"
+                            <button type="button" data-single-click class="text-(--color-text-muted) hover:text-(--color-text) hover:underline"
                                     @onclick="() => MergeIntoPrevious(idx)">Merge into previous</button>
-                            <button type="button" class="text-(--color-text-muted) hover:text-(--color-text)"
+                            <button type="button" data-single-click class="text-(--color-text-muted) hover:text-(--color-text)"
                                     @onclick="() => Move(idx, -1)" aria-label="Move up">↑</button>
                         }
                         @if (idx < _rows.Count - 1)
                         {
-                            <button type="button" class="text-(--color-text-muted) hover:text-(--color-text)"
+                            <button type="button" data-single-click class="text-(--color-text-muted) hover:text-(--color-text)"
                                     @onclick="() => Move(idx, +1)" aria-label="Move down">↓</button>
                         }
-                        <button type="button" class="rounded-md bg-(--color-danger) px-2 py-1 text-white transition-colors hover:bg-(--color-danger-strong)"
+                        <button type="button" data-single-click class="rounded-md bg-(--color-danger) px-2 py-1 text-white transition-colors hover:bg-(--color-danger-strong)"
                                 @onclick="() => Remove(idx)">Remove</button>
                     </div>
 

@@ -392,8 +392,8 @@ never-rendered tab never loads lazy images — that's browser behavior, not a bu
       editor with a client-side navigation instead: the story page's Edit Story link.
   - When `document.visibilityState` is `hidden` but screenshots still work (verified 2026-09-30),
     `computer` clicks and typing often no-op. `el.click()` via `javascript_tool` is reliable.
-    `CanalaveTypeahead` options select on **mousedown**, so dispatch
-    `new MouseEvent('mousedown', {bubbles: true})` on the option button; a `click()` does nothing.
+  - Leave a second between two clicks at one place, or `single-click.js` may drop the later one as the
+    second half of a double click; `el.click()` it lets through.
   - In a hidden tab, `window.scrollTo` moves the page but fires no `scroll` event (verified
     2026-09-30). Follow it with `window.dispatchEvent(new Event('scroll'))` to drive scroll listeners
     such as the reading-progress tracker's 90% moment.

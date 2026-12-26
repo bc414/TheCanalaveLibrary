@@ -18,7 +18,7 @@
                 @memberNames
                 <span class="ml-2 text-xs text-(--color-text-muted)">(@pairing.PairingType · @pairing.Priority)</span>
             </span>
-            <button type="button" @onclick="@(() => RemovePairing(idx))"
+            <button type="button" data-single-click @onclick="@(() => RemovePairing(idx))"
                     class="text-xs text-(--color-danger) hover:underline">Remove</button>
         </div>
     }

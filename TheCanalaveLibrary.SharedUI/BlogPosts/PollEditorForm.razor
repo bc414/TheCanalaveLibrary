@@ -34,7 +34,7 @@
                        @onchange="e => SetOptionText(index, e.Value?.ToString() ?? string.Empty)"
                        placeholder="Option @(index + 1)"
                        class="min-w-0 flex-1 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-1.5 text-sm" />
-                <button type="button" @onclick="() => RemoveOption(index)"
+                <button type="button" data-single-click @onclick="() => RemoveOption(index)"
                         disabled="@(Model.Options.Count <= 2)"
                         title="Remove option" aria-label="Remove option"
                         class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-sm text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50">

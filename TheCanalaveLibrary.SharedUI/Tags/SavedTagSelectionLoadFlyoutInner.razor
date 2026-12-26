@@ -86,7 +86,7 @@
                                             <p class="text-xs text-(--color-text-muted)">@row.IncludedCount included · @row.ExcludedCount excluded</p>
                                         </div>
                                         <div class="relative flex shrink-0 items-center gap-1">
-                                            <button type="button"
+                                            <button type="button" data-single-click
                                                     class="rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover)"
                                                     @onclick="() => ApplyAsync(row.Id)">
                                                 Apply

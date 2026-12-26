@@ -233,7 +233,7 @@
                             <option value="@platform.ExternalPlatformId">@platform.Name</option>
                         }
                     </select>
-                    <button type="button" @onclick="() => RemoveExternalLink(idx)" aria-label="Remove link"
+                    <button type="button" data-single-click @onclick="() => RemoveExternalLink(idx)" aria-label="Remove link"
                             class="shrink-0 text-(--color-text-muted) hover:text-(--color-danger)">✕</button>
                 </div>
                 @* Verification status is only meaningful once the link is saved (has a real id). *@
@@ -246,7 +246,7 @@
                             bool canRequest = VerifiedPlatformIds.Contains(link.ExternalPlatformId);
                             bool isRequested = LinkVerificationStatusHelper.GetDisplayStatus(link.VerificationStatus, link.VerificationRequested)
                                 is LinkVerificationDisplayStatus.PendingReview;
-                            <button type="button" disabled="@(!canRequest || isRequested)"
+                            <button type="button" data-single-click disabled="@(!canRequest || isRequested)"
                                     aria-label="Request verification"
                                     @onclick="() => OnRequestLinkVerification.InvokeAsync(link.StoryExternalLinkId)"
                                     class="text-(--color-action-ink) hover:underline disabled:cursor-not-allowed disabled:text-(--color-text-muted) disabled:no-underline">

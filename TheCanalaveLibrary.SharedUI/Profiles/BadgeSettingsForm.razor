@@ -56,13 +56,13 @@
                                 }
                             </div>
                             <div class="flex shrink-0 items-center gap-1">
-                                <button type="button" title="Move up" disabled="@(idx == 0)"
+                                <button type="button" data-single-click title="Move up" disabled="@(idx == 0)"
                                         @onclick="() => MoveUp(idx)"
                                         class="rounded px-1.5 py-0.5 text-sm text-(--color-text-muted) hover:bg-(--color-surface-hover) hover:text-(--color-text) disabled:opacity-50">↑</button>
-                                <button type="button" title="Move down" disabled="@(idx == _visibleKeys.Count - 1)"
+                                <button type="button" data-single-click title="Move down" disabled="@(idx == _visibleKeys.Count - 1)"
                                         @onclick="() => MoveDown(idx)"
                                         class="rounded px-1.5 py-0.5 text-sm text-(--color-text-muted) hover:bg-(--color-surface-hover) hover:text-(--color-text) disabled:opacity-50">↓</button>
-                                <button type="button" title="Hide this badge"
+                                <button type="button" data-single-click title="Hide this badge"
                                         @onclick="() => Hide(key)"
                                         class="rounded px-1.5 py-0.5 text-xs text-(--color-text-muted) hover:bg-(--color-surface-hover) hover:text-(--color-danger)">Hide</button>
                             </div>
@@ -106,7 +106,7 @@
                                     <span class="text-xs text-(--color-text-muted)">@b.Description</span>
                                 }
                             </div>
-                            <button type="button" title="Make visible"
+                            <button type="button" data-single-click title="Make visible"
                                     @onclick="() => Show(key)"
                                     class="shrink-0 rounded px-1.5 py-0.5 text-xs text-(--color-text-muted) opacity-100 hover:bg-(--color-surface-hover) hover:text-(--color-action-ink)">Show</button>
                         </div>

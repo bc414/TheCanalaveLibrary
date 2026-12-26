@@ -274,7 +274,7 @@ else
                                     </h3>
                                     @if (_currentUserId.HasValue && !_isOwner)
                                     {
-                                        <button type="button"
+                                        <button type="button" data-single-click
                                                 class="shrink-0 rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50"
                                                 disabled="@_copied.Contains(selection.Id)"
                                                 @onclick="() => HandleCopyTagSelectionAsync(selection.Id)">

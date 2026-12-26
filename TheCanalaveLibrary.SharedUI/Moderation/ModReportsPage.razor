@@ -92,7 +92,7 @@
                                 <div class="flex flex-col gap-1">
                                     @if (r.Status == ReportStatusEnum.Open)
                                     {
-                                        <button type="button"
+                                        <button type="button" data-single-click
                                                 class="rounded bg-(--color-action) px-2 py-0.5 text-xs text-(--color-text) hover:bg-(--color-action-hover)"
                                                 @onclick="() => ClaimAsync(r.ReportId)">
                                             Claim

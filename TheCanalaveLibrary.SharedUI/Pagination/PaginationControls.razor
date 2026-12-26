@@ -29,7 +29,8 @@
                     else
                     {
                         var p = page.Value;
-                        <button type="button" class="@PageButtonClasses(p)"
+                        @* Keyed: the slots slide, and a double click, or Enter pressed twice, would go on to the next page. *@
+                        <button @key="p" type="button" class="@PageButtonClasses(p)"
                                 aria-current="@(p == CurrentPage ? "page" : null)"
                                 @onclick="() => HandlePage(p)">
                             @p

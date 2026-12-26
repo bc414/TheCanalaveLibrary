@@ -116,6 +116,26 @@ public class PaginationControlsTests : BunitContext
         windowEls.Last(el => el.TagName == "BUTTON").TextContent.Trim().Should().Be("20");
     }
 
+    // The page numbers have keys and the ellipses have none: a number shown twice would fail the render.
+    [Theory]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(20)]
+    public void PaginationControls_PagedThrough_ShowsEachPageAsOneOpenedOnIt(int pages)
+    {
+        IRenderedComponent<PaginationControls> OpenedOn(int page) => Render<PaginationControls>(p => p
+            .Add(c => c.CurrentPage, page)
+            .Add(c => c.PageSize, 10)
+            .Add(c => c.TotalCount, pages * 10));
+
+        IRenderedComponent<PaginationControls> cut = OpenedOn(1);
+        foreach (int page in Enumerable.Range(1, pages).Concat(Enumerable.Range(1, pages).Reverse()).Append(pages))
+        {
+            cut.Render(p => p.Add(c => c.CurrentPage, page));
+            cut.MarkupMatches(OpenedOn(page));
+        }
+    }
+
     // ── active-page indicator ────────────────────────────────────────────────────
 
     [Fact]

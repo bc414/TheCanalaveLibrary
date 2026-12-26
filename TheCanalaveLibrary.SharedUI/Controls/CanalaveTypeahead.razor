@@ -13,8 +13,10 @@
      preventDefaults Enter on [data-typeahead-input] so a pick doesn't implicit-submit the
      enclosing EditForm (the same delegated CSP-safe pattern as img-fallback.js — preventDefault
      doesn't stop propagation, so @onkeydown below still sees the key).
-   - Selection uses @onmousedown (fires before the input's blur) with :preventDefault so focus
-     never leaves the input mid-pick; the dropdown closes explicitly after selection.
+   - @onmousedown:preventDefault keeps the focus in the input mid-pick, and the dropdown closes explicitly after
+     selection. The pick itself waits for the click: made on mousedown, it took the button away before the browser
+     counted a click there, so single-click.js never saw the first half of a double click, whose second half then
+     pressed whatever the dropdown had covered.
    - "Pick fires a callback" contract: the input clears after every pick; the CALLER owns any
      persistent selection state (TagSelector's chip list, StoryTitlePicker's action). This is what
      eliminates the Blazored Value/ValueChanged clear-the-selection dance that caused the crash.
@@ -50,7 +52,7 @@
                     TItem item = _results[index];
                     <button type="button"
                             class="@ItemClass(index)"
-                            @onmousedown="() => SelectAsync(item)"
+                            @onclick="() => SelectAsync(item)"
                             @onmousedown:preventDefault
                             @onmouseover="() => _highlight = index">
                         @ResultTemplate(item)
@@ -187,7 +189,7 @@
 
     private void HandleFocusOut()
     {
-        // Selection happens on mousedown (before blur, preventDefault keeps focus), so a genuine
+        // A pick leaves the focus where it is (preventDefault on mousedown), so a genuine
         // focus departure always means "dismiss". No timers, no JS.
         _open = false;
     }

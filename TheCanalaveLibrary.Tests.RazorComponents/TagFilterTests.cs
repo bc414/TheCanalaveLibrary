@@ -153,7 +153,7 @@ public class TagFilterTests : BunitContext
 
         cut.Find("input[aria-label='Search for a Exclude genre tags tag']").Input("Ad");
         cut.WaitForAssertion(() => cut.FindAll("button[type='button']:not([aria-label])").Should().ContainSingle());
-        await cut.Find("button[type='button']:not([aria-label])").MouseDownAsync(new MouseEventArgs());
+        await cut.Find("button[type='button']:not([aria-label])").ClickAsync(new MouseEventArgs());
 
         emitted!.IncludedTagIds.Should().Equal(101);
         emitted.ExcludedTagIds.Should().Equal(100);

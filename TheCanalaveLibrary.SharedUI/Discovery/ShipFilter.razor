@@ -29,7 +29,7 @@
                 int idx = i;
                 <div class="flex items-center gap-2 text-sm">
                     <span class="text-(--color-text)">@ShipLabel(_included[idx], _includedNames[idx])</span>
-                    <button type="button" @onclick="() => RemoveShip(idx, excluded: false)"
+                    <button type="button" data-single-click @onclick="() => RemoveShip(idx, excluded: false)"
                             aria-label="Remove ship filter"
                             class="text-xs text-(--color-text-muted) hover:text-(--color-danger)">✕</button>
                 </div>
@@ -40,7 +40,7 @@
                 <div class="flex items-center gap-2 text-sm">
                     <span class="text-(--color-text-muted) line-through">@ShipLabel(_excluded[idx], _excludedNames[idx])</span>
                     <span class="text-xs text-(--color-text-muted)">(excluded)</span>
-                    <button type="button" @onclick="() => RemoveShip(idx, excluded: true)"
+                    <button type="button" data-single-click @onclick="() => RemoveShip(idx, excluded: true)"
                             aria-label="Remove excluded ship filter"
                             class="text-xs text-(--color-text-muted) hover:text-(--color-danger)">✕</button>
                 </div>

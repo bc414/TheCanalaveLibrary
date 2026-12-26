@@ -65,7 +65,7 @@ public class CanalaveTypeaheadTests : BunitContext
     }
 
     [Fact]
-    public void MouseDownOnResult_FiresOnSelected_AndClearsInput()
+    public void ClickOnResult_FiresOnSelected_AndClearsInput()
     {
         string? selected = null;
         var cut = RenderTypeahead(
@@ -74,7 +74,7 @@ public class CanalaveTypeaheadTests : BunitContext
         cut.Find("input").Input("al");
         cut.WaitForAssertion(() => cut.FindAll("button").Count.Should().Be(2));
 
-        cut.FindAll("button")[1].MouseDown();
+        cut.FindAll("button")[1].Click();
 
         selected.Should().Be("beta");
         cut.Find("input").GetAttribute("value").Should().BeNullOrEmpty(); // pick clears the term

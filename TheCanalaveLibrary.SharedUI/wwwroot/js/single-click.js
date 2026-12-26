@@ -1,8 +1,12 @@
 /**
- * A double click on a button marked data-single-click presses it once. The answer to the first click can
- * bring another button under the pointer, such as the next row's once the first has left its list, and
- * nobody meant that one. So the second click is dropped wherever it lands, and so is one that lands on a
- * marked button after a first click on something else.
+ * A double click presses what its first click was on, and nothing else. The answer to the first click can bring
+ * something else under the pointer: a dialog, what a closed one stood over, the next row, another page. Nobody
+ * meant that, so the second click is dropped there. Where the pointer itself was moved on to something else, what
+ * the first click was on still stands where it was clicked, and the second click goes through.
+ *
+ * On a button marked data-single-click the second click is dropped even where it lands on the same one: a list
+ * without keys hands the button to the next row. A click soon after one on a marked button, or on a marked button
+ * soon after another click, is dropped wherever it lands.
  *
  * The browser counts the clicks (detail) by the system's own double-click time, whatever has come under
  * the pointer in between, but counts anew once the pointer has moved a few pixels, and may count every tap
@@ -10,18 +14,43 @@
  * too, a finger's from further off. A key's press counts as none, and is let be.
  */
 (function () {
-    let last = { timeStamp: -Infinity, clientX: 0, clientY: 0 };
+    // What a click on an element presses: the control it is in or labels, or itself, as the ground beside a dialog.
+    function pressed(element) {
+        const control = element?.closest('a, button, input, label, select, summary, textarea') ?? element;
+        return control?.control ?? control;
+    }
+
+    let last = { time: -Infinity };
     let marked = false; // whether a click of the run that `last` ends was on a marked button
+
+    // The click that led to this page was on the one before it. Storage can be refused; that click is then not known.
+    const kept = 'last-click';
+    try {
+        last = JSON.parse(sessionStorage.getItem(kept)) ?? last;
+    } catch { }
 
     // On the window, ahead of Blazor's own listener on the document.
     window.addEventListener('click', function (e) {
         if (e.detail === 0) return;
-        const second = e.detail > 1 || (e.timeStamp - last.timeStamp < 500
-            && Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) < (e.pointerType === 'mouse' ? 10 : 24));
-        marked = (second && marked) || e.target.closest('[data-single-click]') !== null;
-        last = e;
-        if (!second || !marked) return;
-        e.preventDefault();
-        e.stopPropagation();
+        const x = e.clientX, y = e.clientY, path = location.pathname, press = pressed(e.target);
+        const time = performance.timeOrigin + e.timeStamp;
+        // One that the browser counts as a second is none here where its first was not heard, as on a disabled button.
+        const second = time - last.time < (e.detail > 1 ? 1000 : 500)
+            && Math.hypot(x - last.x, y - last.y) < (e.pointerType === 'mouse' ? 10 : 24);
+        marked = (second && marked) || press.closest('[data-single-click]') !== null;
+        const dropped = second && (marked || path !== last.path
+            || (press !== last.press && pressed(document.elementFromPoint(last.x, last.y)) !== last.press));
+        if (dropped) {
+            e.preventDefault();
+            e.stopPropagation();
+            // Who clicks on and on is heard again a moment after the first click, which may have been on a page that had
+            // yet to come alive; on a marked button only after a pause, since each click heard there takes another row.
+            if (!marked) return;
+        }
+
+        last = { press, path, x, y, time };
+        try {
+            sessionStorage.setItem(kept, JSON.stringify({ x, y, time }));
+        } catch { }
     }, true);
 })();

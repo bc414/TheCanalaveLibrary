@@ -32,7 +32,7 @@
     <span class="sr-only">@SrText</span>
     @if (OnRemove.HasDelegate)
     {
-        <button type="button" @onclick="() => OnRemove.InvokeAsync()" aria-label="Remove tag" class="leading-none transition-opacity hover:opacity-60">✕</button>
+        <button type="button" data-single-click @onclick="() => OnRemove.InvokeAsync()" aria-label="Remove tag" class="leading-none transition-opacity hover:opacity-60">✕</button>
     }
 </span>
 

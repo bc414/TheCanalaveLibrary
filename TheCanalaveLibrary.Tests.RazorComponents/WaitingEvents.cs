@@ -38,8 +38,6 @@ internal static class WaitingEvents
     public static Task InputAsync<T>(this IElement on, T value) => Begun(on, () => EventHandlerDispatchExtensions.InputAsync(on, value));
 
     public static void KeyDown(this IElement on, KeyboardEventArgs args) => _ = on.TriggerEventAsync("onkeydown", args);
-    public static void MouseDown(this IElement on) => _ = on.MouseDownAsync(new());
-    public static Task MouseDownAsync(this IElement on, MouseEventArgs args) => on.TriggerEventAsync("onmousedown", args);
     public static void FocusOut(this IElement on) => _ = on.TriggerEventAsync("onfocusout", new FocusEventArgs());
     public static void DragStart(this IElement on) => _ = on.TriggerEventAsync("ondragstart", new DragEventArgs());
     public static void Drop(this IElement on) => _ = on.TriggerEventAsync("ondrop", new DragEventArgs());
