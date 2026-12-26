@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0500
+next id: TA-0503
 
 ## Entries
 
@@ -1514,4 +1514,22 @@ next id: TA-0500
 - do: Request revision and Remove, which a story's author has on a recommendation, hold only for the text the page showed; where its writer has changed it since, nothing is stored or sent, and the author is told so and sees it as it is now
 - why: both name the recommendation by its id alone, so one whose writer has just put right what the author is about to raise is hidden from readers with a note about text that is gone, until the writer edits it again, and by Remove it goes without a word to the writer, who can then neither edit it nor send another until the author takes that back; found on 2026-12-26 by TA-0480's correctness reviewer and confirmed by its finisher, both by reading, not run; older than that item
 - code: TheCanalaveLibrary.Core/Recommendations/IRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+- added: 2026-12-26
+
+### TA-0500 · bug · A new password signs out the pages the same browser has open, with what is typed in them
+- do: a page that runs on the server and was open when the session it belongs to changed the account's password, address, phone number, outside sign-in, authenticator key or two-factor sign-in stays signed in as that session does and keeps what is typed in it, while the open pages of the account's other sessions still end within the 30 minutes
+- why: the page's own check compares the security stamp it was opened with, and the change gave the account and the session's cookie a new one, so within 30 minutes the page takes the member for signed out and puts the invitation to sign in where the story or the chapter was being typed; seen by TA-0497's builder on 2026-12-26 on the running app with both checks set to 90 seconds for the test: a title typed on /story/new was gone 90 seconds later, after a new password in another tab of the same browser, which stayed signed in; a page in WebAssembly is not touched, by reading, since its requests carry the cookie; older than that item
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
+- added: 2026-12-26
+
+### TA-0501 · bug · A session that a new password has ended can still take the account over, or lock its owner out
+- do: a session whose security stamp is no longer the account's stores no change on any account page: it adds, renames or removes no passkey and no outside sign-in, sets no first password, asks for no new address, changes no phone number, turns two-factor sign-in neither on nor off, makes or resets no authenticator key, makes no recovery codes and does not delete the account; the page asks to sign in again
+- why: an ended session goes on for up to 30 minutes, and no account page compares its stamp with the stored one before it stores, so whoever holds it can in that time add a passkey, an outside sign-in or an address of their own and come in by it for good, or shut the owner out: seen on 2026-12-26 by TA-0497's correctness reviewer on the running app, where a session that the owner's new password had ended turned two-factor sign-in on with its own app, after which the owner, who had just set the password, was asked for a code that only the other had, and the owner's own session was ended by it; the other pages by reading, among them that an account that has no password is deleted without asking for anything else; older than that item
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Passkeys.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/RenamePasskey.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Email.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Index.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Disable2fa.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ResetAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/GenerateRecoveryCodes.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/DeletePersonalData.razor, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
+- added: 2026-12-26
+
+### TA-0502 · bug · A new password sent twice is answered as refused, and signs the member out
+- do: a new password whose form was sent again before the first answer came, on the page that changes it, on the one that sets a first one and on the one the emailed link opens, is answered as the first one was, and the session it was made in stays signed in, as after a new phone number; so is the removal of an outside sign-in
+- why: on a slow connection the browser drops the first answer, and the renewed session with it, and the second press is refused, since the old password, the emailed link or the login's row is no longer good: the member reads `Incorrect password.` or `Invalid token.`, is sent to the page that changes a password, or gets a bare 400, although the change is stored, and is signed out within 30 minutes; seen on 2026-12-26 by TA-0497's finisher in a throwaway test that sent each form twice and kept the second answer alone; TA-0497 made the other account forms keep the session, which this one can use once the page no longer answers a refusal; older than that item
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/ChangePassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/ResetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
 - added: 2026-12-26
