@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0507
+next id: TA-0509
 
 ## Entries
 
@@ -341,10 +341,10 @@ next id: TA-0507
 - code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
 - added: 2026-12-22
 
-### TA-0226 · polish · Five comments say what the code no longer does
-- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the summary of `IBadgeWriteService.AwardAsync` says that a badge with a counter takes the counter as it is read again, and `earnedCount` only where there is none
-- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; TA-0283 had the award read the counter again, found by its second look on 2026-12-25
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs
+### TA-0226 · polish · Some comments say what the code no longer does
+- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the summary of `IBadgeWriteService.AwardAsync` says that a badge with a counter takes the counter as it is read again, and `earnedCount` only where there is none; and the two comments of `ContentGateEndpoints` that promise a renewed sign-in leave out a suspended or banned member; and the remarks of `ApplicationUserClaimsPrincipalFactory` no longer call a changed ShowMatureContent `still unwired`; and the class comment of `AccountChangePlaceTests` says that its scan does not see a set-based delete, or the scan sees one
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; TA-0283 had the award read the counter again, found by its second look on 2026-12-25; the last three by the second looks of TA-0271 and TA-0501 on 2026-12-26
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Identity/ApplicationUserClaimsPrincipalFactory.cs, TheCanalaveLibrary.Tests.Unit/AccountChangePlaceTests.cs
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
@@ -1349,9 +1349,9 @@ next id: TA-0507
 - added: 2026-12-24
 
 ### TA-0467 · polish · Small leftovers in the tests
-- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings; `CompletionProducerTests` no longer says that `MarkStartedAsync` is the sole producer of the StoriesInProgress increment, which a chapter's read mark moves too; and the cases of `CopyNames.Disambiguate` in `CustomListValidationsTests` hand it a set that tells capitals apart, as both its callers do
-- why: left by TA-0431, TA-0344 and TA-0357, seen by their second looks on 2026-12-24, and by TA-0283, seen by its own on 2026-12-25
-- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs, TheCanalaveLibrary.Tests.Integration/CompletionProducerTests.cs, TheCanalaveLibrary.Tests.Unit/CustomListValidationsTests.cs
+- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings; `CompletionProducerTests` no longer says that `MarkStartedAsync` is the sole producer of the StoriesInProgress increment, which a chapter's read mark moves too; and the cases of `CopyNames.Disambiguate` in `CustomListValidationsTests` hand it a set that tells capitals apart, as both its callers do; and the two tests of `LostBrowserCallTests` that leave a browser call lost for good, `AnEditorWhoseStartIsLost_IsStartedAgain` and `AMapWhoseGesturesAreLostOnTheWay_GetsThemAgain`, answer it at their end, since the page goes on making it for the rest of the tier's run; and `ChapterPropertiesFormTests` compiles without its CS8625 warning
+- why: left by TA-0431, TA-0344 and TA-0357, seen by their second looks on 2026-12-24, and by TA-0283, seen by its own on 2026-12-25, and by TA-0364 and TA-0483, seen by theirs on 2026-12-26
+- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs, TheCanalaveLibrary.Tests.Integration/CompletionProducerTests.cs, TheCanalaveLibrary.Tests.Unit/CustomListValidationsTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LostBrowserCallTests.cs, TheCanalaveLibrary.Tests.RazorComponents/ChapterPropertiesFormTests.cs
 - blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
@@ -1502,4 +1502,16 @@ next id: TA-0507
 - do: `PollOptionEditDto` is a class whose text can be set, as `StoryExternalLinkEditDto` is, so that the poll's form keys a row by its option, writes the text on it and removes it, and `Row`, its `JsonIgnore` and the form's two look-ups by it go; the server's cleaning sets the text on the options it was given instead of copying them
 - why: `Row` serves the form alone, on a type that crosses the API; the cleaning has to change with it, since on a circuit the options it is given are the form's own, and copies would make each row anew when a save is refused and lose what is being typed in one; found by TA-0505's lean reviewer on 2026-12-26 and left by its finisher, since `ServerPollWriteService` was TA-0483's to change in the same step; by reading
 - code: TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- added: 2026-12-26
+
+### TA-0507 · bug · A picker shows another choice than the one that is saved once its list has changed
+- do: a select whose list of options changes while a choice stands goes on showing that choice, or, where it has gone from the list, shows and sends the same other one: the story to add to a series, the parent of a new group folder, the folder a group's story is moved to, the member picked in a group's rescue panel, and `Sort by` in the filter panel once the search text is cleared; and so does any other select a search finds
+- why: the options are drawn in a loop without a key, so Blazor renames them in place and the browser's own choice stays on its position, while the page keeps and sends the one that was picked: seen on 2026-12-26 by TA-0483's two second looks on the running app, on a circuit and in WebAssembly, where a story was picked for a series, another was removed from it, the picker then named a third one and Add stored the one picked; the folders and the member by reading; in the filter panel, by reading, Relevance leaves the list with the search text, so Discover shows Random while Apply sends Date published; TA-0483's mend gave the chapter editor's rating picker its keys; all older than that item
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
+- added: 2026-12-26
+
+### TA-0508 · bug · A request approved while its reject panel was open comes back with the panel open and the old reason in it
+- do: on /mod/submissions an accepted Approve of a story, an outside account or a story's outside link closes the reject panel of its own row and drops the reason typed there, as a refused one does for an account, and leaves another row's panel open
+- why: only a refused Approve or Cancel closes the panel, so where the same thing is asked for again and the queue is read anew in the same visit, its row comes back with the panel open, and one press of Confirm reject sends the old reason for the new request; seen by TA-0480's second look on the running app in WebAssembly on 2026-12-26 for an account, the stories and links by reading; older than that item
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
 - added: 2026-12-26
