@@ -1580,12 +1580,12 @@ nodes at N≥2 with **no shared store**. This matches the repo's existing in-pro
 `ViewCountBuffer`/`ReadingProgressBuffer`/`UserActivityBuffer` are all plain fields on a singleton,
 not a caching abstraction.
 
-**Not `IMemoryCache` or `HybridCache`.** Neither has any precedent in this codebase. `IMemoryCache`
-would need an `AddMemoryCache()` registration this project doesn't carry,
-and buys nothing for a single entry with no eviction pressure. `HybridCache`'s entire value is its L2
+**Not `IMemoryCache` or `HybridCache`.** `IMemoryCache` buys nothing for a single entry with no
+eviction pressure; `CanalaveSignInManager` uses it for many small entries that each expire on their
+own, which is no precedent for reference data. `HybridCache`'s entire value is its L2
 (distributed) tier and cross-node stampede protection — there is no L2 store at N=1
 (`horizontal-scaling.md`), and a `SemaphoreSlim` gives single-node stampede protection in a few lines.
-Reach for either only once an actual distributed L2 exists to justify it.
+Reach for either here only once an actual distributed L2 exists to justify it.
 
 **Singletons cannot inject scoped services.** `IDbContextFactory<ReadOnlyApplicationDbContext>` is
 registered scoped, so a singleton cache takes `IServiceScopeFactory` and opens a short-lived scope

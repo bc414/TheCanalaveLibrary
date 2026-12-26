@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using TheCanalaveLibrary.Core;
@@ -98,6 +99,17 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         await DoAsync(renewal, ended.Client, userId);
 
         (await ended.PassesTheStampCheckAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheFormsAlreadyAnswered_AreForgottenBeforeTheNextTest()
+    {
+        IMemoryCache forms = Factory.Services.GetRequiredService<IMemoryCache>();
+        forms.Set("form", "stamp");
+
+        await InitializeAsync();
+
+        forms.TryGetValue("form", out _).Should().BeFalse();
     }
 
     private async Task<int> SeedForAsync(string change)

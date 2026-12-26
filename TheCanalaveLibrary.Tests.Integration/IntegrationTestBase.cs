@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TheCanalaveLibrary.Core;
@@ -80,6 +81,8 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         // previous test's traffic.
         Factory.Services.GetRequiredService<OutboundEmailBuffer>().Clear();
         Factory.Services.GetRequiredService<RecordingMailTransport>().Clear();
+        // The account forms CanalaveSignInManager.RefreshSignInAsync has answered.
+        ((MemoryCache)Factory.Services.GetRequiredService<IMemoryCache>()).Clear();
     }
 
     // ── Seeding helpers ───────────────────────────────────────────────────────────
