@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0495
+next id: TA-0496
 
 ## Entries
 
@@ -1514,4 +1514,10 @@ next id: TA-0495
 - do: no integration or smoke test fails for how long one of its steps takes: `UserActivityFlushTests.Flush_NeverRegressesAnEarlierStamp` compares the stamp with the one it stored, not with the clock five seconds on; `IntegrationTestBase.WaitUntilAsync`, the ten seconds of `TagWriteServiceTests.UpdateTagAsync_ParentHeldByARowBeingStored_DoesNotWaitForIt`, the thirty in which the two fixtures reset the database and start Garage, and the thirty of the smoke tier's sign-in with a second factor last a minute or more; and each still fails where the site waits for good or a stamp goes back
 - why: the same mistake as TA-0364's and TA-0491's in the tiers they do not name; by reading, by TA-0364's correctness reviewer and finisher on 2026-12-26, never seen
 - code: TheCanalaveLibrary.Tests.Integration/UserActivityFlushTests.cs, TheCanalaveLibrary.Tests.Integration/IntegrationTestBase.cs, TheCanalaveLibrary.Tests.Integration/TagWriteServiceTests.cs, TheCanalaveLibrary.Tests.Integration/PostgresFixture.cs, TheCanalaveLibrary.Tests.Integration/GarageFixture.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
+- added: 2026-12-26
+
+### TA-0495 · bug · The smoke tier's server revisits fail on a machine so slow that WebAssembly is ready before the page asks how to render
+- do: `ServerRevisit.PageLoads` loads each page in server mode however slow the machine is
+- why: with all six classes of the tier on one core, each of the four that ran failed with `rendered by WebAssembly, expected Server`, while the other classes' loads passed; never seen in a full check; seen by TA-0132's builder on 2026-12-26; by reading, a revisit has the bundle in its HTTP cache, so clearing Blazor's `blazor-resource-hash` entry does not keep the runtime from being ready first
+- code: TheCanalaveLibrary.Tests.Smoke/SmokeBrowser.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - added: 2026-12-26
