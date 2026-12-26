@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0491
+next id: TA-0492
 
 ## Entries
 
@@ -312,10 +312,9 @@ next id: TA-0491
 - added: 2026-12-17
 
 ### TA-0132 · bug · The smoke tier's WebAssembly revisit of a chapter page fails now and then with a navigation abort
-- do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test
-- why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher; an earlier abort of the same kind failed `WebAssemblyRevisit.PageLoads(path: "/discover/story/{story}", viewer: "anonymous")` after 18 s in C1R2-16's builder's check on 2026-12-08, so the cause is not the chapter page's
+- do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test; and where the abort cannot be made to come again, an aborted load of the smoke tier still fails, and leaves on record what tells its cause, what Chrome logged of its network and its processes and what the page and the tier were doing, with a new entry, blocked until it comes again, that says where to read it
+- why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher; an earlier abort of the same kind failed `WebAssemblyRevisit.PageLoads(path: "/discover/story/{story}", viewer: "anonymous")` after 18 s in C1R2-16's builder's check on 2026-12-08, so the cause is not the chapter page's; two of the three came about 60 s into the smoke tier, the document's request cancelled before it was answered; two attempts on 2026-12-21 did not see it in about 4,400 stressed loads, some beside the Integration tier, and a retry of any abort was refused as hiding it; no check kept since 2026-12-17 shows it; Brian put it first on 2026-12-26, with other heavy work on the machine that night, which may bring it back
 - code: TheCanalaveLibrary.Tests.Smoke/PageLoad.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
-- blocked: failed twice on 2026-12-21; the abort, also seen once in the revisit's warm-up load of / (TA-0097's check), did not recur in about 4,400 stressed fresh-context loads of / and /story/1/1, some under a concurrent Integration tier, so no cause was found; a retry of any abort was refused as hiding it
 - added: 2026-12-17
 
 ### TA-0165 · bug · A save on /settings shows its result at the top of the page, out of sight of the section saved
@@ -809,7 +808,7 @@ next id: TA-0491
 
 ### TA-0364 · bug · A component test of an editor opened again after a cancel fails now and then
 - do: `CancelledEditorTests.OpeningTheEditorAgain_TakesAwayTheMessageThatCameAfterItsCancel` passes in every run of its whole tier, the recommendation's editor with a session that has ended included, by waiting for the page to be drawn after the editor is opened again, and every other test that raises a callback through `LateAnswerTests.RaiseNth` and asserts right after it waits likewise
-- why: it failed in one of four runs of the tier by TA-0263's second look on 2026-12-24, the old message still shown, and in none of six runs of its class alone, so a full check can turn red for no fault in the code; by reading, `RaiseNth` starts the callback without waiting for it, and the assertion can come before the page is drawn anew; not reproduced since
+- why: it failed in one of four runs of the tier by TA-0263's second look on 2026-12-24, the old message still shown, and in none of six runs of its class alone, and the same case failed so again in runs of the tier by TA-0243's and TA-0373's builders the same day, so a full check can turn red for no fault in the code; by reading, `RaiseNth` starts the callback without waiting for it, and the assertion can come before the page is drawn anew
 - code: TheCanalaveLibrary.Tests.RazorComponents/CancelledEditorTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LateAnswerTests.cs
 - added: 2026-12-24
 
@@ -1380,9 +1379,9 @@ next id: TA-0491
 - added: 2026-12-24
 
 ### TA-0467 · polish · Small leftovers in the tests
-- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings; `CompletionProducerTests` no longer says that `MarkStartedAsync` is the sole producer of the StoriesInProgress increment, which a chapter's read mark moves too; and `AVote_NamesTheAnonymityShown_AndWhereThatHasChanged_IsSentAgainAsThePollIsNow` of `PollViewTests` passes however slowly its two clicks follow, where now the second has to come within a second of the refusal; and the cases of `CopyNames.Disambiguate` in `CustomListValidationsTests` hand it a set that tells capitals apart, as both its callers do
-- why: left by TA-0431, TA-0344, TA-0357 and TA-0484, seen by their second looks on 2026-12-24, and by TA-0283, seen by its own on 2026-12-25
-- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs, TheCanalaveLibrary.Tests.Integration/CompletionProducerTests.cs, TheCanalaveLibrary.Tests.RazorComponents/PollViewTests.cs, TheCanalaveLibrary.Tests.Unit/CustomListValidationsTests.cs
+- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings; `CompletionProducerTests` no longer says that `MarkStartedAsync` is the sole producer of the StoriesInProgress increment, which a chapter's read mark moves too; and the cases of `CopyNames.Disambiguate` in `CustomListValidationsTests` hand it a set that tells capitals apart, as both its callers do
+- why: left by TA-0431, TA-0344 and TA-0357, seen by their second looks on 2026-12-24, and by TA-0283, seen by its own on 2026-12-25
+- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs, TheCanalaveLibrary.Tests.Integration/CompletionProducerTests.cs, TheCanalaveLibrary.Tests.Unit/CustomListValidationsTests.cs
 - blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
@@ -1509,3 +1508,9 @@ next id: TA-0491
 - why: `FindOfficialTagByNameAsync` puts the name in lower case in .NET, which leaves `İ`, `ẞ` and the Kelvin sign as they are, and compares it with what the database made of the tag's name or of the linked one, so the tag `İlek` is not found for `İlek` and the author is not told of it; seen by TA-0283's finisher on 2026-12-25 in a throwaway integration test, and hidden on a Windows Postgres, which leaves these letters as they are too; `ServerFanonWriteService` stores a link under the name so lowered as well, seen by that item's second look the same day over the API on a database of its own with the C.UTF-8 locale, where two authors used `Tarla` and `İlek` alike and linking the first invited both, the second nobody, with an empty list of stories; the group's and the adoption page's missing link by reading
 - code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - added: 2026-12-25
+
+### TA-0491 · bug · A component test of a poll's vote fails where a second passes between its two clicks
+- do: `PollViewTests.AVote_NamesTheAnonymityShown_AndWhereThatHasChanged_IsSentAgainAsThePollIsNow` passes however slow the machine is, and still fails where a double click's second click is sent after a refusal or a later press is not; and so does every other test of the component and unit tiers that rests on how much time passes between two of its steps
+- why: `PollView` drops a press for 1000 ms after a refusal, by the real clock, and the test clicks again within that time and once more after 1100 ms, so a run that stalls between the first two clicks fails for no fault in the code; by reading, by TA-0484's second look on 2026-12-24, never seen; `LostBrowserCallTests` had such a fault, which cost two full checks before TA-0314 mended it, and no one has looked through the other tests for it
+- code: TheCanalaveLibrary.Tests.RazorComponents/PollViewTests.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
+- added: 2026-12-26
