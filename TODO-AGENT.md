@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0490
+next id: TA-0491
 
 ## Entries
 
@@ -1502,4 +1502,10 @@ next id: TA-0490
 - do: after an accepted Save Changes the page says that the series was saved, as /settings and the spotlight page do, and a screen reader is told
 - why: the save leads to the address it is already on, so nothing on the page changes; seen by TA-0333's second look in WebAssembly on 2026-12-24, with the row stored
 - code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor
+- added: 2026-12-25
+
+### TA-0490 · bug · A custom name that is also an official tag is not pointed out where it holds a letter that .NET and the database put in lower case differently
+- do: the story editor finds the official tag of the custom name typed, or the tag that name is linked to, whatever letters it holds, the name typed being put in lower case as the stored ones are
+- why: `FindOfficialTagByNameAsync` puts the name in lower case in .NET, which leaves `İ`, `ẞ` and the Kelvin sign as they are, and compares it with what the database made of the tag's name or of the linked one, so the tag `İlek` is not found for `İlek` and the author is not told of it; seen by TA-0283's finisher on 2026-12-25 in a throwaway integration test, and hidden on a Windows Postgres, which leaves these letters as they are too
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
 - added: 2026-12-25
