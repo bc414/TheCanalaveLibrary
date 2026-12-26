@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0513
+next id: TA-0515
 
 ## Entries
 
@@ -1484,4 +1484,16 @@ next id: TA-0513
 - do: an edit of a poll that was not yet stored when the sweep read the poll is told to the voters after a quiet half hour of its own, also where its time is earlier than the sweep's start: the sweep stamps the poll as told up to the edit it read (`LastEditedAt`), never up to its own start
 - why: an edit takes its time before it is stored, and the sweep writes the time it began itself, so an edit whose time is the earlier one and that is stored after the sweep's read never comes up again; ordinary people acting at one moment cause it, and it costs a voter who opens the notification before the edit is in, who sees the poll without it and is never told; seen by TA-0475's correctness reviewer on 2026-12-26 by reading, not run
 - code: TheCanalaveLibrary.Server/BlogPosts/PollEditNotificationSweeper.cs
+- added: 2026-12-26
+
+### TA-0513 · bug · One press deletes a passkey, unasked
+- do: Delete on a passkey asks first, naming the passkey and saying that it can no longer be used to sign in here, and Cancel leaves it
+- why: Delete stands right beside Rename on the page of passkeys and takes the passkey off the account at once, while every other button named Delete asks since TA-0449; it cannot be put back, only another one registered, and until then a member who knows no password of theirs has to reset it by email to sign in; found by reading by TA-0449's builder on 2026-12-26, who left it since what goes is a way to sign in and its page is a form that is sent without a circuit, which needs a question of another shape
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Passkeys.razor
+- added: 2026-12-26
+
+### TA-0514 · bug · One press throws away a draft on offer, a saved selection's tags or a story's cover, unasked
+- do: Discard on an unsaved draft asks first, saying that the text of that draft goes for good; `Overwrite tags with current` on a saved tag selection asks first, naming the selection; Remove cover in the story editor asks first, saying that the picture is deleted at once, without the form's Save; Cancel leaves each as it was
+- why: each stands beside a harmless button or in one menu with some, and what its owner typed, picked or uploaded cannot be put back from the page: the draft leaves the device, the selection's tags are replaced and the cover's file is deleted; the same menu's Delete asks; found by reading by TA-0449's reviewers on 2026-12-26, who doubted that it is that item's mistake, since each button says what it does
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-26
