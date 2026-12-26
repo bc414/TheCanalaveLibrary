@@ -100,3 +100,10 @@ of the same conversation (two messages whose requests landed on different nodes)
 same window, both can see the recipient's run unstamped and both can mail it: a duplicate email,
 never a lost one. Closing it needs claim-before-send with an un-claim on failure; revisit when N≥2
 is real.
+
+## 7. The account forms already answered — no shared store needed
+
+`CanalaveSignInManager.RefreshSignInAsync` remembers in process memory each account form that renewed its
+session, so that the same form, sent again before its first answer came, renews it too. At N≥2 a second press
+that lands on another node is not recognized, as after a restart at N=1: the change is stored, and that
+session ends at its next stamp check.

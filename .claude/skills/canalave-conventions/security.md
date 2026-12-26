@@ -229,6 +229,11 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   30-minute ejection window is deliberate (`.claude/rules/features/identity.md`) — server-side
   enforcement holds throughout it regardless (every read/write still goes through
   `RequireModerator()`/owner checks and the blocked cookie).
+- **A new stamp ends every session of the account but the one the change was made in.** Most of Identity's
+  own changes to an account (its password, address, phone number, authenticator key, two-factor sign-in, a
+  removed outside sign-in) give it a new stamp, so a page that makes one calls `RefreshSignInAsync` after it,
+  or the session it was made in ends too (`UnrenewedSessionTests`). Called in a session that a change
+  elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`).
 - **`AccountStatusBanner` is responsive via a live per-navigation read, not the claim**
   (`identity-and-authorization.md` §"Account Status Is Display-Only, Read Live"; why it renders
   Suspended and Banned too: `.claude/rules/features/identity.md`). **`RefreshSignInAsync` was

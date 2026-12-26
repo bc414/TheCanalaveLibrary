@@ -230,6 +230,7 @@ builder.Services.AddIdentityCore<User>(options =>
     // AccountStatus (Suspended/Banned) at the one choke point every sign-in path
     // (password/passkey/2FA/external) shares — WU38a, security.md "Account-Status Enforcement".
     .AddSignInManager<CanalaveSignInManager>();
+builder.Services.AddMemoryCache(); // CanalaveSignInManager.RefreshSignInAsync
 
 // Override the default IUserClaimsPrincipalFactory<User> (registered above via AddRoles, TryAddScoped)
 // with one that also bakes ShowMatureContent/Theme/PrefersAnimatedSprites into the auth cookie's claims

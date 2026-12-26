@@ -1,13 +1,10 @@
 using System.Net;
 using System.Security.Claims;
 using FluentAssertions;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -224,15 +221,8 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
     {
         int modId = await SeedUserAsync("Moderator");
         int userId = await SeedUserAsync("Renewing");
-        CookieContainerHandler cookies = new();
-        using HttpClient client = RefusedAccountChangeTests.ClientOfItsOwnAddress(Factory, cookies);
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            string email = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.FindAsync(userId))!.Email!;
-            using HttpResponseMessage signedIn = await RefusedAccountChangeTests.SubmitAsync(client, "/Account/Login", "login",
-                new() { ["Input.Email"] = email, ["Input.Password"] = "Password123!" });
-            signedIn.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        }
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(Factory, userId);
+        HttpClient client = browser.Client;
         long reportId = await SeedReportAsync(ReportedEntityType.User, userId, modId);
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
         await GetModWriteService().ApplyAccountActionAsync(reportId, action, "rule violation",
@@ -253,13 +243,7 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
         };
 
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        CookieAuthenticationOptions cookie = Factory.Services
-            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
-        string held = cookies.Container.GetCookies(client.BaseAddress!)[cookie.Cookie.Name!]!.Value;
-        using IServiceScope check = Factory.Services.CreateScope();
-        User? validated = await check.ServiceProvider.GetRequiredService<SignInManager<User>>()
-            .ValidateSecurityStampAsync(cookie.TicketDataFormat.Unprotect(held)!.Principal);
-        (validated is not null).Should().Be(passes);
+        (await browser.PassesTheStampCheckAsync()).Should().Be(passes);
     }
 
     // ── Claim baking ──────────────────────────────────────────────────────────────

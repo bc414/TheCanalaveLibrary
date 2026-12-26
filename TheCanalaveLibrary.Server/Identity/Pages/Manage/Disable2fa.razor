@@ -2,6 +2,7 @@
 @namespace TheCanalaveLibrary.Server
 
 @inject UserManager<User> UserManager
+@inject SignInManager<User> SignInManager
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<Disable2fa> Logger
 
@@ -64,6 +65,7 @@
             throw new InvalidOperationException("Unexpected error occurred disabling 2FA.");
         }
 
+        await SignInManager.RefreshSignInAsync(user);
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has disabled 2fa.", userId);
         RedirectManager.RedirectToWithStatus(

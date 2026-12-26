@@ -89,10 +89,10 @@ next id: DF-0070
 - taken: 2026-12-07
 
 ### DF-0014 · unseen · What keeps another site from acting through a signed-in member's cookie
-- default: the auth cookie's `SameSite=Lax` is the only cross-site request forgery control for the cookie-authenticated JSON API and for the upload and form endpoints that disable antiforgery; no endpoint changes data on a GET on the strength of the cookie alone, a GET that writes (the email confirmations) carrying a single-use token in its link, and the cookie is never set looser than `Lax`
-- why: under `Lax` a browser sends the cookie with another site's request only on a top-level GET, so every state change is covered without a token on each API call; a GET that writes, or a looser cookie, would let any site act as the signed-in member (was worksheet D38)
-- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Server/Profiles/UserSettingsEndpoints.cs
-- taken: 2026-12-01
+- default: the auth cookie's `SameSite=Lax` is the only cross-site request forgery control for the cookie-authenticated JSON API and for the upload and form endpoints that disable antiforgery; no endpoint changes data on a GET on the strength of the cookie alone, a GET that writes (the email confirmations) carrying a single-use token in its link, but for the first opening of the two-factor setup page, which stores the key it shows and touches nothing else; and the cookie is never set looser than `Lax`
+- why: under `Lax` a browser sends the cookie with another site's request only on a top-level GET, so every state change is covered without a token on each API call; a GET that writes, or a looser cookie, would let any site act as the signed-in member; the setup page's key does nothing until a code made from it is sent back in a form (was worksheet D38)
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Server/Import/ContentImportEndpoints.cs, TheCanalaveLibrary.Server/Profiles/UserSettingsEndpoints.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor
+- taken: 2026-12-26
 
 ### DF-0015 · convention · Which text-search configuration a full-text query over the story search vector uses
 - default: every full-text match or rank over a story's search vector parses its query with the same text-search configuration the generated column is built with, `english` today, and a change of configuration changes the column and every query site in the same change

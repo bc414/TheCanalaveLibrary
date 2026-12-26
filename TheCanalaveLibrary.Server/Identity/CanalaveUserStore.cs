@@ -12,6 +12,14 @@ namespace TheCanalaveLibrary.Server;
 public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescriber? describer = null)
     : UserStore<User, ApplicationRole, ApplicationDbContext, int>(context, describer)
 {
+    private readonly Dictionary<int, string?> _stampsBeforeChanges = [];
+
+    /// <summary>
+    /// The security stamp the account had before the changes this store has saved, which a session that was live
+    /// before them holds: most of Identity's own changes give the account a new one.
+    /// </summary>
+    public string? StampBeforeChanges(User user) => _stampsBeforeChanges.GetValueOrDefault(user.Id, user.SecurityStamp);
+
     /// <summary>
     /// Identity checks that a username, an address or a sign-in is free and saves after it, so one that another request
     /// takes between the two, a double click's first request among them, is refused by its unique index, which throws.
@@ -41,6 +49,7 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
         if (account.State == EntityState.Detached)
             throw new UnreachableException("The account was not read by the context that saves it.");
 
+        string? stampBefore = account.OriginalValues.GetValue<string?>(nameof(User.SecurityStamp));
         user.ConcurrencyStamp = Guid.NewGuid().ToString();
         try
         {
@@ -61,6 +70,7 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
         {
             return IdentityResult.Failed(ErrorDescriber.ConcurrencyFailure());
         }
+        _stampsBeforeChanges.TryAdd(user.Id, stampBefore);
         // A sign-in made or renewed after this is made from this copy, so it takes what others stored meanwhile. Not
         // where one of them, a ban say, ended the account's sessions: with the new stamp this one would outlive it.
         PropertyValues? stored = await account.GetDatabaseValuesAsync(cancellationToken);

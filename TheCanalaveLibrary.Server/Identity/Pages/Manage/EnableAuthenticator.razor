@@ -8,6 +8,8 @@
 @using Microsoft.EntityFrameworkCore
 
 @inject UserManager<User> UserManager
+@inject IUserStore<User> UserStore
+@inject SignInManager<User> SignInManager
 @inject UrlEncoder UrlEncoder
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<EnableAuthenticator> Logger
@@ -132,6 +134,7 @@ else
             return;
         }
 
+        await SignInManager.RefreshSignInAsync(user);
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
@@ -146,7 +149,10 @@ else
         var unformattedKey = await UserManager.GetAuthenticatorKeyAsync(user);
         if (string.IsNullOrEmpty(unformattedKey))
         {
-            if (!(await UserManager.ResetAuthenticatorKeyAsync(user)).Succeeded)
+            // Not by ResetAuthenticatorKeyAsync, which ends the account's other sessions: this only opens the page.
+            await ((IUserAuthenticatorKeyStore<User>)UserStore).SetAuthenticatorKeyAsync(
+                user, UserManager.GenerateNewAuthenticatorKey(), HttpContext.RequestAborted);
+            if (!(await UserManager.UpdateAsync(user)).Succeeded)
             {
                 // Read again here, the key would still be the one that was refused.
                 RedirectManager.RedirectToWithStatus(

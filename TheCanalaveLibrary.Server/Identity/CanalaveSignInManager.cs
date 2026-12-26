@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using TheCanalaveLibrary.Core;
 
@@ -26,7 +28,7 @@ namespace TheCanalaveLibrary.Server;
 /// past, sign-in is allowed again — this method does not write back to <c>AccountStatus</c> (no lazy
 /// restore at the choke point); the row keeps reading <c>Suspended</c> until a moderator changes it.</para>
 ///
-/// <para><b>Active sessions are only kept from renewal here</b> (<c>SignInWithClaimsAsync</c>). Ending an
+/// <para><b>Active sessions are only kept from renewal here</b> (<c>RefreshSignInAsync</c>). Ending an
 /// already-open session when a user is Suspended/Banned is a separate mechanism: a security-stamp bump in
 /// <c>ServerModerationWriteService.ApplyAccountActionAsync</c>, which two checks compare every 30 minutes, the
 /// cookie's by Identity's own <c>SecurityStampValidator</c> and a circuit's by
@@ -40,7 +42,10 @@ public class CanalaveSignInManager(
     IOptions<IdentityOptions> optionsAccessor,
     ILogger<SignInManager<User>> logger,
     IAuthenticationSchemeProvider schemes,
-    IUserConfirmation<User> confirmation)
+    IUserConfirmation<User> confirmation,
+    IUserStore<User> store,
+    IOptions<AntiforgeryOptions> antiforgery,
+    IMemoryCache renewedForms)
     : SignInManager<User>(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
 {
     public override async Task<bool> CanSignInAsync(User user) =>
@@ -75,9 +80,34 @@ public class CanalaveSignInManager(
     }
 
     /// <summary>
+    /// The framework gives the account's newest stamp to whatever session of it asks, so one that a new password has
+    /// ended would pass the stamp check that is to end it. Only a session that was live before this request's own
+    /// changes to the account is renewed; any other is left as it is.
+    ///
+    /// <para>A form sent again before its first answer came, which the browser then drops with the new cookie in it,
+    /// arrives with the old one. It is known by its antiforgery token, which only the page it was sent from holds, so
+    /// neither another session nor a copy of this one's cookie passes for it.</para>
+    /// </summary>
+    public override async Task RefreshSignInAsync(User user)
+    {
+        string? before = ((CanalaveUserStore)store).StampBeforeChanges(user);
+        AuthenticateResult session = await Context.AuthenticateAsync(AuthenticationScheme);
+        string? held = session.Principal?.FindFirstValue(Options.ClaimsIdentity.SecurityStampClaimType);
+        string? form = Context.Request.HasFormContentType
+            ? (await Context.Request.ReadFormAsync(Context.RequestAborted))[antiforgery.Value.FormFieldName]
+            : default(string);
+        if (held != before && (form is null || renewedForms.Get<string>(form) != before)) return;
+
+        await base.RefreshSignInAsync(user);
+        // As long as the old cookie can pass for signed in: until its next stamp check.
+        if (form is not null && user.SecurityStamp != before)
+            renewedForms.Set(form, user.SecurityStamp, TimeSpan.FromMinutes(30));
+    }
+
+    /// <summary>
     /// Every sign-in and every <c>RefreshSignInAsync</c> writes its session cookie here, and that one and
-    /// <c>SignInAsync</c> do not ask before. A renewed one holds the account's newest stamp, so a suspended or
-    /// banned member's would pass the stamp check that is to end it. Theirs is left as it is.
+    /// <c>SignInAsync</c> do not ask before whether the account may sign in. A suspended or banned member gets none,
+    /// and one they hold is left as it is.
     /// </summary>
     public override async Task SignInWithClaimsAsync(
         User user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)

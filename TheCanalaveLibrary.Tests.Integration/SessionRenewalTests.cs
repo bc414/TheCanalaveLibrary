@@ -1,0 +1,216 @@
+using System.Net;
+using System.Text;
+using FluentAssertions;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.Server;
+
+namespace TheCanalaveLibrary.Tests.Integration;
+
+/// <summary>
+/// A change that gives an account a new security stamp ends its sessions at their next stamp check, all but the one
+/// it was made in, and nothing done in an ended one renews it. What is asked is whether the cookie a browser holds
+/// would pass that check; when the check comes is the framework's. Tier: Integration.
+/// </summary>
+[Collection("Postgres")]
+public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
+{
+    private const string Password = "Password123!";
+
+    private static readonly string[] StampChanges =
+    [
+        "new password", "first password", "password by emailed link", "phone number", "address", "outside sign-in removed",
+        "authenticator reset", "two-factor on", "two-factor on again", "two-factor off",
+    ];
+
+    public static TheoryData<string> Changes => [.. StampChanges];
+
+    public static TheoryData<string> Renewals => [.. StampChanges, "claims", "mature content", "profile as it was"];
+
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task AChangeOfTheStamp_KeepsTheSessionItWasMadeIn_AndNoOther(string change)
+    {
+        int userId = await SeedForAsync(change);
+        using Browser own = await SignInAsync(Factory, userId);
+        using Browser other = await SignInAsync(Factory, userId);
+
+        await DoAsync(change, own.Client, userId);
+
+        (await own.PassesTheStampCheckAsync()).Should().BeTrue();
+        (await other.PassesTheStampCheckAsync()).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("phone number")]
+    [InlineData("authenticator reset")]
+    [InlineData("two-factor on")]
+    [InlineData("two-factor on again")]
+    [InlineData("two-factor off")]
+    public async Task APressBeforeTheFirstAnswerCame_KeepsTheSession_AndNoCopyOfIt(string change)
+    {
+        int userId = await SeedForAsync(change);
+        using Browser own = await SignInAsync(Factory, userId);
+        using Browser copy = Open(Factory);
+        copy.Cookies.Container.Add(own.Client.BaseAddress!, own.Cookies.Container.GetCookies(own.Client.BaseAddress!));
+        CookieContainerHandler cookies = new(own.Cookies.Container);
+        using HttpClient pressing = RefusedAccountChangeTests.ClientOfItsOwnAddress(Factory, cookies);
+        cookies.InnerHandler = new PressedTwice { InnerHandler = cookies.InnerHandler! };
+
+        await DoAsync(change, pressing, userId, twice: true);
+        await DoAsync("mature content", copy.Client, userId);
+
+        (await own.PassesTheStampCheckAsync()).Should().BeTrue();
+        (await copy.PassesTheStampCheckAsync()).Should().BeFalse("whoever took the member's cookie has not the page the change was sent from");
+    }
+
+    [Fact]
+    public async Task OpeningTheTwoFactorSetup_EndsNoSession()
+    {
+        int userId = await SeedUserAsync("setting-up");
+        using Browser own = await SignInAsync(Factory, userId);
+        using Browser other = await SignInAsync(Factory, userId);
+
+        await DoAsync("two-factor setup opened", own.Client, userId);
+
+        (await own.PassesTheStampCheckAsync()).Should().BeTrue();
+        (await other.PassesTheStampCheckAsync()).Should().BeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(Renewals))]
+    public async Task AnEndedSession_IsNotRenewed_WhateverIsDoneInIt(string renewal)
+    {
+        int userId = await SeedForAsync(renewal);
+        using Browser ended = await SignInAsync(Factory, userId);
+        using (IServiceScope elsewhere = Factory.Services.CreateScope())
+        {
+            UserManager<User> users = elsewhere.ServiceProvider.GetRequiredService<UserManager<User>>();
+            (await users.UpdateSecurityStampAsync((await users.FindByIdAsync(userId.ToString()))!)).Succeeded.Should().BeTrue();
+        }
+
+        await DoAsync(renewal, ended.Client, userId);
+
+        (await ended.PassesTheStampCheckAsync()).Should().BeFalse();
+    }
+
+    private async Task<int> SeedForAsync(string change)
+    {
+        int userId = await SeedUserAsync("renewing");
+        using IServiceScope scope = Factory.Services.CreateScope();
+        UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        User user = (await users.FindByIdAsync(userId.ToString()))!;
+        if (change is "outside sign-in removed")
+            (await users.AddLoginAsync(user, new("Test", "key", "Test"))).Succeeded.Should().BeTrue();
+        if (change is "two-factor on" or "two-factor on again")
+            (await users.ResetAuthenticatorKeyAsync(user)).Succeeded.Should().BeTrue();
+        if (change is "two-factor on again")
+            (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10)).Should().NotBeNull();
+        return userId;
+    }
+
+    /// <summary>Does in <paramref name="client"/>'s session what a member does on the account pages or the consent routes.</summary>
+    private async Task DoAsync(string action, HttpClient client, int userId, bool twice = false)
+    {
+        SetActiveUser(userId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        User user = (await users.FindByIdAsync(userId.ToString()))!;
+        IQueryable<User> stored = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.Where(u => u.Id == userId);
+        // What the member can only have come to after signing in with the password alone.
+        if (action is "first password") await stored.ExecuteUpdateAsync(set => set.SetProperty(u => u.PasswordHash, (string?)null));
+        if (action is "two-factor off") await stored.ExecuteUpdateAsync(set => set.SetProperty(u => u.TwoFactorEnabled, true));
+
+        using HttpResponseMessage response = action switch
+        {
+            "new password" => await SubmitAsync("/Account/Manage/ChangePassword", "change-password", new()
+            {
+                ["Input.OldPassword"] = Password, ["Input.NewPassword"] = "Password456!", ["Input.ConfirmPassword"] = "Password456!",
+            }),
+            "first password" => await SubmitAsync("/Account/Manage/SetPassword", "set-password",
+                new() { ["Input.NewPassword"] = "Password456!", ["Input.ConfirmPassword"] = "Password456!" }),
+            "password by emailed link" => await SubmitAsync(
+                "/Account/ResetPassword?code=" + ForALink(await users.GeneratePasswordResetTokenAsync(user)), "reset-password", new()
+                {
+                    ["Input.Email"] = user.Email!, ["Input.Password"] = "Password456!", ["Input.ConfirmPassword"] = "Password456!",
+                }),
+            "phone number" => await SubmitAsync("/Account/Manage", "profile", new() { ["Input.PhoneNumber"] = "5550100" }),
+            "profile as it was" => await SubmitAsync("/Account/Manage", "profile", new() { ["Input.PhoneNumber"] = "" }),
+            "address" => await client.GetAsync($"/Account/ConfirmEmailChange?userId={userId}&email=new-{user.Email}&code="
+                + ForALink(await users.GenerateChangeEmailTokenAsync(user, "new-" + user.Email))),
+            "outside sign-in removed" => await SubmitAsync("/Account/Manage/ExternalLogins", "remove-login-Test",
+                new() { ["LoginProvider"] = "Test", ["ProviderKey"] = "key" }),
+            "authenticator reset" => await SubmitAsync("/Account/Manage/ResetAuthenticator", "reset-authenticator", []),
+            "two-factor setup opened" => await client.GetAsync("/Account/Manage/EnableAuthenticator"),
+            "two-factor on" or "two-factor on again" => await SubmitAsync("/Account/Manage/EnableAuthenticator", "send-code", new()
+            {
+                ["Input.Code"] = RefusedAccountChangeTests.AppCode((await users.GetAuthenticatorKeyAsync(user))!.ToLowerInvariant()),
+            }),
+            "two-factor off" => await SubmitAsync("/Account/Manage/Disable2fa", "disable-2fa", []),
+            "claims" => await client.GetAsync("/content-gate/refresh-claims?returnUrl=/"),
+            "mature content" => await RefusedAccountChangeTests.SubmitAsync(client, "/Account/Manage", null,
+                new() { ["enable"] = "true", ["returnUrl"] = "/" }, sendTo: "/content-gate/mature"),
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
+        };
+
+        // A second press of Verify is not shown the codes, which the first answer held.
+        response.StatusCode.Should().Be(action is "address" or "two-factor setup opened" || (action is "two-factor on" && !twice)
+            ? HttpStatusCode.OK : HttpStatusCode.Redirect);
+
+        Task<HttpResponseMessage> SubmitAsync(string page, string handler, Dictionary<string, string> fields) =>
+            RefusedAccountChangeTests.SubmitAsync(client, page, handler, fields);
+
+        static string ForALink(string code) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
+    }
+
+    /// <summary>Signs the member in on the login page, in a browser that holds no session yet.</summary>
+    internal static async Task<Browser> SignInAsync(TestAppFactory factory, int userId)
+    {
+        Browser browser = Open(factory);
+        using IServiceScope scope = factory.Services.CreateScope();
+        string email = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.FindAsync(userId))!.Email!;
+        using HttpResponseMessage signedIn = await RefusedAccountChangeTests.SubmitAsync(browser.Client, "/Account/Login", "login",
+            new() { ["Input.Email"] = email, ["Input.Password"] = Password });
+        signedIn.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        return browser;
+    }
+
+    private static Browser Open(TestAppFactory factory)
+    {
+        CookieContainerHandler cookies = new();
+        return new(factory, RefusedAccountChangeTests.ClientOfItsOwnAddress(factory, cookies), cookies);
+    }
+
+    /// <summary>Sends each form twice and passes on the second answer alone: a browser whose button is pressed again
+    /// before the first answer comes drops that one, and the cookie in it.</summary>
+    private sealed class PressedTwice : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Post) (await base.SendAsync(request, cancellationToken)).Dispose();
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    internal sealed record Browser(TestAppFactory Factory, HttpClient Client, CookieContainerHandler Cookies) : IDisposable
+    {
+        /// <summary>Asks of the session cookie held now what the site asks of it every 30 minutes.</summary>
+        public async Task<bool> PassesTheStampCheckAsync()
+        {
+            CookieAuthenticationOptions cookie = Factory.Services
+                .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+            string held = Cookies.Container.GetCookies(Client.BaseAddress!)[cookie.Cookie.Name!]!.Value;
+            using IServiceScope scope = Factory.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<SignInManager<User>>()
+                .ValidateSecurityStampAsync(cookie.TicketDataFormat.Unprotect(held)!.Principal) is not null;
+        }
+
+        public void Dispose() => Client.Dispose();
+    }
+}
