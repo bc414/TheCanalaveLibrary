@@ -1,6 +1,8 @@
 using AngleSharp.Dom;
 using Bunit;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Rendering;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
@@ -79,6 +81,28 @@ public class ChapterPropertiesFormTests : BunitContext
         cut.Render();
         viewModel.Rating.Should().BeNull();
         NonQuillSelects(cut).Should().ContainSingle();
+    }
+
+    // A choice can change the list, and without keys the browser's selection keeps its place in it, where another rating then
+    // stands: the author chose T and saw M. bUnit's select has no such selection to lose, so this looks for the keys.
+    [Fact]
+    public void RatingOptions_AreKeyed_SoTheChosenOneStaysSelected_WhenTheListChanges()
+    {
+        ChapterEditorViewModel viewModel = MakeValidViewModel();
+        viewModel.Rating = Rating.E;
+        IRenderedComponent<ChapterPropertiesForm> cut = Render<ChapterPropertiesForm>(p => p
+            .Add(f => f.ViewModel, viewModel)
+            .Add(f => f.OnValidSubmit, () => { })
+            .Add(f => f.StoryRating, Rating.T)
+            .Add(f => f.IsPrimary, false));
+
+        RenderTreeBuilder options = new();
+        cut.FindComponent<InputSelect<Rating?>>().Instance.ChildContent!(options);
+
+#pragma warning disable BL0006 // the framework's own render tree: nothing else in this tier shows a key
+        options.GetFrames().Array.Where(f => f.ElementName == "option").Select(f => f.ElementKey)
+            .Should().Equal(null, Rating.E, Rating.T, Rating.M);
+#pragma warning restore BL0006
     }
 
     [Fact]

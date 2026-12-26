@@ -75,10 +75,11 @@
             <InputSelect @bind-Value="ViewModel.Rating" aria-label="Version Rating"
                          class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)">
                 <option value="">Same as story (@StoryRating — inherit)</option>
-                @* Its own rating is listed though the story was raised past it since: a select shows nothing for a value it does not list. *@
+                @* Its own rating is listed though the story was raised past it since: a select shows nothing for a value it does not list.
+                   The key keeps the browser's selection on the rating chosen when that choice takes another out of the list. *@
                 @foreach (Rating r in Enum.GetValues<Rating>().Where(r => r == ViewModel.Rating || r == StoryRating || (r > StoryRating && !IsPrimary)))
                 {
-                    <option value="@r">@r</option>
+                    <option @key="r" value="@r">@r</option>
                 }
             </InputSelect>
             <p class="text-xs text-(--color-text-muted)">
