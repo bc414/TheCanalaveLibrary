@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0498
+next id: TA-0500
 
 ## Entries
 
@@ -1520,4 +1520,16 @@ next id: TA-0498
 - do: once an account's sessions are ended, by a new password or anything else that changes its security stamp, no other session it holds is renewed: each ends within the stamp check's 30 minutes whatever is opened or saved in it, while the session the change was made in stays signed in
 - why: `RefreshSignInAsync` writes the account's newest stamp into any session of an account that may sign in and never asks whether that session's own stamp is still the stored one, so whoever holds a second session, a thief among them, and opens /content-gate/refresh-claims, flips the mature-content choice or saves an account page within 30 minutes of the owner's new password goes on reading and writing as the owner; the account pages change the stamp themselves before they renew, so the session has to be asked before the change, not at the renewal; seen on 2026-12-26 by TA-0271's correctness reviewer on the running app, by refresh-claims and by the profile form, and by its finisher in a throwaway test; older than that item
 - code: TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ChangePassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Index.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ResetAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor
+- added: 2026-12-26
+
+### TA-0498 · bug · A double click on Approve approves the next one in the queue too
+- do: a double click on a button that stores at once what it does to a row, and takes that row off its list, does it to that row alone, whether the first click was accepted or refused: Approve of a submitted story, of an outside account and of a story's outside link, Accept, Decline and Revoke of a credit, Approve, Reject and Remove of a lineage link, Adopt of a tag for a story, Remove of a vouch, of a story on a custom list, of a story in a series and of a revealed item in the settings, and Delete of an arc; a click on the next row that is meant still takes it
+- why: once the first click is answered the row goes and the next one moves up under the pointer, so the second click lands on its button and stores what nobody has looked at: a story is published, an account verified and shown to readers as the author's, each with its notification, and a vouch is deleted with the text written for it; seen by TA-0480's builder on 2026-12-26 on the running app in WebAssembly, two clicks 200 ms apart on one spot of /mod/submissions verifying both accounts of the queue, and by its correctness reviewer the same day; the other buttons by reading; the cause is TA-0342's, whose places lose what was typed and has yet to be saved; older than that item
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Following/VouchList.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/ContentGate/RevealManagementList.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
+- added: 2026-12-26
+
+### TA-0499 · bug · A story author's revision request or removal takes in a recommendation corrected since the page was read
+- do: Request revision and Remove, which a story's author has on a recommendation, hold only for the text the page showed; where its writer has changed it since, nothing is stored or sent, and the author is told so and sees it as it is now
+- why: both name the recommendation by its id alone, so one whose writer has just put right what the author is about to raise is hidden from readers with a note about text that is gone, until the writer edits it again, and by Remove it goes without a word to the writer, who can then neither edit it nor send another until the author takes that back; found on 2026-12-26 by TA-0480's correctness reviewer and confirmed by its finisher, both by reading, not run; older than that item
+- code: TheCanalaveLibrary.Core/Recommendations/IRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
 - added: 2026-12-26
