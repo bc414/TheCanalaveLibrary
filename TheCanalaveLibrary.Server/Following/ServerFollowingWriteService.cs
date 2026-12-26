@@ -210,14 +210,15 @@ public class ServerFollowingWriteService(
         return true;
     }
 
-    public async Task RemoveVouchAsync(int targetUserId)
+    public async Task<bool> RemoveVouchAsync(int targetUserId, bool withNote)
     {
         int actorId = ActiveUser.RequireUserId();
+        IQueryable<Vouch> vouch = writeDb.Vouches
+            .Where(v => v.VouchingUserId == actorId && v.VouchedUserId == targetUserId);
 
         // Idempotent and set-based: a concurrent double removal's loser deletes 0 rows instead of a 500.
-        await writeDb.Vouches
-            .Where(v => v.VouchingUserId == actorId && v.VouchedUserId == targetUserId)
-            .ExecuteDeleteAsync();
+        await vouch.Where(v => withNote || v.VouchText == null).ExecuteDeleteAsync();
+        return !await vouch.AnyAsync();
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────

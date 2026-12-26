@@ -70,8 +70,8 @@ public static class FollowingEndpoints
             .RequireAuthorization();
 
         group.MapDelete("/vouches/{targetUserId:int}",
-                (IFollowingWriteService following, int targetUserId) =>
-                    EndpointHelpers.NoContentAsync(() => following.RemoveVouchAsync(targetUserId)))
+                (IFollowingWriteService following, int targetUserId, bool withNote) =>
+                    EndpointHelpers.ExecuteAsync(async () => Results.Ok(await following.RemoveVouchAsync(targetUserId, withNote))))
             .RequireAuthorization();
 
         return app;

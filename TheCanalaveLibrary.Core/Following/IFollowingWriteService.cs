@@ -45,8 +45,10 @@ public interface IFollowingWriteService : IFollowingReadService
     Task<bool> VouchAsync(int targetUserId, string? vouchText);
 
     /// <summary>
-    /// Removes the current user's vouch for <paramref name="targetUserId"/>. Idempotent — no-op if
-    /// the vouch does not exist.
+    /// Removes the current user's vouch for <paramref name="targetUserId"/>, and its note with it. Idempotent — no-op if
+    /// the vouch does not exist. A vouch with a note is left unless <paramref name="withNote"/> says that its giver
+    /// agreed to lose the note, which another tab may have given since the page was read.
     /// </summary>
-    Task RemoveVouchAsync(int targetUserId);
+    /// <returns>False when the vouch was left because it has a note.</returns>
+    Task<bool> RemoveVouchAsync(int targetUserId, bool withNote);
 }

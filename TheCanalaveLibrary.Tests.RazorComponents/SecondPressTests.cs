@@ -154,7 +154,7 @@ public class SecondPressTests
             new(typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "lists" }, "RemoveVouchAsync", Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(9))),
             new(typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "tag-selections" }, "CopyPublicSelectionAsync", Press("Add to my filters")),
             new(typeof(StoryArcManagerPanel), story, "UpdateArcAsync", Press("Save")),
-            new(typeof(StoryArcManagerPanel), story, "DeleteArcAsync", Press("Delete")),
+            new(typeof(StoryArcManagerPanel), story, "DeleteArcAsync", Confirm(Press("Delete"))),
             new(typeof(StoryArcManagerPanel), story, "CreateArcAsync", Press("Add"), Press("+ Add arc")),
             new(typeof(StoryEditorPage), story, "RequestLinkVerificationAsync", Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(71))),
             new(typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateBlogPostAsync", SubmitBlogPost),

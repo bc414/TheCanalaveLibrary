@@ -411,6 +411,42 @@ public class ProfilePageTests : BunitContext
         cut.FindAll("[role=alert]").Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task TheOwnersVouchWithANote_AsksWhoseItIs_BeforeItGoes()
+    {
+        const string remove = nameof(IFollowingWriteService.RemoveVouchAsync);
+        await using AnswerDesk desk = new();
+        desk.Answers[remove] = false;
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ProfilePage), Profile("lists", AnswerDesk.Viewer));
+        await desk.SettleAsync();
+        UserCardDto vouched = cut.FindComponent<ProfileBanner>().Instance.Header.OutgoingVouches[1].User;
+        AngleSharp.Dom.IElement removeButton() => cut.Find($"[aria-label='Remove vouch for {vouched.Username}']");
+        IEnumerable<string> removals() => desk.Calls.Where(c => c.StartsWith(remove));
+
+        removeButton().Click();
+        await desk.SettleAsync();
+        cut.Find("[role=dialog]").TextContent.Should().Contain(vouched.Username).And.Contain("deletes the note for good");
+        Press("Cancel")(cut);
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        removals().Should().Equal($"{remove}({vouched.UserId}, False)");
+
+        removeButton().Click();
+        await desk.SettleAsync();
+        AnswerDesk.Move(cut, Profile("lists", 8));
+        await desk.SettleAsync();
+        cut.FindAll("[role=dialog]").Should().BeEmpty("it asked about a vouch of the profile that was left");
+        AnswerDesk.Move(cut, Profile("lists", AnswerDesk.Viewer));
+        await desk.SettleAsync();
+
+        removeButton().Click();
+        await desk.SettleAsync();
+        desk.Answers[remove] = true;
+        Press("Remove vouch")(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role=dialog], [role=alert]").Should().BeEmpty();
+        removals().Last().Should().Be($"{remove}({vouched.UserId}, True)");
+    }
+
     [Theory]
     [InlineData(7, new[] { "Following", "Disable alerts", "Vouch" })]
     [InlineData(8, new[] { "Follow" })]

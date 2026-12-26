@@ -55,10 +55,10 @@
                                         @onclick="() => SaveRowAsync(row)">@(row.StoryArcId is null ? "Add" : "Save")</button>
                                 @if (row.StoryArcId is not null)
                                 {
-                                    <button type="button" data-single-click
+                                    <button type="button"
                                             class="rounded-md px-2 py-1 text-xs text-(--color-danger) transition-colors hover:bg-(--color-danger)/10 disabled:opacity-50"
                                             disabled="@_rowsInFlight.Contains(row)"
-                                            @onclick="() => DeleteRowAsync(row)">Delete</button>
+                                            @onclick="() => _pendingDelete = row">Delete</button>
                                 }
                             </span>
                         </div>
@@ -95,6 +95,14 @@
             </div>
         </div>
     }
+
+    <ConfirmDialog IsOpen="@(_pendingDelete is not null)"
+                   IsOpenChanged="@(open => { if (!open) _pendingDelete = null; })"
+                   Title="Delete arc?"
+                   Message="@($"\"{_pendingDelete?.Saved?.Title}\" will be deleted. Its chapters stay in the story.")"
+                   ConfirmText="Delete"
+                   IsDestructive="true"
+                   OnConfirm="() => DeleteRowAsync(_pendingDelete!)" />
 </section>
 
 @code {
@@ -120,6 +128,7 @@
     // Rows being saved or deleted. A second press on one is ignored, so no arc is added twice and no refusal answered
     // late stays over what the other press saved.
     private readonly HashSet<ArcRowModel> _rowsInFlight = [];
+    private ArcRowModel? _pendingDelete;
     private List<string> _errorMessages = []; // the last action's: no reload takes it away
     private bool _errorMessagesIsSessionExpired;
     private string? _reloadError; // a failed reload's own, which only the next one takes away

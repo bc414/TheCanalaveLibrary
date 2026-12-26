@@ -119,7 +119,7 @@ public class AcceptedActionReloadTests
                 cut => cut.Find("[title^='Edit ']").Click(), cut => cut.Find("form").Submit()),
             new("delete a tag", typeof(TagDirectoryPage), [], "GetTagDirectoryAsync", cut => cut.Find("[title^='Delete ']").Click(), confirm),
             new("save an arc", typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Press("Save")),
-            new("delete an arc", typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Press("Delete")),
+            new("delete an arc", typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Press("Delete"), confirm),
             new("delete a chapter", typeof(ChapterManagerPanel), story, "GetChapterListAsync", Press("Delete"), confirm),
             new("mark all read", typeof(NotificationsPage), [], "GetFeedAsync", Press("Mark all read")),
             new("reply", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),

@@ -13,7 +13,8 @@
    another tab, a throttle / expired session) shows inline, a vouch's in its dialog, which stays open with
    the note, and leaves the button as it was, except that the limit's refusal shows the limit; it never
    escapes the handler (WU-AccessGateSweep2 browser pass). A note that a vouch given in another tab kept
-   out is told in the dialog too, beside the vouched button. *@
+   out is told in the dialog too, beside the vouched button. A vouch is taken back at one press, but one with
+   a note, which the server leaves, asks first. *@
 
 @if (IsFollowing)
 {
@@ -22,7 +23,7 @@
         {
             <button type="button"
                     class="rounded-lg border border-(--color-mission) px-3 py-1.5 text-sm font-medium text-(--color-mission) hover:bg-(--color-mission)/10 disabled:opacity-50"
-                    @onclick="HandleRemoveVouch"
+                    @onclick="() => HandleRemoveVouch(withNote: false)"
                     disabled="@_busy">
                 ✓ Vouched
             </button>
@@ -65,6 +66,13 @@
     }
 </ConfirmDialog>
 
+<ConfirmDialog @bind-IsOpen="_confirmingRemoval"
+               Title="Remove vouch?"
+               Message="Your vouch for this user has a note. Removing the vouch deletes the note for good."
+               ConfirmText="Remove vouch"
+               IsDestructive="true"
+               OnConfirm="() => HandleRemoveVouch(withNote: true)" />
+
 @code {
     [Parameter, EditorRequired] public int TargetUserId { get; set; }
     [Parameter] public bool IsFollowing { get; set; }
@@ -84,6 +92,7 @@
     private bool _atVouchLimit;
     private bool _busy;
     private bool _dialogOpen;
+    private bool _confirmingRemoval;
     private EditorView? _editorRef;
     private string? _error;
     private bool _errorIsSessionExpired;
@@ -145,14 +154,18 @@
         }
     }
 
-    private async Task HandleRemoveVouch()
+    private async Task HandleRemoveVouch(bool withNote)
     {
         if (_busy) return;
         _busy = true;
         ClearError();
         try
         {
-            await FollowingService.RemoveVouchAsync(TargetUserId);
+            if (!await FollowingService.RemoveVouchAsync(TargetUserId, withNote))
+            {
+                _confirmingRemoval = true;
+                return;
+            }
             _isVouched = false;
             await OnChanged.InvokeAsync(new(r => r with { IsVouched = false, OutgoingVouchCount = r.OutgoingVouchCount - 1 }, _error));
         }

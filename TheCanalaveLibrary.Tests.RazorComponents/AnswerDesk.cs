@@ -79,8 +79,8 @@ internal sealed class AnswerDesk : BunitContext
     public bool NothingThere { get; set; }
 
     /// <summary>What a method is answered with from now on in place of the data made up, such as a list without what an
-    /// accepted write has taken off it.</summary>
-    public Dictionary<string, object?> Answers { get; } = [];
+    /// accepted write has taken off it. A vouch goes at the first press, as one without a note does.</summary>
+    public Dictionary<string, object?> Answers { get; } = new() { [nameof(IFollowingWriteService.RemoveVouchAsync)] = true };
 
     /// <summary>The held call's method, null while none has been held.</summary>
     public string? Held => _held?.Method;

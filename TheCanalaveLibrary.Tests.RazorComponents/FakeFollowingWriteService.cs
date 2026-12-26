@@ -19,13 +19,16 @@ public class FakeFollowingWriteService : IFollowingWriteService
     /// <summary>What a follow or a vouch answers. False: another tab's row was there and kept its own value.</summary>
     public bool Answer { get; set; } = true;
 
+    /// <summary>Whether the vouch to be removed has a note, without whose loss agreed to it stays.</summary>
+    public bool VouchHasNote { get; set; }
+
     private Task<bool> Done() => WriteThrows is { } ex ? Task.FromException<bool>(ex) : Task.FromResult(Answer);
 
     public Task<bool> FollowAsync(int targetUserId) { FollowCalls.Add(targetUserId); return Done(); }
     public Task UnfollowAsync(int targetUserId) { UnfollowCalls.Add(targetUserId); return Done(); }
     public Task SetReceiveAlertsAsync(int targetUserId, bool receiveAlerts) { SetAlertsCalls.Add((targetUserId, receiveAlerts)); return Done(); }
     public Task<bool> VouchAsync(int targetUserId, string? vouchText) => Done();
-    public Task RemoveVouchAsync(int targetUserId) => Done();
+    public async Task<bool> RemoveVouchAsync(int targetUserId, bool withNote) => await Done() && (withNote || !VouchHasNote);
 
     // Read method — returns a harmless default; not exercised by the component render tests.
     public Task<UserRelationshipStateDto> GetRelationshipStateAsync(int targetUserId) =>

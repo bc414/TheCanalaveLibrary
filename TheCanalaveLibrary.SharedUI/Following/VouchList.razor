@@ -65,7 +65,7 @@ else
 
     /// <summary>
     /// Raised when the viewer clicks "Remove" on a row. The value is the vouched user's id.
-    /// The hosting page calls IFollowingWriteService.RemoveVouchAsync with this id.
+    /// The hosting page calls IFollowingWriteService.RemoveVouchAsync with this id, and asks first where the vouch has a note.
     /// </summary>
     [Parameter] public EventCallback<int> OnRemoveVouch { get; set; }
 

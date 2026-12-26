@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0075
+next id: DF-0076
 
 ## Entries
 
@@ -440,4 +440,10 @@ next id: DF-0075
 - default: accounts come before conversations, also where a row to be stored only names the account, as a message names its sender (`FOR KEY SHARE`); and a transaction that changes several accounts or several conversations, or locks them as a change does (`FOR NO KEY UPDATE` or stronger), takes them by id
 - why: a notification holds its recipients' accounts, taken by id, until it is stored, and an account's deletion holds the account and then takes its conversations by id, so a write that takes them in another order deadlocks with either; nothing fails when a new write takes them in another
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Server/Identity/UserActivityFlusher.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs
+- taken: 2026-12-26
+
+### DF-0075 · convention · Which presses ask before they take away something stored
+- default: one that takes away what cannot be put back from the page: a text, a selection or a picture its owner made, what other members gave, a way to sign in; it asks in a dialog that says what goes, and where only some rows hold such a thing, as a vouch may hold a note, the server leaves the row until its loss is agreed to. What the page gives back goes at one press, as a vouch without a note or a link to an outside login does; so do the rows of a form not saved yet, and what a page keeps on the device of its view alone, such as the tree of a search
+- why: a question before every removal is soon answered unread, and none before the others lost a vouch's note and a story arc at one press; nothing fails when a new button takes something away unasked
+- code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor
 - taken: 2026-12-26

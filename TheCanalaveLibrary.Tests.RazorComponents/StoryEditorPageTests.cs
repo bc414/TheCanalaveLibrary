@@ -1404,7 +1404,7 @@ public class StoryEditorPageTests : BunitContext
         if (reloadFails) _chapterListFailure = new SessionExpiredException();
 
         IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
-        arcs.FindButton(button).Click();
+        PressOnArc(arcs, button);
 
         cut.WaitForAssertion(() => arcs.Markup.Should().Contain(ExceptionPresenter.NotFoundMessage));
         if (reloadFails)
@@ -1508,11 +1508,40 @@ public class StoryEditorPageTests : BunitContext
         _arcs = [new StoryArcDto(5, "Book One", 1, 1), new StoryArcDto(6, "Next", 2, 2), new StoryArcDto(7, "Finale", 3, 3)];
         if (button == "Delete") _arcs = [.. _arcs.Skip(1)];
 
-        arcs.FindButton(button).Click();
+        PressOnArc(arcs, button);
 
         string[] others = ["Book", "Finale", "New"];
         ArcTitles(arcs).Select(t => t.GetAttribute("value")).Should().Equal(button == "Save" ? ["Book One", .. others] : others);
         arcs.FindAll("button").Should().ContainSingle(b => b.TextContent == "Add", "the new arc is still to be added");
+    }
+
+    // Its Delete is confirmed in a dialog, whose button comes after those of the rows.
+    private static void PressOnArc(IRenderedComponent<StoryArcManagerPanel> arcs, string button)
+    {
+        arcs.FindButton(button).Click();
+        if (button == "Delete") arcs.FindComponent<ConfirmDialog>().FindButton("Delete").Click();
+    }
+
+    [Fact]
+    public void AnArcsDelete_AsksFirst_NamingTheArcAsItIsStored()
+    {
+        _arcs = [new StoryArcDto(5, "Book", 1, 1), new StoryArcDto(6, "Next", 2, 2)];
+        IRenderedComponent<StoryArcManagerPanel> arcs = RenderEditor(StoryStatusEnum.InProgress).FindComponent<StoryArcManagerPanel>();
+        ArcTitles(arcs)[1].Input("Not saved");
+        _arcs = [_arcs[0]];
+
+        arcs.FindAll("button").Last(b => b.TextContent == "Delete").Click();
+        arcs.Find("[role=dialog]").TextContent.Should().Contain("\"Next\" will be deleted");
+        arcs.FindButton("Cancel").Click();
+
+        arcs.FindAll("[role=dialog]").Should().BeEmpty();
+        ArcTitles(arcs).Select(t => t.GetAttribute("value")).Should().Equal("Book", "Not saved");
+
+        arcs.FindAll("button").Last(b => b.TextContent == "Delete").Click();
+        arcs.FindComponent<ConfirmDialog>().FindButton("Delete").Click();
+
+        arcs.FindAll("[role=dialog]").Should().BeEmpty();
+        ArcTitles(arcs).Select(t => t.GetAttribute("value")).Should().Equal("Book");
     }
 
     [Fact]

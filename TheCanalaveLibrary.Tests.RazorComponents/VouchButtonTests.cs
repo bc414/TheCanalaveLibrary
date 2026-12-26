@@ -145,6 +145,33 @@ public class VouchButtonTests : BunitContext
         cut.Find("[role=alert]").TextContent.Should().Contain("too fast");
     }
 
+    [Fact]
+    public async Task VouchButton_Removed_AsksFirst_WhereTheVouchHasANote()
+    {
+        _fakeService.VouchHasNote = true;
+        List<RelationshipChange> changes = [];
+        IRenderedComponent<VouchButton> cut = Render<VouchButton>(p => p
+            .Add(c => c.TargetUserId, 42)
+            .Add(c => c.IsFollowing, true)
+            .Add(c => c.IsVouched, true)
+            .Add(c => c.OnChanged, changes.Add));
+
+        await cut.FindButton("✓ Vouched").ClickAsync(new());
+        cut.Find("[role=dialog]").TextContent.Should().Contain("deletes the note for good");
+        await cut.FindButton("Cancel").ClickAsync(new());
+
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        cut.FindButton("✓ Vouched").Should().NotBeNull();
+        changes.Should().BeEmpty("the vouch is still there");
+
+        await cut.FindButton("✓ Vouched").ClickAsync(new());
+        await cut.FindButton("Remove vouch").ClickAsync(new());
+
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        cut.FindButton("Vouch").Should().NotBeNull();
+        changes.Should().ContainSingle();
+    }
+
     public static TheoryData<Exception, bool> VouchRefusals() => new()
     {
         { new VouchLimitException(), true }, // another tab gave the last vouch

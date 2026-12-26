@@ -256,6 +256,24 @@ public class FollowingWriteServiceTests(PostgresFixture postgres) : IntegrationT
         await act.Should().NotThrowAsync("removing a non-existent vouch is a no-op");
     }
 
+    [Fact]
+    public async Task RemoveVouchAsync_LeavesAVouchWithANote_UntilItsLossIsAgreedTo()
+    {
+        ClientFollowingWriteService client = new(Factory.CreateClient()); // the agreement and the answer cross HTTP too
+        await client.VouchAsync(_targetId, "<p>Mine</p>");
+
+        (await client.RemoveVouchAsync(_targetId, withNote: false)).Should().BeFalse();
+        (await GetVouchTextAsync(_actorId, _targetId)).Should().Be("<p>Mine</p>");
+
+        (await client.RemoveVouchAsync(_targetId, withNote: true)).Should().BeTrue();
+        (await CountVouchRowsAsync(_actorId, _targetId)).Should().Be(0);
+
+        await client.VouchAsync(_targetId, null);
+        (await client.RemoveVouchAsync(_targetId, withNote: false)).Should().BeTrue("there is no note to lose");
+        (await CountVouchRowsAsync(_actorId, _targetId)).Should().Be(0);
+        (await client.RemoveVouchAsync(_targetId, withNote: false)).Should().BeTrue("it is gone");
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────────
 
     private async Task CallFollowAsync(int targetUserId)
@@ -290,7 +308,7 @@ public class FollowingWriteServiceTests(PostgresFixture postgres) : IntegrationT
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IFollowingWriteService svc = scope.ServiceProvider.GetRequiredService<IFollowingWriteService>();
-        await svc.RemoveVouchAsync(targetUserId);
+        await svc.RemoveVouchAsync(targetUserId, withNote: false);
     }
 
     private async Task<bool> AnyFollowedUserAsync(int userId, int followedId)

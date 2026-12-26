@@ -73,7 +73,7 @@ public class LaterClickTests
                 visit("/groups"), visit("/series")),
             new(typeof(TagDirectoryPage), [], "GetTagDirectoryAsync", new List<TagDirectoryGroupDto>(), SaveNewTag("First"), SaveNewTag("Second")),
             new(typeof(ChapterManagerPanel), story, "GetChapterListAsync", Array.Empty<ChapterListEntryDto>(), reload, reload),
-            new(typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Array.Empty<StoryArcDto>(), PressNth("Delete", 0), PressNth("Delete", 1)),
+            new(typeof(StoryArcManagerPanel), story, "GetArcsForStoryAsync", Array.Empty<StoryArcDto>(), PressNth("Save", 0), PressNth("Save", 1)),
             new(typeof(AddToCustomListMenu), story, "GetMyListMembershipsAsync", new List<CustomListMembershipDto> { new(5, "The only list", true) },
                 Click("[aria-label='Add to list']"), InTurn(Click("[aria-label='Add to list']"), Click("[aria-label='Add to list']"))),
             new(typeof(MessagesPage), [], "GetConversationsAsync", Array.Empty<ConversationSummaryDto>(),
@@ -241,7 +241,8 @@ public class LaterClickTests
         // As the story editor asks for one after an import, and after a chapter's move.
         new(typeof(ChapterManagerPanel), "GetChapterListAsync", InTurn(Press("Delete"), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())),
             Raise<ChapterManagerPanel>(p => p.ReloadAsync(confirmed: true))),
-        new(typeof(StoryArcManagerPanel), "GetChapterListAsync", Press("Delete"), Raise<StoryArcManagerPanel>(p => p.ReloadChaptersAsync(arcsShifted: false))),
+        new(typeof(StoryArcManagerPanel), "GetChapterListAsync", InTurn(Press("Delete"), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())),
+            Raise<StoryArcManagerPanel>(p => p.ReloadChaptersAsync(arcsShifted: false))),
     ];
 
     [Theory]

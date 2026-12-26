@@ -1829,7 +1829,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         {
             IFollowingWriteService following = Resolve<IFollowingWriteService>(scope);
             await following.UnfollowAsync(_authorId);
-            await following.RemoveVouchAsync(_authorId);
+            await following.RemoveVouchAsync(_authorId, withNote: false);
         }
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();

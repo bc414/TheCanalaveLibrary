@@ -48,10 +48,12 @@ public sealed class ClientFollowingWriteService(HttpClient http)
         return await response.Content.ReadFromJsonAsync<bool>();
     }
 
-    public async Task RemoveVouchAsync(int targetUserId)
+    public async Task<bool> RemoveVouchAsync(int targetUserId, bool withNote)
     {
-        HttpResponseMessage response = await Http.DeleteAsync($"api/following/vouches/{targetUserId}");
+        HttpResponseMessage response = await Http.DeleteAsync(
+            $"api/following/vouches/{targetUserId}?withNote={(withNote ? "true" : "false")}");
         await ThrowIfWriteFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<bool>();
     }
 
     private static Task ThrowIfWriteFailedAsync(HttpResponseMessage response) =>

@@ -95,6 +95,14 @@ else
            and a @ref inside a tab branch is null on the others. *@
         <ReportDialog @ref="_reportDialog" />
 
+        <ConfirmDialog IsOpen="@(_notedVouch is not null)"
+                       IsOpenChanged="@(open => { if (!open) _notedVouch = null; })"
+                       Title="Remove vouch?"
+                       Message="@($"Your vouch for {_notedVouch?.User.Username} has a note. Removing the vouch deletes the note for good.")"
+                       ConfirmText="Remove vouch"
+                       IsDestructive="true"
+                       OnConfirm="() => HandleRemoveVouchAsync(_notedVouch!.User.UserId, withNote: true)" />
+
         @* ── Persistent banner ───────────────────────────────────────────────────── *@
         <div class="border-b border-(--color-border) bg-(--color-surface)">
             <div class="mx-auto max-w-6xl">
@@ -103,7 +111,7 @@ else
                                CurrentUserId="@_currentUserId"
                                RelationshipState="@_relationship"
                                OnRelationshipChanged="@(change => HandleRelationshipChangedAsync(bannersUserId, change))"
-                               OnRemoveVouch="@HandleRemoveVouchAsync"
+                               OnRemoveVouch="@(id => HandleRemoveVouchAsync(id, withNote: false))"
                                RemoveVouchError="@_removeVouchError"
                                OutOfDate="@(BannerLoader.OutOfDateAs("what is shown above the tabs is"))"
                                OffersSignIn="@(_removeVouchErrorIsSessionExpired || BannerLoader.OutOfDateIsSessionExpired)"
@@ -446,6 +454,7 @@ else
     // Inline refusals: the banner's vouch removal, and the Tag Selections card whose copy was refused.
     private string? _removeVouchError;
     private bool _removeVouchErrorIsSessionExpired;
+    private VouchDisplayDto? _notedVouch; // whose removal is asked about, since its note goes with it
     // What the last press of Follow, Vouch or a vouch's Remove came to, said only once the read after it has found this
     // profile gone, and the banner with it, whose buttons say it otherwise.
     private string? _pressOutcome;
@@ -573,6 +582,7 @@ else
         _isOwner = _currentUserId.HasValue && _currentUserId.Value == UserId;
         _removeVouchError = null;
         _removeVouchErrorIsSessionExpired = false;
+        _notedVouch = null;
         ClearCopyRefusal();
         _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
         _blogPage = 1;
@@ -809,7 +819,7 @@ else
 
     // ── Remove vouch (owner action — bubbled from VouchList) ──────────────────────
 
-    private async Task HandleRemoveVouchAsync(int vouchedUserId)
+    private async Task HandleRemoveVouchAsync(int vouchedUserId, bool withNote)
     {
         if (!_vouchesInFlight.Add(vouchedUserId)) return;
         int userId = UserId;
@@ -817,9 +827,14 @@ else
         _removeVouchErrorIsSessionExpired = false;
         try
         {
-            await FollowingWriteService.RemoveVouchAsync(vouchedUserId);
+            bool removed = await FollowingWriteService.RemoveVouchAsync(vouchedUserId, withNote);
             // The vouch list comes with the banner, which is read anew when the page comes back to a profile it has left.
             if (userId != UserId) return;
+            if (!removed)
+            {
+                _notedVouch ??= Header?.OutgoingVouches.FirstOrDefault(v => v.User.UserId == vouchedUserId);
+                return;
+            }
             _pressOutcome = WentThrough;
             await BannerLoader.ReloadAsync(() => ReadBannerAsync(restore: false));
         }

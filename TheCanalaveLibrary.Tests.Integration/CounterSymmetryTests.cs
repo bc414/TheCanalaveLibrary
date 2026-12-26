@@ -462,7 +462,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         await LoseRaceAsync<ServerFollowingWriteService>("DELETE FROM vouches",
             $"DELETE FROM vouches WHERE vouching_user_id = {_readerId} AND vouched_user_id = {_authorId};",
-            svc => svc.RemoveVouchAsync(_authorId));
+            svc => svc.RemoveVouchAsync(_authorId, withNote: false));
 
         using IServiceScope verify = Factory.Services.CreateScope();
         (await Db(verify).Vouches.AnyAsync(v => v.VouchingUserId == _readerId)).Should().BeFalse();
