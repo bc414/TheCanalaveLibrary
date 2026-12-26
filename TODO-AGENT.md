@@ -1025,12 +1025,6 @@ next id: TA-0513
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs
 - added: 2026-12-24
 
-### TA-0411 · bug · A member can count their own recommendation as helpful
-- do: whoever wrote a recommendation is never asked whether it helped them, and their own `Read now` or Read It Later on it records nothing that counts, as a story's author's does
-- why: the check that lets a visit count leaves out the story's author and not the recommender, so the number that shows how good a recommendation is, and the badge that goes by it, can be raised by its writer; seen by the reader of the use pass of 2026-12-24 with two accounts, each count going from 1 to 2
-- code: TheCanalaveLibrary.Server/Recommendations/RecommendationAttribution.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs
-- added: 2026-12-24
-
 ### TA-0412 · bug · The vouch dialog says that the vouch will appear on the other member's profile
 - do: the dialog says where a vouch shows: on the profile of the member who gives it
 - why: `Your vouch will appear on their profile` is the opposite of what the spec decided and the site does, since vouches received, shown on a profile, would become a mark of status; seen by the reader and the visitor on a phone of the use pass of 2026-12-24, who looked for it there in vain

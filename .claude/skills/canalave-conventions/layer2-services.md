@@ -1414,7 +1414,8 @@ provenance lives". Every rule below follows from it.
 
 **Write gates (both entry points, shared helper `RecommendationAttribution.IsAttributableAsync`).** The
 caller is **not the story's author** (the RIL itself is allowed — only the attribution is skipped, so
-no row exists that can never be consumed); **first attribution wins** within one attribution's life (no
+no row exists that can never be consumed) **nor the recommendation's writer** (skipped likewise: their own
+Yes would raise the count that shows how good it is); **first attribution wins** within one attribution's life (no
 row is overwritten; a re-RIL after a clear starts a new one); and **no success is already recorded**
 for (caller, rec) — the prompt's fourth gate hides such a row forever, so it could never be consumed.
 Anonymous card click → login nudge (UI), `InvalidOperationException` (service).
@@ -1441,9 +1442,6 @@ row: no visibility guard, idempotent). There is no "No thanks" — X is the decl
 fix). Beyond the existing visibility guard, it requires the caller's sources row for that rec and the
 rec `Approved ∧ ¬IsTakenDown`, else `KeyNotFoundException` (non-disclosure); the success row and the
 sources-row delete commit in one `SaveChangesAsync`.
-
-**Unruled edge, status quo:** a recommender who RILs or direct-links their *own* recommendation can
-collect a `SuccessfulRecCount` +1 on it; only the badge counter has an anti-self-farm check.
 
 ## Structured Tag Authoring — Routing and Validation
 

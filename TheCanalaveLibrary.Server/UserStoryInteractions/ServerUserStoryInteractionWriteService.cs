@@ -380,7 +380,8 @@ public class ServerUserStoryInteractionWriteService(
         await EnsureDatePartitionAsync(writeDb, row);
         row.InteractionDatePartition!.ReadItLaterDate ??= now;
 
-        // First attribution wins within one attribution's life; the story's author never gets one.
+        // First attribution wins within one attribution's life; the story's author and the recommendation's writer
+        // never get one.
         if (flipsTheBit && row.RecommendationSource is null
             && await RecommendationAttribution.IsAttributableAsync(writeDb, userId, storyId, recommendationId))
         {

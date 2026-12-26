@@ -403,8 +403,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         // Switch to author first to avoid the "already recorded" idempotency path for the recommender.
         // Actually: self-record means the READER is the recommender. Submit as recommender, then
         // call RecordSuccess still as the recommender — the guard checks caller userId vs rec.RecommenderId.
-        // (the recommender holds an attribution to their own rec here — an unruled edge; SuccessfulRecCount
-        // moves but the badge counter's anti-self-farm check still holds.)
+        // (the attribution is seeded: RecommendationAttribution gives the recommender none.)
         await SeedAttributionAsync(_recommenderUserId, _storyId, recId);
         await CallRecordSuccessAsync(recId);
 

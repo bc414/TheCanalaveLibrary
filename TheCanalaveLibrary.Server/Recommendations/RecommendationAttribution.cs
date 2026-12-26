@@ -22,7 +22,8 @@ internal static class RecommendationAttribution
     /// for <paramref name="storyId"/>: the recommendation exists, belongs to that story, is
     /// <c>Approved</c> and not taken down, the caller is not the story's author (the owner ruling's author gate —
     /// the author may save their own story for later, but no attribution row is created that could
-    /// never be consumed), and the caller has not already credited it (the prompt's fourth gate hides
+    /// never be consumed) nor the recommendation's writer (whose own Yes would raise the count that shows how
+    /// good it is), and the caller has not already credited it (the prompt's fourth gate hides
     /// such a row forever, so it could never be consumed either — the same reasoning, derived at the
     /// WU-InertFeatures review fixes). Reads the unfiltered write context: this is ground truth, not a
     /// viewer read.
@@ -39,6 +40,7 @@ internal static class RecommendationAttribution
             .Select(r => new
             {
                 r.StoryId,
+                r.RecommenderId,
                 r.StatusId,
                 r.IsTakenDown,
                 StoryAuthorId = r.Story.AuthorId,
@@ -52,6 +54,7 @@ internal static class RecommendationAttribution
             && rec.StatusId == ApprovedStatusId
             && !rec.IsTakenDown
             && rec.StoryAuthorId != userId
+            && rec.RecommenderId != userId
             && !rec.AlreadyCredited;
     }
 

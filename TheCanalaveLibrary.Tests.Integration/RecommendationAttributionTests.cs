@@ -252,6 +252,26 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
         saved.RecommendationSource.Should().BeNull("nor does the card");
     }
 
+    // ── One's own recommendation: followed, but never counted ─
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnesOwnRecommendation_IsNotRecorded_AndAnotherOneFollowedLaterIs(bool fromTheCard)
+    {
+        int otherRec = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("OtherRecommender"), storyId: _storyId);
+        SetActiveUser(_recommenderId);
+
+        await (fromTheCard ? ReadItLaterFromCardAsync(_recId) : MarkStartedAsync(_storyId, _recId));
+
+        UserStoryInteraction row = (await LoadRowAsync(_recommenderId, _storyId))!;
+        (row.IsReadItLater, row.HasStarted).Should().Be((fromTheCard, !fromTheCard), "the save itself is not refused");
+        row.RecommendationSource.Should().BeNull("its writer would be asked whether it helped them, and their Yes counted");
+
+        await MarkStartedAsync(_storyId, otherRec);
+        (await LoadRowAsync(_recommenderId, _storyId))!.RecommendationSource!.SourceRecommendationId.Should().Be(otherRec);
+    }
+
     // ── Beside a removal of the recommendation: never recorded, whichever comes second ─
 
     [Theory]

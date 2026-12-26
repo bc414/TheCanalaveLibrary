@@ -208,9 +208,7 @@ public sealed class UserStatRecalculator(ApplicationDbContext context)
 
     // Role 1 = "Beta Reader" (StoryConfigurations.cs); StatusId 1 = Accepted
     // (StoryAcknowledgmentStatus). No self-credit exclusion needed — RequestAcknowledgmentAsync
-    // rejects self-crediting outright, so no such row can exist in the table at all (contrast with
-    // RecommendationSuccessesEarnedAgg above, whose self-farm row DOES get inserted and is excluded
-    // only from the counter/badge check, not the insert).
+    // rejects self-crediting outright, so no such row can exist in the table at all.
     // language=sql
     private const string AcknowledgedAsBetaReaderCountAgg =
         """

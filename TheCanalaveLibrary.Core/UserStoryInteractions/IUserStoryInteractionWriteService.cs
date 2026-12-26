@@ -36,7 +36,8 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     /// In <b>one</b> unit of work: upserts the viewer's interaction row for the recommendation's
     /// story with <c>IsReadItLater = true</c> (stamping <c>ReadItLaterDate</c> once; every other bit
     /// untouched) and, when this call flipped the bit false→true, records the recommendation as the attribution — unless
-    /// one already exists (first wins) or the viewer is the story's author (the save still happens).
+    /// one already exists (first wins) or the viewer is the story's author or wrote the recommendation (the save
+    /// still happens).
     /// A raise, so the full story-visibility guard applies (owner ruling).
     /// </summary>
     /// <exception cref="InvalidOperationException">The viewer is anonymous (the UI nudges to log in first).</exception>
@@ -57,6 +58,8 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     /// <c>Approved</c>, not taken down, viewer not the story's author). The URL is untrusted and this is
     /// the reading path's primary write, so an unattributable value is <b>silently ignored</b> — it never
     /// makes this method throw.</para>
+    /// <para>Nor is a recommendation attributable to the viewer who wrote it: their own Yes would raise the count
+    /// that shows how good it is.</para>
     /// </summary>
     Task MarkStartedAsync(int storyId, int? attributedRecommendationId = null);
 
