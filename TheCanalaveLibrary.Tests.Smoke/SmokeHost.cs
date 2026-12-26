@@ -142,7 +142,7 @@ public sealed class SmokeHost
         {
             await using IBrowserContext context = await browser.NewContextAsync();
             IPage page = await context.NewPageAsync();
-            IResponse? response = await page.GotoAsync($"{BaseUrl}/dev/wu12/login-as/{viewer}");
+            IResponse? response = await SmokeBrowser.GotoAsync(page, $"{BaseUrl}/dev/wu12/login-as/{viewer}");
             if (response?.Status != 200) throw new InvalidOperationException($"Signing in as {viewer} answered {response?.Status}.");
             Cookies[viewer] = (await context.CookiesAsync()).Select(c => new Cookie
             {

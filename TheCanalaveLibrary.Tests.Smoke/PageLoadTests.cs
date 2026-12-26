@@ -83,7 +83,7 @@ public sealed class ServerRenderedPages(SmokeBrowser browser) : IClassFixture<Sm
     {
         await using IBrowserContext context = await browser.FirstVisitContextAsync(SmokeHost.Anonymous, Mode.Static);
         IPage login = await context.NewPageAsync();
-        await login.GotoAsync(browser.Host.Url("/Account/Login"));
+        await SmokeBrowser.GotoAsync(login, browser.Host.Url("/Account/Login"));
         // The dev seeder's address and password for every account it makes.
         await login.GetByLabel("Email", new() { Exact = true }).FillAsync($"{SmokePages.TwoFactor.ToLowerInvariant()}@example.com");
         await login.GetByLabel("Password", new() { Exact = true }).FillAsync("Password123!");
@@ -93,5 +93,27 @@ public sealed class ServerRenderedPages(SmokeBrowser browser) : IClassFixture<Sm
         await login.CloseAsync();
 
         await PageLoad.AssertLoadsAsync(context, browser.Host.Url(path), Mode.Static, 200);
+    }
+
+    /// <summary>A load that Chrome gives up fails, never tried again, and says what else was open and what Chrome logged.</summary>
+    [Fact]
+    public async Task ALoadThatIsAborted_FailsWithWhatElseWasOpenAndWhatChromeLogged()
+    {
+        await using IBrowserContext context = await browser.FirstVisitContextAsync(SmokeHost.Anonymous, Mode.Static);
+        IPage other = await context.NewPageAsync();
+        await SmokeBrowser.GotoAsync(other, browser.Host.Url("/Account/Register"));
+        // One console message is as many lines of Chrome's log as it has, and only the first says that it is a page's.
+        await other.EvaluateAsync("() => console.log('said by a page\\n'.repeat(50))");
+        int asked = 0;
+        await context.RouteAsync("**/Account/Login", route => { asked++; return route.AbortAsync("aborted"); });
+
+        Exception failure = await Assert.ThrowsAnyAsync<Exception>(
+            () => PageLoad.AssertLoadsAsync(context, browser.Host.Url("/Account/Login"), Mode.Static, 200));
+
+        Assert.Contains("never answered: net::ERR_ABORTED", failure.Message);
+        Assert.Contains("/Account/Register, asked for at", failure.Message);
+        Assert.Matches(@"\.cc:\d+\]", failure.Message); // each line of Chrome's own names its place in Chrome's code
+        Assert.DoesNotContain("said by a page", failure.Message);
+        Assert.Equal(1, asked);
     }
 }

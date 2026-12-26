@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0492
+next id: TA-0493
 
 ## Entries
 
@@ -309,12 +309,6 @@ next id: TA-0492
 - do: every component parameter whose value is a field or property name is written `@`-prefixed, whatever the parameter's type, as the components rule on string parameters asks
 - why: the bare form is an expression only on a non-string parameter, and many SharedUI attributes still use it, StoryEditorPage's `ShowSignIn="_lifecycleErrorIsSessionExpired"` and `ShowSignIn="_deleteErrorIsSessionExpired"` among them (the rule's sweep, `[A-Z]\w*="_\w+"` over the .razor files less its `@bind-` hits, lists them); seen in TA-0113's correctness review and confirmed by its finisher on 2026-12-17
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeleteDialog.razor
-- added: 2026-12-17
-
-### TA-0132 · bug · The smoke tier's WebAssembly revisit of a chapter page fails now and then with a navigation abort
-- do: the smoke tier's WebAssembly revisit of /story/{story}/1 as TestUser passes on every run, the cause of its aborted navigation found and fixed in the page or the test; and where the abort cannot be made to come again, an aborted load of the smoke tier still fails, and leaves on record what tells its cause, what Chrome logged of its network and its processes and what the page and the tier were doing, with a new entry, blocked until it comes again, that says where to read it
-- why: one full check on 2026-12-17 failed `WebAssemblyRevisit.PageLoads(path: "/story/{story}/1", viewer: "TestUser")` with `net::ERR_ABORTED; maybe frame was detached?` while navigating to /story/1/1, and the same test passed in two later runs on the same code; seen by TA-0022's finisher; an earlier abort of the same kind failed `WebAssemblyRevisit.PageLoads(path: "/discover/story/{story}", viewer: "anonymous")` after 18 s in C1R2-16's builder's check on 2026-12-08, so the cause is not the chapter page's; two of the three came about 60 s into the smoke tier, the document's request cancelled before it was answered; two attempts on 2026-12-21 did not see it in about 4,400 stressed loads, some beside the Integration tier, and a retry of any abort was refused as hiding it; no check kept since 2026-12-17 shows it; Brian put it first on 2026-12-26, with other heavy work on the machine that night, which may bring it back
-- code: TheCanalaveLibrary.Tests.Smoke/PageLoad.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - added: 2026-12-17
 
 ### TA-0165 · bug · A save on /settings shows its result at the top of the page, out of sight of the section saved
@@ -1502,3 +1496,10 @@ next id: TA-0492
 - why: `FindOfficialTagByNameAsync` puts the name in lower case in .NET, which leaves `İ`, `ẞ` and the Kelvin sign as they are, and compares it with what the database made of the tag's name or of the linked one, so the tag `İlek` is not found for `İlek` and the author is not told of it; seen by TA-0283's finisher on 2026-12-25 in a throwaway integration test, and hidden on a Windows Postgres, which leaves these letters as they are too; `ServerFanonWriteService` stores a link under the name so lowered as well, seen by that item's second look the same day over the API on a database of its own with the C.UTF-8 locale, where two authors used `Tarla` and `İlek` alike and linking the first invited both, the second nobody, with an empty list of stories; the group's and the adoption page's missing link by reading
 - code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - added: 2026-12-25
+
+### TA-0492 · bug · What now and then aborts a load of the smoke tier is not known
+- do: no load of the smoke tier is aborted: the cause of the next one is found from its record and fixed; first every `chrome-<n>.log` beside the tier's built test DLL is copied away, since the tier's next run writes over them; the failure's text says when the page was asked for, answered and given up, which other pages the tier had open, and the last lines that are Chrome's own in that page's Chrome, whose log it names; `Terminating current process after 60 seconds with no connection` means that a page's process never reached its browser, `Network service crashed or was terminated` that the network's process ended; with neither line the log does not tell, since a page that was closed and one whose process was killed fail with the same error
+- why: three loads were aborted, on 2026-12-08, 2026-12-16 and 2026-12-17, in tests that ran for 18, 23 and 16 s where they take 2 to 4, all among the first seven of the WebAssembly revisits, and none was seen with Chrome's log; the presumed cause is Chrome's limit of 15 s on a page's process that has no connection to its browser, which TA-0132 raised to 60 s, so that a stall between the two now passes and leaves nothing on record; that limit gave the same error where the browser was frozen for 17 s within 8 ms of the start of the page's process, but only with Chrome's spare process turned off by `--disable-features=SpareRendererForSitePerProcess`, which the tier does not pass: with the tier's flags nine loads of nine passed the same freeze; in a full run of the tests the slowest start of a process took about half a second, and on one core about 3.5 s, so what could hold a browser for 15 s is not known either
+- code: TheCanalaveLibrary.Tests.Smoke/SmokeBrowser.cs
+- blocked: until a load of the smoke tier is aborted again, 2026-12-26
+- added: 2026-12-26

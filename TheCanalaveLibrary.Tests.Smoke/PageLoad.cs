@@ -20,7 +20,7 @@ public static class PageLoad
         try
         {
             Watch watch = new(page);
-            IResponse? response = await page.GotoAsync(url);
+            IResponse? response = await SmokeBrowser.GotoAsync(page, url);
             if (response?.Status != expectedStatus) watch.Add($"status {response?.Status}, expected {expectedStatus}");
             // The interactive render replaces a fallback a boundary showed in the prerender.
             if (response is not null && (await response.TextAsync()).Contains("data-error-boundary"))
