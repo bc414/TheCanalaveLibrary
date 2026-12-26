@@ -63,7 +63,7 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "PaginationControls.razor", "HandlePage(p)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PairingBuilder.razor", "RemovePairing(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PollEditorForm.razor", "RemoveOption(")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "PollView.razor", "\"ToggleArchiveAsync\"")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "PollView.razor", "SetArchivedAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "RecommendationCard.razor", "OnToggleHighlight.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "RecommendationCard.razor", "OnUnblock.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "SavedTagSelectionLoadFlyoutInner.razor", "ApplyAsync(")]

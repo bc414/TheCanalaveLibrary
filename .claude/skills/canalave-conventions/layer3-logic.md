@@ -177,7 +177,8 @@ by default; drop to the service only when the attribute's behavior doesn't fit.
 
 For high-frequency interactions (Favorite/Follow/Ignore buttons):
 
-1. **Optimistic local update** on click — toggle the bool, re-render immediately.
+1. **Optimistic local update** on click: take on what the button said it would do (`layer3.5-structure.md`
+   §"An On/Off Button Hands On What It Said"), re-render immediately.
 2. **2-second per-component debounce** (`UserStoryInteractionConstants.UserStoryInteractionDebounceMs`
    — lives in **Core**, not Server's `SiteConstants`, because `SharedUI` cannot reference Server).
 3. When the timer fires, one API call for that one story, carrying the unsaved toggles alone: a bit the

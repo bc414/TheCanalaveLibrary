@@ -495,7 +495,7 @@ public class AcceptedActionReloadTests
     internal static Route AuthorsRecs => new() { ["StoryId"] = 7, ["StoryAuthorId"] = AnswerDesk.Viewer, ["CurrentUserId"] = AnswerDesk.Viewer };
 
     internal static Action<IRenderedComponent<DynamicComponent>> Highlight(int nth) =>
-        RaiseNth<RecommendationCard>(nth, c => c.OnToggleHighlight.InvokeAsync(c.Rec.RecommendationId));
+        RaiseNth<RecommendationCard>(nth, c => c.OnToggleHighlight.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsHighlightedByAuthor)));
 
     /// <summary>Makes a saved tag selection public.</summary>
     private static Action<IRenderedComponent<DynamicComponent>> Share(int nth) => cut =>
@@ -515,10 +515,10 @@ public class AcceptedActionReloadTests
     [
         new("like", typeof(CommentSection), new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetGroupCommentsAsync",
             Raise<CommentItem>(c => c.OnDelete.InvokeAsync(c.Comment.CommentId)), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync()),
-            Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync(c.Comment.CommentId))),
+            Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, !c.Comment.IsLikedByCurrentUser)))),
         new("like", typeof(RecommendationSection), new() { ["StoryId"] = 7, ["StoryAuthorId"] = 99, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetForStoryAsync",
             Cards(RecommendationStatusEnum.Approved), Raise<RecommendationCard>(c => c.OnDelete.InvokeAsync(c.Rec.RecommendationId)), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync()),
-            Raise<RecommendationCard>(c => c.OnLike.InvokeAsync(c.Rec.RecommendationId))),
+            Raise<RecommendationCard>(c => c.OnLike.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsLikedByCurrentUser)))),
     ];
 
     // A like reads nothing again. The delete before it is accepted or refused, and the reload after it fails.
@@ -1208,9 +1208,9 @@ public class AcceptedActionReloadTests
     public static TheoryData<Unread> ShownWithoutARead() =>
     [
         new("a like", typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", Highlight(0),
-            RaiseNth<RecommendationCard>(1, c => c.OnLike.InvokeAsync(c.Rec.RecommendationId)), Cards(RecommendationStatusEnum.Approved)),
+            RaiseNth<RecommendationCard>(1, c => c.OnLike.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsLikedByCurrentUser))), Cards(RecommendationStatusEnum.Approved)),
         new("a Hidden Gem", typeof(RecommendationSection), AuthorsRecs, "GetForStoryAsync", Highlight(0),
-            RaiseNth<RecommendationCard>(1, c => c.OnToggleHiddenGem.InvokeAsync(c.Rec.RecommendationId)),
+            RaiseNth<RecommendationCard>(1, c => c.OnToggleHiddenGem.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsHiddenGem))),
             Cards(RecommendationStatusEnum.Approved, own: true)),
         new("a notification marked read", typeof(NotificationsPage), [], "GetFeedAsync", Press("Mark all read"),
             Raise<NotificationItem>(n => n.OnActivate.InvokeAsync())),
@@ -1269,21 +1269,24 @@ public class AcceptedActionReloadTests
         });
         await desk.SettleAsync();
         Cards(RecommendationStatusEnum.Approved)(cut);
-        async Task<string> alertsAfterAsync(Func<RecommendationCard, EventCallback<int>> button)
+        async Task<string> alertsAfterAsync(Func<RecommendationCard, Task> press)
         {
-            Raise<RecommendationCard>(c => button(c).InvokeAsync(c.Rec.RecommendationId))(cut);
+            Raise(press)(cut);
             await desk.SettleAsync();
             return string.Join(' ', cut.FindAll("[role='alert']").Select(a => a.TextContent));
         }
         const string said = "saved to Read It Later, but its buttons on this page are out of date";
 
-        (await alertsAfterAsync(c => c.OnReadItLater)).Should().Contain(said);
-        (await alertsAfterAsync(c => c.OnLike)).Should().Contain(said, "a like reads the marks no more than it did");
+        Task<string> alertsAfterReadItLaterAsync() => alertsAfterAsync(c => c.OnReadItLater.InvokeAsync(c.Rec.RecommendationId));
+
+        (await alertsAfterReadItLaterAsync()).Should().Contain(said);
+        (await alertsAfterAsync(c => c.OnLike.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsLikedByCurrentUser)))).Should()
+            .Contain(said, "a like reads the marks no more than it did");
         desk.RefuseNext(nameof(IUserStoryInteractionWriteService.SetReadItLaterFromRecommendationAsync), new SessionExpiredException());
-        (await alertsAfterAsync(c => c.OnReadItLater)).Should().Contain(said).And.Contain(new SessionExpiredException().Message);
+        (await alertsAfterReadItLaterAsync()).Should().Contain(said).And.Contain(new SessionExpiredException().Message);
 
         fails = false;
-        (await alertsAfterAsync(c => c.OnReadItLater)).Should().BeEmpty();
+        (await alertsAfterReadItLaterAsync()).Should().BeEmpty();
     }
 
     // The view is asked for before the marks are answered, and the reload after them only then.
@@ -1624,7 +1627,7 @@ public class AcceptedActionReloadTests
         return
         [
             new("press", typeof(RecommendationSection), recs, "SetHighlightedByAuthorAsync", Cards(RecommendationStatusEnum.Approved),
-                Raise<RecommendationCard>(c => c.OnToggleHighlight.InvokeAsync(c.Rec.RecommendationId))),
+                Raise<RecommendationCard>(c => c.OnToggleHighlight.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsHighlightedByAuthor)))),
             new("press", typeof(RecommendationSection), recs, "UnblockAsync", Cards(RecommendationStatusEnum.Rejected),
                 Raise<RecommendationCard>(c => c.OnUnblock.InvokeAsync(c.Rec.RecommendationId))),
             new("press", typeof(RecommendationSection), recs, "RequestRevisionAsync",
@@ -1683,7 +1686,7 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), new Route { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
         await desk.SettleAsync();
         Action<IRenderedComponent<DynamicComponent>> post = Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Posted</p>"));
-        Action<IRenderedComponent<DynamicComponent>> like = Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync(c.Comment.CommentId));
+        Action<IRenderedComponent<DynamicComponent>> like = Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, !c.Comment.IsLikedByCurrentUser)));
         if (afterIt)
         {
             desk.HoldNext(nameof(ICommentWriteService.ToggleLikeAsync), new UnauthorizedAccessException());

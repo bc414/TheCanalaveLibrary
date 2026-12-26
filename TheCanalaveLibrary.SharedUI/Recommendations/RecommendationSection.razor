@@ -47,11 +47,11 @@ else
             bool isRejected = rec.Status == RecommendationStatusEnum.Rejected;
             <RecommendationCard @key="rec.RecommendationId"
                                 Rec="rec"
-                                OnLike="@(CurrentUserId is not null && isLive ? EventCallback.Factory.Create<int>(this, HandleLike) : default)"
+                                OnLike="@(CurrentUserId is not null && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleLike) : default)"
                                 OnEdit="@(rec.IsOwnRecommendation && !isRejected ? EventCallback.Factory.Create<int>(this, HandleEditClick) : default)"
                                 OnDelete="@(rec.IsOwnRecommendation && !isRejected ? EventCallback.Factory.Create<int>(this, HandleDeleteClick) : default)"
-                                OnToggleHiddenGem="@(rec.IsOwnRecommendation && isLive ? EventCallback.Factory.Create<int>(this, HandleToggleHiddenGem) : default)"
-                                OnToggleHighlight="@(viewerIsStoryAuthor && isLive ? EventCallback.Factory.Create<int>(this, HandleToggleHighlight) : default)"
+                                OnToggleHiddenGem="@(rec.IsOwnRecommendation && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHiddenGem) : default)"
+                                OnToggleHighlight="@(viewerIsStoryAuthor && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHighlight) : default)"
                                 OnRequestRevision="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<int>(this, HandleRequestRevisionClick) : default)"
                                 OnRemove="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<int>(this, HandleRemoveClick) : default)"
                                 OnUnblock="@(viewerIsStoryAuthor && isRejected ? EventCallback.Factory.Create<int>(this, HandleUnblockAsync) : default)"
@@ -331,20 +331,20 @@ else
     }
 
     // ── Like (optimistic) ─────────────────────────────────────────────────────────
-    private async Task HandleLike(int id)
+    private async Task HandleLike((int RecommendationId, bool Like) press)
     {
+        (int id, bool like) = press;
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
-        if (idx < 0 || !_likesInFlight.Add(id)) return;
+        if (idx < 0 || Recs[idx].IsLikedByCurrentUser == like || !_likesInFlight.Add(id)) return;
         ClearErrors();
 
         List<RecommendationDto> loaded = Recs;
         RecommendationDto original = Recs[idx];
-        bool newLiked = !original.IsLikedByCurrentUser;
         Recs[idx] = original with
         {
-            IsLikedByCurrentUser = newLiked,
-            LikeCount = newLiked ? original.LikeCount + 1 : Math.Max(0, original.LikeCount - 1)
+            IsLikedByCurrentUser = like,
+            LikeCount = like ? original.LikeCount + 1 : Math.Max(0, original.LikeCount - 1)
         };
         StateHasChanged();
 
@@ -453,13 +453,13 @@ else
     }
 
     // ── Hidden Gem toggle ─────────────────────────────────────────────────────────
-    private async Task HandleToggleHiddenGem(int id)
+    private async Task HandleToggleHiddenGem((int RecommendationId, bool IsHiddenGem) press)
     {
+        (int id, bool target) = press;
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
-        if (idx < 0 || !_marksInFlight.Add(id)) return;
+        if (idx < 0 || Recs[idx].IsHiddenGem == target || !_marksInFlight.Add(id)) return;
         ClearErrors();
-        bool target = !Recs[idx].IsHiddenGem;
         try
         {
             await Recommendations.SetHiddenGemAsync(id, target);
@@ -486,13 +486,13 @@ else
     }
 
     // ── Author spotlight ──────────────────────────────────────────────────────────
-    private async Task HandleToggleHighlight(int id)
+    private async Task HandleToggleHighlight((int RecommendationId, bool IsHighlighted) press)
     {
+        (int id, bool target) = press;
         if (Recs is null) return;
         int idx = Recs.FindIndex(r => r.RecommendationId == id);
-        if (idx < 0 || !_marksInFlight.Add(id)) return;
+        if (idx < 0 || Recs[idx].IsHighlightedByAuthor == target || !_marksInFlight.Add(id)) return;
         ClearErrors();
-        bool target = !Recs[idx].IsHighlightedByAuthor;
         try
         {
             await Recommendations.SetHighlightedByAuthorAsync(id, target);

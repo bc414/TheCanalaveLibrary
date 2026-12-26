@@ -115,18 +115,18 @@ public class CommentItemTests : BunitContext
     // ── Like affordance (.HasDelegate gating) ─────────────────────────────────────
 
     [Fact]
-    public async Task CommentItem_LikeClick_InvokesOnToggleLikeWithCommentId()
+    public async Task CommentItem_LikeClick_InvokesOnToggleLikeWithCommentIdAndWhatTheButtonSaid()
     {
-        long? received = null;
+        (long, bool)? received = null;
         IRenderedComponent<CommentItem> cut = Render<CommentItem>(p => p
             .Add(c => c.Comment, MakeComment(99))
             .Add(c => c.OnToggleLike,
-                EventCallback.Factory.Create<long>(this, id => { received = id; })));
+                EventCallback.Factory.Create<(long, bool)>(this, press => { received = press; })));
 
         IElement likeBtn = cut.Find("button[aria-label]");
         await likeBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        received.Should().Be(99, "OnToggleLike must be raised with the comment's CommentId");
+        received.Should().Be((99L, true),"OnToggleLike must be raised with the comment's CommentId, and the button said Like");
     }
 
     [Fact]

@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0073
+next id: DF-0074
 
 ## Entries
 
@@ -428,4 +428,10 @@ next id: DF-0073
 - default: once it is committed it calls `SavedClaims.KeepAsync` for the member, whichever of the settings that `SavedClaims.ReadAsync` reads it changed: the mature-content choice, the theme, the moving sprites and any added there
 - why: a save on a circuit has no response to renew the cookie in, so a write that skips the call leaves every session of the member on the old value until the framework's half-hourly stamp check, and an open circuit until its page is loaded anew; nothing fails when a new write leaves it out
 - code: TheCanalaveLibrary.Server/Identity/SavedClaims.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, .claude/skills/canalave-conventions/identity-and-authorization.md
+- taken: 2026-12-26
+
+### DF-0073 · convention · What a press on a button that turns something on or off does
+- default: what the button said as it was drawn, which the markup hands on with the press: a second press on it as it still stands leaves what the first one did, and no handler turns over what the component holds by the time the press comes
+- why: on a circuit the browser shows an answer a round trip late, so the second of two quick clicks on Follow took the follow back without a word, and on a list's Make public it would have it private again; `OnOffButtonTests` of the unit tests finds a button that says one of two things and whose press hands on nothing that the markup has named, not a handler that is given the value or the row and turns over another, nor a button that says it by its color alone, and `SecondPressTests` of the component tests holds it for the buttons it lists
+- code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.Tests.Unit/OnOffButtonTests.cs, TheCanalaveLibrary.Tests.RazorComponents/SecondPressTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
 - taken: 2026-12-26

@@ -77,13 +77,14 @@ else
             <div class="flex flex-wrap items-center gap-2">
                 @if (IsOwner)
                 {
+                    bool isPublic = Detail.IsPublic; // what its button says: on a circuit, a press on it can come after it has changed
                     <button type="button"
                             class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
                             aria-label="Rename list" @onclick="StartRename">Rename</button>
                     <button type="button"
                             class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
                             aria-label="@(Detail.IsPublic ? "Make private" : "Make public")"
-                            @onclick="ToggleVisibilityAsync">
+                            @onclick="() => SetVisibilityAsync(!isPublic)">
                         @(Detail.IsPublic ? "Make private" : "Make public")
                     </button>
                     <button type="button"
@@ -349,19 +350,18 @@ else
         finally { _inFlight.Remove((listId, "rename")); }
     }
 
-    private async Task ToggleVisibilityAsync()
+    private async Task SetVisibilityAsync(bool isPublic)
     {
         int listId = ListId;
-        if (Detail is null || !_inFlight.Add((listId, "visibility"))) return;
+        if (Detail is null || Detail.IsPublic == isPublic || !_inFlight.Add((listId, "visibility"))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
         {
-            bool newValue = !Detail.IsPublic;
-            await CustomListService.SetListVisibilityAsync(listId, newValue);
+            await CustomListService.SetListVisibilityAsync(listId, isPublic);
             if (listId != ListId || Detail is null) return;
-            _savedVisibility = newValue;
-            Detail = Detail with { IsPublic = newValue };
+            _savedVisibility = isPublic;
+            Detail = Detail with { IsPublic = isPublic };
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex)

@@ -43,10 +43,10 @@ public class CancelledEditorTests
         Route author = new(reader) { ["StoryAuthorId"] = AnswerDesk.Viewer };
         Act reply(int nth) => RaiseNth<CommentItem>(nth, c => c.OnReply.InvokeAsync(c.Comment.CommentId));
         Act edit(int nth) => RaiseNth<CommentItem>(nth, c => c.OnEdit.InvokeAsync(c.Comment.CommentId));
-        Act likeComment = Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync(c.Comment.CommentId));
+        Act likeComment = Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, !c.Comment.IsLikedByCurrentUser)));
         Act recs(bool own) => Change<RecommendationSection>(s =>
             s.Recs = [Rec with { IsOwnRecommendation = own }, Rec with { RecommendationId = 9, IsOwnRecommendation = false }]);
-        Act likeRec = Raise<RecommendationCard>(c => c.OnLike.InvokeAsync(c.Rec.RecommendationId));
+        Act likeRec = Raise<RecommendationCard>(c => c.OnLike.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsLikedByCurrentUser)));
         Act saveRec = Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"));
         Act askRevision(int nth) => cut =>
         {

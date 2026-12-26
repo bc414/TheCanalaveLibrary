@@ -12,11 +12,12 @@
    expired session) shows inline and leaves the buttons as they were, unless what it says is that the
    follow is gone; it never escapes the handler (WU-AccessGateSweep2 browser pass). *@
 
+@{ (bool following, bool alerts) = (_isFollowing, _receiveAlerts); } @* what the buttons say: on a circuit, a press on one can come after it has changed *@
 <div class="inline-flex flex-col gap-2">
     <div class="inline-flex items-center gap-2">
         <button type="button"
                 class="@FollowButtonClass"
-                @onclick="HandleFollowClick"
+                @onclick="() => HandleFollowClick(!following)"
                 disabled="@_busy"
                 aria-pressed="@_isFollowing">
             @(_isFollowing ? "Following" : "Follow")
@@ -26,7 +27,7 @@
         {
             <button type="button"
                     class="@BellButtonClass"
-                    @onclick="HandleBellClick"
+                    @onclick="() => HandleBellClick(!alerts)"
                     disabled="@_busy"
                     title="@(_receiveAlerts ? "Disable new-content alerts" : "Enable new-content alerts")"
                     aria-label="@(_receiveAlerts ? "Disable alerts" : "Enable alerts")"
@@ -73,14 +74,14 @@
         _receiveAlerts = ReceiveAlerts;
     }
 
-    private async Task HandleFollowClick()
+    private async Task HandleFollowClick(bool follow)
     {
-        if (_busy) return;
+        if (_busy || _isFollowing == follow) return;
         _busy = true;
         ClearError();
         try
         {
-            if (_isFollowing)
+            if (!follow)
             {
                 await FollowingService.UnfollowAsync(TargetUserId);
                 _isFollowing = false;
@@ -104,16 +105,15 @@
         }
     }
 
-    private async Task HandleBellClick()
+    private async Task HandleBellClick(bool receive)
     {
-        if (_busy) return;
+        if (_busy || _receiveAlerts == receive) return;
         _busy = true;
         ClearError();
         try
         {
-            bool next = !_receiveAlerts;
-            await FollowingService.SetReceiveAlertsAsync(TargetUserId, next);
-            _receiveAlerts = next;
+            await FollowingService.SetReceiveAlertsAsync(TargetUserId, receive);
+            _receiveAlerts = receive;
             await RaiseChangedAsync();
         }
         catch (FollowingValidationException ex)

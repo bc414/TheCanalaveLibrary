@@ -313,6 +313,16 @@ an unmarked one that a loop draws and that writes; its header says which it pass
 through all the same, so a handler's own `_busy` check is still needed: it answers a second press while the
 first is on its way. The row's `@key`, how a press names its row, and on which event it acts: `DEFAULTS.md`.
 
+## An On/Off Button Hands On What It Said
+
+What a press on one does, and why: `DEFAULTS.md`. The markup copies the value beside the button
+(`bool isPublic = Detail.IsPublic;`), the press hands on the other one (`@onclick="() => SetVisibilityAsync(!isPublic)"`),
+and the handler returns where the component already holds it; a leaf raises it with the id (`CommentItem.OnToggleLike`).
+A lambda that names the field or the parameter itself reads it only when the press comes. A row that is a record can be
+handed on itself, since it still holds what was drawn (`AddToCustomListMenuInner`). `OnOffButtonTests` of the unit tests
+finds a press that hands on nothing; its header says what it passes over. In a component test, `AsDrawn` presses a button
+as it was.
+
 ## Rich-Text Editor Shells — Separate Leaves, Not a Shared Abstraction
 
 `EditorView` (the raw Quill.js wrapper) is universal — see "Third-Party Wrapper Composite" above. The

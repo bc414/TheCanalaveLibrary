@@ -18,8 +18,9 @@
     }
     else
     {
+        bool isActive = IsActive; // what the button says: on a circuit, a press on it can come after it has changed
         <button type="button" class="@ButtonClasses group" style="@AccentStyle"
-                @onclick="HandleClick" aria-label="@Label" title="@Label" aria-pressed="@IsActive">
+                @onclick="() => OnToggle.InvokeAsync(!isActive)" aria-label="@Label" title="@Label" aria-pressed="@IsActive">
             <svg viewBox="0 0 24 24" class="@IconClasses" aria-hidden="true">
                 <path d="@IconPath" />
             </svg>
@@ -58,12 +59,4 @@
                 ? "size-5 fill-white"
                 : "size-5 fill-(--color-text-muted) group-hover:fill-[var(--accent)]") +
         " transition-colors";
-
-    private async Task HandleClick()
-    {
-        if (OnToggle.HasDelegate)
-        {
-            await OnToggle.InvokeAsync(!IsActive);
-        }
-    }
 }

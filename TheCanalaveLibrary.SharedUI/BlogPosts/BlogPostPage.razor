@@ -129,9 +129,10 @@ else
         <div class="flex items-center gap-4">
             @if (_currentUserId is not null)
             {
+                bool liked = _isLiked; // what the button says: on a circuit, a press on it can come after it has changed
                 <button type="button"
                         disabled="@_likeBusy"
-                        @onclick="HandleLikeAsync"
+                        @onclick="() => HandleLikeAsync(!liked)"
                         class="flex items-center gap-1.5 text-sm transition-colors disabled:opacity-50 @(_isLiked ? "text-(--color-action-ink)" : "text-(--color-text-muted) hover:text-(--color-action-ink)")">
                     @(_isLiked ? "♥" : "♡") @_likeCount
                 </button>
@@ -343,13 +344,12 @@ else
             _showSpoilerConfirm = true;
     }
 
-    private async Task HandleLikeAsync()
+    private async Task HandleLikeAsync(bool newLiked)
     {
-        if (_likeBusy || _currentUserId is null) return;
+        if (_likeBusy || _currentUserId is null || _isLiked == newLiked) return;
 
         int load = _loads;
         // Optimistic update.
-        bool newLiked = !_isLiked;
         _isLiked   = newLiked;
         _likeCount = newLiked ? _likeCount + 1 : Math.Max(0, _likeCount - 1);
         _likeError = null;

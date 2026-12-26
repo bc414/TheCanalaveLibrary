@@ -1,7 +1,10 @@
+using System.Collections;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -45,6 +48,17 @@ internal static class WaitingEvents
     public static void TriggerEvent(this IElement on, string name, EventArgs args) => _ = on.TriggerEventAsync(name, args);
     public static Task TriggerEventAsync(this IElement on, string name, EventArgs args) =>
         Begun(on, () => TriggerEventDispatchExtensions.TriggerEventAsync(on, name, args));
+
+    /// <summary>Clicks the button as it is drawn now, whenever it is called: the browser of a circuit shows a button as it was
+    /// for as long as an answer is on its way, and a press on it runs the handler it was drawn with, which bUnit lets go with
+    /// the next render.</summary>
+    public static Func<Task> AsDrawn(this IElement button)
+    {
+        BunitContext context = button.Owner!.Context.GetService<BunitContext>()!;
+        IDictionary handlers = (IDictionary)typeof(Renderer).GetField("_eventBindings", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(context.Renderer)!;
+        EventCallback click = (EventCallback)((ITuple)handlers[ulong.Parse(button.GetAttribute("blazor:onclick")!)]!)[1]!;
+        return () => Begun(context, context.Renderer.Dispatcher.InvokeAsync(() => click.InvokeAsync(new MouseEventArgs())));
+    }
 
     public static Task InvokeAsync<TComponent>(this IRenderedComponent<TComponent> cut, Action work) where TComponent : IComponent =>
         Begun(cut.Services.GetRequiredService<BunitContext>(), RenderedComponentInvokeAsyncExtensions.InvokeAsync(cut, work));

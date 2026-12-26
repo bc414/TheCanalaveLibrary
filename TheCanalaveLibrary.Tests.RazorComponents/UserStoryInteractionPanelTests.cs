@@ -244,6 +244,43 @@ public class UserStoryInteractionPanelTests : BunitContext
             "clicking ReadLater optimistically toggles it active before debounce fires");
     }
 
+    // The browser of a circuit shows a button as it was until it has the first press's answer.
+    [Fact]
+    public async Task Detail_AButtonPressedAgainAsItWasDrawn_StaysOn()
+    {
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 3)
+            .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(3))
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
+        Func<Task> press = cut.Find("button[aria-label='Favorite']").AsDrawn();
+
+        _ = press();
+        _ = press();
+
+        IsPressed(cut, "Favorite").Should().BeTrue();
+        await this.LeaveAsync();
+        _fakeService.SetStateCalls.Should().ContainSingle().Which.Update.Should().Be(new UserStoryInteractionStateUpdate(IsFavorite: true));
+    }
+
+    // Turned off, Read It Later goes from the card of a story that is marked otherwise, and Ignored moves up to its place.
+    [Fact]
+    public async Task Listing_AReadItLaterPressedAgainAsItWasDrawn_LeavesTheNextButtonAlone()
+    {
+        IRenderedComponent<UserStoryInteractionPanel> cut = Render<UserStoryInteractionPanel>(p => p
+            .Add(c => c.StoryId, 3)
+            .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(3) with { IsCompleted = true, IsReadItLater = true, IsIgnored = true })
+            .Add(c => c.Context, UserStoryInteractionDisplayContext.Listing));
+        Func<Task> press = cut.Find("button[aria-label='Read It Later']").AsDrawn();
+
+        _ = press();
+        cut.FindAll("button").Should().ContainSingle("Read It Later is gone");
+        _ = press();
+
+        IsPressed(cut, "Ignored").Should().BeTrue();
+        await this.LeaveAsync();
+        _fakeService.SetStateCalls.Should().ContainSingle().Which.Update.Should().Be(new UserStoryInteractionStateUpdate(IsReadItLater: false));
+    }
+
     // ── Adopting a changed State (WU-InertFeatures) ───
 
     [Fact]

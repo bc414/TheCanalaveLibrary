@@ -169,8 +169,8 @@
 
     private async Task ToggleReadAsync(ChapterListEntryDto entry)
     {
-        if (_marksInFlight.Contains(0) || !_marksInFlight.Add(entry.ChapterId)) return;
-        bool target = !EffectiveIsRead(entry);
+        bool target = !entry.IsRead; // the row as it was drawn: on a circuit, a press on it can come after the mark has changed
+        if (EffectiveIsRead(entry) == target || _marksInFlight.Contains(0) || !_marksInFlight.Add(entry.ChapterId)) return;
         try
         {
             _errorMessage = null;

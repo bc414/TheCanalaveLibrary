@@ -35,7 +35,8 @@
 
                 if (Context == UserStoryInteractionDisplayContext.Detail || ListingShouldShow(type, isActive))
                 {
-                    <UserStoryInteractionButton IsActive="@isActive"
+                    @* Keyed: on a card, Read It Later can go once it is off, and a further press on it would be Ignore's. *@
+                    <UserStoryInteractionButton @key="type" IsActive="@isActive"
                         OnToggle="@(IsClickable(type) ? MakeToggleCallback(type) : default)"
                         IconPath="@visuals.IconPath"
                         AccentColor="@visuals.AccentColor"
@@ -144,6 +145,7 @@
 
     private async Task HandleToggleAsync(UserStoryInteractionTypeEnum type, bool newValue)
     {
+        if (GetIsActive(type) == newValue) return; // so already: the browser may not have the last press's answer yet
         _unsaved[type] = newValue;
         ClearError();
         StateHasChanged();

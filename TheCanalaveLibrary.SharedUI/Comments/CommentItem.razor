@@ -99,11 +99,12 @@
             @* Like — clickable when callback is wired; read-only count otherwise *@
             @if (OnToggleLike.HasDelegate)
             {
+                bool liked = Comment.IsLikedByCurrentUser; // what the button says: on a circuit, a press on it can come after it has changed
                 <button type="button"
                         class="@(Comment.IsLikedByCurrentUser
                             ? "text-(--color-action-ink)"
                             : "text-(--color-text-muted) hover:text-(--color-action-ink)") transition-colors"
-                        @onclick="() => OnToggleLike.InvokeAsync(Comment.CommentId)"
+                        @onclick="() => OnToggleLike.InvokeAsync((Comment.CommentId, !liked))"
                         aria-label="@(Comment.IsLikedByCurrentUser ? "Unlike comment" : "Like comment")"
                         aria-pressed="@Comment.IsLikedByCurrentUser">
                     ♥ @Comment.LikeCount
@@ -199,7 +200,8 @@
 
     [Parameter] public EventCallback<bool> EditSpoilerChanged { get; set; }
 
-    [Parameter] public EventCallback<long> OnToggleLike { get; set; }
+    /// <summary>Raised when the viewer presses the like button, with what it said it would do.</summary>
+    [Parameter] public EventCallback<(long CommentId, bool Like)> OnToggleLike { get; set; }
     [Parameter] public EventCallback<long> OnReply { get; set; }
     [Parameter] public EventCallback<long> OnEdit { get; set; }
     [Parameter] public EventCallback<long> OnDelete { get; set; }

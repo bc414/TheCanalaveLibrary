@@ -186,9 +186,9 @@ else
 
     // Like and Reply, for signed-in viewers only too: both writes require a signed-in caller, and an
     // anonymous Like reached ToggleLikeAsync's signed-in check and showed the generic error.
-    private EventCallback<long> LikeCallback => CurrentUserId is null
+    private EventCallback<(long CommentId, bool Like)> LikeCallback => CurrentUserId is null
         ? default
-        : EventCallback.Factory.Create<long>(this, HandleLike);
+        : EventCallback.Factory.Create<(long CommentId, bool Like)>(this, HandleLike);
     private EventCallback<long> ReplyCallback => CurrentUserId is null
         ? default
         : EventCallback.Factory.Create<long>(this, HandleReplyClick);
@@ -383,19 +383,19 @@ else
     }
 
     // ── Like (optimistic) ─────────────────────────────────────────────────────────
-    private async Task HandleLike(long id)
+    private async Task HandleLike((long CommentId, bool Like) press)
     {
+        (long id, bool like) = press;
         int idx = _comments.FindIndex(c => c.CommentId == id);
-        if (idx < 0 || !_likesInFlight.Add(id)) return;
+        if (idx < 0 || _comments[idx].IsLikedByCurrentUser == like || !_likesInFlight.Add(id)) return;
         ClearErrors();
 
         List<CommentDto> loaded = _comments;
         CommentDto original = _comments[idx];
-        bool newLiked = !original.IsLikedByCurrentUser;
         _comments[idx] = original with
         {
-            IsLikedByCurrentUser = newLiked,
-            LikeCount = newLiked ? original.LikeCount + 1 : Math.Max(0, original.LikeCount - 1)
+            IsLikedByCurrentUser = like,
+            LikeCount = like ? original.LikeCount + 1 : Math.Max(0, original.LikeCount - 1)
         };
         StateHasChanged();
 

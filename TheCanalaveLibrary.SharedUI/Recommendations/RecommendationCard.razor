@@ -89,11 +89,12 @@
         @* Like button *@
         @if (OnLike.HasDelegate)
         {
+            bool liked = Rec.IsLikedByCurrentUser; // what the button says: on a circuit, a press on it can come after it has changed
             <button type="button"
                     class="flex items-center gap-1 transition-colors @(Rec.IsLikedByCurrentUser ? "text-(--color-action-ink)" : "hover:text-(--color-action-ink)")"
                     aria-label="@(Rec.IsLikedByCurrentUser ? "Unlike" : "Like") recommendation"
                     aria-pressed="@Rec.IsLikedByCurrentUser"
-                    @onclick="() => OnLike.InvokeAsync(Rec.RecommendationId)">
+                    @onclick="() => OnLike.InvokeAsync((Rec.RecommendationId, !liked))">
                 <svg viewBox="0 0 24 24" class="size-4" aria-hidden="true"
                      fill="@(Rec.IsLikedByCurrentUser ? "var(--color-rec)" : "none")"
                      stroke="@(Rec.IsLikedByCurrentUser ? "var(--color-rec)" : "currentColor")"
@@ -147,10 +148,11 @@
             }
             @if (OnToggleHiddenGem.HasDelegate)
             {
+                bool isGem = Rec.IsHiddenGem; // as the like's
                 <button type="button"
                         class="flex items-center gap-1 transition-colors @(Rec.IsHiddenGem ? "text-(--color-mission)" : "hover:text-(--color-mission)")"
                         aria-label="@(Rec.IsHiddenGem ? "Remove Hidden Gem" : "Designate as Hidden Gem")"
-                        @onclick="() => OnToggleHiddenGem.InvokeAsync(Rec.RecommendationId)">
+                        @onclick="() => OnToggleHiddenGem.InvokeAsync((Rec.RecommendationId, !isGem))">
                     <svg viewBox="0 0 24 24" class="size-4" aria-hidden="true"
                          fill="@(Rec.IsHiddenGem ? "var(--color-gem)" : "none")"
                          stroke="@(Rec.IsHiddenGem ? "none" : "var(--color-gem)")"
@@ -165,10 +167,11 @@
         @* Story-author-only: spotlight toggle *@
         @if (OnToggleHighlight.HasDelegate)
         {
+            bool isPick = Rec.IsHighlightedByAuthor; // as the like's
             <button type="button" data-single-click
                     class="flex items-center gap-1 transition-colors @(Rec.IsHighlightedByAuthor ? "text-(--color-mission)" : "hover:text-(--color-mission)")"
                     aria-label="@(Rec.IsHighlightedByAuthor ? "Remove from Author's Picks" : "Add to Author's Picks")"
-                    @onclick="() => OnToggleHighlight.InvokeAsync(Rec.RecommendationId)">
+                    @onclick="() => OnToggleHighlight.InvokeAsync((Rec.RecommendationId, !isPick))">
                 @(Rec.IsHighlightedByAuthor ? "✓ Author's Pick" : "Spotlight")
             </button>
         }
@@ -248,12 +251,12 @@
 @code {
     [Parameter, EditorRequired] public RecommendationDto Rec { get; set; } = null!;
 
-    // ── Optional action callbacks — wire only what the context owns ──────────────
-    [Parameter] public EventCallback<int> OnLike { get; set; }
+    // ── Optional action callbacks — wire only what the context owns. An on/off button's carries what its button said it would do. ──
+    [Parameter] public EventCallback<(int RecommendationId, bool Like)> OnLike { get; set; }
     [Parameter] public EventCallback<int> OnEdit { get; set; }
     [Parameter] public EventCallback<int> OnDelete { get; set; }
-    [Parameter] public EventCallback<int> OnToggleHiddenGem { get; set; }
-    [Parameter] public EventCallback<int> OnToggleHighlight { get; set; }
+    [Parameter] public EventCallback<(int RecommendationId, bool IsHiddenGem)> OnToggleHiddenGem { get; set; }
+    [Parameter] public EventCallback<(int RecommendationId, bool IsHighlighted)> OnToggleHighlight { get; set; }
     // WU-RecLifecycle author actions — the section wires them per-rec by status + ownership.
     [Parameter] public EventCallback<int> OnRequestRevision { get; set; }
     [Parameter] public EventCallback<int> OnRemove { get; set; }

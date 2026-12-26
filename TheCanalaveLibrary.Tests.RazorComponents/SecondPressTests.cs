@@ -116,7 +116,7 @@ public class SecondPressTests
                 cut.FindAll("[draggable]")[0].DragStart();
                 cut.FindAll("[draggable]")[1].Drop();
             }, Change<ChapterManagerPanel>(p => p.Chapters = [.. p.Chapters!.Select((c, i) => c with { ChapterNumber = i + 1 })])),
-            new(typeof(RecommendationSection), recs, "SetHiddenGemAsync", card(c => c.OnToggleHiddenGem), oneRec),
+            new(typeof(RecommendationSection), recs, "SetHiddenGemAsync", Click("[aria-label='Designate as Hidden Gem']"), oneRec),
             new(typeof(RecommendationSection), recs, "SetReadItLaterFromRecommendationAsync", card(c => c.OnReadItLater), oneRec),
             new(typeof(ReadItLaterRecommendationCard), new() { ["Rec"] = Rec, ["CurrentUserId"] = AnswerDesk.Viewer },
                 "SetReadItLaterFromRecommendationAsync", card(c => c.OnReadItLater)),
@@ -411,6 +411,73 @@ public class SecondPressTests
         AnswerDesk.Shows(cut).Should().Be(shown);
         string[] confirmations = ["Submitted", "Published", "Verification requested"];
         cut.FindAll("[role='alert']").Where(a => !confirmations.Any(a.TextContent.Contains)).Should().BeEmpty();
+    }
+
+    /// <summary>A button that turns something on or off.</summary>
+    /// <param name="Button">Its text or its label, before the first press.</param>
+    /// <param name="Then">What a method is answered with once the first press has turned it, the write itself or the read after it.</param>
+    public sealed record OnOff(Type Component, Route Parameters, string Button, (string Method, object? Answer)? Then,
+        params Action<IRenderedComponent<DynamicComponent>>[] Before)
+    {
+        public override string ToString() => $"{Component.Name} {Button}";
+    }
+
+    public static TheoryData<OnOff> OnOffs()
+    {
+        Route member(bool follows) => new() { ["TargetUserId"] = 42, ["IsFollowing"] = follows, ["ReceiveAlerts"] = follows };
+        Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
+        PollDto poll = new(7, "A poll", null, new(2026, 1, 1), null, false, PollResultsVisibility.Always, PollAnonymityMode.Public, 1, "author",
+            false, 3, PollStatus.Open, true, true, [], false, 0, []);
+        StoryCharacterRow character(int id) => new(new TagChipDto { TagId = id, TagName = $"Character {id}" }, new StoryCharacterDto { CharacterTagId = id });
+        (string, object?) liked = ("ToggleLikeAsync", new LikeResultDto(1, true));
+        Action<IRenderedComponent<DynamicComponent>> oneRec = Change<RecommendationSection>(s => s.Recs = [Rec]);
+
+        return
+        [
+            new(typeof(FollowButton), member(follows: false), "Follow", null),
+            new(typeof(FollowButton), member(follows: true), "Following", null),
+            new(typeof(FollowButton), member(follows: true), "Disable alerts", null),
+            new(typeof(CommentSection), comments, "Like comment", liked),
+            new(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, "Like recommendation", liked, oneRec),
+            new(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, "Designate as Hidden Gem", null, oneRec),
+            new(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, "Add to Author's Picks",
+                ("GetForStoryAsync", new List<RecommendationDto> { Rec with { IsHighlightedByAuthor = true } }), oneRec),
+            new(typeof(BlogPostPage), new() { ["BlogPostId"] = 7 }, "♡ 100", liked),
+            new(typeof(PollView), new() { ["Poll"] = poll, ["CanManage"] = true, ["ShowArchiveToggle"] = true }, "Archive",
+                ("GetPollAsync", poll with { IsArchived = true })),
+            new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "Make public", null),
+            new(typeof(ChapterList), Chapters, "Mark read or unread", null),
+            new(typeof(PairingBuilder), new() { ["Characters"] = new[] { character(1), character(2) } }, "Character 1", null),
+        ];
+    }
+
+    // The browser of a circuit shows the button as it was until it has the first press's answer.
+    [Theory]
+    [MemberData(nameof(OnOffs), DisableDiscoveryEnumeration = true)]
+    public async Task AnOnOffButton_PressedAgainAsItWasDrawn_StaysAsTheFirstPressLeftIt(OnOff onOff)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(onOff.Component, onOff.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in onOff.Before)
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+        string before = AnswerDesk.Shows(cut);
+        Func<Task> press = cut.FindAll("button").First(b => onOff.Button == (b.GetAttribute("aria-label") ?? b.TextContent.Trim())).AsDrawn();
+        if (onOff.Then is { } then) desk.Answers[then.Method] = then.Answer;
+
+        _ = press();
+        await desk.SettleAsync();
+        string turned = AnswerDesk.Shows(cut);
+        turned.Should().NotBe(before);
+        int calls = desk.Calls.Count;
+
+        _ = press();
+        await desk.SettleAsync();
+        AnswerDesk.Shows(cut).Should().Be(turned);
+        desk.Calls.Skip(calls).Where(c => c.Contains("Async(")).Should().BeEmpty(); // an address is made up at every render
     }
 
     private static ExternalAccountDto[] AnAccount(VerificationStatusEnum status) => [new(1, "A site", "https://example.org/me", "me", status, null)];

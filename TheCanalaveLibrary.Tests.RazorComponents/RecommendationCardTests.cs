@@ -85,16 +85,16 @@ public class RecommendationCardTests : BunitContext
     // ── Like button ───────────────────────────────────────────────────────────────
 
     [Fact]
-    public void RecommendationCard_OnLikeWired_ClickRaisesCallbackWithId()
+    public void RecommendationCard_OnLikeWired_ClickRaisesCallbackWithIdAndWhatTheButtonSaid()
     {
-        int? invokedId = null;
+        (int, bool)? received = null;
         IRenderedComponent<RecommendationCard> cut = Render<RecommendationCard>(p => p
             .Add(c => c.Rec, PlainRec())
-            .Add(c => c.OnLike, EventCallback.Factory.Create<int>(this, id => invokedId = id)));
+            .Add(c => c.OnLike, EventCallback.Factory.Create<(int, bool)>(this, press => received = press)));
 
         cut.Find("[aria-label*='Like']").Click();
 
-        invokedId.Should().Be(1, "OnLike must be raised with the recommendation id");
+        received.Should().Be((1, true), "OnLike must be raised with the recommendation id, and the button said Like");
     }
 
     [Fact]
