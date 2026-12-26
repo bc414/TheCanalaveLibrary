@@ -184,10 +184,13 @@ public class ChapterReadingPageAttributionTests : BunitContext
         _recs.GetHelpfulPromptCalls.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task SignedInReader_OnTheFinalChapterOfACompletedStory_MarksStartedAndCompletedOnce()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // a chapter has been published since the page was read
+    public async Task SignedInReader_OnTheFinalChapterOfACompletedStory_MarksStartedAndCompletedOnce(bool completed)
     {
         SignIn();
+        _interactions.MarkCompletedAnswers = completed;
         _chapters.FinalChapterOfACompletedStory = true;
         IRenderedComponent<ChapterReadingPage> cut = RenderChapterOne("/story/1/1");
         CommentsKnowTheStoryIsFinished(cut).Should().BeFalse();
@@ -196,8 +199,8 @@ public class ChapterReadingPageAttributionTests : BunitContext
         await ScrollTo(cut, 0.97f);
 
         _interactions.MarkStartedCalls.Should().Equal([(1, (int?)null)]);
-        _interactions.MarkCompletedCalls.Should().Equal([1], "once per page visit");
-        CommentsKnowTheStoryIsFinished(cut).Should().BeTrue("a spoiler would still warn that the story is not finished");
+        _interactions.MarkCompletedCalls.Should().Equal([(1, 11)], "once per page visit");
+        CommentsKnowTheStoryIsFinished(cut).Should().Be(completed, "a spoiler warns whoever has not finished the story, and nobody else");
     }
 
     private static bool CommentsKnowTheStoryIsFinished(IRenderedComponent<ChapterReadingPage> cut) =>

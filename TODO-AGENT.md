@@ -1359,12 +1359,6 @@ next id: TA-0511
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ConversationListItem.razor
 - added: 2026-12-24
 
-### TA-0473 · bug · A story is stored as completed though a chapter was published while its reader read the last one
-- do: reading to the end of the chapter that was a completed story's last one when the page was read marks the story completed only while no later chapter is published, as marking that chapter read in the story's chapter list does
-- why: the reading page goes by whether there was a next chapter when it was read, and the server takes its word, so the story counts as completed with a chapter its reader has never been shown; found by TA-0285's builder on 2026-12-24 by reading, not run
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.Core/UserStoryInteractions/IUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions/UserStoryInteractionEndpoints.cs, TheCanalaveLibrary.Client/UserStoryInteractions/ClientUserStoryInteractionWriteService.cs
-- added: 2026-12-24
-
 ### TA-0474 · bug · A chapter published while its reader was on the story is never marked New
 - do: a chapter published after the reader's story page or chapter page was read carries the New mark on their next visit to the story, where its place in the list allows one, also when they have read on or marked chapters on that page since
 - why: New goes by the time of the reader's last mark or reading in the story, which every scroll and every press moves on, so a chapter that came in before it counts as known; the mark was settled so on 2026-07-12, published after that time and every earlier chapter read or itself New (`.claude/audit/Chapters.md` in commit 4c878031), so the reason for it is to be found before the first half is changed, and the second half stays; seen by TA-0285's builder in WebAssembly on 2026-12-24, where a third chapter published while the story's page was open stood without New after Mark all read had marked the first two

@@ -78,10 +78,12 @@ public class FakeUserStoryInteractionWriteService : IUserStoryInteractionWriteSe
         return Task.CompletedTask;
     }
 
-    public List<int> MarkCompletedCalls { get; } = [];
-    public Task MarkCompletedAsync(int storyId)
+    public List<(int StoryId, int ChapterId)> MarkCompletedCalls { get; } = [];
+    /// <summary>False: a later chapter has been published since the page was read.</summary>
+    public bool MarkCompletedAnswers { get; set; } = true;
+    public Task<bool> MarkCompletedAsync(int storyId, int chapterId)
     {
-        MarkCompletedCalls.Add(storyId);
-        return Task.CompletedTask;
+        MarkCompletedCalls.Add((storyId, chapterId));
+        return Task.FromResult(MarkCompletedAnswers);
     }
 }

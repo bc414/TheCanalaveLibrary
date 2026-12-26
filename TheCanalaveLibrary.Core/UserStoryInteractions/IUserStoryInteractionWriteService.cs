@@ -64,12 +64,15 @@ public interface IUserStoryInteractionWriteService : IUserStoryInteractionReadSe
     /// Idempotent upsert that flips <c>IsCompleted = true</c> for the current viewer on
     /// <paramref name="storyId"/> — the application-side producer for spec §5.12.
     /// Mirrors <see cref="MarkStartedAsync"/>: a durable direct write, never routed through the
-    /// reading-progress signal buffer. Callers gate invocation to Completed stories only (an ongoing
-    /// story's "caught up" state stays the existing query-time computation — never auto-set here);
+    /// reading-progress signal buffer. Stored only while the story is Completed (an ongoing
+    /// story's "caught up" state stays the existing query-time computation — never auto-set here) and
+    /// <paramref name="chapterId"/> is its last published chapter, whatever the page showed when it was read;
     /// see <c>layer2-services.md</c> §"<c>IsCompleted</c> auto-producer" for the full design.
     /// No-op if the row is already <c>IsCompleted</c> (no double counter increment) or if the
     /// viewer is anonymous. Never clears other interaction flags, and never auto-clears
     /// <c>IsCompleted</c> once set.
     /// </summary>
-    Task MarkCompletedAsync(int storyId);
+    /// <param name="chapterId">The chapter read to its end.</param>
+    /// <returns>Whether the story is stored as completed for the viewer, by this call or before it.</returns>
+    Task<bool> MarkCompletedAsync(int storyId, int chapterId);
 }

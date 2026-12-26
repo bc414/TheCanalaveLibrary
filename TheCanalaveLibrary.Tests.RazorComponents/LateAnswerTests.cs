@@ -215,6 +215,7 @@ public class LateAnswerTests
         await desk.SettleAsync();
         ChapterReadingPage page = cut.FindComponent<ChapterReadingPage>().Instance;
         page.Chapter = page.Chapter! with { NextChapterNumber = null, StoryIsComplete = true }; // both marks are due at its end
+        int chapterId = page.Chapter.ChapterId;
         desk.HoldNext(held);
         Raise<ChapterReadingPage>(p => p.OnScrollProgress(1f))(cut);
         await desk.SettleAsync();
@@ -224,7 +225,7 @@ public class LateAnswerTests
         await desk.SettleAsync();
         await desk.ReleaseAsync();
 
-        desk.Calls.Where(c => c.StartsWith("Mark")).Should().Equal(["MarkStartedAsync(6, 5)", "MarkCompletedAsync(6)"]);
+        desk.Calls.Where(c => c.StartsWith("Mark")).Should().Equal(["MarkStartedAsync(6, 5)", $"MarkCompletedAsync(6, {chapterId})"]);
         desk.Calls.Should().NotContain(c => c.StartsWith("GetHelpfulPromptAsync"), "the page no longer shows that story");
     }
 

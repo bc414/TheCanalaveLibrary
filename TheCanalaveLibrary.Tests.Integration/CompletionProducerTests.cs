@@ -46,10 +46,10 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     [Fact]
     public async Task MarkCompletedAsync_SetsIsCompleted_AndStampsCompletedDate()
     {
-        int storyId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
+        (int storyId, int chapterId) = await SeedCompletedStoryAsync();
         await SeedUserStatAsync(_userId);
 
-        await MarkCompletedAsync(storyId);
+        await MarkCompletedAsync(storyId, chapterId);
 
         UserStoryInteraction? row = await GetRowAsync(_userId, storyId);
         row.Should().NotBeNull();
@@ -63,23 +63,27 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     [Fact]
     public async Task MarkCompletedAsync_AlreadyCompleted_IsNoOp_NoDoubleCounterIncrement()
     {
-        int storyId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
+        (int storyId, int chapterId) = await SeedCompletedStoryAsync();
         await SeedUserStatAsync(_userId);
 
-        await MarkCompletedAsync(storyId);
-        await MarkCompletedAsync(storyId); // re-fire — mirrors a re-visit/re-scroll of the final chapter
+        await MarkCompletedAsync(storyId, chapterId);
+        await MarkCompletedAsync(storyId, chapterId); // re-fire — mirrors a re-visit/re-scroll of the final chapter
 
         (await LoadStoriesReadAsync(_userId)).Should().Be(1,
             "MarkCompletedAsync must be idempotent — a second call must not double-increment StoriesRead");
+
+        await SeedChapterAsync(storyId, chapterNumber: 2);
+        (await MarkCompletedAsync(storyId, chapterId)).Should().BeTrue(
+            "a story completed in another tab stays so, and a page open since before that goes by the answer");
     }
 
     [Fact]
     public async Task MarkCompletedAsync_Anonymous_IsNoOp()
     {
-        int storyId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
+        (int storyId, int chapterId) = await SeedCompletedStoryAsync();
         SetActiveUser(FakeActiveUserContext.Anonymous());
 
-        await MarkCompletedAsync(storyId);
+        await MarkCompletedAsync(storyId, chapterId);
 
         // No row should exist for any user — nothing to assert against a specific userId, so
         // confirm no interaction rows exist for this story at all.
@@ -91,7 +95,7 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     [Fact]
     public async Task MarkCompletedAsync_UserHadStarted_IncrementsStoriesRead_AndDecrementsStoriesInProgress()
     {
-        int storyId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
+        (int storyId, int chapterId) = await SeedCompletedStoryAsync();
         await SeedUserStatAsync(_userId);
         // Through the real service, not a raw EF seed — StoriesInProgress must actually be +1'd
         // here (the bug this test caught: MarkStartedAsync never applied this delta, so
@@ -100,7 +104,7 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
         (await LoadStoriesInProgressAsync(_userId)).Should().Be(1,
             "MarkStartedAsync is the sole real-time producer of the StoriesInProgress increment");
 
-        await MarkCompletedAsync(storyId);
+        await MarkCompletedAsync(storyId, chapterId);
 
         (await LoadStoriesReadAsync(_userId)).Should().Be(1);
         (await LoadStoriesInProgressAsync(_userId)).Should().Be(0,
@@ -110,14 +114,44 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     [Fact]
     public async Task MarkCompletedAsync_UserHadNotStarted_IncrementsStoriesRead_OnlyDoesNotTouchStoriesInProgress()
     {
-        int storyId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
+        (int storyId, int chapterId) = await SeedCompletedStoryAsync();
         await SeedUserStatAsync(_userId);
 
-        await MarkCompletedAsync(storyId); // "read elsewhere" style completion, never started here
+        await MarkCompletedAsync(storyId, chapterId); // "read elsewhere" style completion, never started here
 
         (await LoadStoriesReadAsync(_userId)).Should().Be(1);
         (await LoadStoriesInProgressAsync(_userId)).Should().Be(0,
             "the user was never counted as in-progress, so the counter must not go negative");
+    }
+
+    [Fact]
+    public async Task MarkCompletedAsync_AChapterPublishedSinceTheLastOneWasOpened_LeavesTheStoryUncompleted()
+    {
+        (int storyId, int chapterId) = await SeedCompletedStoryAsync();
+        await SeedUserStatAsync(_userId);
+        int published = await SeedChapterAsync(storyId, chapterNumber: 2);
+        await SeedChapterAsync(storyId, chapterNumber: 3, isPublished: false);
+
+        (await MarkCompletedAsync(storyId, chapterId)).Should().BeFalse();
+        (await GetRowAsync(_userId, storyId)).Should().BeNull("the reader has not been shown chapter 2");
+        (await LoadStoriesReadAsync(_userId)).Should().Be(0);
+
+        (await MarkCompletedAsync(storyId, published)).Should().BeTrue("a draft after it is no chapter to read");
+        (await GetRowAsync(_userId, storyId))!.IsCompleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task MarkCompletedAsync_AStoryReopened_AChapterTakenBack_OrAnotherStorysChapter_CompletesNothing()
+    {
+        (int storyId, int chapterId) = await SeedCompletedStoryAsync();
+        int reopened = await SeedStoryAsync(), itsChapter = await SeedChapterAsync(reopened);
+        int unpublished = await SeedChapterAsync(storyId, chapterNumber: 2, isPublished: false);
+
+        (await MarkCompletedAsync(reopened, itsChapter)).Should().BeFalse();
+        (await MarkCompletedAsync(storyId, unpublished)).Should().BeFalse();
+        (await MarkCompletedAsync(reopened, chapterId)).Should().BeFalse();
+        (await GetRowAsync(_userId, storyId)).Should().BeNull();
+        (await GetRowAsync(_userId, reopened)).Should().BeNull();
     }
 
     // ── MarkStartedAsync's StoriesInProgress delta (the bug this work surfaced/fixed) ─────────
@@ -223,12 +257,18 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
         await svc.MarkStartedAsync(storyId);
     }
 
-    private async Task MarkCompletedAsync(int storyId)
+    private async Task<(int StoryId, int ChapterId)> SeedCompletedStoryAsync()
+    {
+        int storyId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
+        return (storyId, await SeedChapterAsync(storyId));
+    }
+
+    private async Task<bool> MarkCompletedAsync(int storyId, int chapterId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IUserStoryInteractionWriteService svc =
             scope.ServiceProvider.GetRequiredService<IUserStoryInteractionWriteService>();
-        await svc.MarkCompletedAsync(storyId);
+        return await svc.MarkCompletedAsync(storyId, chapterId);
     }
 
     private async Task SetChapterReadAsync(int chapterId, bool isRead)

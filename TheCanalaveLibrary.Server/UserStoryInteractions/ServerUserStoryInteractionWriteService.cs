@@ -456,26 +456,36 @@ public class ServerUserStoryInteractionWriteService(
         return !alreadyStarted && !wasCompleted ? 1 : 0;
     }
 
-    public async Task MarkCompletedAsync(int storyId)
+    public async Task<bool> MarkCompletedAsync(int storyId, int chapterId)
     {
-        if (CurrentUserId is not int userId) return;  // anonymous: no-op
+        if (CurrentUserId is not int userId) return false;  // anonymous: no-op
 
         await RequireStoryVisibleAsync(storyId);
 
+        bool completed = false;
         await RetryLostRaceAsync(async () =>
         {
-            (int storiesRead, int storiesInProgress) = await StoreCompletionAsync(writeDb, userId, storyId);
+            (completed, int storiesRead, int storiesInProgress) = await StoreCompletionAsync(writeDb, userId, storyId, [chapterId]);
             await MoveReadingCountersAsync(writeDb, logger, userId, storiesRead, storiesInProgress);
         });
+        // Completed before this, in another tab say, it stays so whatever has been published since.
+        return completed || await writeDb.UserStoryInteractions.AnyAsync(i => i.UserId == userId && i.StoryId == storyId && i.IsCompleted);
     }
 
     /// <summary>
-    /// <see cref="StoreStartAsync"/> for the completion. In a caller's transaction it follows the start, whose bit
-    /// keeps the row from being cleaned up under it.
+    /// <see cref="StoreStartAsync"/> for the completion, where reading these chapters completes the story: it is a
+    /// Completed one and its last published chapter is among them. Asked here, at the write, since a chapter may have
+    /// been published after the reader's page was read; elsewhere nothing is stored. In a caller's transaction it
+    /// follows the start, whose bit keeps the row from being cleaned up under it.
     /// </summary>
-    internal static async Task<(int StoriesRead, int StoriesInProgress)> StoreCompletionAsync(
-        ApplicationDbContext writeDb, int userId, int storyId)
+    internal static async Task<(bool Completed, int StoriesRead, int StoriesInProgress)> StoreCompletionAsync(
+        ApplicationDbContext writeDb, int userId, int storyId, List<int> readChapterIds)
     {
+        if (!await writeDb.Chapters.AnyAsync(c => c.StoryId == storyId && readChapterIds.Contains(c.ChapterId) && c.IsPublished
+                && c.Story.StoryStatusId == StoryStatusEnum.Completed
+                && !c.Story.Chapters.Any(later => later.IsPublished && later.ChapterNumber > c.ChapterNumber)))
+            return (false, 0, 0);
+
         UserStoryInteraction row = await writeDb.UserStoryInteractions
             .Include(i => i.InteractionDatePartition)
             .FirstOrDefaultAsync(i => i.UserId == userId && i.StoryId == storyId)
@@ -484,7 +494,7 @@ public class ServerUserStoryInteractionWriteService(
         // Idempotent: already complete → no-op (guards against a double StoriesRead increment on a
         // re-visit/re-scroll of the final chapter — "re-visit behavior" is fire-once per completion).
         // Evaluated on the (re-)read row, so the loser of a concurrent first completion returns here.
-        if (row.IsCompleted) return (0, 0);
+        if (row.IsCompleted) return (true, 0, 0);
 
         // Capture derived state BEFORE applying the write (transition-delta rule — layer2-services.md
         // §"Transition-delta rule for UserStoryInteraction-derived counters"). wasCompleted is always
@@ -500,7 +510,7 @@ public class ServerUserStoryInteractionWriteService(
 
         // StoriesRead +1 (wasCompleted was false); StoriesInProgress −1 only when the user had
         // started (mirrors SetUserStoryInteractionStateAsync's transition-delta handling).
-        return (1, wasInProgress ? -1 : 0);
+        return (true, 1, wasInProgress ? -1 : 0);
     }
 
     /// <summary>Moves the reader's counters by what <see cref="StoreStartAsync"/> and <see cref="StoreCompletionAsync"/>

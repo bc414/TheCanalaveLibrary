@@ -29,7 +29,7 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
     {
         await base.InitializeAsync();
         _ownerId               = await SeedUserAsync("owner");
-        _publicFavoriteStoryId = await SeedStoryAsync();
+        _publicFavoriteStoryId = await SeedStoryAsync(status: StoryStatusEnum.Completed);
         _hiddenFavoriteStoryId = await SeedStoryAsync();
 
         // FK parents (user + story rows) seeded above; the interaction rows go in directly.
@@ -143,7 +143,7 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
         ClientUserStoryInteractionWriteService client = new(Factory.CreateClient());
         // Made after the saving page read the marks: a recommendation card's Read It Later, and the story finished.
         await client.SetReadItLaterFromRecommendationAsync(recId);
-        await client.MarkCompletedAsync(_publicFavoriteStoryId);
+        (await client.MarkCompletedAsync(_publicFavoriteStoryId, await SeedChapterAsync(_publicFavoriteStoryId))).Should().BeTrue();
         UserStoryInteraction before = await LoadAsync();
 
         await client.SetUserStoryInteractionStateAsync(_publicFavoriteStoryId, new UserStoryInteractionStateUpdate(IsFavorite: true));

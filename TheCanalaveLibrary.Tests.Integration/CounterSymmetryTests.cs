@@ -275,13 +275,15 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     [Fact]
     public async Task MarkCompleted_ACompetingFirstCompletion_ReturnsEarly_AndStoriesReadIsNotCountedTwice()
     {
+        int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Completed);
+        int chapterId = await SeedChapterAsync(storyId);
         SetActiveUser(_readerId);
         InterleavingCommandInterceptor interceptor = new(ConnectionString, "INSERT INTO user_story_interactions",
             interleavedSql: $"""
                 INSERT INTO user_story_interactions (user_id, story_id, has_started, is_completed, is_favorite,
                     is_hidden_favorite, is_followed, is_read_it_later, is_ignored)
-                VALUES ({_readerId}, {_storyId}, false, true, false, false, false, false, false);
-                INSERT INTO user_story_interaction_dates (user_id, story_id, completed_date) VALUES ({_readerId}, {_storyId}, now());
+                VALUES ({_readerId}, {storyId}, false, true, false, false, false, false, false);
+                INSERT INTO user_story_interaction_dates (user_id, story_id, completed_date) VALUES ({_readerId}, {storyId}, now());
                 """,
             interceptReaders: true);
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -289,14 +291,14 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
             InterleavingCommandInterceptor.CreateService<ServerUserStoryInteractionWriteService>(scope, ConnectionString, interceptor);
         await using (writeDb)
         {
-            await FluentActions.Awaiting(() => svc.MarkCompletedAsync(_storyId)).Should().NotThrowAsync();
+            (await svc.MarkCompletedAsync(storyId, chapterId)).Should().BeTrue();
         }
         interceptor.Fired.Should().BeTrue();
 
         using IServiceScope verify = Factory.Services.CreateScope();
         ApplicationDbContext db = Db(verify);
-        (await db.UserStoryInteractions.CountAsync(i => i.UserId == _readerId && i.StoryId == _storyId)).Should().Be(1);
-        (await db.UserStoryInteractionDates.CountAsync(d => d.UserId == _readerId && d.StoryId == _storyId)).Should().Be(1);
+        (await db.UserStoryInteractions.CountAsync(i => i.UserId == _readerId && i.StoryId == storyId)).Should().Be(1);
+        (await db.UserStoryInteractionDates.CountAsync(d => d.UserId == _readerId && d.StoryId == storyId)).Should().Be(1);
         (await db.UserStats.Where(us => us.UserId == _readerId).Select(us => us.StoriesRead).SingleAsync())
             .Should().Be(0, "the already-complete early return is evaluated on the re-read row");
     }

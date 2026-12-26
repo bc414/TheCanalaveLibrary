@@ -185,9 +185,12 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
     [InlineData("INSERT INTO user_story_interaction_dates")]
     public async Task AFirstMarkOnAStory_IsSavedWhenTheConnectionDropsWhileItsRowsAreMade(string statement)
     {
+        int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Completed);
+        int chapterId = await SeedChapterAsync(storyId);
+        await SetStatsAsync(_authorId, "stories_written = 2");
         InterleavingCommandInterceptor dropped = new(ConnectionString, statement,
             failWith: new NpgsqlException("The connection dropped.", new IOException("connection reset")));
-        await RunAsync<ServerUserStoryInteractionWriteService>(dropped, svc => svc.MarkCompletedAsync(_storyId));
+        await RunAsync<ServerUserStoryInteractionWriteService>(dropped, svc => svc.MarkCompletedAsync(storyId, chapterId));
 
         dropped.Fired.Should().BeTrue();
         (await StatAsync(_readerId, us => us.StoriesRead)).Should().Be(1);

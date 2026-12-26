@@ -83,11 +83,10 @@ public static class UserStoryInteractionEndpoints
             (IUserStoryInteractionWriteService interactions, int recommendationId) =>
                 EndpointHelpers.NoContentAsync(() => interactions.SetReadItLaterFromRecommendationAsync(recommendationId)));
 
-        // Mirrors /started (2026-07-24) — MarkCompletedAsync is likewise a direct DbContext
-        // write, not a buffered signal, so 204 No Content like an ordinary write.
+        // ?chapterId= is the chapter read to its end; the answer says whether the story is stored as completed.
         group.MapPost("/{storyId:int}/completed",
-            (IUserStoryInteractionWriteService interactions, int storyId) =>
-                EndpointHelpers.NoContentAsync(() => interactions.MarkCompletedAsync(storyId)));
+            (IUserStoryInteractionWriteService interactions, int storyId, int chapterId) =>
+                EndpointHelpers.ExecuteAsync(async () => Results.Ok(await interactions.MarkCompletedAsync(storyId, chapterId))));
 
         return app;
     }

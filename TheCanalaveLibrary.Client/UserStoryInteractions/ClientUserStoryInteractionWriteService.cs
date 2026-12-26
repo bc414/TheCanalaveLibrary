@@ -35,10 +35,11 @@ public sealed class ClientUserStoryInteractionWriteService(HttpClient http)
         await ThrowIfFailedAsync(response);
     }
 
-    public async Task MarkCompletedAsync(int storyId)
+    public async Task<bool> MarkCompletedAsync(int storyId, int chapterId)
     {
         HttpResponseMessage response =
-            await Http.PostAsync($"api/user-story-interactions/{storyId}/completed", null);
+            await Http.PostAsync($"api/user-story-interactions/{storyId}/completed?chapterId={chapterId}", null);
         await ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<bool>();
     }
 }

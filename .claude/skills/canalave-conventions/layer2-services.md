@@ -2293,7 +2293,7 @@ to defend them (`.claude/rules/layers/services.md` §"Check-then-act posture per
 read elsewhere") and the application-side one for spec §5.12's *"set `IsCompleted` when the user reads
 the last chapter of a story the author has marked Complete."* The second is
 `ServerUserStoryInteractionWriteService.StoreCompletionAsync`, which
-`IUserStoryInteractionWriteService.MarkCompletedAsync(int storyId)` runs for the reading page, and
+`IUserStoryInteractionWriteService.MarkCompletedAsync(int storyId, int chapterId)` runs for the reading page, and
 `ServerChapterReadMarkWriteService` runs for a manual read-mark, in the mark's own transaction.
 
 **Mirrors `MarkStartedAsync` exactly, for the same reason.** `HasStarted` is set by a durable direct
@@ -2305,8 +2305,10 @@ bookshelf tab, `StoriesRead`/`StoriesInProgress`, and the spoiler-reveal gate), 
 `MarkCompletedAsync` is built the same way. **The reading-progress buffer/flusher are never touched
 by this producer.**
 
-**Gate — Completed stories only.** Both callers complete a story only when
-`Story.StoryStatusId == StoryStatusEnum.Completed`. For an ongoing story, "caught up with everything
+**Gate — Completed stories only, by their last published chapter.** `StoreCompletionAsync` takes the
+chapters that were read and asks at the write, for both callers, whether the story is Completed and its
+last published chapter is among them: what a page showed when it was read is old once a chapter has been
+published since. For an ongoing story, "caught up with everything
 published" stays the existing query-time computation (`user_chapters_read < PublishedChapterCount`) —
 never a stored-flag auto-set. This is deliberate: the V3 reading-status design already considered and
 rejected a stored `CaughtUp` state specifically because it required a publish-time background worker to

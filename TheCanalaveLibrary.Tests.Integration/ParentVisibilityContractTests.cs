@@ -1229,12 +1229,13 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     public async Task UserStoryInteraction_MarkCompleted_DraftStory_Refused()
     {
         int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Draft);
+        int chapterId = await SeedChapterAsync(storyId);
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
 
         Func<Task> act = () => Resolve<IUserStoryInteractionWriteService>(scope)
-            .MarkCompletedAsync(storyId);
+            .MarkCompletedAsync(storyId, chapterId);
 
         await act.Should().ThrowAsync<KeyNotFoundException>();
     }

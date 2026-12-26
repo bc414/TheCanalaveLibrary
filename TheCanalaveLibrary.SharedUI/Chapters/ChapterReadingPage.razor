@@ -420,17 +420,17 @@ else
 
         // Story-completion auto-producer, mirroring the MarkStarted trigger above —
         // a durable direct write, never through the reading-progress buffer (layer2-services.md
-        // §"IsCompleted auto-producer"). Fires once per page visit on reaching the final published
-        // chapter of an author-Completed story; gated to Completed stories only (never ongoing ones).
+        // §"IsCompleted auto-producer"). Fires once per page visit on reaching the end of what was, when the page
+        // was read, the final published chapter of an author-Completed story; the server decides whether it still is.
         if (chapter.NextChapterNumber is null && chapter.StoryIsComplete && progress >= 0.9f && !marks.Completed)
         {
             marks.Completed = true;
             // Signed-in readers only — the same caller gate as MarkStarted above.
             if (_currentUserId.HasValue)
             {
-                await UserStoryInteractionWriteService.MarkCompletedAsync(storyId);
+                bool completed = await UserStoryInteractionWriteService.MarkCompletedAsync(storyId, chapter.ChapterId);
                 // The comments below ask whoever has not finished the story before they show a spoiler.
-                if (load == _loads) Chapter = chapter with { ViewerHasCompletedStory = true };
+                if (completed && load == _loads) Chapter = chapter with { ViewerHasCompletedStory = true };
             }
             await InvokeAsync(StateHasChanged);
         }
