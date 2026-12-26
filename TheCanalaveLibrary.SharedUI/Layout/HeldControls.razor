@@ -1,0 +1,40 @@
+@namespace TheCanalaveLibrary.SharedUI
+
+@* Keeps a loaded page's fields and buttons from being used until the page answers to them. Its first interactive render
+   puts new elements in place of the prerendered ones, so what was typed or picked in those would be gone, and the next
+   save would store the loaded values in its place. The disabled fieldset holds every control inside it, whichever
+   component draws it, and leaves the links alone. A page that never becomes interactive is not held: its forms post by
+   themselves. *@
+
+<CascadingValue Value="this" IsFixed="true">
+    <fieldset disabled="@Held" role="presentation"
+              class="contents disabled:[&_:disabled]:cursor-not-allowed disabled:[&_:disabled]:opacity-50">
+        @if (Held)
+        {
+            @* Shown after a second, so that it does not flash on a page that is ready sooner. *@
+            <div data-nosnippet
+                 class="pointer-events-none fixed bottom-4 right-4 z-(--z-toast) w-72 rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-3 text-sm text-(--color-text) shadow-prominent transition-opacity delay-1000 starting:opacity-0">
+                This page is still loading. Its fields and buttons will work in a moment.
+            </div>
+        }
+        @ChildContent
+    </fieldset>
+</CascadingValue>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private bool _released;
+
+    private bool Held => !_released && AssignedRenderMode is not null && !RendererInfo.IsInteractive;
+
+    /// <summary>
+    /// Frees every control of the page, the header's too, so it is only for content shown in place of the whole page whose
+    /// forms post to an endpoint by themselves.
+    /// </summary>
+    public void Release()
+    {
+        _released = true;
+        StateHasChanged();
+    }
+}

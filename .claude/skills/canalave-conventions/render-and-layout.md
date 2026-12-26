@@ -139,6 +139,15 @@ disposal, and leaves what it announced itself alone. `MainLayout` cascades it on
 null while prerendering and in a component test that does not cascade one; a pair of such components is
 tested in `SaveBroadcastTests`.
 
+**What is typed or pressed before the page is interactive** (`SharedUI/Layout/HeldControls.razor`): the
+first interactive render replaces the prerendered elements, and with them whatever was typed or picked in
+them, so `MainLayout` disables every field and button of a page that will be interactive until it is, and
+says that the page is still loading. Links work throughout, and a page that never becomes interactive is not
+held. A component therefore disables nothing of its own for this. The cascaded `HeldControls.Release()` frees
+every control of the page, the header's included, so only content shown in place of the whole page, whose forms
+post to an endpoint by themselves, calls it as it initializes, as the mature-content gate does. Such a form
+beside other controls, as a Log out is, never does.
+
 **Layout-chrome concurrency (applies to both, and to any future chrome component):** these
 components render on *every* authenticated page and initialize/refresh **concurrently with each
 other and with the page dispatcher's own loads**. Services reachable from layout chrome must

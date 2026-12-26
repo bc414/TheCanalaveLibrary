@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0067
+next id: DF-0068
 
 ## Entries
 
@@ -393,3 +393,9 @@ next id: DF-0067
 - why: a vote that skips the account's lock is mixed with another of the same member, one that skips the poll's is deleted uncounted with an option an edit removes, or deadlocks with the poll's delete, and the account comes first because its deletion takes it before the polls it owns; `UnlockedReplacementTests` finds a method that takes votes away and adds others without any lock, not one that only adds or that takes the wrong one
 - code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Tests.Unit/UnlockedReplacementTests.cs
 - taken: 2026-12-24
+
+### DF-0067 · convention · Which content of a page may be used before the page is interactive
+- default: every field and button of a page that will be interactive is held until it is, and only content shown in place of the whole page, whose forms post to an endpoint by themselves, as the mature-content gate's do, may release them; a form that posts by itself beside other controls, as a Log out does, never releases them
+- why: what is typed or picked before then is lost, and a save stores the loaded values in its place; a release frees every control of the page, and `PrerenderedControlsTests` loads one page with a form and the gate, so a release on another page that has a form brings the loss back there and fails no test
+- code: TheCanalaveLibrary.SharedUI/Layout/HeldControls.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/ContentGate/ContentGateInterstitial.razor, TheCanalaveLibrary.Tests.Integration/PrerenderedControlsTests.cs, .claude/skills/canalave-conventions/render-and-layout.md
+- taken: 2026-12-25

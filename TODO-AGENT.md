@@ -1379,12 +1379,6 @@ next id: TA-0490
 - code: TheCanalaveLibrary.Server/Series/ServerSeriesReadService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs
 - added: 2026-12-24
 
-### TA-0463 · bug · What is typed or picked in a form before its page has become interactive is lost, and a save then stores the old values
-- do: on every page with a form, what a member types or picks right after a full load either counts once the page has become interactive or cannot be put in before then, with the wait shown; no save stores another value than the form showed when it was pressed without saying so
-- why: the server sends the form ready to use before the page answers to it, and the first interactive render puts the loaded values back over what was put in; seen by TA-0058's second look on 2026-12-24 on /settings, where two privacy choices made within about 0.1 seconds of the load and saved a second later left the profile open to all and its wall as it was; the other forms by reading, and the slower the connection the longer the gap; the keyboard's focus in the same moment is TA-0360's
-- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/PrivacySettingsForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.Server/Components/App.razor
-- added: 2026-12-24
-
 ### TA-0464 · bug · A story's refused submit still shows once a later save is refused by the form itself
 - do: in the story editor, a press of Save Changes takes away what an earlier press of a lifecycle button left there, also where the form's own check refuses the save, as DF-0037 asks of two controls of one component
 - why: the page clears it in `HandleValidSubmit`, which runs only once the form's check has passed; seen by TA-0428's second look on the circuit on 2026-12-24 at /story/10/edit, where `The story was not submitted, because your changes could not be saved. Title is required` stood on beside the field's own message, and where the author has put the first reason right it names one that no longer holds

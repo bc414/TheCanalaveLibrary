@@ -180,8 +180,10 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     // Live form fields — never persisted (editor-page rule: the form/viewmodel stays ephemeral);
-    // repopulated deterministically from LoadedSeries on every pass. The form isn't interactive
-    // during prerender, so nothing user-typed can be overwritten by that repopulation.
+    // repopulated deterministically from LoadedSeries on every pass. The layout disables the
+    // prerendered form (HeldControls), so nothing user-typed can be overwritten by that repopulation.
+    // CORRECTION (2026-12-25): this gave as the reason that the form isn't interactive during prerender. That kept nothing
+    // from being typed: a browser takes input in it all the same, and the repopulation then overwrote it.
     private string _name = string.Empty;
     private string? _description;
 

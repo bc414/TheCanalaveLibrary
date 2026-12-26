@@ -113,7 +113,9 @@
 
     // Editable row state — never persisted (form-input state); rebuilt deterministically from the
     // persisted Arcs list on every pass, so unsaved edits are the only thing hydration discards
-    // (and prerendered markup is never interactive, so there are none to discard).
+    // (and the layout disables the prerendered rows, HeldControls, so there are none to discard).
+    // CORRECTION (2026-12-25): this said there were none because prerendered markup is never interactive. There could be: a
+    // browser takes input in such rows all the same, and hydration discarded it.
     private readonly List<ArcRowModel> _rows = [];
     // Rows being saved or deleted. A second press on one is ignored, so no arc is added twice and no refusal answered
     // late stays over what the other press saved.

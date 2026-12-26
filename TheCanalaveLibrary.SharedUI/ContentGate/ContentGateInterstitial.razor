@@ -93,6 +93,10 @@
     /// </summary>
     [Parameter] public string? SubjectNoun { get; set; }
 
+    [CascadingParameter] private HeldControls? Controls { get; set; }
+
+    protected override void OnInitialized() => Controls?.Release(); // the two forms post without an interactive page
+
     private string ReturnUrl => "/" + Nav.ToBaseRelativePath(Nav.Uri);
 
     // "story"/"group"/"post" — never "work" (settled copy convention, 2026-07-19). A group

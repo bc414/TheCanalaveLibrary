@@ -179,8 +179,10 @@
                 return;
             }
 
-            // Seed the live form state from the source DTO. Safe to re-run on hydration: the
-            // prerendered form was static, so the user cannot have typed anything yet.
+            // Seed the live form state from the source DTO. Safe to re-run on hydration: the layout
+            // disables the prerendered form (HeldControls), so the user cannot have typed anything yet.
+            // CORRECTION (2026-12-25): this said that nothing could be typed because the prerendered form was static. It
+            // could: a browser takes input in a static form too, and this seeding then put the loaded values over it.
             _name         = EditSource.GroupName;
             _description  = EditSource.Description;
             _audienceType = EditSource.AudienceType;

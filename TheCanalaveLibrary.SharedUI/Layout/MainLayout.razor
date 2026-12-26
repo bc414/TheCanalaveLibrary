@@ -8,6 +8,7 @@
 
 @* None while prerendering, where the read a save would start outlives the request. *@
 <CascadingValue Value="@(RendererInfo.IsInteractive ? _saves : null)" IsFixed="true">
+<HeldControls>
 <div class="flex min-h-screen flex-col">
     <a href="#main-content"
        class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-(--z-sticky) focus:rounded-md focus:bg-(--color-surface-raised) focus:px-3 focus:py-2 focus:text-sm focus:shadow-medium">
@@ -75,6 +76,7 @@
 
     <ToastHost />
 </div>
+</HeldControls>
 </CascadingValue>
 
 @code {
