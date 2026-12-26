@@ -26,7 +26,7 @@ else
                         <span class="text-xs text-(--color-text-muted)">@vouch.DateVouched.ToString("MMM d, yyyy")</span>
                         @if (IsEditable)
                         {
-                            <button type="button"
+                            <button type="button" data-single-click
                                     class="text-xs text-danger hover:underline"
                                     @onclick="() => OnRemoveVouch.InvokeAsync(vouch.User.UserId)"
                                     aria-label="Remove vouch for @vouch.User.Username">

@@ -9,6 +9,9 @@
     @* Links to a place on their own page. Up here, since "Skip to content" can be followed before the
        scripts at the end of the body have loaded. *@
     <script src="_content/TheCanalaveLibrary.SharedUI/js/in-page-link.js"></script>
+    @* The second click of a double click on a button marked data-single-click. Up here, since on an account page it can
+       come before the scripts at the end of the body have loaded. *@
+    <script src="_content/TheCanalaveLibrary.SharedUI/js/single-click.js"></script>
     <ResourcePreloader/>
     <link rel="stylesheet" href="@Assets["app.css"]"/>
     @* Scoped-CSS bundle is named after the ASSEMBLY (TheCanalaveLibrary.Server), not the solution.

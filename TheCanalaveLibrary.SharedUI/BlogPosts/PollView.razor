@@ -201,7 +201,7 @@
             }
             @if (ShowArchiveToggle)
             {
-                <button type="button" disabled="@_busy" @onclick="ToggleArchiveAsync"
+                <button type="button" data-single-click disabled="@_busy" @onclick="ToggleArchiveAsync"
                         class="rounded-md border border-(--color-border) bg-(--color-surface) px-2.5 py-1 text-xs text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50">
                     @(Poll.IsArchived ? "Unarchive" : "Archive")
                 </button>

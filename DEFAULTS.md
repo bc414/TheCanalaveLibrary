@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0070
+next id: DF-0071
 
 ## Entries
 
@@ -410,4 +410,10 @@ next id: DF-0070
 - default: only for the claim or the setting the page showed: the request names it, as an outside account's address and handle or the setting under which a poll shows its voters' names, and its own statement or lock holds to it; where it has changed since, nothing is stored or sent and the refusal says so. The address of a story's outside link needs no naming, since another address is another row, nor does the account that link was compared with, since a link once verified stays so when its author gives another account
 - why: named by its id alone, a claim is decided on as it is by then, so a moderator verified an account nobody had looked at, and a vote was stored under a name its voter had been told would not show; a new one that names only the id compiles and passes every test
 - code: TheCanalaveLibrary.Core/Stories/IExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Core/BlogPosts/IPollWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
+- taken: 2026-12-26
+
+### DF-0070 · convention · What a double click does on a button that stores at once
+- default: it presses that button once and nothing else: the button carries `data-single-click` wherever its answer, accepted or refused, can bring another button that stores under the pointer, because its row leaves the list or its place, or a panel in it closes
+- why: once the first click is answered the next row moves up under the pointer, so the second one published a story and verified an account nobody had looked at; `SingleClickTests` of the unit tests finds an unmarked button that a loop draws and that writes, not one drawn by a component that each row has of its own or by a fragment, one that writes through a class instead of an interface, or one on an account page, and it does not see what an answer moves
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/single-click.js, TheCanalaveLibrary.Server/Components/App.razor, TheCanalaveLibrary.Tests.Unit/SingleClickTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
 - taken: 2026-12-26

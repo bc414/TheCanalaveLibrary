@@ -60,11 +60,11 @@
                                         <a href="/story/@req.TargetStoryId" class="font-medium text-(--color-action-ink) hover:underline">@req.TargetTitle</a>
                                     </span>
                                     <span class="ml-auto flex gap-2">
-                                        <button type="button" @onclick="() => HandleApproveAsync(req)" disabled="@_busy"
+                                        <button type="button" data-single-click @onclick="() => HandleApproveAsync(req)" disabled="@_busy"
                                                 class="rounded-md bg-(--color-action) px-3 py-1 text-xs font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50">
                                             Approve
                                         </button>
-                                        <button type="button" @onclick="() => HandleRejectAsync(req)" disabled="@_busy"
+                                        <button type="button" data-single-click @onclick="() => HandleRejectAsync(req)" disabled="@_busy"
                                                 class="rounded-md border border-(--color-border) px-3 py-1 text-xs text-(--color-danger) hover:bg-(--color-danger)/10 disabled:opacity-50">
                                             Reject
                                         </button>
@@ -105,7 +105,7 @@
                                         }
                                     </span>
                                     <span class="@StatusBadgeClass(link.Status) px-2 py-0.5 rounded-full text-xs font-medium">@StatusLabel(link.Status)</span>
-                                    <button type="button" @onclick="() => HandleRemoveAsync(link)" disabled="@_busy"
+                                    <button type="button" data-single-click @onclick="() => HandleRemoveAsync(link)" disabled="@_busy"
                                             class="ml-auto rounded px-2 py-1 text-xs text-(--color-danger) hover:bg-(--color-danger)/10 disabled:opacity-30">
                                         Remove
                                     </button>

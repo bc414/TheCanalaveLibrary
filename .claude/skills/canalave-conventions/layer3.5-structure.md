@@ -301,6 +301,12 @@ The aggravating pattern that turns a positional reuse into a bug is exactly the 
 cache guard — it caches on first render and then ignores all subsequent parameter updates. If you see
 that guard on a per-row field, add `@key` on the parent loop.
 
+## `data-single-click` on a Row's Button
+
+`DEFAULTS.md` says which buttons that store at once carry `data-single-click`. `SingleClickTests` of the
+unit tests finds an unmarked one that a loop draws; its header says which it passes over. A handler's own
+`_busy` check is still needed: it answers a second press while the first is on its way.
+
 ## Rich-Text Editor Shells — Separate Leaves, Not a Shared Abstraction
 
 `EditorView` (the raw Quill.js wrapper) is universal — see "Third-Party Wrapper Composite" above. The

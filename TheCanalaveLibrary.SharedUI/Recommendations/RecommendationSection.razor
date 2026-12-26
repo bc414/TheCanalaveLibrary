@@ -90,7 +90,7 @@ else
                         The recommendation is hidden from readers until they edit it — editing brings it right back.
                     </p>
                     <div class="mt-2 flex gap-2">
-                        <button type="button"
+                        <button type="button" data-single-click
                                 class="rounded-md border border-(--color-mission) px-3 py-1.5 text-sm text-(--color-mission) transition-colors hover:bg-(--color-mission)/10 disabled:opacity-50"
                                 disabled="@(_busy || string.IsNullOrWhiteSpace(_revisionNote))"
                                 @onclick="HandleRequestRevisionConfirmAsync">

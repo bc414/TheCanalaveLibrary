@@ -49,13 +49,13 @@
                                    class="w-16 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-2 py-1 text-sm text-(--color-text)"
                                    @bind="row.End" @bind:event="oninput"/>
                             <span class="ml-auto flex items-center gap-2">
-                                <button type="button"
+                                <button type="button" data-single-click
                                         class="rounded-md bg-(--color-action) px-2.5 py-1 text-xs font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
                                         disabled="@_rowsInFlight.Contains(row)"
                                         @onclick="() => SaveRowAsync(row)">@(row.StoryArcId is null ? "Add" : "Save")</button>
                                 @if (row.StoryArcId is not null)
                                 {
-                                    <button type="button"
+                                    <button type="button" data-single-click
                                             class="rounded-md px-2 py-1 text-xs text-(--color-danger) transition-colors hover:bg-(--color-danger)/10 disabled:opacity-50"
                                             disabled="@_rowsInFlight.Contains(row)"
                                             @onclick="() => DeleteRowAsync(row)">Delete</button>

@@ -62,7 +62,7 @@
                     <div class="flex items-center gap-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 opacity-70">
                         <TagChip Tag="s.TargetTag" />
                         <span class="text-xs text-(--color-text-muted)">@s.PendingRowCount pending</span>
-                        <button type="button" @onclick="() => UndismissAsync(s.TargetTag.TagId)"
+                        <button type="button" data-single-click @onclick="() => UndismissAsync(s.TargetTag.TagId)"
                                 class="ml-auto text-xs text-(--color-action-ink) hover:underline">
                             Restore
                         </button>

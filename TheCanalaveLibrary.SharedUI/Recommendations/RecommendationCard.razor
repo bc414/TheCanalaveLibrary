@@ -165,7 +165,7 @@
         @* Story-author-only: spotlight toggle *@
         @if (OnToggleHighlight.HasDelegate)
         {
-            <button type="button"
+            <button type="button" data-single-click
                     class="flex items-center gap-1 transition-colors @(Rec.IsHighlightedByAuthor ? "text-(--color-mission)" : "hover:text-(--color-mission)")"
                     aria-label="@(Rec.IsHighlightedByAuthor ? "Remove from Author's Picks" : "Add to Author's Picks")"
                     @onclick="() => OnToggleHighlight.InvokeAsync(Rec.RecommendationId)">
@@ -194,7 +194,7 @@
         }
         @if (OnUnblock.HasDelegate)
         {
-            <button type="button"
+            <button type="button" data-single-click
                     class="hover:text-(--color-text) transition-colors"
                     aria-label="Unblock this recommendation and restore it"
                     @onclick="() => OnUnblock.InvokeAsync(Rec.RecommendationId)">

@@ -25,12 +25,12 @@
                 that was never submitted.
             </span>
             <span class="flex gap-3">
-                <button type="button" class="font-semibold text-(--color-action-ink) underline hover:no-underline disabled:opacity-50"
+                <button type="button" data-single-click class="font-semibold text-(--color-action-ink) underline hover:no-underline disabled:opacity-50"
                         disabled="@_restoring"
                         @onclick="() => RestoreAsync(draft)">
                     Restore it
                 </button>
-                <button type="button" class="text-(--color-text-muted) underline hover:no-underline disabled:opacity-50"
+                <button type="button" data-single-click class="text-(--color-text-muted) underline hover:no-underline disabled:opacity-50"
                         disabled="@_restoring"
                         @onclick="() => DiscardAsync(draft)">
                     Discard

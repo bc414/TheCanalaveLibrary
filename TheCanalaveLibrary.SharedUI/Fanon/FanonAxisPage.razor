@@ -113,7 +113,7 @@
                                         </div>
                                         <ErrorAlert Message="@_linkError" ShowSignIn="@_linkErrorIsSessionExpired" />
                                         <div class="flex items-center gap-2">
-                                            <button type="button" @onclick="() => ConfirmLinkAsync(group)"
+                                            <button type="button" data-single-click @onclick="() => ConfirmLinkAsync(group)"
                                                     disabled="@(_inFlight.Contains(groupKey) || (_pickedTarget is null && string.IsNullOrWhiteSpace(_newTagName)))"
                                                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                                                 @(_pickedTarget is not null
@@ -139,7 +139,7 @@
                             }
                             else if (group.UnnotifiedAuthorCount > 0)
                             {
-                                <button type="button" @onclick="() => NotifyNewAsync(group, groupKey)"
+                                <button type="button" data-single-click @onclick="() => NotifyNewAsync(group, groupKey)"
                                         class="self-start text-xs text-(--color-action-ink) hover:underline">
                                     Notify @group.UnnotifiedAuthorCount new @(group.UnnotifiedAuthorCount == 1 ? "author" : "authors")
                                 </button>

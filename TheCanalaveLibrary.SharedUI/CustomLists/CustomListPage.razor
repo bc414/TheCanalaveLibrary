@@ -511,7 +511,7 @@ else
     // ── Owner per-card remove overlay (StoryDeck CardOverlay slot) ───────────────
 
     private RenderFragment<StoryListingDto>? OwnerRemoveOverlay => !IsOwner ? null : story =>
-        @<button type="button"
+        @<button type="button" data-single-click
                  class="pointer-events-auto rounded-full border border-(--color-border) bg-(--color-surface-raised) px-2 py-0.5 text-xs text-(--color-danger) shadow-medium transition-colors hover:bg-(--color-surface-hover)"
                  aria-label="@($"Remove {story.Title} from list")"
                  @onclick="() => RemoveStoryAsync(story.StoryId)">

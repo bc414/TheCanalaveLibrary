@@ -653,7 +653,7 @@ else
                                            class="truncate text-(--color-action-ink) hover:underline">@story.Title</a>
                                         @if (_currentUserRole == GroupRole.Admin)
                                         {
-                                            <button type="button"
+                                            <button type="button" data-single-click
                                                     aria-label="@($"Remove {story.Title} from {folder.Name}")"
                                                     class="shrink-0 text-(--color-danger) hover:underline disabled:opacity-50"
                                                     disabled="@IsFiling(groupStory.GroupStoryId)"

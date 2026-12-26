@@ -76,7 +76,7 @@
                         }
                         else
                         {
-                            <button type="button" @onclick="() => AdoptOneAsync(row.StoryId)"
+                            <button type="button" data-single-click @onclick="() => AdoptOneAsync(row.StoryId)"
                                     disabled="@_inFlight.Contains((TagId, EveryStory))"
                                     class="ml-auto rounded-md bg-(--color-action) px-3 py-1 text-xs font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                                 Adopt

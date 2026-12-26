@@ -21,7 +21,7 @@
                     <span class="rounded bg-(--color-surface-raised) px-1.5 py-0.5 text-xs font-semibold text-(--color-text-muted) ring-1 ring-(--color-border)">M</span>
                     <a href="@LinkFor(item)" class="text-(--color-action-ink) hover:underline">@item.Title</a>
                     <span class="text-xs text-(--color-text-muted)">@NounFor(item) · revealed @item.DateRevealed.ToString("yyyy-MM-dd")</span>
-                    <button type="button"
+                    <button type="button" data-single-click
                             class="ml-auto rounded-md px-2 py-0.5 text-xs text-(--color-danger) transition-colors hover:bg-(--color-surface-hover)"
                             disabled="@Busy"
                             @onclick="() => OnRemove.InvokeAsync(item)">

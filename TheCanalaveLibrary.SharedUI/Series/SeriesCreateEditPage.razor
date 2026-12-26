@@ -105,7 +105,7 @@
                                                 disabled="@(index == members.Count - 1 || _memberBusy)"
                                                 aria-label="Move down"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&darr;</button>
-                                        <button type="button" @onclick="() => HandleRemoveAsync(member.StoryId)"
+                                        <button type="button" data-single-click @onclick="() => HandleRemoveAsync(member.StoryId)"
                                                 disabled="@_memberBusy"
                                                 class="rounded px-2 py-1 text-xs text-(--color-danger) hover:bg-(--color-danger)/10 disabled:opacity-30">Remove</button>
                                     </li>

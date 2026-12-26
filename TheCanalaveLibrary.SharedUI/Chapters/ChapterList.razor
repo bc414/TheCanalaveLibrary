@@ -87,7 +87,7 @@
     else if (CanMarkRead)
     {
         <div class="flex items-center justify-end gap-3 px-3 py-2">
-            <button type="button"
+            <button type="button" data-single-click
                     class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink) disabled:opacity-50"
                     disabled="@(_marksInFlight.Count > 0)"
                     @onclick="() => MarkAllAsync(true)">Mark all read</button>
@@ -280,7 +280,7 @@
             <div class="relative flex items-center gap-2 px-3">
                 @if (CanMarkRead)
                 {
-                    <button type="button"
+                    <button type="button" data-single-click
                             class="@ReadToggleClasses(isRead)"
                             title="Mark read / unread"
                             aria-label="Mark read or unread"
