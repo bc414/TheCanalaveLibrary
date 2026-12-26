@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0512
+next id: TA-0513
 
 ## Entries
 
@@ -1490,4 +1490,10 @@ next id: TA-0512
 - do: reading to the end of a story's last published chapter marks the story completed where its author has marked it Completed by then, also when the page was read before that
 - why: the reading page asks the server only where the story was Completed when the page was read, and the server, which decides at the write since TA-0473, would store it; the reader has to open the chapter again and read to its end for the story to count; ordinary people acting at one moment cause it; older than TA-0473, whose reviewers saw it on 2026-12-26 by reading, not run
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.Core/Chapters/ChapterReadingDto.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs
+- added: 2026-12-26
+
+### TA-0512 · bug · An edit of a poll still being stored when its voters are told of an earlier one counts as told
+- do: an edit of a poll that was not yet stored when the sweep read the poll is told to the voters after a quiet half hour of its own, also where its time is earlier than the sweep's start: the sweep stamps the poll as told up to the edit it read (`LastEditedAt`), never up to its own start
+- why: an edit takes its time before it is stored, and the sweep writes the time it began itself, so an edit whose time is the earlier one and that is stored after the sweep's read never comes up again; ordinary people acting at one moment cause it, and it costs a voter who opens the notification before the edit is in, who sees the poll without it and is never told; seen by TA-0475's correctness reviewer on 2026-12-26 by reading, not run
+- code: TheCanalaveLibrary.Server/BlogPosts/PollEditNotificationSweeper.cs
 - added: 2026-12-26
