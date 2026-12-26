@@ -32,7 +32,7 @@ namespace TheCanalaveLibrary.Server;
 /// already-open session when a user is Suspended/Banned is a separate mechanism: a security-stamp bump in
 /// <c>ServerModerationWriteService.ApplyAccountActionAsync</c>, which two checks compare every 30 minutes, the
 /// cookie's by Identity's own <c>SecurityStampValidator</c> and a circuit's by
-/// <c>IdentityRevalidatingAuthenticationStateProvider</c>. See
+/// <c>IdentityRevalidatingAuthenticationStateProvider</c>; the account pages compare it at every request. See
 /// <c>canalave-conventions/security.md</c> "Account-Status Enforcement" for the full mechanism.</para>
 /// </summary>
 public class CanalaveSignInManager(
@@ -80,29 +80,45 @@ public class CanalaveSignInManager(
     }
 
     /// <summary>
-    /// The framework gives the account's newest stamp to whatever session of it asks, so one that a new password has
-    /// ended would pass the stamp check that is to end it. Only a session that was live before this request's own
-    /// changes to the account is renewed; any other is left as it is.
+    /// The account of a session that was live before this request's own changes to it, or null. The stamp check, the
+    /// account pages (the session cookie's events in Program.cs) and a renewal all ask here.
     ///
     /// <para>A form sent again before its first answer came, which the browser then drops with the new cookie in it,
     /// arrives with the old one. It is known by its antiforgery token, which only the page it was sent from holds, so
     /// neither another session nor a copy of this one's cookie passes for it.</para>
     /// </summary>
+    public override async Task<User?> ValidateSecurityStampAsync(ClaimsPrincipal? principal)
+    {
+        if (principal is null || await UserManager.GetUserAsync(principal) is not { } user) return null;
+
+        string? live = StampBeforeChanges(user);
+        return principal.FindFirstValue(Options.ClaimsIdentity.SecurityStampClaimType) == live
+            || (await FormTokenAsync() is { } form && renewedForms.Get<string>(form) == live)
+                ? user
+                : null;
+    }
+
+    /// <summary>
+    /// The framework gives the account's newest stamp to whatever session of it asks, so one that a new password has
+    /// ended would pass the stamp check that is to end it. Only a live session is renewed; any other is left as it is.
+    /// </summary>
     public override async Task RefreshSignInAsync(User user)
     {
-        string? before = ((CanalaveUserStore)store).StampBeforeChanges(user);
         AuthenticateResult session = await Context.AuthenticateAsync(AuthenticationScheme);
-        string? held = session.Principal?.FindFirstValue(Options.ClaimsIdentity.SecurityStampClaimType);
-        string? form = Context.Request.HasFormContentType
-            ? (await Context.Request.ReadFormAsync(Context.RequestAborted))[antiforgery.Value.FormFieldName]
-            : default(string);
-        if (held != before && (form is null || renewedForms.Get<string>(form) != before)) return;
+        if ((await ValidateSecurityStampAsync(session.Principal))?.Id != user.Id) return;
 
-        await base.RefreshSignInAsync(user);
-        // As long as the old cookie can pass for signed in: until its next stamp check.
-        if (form is not null && user.SecurityStamp != before)
+        // Before the new cookie is made, which takes time, since the second press can come within it. For as long as
+        // the old cookie can pass for signed in: until its next stamp check.
+        if (user.SecurityStamp != StampBeforeChanges(user) && await FormTokenAsync() is { } form)
             renewedForms.Set(form, user.SecurityStamp, TimeSpan.FromMinutes(30));
+        await base.RefreshSignInAsync(user);
     }
+
+    private string? StampBeforeChanges(User user) => ((CanalaveUserStore)store).StampBeforeChanges(user);
+
+    private async Task<string?> FormTokenAsync() => Context.Request.HasFormContentType
+        ? (await Context.Request.ReadFormAsync(Context.RequestAborted))[antiforgery.Value.FormFieldName]
+        : default(string);
 
     /// <summary>
     /// Every sign-in and every <c>RefreshSignInAsync</c> writes its session cookie here, and that one and

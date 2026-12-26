@@ -114,7 +114,9 @@
         </section>
     </div>
 
-    <EditForm Model="Input" FormName="delete-user" OnValidSubmit="OnValidSubmitAsync" method="post" class="flex flex-col gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
+    @* The account in the address is not whose is deleted, which is the session's own: a second press finds no session,
+       and by it is told that the account is gone (OnRedirectToLogin in Program.cs). *@
+    <EditForm Model="Input" FormName="delete-user" OnValidSubmit="OnValidSubmitAsync" method="post" action="@($"/Account/Manage/DeletePersonalData?{AccountQuery}={user?.Id}")" class="flex flex-col gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
         <DataAnnotationsValidator/>
         <ValidationSummary class="text-danger" role="alert"/>
         @if (requirePassword)
@@ -130,6 +132,8 @@
 </div>
 
 @code {
+    public const string AccountQuery = "account";
+
     private string? message;
     private User? user;
     private bool requirePassword;
@@ -166,17 +170,11 @@
             return;
         }
 
-        var userId = await UserManager.GetUserIdAsync(user);
-        var deleted = await DeletionService.DeleteUserAsync(user.Id);
-        if (!deleted)
-        {
-            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
-            return;
-        }
+        // False where another press of the button, whose answer the browser dropped, has deleted it meanwhile.
+        if (await DeletionService.DeleteUserAsync(user.Id))
+            Logger.LogInformation("User with ID '{UserId}' deleted themselves.", user.Id);
 
         await SignInManager.SignOutAsync();
-
-        Logger.LogInformation("User with ID '{UserId}' deleted themselves.", userId);
 
         // Not RedirectToCurrentPage(): this page is under the [Authorize] Manage section, and the
         // user is already signed out by this point — redirecting back here produced a bare 401

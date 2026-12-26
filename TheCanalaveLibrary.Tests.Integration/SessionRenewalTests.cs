@@ -2,7 +2,9 @@ using System.Net;
 using System.Text;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -182,7 +184,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
     }
 
     /// <summary>Signs the member in on the login page, in a browser that holds no session yet.</summary>
-    internal static async Task<Browser> SignInAsync(TestAppFactory factory, int userId)
+    internal static async Task<Browser> SignInAsync(WebApplicationFactory<Program> factory, int userId)
     {
         Browser browser = Open(factory);
         using IServiceScope scope = factory.Services.CreateScope();
@@ -193,7 +195,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         return browser;
     }
 
-    private static Browser Open(TestAppFactory factory)
+    internal static Browser Open(WebApplicationFactory<Program> factory)
     {
         CookieContainerHandler cookies = new();
         return new(factory, RefusedAccountChangeTests.ClientOfItsOwnAddress(factory, cookies), cookies);
@@ -201,7 +203,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
 
     /// <summary>Sends each form twice and passes on the second answer alone: a browser whose button is pressed again
     /// before the first answer comes drops that one, and the cookie in it.</summary>
-    private sealed class PressedTwice : DelegatingHandler
+    internal sealed class PressedTwice : DelegatingHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -210,7 +212,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         }
     }
 
-    internal sealed record Browser(TestAppFactory Factory, HttpClient Client, CookieContainerHandler Cookies) : IDisposable
+    internal sealed record Browser(WebApplicationFactory<Program> Factory, HttpClient Client, CookieContainerHandler Cookies) : IDisposable
     {
         /// <summary>Asks of the session cookie held now what the site asks of it every 30 minutes.</summary>
         public async Task<bool> PassesTheStampCheckAsync()
@@ -219,8 +221,9 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
                 .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
             string held = Cookies.Container.GetCookies(Client.BaseAddress!)[cookie.Cookie.Name!]!.Value;
             using IServiceScope scope = Factory.Services.CreateScope();
-            return await scope.ServiceProvider.GetRequiredService<SignInManager<User>>()
-                .ValidateSecurityStampAsync(cookie.TicketDataFormat.Unprotect(held)!.Principal) is not null;
+            SignInManager<User> signIn = scope.ServiceProvider.GetRequiredService<SignInManager<User>>();
+            signIn.Context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            return await signIn.ValidateSecurityStampAsync(cookie.TicketDataFormat.Unprotect(held)!.Principal) is not null;
         }
 
         public void Dispose() => Client.Dispose();

@@ -296,7 +296,8 @@ is the reference.
 ## Identity & Auth
 
 Cookie auth is configured for **401/403 status codes, not 302 redirects** (critical for WASM API
-calls). **401 is a session-expiry signal, not an authorization denial** — the API client reconstructs
+calls; the one exception, an account page's form: `layer5-wasm.md`).
+**401 is a session-expiry signal, not an authorization denial** — the API client reconstructs
 every 401 (the cookie handler's or a service's `InvalidOperationException`→401 arm alike) as
 `SessionExpiredException`, presented as "sign in again," never conflated with a genuine
 authenticated-but-forbidden 403 (`UnauthorizedAccessException`). See `error-handling.md` §"The API

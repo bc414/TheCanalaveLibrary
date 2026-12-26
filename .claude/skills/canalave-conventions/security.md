@@ -226,7 +226,8 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   which never sees the cookie, signs a live circuit out. The next sign-in then meets the now-blocking
   `CanSignInAsync`. No renewal in between keeps the session, since a renewed cookie would hold the new
   stamp. A `Warned` user is not logged out — the warning surfaces as a banner, not an ejection. The
-  30-minute ejection window is deliberate (`.claude/rules/features/identity.md`) — server-side
+  30-minute ejection window, for which the account pages alone do not wait (two bullets below), is
+  deliberate (`.claude/rules/features/identity.md`) — server-side
   enforcement holds throughout it regardless (every read/write still goes through
   `RequireModerator()`/owner checks and the blocked cookie).
 - **A new stamp ends every session of the account but the one the change was made in.** Most of Identity's
@@ -234,6 +235,11 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   removed outside sign-in) give it a new stamp, so a page that makes one calls `RefreshSignInAsync` after it,
   or the session it was made in ends too (`UnrenewedSessionTests`). Called in a session that a change
   elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`).
+- **An ended session changes nothing that signs its member in, and does not delete the account.** Until its
+  next stamp check it could give whoever holds it a way in that lasts, so under `/Account/Manage`, and for the
+  passkey options that its page asks for, the cookie's stamp is compared at every request
+  (`OnValidatePrincipal` in `Program.cs`). A page or an endpoint by which a session does either goes under that
+  path (`AccountChangePlaceTests`); whatever else a session may do, an ended one can do until that check.
 - **`AccountStatusBanner` is responsive via a live per-navigation read, not the claim**
   (`identity-and-authorization.md` §"Account Status Is Display-Only, Read Live"; why it renders
   Suspended and Banned too: `.claude/rules/features/identity.md`). **`RefreshSignInAsync` was

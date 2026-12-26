@@ -77,6 +77,8 @@ public sealed class HttpRateLimitTests(PostgresFixture postgres) : IntegrationTe
     [InlineData("/Account/PasskeyCreationOptions")]
     public async Task PasskeyOptions_HaveALimitOfTheirOwn_ThatLeavesTheAuthFormsTheirs(string path)
     {
+        // The options for a new passkey are a member's alone, and one who is not is refused before the limiter counts.
+        SetIsolatedActiveUser(FakeActiveUserContext.AuthenticatedUser(await SeedUserAsync("adding-a-passkey"), showMatureContent: false));
         using HttpClient client = _factory.CreateClient();
 
         for (int i = 0; i < 30; i++)

@@ -177,10 +177,50 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
 
-    options.Events.OnRedirectToLogin = context =>
+    // A session that a new password has ended goes on until its next stamp check, up to 30 minutes later. In that time
+    // it could take the account over on the account pages, so there every request is checked, and the refused one asks
+    // to sign in again.
+    options.Events.OnValidatePrincipal = async context =>
     {
-        context.Response.StatusCode = 401;
-        return Task.CompletedTask;
+        await SecurityStampValidator.ValidatePrincipalAsync(context);
+
+        HttpContext http = context.HttpContext;
+        // The page that asks to sign in is a second run of the refused request, under another path.
+        PathString path = http.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath ?? http.Request.Path;
+        // The passkey options too, or the member's device would keep a passkey that the page then refuses.
+        if ((path.StartsWithSegments("/Account/Manage") || path.StartsWithSegments("/Account/PasskeyCreationOptions"))
+            && await http.RequestServices.GetRequiredService<SignInManager<User>>()
+                .ValidateSecurityStampAsync(context.Principal) is null)
+        {
+            context.RejectPrincipal();
+        }
+    };
+    options.Events.OnRedirectToLogin = async context =>
+    {
+        HttpContext http = context.HttpContext;
+        HttpRequest request = context.Request;
+        if (!HttpMethods.IsPost(request.Method) || !request.Path.StartsWithSegments("/Account/Manage"))
+        {
+            context.Response.StatusCode = 401;
+            return;
+        }
+
+        // An account page's form. The status page answers a GET alone, so a bare 401 would be a blank page.
+        SignInManager<User> signIn = http.RequestServices.GetRequiredService<SignInManager<User>>();
+        string? deleting = request.Query[DeletePersonalData.AccountQuery];
+        if (deleting is not null && await signIn.UserManager.FindByIdAsync(deleting) is null)
+        {
+            // The account's deletion, pressed again after it was done. The browser may have dropped the first answer,
+            // and the sign-out with it; a form sent from another site brings no cookie, and signs nobody out.
+            if (request.Cookies.ContainsKey(context.Options.Cookie.Name!)) await signIn.SignOutAsync();
+            context.Response.Redirect("/Account/AccountDeleted");
+            return;
+        }
+
+        IdentityRedirectManager.PassOn("Error: That was not done. Please sign in again to manage your account.", http);
+        bool isPage = http.GetEndpoint()?.Metadata.GetMetadata<IHttpMethodMetadata>()?
+            .HttpMethods.Contains(HttpMethods.Get) is true;
+        context.Response.Redirect(SignInLink.Href(isPage ? request.Path.Value! : "/Account/Manage"));
     };
     options.Events.OnRedirectToAccessDenied = context =>
     {

@@ -41,12 +41,17 @@ public sealed class IdentityRedirectManager(NavigationManager navigationManager)
         RedirectTo(newUri);
     }
 
-    /// <summary>The message repeats nothing the request's address carries: a link on another site would choose it.</summary>
+    /// <inheritdoc cref="PassOn"/>
     public void RedirectToWithStatus(string uri, string message, HttpContext context)
     {
-        context.Response.Cookies.Append(StatusCookieName, message, StatusCookieBuilder.Build(context));
+        PassOn(message, context);
         RedirectTo(uri);
     }
+
+    /// <summary>Has the next page's <c>StatusMessage</c> show the message, which repeats nothing the request's address
+    /// carries: a link on another site would choose it.</summary>
+    public static void PassOn(string message, HttpContext context) =>
+        context.Response.Cookies.Append(StatusCookieName, message, StatusCookieBuilder.Build(context));
 
     private string CurrentPath => navigationManager.ToAbsoluteUri(navigationManager.Uri).GetLeftPart(UriPartial.Path);
 

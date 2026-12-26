@@ -105,5 +105,5 @@ is real.
 
 `CanalaveSignInManager.RefreshSignInAsync` remembers in process memory each account form that renewed its
 session, so that the same form, sent again before its first answer came, renews it too. At N≥2 a second press
-that lands on another node is not recognized, as after a restart at N=1: the change is stored, and that
-session ends at its next stamp check.
+that lands on another node is not recognized, as after a restart at N=1: the change is stored, and that press
+is asked to sign in again.

@@ -70,7 +70,8 @@ Minimal-API endpoints in a feature-cluster extension class —
   (no `DbContext`); return `202 Accepted`. See `layer2-services.md` §"Signal Buffering".
 - **Cookie auth returns 401/403, not 302 redirects** — configured in `Program.cs`
   (`ConfigureApplicationCookie` `OnRedirectToLogin`/`OnRedirectToAccessDenied`); required so
-  WASM API calls fail cleanly.
+  WASM API calls fail cleanly. The one exception is no API call: an account page's form (a POST under
+  `/Account/Manage`) is sent on to the sign-in page, since a bare 401 to a form is a blank page.
 - **Read auth is a per-endpoint judgment call, not mechanical.** Public iff the page(s) consuming
   the read are public (mirror the existing page's `[Authorize]`/anonymous status); otherwise
   `RequireAuthorization()`. A read of the viewer's own state that a public page makes only when signed

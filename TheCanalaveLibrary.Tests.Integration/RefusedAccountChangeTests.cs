@@ -6,6 +6,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -214,7 +215,7 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
 
     /// <summary>A browser that posts from an address of its own: the shared host's one is near the edge limit on
     /// account posts (HttpRateLimitTests).</summary>
-    internal static HttpClient ClientOfItsOwnAddress(TestAppFactory factory, CookieContainerHandler? cookies = null)
+    internal static HttpClient ClientOfItsOwnAddress(WebApplicationFactory<Program> factory, CookieContainerHandler? cookies = null)
     {
         IPAddress address = new(Guid.NewGuid().ToByteArray());
         cookies ??= new();
