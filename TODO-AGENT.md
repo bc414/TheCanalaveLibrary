@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0496
+next id: TA-0498
 
 ## Entries
 
@@ -1508,4 +1508,16 @@ next id: TA-0496
 - do: `ServerRevisit.PageLoads` loads each page in server mode however slow the machine is
 - why: with all six classes of the tier on one core, each of the four that ran failed with `rendered by WebAssembly, expected Server`, while the other classes' loads passed; never seen in a full check; seen by TA-0132's builder on 2026-12-26; by reading, a revisit has the bundle in its HTTP cache, so clearing Blazor's `blazor-resource-hash` entry does not keep the runtime from being ready first
 - code: TheCanalaveLibrary.Tests.Smoke/SmokeBrowser.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
+- added: 2026-12-26
+
+### TA-0496 · bug · A page opened after a ban, or after a new password, can keep its session up to half an hour longer than the rest
+- do: once an account's sessions are ended, by a ban, a suspension or a new password set elsewhere, a page that runs on the server ends with the session's cookie, within 30 minutes of the change, however late in that time it was opened; the 30 minutes themselves stay as they are
+- why: a page on the server checks the security stamp 30 minutes after it was opened and does not know when its cookie was last checked, so one opened in the 29th minute after a ban stays signed in, and saves what the member does, until the 59th; seen by TA-0271's builder on 2026-12-26 on the running app with both checks set to 90 seconds for the test: a page opened 56 seconds after the ban stayed signed in until about 146 seconds after it, and an unfollow pressed there once the cookie had ended was stored; a page in WebAssembly is not touched, since each of its requests carries the cookie; older than that item
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs
+- added: 2026-12-26
+
+### TA-0497 · bug · A session that a new password was meant to end renews itself and stays signed in for good
+- do: once an account's sessions are ended, by a new password or anything else that changes its security stamp, no other session it holds is renewed: each ends within the stamp check's 30 minutes whatever is opened or saved in it, while the session the change was made in stays signed in
+- why: `RefreshSignInAsync` writes the account's newest stamp into any session of an account that may sign in and never asks whether that session's own stamp is still the stored one, so whoever holds a second session, a thief among them, and opens /content-gate/refresh-claims, flips the mature-content choice or saves an account page within 30 minutes of the owner's new password goes on reading and writing as the owner; the account pages change the stamp themselves before they renew, so the session has to be asked before the change, not at the renewal; seen on 2026-12-26 by TA-0271's correctness reviewer on the running app, by refresh-claims and by the profile form, and by its finisher in a throwaway test; older than that item
+- code: TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ChangePassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Index.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ResetAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor
 - added: 2026-12-26
