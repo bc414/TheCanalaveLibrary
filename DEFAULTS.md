@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0074
+next id: DF-0075
 
 ## Entries
 
@@ -197,10 +197,10 @@ next id: DF-0074
 - taken: 2026-12-24
 
 ### DF-0033 · convention · How a write answers a parent deleted between its check and its insert
-- default: a write that stores a row naming a story, a chapter, a post, a comment, an account or any other row the site deletes answers one deleted after its check as the same call does once it is gone, never with the foreign key's 500: it catches that key's failure by the constraint's name, or looks for the parent again under the lock it took on it first, or, where it takes a set of them, locks those still there (`FOR KEY SHARE`) before it inserts and leaves the others out
+- default: a write that stores a row naming a story, a chapter, a post, a comment, an account or any other row the site deletes answers one deleted after its check as the same call does once it is gone, never with the foreign key's 500: it catches that key's failure by the constraint's name, or looks for the parent again under the lock it took on it first, or, where it takes a set of them, locks those still there (`FOR KEY SHARE` or stronger) before it inserts and leaves the others out
 - why: the foreign key keeps the data whole but answers with a 500 and an Error line, and takes back the rows written beside it; `ParentDeletedMidWriteTests` catches a new foreign key but not a new write through a key it already lists
 - code: TheCanalaveLibrary.Tests.Integration/ParentDeletedMidWriteTests.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadMarkWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
-- taken: 2026-12-22
+- taken: 2026-12-26
 
 ### DF-0034 · convention · Whether text typed in a plain text box is ever treated as HTML
 - default: text typed in a plain text box never passes through the HTML sanitizer and is stored with its signs unencoded, and every surface prints it as text, never as markup (`RichTextView`, `MarkupString`) and never through a step that reads it as HTML, such as `SocialDescriptionHelper.Clean`; only rich text, written in an `EditorView` or converted by an import, is sanitized on save and rendered as markup
@@ -434,4 +434,10 @@ next id: DF-0074
 - default: what the button said as it was drawn, which the markup hands on with the press: a second press on it as it still stands leaves what the first one did, and no handler turns over what the component holds by the time the press comes
 - why: on a circuit the browser shows an answer a round trip late, so the second of two quick clicks on Follow took the follow back without a word, and on a list's Make public it would have it private again; `OnOffButtonTests` of the unit tests finds a button that says one of two things and whose press hands on nothing that the markup has named, not a handler that is given the value or the row and turns over another, nor a button that says it by its color alone, and `SecondPressTests` of the component tests holds it for the buttons it lists
 - code: TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationCard.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Stories/PairingBuilder.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionButton.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.Tests.Unit/OnOffButtonTests.cs, TheCanalaveLibrary.Tests.RazorComponents/SecondPressTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
+- taken: 2026-12-26
+
+### DF-0074 · convention · In what order a transaction locks accounts and conversations
+- default: accounts come before conversations, also where a row to be stored only names the account, as a message names its sender (`FOR KEY SHARE`); and a transaction that changes several accounts or several conversations, or locks them as a change does (`FOR NO KEY UPDATE` or stronger), takes them by id
+- why: a notification holds its recipients' accounts, taken by id, until it is stored, and an account's deletion holds the account and then takes its conversations by id, so a write that takes them in another order deadlocks with either; nothing fails when a new write takes them in another
+- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationWriteService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Server/Identity/UserActivityFlusher.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs
 - taken: 2026-12-26

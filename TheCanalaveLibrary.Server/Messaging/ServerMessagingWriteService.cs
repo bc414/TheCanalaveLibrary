@@ -119,25 +119,37 @@ public class ServerMessagingWriteService(
         if (errors.Count > 0)
             throw new MessagingValidationException(errors);
 
-        // Guard: current user must be a participant in this conversation.
-        if (!await writeDb.ConversationParticipants
-                .AnyAsync(cp => cp.ConversationId == conversationId && cp.UserId == senderId))
-            throw new KeyNotFoundException($"Conversation {conversationId} not found.");
-
         // Sanitize-once-on-save.
         string sanitizedMessage = sanitizer.Sanitize(messageHtml);
 
-        var message = new PrivateMessage
+        PrivateMessage message = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            ConversationId = conversationId,
-            SenderUserId = senderId,
-            MessageText = sanitizedMessage,
-            DateSent = DateTime.UtcNow
-        };
-        // The sender's own read mark stays: their own messages never count as unread, and one from the other party that
-        // came in since they opened the conversation has not been shown to them.
-        writeDb.PrivateMessages.Add(message);
-        await writeDb.SaveChangesAsync();
+            // A conversation's messages are stored one after the other, each given its id and its time under the lock: a read
+            // mark goes up to the newest one shown, so one stored after that with a lower id or an earlier time would be
+            // marked read unseen. The sender's account first, as its deletion locks it before its conversations.
+            await writeDb.Database.ExecuteSqlAsync($"""
+                SELECT 1 FROM "AspNetUsers" WHERE id = {senderId} FOR KEY SHARE;
+                SELECT 1 FROM conversations WHERE conversation_id = {conversationId} FOR NO KEY UPDATE
+                """);
+
+            // Guard: current user must be a participant in this conversation.
+            if (!await writeDb.ConversationParticipants
+                    .AnyAsync(cp => cp.ConversationId == conversationId && cp.UserId == senderId))
+                throw new KeyNotFoundException($"Conversation {conversationId} not found.");
+
+            PrivateMessage stored = new()
+            {
+                ConversationId = conversationId,
+                SenderUserId = senderId,
+                MessageText = sanitizedMessage,
+                DateSent = DateTime.UtcNow
+            };
+            // The sender's own read mark stays: their own messages never count as unread, and one from the other party that
+            // came in since they opened the conversation has not been shown to them.
+            writeDb.PrivateMessages.Add(stored);
+            await writeDb.SaveChangesAsync();
+            return stored;
+        });
         EnqueueNewMessageEmail(message.MessageId);
 
         // Resolve sender display info for the returned DTO (write-side read, read after commit).
@@ -161,8 +173,8 @@ public class ServerMessagingWriteService(
         int? viewerId = ActiveUser.UserId;
         if (viewerId is null) return;   // anonymous — no-op
 
-        // The other party's alone, which are all that is ever unread: a message of the viewer's own can be
-        // later than one of theirs that is still being stored.
+        // The other party's alone, which are all that is ever unread. All of theirs up to that id were stored before it
+        // was shown (SendMessageAsync's lock).
         DateTime? newestShown = await writeDb.PrivateMessages
             .Where(m => m.ConversationId == conversationId && m.SenderUserId != viewerId && m.MessageId <= newestMessageId)
             .MaxAsync(m => (DateTime?)m.DateSent);

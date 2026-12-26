@@ -314,6 +314,28 @@ public class NotificationServiceTests(PostgresFixture postgres) : IntegrationTes
         (await client.GetNotificationsAsync(1, 10)).Select(n => n.IsRead).Should().Equal(false, true, true);
     }
 
+    [Fact]
+    public async Task MarkAllAsReadAsync_LeavesOneStillBeingStoredWhenTheFeedWasRead_AndTheOneMadeAfterIt()
+    {
+        int actorB = await SeedUserAsync("NS-F");
+        await CallNotifyNewFollowerAsync(_recipientId, _actorId);
+        SetActiveUser(_recipientId);
+        ClientNotificationWriteService client = new(Factory.CreateClient());
+        NotificationFeedDto feed = null!;
+
+        await WhileBeingStoredAsync<ServerNotificationWriteService>(
+            first: s => s.NotifyNewVouchAsync(_recipientId, _actorId),
+            second: () => CallNotifyNewFollowerAsync(_recipientId, actorB),
+            meanwhile: async () => feed = await CallGetFeedAsync());
+        await client.MarkAllAsReadAsync(feed.NewestId);
+
+        NotificationDto[] stored = await client.GetNotificationsAsync(1, 10);
+        stored.Should().HaveCount(3);
+        stored.Where(n => n.IsRead).Select(n => n.NotificationId).Should().Equal(feed.Items.Select(n => n.NotificationId),
+            "only what the feed showed is marked");
+        (await CallGetFeedAsync()).NewestId.Should().Be(stored[0].NotificationId, "the next Mark all read takes in both");
+    }
+
     // ── Settings: GetSettingsAsync ───────────────────────────────────────────────
 
     [Fact]

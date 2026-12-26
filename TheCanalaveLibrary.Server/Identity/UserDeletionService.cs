@@ -127,9 +127,9 @@ public class UserDeletionService(
             // uncommitted participant row, neither deletes the conversation, and both commit an empty
             // one that nothing reaches later. With the row lock the second deletion waits here, and its
             // step 8 then sees the first one's committed delete. NO KEY UPDATE is the weakest lock two
-            // deleters conflict on — a surviving participant's message insert (the FK's KEY SHARE) never
-            // waits on it — and the id order keeps two deleters who share several conversations from
-            // deadlocking on them (cross-cutting.md §"Account deletion").
+            // deleters conflict on, and the id order keeps two deleters who share several conversations from
+            // deadlocking on them (cross-cutting.md §"Account deletion"). A message being sent takes it too, and
+            // its sender's account first, as here, or the two would deadlock.
             List<int> conversationIds = await writeDb.Database
                 .SqlQuery<int>($"""
                     SELECT c.conversation_id AS "Value"

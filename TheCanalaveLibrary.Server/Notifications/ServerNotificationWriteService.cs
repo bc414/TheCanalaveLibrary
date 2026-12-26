@@ -78,8 +78,7 @@ public class ServerNotificationWriteService(
             .ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true));
     }
 
-    // Known gap: an id is given at the insert, so a notification still being stored when the list was read can have a lower
-    // id than the newest there, and is then marked with it though it was not shown.
+    // All of the user's notifications up to that id were stored before it was shown (CreateCoreAsync's lock).
     public async Task MarkAllAsReadAsync(long newestId)
     {
         int userId = ActiveUser.RequireUserId();
@@ -528,11 +527,13 @@ public class ServerNotificationWriteService(
 
         List<Notification> rows = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // Only the accounts still there, locked until the commit as the rows' own FK checks lock them:
-            // one deleted meanwhile would otherwise fail every recipient's row.
+            // Only the accounts still there: one deleted meanwhile would otherwise fail every recipient's row.
+            // The lock has the next notification to any of them wait until the commit, so that a recipient's are given
+            // their ids in the order they are stored: Mark all read goes up to the newest one shown, and one stored after
+            // that with a lower id would be marked read unseen.
             int?[] accountIds = [.. fresh.Keys, sourceUserId];
             HashSet<int> present = [.. await writeDb.Database.SqlQuery<int>($"""
-                SELECT id AS "Value" FROM "AspNetUsers" WHERE id = ANY({accountIds}) ORDER BY id FOR KEY SHARE
+                SELECT id AS "Value" FROM "AspNetUsers" WHERE id = ANY({accountIds}) ORDER BY id FOR NO KEY UPDATE
                 """).ToListAsync()];
 
             List<Notification> stored = fresh

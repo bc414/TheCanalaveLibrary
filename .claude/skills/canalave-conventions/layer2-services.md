@@ -1707,7 +1707,7 @@ transport and the outbound pipeline (§"Outbound email pipeline" → "Feature-ow
 - **The suppression watermark, `ConversationParticipant.LastNotifiedTimestamp`** (nullable).
   Written only by the composer's after-send hook, set-based. No other code assigns it.
 
-**Enqueue** after the send's `SaveChangesAsync`. The message row is the contract and mail is the
+**Enqueue** after the send's commit. The message row is the contract and mail is the
 side channel: a buffer at capacity logs an Error and drops the item; it never fails the send.
 `INotificationProducer` is not injected.
 
@@ -2396,7 +2396,7 @@ every write to those rows takes first, or catch the key by its name (`DbErrors.I
 placed in `UniqueKeyTakenMidWriteTests`, and a new write to one that is there gets a case. The catch for a parent deleted between its check and the
 insert names the constraint too, answered as the check answers a missing one; a write that locks the parent first may look for it
 again under the lock instead, and one that takes a set of parents locks them
-(`FOR KEY SHARE`, by id) before it inserts and leaves out those already gone. A new foreign key to a row
+(`FOR KEY SHARE` or stronger, by id) before it inserts and leaves out those already gone. A new foreign key to a row
 the site deletes is placed in `ParentDeletedMidWriteTests`. A username, an address, an outside sign-in,
 an authenticator token or a passkey stored through Identity needs no catch: `CanalaveUserStore` returns
 its refusal (`AccountKeyTakenMidSaveTests`). Any other key of the account tables, a role given twice at

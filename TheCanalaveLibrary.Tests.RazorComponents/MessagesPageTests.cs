@@ -165,8 +165,8 @@ public class MessagesPageTests : BunitContext
             "the archived sidebar list must be refreshed after mark-read, not left stale");
     }
 
-    /// <summary>The viewer's own message can be the last one shown and have the lower id, both sent at one moment, or a
-    /// higher one than a message of the other party's that is still being stored.</summary>
+    /// <summary>Only the other party's messages are ever unread, so the newest of theirs is named, whatever ids the
+    /// viewer's own have and wherever they stand.</summary>
     /// <param name="shown">The ids, oldest first; the viewer's own are negative.</param>
     [Theory]
     [InlineData(9, 5, 9, -8)]

@@ -17,7 +17,7 @@ public interface INotificationWriteService : INotificationReadService
 
     /// <summary>
     /// Marks the current user's unread notifications as read, up to <paramref name="newestId"/>: the newest there was
-    /// when the caller read its list, so that one with a later id, which the user has not been shown, stays unread.
+    /// when the caller read its list, so that one not yet stored then, which the user has not been shown, stays unread.
     /// </summary>
     Task MarkAllAsReadAsync(long newestId);
 

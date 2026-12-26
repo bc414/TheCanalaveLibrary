@@ -306,6 +306,45 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
         (await unread()).Should().Be(0, "a tab that shows less puts nothing back");
     }
 
+    [Theory]
+    [InlineData(true, 2)]  // the other party sends two at one moment
+    [InlineData(false, 1)] // each of the two sends one
+    public async Task AMessageStillBeingStoredWhenTheThreadWasRead_StaysUnread(bool bothTheirs, int unread)
+    {
+        int convId = await CallStartAsync("Subject", "<p>First</p>");
+        ConversationThreadDto thread = null!;
+        SetActiveUser(_recipientId);
+
+        await WhileBeingStoredAsync<ServerMessagingWriteService>(
+            first: s => s.SendMessageAsync(convId, "<p>Being stored</p>"),
+            second: () =>
+            {
+                if (!bothTheirs) SetActiveUser(_senderId);
+                return CallSendAsync(convId, "<p>Sent after it</p>");
+            },
+            meanwhile: async () =>
+            {
+                SetActiveUser(_senderId);
+                using IServiceScope scope = Factory.Services.CreateScope();
+                thread = await scope.ServiceProvider.GetRequiredService<IMessagingReadService>().GetConversationThreadAsync(convId, 1, 30);
+            });
+        // As the page names it: the other party's highest id shown, or its own where none of theirs is.
+        await CallMarkReadAsync(convId, thread.Messages.MaxBy(m => (!m.IsOwnMessage, m.MessageId))!.MessageId);
+
+        (await CallGetConversationsAsync()).Single().UnreadCount.Should().Be(unread, "the thread showed none of the other party's");
+    }
+
+    [Fact]
+    public async Task AMessageSentWhileItsSendersAccountIsLocked_WaitsWithoutHoldingTheConversation()
+    {
+        int convId = await CallStartAsync("Subject", "<p>First</p>");
+
+        // As the sender's account deletion does, which locks its conversations after the account.
+        await WhileUncommittedAsync($"SELECT 1 FROM \"AspNetUsers\" WHERE id = {_senderId} FOR UPDATE",
+            () => CallSendAsync(convId, "<p>Second</p>"),
+            then: "SELECT 1 FROM conversations FOR NO KEY UPDATE NOWAIT");
+    }
+
     // ── SetArchivedAsync ──────────────────────────────────────────────────────────
 
     [Fact]
@@ -603,11 +642,11 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
         return await svc.SendMessageAsync(conversationId, messageHtml);
     }
 
-    private async Task CallMarkReadAsync(int conversationId)
+    private async Task CallMarkReadAsync(int conversationId, long newestMessageId = long.MaxValue)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IMessagingWriteService svc = scope.ServiceProvider.GetRequiredService<IMessagingWriteService>();
-        await svc.MarkConversationReadAsync(conversationId, long.MaxValue);
+        await svc.MarkConversationReadAsync(conversationId, newestMessageId);
     }
 
     private async Task CallSetArchivedAsync(int conversationId, bool archived)

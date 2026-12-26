@@ -24,15 +24,18 @@ public sealed class UserActivityFlusher(
         CanalaveTelemetry.UserActivity.FlushBatchSize, CanalaveTelemetry.UserActivity.FlushDuration,
         failureTemplate: "User-activity flush failed; {BatchSize} entries restored to the buffer for retry.")
 {
-    // No locked join needed (unlike the INSERT-based flushers): this is an UPDATE ... FROM, which
-    // naturally no-ops for a user_id that no longer exists (mid-window account deletion) rather
-    // than failing the batch.
+    // Locked by id, as a notification locks its recipients, or the two could deadlock. A user_id that no longer
+    // exists (mid-window account deletion) drops out of the join rather than failing the batch.
     private const string UpsertSql =
         """
         UPDATE "AspNetUsers" u
         SET last_active_utc = GREATEST(u.last_active_utc, x.last_active_utc)
-        FROM unnest(@user_ids, @stamps) AS x(user_id, last_active_utc)
-        WHERE u.id = x.user_id
+        FROM (
+            SELECT a.id, p.last_active_utc
+            FROM unnest(@user_ids, @stamps) AS p(user_id, last_active_utc)
+            JOIN "AspNetUsers" a ON a.id = p.user_id
+            ORDER BY a.id FOR NO KEY UPDATE OF a) x
+        WHERE u.id = x.id
         """;
 
     protected override Task WriteAsync(ApplicationDbContext writeDb, List<(int UserId, DateTime LastActiveUtc)> batch, CancellationToken cancellationToken)

@@ -1,7 +1,9 @@
+using System.Data.Common;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -485,6 +487,37 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         }
         await change.CommitAsync();
         await writing;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="meanwhile"/> while <paramref name="first"/>'s write is held just before its commit and
+    /// <paramref name="second"/>, begun after it, has been stored or waits for it. Then both end.
+    /// </summary>
+    protected async Task WhileBeingStoredAsync<TService>(Func<TService, Task> first, Func<Task> second, Func<Task> meanwhile)
+        where TService : notnull
+    {
+        Task next = null!;
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (TService service, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<TService>(scope, ConnectionString, new BeforeTheCommit(async () =>
+            {
+                next = second();
+                (await WaitUntilAsync(async () => next.IsCompleted || await AnyLockWaitAsync())).Should().BeTrue();
+                await meanwhile();
+            }));
+        await using (writeDb)
+            await first(service);
+        await next;
+    }
+
+    private sealed class BeforeTheCommit(Func<Task> run) : DbTransactionInterceptor
+    {
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
+            TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            await run();
+            return result;
+        }
     }
 
     /// <summary>Polls <paramref name="condition"/> every 50 ms for up to 10 s; false on timeout.</summary>

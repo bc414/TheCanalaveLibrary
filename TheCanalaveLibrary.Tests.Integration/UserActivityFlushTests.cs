@@ -71,6 +71,21 @@ public class UserActivityFlushTests(PostgresFixture postgres) : IntegrationTestB
         await flush.Should().NotThrowAsync("the UPDATE ... FROM naturally no-ops for a missing user_id");
     }
 
+    [Fact]
+    public async Task Flush_LocksTheAccountsById_AsANotificationToThemDoes()
+    {
+        int laterUserId = await SeedUserAsync();
+        await RecordActivityAsync(_userId);
+        await FlushAsync(); // rewrites its row, so that the lower id lies after the higher one in the table
+        await RecordActivityAsync(laterUserId);
+        await RecordActivityAsync(_userId);
+
+        await WhileUncommittedAsync($"SELECT 1 FROM \"AspNetUsers\" WHERE id = {_userId} FOR NO KEY UPDATE", FlushAsync,
+            then: $"SELECT 1 FROM \"AspNetUsers\" WHERE id = {laterUserId} FOR NO KEY UPDATE NOWAIT");
+
+        (await LoadLastActiveUtcAsync(laterUserId)).Should().NotBeNull();
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────────────
 
     private async Task RecordActivityAsync(int userId)
