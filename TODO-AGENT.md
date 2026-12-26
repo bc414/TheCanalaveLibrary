@@ -404,12 +404,6 @@ next id: TA-0496
 - code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-23
 
-### TA-0271 · bug · A banned or suspended member's open session can outlive the ban
-- do: once an account is banned or suspended, every session it holds open ends within the stamp check's 30 minutes, whatever the member does meanwhile: nothing that renews a sign-in (the mature-content choice, /content-gate/refresh-claims, the account pages) renews that of an account that may not sign in
-- why: `RefreshSignInAsync` writes the new security stamp into the session without asking whether the account may sign in, so a banned member who saves a change to the mature-content setting, or opens that address, inside the 30 minutes stays signed in; seen by TA-0219's builder on 2026-12-23 in a throwaway test, where the cookie renewed after a ban passed the stamp check with the account banned
-- code: TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
-- added: 2026-12-23
-
 ### TA-0272 · bug · Turning two-factor sign-in on or off, or only opening its setup page, signs the member out within half an hour
 - do: a member who opens the two-factor setup page for the first time, or turns two-factor sign-in on or off, stays signed in where they did it, as after a new password or a reset authenticator key, while the account's other sessions still end when it is turned on or off
 - why: all three writes change the security stamp, the first opening because it makes the authenticator key, and neither page renews the session, so the next stamp check, at most 30 minutes later, ends it, whatever the member is writing by then; seen on 2026-12-23 by TA-0219's builder in a throwaway test, where the member's cookie no longer passed the stamp check after two-factor sign-in was turned on or off and no new one was sent, and by its correctness reviewer on the running app, where the first opening changed the stamp and sent no new cookie

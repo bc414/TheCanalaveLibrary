@@ -1,8 +1,13 @@
+using System.Net;
 using System.Security.Claims;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -26,16 +31,18 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   because the latter's cookie-write step requires a live HttpContext that a plain DI scope
 ///   doesn't have — <c>PreSignInCheck</c>, where <c>CanSignInAsync</c> lives, is HttpContext-free).</item>
 ///   <item><see cref="ServerModerationWriteService.ApplyAccountActionAsync"/> bumps the security
-///   stamp on Suspend/Ban (kills any already-open session via the existing 30-min revalidation)
+///   stamp on Suspend/Ban (ends any already-open session at the next 30-minute stamp check)
 ///   but leaves it untouched on Warn.</item>
+///   <item><see cref="CanalaveSignInManager"/> renews a Warned member's real session cookie and never a
+///   Suspended or Banned one's, and <c>SignInAsync</c>, which asks nothing itself, makes a Banned one none.</item>
 ///   <item><see cref="ApplicationUserClaimsPrincipalFactory"/> bakes
 ///   <see cref="ActiveUserClaimTypes.AccountStatus"/> into the generated claims principal.</item>
 /// </list>
 /// </para>
 ///
-/// <b>What stays manual</b> (per testing.md "What stays manual"): the real end-to-end cookie
-/// write/expiry and the 30-minute <c>IdentityRevalidatingAuthenticationStateProvider</c> timing —
-/// this suite proves the stamp changes, not the wall-clock revalidation.
+/// <b>What stays manual</b> (per testing.md "What stays manual"): the cookie's expiry and the timing of
+/// the two 30-minute stamp checks, the cookie's and the circuit's — this suite proves the stamp changes,
+/// not the wall-clock revalidation.
 ///
 /// Tier: <b>Integration</b> (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
 /// </summary>
@@ -136,6 +143,23 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
         result.Succeeded.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(AccountStatusEnum.Active, true)]
+    [InlineData(AccountStatusEnum.Banned, false)]
+    public async Task SignInAsync_CalledDirectly_MakesNoSessionForABannedMember(AccountStatusEnum status, bool signsIn)
+    {
+        int userId = await SeedUserAsync();
+        await SetAccountStatusAsync(userId, status);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        SignInManager<User> signInManager = scope.ServiceProvider.GetRequiredService<SignInManager<User>>();
+        signInManager.Context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        User user = (await signInManager.UserManager.FindByIdAsync(userId.ToString()))!;
+
+        await signInManager.SignInAsync(user, isPersistent: false);
+
+        (signInManager.Context.Response.Headers.SetCookie.Count > 0).Should().Be(signsIn);
+    }
+
     // ── Security-stamp bump on Suspend/Ban (kills open sessions), not on Warn ────────
 
     [Fact]
@@ -186,6 +210,56 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
 
         string? stampAfter = await GetSecurityStampAsync(targetUserId);
         stampAfter.Should().Be(stampBefore, "a warning must not log the user out of an open session");
+    }
+
+    // ── A renewal of the session the member still holds ───────────────────────────
+
+    [Theory]
+    [InlineData(ModeratorActionType.WarnUser, "/Account/Manage/ChangePassword", true)]
+    [InlineData(ModeratorActionType.SuspendUser, "/content-gate/refresh-claims", false)]
+    [InlineData(ModeratorActionType.BanUser, "/content-gate/mature", false)]
+    [InlineData(ModeratorActionType.BanUser, "/Account/Manage/ChangePassword", false)]
+    public async Task ARenewal_NeverCarriesASuspendedOrBannedMembersSessionPastTheStampCheck(
+        ModeratorActionType action, string renewal, bool passes)
+    {
+        int modId = await SeedUserAsync("Moderator");
+        int userId = await SeedUserAsync("Renewing");
+        CookieContainerHandler cookies = new();
+        using HttpClient client = RefusedAccountChangeTests.ClientOfItsOwnAddress(Factory, cookies);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            string email = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.FindAsync(userId))!.Email!;
+            using HttpResponseMessage signedIn = await RefusedAccountChangeTests.SubmitAsync(client, "/Account/Login", "login",
+                new() { ["Input.Email"] = email, ["Input.Password"] = "Password123!" });
+            signedIn.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+        long reportId = await SeedReportAsync(ReportedEntityType.User, userId, modId);
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+        await GetModWriteService().ApplyAccountActionAsync(reportId, action, "rule violation",
+            action == ModeratorActionType.SuspendUser ? DateTime.UtcNow.AddDays(7) : null);
+        SetActiveUser(userId);
+
+        using HttpResponseMessage response = renewal switch
+        {
+            "/content-gate/refresh-claims" => await client.GetAsync(renewal + "?returnUrl=/"),
+            "/content-gate/mature" => await RefusedAccountChangeTests.SubmitAsync(client, "/Account/Manage", null,
+                new() { ["enable"] = "true", ["returnUrl"] = "/" }, sendTo: renewal),
+            _ => await RefusedAccountChangeTests.SubmitAsync(client, renewal, "change-password", new()
+            {
+                ["Input.OldPassword"] = "Password123!",
+                ["Input.NewPassword"] = "Password456!",
+                ["Input.ConfirmPassword"] = "Password456!",
+            }),
+        };
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        CookieAuthenticationOptions cookie = Factory.Services
+            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+        string held = cookies.Container.GetCookies(client.BaseAddress!)[cookie.Cookie.Name!]!.Value;
+        using IServiceScope check = Factory.Services.CreateScope();
+        User? validated = await check.ServiceProvider.GetRequiredService<SignInManager<User>>()
+            .ValidateSecurityStampAsync(cookie.TicketDataFormat.Unprotect(held)!.Principal);
+        (validated is not null).Should().Be(passes);
     }
 
     // ── Claim baking ──────────────────────────────────────────────────────────────

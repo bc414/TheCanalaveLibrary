@@ -205,7 +205,9 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
 - **Single choke point:** sign-in blocking lives in `CanalaveSignInManager.CanSignInAsync`, which the
   framework's password, passkey, authenticator-code and external-login paths ask
   (`SignInManager.PreSignInCheck → CanSignInAsync`), so it covers them without touching each page. Its
-  recovery-code path asks nothing, so `CanalaveSignInManager` overrides it to ask.
+  recovery-code path asks nothing, so `CanalaveSignInManager` overrides it to ask. Nor do `SignInAsync`
+  and `RefreshSignInAsync`, so it also asks in `SignInWithClaimsAsync`, through which every sign-in and
+  those two write the cookie: for an account that may not sign in they do nothing, and they do not say so.
 - **A refused sign-in says why, but only once the account is proved** by its password, passkey or
   outside sign-in. The framework answers `NotAllowed` before it looks at a password, so the login page
   checks the password itself before it says more than "Invalid login attempt.", and counts wrong ones
@@ -219,10 +221,11 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
 - **A suspension always carries a future end date** (`.claude/rules/features/moderation.md`).
 - **Active sessions are killed on Suspend/Ban, not on Warn.** `ApplyAccountActionAsync`
   (`ServerModerationWriteService`) calls `UserManager.UpdateSecurityStampAsync` after setting
-  `Suspended`/`Banned` — the existing 30-minute stamp revalidation
-  (`IdentityRevalidatingAuthenticationStateProvider`) then invalidates the live cookie on its next
-  check, and the following request re-authenticates through the now-blocking `CanSignInAsync`. A
-  `Warned` user is not logged out — the warning surfaces as a banner, not an ejection. The
+  `Suspended`/`Banned`. Two checks compare the stamp every 30 minutes: Identity's own
+  `SecurityStampValidator` refuses the cookie, and `IdentityRevalidatingAuthenticationStateProvider`,
+  which never sees the cookie, signs a live circuit out. The next sign-in then meets the now-blocking
+  `CanSignInAsync`. No renewal in between keeps the session, since a renewed cookie would hold the new
+  stamp. A `Warned` user is not logged out — the warning surfaces as a banner, not an ejection. The
   30-minute ejection window is deliberate (`.claude/rules/features/identity.md`) — server-side
   enforcement holds throughout it regardless (every read/write still goes through
   `RequireModerator()`/owner checks and the blocked cookie).

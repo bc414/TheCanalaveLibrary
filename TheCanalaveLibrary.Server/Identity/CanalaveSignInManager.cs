@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -25,10 +26,11 @@ namespace TheCanalaveLibrary.Server;
 /// past, sign-in is allowed again — this method does not write back to <c>AccountStatus</c> (no lazy
 /// restore at the choke point); the row keeps reading <c>Suspended</c> until a moderator changes it.</para>
 ///
-/// <para><b>Active sessions are not touched here.</b> Killing an already-open session when a user is
-/// Suspended/Banned is a separate mechanism — a security-stamp bump in
-/// <c>ServerModerationWriteService.ApplyAccountActionAsync</c> — that rides the existing 30-minute
-/// <c>IdentityRevalidatingAuthenticationStateProvider</c> revalidation. See
+/// <para><b>Active sessions are only kept from renewal here</b> (<c>SignInWithClaimsAsync</c>). Ending an
+/// already-open session when a user is Suspended/Banned is a separate mechanism: a security-stamp bump in
+/// <c>ServerModerationWriteService.ApplyAccountActionAsync</c>, which two checks compare every 30 minutes, the
+/// cookie's by Identity's own <c>SecurityStampValidator</c> and a circuit's by
+/// <c>IdentityRevalidatingAuthenticationStateProvider</c>. See
 /// <c>canalave-conventions/security.md</c> "Account-Status Enforcement" for the full mechanism.</para>
 /// </summary>
 public class CanalaveSignInManager(
@@ -70,5 +72,17 @@ public class CanalaveSignInManager(
         }
 
         return await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+    }
+
+    /// <summary>
+    /// Every sign-in and every <c>RefreshSignInAsync</c> writes its session cookie here, and that one and
+    /// <c>SignInAsync</c> do not ask before. A renewed one holds the account's newest stamp, so a suspended or
+    /// banned member's would pass the stamp check that is to end it. Theirs is left as it is.
+    /// </summary>
+    public override async Task SignInWithClaimsAsync(
+        User user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
+    {
+        if (await CanSignInAsync(user))
+            await base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims);
     }
 }

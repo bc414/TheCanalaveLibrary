@@ -889,8 +889,9 @@ public class ServerModerationWriteService(
 
     /// <summary>
     /// Kill any already-open session for Suspend/Ban (not Warn — a warning must not log the user out) —
-    /// WU38a. IdentityRevalidatingAuthenticationStateProvider re-checks the security stamp every 30
-    /// minutes; a mismatch ends the live circuit, and the next sign-in attempt is blocked by
+    /// WU38a. The security stamp is re-checked every 30 minutes, the cookie's by Identity's
+    /// SecurityStampValidator and a live circuit's by IdentityRevalidatingAuthenticationStateProvider;
+    /// a mismatch ends the session, and the next sign-in attempt is blocked by
     /// CanalaveSignInManager.CanSignInAsync. The caller holds the account locked
     /// (<see cref="LockTargetUserAsync"/>), so no other change to it can have this one refused.
     /// </summary>

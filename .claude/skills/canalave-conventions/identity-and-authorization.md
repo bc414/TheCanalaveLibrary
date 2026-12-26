@@ -87,7 +87,9 @@ they never widen Discovery.
 set-mature action (settings form and interstitial "Always show mature content" alike) runs through a
 full-document server endpoint that writes the DB, calls `SignInManager.RefreshSignInAsync`, and
 303-redirects — the redirect also rebuilds the circuit, which is required anyway (a circuit's viewer
-context is frozen; see `ServerActiveUserContext`'s principal cache). Anonymous: same endpoint shape,
+context is frozen; see `ServerActiveUserContext`'s principal cache). A suspended or banned member's
+session is never renewed (`security.md` "Account-Status Enforcement"): the choice is stored, and the
+session they still hold keeps the old claim until it ends. Anonymous: same endpoint shape,
 Set-Cookie instead of Identity. Consent endpoints (reveal story/group/blog-post) follow the identical
 POST→303 pattern.
 

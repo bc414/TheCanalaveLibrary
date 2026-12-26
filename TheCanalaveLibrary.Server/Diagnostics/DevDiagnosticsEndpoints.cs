@@ -40,6 +40,8 @@ public static class DevDiagnosticsEndpoints
         {
             User? user = await userManager.FindByNameAsync(username);
             if (user is null) return Results.NotFound($"no user named {username}");
+            // SignInAsync would leave the session that is there, and the redirect would hide it.
+            if (!await signInManager.CanSignInAsync(user)) return Results.Conflict($"{username} may not sign in");
             await signInManager.SignInAsync(user, isPersistent: false);
             return Results.Redirect("/");
         });
