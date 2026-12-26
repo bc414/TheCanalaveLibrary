@@ -50,8 +50,9 @@ public sealed class TagConfiguration : IEntityTypeConfiguration<Tag>
 
         // Tag names must be unique within a type — (TagName, TagTypeId) is the natural key.
         // "Paris" can be both a Character and a Setting; a single-column unique on TagName would prevent that.
-        builder.HasIndex(e => new { e.TagName, e.TagTypeId }).IsUnique()
-            .HasDatabaseName("ix_tags_tag_name_tag_type_id");
+        // Whatever its case: the name a moderator types is looked for in lower case.
+        builder.Property<string>("TagNameLower").HasComputedColumnSql("lower(tag_name)", stored: true);
+        builder.HasIndex("TagNameLower", nameof(Tag.TagTypeId)).IsUnique();
 
         // Target of the fanon link's two foreign keys. EF holds a key property read-only once saved, so
         // UpdateTagAsync writes the type set-based (layer1-data-model.md §"Column Conventions").
@@ -187,8 +188,9 @@ public sealed class SavedTagSelectionConfiguration : IEntityTypeConfiguration<Sa
     {
         builder.Property(e => e.DateCreated).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-        // A user cannot have two selections with the same name
-        builder.HasIndex(e => new { e.UserId, e.Nickname }).IsUnique();
+        // A user cannot have two selections with the same name, whatever its case
+        builder.Property<string>("NicknameLower").HasComputedColumnSql("lower(nickname)", stored: true);
+        builder.HasIndex(nameof(SavedTagSelection.UserId), "NicknameLower").IsUnique();
 
         // WU43 — the table aggregates every user's rows and every read query is UserId-scoped, so
         // sort/lookup axes need their own indexes (see layer6-indexes.md "Saved Tag Selections").

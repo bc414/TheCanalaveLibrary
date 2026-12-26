@@ -324,8 +324,9 @@ public sealed class SeriesConfiguration : IEntityTypeConfiguration<Series>
     {
         builder.Property(e => e.DateCreated).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-        // An author cannot have two series with the same name
-        builder.HasIndex(e => new { e.AuthorId, e.Name }).IsUnique();
+        // An author cannot have two series with the same name, whatever its case
+        builder.Property<string>("NameLower").HasComputedColumnSql("lower(name)", stored: true);
+        builder.HasIndex(nameof(Series.AuthorId), "NameLower").IsUnique();
         // Future indexes for querying...
     }
 }

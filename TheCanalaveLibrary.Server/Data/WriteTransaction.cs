@@ -31,8 +31,10 @@ internal static class WriteTransaction
     /// work (counters, notifications, blob deletes) follows the call, never inside the delegate.
     /// <para>
     /// A row the delegate read and another write deleted before its save starts it over too, on what is there now,
-    /// so the call answers as it would after that delete: the rest of its work done, or its own refusal. Bounded, so
-    /// rows deleted again and again under it still end in the <see cref="RowDeletedException"/>.
+    /// so the call answers as it would after that delete: the rest of its work done, or its own refusal. So does a row
+    /// the delegate looked for in vain and another write stored before its save, which then breaks a unique key: the next
+    /// attempt finds that row and refuses the name, takes the next free one or changes the row. It finds it only by
+    /// comparing as the key does. Bounded, so a write that meets either again and again still ends in the exception.
     /// </para>
     /// </summary>
     internal static async Task<T> RunAsync<T>(ApplicationDbContext writeDb, Func<Task<T>> write)
@@ -47,7 +49,7 @@ internal static class WriteTransaction
                     return write();
                 }, CancellationToken.None);
             }
-            catch (RowDeletedException) when (attempt < 3)
+            catch (Exception ex) when (attempt < 3 && (ex is RowDeletedException || DbErrors.IsUniqueViolation(ex)))
             {
                 // Rolled back: the next attempt reads again.
             }

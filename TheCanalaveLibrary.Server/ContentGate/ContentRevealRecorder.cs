@@ -61,16 +61,10 @@ public sealed class ContentRevealRecorder(
                 return;
         }
 
-        if (await writeDb.UserContentReveals.FindAsync(userId, entityType, entityId) is not null)
-            return;
-
-        writeDb.UserContentReveals.Add(new UserContentReveal
-        {
-            UserId = userId,
-            EntityType = entityType,
-            EntityId = entityId,
-            DateRevealed = DateTime.UtcNow,
-        });
-        await writeDb.SaveChangesAsync();
+        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+            INSERT INTO user_content_reveals (user_id, entity_type, entity_id, date_revealed)
+            VALUES ({userId}, {(short)entityType}, {entityId}, {DateTime.UtcNow})
+            ON CONFLICT (user_id, entity_type, entity_id) DO NOTHING
+            """));
     }
 }

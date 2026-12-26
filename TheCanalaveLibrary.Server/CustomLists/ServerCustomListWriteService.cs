@@ -26,26 +26,29 @@ public class ServerCustomListWriteService(
         int userId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
-        bool nameExists = await ListNameExistsAsync(userId, listName, excludeListId: null);
-        int listCount = await writeDb.CustomLists.CountAsync(l => l.UserId == userId);
-        List<string> errors = CustomListValidations.ValidateListName(listName, nameExists, listCount);
-        if (errors.Count > 0) throw new CustomListValidationException(errors);
-
-        CustomList list = new()
+        return await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            UserId = userId,
-            ListName = listName.Trim(),
-            IsPublic = isPublic,
-            DateCreated = DateTime.UtcNow
-        };
+            bool nameExists = await ListNameExistsAsync(userId, listName, excludeListId: null);
+            int listCount = await writeDb.CustomLists.CountAsync(l => l.UserId == userId);
+            List<string> errors = CustomListValidations.ValidateListName(listName, nameExists, listCount);
+            if (errors.Count > 0) throw new CustomListValidationException(errors);
 
-        writeDb.CustomLists.Add(list);
-        await writeDb.SaveChangesAsync();
+            CustomList list = new()
+            {
+                UserId = userId,
+                ListName = listName.Trim(),
+                IsPublic = isPublic,
+                DateCreated = DateTime.UtcNow
+            };
 
-        return list.CustomListId;
+            writeDb.CustomLists.Add(list);
+            await writeDb.SaveChangesAsync();
+
+            return list.CustomListId;
+        });
     }
 
-    public async Task RenameListAsync(int listId, string newListName)
+    public Task RenameListAsync(int listId, string newListName) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         int userId = ActiveUser.RequireUserId();
         CustomList list = await RequireOwnedListAsync(listId, userId);
@@ -56,7 +59,7 @@ public class ServerCustomListWriteService(
 
         list.ListName = newListName.Trim();
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     public async Task SetListVisibilityAsync(int listId, bool isPublic)
     {
@@ -160,19 +163,18 @@ public class ServerCustomListWriteService(
                 select e.StoryId).ToArrayAsync();
         }
 
-        HashSet<string> existingNames = (await writeDb.CustomLists
-                .Where(l => l.UserId == userId)
-                .Select(l => l.ListName)
-                .ToListAsync())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        string cloneName = existingNames.Contains(source.ListName)
-            ? CopyNames.Disambiguate(source.ListName, existingNames, CustomListValidations.MaxListNameLength)
-            : source.ListName;
-
         DateTime now = DateTime.UtcNow; // entry stamps are the clone time, not the source's
         return await WriteTransaction.RunAsync(writeDb, async () =>
         {
+            // Each candidate is looked for in the database, as any other name is: .NET puts some letters in lower case otherwise.
+            HashSet<string> taken = [];
+            string cloneName = source.ListName;
+            while (await ListNameExistsAsync(userId, cloneName, excludeListId: null))
+            {
+                taken.Add(cloneName);
+                cloneName = CopyNames.Disambiguate(source.ListName, taken, CustomListValidations.MaxListNameLength);
+            }
+
             // Only the stories still there, locked until the commit as the entries' own FK check locks them:
             // one deleted since the read above is left out instead of failing the whole clone.
             List<int> storyIds = await writeDb.Database.SqlQuery<int>($"""
@@ -209,12 +211,13 @@ public class ServerCustomListWriteService(
         await writeDb.CustomLists.FirstOrDefaultAsync(l => l.CustomListId == listId && l.UserId == userId)
         ?? throw new KeyNotFoundException($"Custom list {listId} not found.");
 
+    /// <summary>Compares as the unique index does: the name as it is stored, both put in lower case by the database.</summary>
     private async Task<bool> ListNameExistsAsync(int userId, string listName, int? excludeListId)
     {
         string trimmed = PlainText.Clean(listName)?.Trim() ?? string.Empty;
         return await writeDb.CustomLists.AnyAsync(l =>
             l.UserId == userId &&
             (excludeListId == null || l.CustomListId != excludeListId) &&
-            l.ListName.ToLower() == trimmed.ToLower());
+            l.ListName.ToLower() == EF.Parameter(trimmed).ToLower());
     }
 }

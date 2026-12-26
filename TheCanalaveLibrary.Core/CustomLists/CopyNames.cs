@@ -7,9 +7,8 @@ public static class CopyNames
     /// Produces a name for a copy: the first of "{source} (copy)", "(copy 2)", "(copy 3)", … not in
     /// <paramref name="existing"/>, the source cut so each candidate fits <paramref name="maxLength"/>
     /// before it is checked, never between a surrogate pair, so the name returned is the one
-    /// checked. Pure — the caller supplies
-    /// the user's full current-name set, built with <see cref="StringComparer.OrdinalIgnoreCase"/>
-    /// to match the case-insensitive duplicate-name rule.
+    /// checked. Pure — the caller looks for the name returned among the user's own, as the database
+    /// compares them, and asks again with it in <paramref name="existing"/> where it is taken.
     /// </summary>
     public static string Disambiguate(string source, HashSet<string> existing, int maxLength)
     {

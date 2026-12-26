@@ -55,10 +55,7 @@ public class ServerTagWriteService(
                     .Select(t => new { t.TagName, t.TagTypeId }).SingleOrDefaultAsync()
                 ?? throw new KeyNotFoundException($"Tag {dto.TagId} not found.");
 
-            bool nameExists = await writeDb.Tags
-                .AnyAsync(t => t.TagId != dto.TagId
-                               && t.TagName.ToLower() == dto.TagName.ToLower()
-                               && t.TagTypeId == dto.TagTypeId);
+            bool nameExists = await NameExistsAsync(writeDb, dto.TagName, dto.TagTypeId, exceptTagId: dto.TagId);
 
             Tag? parentTag = dto.ParentTagId is null
                 ? null
@@ -153,8 +150,7 @@ public class ServerTagWriteService(
         // given a parent or another type in between.
         await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tags WHERE tag_id = {dto.ParentTagId} FOR KEY SHARE");
 
-        bool nameExists = await writeDb.Tags
-            .AnyAsync(t => t.TagName.ToLower() == PlainText.Clean(dto.TagName).ToLower() && t.TagTypeId == dto.TagTypeId);
+        bool nameExists = await NameExistsAsync(writeDb, dto.TagName, dto.TagTypeId, exceptTagId: null);
 
         Tag? parentTag = dto.ParentTagId is null
             ? null
@@ -173,6 +169,14 @@ public class ServerTagWriteService(
             AllowCustomName = dto.AllowCustomName,
             ParentTagId = dto.ParentTagId
         };
+    }
+
+    /// <summary>Compares as the unique index does: the name as it is stored, both put in lower case by the database.</summary>
+    private static Task<bool> NameExistsAsync(ApplicationDbContext writeDb, string name, TagTypeEnum type, int? exceptTagId)
+    {
+        string stored = PlainText.Clean(name)?.Trim() ?? string.Empty;
+        return writeDb.Tags.AnyAsync(t => t.TagId != exceptTagId && t.TagTypeId == type
+            && t.TagName.ToLower() == EF.Parameter(stored).ToLower());
     }
 
     /// <summary>

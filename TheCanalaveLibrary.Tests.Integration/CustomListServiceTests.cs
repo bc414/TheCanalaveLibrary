@@ -496,6 +496,19 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
         (await GetDetailAsync(cloneId))!.ListName.Should().Be("Mine (copy)");
     }
 
+    [Fact]
+    public async Task CloneListAsync_CopyNameTakenInAnotherCase_TakesTheNextFreeOne()
+    {
+        // İ is a letter Postgres puts in lower case as i and .NET does not.
+        SetActiveUser(_ownerId);
+        int sourceId = await CreateAsync("İzmir", isPublic: false);
+        await CreateAsync("izmir (copy)", isPublic: false);
+
+        int cloneId = await CloneAsync(sourceId);
+
+        (await GetDetailAsync(cloneId))!.ListName.Should().Be("İzmir (copy 2)");
+    }
+
     // ─────────────────────────────────────────────────────────────────────────────
     // Story delete cascade
     // ─────────────────────────────────────────────────────────────────────────────

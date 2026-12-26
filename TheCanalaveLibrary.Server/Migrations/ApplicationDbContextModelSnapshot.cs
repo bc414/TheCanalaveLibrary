@@ -955,6 +955,12 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("list_name");
 
+                    b.Property<string>("ListNameLower")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("list_name_lower")
+                        .HasComputedColumnSql("lower(list_name)", true);
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
                         .HasColumnName("user_id");
@@ -962,9 +968,9 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasKey("CustomListId")
                         .HasName("pk_custom_lists");
 
-                    b.HasIndex("UserId", "ListName")
+                    b.HasIndex("UserId", "ListNameLower")
                         .IsUnique()
-                        .HasDatabaseName("ix_custom_lists_user_id_list_name");
+                        .HasDatabaseName("ix_custom_lists_user_id_list_name_lower");
 
                     b.ToTable("custom_lists", (string)null);
                 });
@@ -2670,6 +2676,12 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nickname");
 
+                    b.Property<string>("NicknameLower")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("nickname_lower")
+                        .HasComputedColumnSql("lower(nickname)", true);
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
                         .HasColumnName("user_id");
@@ -2683,9 +2695,9 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("UserId", "IsPublic")
                         .HasDatabaseName("ix_saved_tag_selections_user_id_is_public");
 
-                    b.HasIndex("UserId", "Nickname")
+                    b.HasIndex("UserId", "NicknameLower")
                         .IsUnique()
-                        .HasDatabaseName("ix_saved_tag_selections_user_id_nickname");
+                        .HasDatabaseName("ix_saved_tag_selections_user_id_nickname_lower");
 
                     b.ToTable("saved_tag_selections", (string)null);
                 });
@@ -2831,12 +2843,18 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameLower")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("name_lower")
+                        .HasComputedColumnSql("lower(name)", true);
+
                     b.HasKey("SeriesId")
                         .HasName("pk_series");
 
-                    b.HasIndex("AuthorId", "Name")
+                    b.HasIndex("AuthorId", "NameLower")
                         .IsUnique()
-                        .HasDatabaseName("ix_series_author_id_name");
+                        .HasDatabaseName("ix_series_author_id_name_lower");
 
                     b.ToTable("series", (string)null);
                 });
@@ -3713,6 +3731,12 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("tag_name");
 
+                    b.Property<string>("TagNameLower")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("tag_name_lower")
+                        .HasComputedColumnSql("lower(tag_name)", true);
+
                     b.Property<short>("TagTypeId")
                         .HasColumnType("smallint")
                         .HasColumnName("tag_type_id");
@@ -3729,9 +3753,9 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.HasIndex("TagTypeId")
                         .HasDatabaseName("ix_tags_tag_type_id");
 
-                    b.HasIndex("TagName", "TagTypeId")
+                    b.HasIndex("TagNameLower", "TagTypeId")
                         .IsUnique()
-                        .HasDatabaseName("ix_tags_tag_name_tag_type_id");
+                        .HasDatabaseName("ix_tags_tag_name_lower_tag_type_id");
 
                     b.ToTable("tags", (string)null);
                 });

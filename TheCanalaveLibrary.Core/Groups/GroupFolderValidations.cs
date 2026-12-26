@@ -40,12 +40,4 @@ public static class GroupFolderValidations
     public static string DeleteWouldDuplicate(string folderName, string childName) =>
         $"Can't delete \"{folderName}\": its sub-folder \"{childName}\" would move to the top level, " +
         $"where a folder named \"{childName}\" already exists. Rename one of them first.";
-
-    /// <summary>
-    /// The same refusal when the clashing name can no longer be identified (a top-level folder created
-    /// and gone again between the delete and the re-check).
-    /// </summary>
-    public static string DeleteWouldDuplicateAny(string folderName) =>
-        $"Can't delete \"{folderName}\": one of its sub-folders would move to the top level next to a " +
-        "folder with the same name. Rename one of them first.";
 }

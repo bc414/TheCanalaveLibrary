@@ -499,6 +499,20 @@ public class SavedTagSelectionServiceTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
+    public async Task CopyPublicSelectionAsync_CopyNicknameTakenInAnotherCase_TakesTheNextFreeOne()
+    {
+        // İ is a letter Postgres puts in lower case as i and .NET does not.
+        int tagId = await SeedTagAsync();
+        SetActiveUser(_ownerId);
+        int sourceId = await CreateAsync(new SavedTagSelectionInput("İzmir", null, false, [tagId], []));
+        await CreateAsync(new SavedTagSelectionInput("izmir (copy)", null, false, [tagId], []));
+
+        int copyId = await CopyAsync(sourceId);
+
+        (await GetDetailAsync(copyId))!.Nickname.Should().Be("İzmir (copy 2)");
+    }
+
+    [Fact]
     public async Task CopyPublicSelectionAsync_PrivateSourceNotOwned_AnswersAsMissing()
     {
         int tagId = await SeedTagAsync();

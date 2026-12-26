@@ -98,8 +98,8 @@ inherits from the identical comment-paging shape.
 ### saved_tag_selections — per-user sort + public-visibility axes
 
 `ix_saved_tag_selections_user_id_date_created` and `ix_saved_tag_selections_user_id_is_public`:
-Nickname sort/lookup is already served by the pre-existing unique
-`ix_saved_tag_selections_user_id_nickname`. Added proactively per the "always UserId-scoped, sort is
+A nickname lookup or sort needs none: it narrows by user through either, or through the unique
+`ix_saved_tag_selections_user_id_nickname_lower`, and goes through that user's few rows. Added proactively per the "always UserId-scoped, sort is
 a first-class concern" reasoning, same posture as the private_messages entry above.
 
 ## Measured, no DDL needed

@@ -717,8 +717,8 @@ admin commit in one save:** `.claude/rules/features/groups.md`, Creating a group
   level) have distinct names. The database enforces it: `ix_group_folders_group_id_parent_folder_id_name`
   is UNIQUE **NULLS NOT DISTINCT**, so two top-level folders can no longer share a name. Create and
   rename pre-check it with `==` (Postgres `=`, byte-wise), exactly the index's comparison. Do **not**
-  lower-case one side: an app-level case-insensitive check
-  over a case-sensitive index is the race reported for saved selections. Renaming a folder
+  lower-case one side: two names that differ only in case, made at once, would then both be stored, where one
+  after the other the second is refused. Renaming a folder
   to its own name is a no-op.
 - **Race backstop.** A concurrent create or rename that passes the pre-check hits the index.
   Each save catches 23505 **on that index's name only** (a `private const` mirroring
@@ -735,7 +735,8 @@ admin commit in one save:** `.claude/rules/features/groups.md`, Creating a group
   existing top-level name (byte-wise), `DeleteFolderAsync` throws `GroupValidationException` naming each
   one, and deletes nothing. The database's SET NULL moves the sub-folders up; it runs after the parent
   row is gone, so a sub-folder that shares its deleted parent's name may take the parent's top-level
-  name. The same 23505 catch covers a top-level folder renamed between the check and the delete.
+  name. A top-level folder renamed between the check and the delete breaks the index, and
+  `WriteTransaction` starts the delete over, whose check then finds it.
   **Rejecting rather than auto-renaming is a default, not an owner ruling.** It follows the check-then-act ruling's
   loud-failure posture, mutates nothing the admin did not ask for, and is a one-method change.
 
@@ -2118,8 +2119,8 @@ try
         .Where(us => us.UserId == targetUserId)
         .Select(us => us.SomeCounter)
         .FirstOrDefaultAsync();
-    // AwardAsync is idempotent and sets UserBadge.EarnedCount = total in the same call —
-    // no separate write keeps the two in step.
+    // AwardAsync is idempotent and sets UserBadge.EarnedCount to the counter in the same call —
+    // no separate write keeps the two in step. It reads the counter again, which another award may have moved.
     if (total >= 1) await badgeService.AwardAsync(targetUserId, SiteBadges.SomeBadge, total);
 }
 catch (Exception ex)
@@ -2384,9 +2385,15 @@ race a write there loses on the pair to the same user's write starts it over thr
 **A write that can lose a race resolves it in its statement, never with a check or a load first.** A
 join-row create is an `INSERT … ON CONFLICT DO NOTHING` and a delete a set-based
 `ExecuteDeleteAsync`; a counter, notification or answer that depends on the write is gated on its
-rows-affected. Where the loser is refused instead (an add already done), the catch names the
-constraint (`DbErrors.IsViolationOf`). So does the catch for a parent deleted between its check and the
-insert, answered as the check answers a missing one; a write that locks the parent first may look for it
+rows-affected. Where the loser is refused or takes another name instead, its check and its save run in one
+`WriteTransaction.RunAsync`: a unique key broken by what another request stored after the check starts it over, and
+the check then finds that row and answers. It finds it only by comparing as the key does, for each name it tries where
+it looks for a free one: a name stored as typed that a query looks for whatever its case is compared as it is stored,
+cleaned and trimmed, both sides put in lower case by the database (`EF.Parameter(name).ToLower()`), over a unique index
+on the column in lower case (`layer1-data-model.md` §"Column Conventions"). A write may instead look under a lock that
+every write to those rows takes first, or catch the key by its name (`DbErrors.IsViolationOf`). A new unique key is
+placed in `UniqueKeyTakenMidWriteTests`, and a new write to one that is there gets a case. The catch for a parent deleted between its check and the
+insert names the constraint too, answered as the check answers a missing one; a write that locks the parent first may look for it
 again under the lock instead, and one that takes a set of parents locks them
 (`FOR KEY SHARE`, by id) before it inserts and leaves out those already gone. A new foreign key to a row
 the site deletes is placed in `ParentDeletedMidWriteTests`. A username, an address, an outside sign-in,

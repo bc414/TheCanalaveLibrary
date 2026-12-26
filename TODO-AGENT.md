@@ -133,7 +133,7 @@ next id: TA-0490
 
 ### TA-0026 · feature · Group names are unique regardless of case
 - do: a group create or rename whose name differs from an existing group's only by letter case is refused with the name-taken message, and the database holds that uniqueness so two racing creates cannot both pass
-- why: group names share one site-wide namespace and are compared byte for byte, so two groups can differ only by case, an opening for impersonation; names scoped to one user collide only with their owner's own and stay as they are (was worksheet D29)
+- why: group names share one site-wide namespace and are compared byte for byte, so two groups can differ only by case, an opening for impersonation; a folder's name collides only within its group and stays as it is (was worksheet D29)
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/GroupConfigurations.cs, TheCanalaveLibrary.Tests.Integration/GroupCreateIntegrityTests.cs, TheCanalaveLibrary.Tests.Integration/GroupFolderIntegrityTests.cs, .claude/skills/canalave-conventions/layer2-services.md
 - added: 2026-12-01
 
@@ -441,34 +441,16 @@ next id: TA-0490
 - code: TheCanalaveLibrary.Tests.Integration/AccountProfilePageTests.cs, TheCanalaveLibrary.Tests.Integration/SignInReturnUrlTests.cs
 - added: 2026-12-23
 
-### TA-0278 · bug · Inviting authors to adopt a tag fails when another request stores a row for one of them at that moment
-- do: the invitation of a linked name's authors lands on the row another request has just stored for the same author and tag, two moderators inviting at once and a dismissal beside an invitation among them; every other author of the invitation is still invited, and nobody is notified twice
-- why: it looks for the rows first and adds those there are none of, so where another request stores one meanwhile the save fails on the key (23505), which nothing translates, and nothing is stored for any author, nor the link itself where the same request makes it; seen by TA-0216's builder on 2026-12-23 in a throwaway test; a dismissal, which failed the same way, stores its row in one statement since TA-0213
-- code: TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
-- added: 2026-12-23
-
 ### TA-0281 · bug · The list of tag adoptions counts a story once for each name in it
 - do: the number of stories that use a name, beside each tag on the tag adoptions page, counts a story once however many of its characters or tags would take that tag
 - why: the page writes `stories use this name` over a count of rows, so a story with two linked names counts twice; seen by TA-0220's builder on 2026-12-23 on the running app, where five rows of three stories showed `5 stories use this name`
 - code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Core/Tags/FanonDtos.cs, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor
 - added: 2026-12-23
 
-### TA-0283 · bug · Making a tag, or linking a name, that another moderator makes at that moment answers an internal error or makes it twice
-- do: a tag created or renamed to a name another request has just stored for its type, in whatever case each is written, and a custom name linked just after another request linked it on the same tag, are refused with the message each gets when the other came first, and two tags of one type whose names differ only in case are never both stored
-- why: each looks for the name first and stores after, so the second meets the unique index (23505, `ix_tags_tag_name_tag_type_id` and `ix_fanon_links_normalized_name_base_tag_id`), which neither service translates: a 500 and an Error line; and the check of a tag's name ignores case where its index does not, so `Riley` and `riley` made at one moment are both stored; seen on 2026-12-23 by TA-0280's builder on the running app for a tag's create and for a link, and by its finisher in throwaway interleaving tests of a tag's create, in the same case and in two; the rename by reading; the mistake TA-0039 fixed in other services
-- code: TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/TagConfigurations.cs
-- added: 2026-12-23
-
 ### TA-0284 · bug · An invisible text-direction mark pasted with a web address makes the link lead nowhere
 - do: the text-direction marks (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) are left out of what is checked and stored in a story's external link, an outside account's profile address and the address a link in rich text leads to, so that an address copied with one leads where it reads, and so are the other invisible characters that come along with a copied address (U+200B, U+200C, U+200D, U+2060, U+FEFF), but for U+200C and U+200D inside a site's name of a script that uses them; an address whose site name has nothing visible before its ending, such as `https://.com/`, is refused; this holds for an address whichever way other text treats the marks; and a story's new external link typed with such a character offers `Request verification` once a submit has stored it, as any other new link does
 - why: an address copied from another program can carry such a mark unseen, and the framework's parse drops one beside a site's name while the browser does not; a story's external link, since TA-0227, and an outside account's profile address, since TA-0381, are checked and stored without U+202A to U+202E and U+2066 to U+2069, but the other characters are still stored in both; seen by TA-0225's builder on 2026-12-23 on the running app, where Chrome refused to parse an address with U+200E after the site's name; one at the end of a path is sent to the other site as part of the path; in rich text, which keeps its marks, the sanitizer reads only the address's scheme, so TA-0225's correctness reviewer saw `https://` then U+202E then `example.com/a` stored in a long description and its link on /story/1 lead nowhere, and one before `https://` has the link's address removed by the save without a word, seen by TA-0225's finisher in a throwaway program; the other characters seen by its second look on the running app, where `https://example.com` with U+200C after it was stored and the browser refuses it; the story's form keeps the address as it was typed and looks for its link among the stored ones by that, so one the save has cleaned gets no id and offers no review until the page is loaded anew, in WebAssembly from before and in server mode since TA-0445, found by reading by that item's correctness reviewer on 2026-12-24
 - code: TheCanalaveLibrary.Core/Http/SafeUri.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
-- added: 2026-12-23
-
-### TA-0287 · bug · Making or renaming the same thing twice at once answers an internal error
-- do: a custom list, a series or a saved tag selection made or renamed to a name another request of the same member has just stored is refused with the message it gets when the other came first; a custom list cloned, or a saved tag selection copied, at that moment is stored under the next free name, as it is when the other came first; and a mature work's reveal sent twice at once answers both as the one that landed
-- why: each looks for the name or the row first and stores after, so the second meets the unique index or the key (23505: `ix_custom_lists_user_id_list_name`, `ix_series_author_id_name`, `ix_saved_tag_selections_user_id_nickname`, `pk_user_content_reveals`), which nothing translates: a 500 and an Error line, and nothing stored wrongly; seen on 2026-12-23 by TA-0213's builder in throwaway interleaving tests of the three creates and the reveal; the renames, the clone and the copy by reading; the mistake TA-0039 fixed in other services
-- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentRevealRecorder.cs
 - added: 2026-12-23
 
 ### TA-0288 · bug · A story saved with one web address on two platforms answers an internal error

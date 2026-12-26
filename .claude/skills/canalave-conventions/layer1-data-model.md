@@ -147,7 +147,10 @@ independently. The service layer rejects logically impossible write combinations
   other writer on that path.
 - **A generated column is STORED** (`HasComputedColumnSql(sql, stored: true)`). Postgres 18 makes a
   bare `GENERATED ALWAYS AS` column virtual, and a virtual column cannot be indexed. Never set its
-  property in code (give it a private setter); raw inserts and COPY must omit it.
+  property in code (give it a private setter, or map no CLR property where nothing reads it); raw inserts and COPY
+  must omit it.
+- **A name stored as typed and looked for by a query whatever its case** has its unique index on a generated `lower(…)`
+  column (`tag_name_lower`), since EF maps no index on `lower(…)` itself.
 - **Timestamps:** all `DateTime` → `timestamp(2) with time zone` (8 bytes); all `DateOnly` → `date` (4 bytes).
   Creation timestamps use `.HasDefaultValueSql("CURRENT_TIMESTAMP")`.
 - **Strings:** `[Required]` + non-nullable `string` for mandatory; `string?` for optional;

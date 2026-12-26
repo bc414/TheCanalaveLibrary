@@ -46,19 +46,15 @@ public class ServerExternalVerificationWriteService(
         if (await account.Select(u => u.VerificationCode).SingleAsync() is { } code)
             return code;
 
-        // Collision space is ~1 billion (32^6) — check-then-use is simple and sufficient; the
-        // filtered unique index on User.VerificationCode is the actual backstop against a race.
-        string candidate;
-        int attempt = 0;
-        do
+        // Collision space is ~1 billion (32^6). A code another account has is refused by the filtered unique index on
+        // User.VerificationCode, and the write starts over with a new one.
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            candidate = PublicVerificationCode.New();
-            attempt++;
-        } while (attempt < 5 && await writeDb.Users.AnyAsync(u => u.VerificationCode == candidate));
-
-        // Only while there is still none: another tab may have stored one since, and shown it.
-        await account.Where(u => u.VerificationCode == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(u => u.VerificationCode, candidate));
+            string candidate = PublicVerificationCode.New();
+            // Only while there is still none: another tab may have stored one since, and shown it.
+            await account.Where(u => u.VerificationCode == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.VerificationCode, candidate));
+        });
         return (await account.Select(u => u.VerificationCode).SingleAsync())!;
     }
 

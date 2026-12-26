@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -99,26 +100,23 @@ public class TagWriteServiceTests(PostgresFixture postgres) : IntegrationTestBas
 
     // ── Duplicate name within type is rejected ────────────────────────────────
 
-    [Fact]
-    public async Task CreateTagAsync_DuplicateNameInType_ThrowsValidation()
+    [Theory]
+    [InlineData("Eevee", "Eevee")]
+    [InlineData("Eevee", " eevee ")] // stored trimmed, so looked for trimmed
+    [InlineData("İlek", "İlek")] // a letter .NET leaves as it is where the server has no language set, and Postgres does not
+    public async Task CreateTagAsync_DuplicateNameInType_ThrowsValidation(string first, string second)
     {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         int modId = await SeedUserAsync("Mod");
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
 
         using IServiceScope scope = Factory.Services.CreateScope();
         ITagWriteService svc = scope.ServiceProvider.GetRequiredService<ITagWriteService>();
 
-        string suffix = Guid.NewGuid().ToString("N")[..8];
-        await svc.CreateTagAsync(new CreateTagDto
-        {
-            TagName = $"Eevee-{suffix}", TagTypeId = TagTypeEnum.Character
-        });
+        await svc.CreateTagAsync(new CreateTagDto { TagName = first, TagTypeId = TagTypeEnum.Character });
 
         // Second create with the same name in the same type must fail.
-        Func<Task> act = () => svc.CreateTagAsync(new CreateTagDto
-        {
-            TagName = $"Eevee-{suffix}", TagTypeId = TagTypeEnum.Character
-        });
+        Func<Task> act = () => svc.CreateTagAsync(new CreateTagDto { TagName = second, TagTypeId = TagTypeEnum.Character });
         await act.Should().ThrowAsync<TagValidationException>().WithMessage("*already exists*");
     }
 

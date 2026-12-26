@@ -11,7 +11,13 @@ internal static class DbErrors
     /// on the named constraint. Matching the name keeps every other violation a genuine fault.
     /// </summary>
     internal static bool IsViolationOf(Exception ex, string sqlState, string constraintName) =>
-        (ex as PostgresException ?? ex.InnerException as PostgresException) is { } pg
+        Refusal(ex) is { } pg
         && pg.SqlState == sqlState
         && pg.ConstraintName == constraintName;
+
+    /// <summary>True for any unique index or key: <see cref="WriteTransaction"/> answers none of them, it only starts
+    /// the write over.</summary>
+    internal static bool IsUniqueViolation(Exception ex) => Refusal(ex)?.SqlState == PostgresErrorCodes.UniqueViolation;
+
+    private static PostgresException? Refusal(Exception ex) => ex as PostgresException ?? ex.InnerException as PostgresException;
 }

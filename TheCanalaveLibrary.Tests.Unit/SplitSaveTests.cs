@@ -21,7 +21,6 @@ public class SplitSaveTests
     // Methods the scan finds and accepts, each with why.
     private static readonly Dictionary<string, string> Accepted = new()
     {
-        ["ServerBadgeWriteService.cs AwardAsync"] = "it stores either a count or a new badge",
         ["ServerDiscoveryFilterSettingsService.cs SetOverrideAsync"] = "it either deletes the row or stores it",
         ["NotificationSettingUpsert.cs UnsubscribeAsync"] = "it either stores the row or clears it",
         ["ServerRecommendationWriteService.cs RecordSuccessAsync"] = "it either records the success or tidies up after one recorded before",

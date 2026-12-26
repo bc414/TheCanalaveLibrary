@@ -23,7 +23,7 @@ public static class SiteBadges
 
     /// <summary>
     /// Counter-backed badge key → the <c>user_stats</c> column its <c>UserBadge.EarnedCount</c> mirrors.
-    /// The single source for both readers: <c>UserStatRecalculator</c>'s badge sync and the display
+    /// The single source for its readers: the award, <c>UserStatRecalculator</c>'s badge sync and the display
     /// filter (<see cref="CounterBackedKeys"/>). Patron/Architect/Artist are manual grants — the grant
     /// row is the fact, with no counter behind it — and are deliberately absent (owner ruling).
     /// </summary>

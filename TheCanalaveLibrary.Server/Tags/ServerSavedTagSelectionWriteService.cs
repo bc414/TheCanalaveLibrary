@@ -19,12 +19,12 @@ public class ServerSavedTagSelectionWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        bool nicknameExists = await NicknameExistsAsync(userId, input.Nickname, excludeId: null);
-        List<string> errors = input.CanSave(nicknameExists);
-        if (errors.Count > 0) throw new SavedTagSelectionValidationException(errors);
-
         return await WriteTransaction.RunAsync(writeDb, async () =>
         {
+            bool nicknameExists = await NicknameExistsAsync(userId, input.Nickname, excludeId: null);
+            List<string> errors = input.CanSave(nicknameExists);
+            if (errors.Count > 0) throw new SavedTagSelectionValidationException(errors);
+
             SavedTagSelection selection = new()
             {
                 UserId = userId,
@@ -117,15 +117,14 @@ public class ServerSavedTagSelectionWriteService(
             throw new SavedTagSelectionValidationException(
                 ["The saved selection you're copying no longer exists."]);
 
-        HashSet<string> existingNicknames = (await writeDb.SavedTagSelections
-                .Where(s => s.UserId == userId)
-                .Select(s => s.Nickname)
-                .ToListAsync())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        string nickname = existingNicknames.Contains(source.Nickname)
-            ? CopyNames.Disambiguate(source.Nickname, existingNicknames, SavedTagSelectionValidations.MaxNicknameLength)
-            : source.Nickname;
+        // Each candidate is looked for in the database, as any other nickname is: .NET puts some letters in lower case otherwise.
+        HashSet<string> taken = [];
+        string nickname = source.Nickname;
+        while (await NicknameExistsAsync(userId, nickname, excludeId: null))
+        {
+            taken.Add(nickname);
+            nickname = CopyNames.Disambiguate(source.Nickname, taken, SavedTagSelectionValidations.MaxNicknameLength);
+        }
 
         SavedTagSelection copy = new()
         {
@@ -153,13 +152,14 @@ public class ServerSavedTagSelectionWriteService(
     // Another user's selection answers as a missing one, so a private one's existence is unobservable.
     private static KeyNotFoundException NotFound(int id) => new($"Saved tag selection {id} not found.");
 
+    /// <summary>Compares as the unique index does: the nickname as it is stored, both put in lower case by the database.</summary>
     private async Task<bool> NicknameExistsAsync(int userId, string nickname, int? excludeId)
     {
         string trimmed = PlainText.Clean(nickname).Trim();
         return await writeDb.SavedTagSelections.AnyAsync(s =>
             s.UserId == userId &&
             (excludeId == null || s.SavedTagSelectionId != excludeId) &&
-            s.Nickname.ToLower() == trimmed.ToLower());
+            s.Nickname.ToLower() == EF.Parameter(trimmed).ToLower());
     }
 
     private static string? NormalizeDescription(string? description) =>

@@ -498,8 +498,11 @@ public class ServerGroupWriteService(
         // Top-level names are unique, so a sub-folder named like an existing top-level folder would make
         // the database refuse the whole delete. Refuse it here first, naming each clash, and delete
         // nothing. Refusing rather than renaming is a default, not an owner ruling.
-        async Task<(List<int> ChildIds, List<string> Collisions, int NextTopLevelSortOrder)> CheckPromotionAsync()
+        await WriteTransaction.RunAsync(writeDb, async () =>
         {
+            // The group is locked before its folders are read, so this goes by the order that a move or another
+            // delete at that moment leaves.
+            await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM groups WHERE group_id = {folder.GroupId} FOR NO KEY UPDATE");
             var children = await writeDb.GroupFolders
                 .Where(f => f.ParentFolderId == groupFolderId)
                 .OrderBy(f => f.SortOrder).ThenBy(f => f.GroupFolderId)
@@ -515,47 +518,29 @@ public class ServerGroupWriteService(
                 .Where(c => topLevelNames.Contains(c.Name))
                 .Select(c => GroupFolderValidations.DeleteWouldDuplicate(folder.Name, c.Name))
                 .ToList();
-            return ([.. children.Select(c => c.GroupFolderId)], collisions, topLevel.Count == 0 ? 0 : topLevel.Max(f => f.SortOrder) + 1);
-        }
+            if (collisions.Count > 0) throw new GroupValidationException(collisions);
 
-        try
-        {
-            await WriteTransaction.RunAsync(writeDb, async () =>
+            // Promoted sub-folders sort after the existing top-level folders, in their own order,
+            // instead of tie-sorting against them.
+            int nextSortOrder = topLevel.Count == 0 ? 0 : topLevel.Max(f => f.SortOrder) + 1;
+            for (int i = 0; i < children.Count; i++)
             {
-                // The group is locked before its folders are read, so this goes by the order that a move or another
-                // delete at that moment leaves.
-                await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM groups WHERE group_id = {folder.GroupId} FOR NO KEY UPDATE");
-                (List<int> childIds, List<string> collisions, int nextSortOrder) = await CheckPromotionAsync();
-                if (collisions.Count > 0) throw new GroupValidationException(collisions);
+                int childId = children[i].GroupFolderId;
+                int sortOrder = nextSortOrder + i;
+                await writeDb.GroupFolders
+                    .Where(f => f.GroupFolderId == childId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(f => f.SortOrder, sortOrder));
+            }
 
-                // Promoted sub-folders sort after the existing top-level folders, in their own order,
-                // instead of tie-sorting against them.
-                for (int i = 0; i < childIds.Count; i++)
-                {
-                    int childId = childIds[i];
-                    int sortOrder = nextSortOrder + i;
-                    await writeDb.GroupFolders
-                        .Where(f => f.GroupFolderId == childId)
-                        .ExecuteUpdateAsync(s => s.SetProperty(f => f.SortOrder, sortOrder));
-                }
-
-                // Set-based, so the database's SET NULL moves the sub-folders up after this row is gone:
-                // a sub-folder that shares its deleted parent's name takes the parent's top-level name
-                // without tripping the unique index. The join rows (story assignments) cascade; the
-                // stories stay in the group. A 0-row delete is a lost race with another delete.
-                int deleted = await writeDb.GroupFolders
-                    .Where(f => f.GroupFolderId == groupFolderId)
-                    .ExecuteDeleteAsync();
-                if (deleted == 0) throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
-            });
-        }
-        catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, FolderNameIndex))
-        {
-            // A top-level folder was given a promoted sub-folder's name after the check, by a rename. The
-            // transaction rolled back; answer as the check would have.
-            (_, List<string> late, _) = await CheckPromotionAsync();
-            throw new GroupValidationException(late.Count > 0 ? late : [GroupFolderValidations.DeleteWouldDuplicateAny(folder.Name)]);
-        }
+            // Set-based, so the database's SET NULL moves the sub-folders up after this row is gone:
+            // a sub-folder that shares its deleted parent's name takes the parent's top-level name
+            // without tripping the unique index. The join rows (story assignments) cascade; the
+            // stories stay in the group. A 0-row delete is a lost race with another delete.
+            int deleted = await writeDb.GroupFolders
+                .Where(f => f.GroupFolderId == groupFolderId)
+                .ExecuteDeleteAsync();
+            if (deleted == 0) throw new KeyNotFoundException($"Folder {groupFolderId} not found.");
+        });
     }
 
     // The load runs in the transaction too: the renumbering names every sibling it read, so one deleted meanwhile

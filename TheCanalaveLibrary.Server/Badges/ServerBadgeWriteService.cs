@@ -8,7 +8,8 @@ namespace TheCanalaveLibrary.Server;
 /// Inherits the read path via primary-constructor chaining.
 ///
 /// <para><b>AwardAsync idempotency:</b> Checks for an existing row before inserting — no-op and
-/// returns <c>false</c> if already earned. Callers do not need a prior existence check; they can
+/// returns <c>false</c> if already earned, by another award at this moment too (<see cref="WriteTransaction"/>
+/// starts it over). Callers do not need a prior existence check; they can
 /// call <c>AwardAsync</c> on every qualifying event without risk of duplicates.</para>
 ///
 /// <para><b>Default visibility:</b> Newly awarded badges receive a <c>DisplayOrder</c> past every
@@ -25,12 +26,21 @@ public class ServerBadgeWriteService(
     : ServerBadgeReadService(readDbFactory, activeUser), IBadgeWriteService
 {
     /// <inheritdoc/>
-    public async Task<bool> AwardAsync(int userId, string badgeKey, int earnedCount)
+    public Task<bool> AwardAsync(int userId, string badgeKey, int earnedCount) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         // Idempotency: on a repeat qualifying event, just keep EarnedCount in step — no second
         // insert, no DisplayOrder churn.
         UserBadge? existing = await writeDb.UserBadges
             .FirstOrDefaultAsync(ub => ub.UserId == userId && ub.BadgeKey == badgeKey);
+
+        // The counter as it stands now: another award may have moved it, and stored the badge, since the caller read it.
+        // Not locked, so two at once can still leave the count behind until UserStatRecalculator's next pass.
+        if (SiteBadges.CounterColumnByBadge.TryGetValue(badgeKey, out string? counter))
+        {
+            string sql = $"SELECT {counter} AS \"Value\" FROM user_stats WHERE user_id = {{0}}";
+            earnedCount = (await writeDb.Database.SqlQueryRaw<int>(sql, userId).ToListAsync()).FirstOrDefault(earnedCount);
+        }
+
         if (existing is not null)
         {
             if (existing.EarnedCount != earnedCount)
@@ -60,7 +70,7 @@ public class ServerBadgeWriteService(
 
         await writeDb.SaveChangesAsync();
         return true;
-    }
+    });
 
     /// <inheritdoc/>
     public Task SetDisplayOrderAsync(BadgeDisplayDto display) => WriteTransaction.RunAsync(writeDb, async () =>

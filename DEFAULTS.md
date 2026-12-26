@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0068
+next id: DF-0069
 
 ## Entries
 
@@ -398,4 +398,10 @@ next id: DF-0068
 - default: every field and button of a page that will be interactive is held until it is, and only content shown in place of the whole page, whose forms post to an endpoint by themselves, as the mature-content gate's do, may release them; a form that posts by itself beside other controls, as a Log out does, never releases them
 - why: what is typed or picked before then is lost, and a save stores the loaded values in its place; a release frees every control of the page, and `PrerenderedControlsTests` loads one page with a form and the gate, so a release on another page that has a form brings the loss back there and fails no test
 - code: TheCanalaveLibrary.SharedUI/Layout/HeldControls.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/ContentGate/ContentGateInterstitial.razor, TheCanalaveLibrary.Tests.Integration/PrerenderedControlsTests.cs, .claude/skills/canalave-conventions/render-and-layout.md
+- taken: 2026-12-25
+
+### DF-0068 · convention · How a write answers a name or a row that another request stores after it looked for it
+- default: as it does when the other came first, never with the unique key's 500: its look and its save run in one `WriteTransaction.RunAsync`, which starts the write over when a unique key refuses it, or it looks under a lock that every write to those rows takes first, or it catches the key by its name; a row that is only to be there once is stored by its statement (`ON CONFLICT`); and the look, that for the next free name among them, compares as the key does, so that the next attempt finds the row: a name stored as typed that a query looks for whatever its case is put in lower case by the database on both sides, over a unique index on the column in lower case
+- why: the key keeps the data whole but answers with a 500 and an Error line, and a look that compares otherwise than its key misses the row on every attempt, or lets two names that differ only in case both be stored; `UniqueKeyTakenMidWriteTests` catches a new key but not a new write to one it already lists
+- code: TheCanalaveLibrary.Server/Data/WriteTransaction.cs, TheCanalaveLibrary.Server/Data/DbErrors.cs, TheCanalaveLibrary.Server/Data/Configurations/TagConfigurations.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Tests.Integration/UniqueKeyTakenMidWriteTests.cs, .claude/skills/canalave-conventions/layer2-services.md
 - taken: 2026-12-25

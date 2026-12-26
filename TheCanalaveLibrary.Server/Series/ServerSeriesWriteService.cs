@@ -24,29 +24,30 @@ public class ServerSeriesWriteService(
         int creatorId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, creatorId);
 
-        dto.Name = PlainText.Clean(dto.Name); // no index refuses a name that repeats another but for its case
-        List<string> errors = dto.CanSave();
-
-        string trimmedName = dto.Name.Trim();
-        bool nameExists = await writeDb.Series
-            .AnyAsync(s => s.AuthorId == creatorId && s.Name.ToLower() == trimmedName.ToLower());
-        if (nameExists)
-            errors.Add($"You already have a series named \"{trimmedName}\".");
-
-        if (errors.Count > 0) throw new SeriesValidationException(errors);
-
-        Series series = new()
+        return await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            AuthorId    = creatorId,
-            Name        = trimmedName,
-            Description = dto.Description,
-            DateCreated = DateTime.UtcNow
-        };
+            dto.Name = PlainText.Clean(dto.Name); // looked for below as it is stored
+            List<string> errors = dto.CanSave();
 
-        writeDb.Series.Add(series);
-        await writeDb.SaveChangesAsync();
+            string trimmedName = dto.Name.Trim();
+            if (await NameExistsAsync(creatorId, trimmedName, exceptSeriesId: null))
+                errors.Add($"You already have a series named \"{trimmedName}\".");
 
-        return series.SeriesId;
+            if (errors.Count > 0) throw new SeriesValidationException(errors);
+
+            Series series = new()
+            {
+                AuthorId    = creatorId,
+                Name        = trimmedName,
+                Description = dto.Description,
+                DateCreated = DateTime.UtcNow
+            };
+
+            writeDb.Series.Add(series);
+            await writeDb.SaveChangesAsync();
+
+            return series.SeriesId;
+        });
     }
 
     public Task UpdateSeriesAsync(UpdateSeriesDto dto) => WriteTransaction.RunAsync(writeDb, async () =>
@@ -59,14 +60,11 @@ public class ServerSeriesWriteService(
         if (series is null) throw new KeyNotFoundException($"Series {dto.SeriesId} not found.");
         RequireOwner(series, userId);
 
-        dto.Name = PlainText.Clean(dto.Name); // no index refuses a name that repeats another but for its case
+        dto.Name = PlainText.Clean(dto.Name); // looked for below as it is stored
         List<string> errors = dto.CanSave();
 
         string trimmedName = dto.Name.Trim();
-        bool nameExists = await writeDb.Series
-            .AnyAsync(s => s.SeriesId != dto.SeriesId && s.AuthorId == userId
-                        && s.Name.ToLower() == trimmedName.ToLower());
-        if (nameExists)
+        if (await NameExistsAsync(userId, trimmedName, exceptSeriesId: dto.SeriesId))
             errors.Add($"You already have a series named \"{trimmedName}\".");
 
         if (errors.Count > 0) throw new SeriesValidationException(errors);
@@ -185,6 +183,11 @@ public class ServerSeriesWriteService(
     });
 
     // ── Private helpers ───────────────────────────────────────────────────────────
+
+    /// <summary>Compares as the unique index does: both names put in lower case by the database.</summary>
+    private Task<bool> NameExistsAsync(int authorId, string name, int? exceptSeriesId) =>
+        writeDb.Series.AnyAsync(s => s.SeriesId != exceptSeriesId && s.AuthorId == authorId
+            && s.Name.ToLower() == EF.Parameter(name).ToLower());
 
     private static void RequireOwner(Series series, int userId)
     {

@@ -15,8 +15,9 @@ public sealed class CustomListConfiguration : IEntityTypeConfiguration<CustomLis
             .HasForeignKey(e => e.ListId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // A user cannot have two custom lists with the same name
-        builder.HasIndex(e => new { e.UserId, e.ListName }).IsUnique();
+        // A user cannot have two custom lists with the same name, whatever its case
+        builder.Property<string>("ListNameLower").HasComputedColumnSql("lower(list_name)", stored: true);
+        builder.HasIndex(nameof(CustomList.UserId), "ListNameLower").IsUnique();
         // Future indexes for querying (e.g., by IsPublic)...
     }
 }

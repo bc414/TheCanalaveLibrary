@@ -178,37 +178,18 @@ public class ServerFanonWriteService(
 
         if (authorIds.Count == 0) return [];
 
-        // Never notify the same author twice for the same tag — DateNotified is the record.
-        HashSet<int> alreadyTold = (await writeDb.TagAdoptionStates
-                .Where(s => s.TargetTagId == link.TargetTagId && s.DateNotified != null
-                            && authorIds.Contains(s.UserId))
-                .Select(s => s.UserId)
-                .ToListAsync())
-            .ToHashSet();
-        List<int> fresh = authorIds.Where(a => !alreadyTold.Contains(a)).ToList();
-        if (fresh.Count == 0) return [];
-
-        DateTime now = DateTime.UtcNow;
-        // Only the authors still there, locked until the commit as the rows' own FK check locks them: one
-        // whose account is deleted meanwhile is left out instead of failing every author's invitation.
-        List<int> present = await writeDb.Database.SqlQuery<int>($"""
-            SELECT id AS "Value" FROM "AspNetUsers" WHERE id = ANY({fresh.ToArray()}) ORDER BY id FOR KEY SHARE
+        // Never notify the same author twice for the same tag — DateNotified is the record. In one statement, which
+        // returns the authors it stamped: another invitation at this moment has stamped its own, and a dismissal's row
+        // is stamped too. Only the authors still there, locked until the commit as the rows' own FK check locks them:
+        // one whose account is deleted meanwhile is left out instead of failing every author's invitation.
+        return await writeDb.Database.SqlQuery<int>($"""
+            INSERT INTO tag_adoption_states AS stored (user_id, target_tag_id, date_notified, is_dismissed)
+            SELECT id, {link.TargetTagId}, {DateTime.UtcNow}, false
+            FROM "AspNetUsers" WHERE id = ANY({authorIds.ToArray()}) ORDER BY id FOR KEY SHARE
+            ON CONFLICT (user_id, target_tag_id) DO UPDATE SET date_notified = EXCLUDED.date_notified
+            WHERE stored.date_notified IS NULL
+            RETURNING user_id AS "Value"
             """).ToListAsync();
-        Dictionary<int, TagAdoptionState> existing = await writeDb.TagAdoptionStates
-            .Where(s => s.TargetTagId == link.TargetTagId && present.Contains(s.UserId))
-            .ToDictionaryAsync(s => s.UserId);
-        foreach (int authorId in present)
-        {
-            if (existing.TryGetValue(authorId, out TagAdoptionState? state))
-                state.DateNotified = now;
-            else
-                writeDb.TagAdoptionStates.Add(new TagAdoptionState
-                {
-                    UserId = authorId, TargetTagId = link.TargetTagId, DateNotified = now
-                });
-        }
-        await writeDb.SaveChangesAsync();
-        return present;
     }
 
     /// <summary>Best-effort post-commit (layer2-services.md §"Notification Generation").</summary>
