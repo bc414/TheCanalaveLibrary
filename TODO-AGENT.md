@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0511
+next id: TA-0512
 
 ## Entries
 
@@ -1484,4 +1484,10 @@ next id: TA-0511
 - do: a press on a button that opens and closes a part of the page does what it would have done when it was drawn, so the second of two quick clicks on one that the browser still shows closed leaves it open: the account menu, the Create menu and the notifications in the header, the menu of a story's card with its downloads, the menu beside a member, Add to list, Load saved and the menu of each saved tag selection, `+ Add Story` on a group's page, the import's panel and its previews, an arc's chapters in a chapter list, the mature titles that a page leaves out, and a fanon name's stories
 - why: on a circuit the browser shows the answer a round trip after the press, and each of these turns over what the page holds by then, so the menu opens and closes, or never shows; nothing is stored or lost, so TA-0374 left them to an entry of their own, being too many files, when it corrected the buttons that store or pick something; found by its builder on 2026-12-26 by a search, and seen by its correctness reviewer that day on the account menu and the notifications, where two clicks 200 ms apart with 150 ms put on each way left nothing open; `OnOffButtonTests` of the unit tests lists those of them whose press hands on nothing, and each leaves that list once it is corrected, but it passes over an arc's chapters, whose press names the arc, and over Load saved, a saved selection's menu and a fanon name's stories, which do not say which way they stand
 - code: TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Import/ImportReviewPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/ContentGate/MatureDisclosureLine.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.Tests.Unit/OnOffButtonTests.cs
+- added: 2026-12-26
+
+### TA-0511 · bug · A story its author marks Completed while its reader is in the last chapter is not stored as completed when they reach the end
+- do: reading to the end of a story's last published chapter marks the story completed where its author has marked it Completed by then, also when the page was read before that
+- why: the reading page asks the server only where the story was Completed when the page was read, and the server, which decides at the write since TA-0473, would store it; the reader has to open the chapter again and read to its end for the story to count; ordinary people acting at one moment cause it; older than TA-0473, whose reviewers saw it on 2026-12-26 by reading, not run
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.Core/Chapters/ChapterReadingDto.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs
 - added: 2026-12-26
