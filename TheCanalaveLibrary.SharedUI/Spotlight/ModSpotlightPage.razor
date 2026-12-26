@@ -93,7 +93,7 @@
                 <ul class="flex flex-col gap-2">
                     @foreach (SpotlightSlotAdminDto grant in RecentGrants)
                     {
-                        <li class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
+                        <li @key="grant.SlotId" class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
                             <span class="font-medium text-(--color-text)">@(grant.GrantedToUserName ?? "[deleted user]")</span>
                             <span class="text-(--color-text-muted)">@grant.GrantedUtc.ToString("MMM d, yyyy") · @grant.Status</span>
                             @if (grant.Status == SpotlightSlotStatus.Available)

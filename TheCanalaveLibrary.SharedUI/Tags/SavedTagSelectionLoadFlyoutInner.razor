@@ -69,7 +69,7 @@
                         <ul class="flex flex-col gap-2">
                             @foreach (SavedTagSelectionSummaryDto row in FilteredSelections)
                             {
-                                <li class="rounded-md border border-(--color-border) bg-surface p-2">
+                                <li @key="row.Id" class="rounded-md border border-(--color-border) bg-surface p-2">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <p class="truncate text-sm font-medium text-text">

@@ -45,7 +45,7 @@
                         <ul class="flex flex-col gap-2">
                             @foreach (StoryLineageIncomingRequestDto req in ManageData.IncomingRequests)
                             {
-                                <li class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
+                                <li @key="(req.SourceStoryId, req.TargetStoryId, req.TypeId)" class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
                                     <span>
                                         @if (req.SourceTitle is null)
                                         {
@@ -91,7 +91,7 @@
                         <ul class="flex flex-col gap-2">
                             @foreach (StoryLineageOutgoingDto link in ManageData.Outgoing)
                             {
-                                <li class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
+                                <li @key="(link.SourceStoryId, link.TargetStoryId, link.TypeId)" class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
                                     <span>
                                         <a href="/story/@link.SourceStoryId" class="font-medium text-(--color-action-ink) hover:underline">@link.SourceTitle</a>
                                         — <span class="font-medium">@link.TypeName</span> of

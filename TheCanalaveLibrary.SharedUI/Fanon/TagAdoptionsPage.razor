@@ -59,7 +59,7 @@
                             ShowSignIn="@(_errorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
                 @foreach (MyTagAdoptionSummaryDto s in Dismissed)
                 {
-                    <div class="flex items-center gap-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 opacity-70">
+                    <div @key="s.TargetTag.TagId" class="flex items-center gap-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 opacity-70">
                         <TagChip Tag="s.TargetTag" />
                         <span class="text-xs text-(--color-text-muted)">@s.PendingRowCount pending</span>
                         <button type="button" data-single-click @onclick="() => UndismissAsync(s.TargetTag.TagId)"

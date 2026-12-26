@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TheCanalaveLibrary.Core;
 
 /// <summary>
@@ -5,7 +7,13 @@ namespace TheCanalaveLibrary.Core;
 /// non-null = retain the existing option (preserving its votes) with possibly-updated text.
 /// Final SortOrder is the row's index in <see cref="PollEditDto.Options"/>.
 /// </summary>
-public record PollOptionEditDto(int? PollOptionId, string Text);
+public record PollOptionEditDto(int? PollOptionId, string Text)
+{
+    /// <summary>Tells the editor's rows apart, since two blank new options are alike in all else. A copy with another text
+    /// keeps it, as does the one the server cleans, which on a circuit the editor goes on with after a refused save.</summary>
+    [JsonIgnore]
+    public object Row { get; } = new();
+}
 
 /// <summary>
 /// Create/update payload for a poll (both site and blog-post kinds — the target is fixed by the

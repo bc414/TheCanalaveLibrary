@@ -25,7 +25,12 @@ public class TagAdoptionDetailPageTests : BunitContext
         ]);
         Services.AddSingleton(ScriptedProxy.Create<IFanonReadService>(out ScriptedProxy reads));
         reads.On(nameof(IFanonReadService.GetMyAdoptionPageAsync), _ => Task.FromResult<TagAdoptionPageDto?>(page));
-        Services.AddSingleton(ScriptedProxy.Create<IFanonWriteService>(out _));
+        Services.AddSingleton(ScriptedProxy.Create<IFanonWriteService>(out ScriptedProxy writes));
+        writes.On(nameof(IFanonWriteService.AdoptAsync), _ =>
+        {
+            page = page with { Rows = page.Rows.Skip(1).ToList() };
+            return Task.FromResult(new AdoptResultDto(1, 0));
+        });
 
         IRenderedComponent<TagAdoptionDetailPage> cut = Render<TagAdoptionDetailPage>(p => p.Add(c => c.TagId, 4));
 
@@ -35,5 +40,9 @@ public class TagAdoptionDetailPageTests : BunitContext
         rows[1].Should().Contain("already carries Lucario").And.NotContain("Adopt");
         rows[2..].Should().OnlyContain(r => r.Contains("has another name for this tag") && !r.Contains("Adopt"));
         cut.FindAll("button").Should().NotContain(b => b.TextContent.Contains("Adopt on all"), "one row alone can be adopted");
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Adopt").Click();
+        cut.FindAll("a[href^='/story/']").Select(a => a.TextContent)
+            .Should().Equal(["Carries", "Two names", "Two names"], "a story listed twice is no key for its rows");
     }
 }

@@ -28,7 +28,7 @@
             }
             @foreach (var list in _memberships)
             {
-                <button type="button" data-single-click
+                <button @key="list.CustomListId" type="button" data-single-click
                         class="flex items-center gap-2 rounded-md px-1 py-0.5 text-left text-sm text-text hover:bg-(--color-surface-hover)"
                         aria-label="@($"Toggle list {list.ListName}")"
                         @onclick="() => ToggleMembershipAsync(list)">

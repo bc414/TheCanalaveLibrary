@@ -5,24 +5,23 @@ using FluentAssertions;
 namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
-/// <c>single-click.js</c> drops the second click of a double click where it lands on something else than the first, but it
-/// cannot tell a button that a list without keys has handed to the next row, as when the first click's row leaves the list
-/// or its place. Such a button is marked <c>data-single-click</c>, or has a key of its own: a double click on Approve
-/// published a second story (2026-12-26), though the same page had just been put right for an Approve that is refused. The
-/// scan reads text: it sees a button that a loop draws and whose press writes, or is handed to the host, and asks for the
-/// mark. It does not see what the answer moves, which the list below says, nor a button that writes nothing, as a poll
-/// option's Remove or a page's number, one drawn by a component that each row has of its own, as a poll's Archive, or by a
-/// fragment, as a chapter's read mark, one that writes through a class instead of an interface, as a draft's Discard, or a
-/// form on an account page. Tier: Unit.
+/// <c>single-click.js</c> drops the second click of a double click where it lands on something else than the first, and on
+/// a button marked <c>data-single-click</c> on that same one too, so that a double click there counts once: one on Approve
+/// published a second story (2026-12-26), though the same page had just been put right for an Approve that is refused. By
+/// the mark <c>UnkeyedRowTests</c> also knows the button whose row needs a key. The scan reads text: it sees a button that
+/// a loop draws and whose press writes, or is handed to the host, and asks for the mark. It does not see what the answer
+/// moves, which the list below says, nor a button that writes nothing, as a poll option's Remove or a page's number, one
+/// drawn by a component that each row has of its own, as a poll's Archive, or by a fragment, as a chapter's read mark, one
+/// that writes through a class instead of an interface, as a draft's Discard, or a form on an account page. Tier: Unit.
 /// </summary>
 public class SingleClickTests
 {
     private static readonly Dictionary<string, string> NeedingNoMark = new()
     {
         ["GroupFolderManagementPage.razor HandleRenameAsync"] = "the folder stays, and its Rename, which stores nothing, takes the place of Save",
-        ["GroupFolderManagementPage.razor HandleSwapAsync"] = "the folders are keyed: the one that takes its place brings its own button",
+        ["GroupFolderManagementPage.razor HandleSwapAsync"] = "the folders are keyed, and a second move is not sent while the first is on its way",
         ["ManualTreeCanvas.razor OnNodeClicked.InvokeAsync"] = "stores nothing: it opens the node",
-        ["ModSpotlightPage.razor RevokeAsync"] = "the slot stays, revoked",
+        ["ModSpotlightPage.razor RevokeAsync"] = "the slots are keyed, and the one pressed stays, revoked",
         ["SavedTagSelectionLoadFlyoutInner.razor OverwriteTagsAsync"] = "its menu closes over buttons that store nothing",
         ["SavedTagSelectionLoadFlyoutInner.razor SaveRenameAsync"] = "the next selection moves up, whose buttons store nothing",
         ["SavedTagSelectionLoadFlyoutInner.razor TogglePublicAsync"] = "its menu closes over buttons that store nothing",
@@ -58,9 +57,9 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "DraftAutosave.razor", "DiscardAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "DraftAutosave.razor", "RestoreAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "MergeIntoPrevious(")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Move(idx, -1)")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Move(idx, +1)")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Remove(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Move(row, -1)")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Move(row, +1)")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "_rows.Remove(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PaginationControls.razor", "HandlePage(p)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PairingBuilder.razor", "RemovePairing(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PollEditorForm.razor", "RemoveOption(")]
@@ -68,9 +67,9 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "RecommendationCard.razor", "OnToggleHighlight.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "RecommendationCard.razor", "OnUnblock.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "SavedTagSelectionLoadFlyoutInner.razor", "ApplyAsync(")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "ShipFilter.razor", "RemoveShip(idx, excluded: false)")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "ShipFilter.razor", "RemoveShip(idx, excluded: true)")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "StoryPropertiesForm.razor", "RemoveExternalLink(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "ShipFilter.razor", "RemoveShip(ship, excluded: false)")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "ShipFilter.razor", "RemoveShip(ship, excluded: true)")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "StoryPropertiesForm.razor", "ExternalLinks.Remove(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "TagChip.razor", "OnRemove.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.Server", "Passkeys.razor", "value=\"delete\"")]
     public void AButtonTheScanPassesOverIsMarkedOrKeyed(string project, string file, string press) =>

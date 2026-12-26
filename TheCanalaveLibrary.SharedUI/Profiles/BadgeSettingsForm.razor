@@ -32,8 +32,7 @@
                         string key = _visibleKeys[i];
                         EarnedBadgeDto? b = _badgeMap.GetValueOrDefault(key);
                         if (b is null) continue;
-                        int idx = i; // capture by value, not loop variable, to avoid lambda closure issue
-                        <div class="flex items-center gap-3 rounded-md px-2 py-1.5">
+                        <div @key="key" class="flex items-center gap-3 rounded-md px-2 py-1.5">
                             @* A badge's icon URL comes from its catalogue row, which may name a
                                file the app lacks; hide on miss (L4.5 pass).
                                alt="" (not title=, removed WU-A11y 2026-07-31): the adjacent
@@ -56,11 +55,11 @@
                                 }
                             </div>
                             <div class="flex shrink-0 items-center gap-1">
-                                <button type="button" data-single-click title="Move up" disabled="@(idx == 0)"
-                                        @onclick="() => MoveUp(idx)"
+                                <button type="button" data-single-click title="Move up" disabled="@(i == 0)"
+                                        @onclick="() => MoveUp(key)"
                                         class="rounded px-1.5 py-0.5 text-sm text-(--color-text-muted) hover:bg-(--color-surface-hover) hover:text-(--color-text) disabled:opacity-50">↑</button>
-                                <button type="button" data-single-click title="Move down" disabled="@(idx == _visibleKeys.Count - 1)"
-                                        @onclick="() => MoveDown(idx)"
+                                <button type="button" data-single-click title="Move down" disabled="@(i == _visibleKeys.Count - 1)"
+                                        @onclick="() => MoveDown(key)"
                                         class="rounded px-1.5 py-0.5 text-sm text-(--color-text-muted) hover:bg-(--color-surface-hover) hover:text-(--color-text) disabled:opacity-50">↓</button>
                                 <button type="button" data-single-click title="Hide this badge"
                                         @onclick="() => Hide(key)"
@@ -84,7 +83,7 @@
                     @foreach (EarnedBadgeDto b in hiddenBadges)
                     {
                         string key = b.BadgeKey;
-                        <div class="flex items-center gap-3 rounded-md px-2 py-1.5 opacity-50">
+                        <div @key="key" class="flex items-center gap-3 rounded-md px-2 py-1.5 opacity-50">
                             @* A badge's icon URL comes from its catalogue row, which may name a
                                file the app lacks; hide on miss (L4.5 pass).
                                alt="" (not title=, removed WU-A11y 2026-07-31): the adjacent
@@ -153,15 +152,17 @@
         }
     }
 
-    private void MoveUp(int idx)
+    private void MoveUp(string key)
     {
+        int idx = _visibleKeys.IndexOf(key);
         if (idx <= 0) return;
         (_visibleKeys[idx], _visibleKeys[idx - 1]) = (_visibleKeys[idx - 1], _visibleKeys[idx]);
     }
 
-    private void MoveDown(int idx)
+    private void MoveDown(string key)
     {
-        if (idx >= _visibleKeys.Count - 1) return;
+        int idx = _visibleKeys.IndexOf(key);
+        if (idx < 0 || idx >= _visibleKeys.Count - 1) return;
         (_visibleKeys[idx], _visibleKeys[idx + 1]) = (_visibleKeys[idx + 1], _visibleKeys[idx]);
     }
 

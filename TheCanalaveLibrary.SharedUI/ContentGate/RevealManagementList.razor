@@ -17,7 +17,7 @@
         <ul class="flex flex-col gap-2">
             @foreach (RevealDisplayDto item in Items)
             {
-                <li class="flex flex-wrap items-center gap-2 text-sm">
+                <li @key="(item.EntityType, item.EntityId)" class="flex flex-wrap items-center gap-2 text-sm">
                     <span class="rounded bg-(--color-surface-raised) px-1.5 py-0.5 text-xs font-semibold text-(--color-text-muted) ring-1 ring-(--color-border)">M</span>
                     <a href="@LinkFor(item)" class="text-(--color-action-ink) hover:underline">@item.Title</a>
                     <span class="text-xs text-(--color-text-muted)">@NounFor(item) · revealed @item.DateRevealed.ToString("yyyy-MM-dd")</span>

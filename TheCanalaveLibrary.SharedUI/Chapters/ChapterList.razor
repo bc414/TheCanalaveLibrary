@@ -59,7 +59,7 @@
 
             case ChapterListCollapsedRunItem run:
             {
-                <button type="button"
+                <button @key="run.Key" type="button"
                         class="block w-full border-b border-(--color-border) px-3 py-2 text-center text-sm text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover)"
                         @onclick="() => _revealedRuns.Add(run.Key)">
                     @run.Count @(run.IsReadRun ? "read chapters" : "chapters") hidden — <span class="text-(--color-action-ink)">Show</span>

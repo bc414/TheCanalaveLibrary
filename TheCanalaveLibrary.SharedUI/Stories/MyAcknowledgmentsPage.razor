@@ -44,7 +44,7 @@
                         <ul class="flex flex-col gap-2">
                             @foreach (StoryAcknowledgmentIncomingRequestDto req in ManageData.IncomingRequests)
                             {
-                                <li class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
+                                <li @key="(req.StoryId, req.RoleId)" class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
                                     <span>
                                         @(req.CreditingAuthorName is not null ? $"{req.CreditingAuthorName} " : "")
                                         credited you as <span class="font-medium">@req.RoleName</span> on
@@ -89,7 +89,7 @@
                         <ul class="flex flex-col gap-2">
                             @foreach (StoryAcknowledgmentOutgoingDto credit in ManageData.Outgoing)
                             {
-                                <li class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
+                                <li @key="(credit.StoryId, credit.AcknowledgedUserId, credit.RoleId)" class="flex flex-wrap items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
                                     <span>
                                         <a href="/story/@credit.StoryId" class="font-medium text-(--color-action-ink) hover:underline">@credit.StoryTitle</a>
                                         — @(credit.AcknowledgedUserName ?? "[deleted user]") as <span class="font-medium">@credit.RoleName</span>

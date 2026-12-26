@@ -214,11 +214,9 @@
             platform in Settings, then request verification on each link — a moderator confirms
             it's you.
         </p>
-        @for (int i = 0; i < ViewModel.ExternalLinks.Count; i++)
+        @foreach (StoryExternalLinkEditDto link in ViewModel.ExternalLinks)
         {
-            int idx = i;
-            StoryExternalLinkEditDto link = ViewModel.ExternalLinks[idx];
-            <div class="flex flex-col gap-1">
+            <div @key="link" class="flex flex-col gap-1">
                 <div class="flex items-center gap-2">
                     <input value="@link.Url"
                            @onchange="@(e => HandleLinkUrlChanged(link, e.Value as string))"
@@ -233,7 +231,7 @@
                             <option value="@platform.ExternalPlatformId">@platform.Name</option>
                         }
                     </select>
-                    <button type="button" data-single-click @onclick="() => RemoveExternalLink(idx)" aria-label="Remove link"
+                    <button type="button" data-single-click @onclick="() => ViewModel.ExternalLinks.Remove(link)" aria-label="Remove link"
                             class="shrink-0 text-(--color-text-muted) hover:text-(--color-danger)">✕</button>
                 </div>
                 @* Verification status is only meaningful once the link is saved (has a real id). *@
@@ -647,9 +645,6 @@
             // Default to the "Other" row (no DomainPattern) until a URL is pasted and detected.
             ExternalPlatformId = FallbackPlatformId()
         });
-
-    private void RemoveExternalLink(int index) =>
-        ViewModel.ExternalLinks.RemoveAt(index);
 
     /// <summary>
     /// Paste-a-URL auto-detect: match the URL's host against each platform's DomainPattern and

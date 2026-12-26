@@ -63,7 +63,7 @@
                 <tbody>
                     @foreach (var r in Reports)
                     {
-                        <tr class="border-b border-(--color-border) align-top hover:bg-(--color-surface-hover)">
+                        <tr @key="r.ReportId" class="border-b border-(--color-border) align-top hover:bg-(--color-surface-hover)">
                             <td class="min-w-32 py-2 pr-4 font-medium wrap-anywhere">
                                 @if (r.TargetUrl is not null)
                                 {

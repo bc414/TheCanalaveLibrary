@@ -27,14 +27,14 @@
         <span class="text-sm font-medium text-(--color-text)">Options</span>
         @for (int i = 0; i < Model.Options.Count; i++)
         {
-            int index = i; // capture for lambdas
-            <div class="flex items-center gap-2">
+            PollOptionEditDto option = Model.Options[i];
+            <div @key="option.Row" class="flex items-center gap-2">
                 <input type="text" maxlength="2048"
-                       value="@Model.Options[index].Text"
-                       @onchange="e => SetOptionText(index, e.Value?.ToString() ?? string.Empty)"
-                       placeholder="Option @(index + 1)"
+                       value="@option.Text"
+                       @onchange="e => SetOptionText(option.Row, e.Value?.ToString() ?? string.Empty)"
+                       placeholder="Option @(i + 1)"
                        class="min-w-0 flex-1 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-1.5 text-sm" />
-                <button type="button" data-single-click @onclick="() => RemoveOption(index)"
+                <button type="button" data-single-click @onclick="() => RemoveOption(option.Row)"
                         disabled="@(Model.Options.Count <= 2)"
                         title="Remove option" aria-label="Remove option"
                         class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-sm text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50">
@@ -212,13 +212,17 @@
 
     private void AddOption() => Model.Options.Add(new PollOptionEditDto(null, string.Empty));
 
-    private void RemoveOption(int index)
+    private void RemoveOption(object row)
     {
-        if (Model.Options.Count <= 2) return;
+        int index = Model.Options.FindIndex(o => o.Row == row);
+        if (index < 0 || Model.Options.Count <= 2) return;
         if (Model.Options[index].PollOptionId is int stored) Model.RemovedOptionVotes[stored] = 0;
         Model.Options.RemoveAt(index);
     }
 
-    private void SetOptionText(int index, string text) =>
-        Model.Options[index] = Model.Options[index] with { Text = text };
+    private void SetOptionText(object row, string text)
+    {
+        int index = Model.Options.FindIndex(o => o.Row == row);
+        if (index >= 0) Model.Options[index] = Model.Options[index] with { Text = text };
+    }
 }

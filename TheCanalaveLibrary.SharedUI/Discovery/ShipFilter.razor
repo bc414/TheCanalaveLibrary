@@ -26,21 +26,21 @@
         <div class="flex flex-col gap-1">
             @for (int i = 0; i < _included.Count; i++)
             {
-                int idx = i;
-                <div class="flex items-center gap-2 text-sm">
-                    <span class="text-(--color-text)">@ShipLabel(_included[idx], _includedNames[idx])</span>
-                    <button type="button" data-single-click @onclick="() => RemoveShip(idx, excluded: false)"
+                ShipFilterDto ship = _included[i];
+                <div @key="ship" class="flex items-center gap-2 text-sm">
+                    <span class="text-(--color-text)">@ShipLabel(ship, _includedNames[i])</span>
+                    <button type="button" data-single-click @onclick="() => RemoveShip(ship, excluded: false)"
                             aria-label="Remove ship filter"
                             class="text-xs text-(--color-text-muted) hover:text-(--color-danger)">✕</button>
                 </div>
             }
             @for (int i = 0; i < _excluded.Count; i++)
             {
-                int idx = i;
-                <div class="flex items-center gap-2 text-sm">
-                    <span class="text-(--color-text-muted) line-through">@ShipLabel(_excluded[idx], _excludedNames[idx])</span>
+                ShipFilterDto ship = _excluded[i];
+                <div @key="ship" class="flex items-center gap-2 text-sm">
+                    <span class="text-(--color-text-muted) line-through">@ShipLabel(ship, _excludedNames[i])</span>
                     <span class="text-xs text-(--color-text-muted)">(excluded)</span>
-                    <button type="button" data-single-click @onclick="() => RemoveShip(idx, excluded: true)"
+                    <button type="button" data-single-click @onclick="() => RemoveShip(ship, excluded: true)"
                             aria-label="Remove excluded ship filter"
                             class="text-xs text-(--color-text-muted) hover:text-(--color-danger)">✕</button>
                 </div>
@@ -53,7 +53,7 @@
         <div class="flex flex-wrap gap-1.5">
             @foreach (TagChipDto chip in _pickedMembers)
             {
-                <TagChip Tag="chip" OnRemove="@(() => RemoveMember(chip))" />
+                <TagChip @key="chip" Tag="chip" OnRemove="@(() => RemoveMember(chip))" />
             }
         </div>
         @if (_pickedMembers.Count < ShipFilterDto.MaxMembers)
@@ -192,8 +192,10 @@
         await EmitAsync();
     }
 
-    private async Task RemoveShip(int index, bool excluded)
+    private async Task RemoveShip(ShipFilterDto ship, bool excluded)
     {
+        int index = (excluded ? _excluded : _included).IndexOf(ship);
+        if (index < 0) return;
         _userHasInteracted = true;
         (excluded ? _excluded : _included).RemoveAt(index);
         (excluded ? _excludedNames : _includedNames).RemoveAt(index);

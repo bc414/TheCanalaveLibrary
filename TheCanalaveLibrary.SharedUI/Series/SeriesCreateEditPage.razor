@@ -94,7 +94,7 @@
                                 {
                                     int index = i;
                                     StoryListingDto member = members[index];
-                                    <li class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
+                                    <li @key="member.StoryId" class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
                                         <span class="w-6 shrink-0 text-sm text-(--color-text-muted)">@(index + 1).</span>
                                         <span class="flex-1 truncate text-sm text-(--color-text)">@member.Title</span>
                                         <button type="button" data-single-click @onclick="() => HandleSwapAsync(members[index - 1].StoryId, member.StoryId)"

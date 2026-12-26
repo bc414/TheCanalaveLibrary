@@ -627,7 +627,7 @@ else
         @<ul class="flex flex-col gap-1 text-sm">
             @foreach (GroupFolderDto folder in folders)
             {
-                <li class="flex flex-col gap-1">
+                <li @key="folder.GroupFolderId" class="flex flex-col gap-1">
                     <div class="flex items-center gap-1 text-(--color-text)">
                         <span class="min-w-0">📁 @folder.Name</span>
                         @* Deliberate zero-trace: an M-capped folder inside an E-audience
@@ -648,7 +648,7 @@ else
                             {
                                 if (_storiesById.TryGetValue(groupStory.StoryId, out StoryListingDto? story))
                                 {
-                                    <li class="flex items-center justify-between gap-1 text-xs">
+                                    <li @key="groupStory.GroupStoryId" class="flex items-center justify-between gap-1 text-xs">
                                         <a href="/story/@story.StoryId"
                                            class="truncate text-(--color-action-ink) hover:underline">@story.Title</a>
                                         @if (_currentUserRole == GroupRole.Admin)

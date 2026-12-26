@@ -4,9 +4,9 @@
  * meant that, so the second click is dropped there. Where the pointer itself was moved on to something else, what
  * the first click was on still stands where it was clicked, and the second click goes through.
  *
- * On a button marked data-single-click the second click is dropped even where it lands on the same one: a list
- * without keys hands the button to the next row. A click soon after one on a marked button, or on a marked button
- * soon after another click, is dropped wherever it lands.
+ * On a button marked data-single-click the second click is dropped even where it lands on the same one, as while the
+ * answer is on its way: a double click on Move up moves one place. A click soon after one on a marked button, or on a
+ * marked button soon after another click, is dropped wherever it lands.
  *
  * The browser counts the clicks (detail) by the system's own double-click time, whatever has come under
  * the pointer in between, but counts anew once the pointer has moved a few pixels, and may count every tap

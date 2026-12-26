@@ -7,18 +7,16 @@
 
 <div class="flex flex-col gap-3">
     @* Existing pairings *@
-    @for (int i = 0; i < Pairings.Count; i++)
+    @foreach (StoryCharacterPairingDto pairing in Pairings)
     {
-        int idx = i;
-        StoryCharacterPairingDto pairing = Pairings[idx];
         string memberNames = ShipFilterDto.JoinMemberNames(
             pairing.PairingType, pairing.MemberIndexes.Select(m => NameForRow(m)));
-        <div class="flex items-center justify-between gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
+        <div @key="pairing" class="flex items-center justify-between gap-2 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm">
             <span class="min-w-0 text-(--color-text)">
                 @memberNames
                 <span class="ml-2 text-xs text-(--color-text-muted)">(@pairing.PairingType · @pairing.Priority)</span>
             </span>
-            <button type="button" data-single-click @onclick="@(() => RemovePairing(idx))"
+            <button type="button" data-single-click @onclick="@(() => RemovePairing(pairing))"
                     class="text-xs text-(--color-danger) hover:underline">Remove</button>
         </div>
     }
@@ -104,6 +102,6 @@
         await OnPairingsChanged.InvokeAsync([.. Pairings, newPairing]);
     }
 
-    private async Task RemovePairing(int index) =>
-        await OnPairingsChanged.InvokeAsync(Pairings.Where((_, i) => i != index).ToList());
+    private async Task RemovePairing(StoryCharacterPairingDto pairing) =>
+        await OnPairingsChanged.InvokeAsync(Pairings.Where(p => p != pairing).ToList());
 }

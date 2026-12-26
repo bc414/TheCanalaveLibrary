@@ -82,4 +82,17 @@ public class PollEditorFormTests : BunitContext
         model.Options.Select(o => o.PollOptionId).Should().Equal(70, 72);
         model.RemovedOptionVotes.Keys.Should().Equal(71);
     }
+
+    [Fact]
+    public void TwoBlankOptions_AreRowsOfTheirOwn()
+    {
+        PollEditDto model = PollEditorForm.NewModel();
+        IRenderedComponent<PollEditorForm> cut = Render<PollEditorForm>(p => p.Add(c => c.Model, model));
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "+ Add option").Click();
+        cut.FindAll("input[placeholder^='Option']")[1].Change("Johto");
+        cut.FindAll("button[title='Remove option']")[0].Click();
+
+        model.Options.Select(o => o.Text).Should().Equal("Johto", "");
+    }
 }

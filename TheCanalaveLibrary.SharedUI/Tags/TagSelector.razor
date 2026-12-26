@@ -14,7 +14,7 @@
     <div class="flex flex-wrap gap-2">
         @foreach (TagChipDto tag in _selected)
         {
-            <TagChip Tag="tag" OnRemove="@(() => Remove(tag))" />
+            <TagChip @key="tag" Tag="tag" OnRemove="@(() => Remove(tag))" />
         }
     </div>
 

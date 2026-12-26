@@ -19,11 +19,10 @@
         <ol class="flex flex-col gap-2">
             @for (int i = 0; i < _rows.Count; i++)
             {
-                int idx = i;
-                DraftRow row = _rows[idx];
-                <li class="rounded-lg border border-(--color-border) bg-(--color-surface) p-3">
+                DraftRow row = _rows[i];
+                <li @key="row" class="rounded-lg border border-(--color-border) bg-(--color-surface) p-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-xs text-(--color-text-muted)">@(idx + 1).</span>
+                        <span class="text-xs text-(--color-text-muted)">@(i + 1).</span>
                         <input value="@row.Title"
                                @onchange="@(e => row.Title = e.Value as string)"
                                placeholder="(untitled — will become “Chapter N”)"
@@ -47,20 +46,20 @@
                                 @onclick="() => row.Expanded = !row.Expanded">
                             @(row.Expanded ? "Hide preview" : "Preview")
                         </button>
-                        @if (idx > 0)
+                        @if (i > 0)
                         {
                             <button type="button" data-single-click class="text-(--color-text-muted) hover:text-(--color-text) hover:underline"
-                                    @onclick="() => MergeIntoPrevious(idx)">Merge into previous</button>
+                                    @onclick="() => MergeIntoPrevious(row)">Merge into previous</button>
                             <button type="button" data-single-click class="text-(--color-text-muted) hover:text-(--color-text)"
-                                    @onclick="() => Move(idx, -1)" aria-label="Move up">↑</button>
+                                    @onclick="() => Move(row, -1)" aria-label="Move up">↑</button>
                         }
-                        @if (idx < _rows.Count - 1)
+                        @if (i < _rows.Count - 1)
                         {
                             <button type="button" data-single-click class="text-(--color-text-muted) hover:text-(--color-text)"
-                                    @onclick="() => Move(idx, +1)" aria-label="Move down">↓</button>
+                                    @onclick="() => Move(row, +1)" aria-label="Move down">↓</button>
                         }
                         <button type="button" data-single-click class="rounded-md bg-(--color-danger) px-2 py-1 text-white transition-colors hover:bg-(--color-danger-strong)"
-                                @onclick="() => Remove(idx)">Remove</button>
+                                @onclick="() => _rows.Remove(row)">Remove</button>
                     </div>
 
                     @if (row.Expanded)
@@ -126,9 +125,11 @@
         }).ToList();
     }
 
-    private void MergeIntoPrevious(int index)
+    // A second press can arrive before the browser has the answer to the first, from a row that is gone or at the end by now.
+    private void MergeIntoPrevious(DraftRow source)
     {
-        DraftRow source = _rows[index];
+        int index = _rows.IndexOf(source);
+        if (index <= 0) return;
         DraftRow target = _rows[index - 1];
         target.Html += source.Html;
         target.WordCount += source.WordCount;
@@ -136,11 +137,11 @@
         _rows.RemoveAt(index);
     }
 
-    private void Remove(int index) => _rows.RemoveAt(index);
-
-    private void Move(int index, int delta)
+    private void Move(DraftRow row, int delta)
     {
-        (_rows[index + delta], _rows[index]) = (_rows[index], _rows[index + delta]);
+        int from = _rows.IndexOf(row), to = from + delta;
+        if (from < 0 || to < 0 || to >= _rows.Count) return;
+        (_rows[to], _rows[from]) = (_rows[from], _rows[to]);
     }
 
     private async Task CommitAsync()

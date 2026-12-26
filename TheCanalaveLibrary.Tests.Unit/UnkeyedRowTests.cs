@@ -10,23 +10,33 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// story's marks onto the next (2026-06-27), and taking a character off the story form put its official-tag hint, and a
 /// genre its open details, on the one after it (2026-12-22). A key counts on the row's outermost element alone: below an
 /// unkeyed one, or inside a fragment that a method draws, what it is on is made anew when the row moves, and an open edit
-/// of a reply lost its text (2026-12-23). The scan reads text: a component keeps something when it has a private field that
-/// is written after it is made, and a loop's rows are those spelled between its braces or drawn by a method of the same
-/// file called there. It does not see a key two rows may share, nor something kept outside the row by its place.
+/// of a reply lost its text (2026-12-23).
+/// <para>So is a row with a button marked <c>data-single-click</c>, whose press takes its row away or moves it: the browser
+/// keeps the keyboard's focus on the button, and unkeyed that is the next row's by then, so Enter pressed twice adopted a
+/// tag for a second story and approved a second request (2026-12-26). And no press names its row by its place, since on a
+/// circuit the second one can arrive before the browser has the answer to the first, when another row stands there.</para>
+/// <para>The scan reads text: a component keeps something when it has a private field that is written after it is made, and a
+/// loop's rows are those spelled between its braces or drawn by a method of the same file called there. It does not see a
+/// key two rows may share, something kept outside the row by its place, nor a button in a component of the row's own, but
+/// for a tag's Remove; and it sees a press by place only where the loop copies its <c>i</c> and the press hands that copy
+/// on as it is.</para>
 /// Tier: Unit.
 /// </summary>
 public class UnkeyedRowTests
 {
+    private const string Loop = @"\b(?:foreach|for) \((?>[^()]+|\((?<d>)|\)(?<-d>))*(?(d)(?!))\)\s*(?={)";
+
     [Fact]
-    public void EveryRowThatKeepsSomethingOfItsOwnIsKeyed()
+    public void EveryRowThatKeepsSomethingOrHandsOnItsButtonIsKeyed()
     {
         (string Name, string Text)[] sources = [.. UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")];
         HashSet<string> keeping = [.. sources.Where(f => KeepsSomething(f.Text)).Select(f => Path.GetFileNameWithoutExtension(f.Name))];
         keeping.Should().Contain(["CharacterEntry", "UserStoryInteractionPanel"]).And.NotContain("TagChip");
 
         string.Join(", ", sources.SelectMany(f => UnkeyedRows(f.Text, keeping).Select(row => $"{f.Name} {row}")))
-            .Should().Be("TagDirectoryPage.razor <details",
-                "what a row keeps goes with it, whatever is taken off before it, and the tag directory lists every type, so no section moves");
+            .Should().Be("RecommendationSection.razor <button, TagDirectoryPage.razor <details",
+                "what a row keeps goes with it, whatever is taken off before it; a revision is asked for in the one panel open, which its answer closes, "
+                + "and the tag directory lists every type, so no section moves");
     }
 
     [Theory]
@@ -41,6 +51,12 @@ public class UnkeyedRowTests
     [InlineData("<li><Row @key=\"item.Id\" Item=\"item\" /></li>", true)]
     [InlineData("@Drawn(item)", true)]
     [InlineData("<li @key=\"item.Id\">@Drawn(item)</li>", false)]
+    [InlineData("<li><button data-single-click @onclick=\"() => Take(item)\">Take</button></li>", true)]
+    [InlineData("<li @key=\"item.Id\"><button data-single-click @onclick=\"() => Take(item)\">Take</button></li>", false)]
+    [InlineData("<li><button @onclick=\"() => Open(item)\">Open</button></li>", false)]
+    [InlineData("<TagChip Tag=\"item\" OnRemove=\"@(() => Remove(item))\" />", true)]
+    [InlineData("<TagChip @key=\"item\" Tag=\"item\" OnRemove=\"@(() => Remove(item))\" />", false)]
+    [InlineData("<TagChip Tag=\"item\" />", false)]
     public void TheScanSeesAnUnkeyedRow(string row, bool found)
     {
         foreach (string loop in (string[])["@foreach (Item item in Items.Where(i => i.IsShown))", "@for (int i = 0; i < Items.Count; i++)"])
@@ -49,6 +65,29 @@ public class UnkeyedRowTests
                 private RenderFragment Drawn(Item item) => @<Row @key="item.Id" Item="item" />;
                 """, ["Row"]).Any().Should().Be(found);
     }
+
+    [Fact]
+    public void NoPressNamesItsRowByItsPlace() =>
+        UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
+            .SelectMany(f => PressesByPlace(f.Text).Select(press => $"{f.Name} {press}")).Should().BeEmpty();
+
+    [Theory]
+    [InlineData("<button @onclick=\"() => Take(at)\">Take</button>", true)]
+    [InlineData("<button @onclick=\"() => Move(at, -1)\">Up</button>", true)]
+    [InlineData("<input @onchange=\"@(e => Write(item, at))\" />", true)]
+    [InlineData("<button @onclick=\"() => Take(item)\">@Label(at)</button>", false)]
+    [InlineData("<button @onclick=\"() => Swap(items[at - 1].Id, item.Id)\">Up</button>", false)]
+    public void TheScanSeesAPressByPlace(string row, bool found) =>
+        PressesByPlace($$"""@for (int i = 0; i < Items.Count; i++) { int at = i; Item item = Items[at]; {{row}} }""")
+            .Any().Should().Be(found);
+
+    private static IEnumerable<string> PressesByPlace(string source) =>
+        from Match loop in Regex.Matches(source, Loop)
+        let open = loop.Index + loop.Length
+        let body = source[open..UncaughtRefusalTests.BlockEnd(source, open)]
+        from Match place in Regex.Matches(body, @"\bint (\w+) = i;")
+        from Match press in Regex.Matches(body, $@"@on\w+=""[^""]*[(,]\s*{place.Groups[1].Value}\s*[,)][^""]*""")
+        select press.Value;
 
     [Theory]
     [InlineData("private bool _open;", true)]
@@ -70,7 +109,7 @@ public class UnkeyedRowTests
     private static IEnumerable<string> UnkeyedRows(string source, HashSet<string> keeping)
     {
         source = Regex.Replace(source, @"(?s)@\*.*?\*@", "");
-        foreach (Match loop in Regex.Matches(source, @"\b(?:foreach|for) \((?>[^()]+|\((?<d>)|\)(?<-d>))*(?(d)(?!))\)\s*(?={)"))
+        foreach (Match loop in Regex.Matches(source, Loop))
         {
             int open = loop.Index + loop.Length;
             string body = Regex.Replace(source[open..UncaughtRefusalTests.BlockEnd(source, open)], @"@(\w+)\(",
@@ -79,10 +118,17 @@ public class UnkeyedRowTests
             List<(int Start, int End)> elements = [.. Regex.Matches(body, @"<\w+(?=[\s/>])").Select(tag => Element(body, tag.Index))];
             List<(int Start, int End)> keyed = [.. elements.Where(e => withKey.Contains(e.Start)
                 && !elements.Any(outer => outer.Start < e.Start && e.Start < outer.End && !withKey.Contains(outer.Start)))];
-            foreach (Match row in Regex.Matches(body, @"<([A-Z]\w+|details)(?=[\s/>])"))
-                if ((row.Groups[1].Value == "details" || keeping.Contains(row.Groups[1].Value))
-                    && !keyed.Any(k => k.Start <= row.Index && row.Index < k.End))
+            foreach (Match row in Regex.Matches(body, @"<([A-Z]\w+|details|button)(?=[\s/>])"))
+                if (isMoreThanItsPlace(row) && !keyed.Any(k => k.Start <= row.Index && row.Index < k.End))
                     yield return row.Value;
+
+            bool isMoreThanItsPlace(Match row) => row.Groups[1].Value switch
+            {
+                "details" => true,
+                "button" => body[row.Index..Element(body, row.Index).End].Contains("data-single-click"),
+                "TagChip" => body[row.Index..body.IndexOf("/>", row.Index)].Contains("OnRemove="),
+                string component => keeping.Contains(component),
+            };
         }
     }
 

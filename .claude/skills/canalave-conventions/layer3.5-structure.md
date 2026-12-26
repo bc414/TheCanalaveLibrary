@@ -256,9 +256,10 @@ new ids. The instance↔data identity is preserved.
 The key goes on the row's outermost element, spelled in the loop itself: a component keyed inside an
 unkeyed wrapper, or inside a fragment that a method draws (`@RenderRow(row)`), is made anew, and loses
 what it held, when its row moves up. `UnkeyedRowTests` of the unit tests finds a component with state of
-its own, and a `<details>`, that a loop draws without such a key. A key two rows share fails the render,
-so a list that grows by "Show more" is keyed only on what it holds once, and rows that may share their
-id are keyed as `StoryCharacterRow` is. Where a page keeps what it holds about a row: `DEFAULTS.md`.
+its own, a `<details>` and a button marked `data-single-click` that a loop draws without such a key. A key
+two rows share fails the render, so a list that grows by "Show more" is keyed only on what it holds once,
+and rows that may share their id are keyed as `StoryCharacterRow` is. Where a page keeps what it holds
+about a row: `DEFAULTS.md`.
 
 Re-adopting a *changed* parameter, as `UserStoryInteractionPanel` does (the rule:
 `layer3-logic.md` §"Optimistic Updates & Debounce"; why it is not an `@key` remount: `layer3-logic.md`
@@ -279,19 +280,23 @@ Indicators that a child holds per-item state:
 - A per-item error slot from the child's own write (`ReadItLaterRecommendationCard`'s `_error`) —
   reused positionally, one recommendation's refusal shows under the next.
 
+A row with a button that takes it off the list or moves it needs one too, whatever the row is made of:
+`DEFAULTS.md`.
+
 The same holds outside a `@foreach`: a **single** slot whose item swaps underneath it (Deep Dive's
 floating panel re-pointing its `StoryCard` and recommendation card at the newly opened node) is
 positional reuse too — key it on the item's id.
 
 ### When `@key` is NOT required (and why)
 
-Two safe categories do **not** require a key:
+Two safe categories do **not** require a key, unless a button of theirs takes the row off the list or moves
+it, as `RecommendationCard`'s Unblock and a `TagChip`'s Remove do; `UnkeyedRowTests` sees that of `TagChip`
+alone:
 
 **Pure-display leaves** — children whose *only* state is their `[Parameter]`s. Blazor overwrites all
 `[Parameter]` values correctly on every positional reuse, so no bleed is possible. Examples:
-`RecommendationCard`, `GroupCard`, `BlogPostCard`, `ConversationListItem`, `MessageItem`. Keying them
-changes nothing observable; prefer to omit so a key's presence signals "this child holds per-item
-state" at a glance.
+`GroupCard`, `BlogPostCard`, `ConversationListItem`, `MessageItem`. Keying them changes nothing
+observable; prefer to omit so a key's presence signals "this row is more than its place" at a glance.
 
 **Self-healing children** — children that *do* hold a private derived field but recompute it from
 parameters on **every** `OnParametersSet` (no `if (is null)` guard). Example: `NotificationItem`
@@ -303,10 +308,10 @@ that guard on a per-row field, add `@key` on the parent loop.
 
 ## `data-single-click` on a Row's Button
 
-`DEFAULTS.md` says which buttons carry `data-single-click`, and on which event a press acts.
-`SingleClickTests` of the unit tests finds an unmarked one that a loop draws and that writes; its header
-says which it passes over. A handler's own `_busy` check is still needed: it answers a second press while
-the first is on its way.
+On a button marked `data-single-click` a double click counts once. `SingleClickTests` of the unit tests finds
+an unmarked one that a loop draws and that writes; its header says which it passes over. A key's press goes
+through all the same, so a handler's own `_busy` check is still needed: it answers a second press while the
+first is on its way. The row's `@key`, how a press names its row, and on which event it acts: `DEFAULTS.md`.
 
 ## Rich-Text Editor Shells — Separate Leaves, Not a Shared Abstraction
 
