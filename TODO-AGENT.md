@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0503
+next id: TA-0506
 
 ## Entries
 
@@ -1532,4 +1532,22 @@ next id: TA-0503
 - do: a new password whose form was sent again before the first answer came, on the page that changes it, on the one that sets a first one and on the one the emailed link opens, is answered as the first one was, and the session it was made in stays signed in, as after a new phone number; so is the removal of an outside sign-in
 - why: on a slow connection the browser drops the first answer, and the renewed session with it, and the second press is refused, since the old password, the emailed link or the login's row is no longer good: the member reads `Incorrect password.` or `Invalid token.`, is sent to the page that changes a password, or gets a bare 400, although the change is stored, and is signed out within 30 minutes; seen on 2026-12-26 by TA-0497's finisher in a throwaway test that sent each form twice and kept the second answer alone; TA-0497 made the other account forms keep the session, which this one can use once the page no longer answers a refusal; older than that item
 - code: TheCanalaveLibrary.Server/Identity/Pages/Manage/ChangePassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/ResetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
+- added: 2026-12-26
+
+### TA-0503 · bug · A double click on Remove takes the next outside login off the account too
+- do: a double click on Remove of an outside login takes off that login alone, as Delete of a passkey does; a click on the next one's Remove that is meant still takes it off
+- why: the page comes back without the login, and the next one's Remove can be under the pointer for the second click, so the account loses a way to sign in that nobody meant to take off; the button lacks the `data-single-click` that the passkeys' Delete carries; found by TA-0498's builder on 2026-12-26 by reading, not run; older than that item
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor
+- added: 2026-12-26
+
+### TA-0504 · bug · A double click also presses what a dialog, a panel or a page put under the pointer by its first click
+- do: the second click of a double click presses nothing but what the first one pressed, whatever the first one's answer has brought under the pointer: a dialog that opens or closes, by Confirm, Cancel, Close or a click beside it; a form or a panel that closes on its save or its Cancel, as for a comment, a reply, a recommendation, a revision request, a fanon name's link and a poll; another page, after a link or a notification; and a row that goes because another tab or member has taken it meanwhile, for Claim of a report, the tick of a list in a story's Add to list, Add to my filters on another member's tag selection and Request verification of a story's link; a click that is meant still does what it does, one on a box's label included
+- why: the second click lands on what stands there by then, so a delete can be confirmed whose question nobody has read, and a like, with its notification, or another control's save can be stored that nobody meant; a button marked `data-single-click` drops the second click whether it was the first or the second one's, and none of these carries it, while the script behind it hears every click on the site and could tell that the second one is on another control than the first; found by TA-0498's finisher on 2026-12-26 by reading, not run, after its correctness reviewer had seen on the running app that linking one fanon name also sent another name's notifications, which that item put right; older than it
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/single-click.js, TheCanalaveLibrary.SharedUI/Dialogs/Modal.razor, TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationEditor.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationItem.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.Tests.Unit/SingleClickTests.cs
+- added: 2026-12-26
+
+### TA-0505 · bug · Enter pressed twice, or held down, on Adopt adopts the tag for the next story too
+- do: Enter or Space on Adopt of a tag for a story, pressed twice or held down, adopts it for that story alone, and on Restore of a dismissed tag restores that tag alone; a press on the next row's button that is meant still acts on it
+- why: the rows have no key and the button is not disabled while the press is sent, so once the row is gone the next one takes over its button, and the keyboard's focus with it, and a story's own name is replaced by the tag where its author did not choose it; that one Enter leaves the focus on the next story's Adopt was seen by TA-0498's correctness reviewer on 2026-12-26 on the running app, that a second one adopts there and that Restore does the same by its finisher's reading; `data-single-click` lets a key's press through; a story whose rows collide is listed more than once, so its id alone is no key; older than that item
+- code: TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionsPage.razor
 - added: 2026-12-26
