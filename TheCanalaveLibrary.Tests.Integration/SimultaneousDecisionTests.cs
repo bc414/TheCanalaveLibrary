@@ -6,10 +6,12 @@ using TheCanalaveLibrary.Server;
 namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
-/// Of two decisions on one recommendation, credit, lineage link or spotlight slot at once, the second is answered as it
-/// is once the first is stored: refused, with nothing changed, counted or told. Decided on a row read before the first
-/// landed, a revision put a removed recommendation back to live and an acceptance replaced a refusal. A new decision
-/// that can meet another is a row here; <c>UnlockedDecisionTests</c> finds one that takes no lock. Tier: Integration.
+/// Of two decisions on one recommendation, credit, lineage link, spotlight slot or poll at once, or on the ratings of a
+/// story and its chapters' default versions, the second is answered as it is once the first is stored: refused, with
+/// nothing changed, counted or told. Decided on a row read before the first landed, a revision put a removed
+/// recommendation back to live, an acceptance replaced a refusal and a default version stood above its story's rating. A
+/// new decision that can meet another is a row here; <c>UnlockedDecisionTests</c> finds one that takes no lock. Tier:
+/// Integration.
 /// </summary>
 [Collection("Postgres")]
 public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
@@ -17,7 +19,12 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
     /// <summary>The author of the story that is recommended, credits the other member and is asked for a link, who also
     /// moderates; and the member who recommends it, is credited on it, asks for the link and holds the slot.</summary>
     private int _authorId, _memberId;
-    private int _storyId, _membersStoryId, _recommendationId, _slotId;
+    private int _storyId, _membersStoryId, _recommendationId, _slotId, _pollId;
+
+    /// <summary>The chapter of the author's story, its default version and the other one, both rated as the story is.</summary>
+    private int _chapterId;
+    private long _defaultId, _otherId;
+    private readonly Tag _setting = new() { TagName = "Sinnoh", TagTypeId = TagTypeEnum.Setting }, _genre = new() { TagName = "Drama", TagTypeId = TagTypeEnum.Genre };
 
     public override async Task InitializeAsync()
     {
@@ -33,12 +40,26 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         SpotlightSlot slot = new() { GrantedToUserId = _memberId, Status = SpotlightSlotStatus.Available, GrantedUtc = DateTime.UtcNow };
-        db.AddRange(slot,
+        db.AddRange(slot, _setting, _genre,
             new StoryAcknowledgment { StoryId = _storyId, AcknowledgedUserId = _memberId, AcknowledgmentRoleId = 1, StatusId = StoryAcknowledgmentStatus.Pending, DateAcknowledged = DateTime.UtcNow },
             new StoryLineage { SourceStoryId = _membersStoryId, TargetStoryId = _storyId, RelationshipTypeId = 1, StatusId = StoryLineageStatus.Pending, DateCreated = DateTime.UtcNow });
         await db.SaveChangesAsync();
         _slotId = slot.SlotId;
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_authorId));
+        IServiceProvider services = scope.ServiceProvider;
+        _pollId = await services.GetRequiredService<IPollWriteService>().CreateSitePollAsync(new()
+        {
+            PollName = "Starter?", ResultsVisibility = PollResultsVisibility.Always, AnonymityMode = PollAnonymityMode.Anonymous,
+            Options = [new(null, "Turtwig"), new(null, "Piplup")],
+        });
+        IChapterWriteService chapters = services.GetRequiredService<IChapterWriteService>();
+        _chapterId = await chapters.CreateChapterAsync(NewChapter(null));
+        _otherId = await chapters.AddAlternateVersionAsync(_chapterId, NewChapter(null));
+        _defaultId = await CountAsync($"SELECT primary_content_id::int AS \"Value\" FROM chapters");
     }
+
+    private CreateChapterDto NewChapter(Rating? rating) => new() { StoryId = _storyId, ChapterText = "<p>text</p>", Rating = rating };
 
     private static readonly string
         Remove = SetRecommendation(RecommendationStatusEnum.Rejected),
@@ -46,10 +67,17 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
         Decline = $"UPDATE story_acknowledgments SET status_id = {(short)StoryAcknowledgmentStatus.Declined}",
         Approve = $"UPDATE story_lineages SET status_id = {(short)StoryLineageStatus.Approved}",
         Reject = $"UPDATE story_lineages SET status_id = {(short)StoryLineageStatus.Rejected}",
-        Redeem = $"{SpotlightLocks.BookingLockSql}; UPDATE spotlight_slots SET status = {(short)SpotlightSlotStatus.Redeemed}";
+        Redeem = $"{SpotlightLocks.BookingLockSql}; UPDATE spotlight_slots SET status = {(short)SpotlightSlotStatus.Redeemed}",
+        SwitchDefault = "SELECT 1 FROM stories FOR NO KEY UPDATE; " +
+            "UPDATE chapters SET primary_content_id = (SELECT chapter_content_id FROM chapter_contents WHERE sort_order = 1)";
 
     private static string SetRecommendation(RecommendationStatusEnum status) =>
         $"UPDATE recommendations SET status_id = {(short)status}, revision_request_note = NULL";
+
+    private static string RateStory(Rating rating) => $"UPDATE stories SET rating = {(short)rating}";
+
+    private static string RateVersion(int sortOrder) => "SELECT 1 FROM stories FOR NO KEY UPDATE; " +
+        $"UPDATE chapter_contents SET rating = {(short)Rating.M} WHERE sort_order = {sortOrder}";
 
     /// <summary>Each pair with what is stored before it, the statements of the decision that lands first, and the call
     /// that meets it.</summary>
@@ -71,6 +99,18 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
         ["a rejected link beside its removal"] = ("", "DELETE FROM story_lineages", t => t.LinkAsync(s => s.RejectLineageAsync(t._membersStoryId, t._storyId, 1))),
         ["a slot's revocation beside its booking"] = ("", Redeem, t => t.CallAsync<ISpotlightSlotAllocator>(
             FakeActiveUserContext.Moderator(t._authorId), s => s.RevokeSlotAsync(t._slotId))),
+        ["a poll's close beside another"] = ("", "UPDATE base_polls SET date_closed = date_opened + interval '1 microsecond'", t => t.ClosePollAsync()),
+        ["a poll's close beside its opening moved on"] = ("", "UPDATE base_polls SET date_opened = date_opened + interval '1 day'", t => t.ClosePollAsync()),
+        ["a new default version beside its rating above the story"] = ("", RateVersion(1), t => t.MakeDefaultAsync()),
+        ["a new default version beside the story rated below it"] =
+            ($"{RateStory(Rating.M)}; {RateVersion(1)}", RateStory(Rating.T), t => t.MakeDefaultAsync()),
+        ["a story rated below a version beside that made the default"] =
+            ($"{RateStory(Rating.M)}; {RateVersion(1)}", SwitchDefault, t => t.RateStoryLowerAsync()),
+        ["a story rated lower beside its default version's rating"] = (RateStory(Rating.M), RateVersion(0), t => t.RateStoryLowerAsync()),
+        ["a default version's rating beside the story rated below it"] = (RateStory(Rating.M), RateStory(Rating.T), t => t.WriteAsync(
+            s => s.UpdateChapterContentAsync(new() { ChapterContentId = t._defaultId, ChapterText = "<p>new</p>", Rating = Rating.M }))),
+        ["a new chapter's rating beside the story rated below it"] = (RateStory(Rating.M), RateStory(Rating.T), t => t.WriteAsync(
+            s => s.CreateChapterAsync(t.NewChapter(Rating.M)))),
     };
 
     public static TheoryData<string> PairNames => new(Pairs.Keys);
@@ -105,7 +145,9 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
                 (SELECT json_agg(r) FROM recommendations r), (SELECT json_agg(d) FROM recommendation_details d),
                 (SELECT json_agg(a) FROM story_acknowledgments a), (SELECT json_agg(l) FROM story_lineages l),
                 (SELECT json_agg(s) FROM spotlight_slots s), (SELECT json_agg(u ORDER BY user_id) FROM user_stats u),
-                (SELECT json_agg(n) FROM notifications n), (SELECT json_agg(b) FROM user_badges b))
+                (SELECT json_agg(n) FROM notifications n), (SELECT json_agg(b) FROM user_badges b),
+                (SELECT json_agg(p) FROM base_polls p), (SELECT json_agg(t ORDER BY story_id) FROM stories t),
+                (SELECT json_agg(c) FROM chapters c), (SELECT json_agg(v ORDER BY chapter_content_id) FROM chapter_contents v))
             """;
         string stored = (string)(await command.ExecuteScalarAsync())!;
         command.CommandText = close;
@@ -121,6 +163,23 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
     private Task CreditAsync(Func<IStoryAcknowledgmentWriteService, Task> call) => CallAsync(SignedIn(_memberId), call);
 
     private Task LinkAsync(Func<IStoryLineageWriteService, Task> call) => CallAsync(SignedIn(_authorId), call);
+
+    private Task ClosePollAsync() => CallAsync<IPollWriteService>(FakeActiveUserContext.Moderator(_authorId), s => s.ClosePollAsync(_pollId));
+
+    private Task WriteAsync(Func<IChapterWriteService, Task> call) => CallAsync(SignedIn(_authorId), call);
+
+    private Task MakeDefaultAsync() => WriteAsync(s => s.SetPrimaryVersionAsync(_chapterId, _otherId));
+
+    private Task RateStoryLowerAsync() => CallAsync<IStoryWriteService>(SignedIn(_authorId), s => s.UpdateStoryAsync(new()
+    {
+        StoryId = _storyId, Title = "Title", ShortDescription = "text", LongDescription = "<p>text</p>",
+        Rating = Rating.T, PostApprovalStatus = StoryStatusEnum.InProgress,
+        StoryTags =
+        [
+            new StoryTagDTO { TagId = _setting.TagId, Priority = TagPriority.Primary, TagTypeEnum = TagTypeEnum.Setting },
+            new StoryTagDTO { TagId = _genre.TagId, Priority = TagPriority.Primary, TagTypeEnum = TagTypeEnum.Genre },
+        ],
+    }));
 
     private static FakeActiveUserContext SignedIn(int userId) => FakeActiveUserContext.AuthenticatedUser(userId, showMatureContent: false);
 

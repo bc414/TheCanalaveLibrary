@@ -740,6 +740,19 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         (await LoadChapterAsync(chapterId)).Versions.Single(v => v.ChapterContentId == altId).Rating.Should().BeNull();
     }
 
+    // A save changes the version and then the chapter, a first publish the chapter and then its versions: without one lock
+    // that both take first they would deadlock.
+    [Fact]
+    public async Task SetPublishedAsync_BesideASaveOfItsVersion_WaitsBeforeItTakesTheChapter()
+    {
+        int chapterId = await CallCreateAsync(NewChapter("Saved"));
+
+        await WhileUncommittedAsync("SELECT 1 FROM stories FOR NO KEY UPDATE", () => CallSetPublishedAsync(chapterId, true),
+            then: "SELECT 1 FROM chapters FOR NO KEY UPDATE NOWAIT");
+
+        (await LoadChapterAsync(chapterId)).Chapter.IsPublished.Should().BeTrue();
+    }
+
     // --- Publish anchors (owner ruling, WU-StoryLifecycle) ---
 
     [Fact]

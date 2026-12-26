@@ -68,6 +68,7 @@ public class SimultaneousSaveTests(PostgresFixture postgres) : IntegrationTestBa
         ["chapter's version, with its title"] = (
             (t, text) => t.CallAsync<IChapterWriteService>(s => s.UpdateChapterContentAsync(
                 new() { ChapterContentId = t._contentId, Title = "mine", VersionName = "mine", ChapterText = $"<p>{text}</p>" })),
+            "SELECT 1 FROM stories FOR NO KEY UPDATE; " +
             "UPDATE chapter_contents SET chapter_text = '<p>theirs too</p>', version_name = 'theirs', word_count = 2; UPDATE chapters SET title = 'theirs'",
             "title, version_name, chapter_text, word_count FROM chapters JOIN chapter_contents USING (chapter_id)", "(mine,mine,<p>mine</p>,1)"),
         ["chapter comment, with its spoiler mark"] = (

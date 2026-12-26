@@ -22,8 +22,8 @@ namespace TheCanalaveLibrary.Server;
 /// three fields are the service check only.
 /// </para>
 /// <para>
-/// <b>Of two writes at once, the second is decided on what the first stored:</b> an edit, a delete and a
-/// vote lock the poll before they read it, and a vote the voter's account before that. So a vote never
+/// <b>Of two writes at once, the second is decided on what the first stored:</b> an edit, a close, a delete and
+/// a vote lock the poll before they read it, and a vote the voter's account before that. So a vote never
 /// meets the schema's own guards, which hold for any other writer: the FK above and, for the single
 /// choice (owner ruling), the generated <c>single_choice_poll_id</c>, unique with <c>user_id</c>
 /// (<c>layer2-services.md</c> §"Check-then-act posture").
@@ -244,8 +244,10 @@ public class ServerPollWriteService(
         await writeDb.SaveChangesAsync();
     }
 
-    public async Task ClosePollAsync(int pollId)
+    public Task ClosePollAsync(int pollId) => WriteTransaction.RunAsync(writeDb, async () =>
     {
+        // Locked as an edit locks it, before it is read: a close or an edit of its dates at that moment comes first.
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM base_polls WHERE poll_id = {pollId} FOR NO KEY UPDATE");
         BasePoll poll = await LoadAuthorizedPollWithOptionsAsync(pollId);
 
         DateTime now = DateTime.UtcNow;
@@ -254,7 +256,7 @@ public class ServerPollWriteService(
 
         poll.DateClosed = now;
         await writeDb.SaveChangesAsync();
-    }
+    });
 
     public async Task SetSitePollArchivedAsync(int pollId, bool archived)
     {

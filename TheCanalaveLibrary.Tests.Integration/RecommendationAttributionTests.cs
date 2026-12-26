@@ -252,6 +252,51 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
         saved.RecommendationSource.Should().BeNull("nor does the card");
     }
 
+    // ── Beside a removal of the recommendation: never recorded, whichever comes second ─
+
+    [Theory]
+    [InlineData("status_id = 3", true)]
+    [InlineData("status_id = 3", false)]
+    [InlineData("is_taken_down = TRUE", true)]
+    [InlineData("is_taken_down = TRUE", false)]
+    public async Task ARecBeingRemovedAsItLeadsAReader_IsNotRecorded_AndTheNextOneTheyFollowIs(string removal, bool fromTheCard)
+    {
+        int otherRec = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("OtherRecommender"), storyId: _storyId);
+
+        await WhileUncommittedAsync($"UPDATE recommendations SET {removal} WHERE recommendation_id = {_recId}",
+            () => fromTheCard ? ReadItLaterFromCardAsync(_recId) : MarkStartedAsync(_storyId, _recId));
+
+        UserStoryInteraction row = (await LoadRowAsync(_readerId, _storyId))!;
+        (row.IsReadItLater, row.HasStarted).Should().Be((fromTheCard, !fromTheCard), "the save itself is not refused");
+        row.RecommendationSource.Should().BeNull();
+
+        await MarkStartedAsync(_storyId, otherRec);
+        (await LoadRowAsync(_readerId, _storyId))!.RecommendationSource!.SourceRecommendationId.Should().Be(otherRec);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARecRemovedAsItsAttributionIsStored_TakesItAway(bool byAModerator)
+    {
+        int modId = await SeedUserAsync("Moderator");
+        long reportId = await SeedReportAsync(ReportedEntityType.Recommendation, _recId, modId, _recommenderId);
+        SetActiveUser(byAModerator ? FakeActiveUserContext.Moderator(modId) : FakeActiveUserContext.AuthenticatedUser(_authorId, showMatureContent: false));
+        using IServiceScope scope = Factory.Services.CreateScope();
+
+        await WhileUncommittedAsync($"""
+            SELECT 1 FROM recommendations WHERE recommendation_id = {_recId} FOR SHARE;
+            INSERT INTO user_story_interactions (user_id, story_id, has_started, is_completed, is_favorite,
+                is_hidden_favorite, is_followed, is_read_it_later, is_ignored)
+            VALUES ({_readerId}, {_storyId}, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
+            INSERT INTO user_story_recommendation_sources (user_id, story_id, source_recommendation_id) VALUES ({_readerId}, {_storyId}, {_recId});
+            """, () => byAModerator
+                ? scope.ServiceProvider.GetRequiredService<IModerationWriteService>().ResolveWithRemovalAsync(reportId, "Spam")
+                : scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>().RemoveAsync(_recId));
+
+        (await LoadRowAsync(_readerId, _storyId))!.RecommendationSource.Should().BeNull();
+    }
+
     // ── Removal trigger 1 (and 2) ─────────────────────────────────────────────────
 
     [Fact]

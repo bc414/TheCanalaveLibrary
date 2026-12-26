@@ -611,6 +611,22 @@ public class ChapterEditorPageErrorTests : BunitContext
         _saved.Title.Should().Be("Typed");
     }
 
+    // The story can't be rated below such a version until its rating is taken away, which no field of the page offered.
+    [Fact]
+    public async Task ADefaultVersion_WhoseStoryWasRaisedPastItsRating_TakesTheStorys_InOneSave()
+    {
+        _storyRating = _reads.EditDto!.Rating = Rating.M;
+        _rawRating = Rating.T;
+        IRenderedComponent<ChapterEditorPage> cut = Render<ChapterEditorPage>(p => p
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.ChapterNumber, 1));
+
+        cut.Find("select[aria-label='Version Rating']").Change("");
+        await cut.Find("form").SubmitAsync();
+
+        _saved!.Rating.Should().BeNull();
+    }
+
     [Fact]
     public async Task AddImportAsVersion_ListsTheNewVersion_AndKeepsWhatIsTyped()
     {

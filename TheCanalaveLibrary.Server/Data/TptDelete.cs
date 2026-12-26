@@ -78,11 +78,14 @@ public static class TptDelete
     /// delete with 23001. A comment insert's FK check takes <c>FOR KEY SHARE</c> on its chapter, which
     /// conflicts with <c>FOR UPDATE</c>, so a concurrent post now waits, and then fails its own FK check
     /// once the chapter is gone. <c>ORDER BY</c> fixes the lock order, so two deletes of one story queue
-    /// instead of deadlocking.
+    /// instead of deadlocking, and the story's own row comes before them, as in every save that locks both.
+    /// That lock leaves a foreign key's check through: a Spotlight booking under way holds the lock the author
+    /// path waits for next, and still has to store the story's placement.
     /// </para>
     /// </summary>
     public static async Task<int> StoryCommentsAsync(ApplicationDbContext writeDb, int storyId)
     {
+        await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM stories WHERE story_id = {storyId} FOR NO KEY UPDATE");
         await writeDb.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM chapters WHERE story_id = {storyId} ORDER BY chapter_id FOR UPDATE");
         return await writeDb.Database.ExecuteSqlAsync($"""

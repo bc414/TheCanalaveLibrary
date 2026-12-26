@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -18,12 +17,6 @@ public class ServerChapterWriteService(
     {
         int userId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
-        Rating storyRating = await RequireOwnStoryAsync(dto.StoryId, userId);
-
-        // First version is always the primary — enforce both floor and primary invariants.
-        List<string> errors = dto.CanSave(storyRating, isPrimary: true);
-        if (errors.Count > 0) throw new ChapterValidationException(errors);
-
         return (await InsertChaptersAsync(dto.StoryId, userId, [dto])).Single();
     }
 
@@ -69,7 +62,8 @@ public class ServerChapterWriteService(
         return story.Rating;
     }
 
-    /// <summary>Stores the chapters as the story's last, in their order, all of them or none, and returns their ids.</summary>
+    /// <summary>Checks the chapters and stores them as the story's last, in their order, all of them or none, and returns
+    /// their ids.</summary>
     private async Task<List<int>> InsertChaptersAsync(int storyId, int userId, IReadOnlyList<CreateChapterDto> dtos)
     {
         // Sanitize all user HTML before persisting (layer2-services.md §"User HTML Is Sanitized
@@ -88,11 +82,16 @@ public class ServerChapterWriteService(
 
         // One transaction for the number read, every insert and the primary pointers. The two saves
         // used to commit separately, so a failure between them left a chapter
-        // whose PrimaryContentId stayed NULL for good. The throttle charge, the author gate and
-        // validation stay outside the delegate, so an execution-strategy retry never charges twice.
+        // whose PrimaryContentId stayed NULL for good. The throttle charge stays outside the delegate, so an
+        // execution-strategy retry never charges twice.
         List<int> chapterIds = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             await LockChapterNumbersAsync(writeDb, storyId);
+
+            // Under the lock, since the story may be rated anew until then: a first version is its chapter's default.
+            Rating storyRating = await RequireOwnStoryAsync(storyId, userId);
+            List<string> errors = [.. dtos.SelectMany(dto => dto.CanSave(storyRating, isPrimary: true))];
+            if (errors.Count > 0) throw new ChapterValidationException(errors);
 
             // Number on from the story's last chapter (from 1 if it has none yet).
             int lastChapterNumber = await writeDb.Chapters
@@ -140,16 +139,7 @@ public class ServerChapterWriteService(
             // graph-tracked Add: each Chapter + ChapterContent inserted in one SaveChanges,
             // same as the Stories pattern (ServerStoryWriteService / WU12 lesson — no Attach()).
             writeDb.Chapters.AddRange(chapters);
-            try
-            {
-                await writeDb.SaveChangesAsync();
-            }
-            // The story was deleted after its check, so the lock above found no row to hold: the same answer
-            // as a missing one.
-            catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_chapters_stories_story_id"))
-            {
-                throw new KeyNotFoundException($"Story {storyId} not found.");
-            }
+            await writeDb.SaveChangesAsync();
 
             foreach (Chapter chapter in chapters)
                 chapter.PrimaryContentId = chapter.ChapterContents.Single().ChapterContentId;
@@ -245,10 +235,14 @@ public class ServerChapterWriteService(
     {
         int storyId = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // Locked until the commit, before it is read: a second save waits, then replaces all that the first
-            // stored, the chapter's title among it.
-            await writeDb.Database.ExecuteSqlAsync(
-                $"SELECT 1 FROM chapter_contents WHERE chapter_content_id = {dto.ChapterContentId} FOR NO KEY UPDATE");
+            // The story is locked until the commit, before anything is read: a second save waits, then replaces all that
+            // the first stored, the chapter's title among it. Its rating, the default version and a version's rating all
+            // change under this lock, and a delete of the chapter takes it first too.
+            await writeDb.Database.ExecuteSqlAsync($"""
+                SELECT 1 FROM stories WHERE story_id = (
+                    SELECT c.story_id FROM chapter_contents cc JOIN chapters c ON c.chapter_id = cc.chapter_id
+                    WHERE cc.chapter_content_id = {dto.ChapterContentId}) FOR NO KEY UPDATE
+                """);
             ChapterContent? content = await writeDb.ChapterContents
                 .Include(cc => cc.Chapter)
                     .ThenInclude(c => c.Story)
@@ -290,40 +284,47 @@ public class ServerChapterWriteService(
 
     public async Task SetPrimaryVersionAsync(int chapterId, long chapterContentId)
     {
-        Chapter? chapter = await writeDb.Chapters
-            .Include(c => c.Story)
-            .FirstOrDefaultAsync(c => c.ChapterId == chapterId);
-        if (chapter is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
+        int storyId = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            // The story is locked as UpdateChapterContentAsync locks it, before the ratings below are read.
+            await writeDb.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM stories WHERE story_id = (SELECT story_id FROM chapters WHERE chapter_id = {chapterId}) FOR NO KEY UPDATE");
+            Chapter? chapter = await writeDb.Chapters
+                .Include(c => c.Story)
+                .FirstOrDefaultAsync(c => c.ChapterId == chapterId);
+            if (chapter is null) throw new KeyNotFoundException($"Chapter {chapterId} not found.");
 
-        int userId = ActiveUser.RequireUserId();
-        if (chapter.Story.AuthorId != userId)
-            throw new UnauthorizedAccessException("You must be the author of this story.");
+            int userId = ActiveUser.RequireUserId();
+            if (chapter.Story.AuthorId != userId)
+                throw new UnauthorizedAccessException("You must be the author of this story.");
 
-        ChapterContent? targetContent = await writeDb.ChapterContents
-            .FirstOrDefaultAsync(cc => cc.ChapterContentId == chapterContentId && cc.ChapterId == chapterId);
-        if (targetContent is null)
-            throw new KeyNotFoundException(
-                $"ChapterContent {chapterContentId} does not belong to chapter {chapterId}.");
+            ChapterContent? targetContent = await writeDb.ChapterContents
+                .FirstOrDefaultAsync(cc => cc.ChapterContentId == chapterContentId && cc.ChapterId == chapterId);
+            if (targetContent is null)
+                throw new KeyNotFoundException(
+                    $"ChapterContent {chapterContentId} does not belong to chapter {chapterId}.");
 
-        // A rating that the story's was raised past since goes back to inheriting it: no save takes one below the story's.
-        Rating storyRating = chapter.Story.Rating;
-        if (targetContent.Rating < storyRating) targetContent.Rating = null;
+            // A rating that the story's was raised past since goes back to inheriting it: no save takes one below the story's.
+            Rating storyRating = chapter.Story.Rating;
+            if (targetContent.Rating < storyRating) targetContent.Rating = null;
 
-        // Primary invariant: effective rating of the new primary must equal story rating.
-        Rating effectiveRating = targetContent.Rating ?? storyRating;
-        if (effectiveRating != storyRating)
-            throw new ChapterValidationException(
-                [$"To make this the default version, the story must be rated {effectiveRating} first, or change the version's rating to inherit/match the story's rating ({storyRating}) and save it."]);
+            // Primary invariant: effective rating of the new primary must equal story rating.
+            Rating effectiveRating = targetContent.Rating ?? storyRating;
+            if (effectiveRating != storyRating)
+                throw new ChapterValidationException(
+                    [$"To make this the default version, the story must be rated {effectiveRating} first, or change the version's rating to inherit/match the story's rating ({storyRating}) and save it."]);
 
-        // Deliberately touches NO date (owner ruling): promoting a version is an update, never a
-        // publish event. The chapter's publish anchor is Chapter.FirstPublishedDate, which the read
-        // side now uses instead of the primary version's PublishDate — that swap is what closed the
-        // "promote an alternate → chapter looks newly published" bump vector.
-        chapter.PrimaryContentId = chapterContentId;
-        await writeDb.SaveChangesAsync();
+            // Deliberately touches NO date (owner ruling): promoting a version is an update, never a
+            // publish event. The chapter's publish anchor is Chapter.FirstPublishedDate, which the read
+            // side now uses instead of the primary version's PublishDate — that swap is what closed the
+            // "promote an alternate → chapter looks newly published" bump vector.
+            chapter.PrimaryContentId = chapterContentId;
+            await writeDb.SaveChangesAsync();
+            return chapter.StoryId;
+        });
 
         // Recompute Story.WordCount — the published primary versions' total may now differ.
-        await RefreshStoryWordCountAsync(chapter.StoryId);
+        await RefreshStoryWordCountAsync(storyId);
     }
 
     public async Task SetPublishedAsync(int chapterId, bool isPublished)
@@ -333,9 +334,12 @@ public class ServerChapterWriteService(
         (Chapter stored, bool isFirst) = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             // Locked until the commit, before it is read, as AddAlternateVersionAsync locks it: of two publishes at
-            // once the second finds the chapter published, and a version added meanwhile is stamped with the others.
-            await writeDb.Database.ExecuteSqlAsync(
-                $"SELECT 1 FROM chapters WHERE chapter_id = {chapterId} FOR NO KEY UPDATE");
+            // once the second finds the chapter published, and a version added meanwhile is stamped with the others. The
+            // story comes before it, as in a version's save, which changes the version and then the chapter.
+            await writeDb.Database.ExecuteSqlAsync($"""
+                SELECT 1 FROM stories WHERE story_id = (SELECT story_id FROM chapters WHERE chapter_id = {chapterId}) FOR NO KEY UPDATE;
+                SELECT 1 FROM chapters WHERE chapter_id = {chapterId} FOR NO KEY UPDATE
+                """);
             Chapter? chapter = await writeDb.Chapters
                 .Include(c => c.Story)
                 .FirstOrDefaultAsync(c => c.ChapterId == chapterId);

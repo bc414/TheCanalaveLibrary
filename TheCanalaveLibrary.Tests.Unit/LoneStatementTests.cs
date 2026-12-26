@@ -18,10 +18,11 @@ public class LoneStatementTests
     private static readonly string[] Exceptions =
     [
         // Called only inside its caller's WriteTransaction.
+        "RecommendationAttribution.cs", "RecommendationAttribution.cs",
         "ReportLedger.cs", "ServerChapterWriteService.cs", "ServerFanonWriteService.cs", "ServerFanonWriteService.cs",
         "ServerPollWriteService.cs", "ServerPollWriteService.cs", "ServerSavedTagSelectionWriteService.cs", "ServerStoryWriteService.cs", "ServerStoryWriteService.cs",
         "ServerTagWriteService.cs", "SpotlightPlacementRelease.cs", "SpotlightPlacementRelease.cs",
-        .. Enumerable.Repeat("TptDelete.cs", 9),
+        .. Enumerable.Repeat("TptDelete.cs", 10),
         // An ExecuteUpdate whose second run finds the same rows, so it answers as the first did: 0 means the row
         // is not there.
         "MessagingEmailEndpoints.cs", "ServerChapterWriteService.cs", "ServerFollowingWriteService.cs", "ServerMessagingWriteService.cs",

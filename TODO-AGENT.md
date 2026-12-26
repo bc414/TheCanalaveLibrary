@@ -1419,24 +1419,6 @@ next id: TA-0507
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
 - added: 2026-12-24
 
-### TA-0481 · bug · A story saved from a recommendation as that recommendation is removed keeps the removed one as what led the reader to it
-- do: a recommendation that its story's author removes, or a moderator takes down, at the moment a reader saves the story from its card or reads the first chapter through its link is not recorded as what led the reader to the story, as it is not once it is gone, so that the next one they follow there is
-- why: `IsAttributableAsync` reads the recommendation's state and the record is stored by a later save without a lock, so the removal, which takes away the records it finds, misses this one; the first record holds, so another recommendation the reader then follows to the story is not recorded and they are never asked whether it helped; seen by TA-0478's builder on 2026-12-24 in a throwaway integration test for the card beside the author's removal, the link and the takedown by reading; older than that item
-- code: TheCanalaveLibrary.Server/Recommendations/RecommendationAttribution.cs, TheCanalaveLibrary.Server/UserStoryInteractions/ServerUserStoryInteractionWriteService.cs
-- added: 2026-12-24
-
-### TA-0482 · bug · Closing a poll as its opening is moved into the future answers an internal error
-- do: closing a poll at the moment another save closes it or moves its opening into the future gets the answer it gets after that save, that only an open poll can be closed, and changes nothing
-- why: `ClosePollAsync` decides on the poll it has read and saves it without the lock that the poll's edit and delete take, so the check on the poll's dates refuses the save with a 500, and of two closes at once the second moves the closing time; seen by TA-0478's builder on 2026-12-24 in a throwaway integration test for the opening, the two closes by reading; older than that item, whose search found it in a file that TA-0479 was changing
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs
-- added: 2026-12-24
-
-### TA-0483 · bug · A chapter's default version can be left rated above its story
-- do: the default version of a chapter is never rated above its story: lowering a story's rating below that of a default version is refused and names the chapter, and a version made the default at the moment another save rates it above the story, or lowers the story, gets the refusal it gets once that save is stored, whichever of the two comes second
-- why: a version's rating is held to the story's only where the version is saved or made the default, on rows read without a lock, and the story's edit never looks at its versions, so the chapter's own text stands behind the mature gate on a story rated below it; seen by TA-0478's correctness reviewer on the running app on 2026-12-24 for a version rated Mature in a transaction still open as it was made the default; the lowered story by TA-0478's finisher, by reading; older than that item
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs
-- added: 2026-12-24
-
 ### TA-0485 · polish · Two scans of the source each hold the expression that cuts a file into its methods
 - do: `UnlockedReplacementTests` takes a source's methods and their names from `SplitSaveTests.MethodsWhere`, and holds neither expression itself
 - why: the two copies say one thing and would have to change together; found by TA-0479's lean reviewer on 2026-12-24 and left by its finisher, since `SplitSaveTests` was TA-0478's to change in the same step
@@ -1454,12 +1436,6 @@ next id: TA-0507
 - why: the page notes each as done before it sends it, so one request lost on a poor connection leaves a story read to its end neither started nor completed until the chapter is opened again, and nothing says so; found by TA-0357's builder on 2026-12-24 by reading, not run
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor
 - added: 2026-12-24
-
-### TA-0488 · bug · A chapter saved with its title while it is being deleted makes both wait a second
-- do: a save of a chapter's text and title and a delete of the same chapter at the same moment take their locks in one order, so neither waits for the other to be broken off
-- why: the save locks `chapter_contents` and then updates `chapters`, the delete locks `chapters` and then removes the contents, so the database breaks one off and it is tried again; seen by TA-0333's second look on the running app on 2026-12-24, once in five rounds, over 900 ms with 40P01 in the log and every answer right; older than that item
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs
-- added: 2026-12-25
 
 ### TA-0489 · polish · The page that edits a series does not say that it has saved
 - do: after an accepted Save Changes the page says that the series was saved, as /settings and the spotlight page do, and a screen reader is told

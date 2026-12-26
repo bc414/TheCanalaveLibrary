@@ -6,7 +6,8 @@
      - OnValidSubmit fires when EditForm validation passes; the page calls GetTextsAsync()
        before mapping to the write DTO.
      - StoryRating constrains the Rating picker (floor invariant: override ≥ story rating).
-     - IsPrimary locks the Rating picker to inherit/equal-story (primary invariant).
+     - IsPrimary locks the Rating picker to inherit/equal-story (primary invariant), and hides it unless
+       the version was opened with a rating of its own, which only the picker can take away.
      - VersionCount drives progressive versioning disclosure. *@
 
 <EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" FormName="chapter-properties-form"
@@ -57,7 +58,7 @@
     @* ── Rating ──────────────────────────────────────────────────────────────── *@
     <div class="flex flex-col gap-1" role="group" aria-labelledby="chapter-version-rating-label">
         <span id="chapter-version-rating-label" class="text-sm font-semibold text-(--color-text)">Version Rating</span>
-        @if (IsPrimary)
+        @if (IsPrimary && !_ratedItself)
         {
             <p class="text-sm text-(--color-text-muted)">
                 The default version inherits the story's @StoryRating rating (primary invariant).
@@ -74,12 +75,17 @@
             <InputSelect @bind-Value="ViewModel.Rating" aria-label="Version Rating"
                          class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)">
                 <option value="">Same as story (@StoryRating — inherit)</option>
-                @foreach (Rating r in Enum.GetValues<Rating>().Where(r => r >= StoryRating))
+                @* Its own rating is listed though the story was raised past it since: a select shows nothing for a value it does not list. *@
+                @foreach (Rating r in Enum.GetValues<Rating>().Where(r => r == ViewModel.Rating || r == StoryRating || (r > StoryRating && !IsPrimary)))
                 {
                     <option value="@r">@r</option>
                 }
             </InputSelect>
-            <p class="text-xs text-(--color-text-muted)">Alternates may be rated at or above the story's rating.</p>
+            <p class="text-xs text-(--color-text-muted)">
+                @(IsPrimary
+                    ? "The default version takes the story's rating. While it has a rating of its own, the story can't be rated below that."
+                    : "Alternates may be rated at or above the story's rating.")
+            </p>
         }
     </div>
 
@@ -120,6 +126,11 @@
     /// which each action replaces.</summary>
     [Parameter] public IReadOnlyList<string> OutOfDate { get; set; } = [];
     [Parameter] public bool OutOfDateIsSessionExpired { get; set; }
+
+    // Never set back: the picker stays under the author who has just taken the default version's rating away in it.
+    private bool _ratedItself;
+
+    protected override void OnParametersSet() => _ratedItself |= ViewModel.Rating is not null;
 
     private EditorView? _textEditor;
     private EditorView? _topNoteEditor;

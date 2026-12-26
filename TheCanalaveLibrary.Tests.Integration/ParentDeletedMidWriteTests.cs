@@ -334,7 +334,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
             s => s.SetUserStoryInteractionStateAsync(t._storyId, new(IsFavorite: true)), $"Story {t._storyId} not found."),
         ["user_story_recommendation_sources.source_recommendation_id · SetReadItLaterFromRecommendation"] = async t =>
         {
-            await t.InterleaveAsync<ServerUserStoryInteractionWriteService>("INSERT INTO user_story_recommendation_sources",
+            await t.InterleaveAsync<ServerUserStoryInteractionWriteService>("SELECT 1 FROM recommendations",
                 t.DeleteRecommendation, s => s.SetReadItLaterFromRecommendationAsync(t._recommendationId));
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_story_interactions WHERE is_read_it_later"))
                 .Should().Be(1, "the reader's save lands, without the attribution");
@@ -493,6 +493,20 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 s => s.RequestLineageAsync(new() { SourceStoryId = t._ownStoryId, TargetStoryId = t._storyId, TypeId = 1 }));
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_lineages WHERE status_id = {(short)StoryLineageStatus.Pending}"))
                 .Should().Be(1, "a removed link can be asked for again");
+        },
+        ["the version, with its chapter · UpdateChapterContent"] = async t =>
+        {
+            int chapterId = await t.WithAsync<IChapterWriteService, int>(s => s.CreateChapterAsync(new() { StoryId = t._ownStoryId, ChapterText = "<p>one</p>" }));
+            int contentId = await t.CountAsync($"SELECT primary_content_id::int AS \"Value\" FROM chapters WHERE chapter_id = {chapterId}");
+            // The delete's locks in its order: a save that held the version by then would deadlock with it.
+            await t.WhileUncommittedAsync($"SELECT 1 FROM stories FOR NO KEY UPDATE; SELECT 1 FROM chapters WHERE chapter_id = {chapterId} FOR UPDATE",
+                () => t.WithAsync<IChapterWriteService>(s => FluentActions.Awaiting(() => s.UpdateChapterContentAsync(
+                    new() { ChapterContentId = contentId, Title = "Edited", ChapterText = "<p>two</p>" })).Should().ThrowAsync<KeyNotFoundException>()),
+                then: $"""
+                    SELECT 1 FROM chapter_contents WHERE chapter_content_id = {contentId} FOR UPDATE NOWAIT;
+                    UPDATE chapters SET primary_content_id = NULL WHERE chapter_id = {chapterId};
+                    DELETE FROM chapters WHERE chapter_id = {chapterId};
+                    """);
         },
         ["the story · the word count after UpdateChapterContent"] = async t =>
         {

@@ -26,10 +26,14 @@ internal static class RecommendationAttribution
     /// such a row forever, so it could never be consumed either — the same reasoning, derived at the
     /// WU-InertFeatures review fixes). Reads the unfiltered write context: this is ground truth, not a
     /// viewer read.
+    /// <para>The recommendation stays locked to the end of the caller's <see cref="WriteTransaction"/>, which stores
+    /// the attribution: a removal at that moment waits and sweeps it, or came first and is seen here.</para>
     /// </summary>
     public static async Task<bool> IsAttributableAsync(
         ApplicationDbContext writeDb, int userId, int storyId, int recommendationId)
     {
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM recommendations WHERE recommendation_id = {recommendationId} FOR SHARE");
         var rec = await writeDb.Recommendations
             .Where(r => r.RecommendationId == recommendationId)
             .Select(r => new
@@ -57,9 +61,13 @@ internal static class RecommendationAttribution
     /// or taken down, flag/status changes no FK cascade can see. The caller's own
     /// <c>SaveChangesAsync</c> commits it in the same unit of work as the status change. Not restored if
     /// the rejection or takedown is later reversed (accepted by the owner ruling).
+    /// <para>Locks the recommendation before it looks for them, so that one being stored at that moment is found
+    /// (<see cref="IsAttributableAsync"/>).</para>
     /// </summary>
     public static async Task StageSweepAsync(ApplicationDbContext writeDb, int recommendationId)
     {
+        await writeDb.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM recommendations WHERE recommendation_id = {recommendationId} FOR NO KEY UPDATE");
         List<UserStoryRecommendationSource> rows = await writeDb.UserStoryRecommendationSources
             .Where(s => s.SourceRecommendationId == recommendationId)
             .ToListAsync();

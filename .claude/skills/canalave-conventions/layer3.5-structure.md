@@ -351,7 +351,9 @@ change; SortOrder is stable identity within a chapter's version list and should 
 is mature throughout; a T story allows T or M versions, not E. NULL = inherit story rating (always
 passes the floor). The **primary** version's effective rating must equal the story rating (naturally
 satisfied by NULL/inherit) — guarantees any reader who can see the story can always read its primary
-chapters without a content-gate block.
+chapters without a content-gate block. So a story is not rated below a primary version that has a rating of its
+own: the refusal names the chapter, and that version's editor offers the picker, which it otherwise hides for the
+primary, to take the rating away.
 
 ## CommentSection — Multi-Context Dispatch
 

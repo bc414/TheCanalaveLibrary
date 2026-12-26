@@ -386,9 +386,9 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
     public async Task ADeleteThatLosesARaceToAnotherDelete_Is404_AndRollsBack()
     {
         // A double submit from two tabs: both pass the owner gate, and the other tab's delete commits
-        // between this one's gate and its story DELETE (testing.md: interleave, don't race). The 0-row
+        // between this one's gate and its lock on the story (testing.md: interleave, don't race). The 0-row
         // delete must answer as a sequential re-delete does (404), not report success.
-        InterleavingCommandInterceptor otherTabDeletes = new(ConnectionString, "DELETE FROM stories",
+        InterleavingCommandInterceptor otherTabDeletes = new(ConnectionString, "SELECT 1 FROM stories",
             $"DELETE FROM stories WHERE story_id = {_storyId}");
         SetActiveUser(_authorId);
 
@@ -402,7 +402,7 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
             }
         }
 
-        otherTabDeletes.Fired.Should().BeTrue("the competing delete must land between the gate and the delete");
+        otherTabDeletes.Fired.Should().BeTrue("the competing delete must land between the gate and the lock");
     }
 
     [Fact]
@@ -461,6 +461,19 @@ public class StoryDeletionTests(PostgresFixture postgres) : IntegrationTestBase(
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM stories WHERE story_id = {_storyId}")).Should().Be(0);
         (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_comments WHERE comment_text = 'posted mid-delete'"))
             .Should().Be(0, "no comment can land on a chapter the delete holds");
+    }
+
+    /// <summary>The delete takes nothing that the write it waits for still needs, or the two would deadlock.</summary>
+    [Theory]
+    [InlineData("SELECT 1 FROM stories FOR NO KEY UPDATE", "SELECT 1 FROM chapters FOR NO KEY UPDATE NOWAIT")] // a save of a chapter
+    [InlineData(SpotlightLocks.BookingLockSql, "SELECT 1 FROM stories FOR KEY SHARE NOWAIT")]                  // a booking's placement
+    public async Task ADeleteBesideAnotherWriteOnTheStory_WaitsWithoutHoldingWhatThatOneNeeds(string held, string needed)
+    {
+        await CreateChapterAsync("Ch 1");
+
+        await WhileUncommittedAsync(held, () => DeleteAsAsync(_authorId, _storyId), then: needed);
+
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM stories WHERE story_id = {_storyId}")).Should().Be(0);
     }
 
     [Fact]

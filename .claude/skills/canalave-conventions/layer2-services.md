@@ -1399,8 +1399,8 @@ provenance lives". Every rule below follows from it.
 
 **Two entry points — one integrity rule ("a sources row exists").**
 1. **RIL from the card** — `SetReadItLaterFromRecommendationAsync(recId)`, the durable path. One
-   `SaveChangesAsync` sets the bit and inserts the sources row together. A missing USI row is created
-   first by the ensure-row upsert, in its own committed statement (§"Check-then-act posture"), so the
+   `WriteTransaction` sets the bit and inserts the sources row together. It first creates a missing USI
+   row by the ensure-row upsert (§"Check-then-act posture"), so the
    parent always exists before the sources row and the FK-ordering hazard stays unreachable. The card
    does not reuse `SetUserStoryInteractionStateAsync`, the panel's write, which records no
    attribution. The sources row is inserted only when this call flipped the bit false→true
@@ -2407,8 +2407,10 @@ the guarantee.
 **A change of status decided on a loaded row locks that row before it loads it** (`FOR NO KEY UPDATE`, or the lock
 its cluster shares, inside `WriteTransaction.RunAsync`), unless its statement names the status it may leave
 (`WHERE status_id = Pending`) and a refusal, a counter or a notification goes by its rows-affected. On a plain load,
-the second of two decisions at once replaces the first, which its actor was told had been stored.
-`UnlockedDecisionTests` finds a method that reads or sets a loaded row's status, and saves it, without a lock.
+the second of two decisions at once replaces the first, which its actor was told had been stored. A change of a poll's
+closing date locks the poll so too, and one of a story's or a version's rating, or of a chapter's default version, the story.
+`UnlockedDecisionTests` finds a method that sets one of these on a loaded row, or compares it with `==`, `!=` or `is`,
+and saves it, without a lock.
 
 **A tracked save whose row was deleted since it was read answers as the same call does once it is gone.**
 `ApplicationDbContext` turns EF's `DbUpdateConcurrencyException` into `RowDeletedException`, a

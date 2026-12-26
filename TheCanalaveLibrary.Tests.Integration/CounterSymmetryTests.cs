@@ -782,6 +782,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
     public async Task MarkStarted_ACompetingAttributionLandingBeforeTheSave_IsAdopted_AndCountsOnce()
     {
         int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync("Recommender"), storyId: _storyId);
+        await SeedInteractionAsync(new UserStoryInteraction { UserId = _readerId, StoryId = _storyId });
         SetActiveUser(_readerId);
         await LoseRaceAsync<ServerUserStoryInteractionWriteService>("INSERT INTO user_story_recommendation_sources",
             $"INSERT INTO user_story_recommendation_sources (user_id, story_id, source_recommendation_id) VALUES ({_readerId}, {_storyId}, {recId});",

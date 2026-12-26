@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0071
+next id: DF-0072
 
 ## Entries
 
@@ -416,4 +416,10 @@ next id: DF-0071
 - default: in a list that stays on the screen, a row that the answer to its button, accepted or refused, takes off the list or out of its place has a `@key` that no other row there shares, or the button itself has one, and the press names the row or its id, never its index; and every press, in a row or not, does what it does on its click, never on `mousedown`
 - why: an unkeyed list hands the button on to the next row, with the pointer over it and the keyboard's focus on it, so a second press published a story, verified an account nobody had looked at and adopted a tag for another story; disabling the button while the press is on its way does not stop a key held down, since on a circuit it can be enabled again, in the next row, before the browser has let the focus go; an index names another row once the first press is answered, which a circuit's browser learns a round trip later; `single-click.js` drops the second click on what the first one's answer brought there, on every page, but takes a button that is handed on for the one pressed, lets a key's press through and hears no click on what goes away before it; of the unit tests `SingleClickTests` asks for the mark `data-single-click`, by which a double click counts once, on a row's button that writes, and `UnkeyedRowTests` for a key on the row of a marked button, their headers say which they pass over, and nothing finds a press answered on `mousedown`
 - code: TheCanalaveLibrary.SharedUI/wwwroot/js/single-click.js, TheCanalaveLibrary.Server/Components/App.razor, TheCanalaveLibrary.SharedUI/Controls/CanalaveTypeahead.razor, TheCanalaveLibrary.Tests.Unit/SingleClickTests.cs, TheCanalaveLibrary.Tests.Unit/UnkeyedRowTests.cs, TheCanalaveLibrary.Tests.Unit/single-click.test.mjs, .claude/skills/canalave-conventions/layer3.5-structure.md
+- taken: 2026-12-26
+
+### DF-0071 · convention · Which writes lock the story before they change its rating, a version's or a default version, or change a chapter with its versions
+- default: every save that changes the rating of a stored story or version, stores a chapter's first version or makes a version the default locks the story's row (`FOR NO KEY UPDATE`) before it reads the ratings it goes by; so does, before it locks the chapter or a version, every other write that changes or deletes a chapter together with versions it has, as a first publish and the deletes of a chapter and a story do; adding another version takes the chapter's lock alone, since no save can make it the default before it is stored
+- why: a rating read before another save's commit leaves a default version rated above its story, whose text then stands behind the mature gate on a story rated below it, and a chapter locked before its story deadlocks with a save; `UnlockedDecisionTests` finds a rating or a default version set on a loaded row without any lock, not one that takes the wrong one or takes them in another order
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Tests.Unit/UnlockedDecisionTests.cs
 - taken: 2026-12-26

@@ -224,6 +224,34 @@ public class StoryWriteServiceTests(PostgresFixture postgres) : IntegrationTestB
         detail.LongDescription.Should().Contain("Safe update");
     }
 
+    [Fact]
+    public async Task UpdateStoryAsync_RatedBelowADefaultVersion_IsRefused_NamingTheChapter_UntilThatVersionInheritsTheRating()
+    {
+        int storyId = await CreateStoryAsync("Lowered");
+        SetActiveUser(_authorId);
+        await ExecuteAsync($"UPDATE stories SET rating = {(short)Rating.M} WHERE story_id = {storyId}");
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IStoryWriteService stories = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
+        IChapterWriteService chapters = scope.ServiceProvider.GetRequiredService<IChapterWriteService>();
+        async Task<long> AddChapterAsync(string title, Rating? rating)
+        {
+            int chapterId = await chapters.CreateChapterAsync(new() { StoryId = storyId, Title = title, ChapterText = "<p>text</p>", Rating = rating });
+            await chapters.AddAlternateVersionAsync(chapterId, new() { StoryId = storyId, ChapterText = "<p>other</p>", Rating = Rating.M });
+            return await CountAsync($"SELECT primary_content_id::int AS \"Value\" FROM chapters WHERE chapter_id = {chapterId}");
+        }
+        await AddChapterAsync("Calm", null); // its other version is rated above, as one may be
+        long ownRatingId = await AddChapterAsync("Storm", Rating.M);
+
+        StoryUpdateDTO dto = ValidUpdateDto(storyId, "Lowered"); // rated T
+        (await stories.Awaiting(s => s.UpdateStoryAsync(dto)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().ContainSingle().Which.Should().StartWith("The default version of chapter 2, \"Storm\", is rated M.");
+        (await CountAsync($"SELECT rating::int AS \"Value\" FROM stories WHERE story_id = {storyId}")).Should().Be((int)Rating.M);
+
+        await chapters.UpdateChapterContentAsync(new() { ChapterContentId = ownRatingId, ChapterText = "<p>text</p>", Rating = null });
+        await stories.UpdateStoryAsync(dto);
+        (await CountAsync($"SELECT rating::int AS \"Value\" FROM stories WHERE story_id = {storyId}")).Should().Be((int)Rating.T);
+    }
+
     private StoryUpdateDTO ValidUpdateDto(int storyId, string title) => new()
     {
         StoryId = storyId,

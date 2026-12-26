@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using FluentAssertions;
 using TheCanalaveLibrary.Core;
@@ -38,7 +39,7 @@ public class ChapterPropertiesFormTests : BunitContext
     // Every EditorView (Top/Bottom Author's Note, Chapter Text) renders its own Quill toolbar,
     // which includes a real <select class="ql-header"> — present regardless of IsPrimary. These
     // two tests care about the Rating picker specifically, so they exclude Quill's own selects.
-    private static IEnumerable<AngleSharp.Dom.IElement> NonQuillSelects(IRenderedComponent<ChapterPropertiesForm> cut) =>
+    private static IEnumerable<IElement> NonQuillSelects(IRenderedComponent<ChapterPropertiesForm> cut) =>
         cut.FindAll("select").Where(s => !(s.GetAttribute("class") ?? "").Contains("ql-header"));
 
     [Fact]
@@ -51,6 +52,33 @@ public class ChapterPropertiesFormTests : BunitContext
 
         cut.Markup.Should().Contain("primary invariant");
         NonQuillSelects(cut).Should().BeEmpty("the primary version inherits the story's rating - no picker");
+    }
+
+    // Such a default version keeps its story from being rated lower, and only the picker takes its rating away. A rating the
+    // story was raised past since is shown too, where the select was blank.
+    [Theory]
+    [InlineData(true, Rating.T, new[] { "", "T" })]
+    [InlineData(true, Rating.M, new[] { "", "T", "M" })]
+    [InlineData(true, Rating.E, new[] { "", "E", "T" })]
+    [InlineData(false, Rating.M, new[] { "", "T", "M" })]
+    public void Form_WithARatingOfItsOwn_ShowsIt_OffersTheStorysInstead_AndStaysOnceItIsTaken(bool isPrimary, Rating storyRating, string[] offered)
+    {
+        ChapterEditorViewModel viewModel = MakeValidViewModel();
+        viewModel.Rating = Rating.T;
+        IRenderedComponent<ChapterPropertiesForm> cut = Render<ChapterPropertiesForm>(p => p
+            .Add(f => f.ViewModel, viewModel)
+            .Add(f => f.OnValidSubmit, () => { })
+            .Add(f => f.StoryRating, storyRating)
+            .Add(f => f.IsPrimary, isPrimary));
+
+        IElement picker = NonQuillSelects(cut).Should().ContainSingle().Which;
+        picker.GetAttribute("value").Should().Be("T");
+        picker.QuerySelectorAll("option").Select(o => o.GetAttribute("value")).Should().Equal(offered);
+
+        NonQuillSelects(cut).Single().Change("");
+        cut.Render();
+        viewModel.Rating.Should().BeNull();
+        NonQuillSelects(cut).Should().ContainSingle();
     }
 
     [Fact]

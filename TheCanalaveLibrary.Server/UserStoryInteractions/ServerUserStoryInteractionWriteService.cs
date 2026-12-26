@@ -21,9 +21,9 @@ namespace TheCanalaveLibrary.Server;
 /// hangs off the interaction row and describes how its <c>IsReadItLater</c> bit was set. Two producers
 /// live here — <see cref="SetReadItLaterFromRecommendationAsync"/> (the rec card) and
 /// <see cref="MarkStartedAsync"/>'s direct-link parameter. Each writes the bit and the attribution in
-/// one save. A missing parent is first created by its own committed upsert (<see cref="EnsureRowAsync"/>),
-/// so the attribution never precedes its parent. The panel upsert deletes the attribution when the bit
-/// goes true→false. Shared rules:
+/// one <see cref="WriteTransaction"/>, which holds the recommendation's lock and first creates a missing
+/// parent (<see cref="EnsureRowAsync"/>), so the attribution never precedes it. The panel upsert deletes
+/// the attribution when the bit goes true→false. Shared rules:
 /// <see cref="RecommendationAttribution"/>; doctrine: <c>layer2-services.md</c> §"Attribution".</para>
 /// </summary>
 public class ServerUserStoryInteractionWriteService(
@@ -224,13 +224,11 @@ public class ServerUserStoryInteractionWriteService(
     /// Runs <paramref name="write"/> again when the same user's concurrent write on the pair beat it
     /// (a visible 500 is never a posture): the row it loaded was deleted before its save (a 0-row
     /// update or delete, a re-read or partition that found nothing, or a partition or attribution
-    /// insert refused by its parent's foreign key), or the winner's attribution row landed first. Each attempt starts from the database's state, so the write that finishes last
+    /// insert refused by its parent's foreign key). Each attempt starts from the database's state, so the write that finishes last
     /// wins, on a re-created row if need be, and moves only the counters its own flips earn: every
     /// counter moves after the save, so a failed attempt moved none. Bounded, so a pair under a flood of
-    /// writes still fails.
-    /// <para>A recommendation deleted before its attribution's insert starts the write over too: the next
-    /// attempt no longer finds it attributable, so the reader's bit lands without it, as if saved just before
-    /// the delete.</para>
+    /// writes still fails. An attribution that the winner stored first starts the write over in the loser's own
+    /// <see cref="WriteTransaction"/>.
     /// <para>Before a retry the tracker is emptied: a tracked query would otherwise hand the next attempt the
     /// stale instances.</para>
     /// </summary>
@@ -244,10 +242,8 @@ public class ServerUserStoryInteractionWriteService(
                 return;
             }
             catch (Exception ex) when (attempt < 3 && (ex is RowDeletedException
-                || DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation, "pk_user_story_recommendation_sources")
                 || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_interaction_dates_user_story_interactions_user_i")
-                || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_user_story_interactions_u")
-                || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_recommendations_source_re")))
+                || DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_user_story_recommendation_sources_user_story_interactions_u")))
             {
                 writeDb.ChangeTracker.Clear();
             }
@@ -361,7 +357,8 @@ public class ServerUserStoryInteractionWriteService(
         // A raise (owner ruling): the full story-visibility guard, before any write.
         await RequireStoryVisibleAsync(rec.StoryId);
 
-        await RetryLostRaceAsync(() => SetReadItLaterOnceAsync(userId, rec.StoryId, recommendationId));
+        await RetryLostRaceAsync(() => WriteTransaction.RunAsync(writeDb,
+            () => SetReadItLaterOnceAsync(userId, rec.StoryId, recommendationId)));
     }
 
     private async Task SetReadItLaterOnceAsync(int userId, int storyId, int recommendationId)
@@ -395,10 +392,9 @@ public class ServerUserStoryInteractionWriteService(
             };
         }
 
-        // ONE save: the bit and the attribution row commit together. A missing parent was already
-        // created by EnsureRowAsync's own committed upsert, so the FK-ordering hazard the old on-load
-        // write hit (sources row before any USI row) stays unreachable. If this save fails, that
-        // all-false parent stays, harmless to every read, until a write EnsureRowAsync names removes it.
+        // The bit and the attribution row commit together, and a missing parent with them: EnsureRowAsync's upsert came
+        // first in this transaction, so the FK-ordering hazard the old on-load write hit (sources row before any
+        // USI row) stays unreachable.
         await writeDb.SaveChangesAsync();
     }
 
@@ -410,15 +406,16 @@ public class ServerUserStoryInteractionWriteService(
 
         await RetryLostRaceAsync(async () =>
         {
-            int storiesInProgress = await StoreStartAsync(writeDb, userId, storyId, attributedRecommendationId);
+            int storiesInProgress = await WriteTransaction.RunAsync(writeDb,
+                () => StoreStartAsync(writeDb, userId, storyId, attributedRecommendationId));
             await MoveReadingCountersAsync(writeDb, logger, userId, storiesRead: 0, storiesInProgress);
         });
     }
 
     /// <summary>
     /// Stores the start and returns what it adds to <c>StoriesInProgress</c>, for <see cref="MoveReadingCountersAsync"/>
-    /// once it has committed. Run in a caller's <see cref="WriteTransaction"/>, it commits with the rest of it. The
-    /// caller has checked that the story is visible.
+    /// once it has committed. Its caller runs it in its <see cref="WriteTransaction"/>, and has checked that the story
+    /// is visible.
     /// </summary>
     internal static async Task<int> StoreStartAsync(
         ApplicationDbContext writeDb, int userId, int storyId, int? attributedRecommendationId = null)

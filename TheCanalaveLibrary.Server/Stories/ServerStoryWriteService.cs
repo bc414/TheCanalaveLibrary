@@ -130,6 +130,21 @@ public class ServerStoryWriteService(
 
         await ValidateStructuredTagGatesAsync(dto, writeDb);
 
+        // A default version is never rated above its story: every save that rates one, or makes one the default, takes
+        // the story's lock too.
+        if (dto.Rating < storyToUpdate.Rating)
+        {
+            var above = await writeDb.Chapters
+                .Where(c => c.StoryId == dto.StoryId && c.PrimaryContent!.Rating > dto.Rating)
+                .OrderBy(c => c.ChapterNumber)
+                .Select(c => new { c.ChapterNumber, c.Title, c.PrimaryContent!.Rating })
+                .ToListAsync();
+            if (above.Count > 0)
+                throw new StoryValidationException([.. above.Select(c =>
+                    $"The default version of chapter {c.ChapterNumber}, \"{c.Title}\", is rated {c.Rating}. Before the story can be rated {dto.Rating}, "
+                    + "set that version's rating to \"Same as story\" or make another version the default.")]);
+        }
+
         // Never changes status (WU-StoryLifecycle, owner ruling): the mapper does not copy StoryStatusId, and
         // the write DTO carries none (StoryEditDTO's is a read echo). An in-queue (PendingApproval) edit is
         // allowed and stays PendingApproval — the moderator approves the row as it stands (owner rec).
