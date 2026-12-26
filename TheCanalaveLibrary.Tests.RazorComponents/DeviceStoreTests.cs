@@ -29,12 +29,18 @@ public class DeviceStoreTests : BunitContext
         CircuitJSRuntime browser = new();
         DeviceStore store = new(browser);
 
-        browser.Lose("canalaveDeviceStore.save", times: 2);
-        (await store.SaveAsync("key", "kept")).Should().BeTrue();
+        browser.Lose("canalaveDeviceStore.save");
+        Task<bool> save = store.SaveAsync("key", "kept");
+        browser.Answer("canalaveDeviceStore.save");
+        (await save).Should().BeTrue();
         browser.Lose("canalaveDeviceStore.load");
-        (await store.LoadAsync<string>("key")).Should().Be("kept");
+        Task<string?> load = store.LoadAsync<string>("key");
+        browser.Answer("canalaveDeviceStore.load");
+        (await load).Should().Be("kept");
         browser.Lose("canalaveDeviceStore.clear");
-        await store.ClearAsync("key");
+        Task clear = store.ClearAsync("key");
+        browser.Answer("canalaveDeviceStore.clear");
+        await clear;
 
         browser.Device.Should().BeEmpty();
     }
@@ -47,6 +53,7 @@ public class DeviceStoreTests : BunitContext
         browser.Lose("canalaveDeviceStore.save");
 
         Task<bool> first = store.SaveAsync("key", "older");
+        browser.Answer("canalaveDeviceStore.save");
         (await store.SaveAsync("key", "newer")).Should().BeTrue();
 
         (await first).Should().BeTrue("the device refused nothing");

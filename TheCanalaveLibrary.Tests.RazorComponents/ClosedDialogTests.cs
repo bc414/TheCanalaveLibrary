@@ -87,7 +87,7 @@ public class ClosedDialogTests
     {
         await using AnswerDesk desk = new();
         await SaveAndCloseAsync(desk, c, new TagValidationException(Refused));
-        await desk.DisposeComponentsAsync();
+        await desk.LeaveAsync();
 
         await desk.ReleaseAsync();
 
@@ -362,7 +362,7 @@ public class ClosedDialogTests
         cut.FindAll("[role=dialog]").Should().ContainSingle("the message is on its way");
 
         read.SetResult("<p>Text</p>"); // bUnit hands it on from another thread
-        cut.WaitForState(() => desk.Calls.Exists(c => c.StartsWith("FindUserByUsernameAsync")), TimeSpan.FromSeconds(10));
+        cut.WaitForState(() => desk.Calls.Exists(c => c.StartsWith("FindUserByUsernameAsync")));
         await desk.SettleAsync();
         await desk.ReleaseAsync();
         cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(new SessionExpiredException().Message);

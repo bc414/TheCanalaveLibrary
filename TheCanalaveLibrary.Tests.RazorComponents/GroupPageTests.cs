@@ -103,7 +103,7 @@ public class GroupPageTests : BunitContext
             auth.SetRoles("Moderator");
 
         IRenderedComponent<GroupPage> cut = Render<GroupPage>(p => p.Add(c => c.GroupId, TestGroupId));
-        cut.WaitForState(() => cut.Markup.Contains("Test Group"), TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.Markup.Contains("Test Group"));
         return cut;
     }
 
@@ -168,7 +168,7 @@ public class GroupPageTests : BunitContext
 
         cut.Find("select[aria-label='Move Story A to folder']").Change(FolderXId.ToString());
 
-        cut.WaitForState(() => _groupService.AssignStoryToFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _groupService.AssignStoryToFolderCalls.Count > 0);
 
         _groupService.AssignStoryToFolderCalls.Should().ContainSingle().Which
             .Should().Be((UnfiledGroupStoryId, FolderXId, null));
@@ -195,7 +195,7 @@ public class GroupPageTests : BunitContext
 
         cut.Find("select[aria-label='Move Story B to folder']").Change("");
 
-        cut.WaitForState(() => _groupService.UnassignStoryFromFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _groupService.UnassignStoryFromFolderCalls.Count > 0);
 
         _groupService.UnassignStoryFromFolderCalls.Should().ContainSingle().Which
             .Should().Be((FiledGroupStoryId, FolderXId));
@@ -209,7 +209,7 @@ public class GroupPageTests : BunitContext
 
         cut.Find("[aria-label='Remove Story B from Folder X']").Click();
 
-        cut.WaitForState(() => _groupService.UnassignStoryFromFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _groupService.UnassignStoryFromFolderCalls.Count > 0);
 
         _groupService.UnassignStoryFromFolderCalls.Should().ContainSingle().Which
             .Should().Be((FiledGroupStoryId, FolderXId));
@@ -239,7 +239,7 @@ public class GroupPageTests : BunitContext
         cut.FindButton("Remove from group").Click();
         cut.FindButton("Remove").Click();
 
-        cut.WaitForState(() => _groupService.RemoveStoryCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _groupService.RemoveStoryCalls.Count > 0);
 
         _groupService.RemoveStoryCalls.Should().ContainSingle().Which.Should().Be(UnfiledGroupStoryId);
     }
@@ -291,7 +291,7 @@ public class GroupPageTests : BunitContext
         cut.Find("textarea").Input("Requested by the members");
         cut.FindButton("Assign as admin").Click();
 
-        cut.WaitForState(() => !cut.Markup.Contains(RescueHeading), TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => !cut.Markup.Contains(RescueHeading));
         _groupService.GetByIdCalls.Should().BeGreaterThan(loadsBefore, "the refusal reloads the group itself");
         cut.Markup.Should().Contain("This group still has an admin", "the refusal survives the panel it came from");
         cut.FindAll("button").Should().NotContain(b => b.TextContent.Trim() == "Assign as admin");
@@ -310,7 +310,7 @@ public class GroupPageTests : BunitContext
 
         cut.FindButton("Leave group").Click();
 
-        cut.WaitForState(() => _groupService.LeaveCalls > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _groupService.LeaveCalls > 0);
         _groupService.LeaveCalls.Should().Be(1);
     }
 
@@ -335,7 +335,7 @@ public class GroupPageTests : BunitContext
 
         cut.FindButton("Leave").Click();
 
-        cut.WaitForState(() => _groupService.LeaveCalls > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _groupService.LeaveCalls > 0);
         cut.Markup.Should().NotContain("Leave as the only admin?");
     }
 

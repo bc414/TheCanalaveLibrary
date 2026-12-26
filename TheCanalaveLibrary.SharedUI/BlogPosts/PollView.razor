@@ -262,6 +262,9 @@
     /// <see cref="PollView"/> draws the poll after that.</summary>
     [Parameter] public Picks Picked { get; set; } = new();
 
+    /// <summary>How long after a refusal a press is taken for a double click's second one. Tests set it.</summary>
+    [Parameter] public TimeSpan DoubleClickTime { get; set; } = TimeSpan.FromSeconds(1);
+
     /// <summary>A viewer's picks on a poll, sent or not.</summary>
     public sealed class Picks
     {
@@ -367,7 +370,7 @@
     // The second click of a double click is no answer to a refusal nobody has read yet: it would send the vote as the poll
     // takes it now, and take the refusal away.
     private Task SubmitVoteAsync(PollAnonymityMode shown) =>
-        _sinceRefusal is { ElapsedMilliseconds: < 1000 } ? Task.CompletedTask : VoteAsync([.. Picked.Options], shown);
+        _sinceRefusal?.Elapsed < DoubleClickTime ? Task.CompletedTask : VoteAsync([.. Picked.Options], shown);
 
     private Task RetractVoteAsync() => VoteAsync([], Poll.AnonymityMode);
 

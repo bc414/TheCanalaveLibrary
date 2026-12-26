@@ -116,7 +116,7 @@
                     // Already logged once this instance, or the editor is gone — keep the loop alive.
                 }
             }
-            while (await timer.WaitForNextTickAsync(ct));
+            while (await timer.WaitForNextTickAsync(ct) && !ct.IsCancellationRequested); // a tick can come as the page is left
         }
         catch (OperationCanceledException)
         {

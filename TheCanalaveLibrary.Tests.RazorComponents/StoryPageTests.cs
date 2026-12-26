@@ -436,7 +436,7 @@ public class StoryPageTests : BunitContext
         _auth.SignInAs(7);
         IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(storyId: 1));
         Task click = cut.Find("button[aria-label='Favorite']").ClickAsync(new());
-        SpinWait.SpinUntil(() => _fakeInteractions.SetStateCalls.Count == 1, TimeSpan.FromSeconds(10)).Should().BeTrue();
+        SpinWait.SpinUntil(() => _fakeInteractions.SetStateCalls.Count == 1, BunitContext.DefaultWaitTimeout).Should().BeTrue();
 
         MoveToAnotherStory(cut);
         write.SetResult();

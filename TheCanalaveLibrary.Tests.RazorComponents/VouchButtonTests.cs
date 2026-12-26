@@ -256,7 +256,7 @@ public class VouchButtonTests : BunitContext
 
         cancel.Click();
         read.SetResult("A note"); // bUnit hands it on from another thread
-        cut.WaitForState(() => desk.Calls.Count > 0, TimeSpan.FromSeconds(10));
+        cut.WaitForState(() => desk.Calls.Count > 0);
         cut.Find("[role=dialog]").ParentElement!.Click();
         await desk.ReleaseAsync();
 

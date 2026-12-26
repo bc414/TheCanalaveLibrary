@@ -529,10 +529,10 @@ public class SecondPressTests
         (await pressAsync()).Should().Be(1);
         (await pressAsync()).Should().Be(0);
         read.SetResult("<p>A text</p>");
-        cut.WaitForAssertion(() => sent.Should().Equal("<p>A text</p>"), TimeSpan.FromSeconds(10));
+        cut.WaitForAssertion(() => sent.Should().Equal("<p>A text</p>"));
 
         await pressAsync();
-        cut.WaitForAssertion(() => sent.Should().HaveCount(2), TimeSpan.FromSeconds(10));
+        cut.WaitForAssertion(() => sent.Should().HaveCount(2));
     }
 
     // The box is empty once its text is sent, and a second click on it was refused for that, over what the first had sent.

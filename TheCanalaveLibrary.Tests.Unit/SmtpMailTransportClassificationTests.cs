@@ -29,7 +29,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// </summary>
 public class SmtpMailTransportClassificationTests
 {
-    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Deadline = TimeSpan.FromMinutes(1);
 
     // ── The pure rules ────────────────────────────────────────────────────────────
 

@@ -39,8 +39,8 @@ Unit test classes run in parallel (the Integration tier's assembly-wide
   a second one. Precedent: `ImageUploadProcessorAdvisoryTests`' ICC allocation bound.
 - **Hang regressions** (a payload that loops forever if a guard is removed) run the call inside
   `Task.Run(...)` and await it through `.WaitAsync(deadline)`, so a regression fails with a
-  `TimeoutException` instead of stalling the run. Pick a deadline far above the healthy time (the
-  precedent uses 10 s for a call that returns in milliseconds) and assert the expected exception,
+  `TimeoutException` instead of stalling the run. The deadline is a minute, however soon a healthy call
+  returns, since a loaded machine keeps one waiting for seconds; assert the expected exception,
   so the timeout is never the passing outcome. Precedent: `ImageUploadProcessorAdvisoryTests`'
   BigTIFF test.
 - **Span emitters.** An `ActivityListener` is process-wide too, and `ImageStorageTelemetryTests`
@@ -217,6 +217,20 @@ once the page is in use; a component that only a press opens has its own test th
 browser does. Never by having bUnit's stand-in throw a cancellation: a call given a `CancellationToken`
 never ends so on a circuit, and a test that told it to passed over a page that waited for good, while a call
 that is made again until it is answered never comes to an end under one.
+
+**No component or unit test rests on how fast the machine is.**
+- An event or a `cut.InvokeAsync` returns once its handler has run up to its first wait: `WaitingEvents`, which
+  the compiler takes over bUnit's own methods in this namespace. An event it lacks is added there, and
+  `WaitingEventsTests` fails until it is.
+- A component test's wait names no time of its own: bUnit's `WaitFor…` lasts for `BunitContext.DefaultWaitTimeout`,
+  a minute, which `WaitingEvents` sets, and a loop or a `SpinUntil` takes that too. A time given to `WaitForState` or
+  `WaitForAssertion` does not compile.
+- Steps that a component must meet within a time (a debounce, a toast's stay) are made in one turn of the
+  dispatcher, `await cut.InvokeAsync(() => { … })`, since its timer's handler waits for that turn to end
+  (`UserStoryInteractionPanelTests.PendingToggle_*`). A component that compares times itself takes the time as a
+  parameter (`PollView.DoubleClickTime`).
+- What a test looks at stays until it has seen it, as a browser call is lost from `CircuitJSRuntime.Lose` until the
+  test's own `Answer`.
 
 **Does not belong here:** full auth flows, real service calls, or anything requiring a real
 server circuit (SignalR). Keep components thin (push pure logic down to Core so Unit covers it).

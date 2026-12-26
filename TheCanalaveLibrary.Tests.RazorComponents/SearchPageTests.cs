@@ -400,7 +400,7 @@ public class SearchPageTests : BunitContext
             _storyReadService.LastListingsFilter.Should().NotBeNull("the restore loads a sorted page");
             _storyReadService.LastListingsFilter!.Sort.Should().Be(DefaultSortOrder.DatePublished);
             _storyReadService.LastListingsFilter!.PageSize.Should().Be(35);
-        }, TimeSpan.FromSeconds(2));
+        });
     }
 
     [Fact]

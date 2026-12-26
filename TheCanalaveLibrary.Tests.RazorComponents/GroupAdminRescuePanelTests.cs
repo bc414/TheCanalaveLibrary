@@ -87,7 +87,7 @@ public class GroupAdminRescuePanelTests : BunitContext
         cut.Find("textarea").Input("Requested by the members");
         AssignButton(cut).Click();
 
-        cut.WaitForState(() => _assigned.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _assigned.Count > 0);
         _moderation.AssignGroupAdminCalls.Should().ContainSingle()
             .Which.Should().Be((GroupId, 22, "Requested by the members"));
         _assigned.Should().Equal("Dawn");
@@ -106,7 +106,7 @@ public class GroupAdminRescuePanelTests : BunitContext
         _groups.Members = [_groups.Members[1]]; // Ash left
         AssignButton(cut).Click();
 
-        cut.WaitForState(() => cut.Markup.Contains("isn't a member"), TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.Markup.Contains("isn't a member"));
         _assigned.Should().BeEmpty();
         _groups.GetMembersCalls.Should().Be(2, "the refusal reloads the member list");
         cut.FindAll("option").Select(o => o.TextContent.Trim()).Should().Equal("Choose a member…", "Dawn");
@@ -130,7 +130,7 @@ public class GroupAdminRescuePanelTests : BunitContext
         cut.Find("textarea").Input("Requested");
         AssignButton(cut).Click();
 
-        cut.WaitForState(() => stale.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => stale.Count > 0);
         stale.Should().Equal("This group still has an admin, so there is nothing to assign.");
         _assigned.Should().BeEmpty();
         cut.Markup.Should().NotContain("still has an admin", "the host shows the message; the panel may be gone");

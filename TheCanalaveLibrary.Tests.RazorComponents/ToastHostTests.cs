@@ -50,15 +50,17 @@ public class ToastHostTests : BunitContext
     }
 
     [Fact]
-    public void Duration_AutoDismissesTheToast()
+    public async Task Duration_AutoDismissesTheToast()
     {
         IRenderedComponent<ToastHost> cut = Render<ToastHost>();
 
-        _service.Show("Blink and you miss it.", duration: TimeSpan.FromMilliseconds(50));
+        await cut.InvokeAsync(() => // one turn of the dispatcher, whose end the dismissal waits for
+        {
+            _service.Show("Blink and you miss it.", duration: TimeSpan.FromMilliseconds(50));
+            cut.FindAll("[role='status']").Should().HaveCount(1);
+        });
 
-        cut.WaitForAssertion(() => cut.FindAll("[role='status']").Should().HaveCount(1));
-        cut.WaitForAssertion(() => cut.FindAll("[role='status']").Should().BeEmpty(),
-            timeout: TimeSpan.FromSeconds(5));
+        cut.WaitForAssertion(() => cut.FindAll("[role='status']").Should().BeEmpty());
     }
 
     [Fact]

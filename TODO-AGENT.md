@@ -806,12 +806,6 @@ next id: TA-0492
 - code: TheCanalaveLibrary.SharedUI/Layout/LoginDisplay.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs
 - added: 2026-12-24
 
-### TA-0364 · bug · A component test of an editor opened again after a cancel fails now and then
-- do: `CancelledEditorTests.OpeningTheEditorAgain_TakesAwayTheMessageThatCameAfterItsCancel` passes in every run of its whole tier, the recommendation's editor with a session that has ended included, by waiting for the page to be drawn after the editor is opened again, and every other test that raises a callback through `LateAnswerTests.RaiseNth` and asserts right after it waits likewise
-- why: it failed in one of four runs of the tier by TA-0263's second look on 2026-12-24, the old message still shown, and in none of six runs of its class alone, and the same case failed so again in runs of the tier by TA-0243's and TA-0373's builders the same day, so a full check can turn red for no fault in the code; by reading, `RaiseNth` starts the callback without waiting for it, and the assertion can come before the page is drawn anew
-- code: TheCanalaveLibrary.Tests.RazorComponents/CancelledEditorTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LateAnswerTests.cs
-- added: 2026-12-24
-
 ### TA-0365 · polish · Every Remove button on the story form has the same name for a screen reader
 - do: the button that takes a tag, a character or a pairing away names what it takes away, as `Remove Bulbasaur` does, wherever a tag's chip or one of these rows is shown with it
 - why: each tag's button is named `Remove tag` and each character's and pairing's `Remove`, so a screen-reader user cannot tell which row a button belongs to; seen by TA-0263's second look on 2026-12-24 on /story/new with four characters, where four buttons had one name
@@ -1508,9 +1502,3 @@ next id: TA-0492
 - why: `FindOfficialTagByNameAsync` puts the name in lower case in .NET, which leaves `İ`, `ẞ` and the Kelvin sign as they are, and compares it with what the database made of the tag's name or of the linked one, so the tag `İlek` is not found for `İlek` and the author is not told of it; seen by TA-0283's finisher on 2026-12-25 in a throwaway integration test, and hidden on a Windows Postgres, which leaves these letters as they are too; `ServerFanonWriteService` stores a link under the name so lowered as well, seen by that item's second look the same day over the API on a database of its own with the C.UTF-8 locale, where two authors used `Tarla` and `İlek` alike and linking the first invited both, the second nobody, with an empty list of stories; the group's and the adoption page's missing link by reading
 - code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - added: 2026-12-25
-
-### TA-0491 · bug · A component test of a poll's vote fails where a second passes between its two clicks
-- do: `PollViewTests.AVote_NamesTheAnonymityShown_AndWhereThatHasChanged_IsSentAgainAsThePollIsNow` passes however slow the machine is, and still fails where a double click's second click is sent after a refusal or a later press is not; and so does every other test of the component and unit tiers that rests on how much time passes between two of its steps
-- why: `PollView` drops a press for 1000 ms after a refusal, by the real clock, and the test clicks again within that time and once more after 1100 ms, so a run that stalls between the first two clicks fails for no fault in the code; by reading, by TA-0484's second look on 2026-12-24, never seen; `LostBrowserCallTests` had such a fault, which cost two full checks before TA-0314 mended it, and no one has looked through the other tests for it
-- code: TheCanalaveLibrary.Tests.RazorComponents/PollViewTests.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor
-- added: 2026-12-26

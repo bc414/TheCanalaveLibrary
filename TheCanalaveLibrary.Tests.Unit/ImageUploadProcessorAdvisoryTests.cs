@@ -43,7 +43,7 @@ public sealed class ImageUploadProcessorAdvisoryTests
 
         Task<ProcessedImage> processing = Task.Run(() =>
             BuildSut().ProcessAsync(new MemoryStream(bigTiff), "image/png"));
-        Func<Task> act = () => processing.WaitAsync(TimeSpan.FromSeconds(10));
+        Func<Task> act = () => processing.WaitAsync(TimeSpan.FromMinutes(1));
 
         (await act.Should().ThrowAsync<ImageUploadValidationException>(
                 "the BigTIFF payload must fail the JPEG/PNG/WebP-only sniff, not reach a TIFF decoder"))

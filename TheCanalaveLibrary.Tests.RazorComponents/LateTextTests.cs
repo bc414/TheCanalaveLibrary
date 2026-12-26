@@ -20,8 +20,6 @@ public class LateTextTests
 {
     private const int Left = 6, Shown = 7;
 
-    private static readonly TimeSpan Soon = TimeSpan.FromSeconds(10);
-
     private static JSRuntimeInvocationHandler<string> TextOnItsWay(AnswerDesk desk) =>
         desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true);
 
@@ -80,7 +78,7 @@ public class LateTextTests
         void handOver()
         {
             text.SetResult("<p>A reply</p>");
-            cut.WaitForAssertion(() => desk.Held.Should().NotBeNull(), Soon);
+            cut.WaitForAssertion(() => desk.Held.Should().NotBeNull());
         }
 
         if (!beforeTheText) handOver();
@@ -106,7 +104,7 @@ public class LateTextTests
 
         text.SetResult("<p>A message</p>");
 
-        cut.WaitForAssertion(() => desk.Calls.Should().Contain("FindUserByUsernameAsync(Picked)"), Soon);
+        cut.WaitForAssertion(() => desk.Calls.Should().Contain("FindUserByUsernameAsync(Picked)"));
     }
 
     private static readonly Route Chapter = new() { ["ChapterId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
@@ -132,7 +130,7 @@ public class LateTextTests
 
         text.SetResult("<p>Edited</p>");
         cut.WaitForAssertion(() => desk.Arguments.OfType<UpdateCommentDto>().Should().ContainSingle()
-            .Which.Should().BeEquivalentTo(new UpdateCommentDto { CommentId = first.CommentId, CommentText = "<p>Edited</p>", IsSpoiler = true }), Soon);
+            .Which.Should().BeEquivalentTo(new UpdateCommentDto { CommentId = first.CommentId, CommentText = "<p>Edited</p>", IsSpoiler = true }));
         await desk.SettleAsync();
 
         cut.FindAll(opensAReply ? "[aria-label='Reply']" : "[aria-label='Save']").Should().ContainSingle("its box is still open");
@@ -159,7 +157,7 @@ public class LateTextTests
         text.SetResult("<p>Typed</p>");
 
         string notSaved = edit ? $"Your edit of \"{first.CommentText}\" was not saved." : $"Your reply to {first.AuthorUsername} was not posted.";
-        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain($"{notSaved} Something else was still being saved."), Soon);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain($"{notSaved} Something else was still being saved."));
         await desk.ReleaseAsync();
         desk.Arguments.OfType<UpdateCommentDto>().Should().BeEmpty();
         cut.Find("[role=alert]").TextContent.Should().Contain(notSaved, "the other save's answer says nothing of it");
@@ -237,7 +235,7 @@ public class LateTextTests
             AnswerDesk.Move(cut, editor.To);
 
             text.SetResult("<p>Its text</p>");
-            cut.WaitForAssertion(() => desk.Calls.Should().Contain(c => c.StartsWith($"{editor.Write}(")), Soon);
+            cut.WaitForAssertion(() => desk.Calls.Should().Contain(c => c.StartsWith($"{editor.Write}(")));
             await desk.SettleAsync();
 
             text.Invocations.Should().HaveCount(asked, "the browser has no text to give once the page has let its editors go");

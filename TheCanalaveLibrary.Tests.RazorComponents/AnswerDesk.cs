@@ -125,7 +125,12 @@ internal sealed class AnswerDesk : BunitContext
     /// <summary>Gives out every waiting answer, in turn, and those of the calls each leads to.</summary>
     public async Task SettleAsync()
     {
-        while (_waiting.TryDequeue(out Answer? answer))
+        async Task<Answer?> nextAsync()
+        {
+            await Renderer.Dispatcher.InvokeAsync(() => { }); // what makes a call may still wait its turn there
+            return _waiting.TryDequeue(out Answer? answer) ? answer : null;
+        }
+        while (await nextAsync() is { } answer)
             await Renderer.Dispatcher.InvokeAsync(answer.Give);
         if (Renderer.UnhandledException.IsCompleted) throw await Renderer.UnhandledException;
     }

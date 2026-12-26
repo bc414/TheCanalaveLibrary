@@ -186,7 +186,7 @@ public class DraftBackupTests : BunitContext
     /// <summary>Opens the editor afresh, as after the last visit was left, with the stored text in it.</summary>
     private async Task<IRenderedComponent<DraftAutosave>> VisitAsync(string stored = Loaded)
     {
-        await DisposeComponentsAsync();
+        await this.LeaveAsync();
         _browser.Html = _browser.LoadedHtml = stored;
         return Render<DraftAutosave>(p => p
             .Add(a => a.DraftKey, Key)
@@ -213,7 +213,7 @@ public class DraftBackupTests : BunitContext
 
     private static async Task EventuallyAsync(Action assertion)
     {
-        for (DateTime until = DateTime.UtcNow.AddSeconds(10); DateTime.UtcNow < until; await Task.Delay(20))
+        for (DateTime until = DateTime.UtcNow + BunitContext.DefaultWaitTimeout; DateTime.UtcNow < until; await Task.Delay(20))
         {
             try { assertion(); return; }
             catch (Exception) { /* not yet */ }
@@ -240,7 +240,10 @@ public class DraftBackupTests : BunitContext
         await LeaveADraftAsync("first");
 
         _browser.Lose(function);
+        int calls = _browser.Calls(function);
         _browser.Html = "second";
+        await EventuallyAsync(() => _browser.Calls(function).Should().BeGreaterThan(calls));
+        _browser.Answer(function);
 
         await EventuallyAsync(() => Kept().Should().Equal("second"));
     }
@@ -250,16 +253,27 @@ public class DraftBackupTests : BunitContext
     {
         await LeaveADraftAsync("draft");
         int loads = _browser.Calls("canalaveDeviceStore.load"), saves = _browser.Calls("canalaveDeviceStore.save");
-        _browser.Lose("canalaveDeviceStore.load", times: 1000);
+        _browser.Lose("canalaveDeviceStore.load");
 
         IRenderedComponent<DraftAutosave> cut = await VisitAsync();
         _browser.Html = "typed meanwhile";
         await EventuallyAsync(() => _browser.Calls("canalaveDeviceStore.load").Should().BeGreaterThan(loads + 2));
         _browser.Calls("canalaveDeviceStore.save").Should().Be(saves, "the device may hold what has not been read");
 
-        _browser.Lose("canalaveDeviceStore.load", times: 0);
+        _browser.Answer("canalaveDeviceStore.load");
         await EventuallyAsync(() => Offers(cut).Should().Be(1));
         await EventuallyAsync(() => Kept().Should().Equal("typed meanwhile", "draft"));
+    }
+
+    /// <summary>Opens the editor on a browser that answers a function only once it has lost some calls of it.</summary>
+    private async Task VisitAsync(string function, int losses, Action beforeTheAnswer)
+    {
+        int calls = _browser.Calls(function);
+        _browser.Lose(function);
+        await VisitAsync();
+        beforeTheAnswer();
+        await EventuallyAsync(() => _browser.Calls(function).Should().BeGreaterThanOrEqualTo(calls + losses));
+        _browser.Answer(function);
     }
 
     // Once lost, the first answer comes within a round; three times lost, only after it.
@@ -273,15 +287,11 @@ public class DraftBackupTests : BunitContext
     [MemberData(nameof(LateFirstAnswers))]
     public async Task WhatIsTypedBeforeTheBrowserFirstAnswers_IsBackedUp(string function, int losses)
     {
-        _browser.Lose(function, losses);
-        await VisitAsync();
-        _browser.Html = "typed";
+        await VisitAsync(function, losses, () => _browser.Html = "typed");
         await EventuallyAsync(() => Kept().Should().Equal("typed"));
 
         _browser.Device.Clear();
-        _browser.Lose(function, losses);
-        await VisitAsync();
-        _title = "a title alone";
+        await VisitAsync(function, losses, () => _title = "a title alone");
         await EventuallyAsync(() => Kept("Title").Should().Equal("a title alone"));
     }
 
@@ -290,8 +300,7 @@ public class DraftBackupTests : BunitContext
     [MemberData(nameof(LateFirstAnswers))]
     public async Task AFormNobodyTypedIn_IsNeverBackedUp_HoweverLateTheBrowserFirstAnswers(string function, int losses)
     {
-        _browser.Lose(function, losses);
-        await VisitAsync();
+        await VisitAsync(function, losses, () => { });
         await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BeGreaterThan(2));
         _browser.Calls("canalaveDeviceStore.save").Should().Be(0);
     }
@@ -305,11 +314,12 @@ public class DraftBackupTests : BunitContext
     public async Task ADraftThatWasSaved_IsNotOffered_ThoughTheFirstAnswerComesAfterSomethingIsTyped(string draft, bool saved)
     {
         await LeaveADraftAsync(draft);
-        _browser.Lose("canalaveDeviceStore.load", times: 2);
+        _browser.Lose("canalaveDeviceStore.load");
 
         IRenderedComponent<DraftAutosave> cut = await VisitAsync(stored: "stored");
         _browser.Html = "typed since";
         if (saved) await cut.InvokeAsync(() => cut.Instance.ClearAsync(saved: new() { ["Title"] = "", ["Text"] = "typed since" }));
+        _browser.Answer("canalaveDeviceStore.load");
 
         await EventuallyAsync(() => Kept().Should().Equal(saved ? [] : ["typed since"]));
         Offers(cut).Should().Be(0);
@@ -368,14 +378,34 @@ public class DraftBackupTests : BunitContext
     [Fact]
     public async Task WhatWasSavedBeforeTheBrowserFirstAnswers_IsNotBackedUp()
     {
-        _browser.Lose("canalaveDeviceStore.load", times: 2);
+        _browser.Lose("canalaveDeviceStore.load");
         IRenderedComponent<DraftAutosave> cut = await VisitAsync();
         _browser.Html = "saved";
 
         await cut.InvokeAsync(() => cut.Instance.ClearAsync(saved: new() { ["Title"] = "", ["Text"] = "saved" }));
+        _browser.Answer("canalaveDeviceStore.load");
 
         await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BeGreaterThan(2));
         _browser.Calls("canalaveDeviceStore.save").Should().Be(0);
+    }
+
+    // The page that was left would store its form over what the one opened since keeps.
+    [Fact]
+    public async Task ARoundThatComesDueAsThePageIsLeft_IsNotMade()
+    {
+        await VisitAsync();
+        await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BePositive());
+        int rounds = 0;
+        await Renderer.Dispatcher.InvokeAsync(() =>
+        {
+            Thread.Sleep(400); // the round comes due, and waits for the end of this turn
+            rounds = _browser.Calls("canalaveEditor.getHtml");
+            return DisposeComponentsAsync();
+        });
+
+        await Renderer.Dispatcher.InvokeAsync(() => { });
+
+        _browser.Calls("canalaveEditor.getHtml").Should().Be(rounds);
     }
 
     // A rating read again after a press, say. The next visit would offer the form's old text over one stored elsewhere since.
@@ -407,6 +437,7 @@ public class DraftBackupTests : BunitContext
         Offers(cut).Should().Be(1);
         Kept().Should().Contain("draft");
 
+        _browser.Answer("canalaveEditor.loadHtml");
         await cut.FindButton("Restore it").ClickAsync(new());
         _browser.Html.Should().Be("draft");
         cut.FindAll("[role=alert]").Should().BeEmpty();
@@ -419,7 +450,7 @@ public class DraftBackupTests : BunitContext
         IRenderedComponent<DraftAutosave> cut = await VisitAsync();
         await EventuallyAsync(() => Offers(cut).Should().Be(1));
         int saves = _browser.Calls("canalaveDeviceStore.save");
-        _browser.Lose("canalaveDeviceStore.save", times: 1000);
+        _browser.Lose("canalaveDeviceStore.save");
         _browser.Html = "typed";
         await EventuallyAsync(() => _browser.Calls("canalaveDeviceStore.save").Should().BeGreaterThan(saves));
 
@@ -427,7 +458,7 @@ public class DraftBackupTests : BunitContext
         Offers(cut).Should().Be(0);
         Kept().Should().BeEmpty();
 
-        _browser.Lose("canalaveDeviceStore.save", times: 0);
+        _browser.Answer("canalaveDeviceStore.save");
         await EventuallyAsync(() => Kept().Should().Equal("typed"));
     }
 }

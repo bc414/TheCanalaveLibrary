@@ -6,16 +6,24 @@ using Microsoft.JSInterop.Infrastructure;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// A circuit's calls to the browser: the framework's own runtime with its time limit, a minute on a real circuit, cut
-/// short. A lost call is never answered, so it ends as the framework ends it, which is not at all for a call given a
-/// CancellationToken. bUnit's stand-in throws whatever a test tells it, which once let a change pass that no circuit
-/// would have. The browser behind it has a device store and one editor's text.
+/// A circuit's calls to the browser: the framework's own runtime, with the time limit that a circuit gives a call, a
+/// minute there, cut short. A lost call is never answered, so it ends as the framework ends it, which is not at all for a
+/// call given a CancellationToken. bUnit's stand-in throws whatever a test tells it, which once let a change pass that no
+/// circuit would have. The browser behind it has a device store and one editor's text.
 /// </summary>
-internal sealed class CircuitJSRuntime : JSRuntime
+internal sealed class CircuitJSRuntime : JSRuntime, IJSRuntime
 {
-    private readonly ConcurrentDictionary<string, (int Times, bool AnswerAlone)> _losing = [];
+    private readonly ConcurrentDictionary<string, bool> _losing = []; // true where the call arrives, and its answer alone is lost
 
-    public CircuitJSRuntime() => DefaultAsyncTimeout = TimeSpan.FromMilliseconds(100);
+    // As the framework's own does with its DefaultAsyncTimeout, but for a lost call alone: an answer comes before this call
+    // returns, and one that a loaded machine kept waiting would have ended as lost.
+    async ValueTask<T> IJSRuntime.InvokeAsync<T>(string identifier, object?[]? args)
+    {
+        using CancellationTokenSource limit = new();
+        ValueTask<T> call = InvokeAsync<T>(identifier, limit.Token, args);
+        if (!call.IsCompleted) limit.CancelAfter(100);
+        return await call;
+    }
 
     /// <summary>What the browser's localStorage holds.</summary>
     public ConcurrentDictionary<string, string> Device { get; } = [];
@@ -31,18 +39,21 @@ internal sealed class CircuitJSRuntime : JSRuntime
     /// <summary>How often a function was called, the lost calls included.</summary>
     public int Calls(string function) => _calls.Count(c => c == function);
 
-    /// <summary>Loses the next calls of a function, or only their answers.</summary>
-    public void Lose(string function, int times = 1, bool answerAlone = false) => _losing[function] = (times, answerAlone);
+    /// <summary>Loses every call of a function, or only its answer, until <see cref="Answer"/>. A loss that ended by
+    /// itself, after some calls, had a slow run look at the page too late.</summary>
+    public void Lose(string function, bool answerAlone = false) => _losing[function] = answerAlone;
+
+    /// <summary>Answers a function's calls from now on.</summary>
+    public void Answer(string function) => _losing.TryRemove(function, out _);
 
     protected override void BeginInvokeJS(long taskId, string identifier, string? argsJson, JSCallResultType resultType, long targetInstanceId)
     {
-        _calls.Enqueue(identifier);
-        (int times, bool answerAlone) = _losing.GetValueOrDefault(identifier);
-        if (times > 0) _losing[identifier] = (times - 1, answerAlone);
-        if (times > 0 && !answerAlone) return;
+        bool lost = _losing.TryGetValue(identifier, out bool answerAlone);
+        _calls.Enqueue(identifier); // once a test sees the call, whether it is lost is settled
+        if (lost && !answerAlone) return;
 
         object? answer = Run(identifier, JsonDocument.Parse(argsJson ?? "[]").RootElement);
-        if (times == 0) DotNetDispatcher.EndInvokeJS(this, $"[{taskId},true,{JsonSerializer.Serialize(answer)}]");
+        if (!lost) DotNetDispatcher.EndInvokeJS(this, $"[{taskId},true,{JsonSerializer.Serialize(answer)}]");
     }
 
     private object? Run(string function, JsonElement args)

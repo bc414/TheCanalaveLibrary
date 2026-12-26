@@ -291,15 +291,16 @@ public class UserStoryInteractionPanelTests : BunitContext
             .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(5))
             .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
 
-        // Start a toggle and leave it inside its debounce window (not awaited yet).
-        Task pending = cut.Find("button[aria-label='Favorite']")
-            .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        Task pending = Task.CompletedTask;
+        await cut.InvokeAsync(() => // one turn of the dispatcher, whose end the flush waits for
+        {
+            pending = ClickAsync(cut, "Favorite");
 
-        cut.Render(p => p.Add(c => c.State, UserStoryInteractionStateDto.AllFalse(5) with { IsReadItLater = true }));
+            cut.Render(p => p.Add(c => c.State, UserStoryInteractionStateDto.AllFalse(5) with { IsReadItLater = true }));
 
-        cut.Find("button[aria-label='Favorite']").HasAttribute("aria-pressed").Should().BeTrue(
-            "the user's in-flight toggle wins over an incoming state while its flush is pending");
-        cut.Find("button[aria-label='Read It Later']").HasAttribute("aria-pressed").Should().BeTrue();
+            IsPressed(cut, "Favorite").Should().BeTrue("the user's in-flight toggle wins over an incoming state while its flush is pending");
+            IsPressed(cut, "Read It Later").Should().BeTrue();
+        });
 
         await pending;
         _fakeService.SetStateCalls.Should().ContainSingle().Which.Update.Should().Be(
@@ -453,12 +454,15 @@ public class UserStoryInteractionPanelTests : BunitContext
             .Add(c => c.State, UserStoryInteractionStateDto.AllFalse(7))
             .Add(c => c.Context, UserStoryInteractionDisplayContext.Detail));
 
-        Task first = ClickAsync(cut, "Favorite");
+        Task first = ClickAsync(cut, "Favorite"), second = Task.CompletedTask;
         WaitForFlushes(1);
-        Task second = ClickAsync(cut, "Following");
-        firstWrite.SetException(new SessionExpiredException());
+        await cut.InvokeAsync(() => // one turn of the dispatcher, whose end the second toggle's flush waits for
+        {
+            second = ClickAsync(cut, "Following");
+            firstWrite.SetException(new SessionExpiredException());
+            cut.FindAll("[role=alert]").Should().ContainSingle("the server has not saved the first toggle");
+        });
         await first;
-        cut.FindAll("[role=alert]").Should().ContainSingle("the server has not saved the first toggle");
 
         await second;
         _fakeService.SetStateCalls[^1].Update.Should().Be(new UserStoryInteractionStateUpdate(IsFavorite: true, IsFollowed: true));
@@ -586,7 +590,7 @@ public class UserStoryInteractionPanelTests : BunitContext
         WaitForFlushes(1);
         _ = ClickAsync(cut, "Following");
 
-        Task disposed = DisposeComponentsAsync();
+        Task disposed = this.LeaveAsync();
         _fakeService.SetStateCalls.Should().ContainSingle("sent together, the older write could land last and undo the newer");
         firstWrite.SetResult();
         await disposed;
@@ -605,6 +609,6 @@ public class UserStoryInteractionPanelTests : BunitContext
 
     // A flush renders nothing when it starts, so there is no render for bUnit's own waits to check on.
     private void WaitForFlushes(int count) =>
-        SpinWait.SpinUntil(() => _fakeService.SetStateCalls.Count >= count, TimeSpan.FromSeconds(10))
+        SpinWait.SpinUntil(() => _fakeService.SetStateCalls.Count >= count, BunitContext.DefaultWaitTimeout)
             .Should().BeTrue("flush {0} is sent", count);
 }

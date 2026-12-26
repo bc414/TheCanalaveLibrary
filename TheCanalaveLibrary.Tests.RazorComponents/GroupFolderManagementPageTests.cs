@@ -95,7 +95,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.Find("#new-folder-rating").Change("T");
         cut.FindButton("Create Folder").Click();
 
-        cut.WaitForState(() => _fakeService.CreateFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _fakeService.CreateFolderCalls.Count > 0);
 
         CreateFolderDto dto = _fakeService.CreateFolderCalls.Single();
         dto.GroupId.Should().Be(TestGroupId);
@@ -116,7 +116,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.Find("#new-folder-parent").Change("1");
         cut.FindButton("Create Folder").Click();
 
-        cut.WaitForState(() => _fakeService.CreateFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _fakeService.CreateFolderCalls.Count > 0);
 
         CreateFolderDto dto = _fakeService.CreateFolderCalls.Single();
         dto.ParentFolderId.Should().Be(1, "the selected parent must be carried through");    }
@@ -134,7 +134,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.Find("#new-folder-name").Input("Dup");
         cut.FindButton("Create Folder").Click();
 
-        cut.WaitForState(() => cut.Markup.Contains("Name taken"), TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.Markup.Contains("Name taken"));
 
         cut.Find("[role='alert']").TextContent.Should().Contain("Name taken");
     }
@@ -155,7 +155,7 @@ public class GroupFolderManagementPageTests : BunitContext
         renameInput.Input("New Name");
         cut.FindButton("Save").Click();
 
-        cut.WaitForState(() => _fakeService.RenameFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _fakeService.RenameFolderCalls.Count > 0);
 
         (int folderId, string newName) = _fakeService.RenameFolderCalls.Single();
         folderId.Should().Be(1);
@@ -193,7 +193,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.FindButton("Delete").Click();
         cut.FindButton("Delete folder").Click();
 
-        cut.WaitForState(() => _fakeService.DeleteFolderCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _fakeService.DeleteFolderCalls.Count > 0);
 
         _fakeService.DeleteFolderCalls.Should().ContainSingle().Which.Should().Be(1);
     }
@@ -234,7 +234,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.FindButton("Delete").Click();
         cut.FindButton("Delete folder").Click();
 
-        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0);
 
         string alert = cut.Find("[role='alert']").TextContent;
         alert.Should().Contain("would move to the top level");
@@ -258,7 +258,7 @@ public class GroupFolderManagementPageTests : BunitContext
         _fakeService.GroupDetail = NewGroupDetail([]); // the parent is gone server-side
         cut.FindButton("Create Folder").Click();
 
-        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0);
 
         cut.Find("[role='alert']").TextContent.Should().Contain("That parent folder no longer exists.");
         _fakeService.GetByIdCalls.Should().BeGreaterThan(loadsBefore,
@@ -280,7 +280,7 @@ public class GroupFolderManagementPageTests : BunitContext
         _fakeService.GroupDetail = NewGroupDetail([]); // another tab deleted it first
         cut.FindButton("Delete folder").Click();
 
-        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0);
 
         cut.Find("[role='alert']").TextContent.Should().Contain("That folder no longer exists.");
         cut.Markup.Should().Contain("No folders yet.", "the stale row is gone after the reload");
@@ -303,7 +303,7 @@ public class GroupFolderManagementPageTests : BunitContext
         cut.Find("input[aria-label='Rename Old Name']").Input("New Name");
         cut.FindButton("Save").Click();
 
-        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0);
 
         cut.Find("[role='alert']").TextContent.Should().Contain("That folder no longer exists.");
         _fakeService.GetByIdCalls.Should().BeGreaterThan(loadsBefore,
@@ -332,7 +332,7 @@ public class GroupFolderManagementPageTests : BunitContext
         _fakeService.GroupDetail = NewGroupDetail([NewFolder(2, "Second", 1)]); // another admin deleted "First"
         cut.Find("[aria-label='Move First down']").Click();
 
-        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => cut.FindAll("[role='alert']").Count > 0);
 
         cut.Find("[role='alert']").TextContent.Should().Contain(shown);
         _fakeService.GetByIdCalls.Should().BeGreaterThan(loadsBefore,
@@ -422,7 +422,7 @@ public class GroupFolderManagementPageTests : BunitContext
 
         cut.Find($"[aria-label='{button}']").Click();
 
-        cut.WaitForState(() => _fakeService.SwapFoldersCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _fakeService.SwapFoldersCalls.Count > 0);
 
         _fakeService.SwapFoldersCalls.Should().Equal((upper, lower));
     }

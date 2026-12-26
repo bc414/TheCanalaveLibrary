@@ -55,7 +55,7 @@ public class CommentSectionGroupTests : BunitContext
         // Locate and submit the new-comment form via the "Post Comment" button.
         cut.Find("button[aria-label='Post Comment']").Click();
         // Wait for the async post to resolve (fake completes synchronously via Task.FromResult).
-        cut.WaitForState(() => _fakeService.PostGroupCalls.Count > 0, TimeSpan.FromSeconds(2));
+        cut.WaitForState(() => _fakeService.PostGroupCalls.Count > 0);
 
         _fakeService.PostGroupCalls.Should().ContainSingle(
             "submitting the comment form in group context must call PostGroupCommentAsync");

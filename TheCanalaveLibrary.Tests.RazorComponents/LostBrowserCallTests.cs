@@ -21,8 +21,6 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class LostBrowserCallTests : BunitContext
 {
-    private static readonly TimeSpan Soon = TimeSpan.FromSeconds(10);
-
     private readonly CircuitJSRuntime _browser = new();
 
     private const string Typed = "<p>typed</p>";
@@ -59,11 +57,12 @@ public class LostBrowserCallTests : BunitContext
 
         _browser.Lose("canalaveEditor.getHtml");
         cut.FindButton(button).Click();
-        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage));
         sent.Should().BeEmpty();
 
+        _browser.Answer("canalaveEditor.getHtml");
         cut.FindButton(button).Click();
-        cut.WaitForAssertion(() => sent.Should().Equal([Typed]), Soon);
+        cut.WaitForAssertion(() => sent.Should().Equal([Typed]));
         cut.FindAll("[role=alert]").Should().BeEmpty();
     }
 
@@ -74,13 +73,15 @@ public class LostBrowserCallTests : BunitContext
         _browser.Lose("canalaveEditor.getHtml"); // the meter's first read
         List<string> sent = [];
         IRenderedComponent<RecommendationEditor> cut = Render<RecommendationEditor>(p => p.Add(c => c.OnSave, sent.Add));
+        SpinWait.SpinUntil(() => _browser.Calls("canalaveEditor.getHtml") > 0, BunitContext.DefaultWaitTimeout).Should().BeTrue();
         _browser.Html = $"<p>{new string('a', RecommendationConstants.MinLength)}</p>";
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("minimum met"), Soon);
+        _browser.Answer("canalaveEditor.getHtml");
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("minimum met"));
 
-        _browser.Lose("canalaveEditor.getHtml", times: 2); // the press's, and the meter's beside it
+        _browser.Lose("canalaveEditor.getHtml");
         cut.FindButton("Submit Recommendation").Click();
 
-        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage));
         sent.Should().BeEmpty();
     }
 
@@ -93,11 +94,12 @@ public class LostBrowserCallTests : BunitContext
 
         _browser.Lose("canalaveEditor.getHtml");
         cut.FindButton("Preview").Click();
-        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage));
         cut.FindAll("[role=dialog]").Should().BeEmpty();
 
+        _browser.Answer("canalaveEditor.getHtml");
         cut.FindButton("Preview").Click();
-        cut.WaitForAssertion(() => cut.Find("[role=dialog]").InnerHtml.Should().Contain(Typed), Soon);
+        cut.WaitForAssertion(() => cut.Find("[role=dialog]").InnerHtml.Should().Contain(Typed));
         cut.FindAll("[role=alert]").Should().BeEmpty();
     }
 
@@ -112,12 +114,13 @@ public class LostBrowserCallTests : BunitContext
 
         _browser.Lose("canalaveEditor.getHtml");
         cut.FindButton("Submit vouch").Click();
-        cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage));
         cut.FindComponent<EditorView>().Instance.Should().BeSameAs(editor, "a new one would have lost the note");
 
-        cut.WaitForAssertion(() => cut.FindButton("Submit vouch"), Soon);
+        _browser.Answer("canalaveEditor.getHtml");
+        cut.WaitForAssertion(() => cut.FindButton("Submit vouch"));
         cut.FindButton("Submit vouch").Click();
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("✓ Vouched"), Soon);
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("✓ Vouched"));
         cut.FindAll("[role=dialog]").Should().BeEmpty();
     }
 
@@ -130,12 +133,12 @@ public class LostBrowserCallTests : BunitContext
         cut.FindButton("Vouch").Click();
         _browser.Lose("canalaveEditor.getHtml");
         cut.FindButton("Submit vouch").Click();
-        cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]"), Soon);
-        cut.WaitForAssertion(() => cut.FindButton("Submit vouch"), Soon);
+        cut.WaitForAssertion(() => cut.Find("[role=dialog] [role=alert]"));
+        cut.WaitForAssertion(() => cut.FindButton("Submit vouch"));
 
         cut.FindButton("Cancel").Click();
 
-        cut.WaitForAssertion(() => cut.FindAll("[role=dialog]").Count.Should().Be(0), Soon);
+        cut.WaitForAssertion(() => cut.FindAll("[role=dialog]").Count.Should().Be(0));
     }
 
     [Fact]
@@ -145,13 +148,13 @@ public class LostBrowserCallTests : BunitContext
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterEditorPage), new Route { ["StoryId"] = 7, ["ChapterNumber"] = 1, ["VersionOrder"] = 1 });
         await desk.SettleAsync();
 
-        _browser.Lose("canalaveEditor.getHtml", times: 1000);
+        _browser.Lose("canalaveEditor.getHtml");
         cut.Find("form").Submit();
-        cut.WaitForAssertion(() => cut.Find("form [role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage), Soon);
+        cut.WaitForAssertion(() => cut.Find("form [role=alert]").TextContent.Should().Contain(ExceptionPresenter.GenericMessage));
         cut.FindButton("Save Changes").HasAttribute("disabled").Should().BeFalse();
         desk.Calls.Should().NotContain(c => c.StartsWith(nameof(IChapterWriteService.UpdateChapterContentAsync)));
 
-        _browser.Lose("canalaveEditor.getHtml", times: 0);
+        _browser.Answer("canalaveEditor.getHtml");
         cut.Find("form").Submit();
         await EventuallyAsync(desk, () => desk.Calls.Any(c => c.StartsWith(nameof(IChapterWriteService.UpdateChapterContentAsync))));
     }
@@ -166,10 +169,11 @@ public class LostBrowserCallTests : BunitContext
 
         _browser.Lose("canalaveEditor.loadHtml");
         Press("Replace editor content")(cut);
-        cut.WaitForAssertion(() => cut.Find("form [role=alert]").TextContent.Should().Contain("The imported text was not put in the editor."), Soon);
+        cut.WaitForAssertion(() => cut.Find("form [role=alert]").TextContent.Should().Contain("The imported text was not put in the editor."));
 
+        _browser.Answer("canalaveEditor.loadHtml");
         Press("Replace editor content")(cut);
-        cut.WaitForAssertion(() => cut.Markup.Should().NotContain("Replace editor content"), Soon);
+        cut.WaitForAssertion(() => cut.Markup.Should().NotContain("Replace editor content"));
         _browser.Html.Should().Be("<p>Imported</p>");
         cut.FindAll("form [role=alert]").Should().BeEmpty();
     }
@@ -180,11 +184,11 @@ public class LostBrowserCallTests : BunitContext
     public void AnEditorWhoseStartIsLost_IsStartedAgain()
     {
         Services.AddSingleton<IJSRuntime>(_browser);
-        _browser.Lose("canalaveEditor.start", times: 2);
+        _browser.Lose("canalaveEditor.start");
 
         Render<EditorView>();
 
-        SpinWait.SpinUntil(() => _browser.Calls("canalaveEditor.start") >= 3, Soon).Should().BeTrue();
+        SpinWait.SpinUntil(() => _browser.Calls("canalaveEditor.start") >= 3, BunitContext.DefaultWaitTimeout).Should().BeTrue();
     }
 
     [Fact]
@@ -196,17 +200,17 @@ public class LostBrowserCallTests : BunitContext
 
         desk.Open(typeof(DeepDiveTab), new Route { ["RootStory"] = MakeStory(1) });
 
-        await EventuallyAsync(desk, () => _browser.Calls("canalaveManualTree.attachZoom") == 2
-                                          && _browser.Calls("canalaveManualTree.attachPanelDrag") == 2);
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveManualTree.attachZoom") > 1
+                                          && _browser.Calls("canalaveManualTree.attachPanelDrag") > 1);
     }
 
     [Fact]
     public async Task AChaptersTracking_LostOnTheWay_IsRegisteredAgain_ButNotOnceTheReaderHasLeft()
     {
         await using AnswerDesk desk = Desk();
-        _browser.Lose("readingProgress.register", times: 3);
+        _browser.Lose("readingProgress.register");
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ChapterReadingPage), new Route { ["StoryId"] = 7, ["ChapterNumber"] = 11 });
-        await EventuallyAsync(desk, () => _browser.Calls("readingProgress.register") == 2);
+        await EventuallyAsync(desk, () => _browser.Calls("readingProgress.register") >= 2);
 
         await cut.InvokeAsync(async () => await cut.FindComponent<ChapterReadingPage>().Instance.DisposeAsync());
         int registered = _browser.Calls("readingProgress.register");
@@ -226,8 +230,8 @@ public class LostBrowserCallTests : BunitContext
         ChapterReadingPage page = cut.FindComponent<ChapterReadingPage>().Instance;
         int left = page.Chapter!.ChapterId;
 
-        _browser.Lose("readingProgress.dispose", times: 1000);
-        _browser.Lose("readingProgress.register", times: 1000);
+        _browser.Lose("readingProgress.dispose");
+        _browser.Lose("readingProgress.register");
         AnswerDesk.Move(cut, chapter(12));
         await desk.SettleAsync();
         page.Chapter!.ChapterId.Should().NotBe(left);
@@ -237,7 +241,7 @@ public class LostBrowserCallTests : BunitContext
         await desk.SettleAsync();
         desk.Calls.Should().NotContain(c => c.StartsWith("RecordProgressAsync"));
 
-        _browser.Lose("readingProgress.register", times: 0);
+        _browser.Answer("readingProgress.register");
         await EventuallyAsync(desk, () =>
         {
             _ = page.OnScrollProgress(1f);
@@ -249,18 +253,18 @@ public class LostBrowserCallTests : BunitContext
     public async Task AStorysViewPing_LostOnTheWay_IsRegisteredAgain()
     {
         await using AnswerDesk desk = Desk();
-        _browser.Lose("viewPing.register", times: 2);
+        _browser.Lose("viewPing.register");
 
         desk.Open(typeof(StoryPage), new Route { ["StoryId"] = 7 });
 
-        await EventuallyAsync(desk, () => _browser.Calls("viewPing.register") == 3);
+        await EventuallyAsync(desk, () => _browser.Calls("viewPing.register") > 2);
     }
 
     [Fact]
     public async Task AStorysViewPing_ThatHasCome_IsNotRegisteredAgain_ThoughItsAnswerWasLost()
     {
         await using AnswerDesk desk = Desk();
-        _browser.Lose("viewPing.register", times: int.MaxValue, answerAlone: true);
+        _browser.Lose("viewPing.register", answerAlone: true);
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryPage), new Route { ["StoryId"] = 7 });
         await EventuallyAsync(desk, () => _browser.Calls("viewPing.register") > 0);
 
@@ -299,7 +303,7 @@ public class LostBrowserCallTests : BunitContext
     {
         await using AnswerDesk desk = Desk(new() { Displays = new([new(1, "Root", null)], [new(Kept, "Kept", null)]) });
         string key = KeepAMap(mode), kept = _browser.Device[key];
-        _browser.Lose("canalaveDeviceStore.load", times: 1000);
+        _browser.Lose("canalaveDeviceStore.load");
 
         IRenderedComponent<DynamicComponent> cut = desk.Open(tab, new Route { ["RootStory"] = MakeStory(1) });
         await EventuallyAsync(desk, () => _browser.Calls("canalaveDeviceStore.load") > 1);
@@ -307,7 +311,7 @@ public class LostBrowserCallTests : BunitContext
         cut.FindAll("[data-tree-node]").Count.Should().Be(0, "a click on a node would save the map as it is here over the kept one");
         _browser.Device[key].Should().Be(kept);
 
-        _browser.Lose("canalaveDeviceStore.load", times: 0);
+        _browser.Answer("canalaveDeviceStore.load");
         await EventuallyAsync(desk, () => cut.FindAll("[data-tree-node]").Count == 2);
         await EventuallyAsync(desk, () => !_browser.Device[key].Contains("21"), "a pruned map is saved back");
         _browser.Device[key].Should().Contain("20");
@@ -327,13 +331,13 @@ public class LostBrowserCallTests : BunitContext
         await EventuallyAsync(desk, () => cut.FindAll("[data-tree-node]").Count == 2);
         string before = _browser.Device[key];
 
-        _browser.Lose("canalaveDeviceStore.save", times: 1000);
+        _browser.Lose("canalaveDeviceStore.save");
         cut.FindAll("[data-tree-node]")[1].Click();
         await EventuallyAsync(desk, () => cut.Markup.Contains("Brought"));
         if (tab == typeof(ExploreTab)) cut.FindButton("+ Add to tree").Click();
         _browser.Device[key].Should().Be(before, "the browser has not had the save yet, and the page did not wait for it");
 
-        _browser.Lose("canalaveDeviceStore.save", times: 0);
+        _browser.Answer("canalaveDeviceStore.save");
         await EventuallyAsync(desk, () => _browser.Device[key].Contains("33"));
     }
 
@@ -385,6 +389,8 @@ public class LostBrowserCallTests : BunitContext
         _browser.Lose("canalaveDeviceStore.load");
 
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SearchPage), new Route());
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveDeviceStore.load") > 0);
+        _browser.Answer("canalaveDeviceStore.load");
 
         await EventuallyAsync(desk, () => Searched(cut) == "kept");
     }
@@ -397,13 +403,13 @@ public class LostBrowserCallTests : BunitContext
         await desk.SettleAsync();
         string key = SearchPage.FilterKey(AnswerDesk.Viewer);
 
-        _browser.Lose("canalaveDeviceStore.save", times: 5);
+        _browser.Lose("canalaveDeviceStore.save");
         Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(new StoryFilterDto { TextQuery = "applied" }))(cut);
         await desk.SettleAsync();
         cut.FindComponents<StoryCard>().Should().NotBeEmpty("the stories do not wait for the device");
         _browser.Device.Should().NotContainKey(key);
 
-        _browser.Lose("canalaveDeviceStore.save", times: 0);
+        _browser.Answer("canalaveDeviceStore.save");
         await EventuallyAsync(desk, () => _browser.Device.GetValueOrDefault(key)?.Contains("applied") == true);
     }
 
@@ -417,7 +423,7 @@ public class LostBrowserCallTests : BunitContext
     /// <summary>Gives out the desk's answers until the condition holds, as a lost call's time limit runs out meanwhile.</summary>
     private static async Task EventuallyAsync(AnswerDesk desk, Func<bool> condition, string because = "")
     {
-        for (DateTime until = DateTime.UtcNow + Soon; DateTime.UtcNow < until; await Task.Delay(20))
+        for (DateTime until = DateTime.UtcNow + BunitContext.DefaultWaitTimeout; DateTime.UtcNow < until; await Task.Delay(20))
         {
             await desk.SettleAsync();
             if (await desk.Renderer.Dispatcher.InvokeAsync(condition)) return;
