@@ -23,7 +23,7 @@ public class ServerAccountStatusReadService(
 
         return await readDb.Users
             .Where(u => u.Id == userId)
-            .Select(u => new AccountStatusDto(u.AccountStatus, u.SuspendedUntilUtc))
+            .Select(u => AccountStatusDto.Now(u.AccountStatus, u.SuspendedUntilUtc))
             .SingleOrDefaultAsync()
             ?? new AccountStatusDto(AccountStatusEnum.Active, null);
     }

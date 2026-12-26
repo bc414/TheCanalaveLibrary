@@ -342,9 +342,9 @@ next id: TA-0509
 - added: 2026-12-22
 
 ### TA-0226 · polish · Some comments say what the code no longer does
-- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the summary of `IBadgeWriteService.AwardAsync` says that a badge with a counter takes the counter as it is read again, and `earnedCount` only where there is none; and the two comments of `ContentGateEndpoints` that promise a renewed sign-in leave out a suspended or banned member; and the remarks of `ApplicationUserClaimsPrincipalFactory` no longer call a changed ShowMatureContent `still unwired`; and the class comment of `AccountChangePlaceTests` says that its scan does not see a set-based delete, or the scan sees one
-- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; TA-0283 had the award read the counter again, found by its second look on 2026-12-25; the last three by the second looks of TA-0271 and TA-0501 on 2026-12-26
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, TheCanalaveLibrary.Server/Identity/ApplicationUserClaimsPrincipalFactory.cs, TheCanalaveLibrary.Tests.Unit/AccountChangePlaceTests.cs
+- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the summary of `IBadgeWriteService.AwardAsync` says that a badge with a counter takes the counter as it is read again, and `earnedCount` only where there is none; and the class comment of `AccountChangePlaceTests` says that its scan does not see a set-based delete, or the scan sees one
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; TA-0283 had the award read the counter again, found by its second look on 2026-12-25; the last by the second looks of launch 57 on 2026-12-26
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.Tests.Unit/AccountChangePlaceTests.cs
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
@@ -438,12 +438,6 @@ next id: TA-0509
 - do: a story whose `also posted on` links give the same web address for two platforms is refused with a message that says the address is listed twice, on create and on edit
 - why: the save drops only a pair of platform and address listed twice, while the database allows an address once in a story (`ix_story_external_links_story_id_url`), so the save fails on the index (23505) with a 500 and an Error line; seen by TA-0213's builder on 2026-12-23 in a throwaway test of an edit; the create by reading
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
-- added: 2026-12-23
-
-### TA-0291 · bug · Saving the privacy settings can leave the session with a mature-content choice the account does not have
-- do: once the privacy form has been saved, the session shows mature content exactly when the account now does, also where the choice was changed elsewhere in the same browser after the settings page was opened
-- why: the page renews the session only when the form differs from what the page had loaded, so a choice made since on the consent page, which changed the account and the session, is put back in the account alone; seen by TA-0219's second look on 2026-12-23 in WebAssembly: the account said no and the session went on showing mature content
-- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
 - added: 2026-12-23
 
 ### TA-0293 · polish · The web address box of an Also posted on row has no name for a screen reader
@@ -819,12 +813,6 @@ next id: TA-0509
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-24
 
-### TA-0371 · bug · The reader preferences and the appearance saved on /settings do not reach the pages opened after it
-- do: once the reader preferences are saved, what the reader opens next by a link shows the font, size, line height, width, justification and background that were saved, as a full page load does; and once the appearance is saved, the sprites are the chosen theme's, moving or still as chosen, without signing in again
-- why: `ReaderDisplayProvider`, above the whole page, reads the preferences once as the site is loaded, though its comment says that a navigation brings them, and the theme and the choice of moving sprites are claims of the sign-in, which the save leaves as they were; for the font size seen by TA-0260's correctness reviewer in WebAssembly on 2026-12-24, where 31 was saved and a chapter opened by a link showed 16 until a full page load; the appearance by its finisher's reading, as the comment on `ApplicationUserClaimsPrincipalFactory` says of it too
-- code: TheCanalaveLibrary.SharedUI/RichText/ReaderDisplayProvider.razor, TheCanalaveLibrary.SharedUI/Sprites/ThemeContextProvider.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/Identity/ApplicationUserClaimsPrincipalFactory.cs
-- added: 2026-12-24
-
 ### TA-0372 · bug · A list's page read again after another action takes away a card whose Add to list is open, with what is typed there
 - do: while the Add to list menu of a card on a list's page is open, no reload of the list takes that card away, though its story is off the list by then; it goes once the menu has closed
 - why: the menu itself tells the page of its saves only once it has closed, but a reload after another action, such as another card's Remove answered slowly, drops the card of a story just unticked, or taken off in another tab, and the name typed for a new list goes with it, as DF-0039 says it must not; seen in a throwaway component test by TA-0260's finisher on 2026-12-24, not driven in the browser, older than that item
@@ -921,12 +909,6 @@ next id: TA-0509
 - do: a chapter's and a blog post's text is as wide as the reader's `Max text width`, up to what the window holds, the default of 800 included
 - why: the page puts the text in a column of 672 pixels, of which its margins and frame take 120, so every width from 552 to the highest allowed, 1400, looks the same; seen by the newcomer of the use pass of 2026-12-24 in a window of 1700 pixels, the blog post by reading
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor
-- added: 2026-12-24
-
-### TA-0390 · bug · Saving a changed mature-content choice on /settings drops what is typed in the other sections and says nothing
-- do: once a changed `Show mature content` has been saved, the page says so where it was pressed, as it does for any other privacy setting, and what was typed in the page's other sections and not yet saved is still there
-- why: the page loads itself anew so that the sign-in takes the choice up, and the message and every unsaved edit go with it, against DF-0039; seen by the newcomer of the use pass of 2026-12-24 in both render modes, whose new tagline and About me were gone without a word, and by the visitor on a phone, who had no message in either direction
-- code: TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs
 - added: 2026-12-24
 
 ### TA-0391 · bug · A message's time is the server's, with nothing to say so
@@ -1089,12 +1071,6 @@ next id: TA-0509
 - do: a moderator who follows a link of a moderation page to a story, one that waits for approval or was taken down, can read it with its chapters, whatever its status, and is told which of the two it is; nobody else sees more than now, and its author's rights stay as they are
 - why: the reads of a story and its chapters leave out what is not public for everyone but the author, so the queue's own links answer Page not found and a story can only be approved or rejected unread; seen by the moderator of the use pass of 2026-12-24 with both staff accounts, for three pending stories and one just hidden
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Server/Stories/StoryVisibilityGuard.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, .claude/skills/canalave-conventions/content-safety.md
-- added: 2026-12-24
-
-### TA-0418 · bug · The account standing banner is missing or wrong on every full page load
-- do: the banner shows an account's standing as it is now on a full page load as after a move inside the site: a warning, a suspension with its end or a ban given since the sign-in, and nothing once the account is reinstated; and a suspension whose end has passed counts as over in the banner and on the moderators' page of the account
-- why: the first look goes by what the sign-in wrote down, which holds no date and is not renewed, and only a move inside the site asks anew; seen by the moderator of the use pass of 2026-12-24: a member suspended or banned while signed in saw an ordinary site on each full load, and one signed in after the suspension had run out read `This account is suspended until .`, even after a reinstatement, while the moderators' page still said `Suspended until` a time gone by
-- code: TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.Server/Identity/ApplicationUserClaimsPrincipalFactory.cs
 - added: 2026-12-24
 
 ### TA-0419 · bug · A member is never told why they were warned, suspended or banned, nor what was taken down

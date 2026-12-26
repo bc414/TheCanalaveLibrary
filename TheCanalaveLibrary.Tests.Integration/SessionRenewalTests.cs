@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -34,7 +35,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
 
     public static TheoryData<string> Changes => [.. StampChanges];
 
-    public static TheoryData<string> Renewals => [.. StampChanges, "claims", "mature content", "profile as it was"];
+    public static TheoryData<string> Renewals => [.. StampChanges, "setting saved", "mature content", "profile as it was"];
 
     [Theory]
     [MemberData(nameof(Changes))]
@@ -167,20 +168,28 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
                 ["Input.Code"] = RefusedAccountChangeTests.AppCode((await users.GetAuthenticatorKeyAsync(user))!.ToLowerInvariant()),
             }),
             "two-factor off" => await SubmitAsync("/Account/Manage/Disable2fa", "disable-2fa", []),
-            "claims" => await client.GetAsync("/content-gate/refresh-claims?returnUrl=/"),
+            "setting saved" => await SaveAppearanceAndOpenAPageAsync(client),
             "mature content" => await RefusedAccountChangeTests.SubmitAsync(client, "/Account/Manage", null,
                 new() { ["enable"] = "true", ["returnUrl"] = "/" }, sendTo: "/content-gate/mature"),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
 
         // A second press of Verify is not shown the codes, which the first answer held.
-        response.StatusCode.Should().Be(action is "address" or "two-factor setup opened" || (action is "two-factor on" && !twice)
+        response.StatusCode.Should().Be(action is "address" or "two-factor setup opened" or "setting saved" || (action is "two-factor on" && !twice)
             ? HttpStatusCode.OK : HttpStatusCode.Redirect);
 
         Task<HttpResponseMessage> SubmitAsync(string page, string handler, Dictionary<string, string> fields) =>
             RefusedAccountChangeTests.SubmitAsync(client, page, handler, fields);
 
         static string ForALink(string code) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
+    }
+
+    /// <summary>Saves a setting the sign-in carries a copy of, and asks for the page that would renew the session for it.</summary>
+    internal static async Task<HttpResponseMessage> SaveAppearanceAndOpenAPageAsync(HttpClient client)
+    {
+        using HttpResponseMessage saved = await client.PutAsync("/api/user-settings/appearance?themeId=1&prefersAnimated=false", null);
+        saved.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        return await client.GetAsync("/");
     }
 
     /// <summary>Signs the member in on the login page, in a browser that holds no session yet.</summary>
@@ -217,13 +226,21 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         /// <summary>Asks of the session cookie held now what the site asks of it every 30 minutes.</summary>
         public async Task<bool> PassesTheStampCheckAsync()
         {
-            CookieAuthenticationOptions cookie = Factory.Services
-                .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
-            string held = Cookies.Container.GetCookies(Client.BaseAddress!)[cookie.Cookie.Name!]!.Value;
             using IServiceScope scope = Factory.Services.CreateScope();
             SignInManager<User> signIn = scope.ServiceProvider.GetRequiredService<SignInManager<User>>();
             signIn.Context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
-            return await signIn.ValidateSecurityStampAsync(cookie.TicketDataFormat.Unprotect(held)!.Principal) is not null;
+            return await signIn.ValidateSecurityStampAsync(Session()) is not null;
+        }
+
+        /// <summary>What the session cookie held now says of its member.</summary>
+        public string? Claim(string type) => Session().FindFirstValue(type);
+
+        private ClaimsPrincipal Session()
+        {
+            CookieAuthenticationOptions cookie = Factory.Services
+                .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+            string held = Cookies.Container.GetCookies(Client.BaseAddress!)[cookie.Cookie.Name!]!.Value;
+            return cookie.TicketDataFormat.Unprotect(held)!.Principal;
         }
 
         public void Dispose() => Client.Dispose();

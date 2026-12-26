@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Client;
 
 /// <summary>
 /// WASM-side <see cref="IActiveUserContext"/> (Global Flip). Mirrors
-/// <c>ServerActiveUserContext</c>'s claims-only reads, sourcing the principal from the
+/// <c>ServerActiveUserContext</c>'s reads of the claims, sourcing the principal from the
 /// deserializing <see cref="AuthenticationStateProvider"/> that
 /// <c>AddAuthenticationStateDeserialization</c> registers — with <c>SerializeAllClaims = true</c>
 /// on the server, every claim this interface reads (<see cref="ActiveUserClaimTypes"/> + Identity
@@ -36,6 +36,8 @@ public class WasmActiveUserContext(AuthenticationStateProvider authenticationSta
 
     // Anonymous defaults mirror ServerActiveUserContext exactly — the two impls must never drift,
     // or the prerendered (server) and hydrated (WASM) renders of the same page diverge.
+    // One difference is deliberate: the server puts a choice saved since the sign-in was read (SavedClaims)
+    // before the claim. Nothing in WASM consumes this value, and every HTTP call is answered by the server's.
     public bool ShowMatureContent =>
         IsAuthenticated
         && bool.TryParse(Principal.FindFirstValue(ActiveUserClaimTypes.ShowMatureContent), out bool mature)

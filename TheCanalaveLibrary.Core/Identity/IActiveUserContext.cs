@@ -82,18 +82,4 @@ public static class ActiveUserClaimTypes
     public const string ShowMatureContent = "canalave:show_mature_content";
     public const string Theme = "canalave:theme";
     public const string PrefersAnimatedSprites = "canalave:prefers_animated_sprites";
-
-    /// <summary>
-    /// <see cref="AccountStatusEnum"/>'s name (e.g. <c>"Warned"</c>), baked at sign-in — WU38a.
-    /// Not part of <see cref="IActiveUserContext"/> (that interface is scoped to query-shaping
-    /// fields only): this claim exists purely to give <c>AccountStatusBanner</c> a zero-flash
-    /// first-paint value from cascaded <c>AuthenticationState</c>. Deliberately NOT the source of
-    /// truth after that first paint — unlike the other baked claims here, this one is
-    /// display-only (never used for query-shaping or authorization), so
-    /// <c>WU-AccountEnforcement</c> (2026-07-30) closed its staleness by having the banner
-    /// re-query <c>IAccountStatusReadService.GetMyAccountStatusAsync()</c> live on every
-    /// in-app navigation instead of reissuing the cookie — see
-    /// <c>identity-and-authorization.md</c> §"Account Status Is Display-Only, Read Live".
-    /// </summary>
-    public const string AccountStatus = "canalave:account_status";
 }

@@ -14,7 +14,6 @@
 @inject IExternalVerificationReadService ExternalVerificationReadService
 @inject IExternalVerificationWriteService ExternalVerificationWriteService
 @inject IDiscoveryFilterSettingsService DiscoveryFilterSettings
-@inject NavigationManager Nav
 
 @* Profile editing + theme-selection UI, WU30.
    Self-referential settings page — the active user edits only their own data.
@@ -256,29 +255,25 @@ else
         "Profile picture updated.");
     }
 
+    // The providers above every page hold what the reader and appearance sections save, for the pages opened next.
+    [CascadingParameter] private ReaderDisplayProvider? ReaderDisplay { get; set; }
+    [CascadingParameter] private ThemeContextProvider? Sprites { get; set; }
+
     private async Task HandleSaveReaderAsync(ReaderSettingsDto dto) =>
         await RunWithFeedbackAsync(
             Section.Reader,
-            () => SettingsService.UpdateReaderSettingsAsync(dto),
+            async () =>
+            {
+                await SettingsService.UpdateReaderSettingsAsync(dto);
+                ReaderDisplay?.Show(dto);
+            },
             "Reader preferences saved.");
 
-    private async Task HandleSavePrivacyAsync(PrivacySettingsDto dto)
-    {
-        bool matureChanged = Settings is not null && Settings.Privacy.ShowMatureContent != dto.ShowMatureContent;
-
-        bool saved = await RunWithFeedbackAsync(
+    private async Task HandleSavePrivacyAsync(PrivacySettingsDto dto) =>
+        await RunWithFeedbackAsync(
             Section.Privacy,
             () => SettingsService.UpdatePrivacySettingsAsync(dto),
             "Privacy settings saved.");
-
-        // ShowMatureContent is a claim baked into the auth cookie; the DB write alone would take
-        // effect at next sign-in. A full-document trip through the claim-refresh
-        // endpoint reissues the cookie now — the redirect also rebuilds the circuit, which is
-        // required anyway (the viewer context is frozen per scope). WU-AccessGate Phase 2.
-        // A refused save changed no claim, and the reload would drop its message.
-        if (saved && matureChanged)
-            Nav.NavigateTo("/content-gate/refresh-claims?returnUrl=%2Fsettings", forceLoad: true);
-    }
 
     private async Task HandleSaveAuthorAsync(AuthorSettingsDto dto) =>
         await RunWithFeedbackAsync(
@@ -289,7 +284,12 @@ else
     private async Task HandleSaveAppearanceAsync(AppearanceSettingsForm.AppearanceArgs args) =>
         await RunWithFeedbackAsync(
             Section.Appearance,
-            () => SettingsService.UpdateAppearanceAsync(args.ThemeId, args.PrefersAnimated),
+            async () =>
+            {
+                await SettingsService.UpdateAppearanceAsync(args.ThemeId, args.PrefersAnimated);
+                if (Themes?.FirstOrDefault(t => t.ThemeId == args.ThemeId) is { } theme)
+                    Sprites?.Show(new(theme.Slug, args.PrefersAnimated));
+            },
             "Appearance saved.");
 
     private async Task HandleSaveBadgesAsync(BadgeDisplayDto display) =>
@@ -386,22 +386,20 @@ else
     /// <summary>
     /// Runs <paramref name="action"/>, a section's save, unless one of that section is still on its way: <c>disabled</c>
     /// reaches a circuit's browser a round trip after the press. Then sets the success or error banner; an action that
-    /// sets its own passes no <paramref name="successMsg"/>. Returns false when the action was refused or not run.
+    /// sets its own passes no <paramref name="successMsg"/>.
     /// </summary>
-    private async Task<bool> RunWithFeedbackAsync(Section section, Func<Task> action, string? successMsg)
+    private async Task RunWithFeedbackAsync(Section section, Func<Task> action, string? successMsg)
     {
-        if (!_saving.Add(section)) return false;
+        if (!_saving.Add(section)) return;
         ClearFeedback();
         try
         {
             await action();
             if (successMsg is not null) _successMessage = successMsg;
-            return true;
         }
         catch (Exception ex)
         {
             ShowRefusal(ex);
-            return false;
         }
         finally
         {

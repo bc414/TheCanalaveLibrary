@@ -15,7 +15,7 @@ public class ServerThemeReadService(
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         return await readDb.Themes
             .OrderBy(t => t.ThemeId)
-            .Select(t => new ThemeDto(t.ThemeId, t.Name))
+            .Select(t => new ThemeDto(t.ThemeId, t.Name, t.Slug))
             .ToListAsync();
     }
 }

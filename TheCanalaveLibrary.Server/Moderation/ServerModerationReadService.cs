@@ -172,12 +172,13 @@ public class ServerModerationReadService(
                 ? hit
                 : ($"[deleted {r.ReportedEntityType}]", null, 0)))];
 
+        AccountStatusDto standing = AccountStatusDto.Now(user.AccountStatus, user.SuspendedUntilUtc);
         return new UserModerationHistoryDto(
             user.Id,
             label,
             user.ProfilePictureRelativeUrl,
-            user.AccountStatus,
-            user.SuspendedUntilUtc,
+            standing.Status,
+            standing.SuspendedUntilUtc,
             user.ActiveReportCount,
             reports,
             user.ApprovedStorySubmissions,

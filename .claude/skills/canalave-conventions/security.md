@@ -133,7 +133,7 @@ DF-0009). How a row is classified: `.claude/rules/layers/security.md`.
 | **Server-internal** — the `ServerNotificationWriteService` fan-out, badge `AwardAsync` | Never user-invoked: notification producers are classified at their callers; `AwardAsync` is deliberately unmapped (`BadgeEndpoints`) and runs server-side only. |
 | **Buffered loss-tolerant signals** — reading progress, user activity | In-process buffers keyed per (user, chapter) / per user; a loop overwrites one buffer slot (`layer2-services.md` §"Signal Buffering"). |
 | **View ping** — `RecordViewAsync` (anonymous) | **Ratified unthrottled** (`.claude/rules/layers/security.md`). |
-| **Content gate, the other two** — anonymous reveal, `/content-gate/mature`, `/refresh-claims` | The anonymous reveal writes only the viewer's own cookie (LRU-capped at 50); the mature flip is a self-scoped setting plus a cookie reissue; refresh is idempotent. |
+| **Content gate, the other two** — anonymous reveal, `/content-gate/mature` | The anonymous reveal writes only the viewer's own cookie (LRU-capped at 50); the mature flip is a self-scoped setting plus a cookie reissue. |
 | **Moderator/admin-gated** — all of `IModerationWriteService` (including `AssignGroupAdminAsync`, story approve/reject, `SetCanAutoApproveAsync`), EV approve/reject, `SetIntsAsync` (`RequireModerator`), tag writes (`RequireModerator` + the `TagWrites` edge policy), Fanon `LinkGroupAsync` / `NotifyNewAuthorsAsync`, Spotlight `GrantSlotAsync` / `RevokeSlotAsync` (`RequireModerator`) | Mod actions are never throttled. **Fanon's author half** (`AdoptAsync`, `AdoptAllAsync`, `SetDismissedAsync`) is user-facing, not mod-gated: self-scoped to the caller's own stories, no notification; HTTP carries `TagWrites`, the circuit path is unthrottled. |
 | **Self-scoped settings and account** — profile / reader / privacy / author / appearance settings, filter settings, the new-message email preference (`SetMyNewMessageEmailEnabledAsync`), self account deletion | Self-scoped. Avatar upload is covered by `ImageUpload`. The email preference is one idempotent column write on the caller's own row and sends nothing. |
 | **Outside sign-in's account** — `ExternalLoginRegistrationService.RegisterAsync`, `CorrectAddressAsync` | Only the static account pages call them, so the bound is the edge's limit on POSTs under `/Account` (Program.cs, per client IP). One outside sign-in makes one account. A correction changes only the caller's own account, while its address is unconfirmed, but each one mails whatever address was typed, so that limit bounds the mails too. |
@@ -217,7 +217,8 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   restore at the choke point); `AccountStatus` stays `Suspended` in the row until a moderator
   changes it, but `CanSignInAsync` stops blocking once `SuspendedUntilUtc` has passed. The moderator
   lever that writes `Active` back is **Reinstate** (`IModerationWriteService.ReinstateUserAsync`) —
-  the only path out of `Banned`, and the way to clear an expired suspension's status.
+  the only path out of `Banned`. What shows a standing takes an expired suspension for over
+  (`AccountStatusDto.Now`), so nothing is left to clear.
 - **A suspension always carries a future end date** (`.claude/rules/features/moderation.md`).
 - **Active sessions are killed on Suspend/Ban, not on Warn.** `ApplyAccountActionAsync`
   (`ServerModerationWriteService`) calls `UserManager.UpdateSecurityStampAsync` after setting
@@ -240,13 +241,9 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   passkey options that its page asks for, the cookie's stamp is compared at every request
   (`OnValidatePrincipal` in `Program.cs`). A page or an endpoint by which a session does either goes under that
   path (`AccountChangePlaceTests`); whatever else a session may do, an ended one can do until that check.
-- **`AccountStatusBanner` is responsive via a live per-navigation read, not the claim**
+- **`AccountStatusBanner` is responsive via a live read, on a full page load and on every navigation, not a claim**
   (`identity-and-authorization.md` §"Account Status Is Display-Only, Read Live"; why it renders
-  Suspended and Banned too: `.claude/rules/features/identity.md`). **`RefreshSignInAsync` was
-  considered and rejected as the tool here**: every existing call site (`ContentGateEndpoints.cs`,
-  the stock Identity `Manage/*` pages) reissues the *caller's own* cookie from their own
-  `HttpContext` — a warn/suspend/ban is applied by a *moderator*, in a different DI scope and a
-  different circuit, so nothing in the app can reach the target's session to reissue its cookie.
+  Suspended and Banned too: `.claude/rules/features/identity.md`).
 
 ## External story links — verified by a moderator's own browser
 

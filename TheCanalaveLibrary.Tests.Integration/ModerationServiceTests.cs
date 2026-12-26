@@ -845,6 +845,21 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             "a content report is labelled with its target, like the queue's rows");
     }
 
+    [Theory]
+    [InlineData(1, AccountStatusEnum.Suspended)]
+    [InlineData(-1, AccountStatusEnum.Active)]
+    public async Task GetUserModerationHistoryAsync_ASuspensionPastItsEnd_IsOver(int daysLeft, AccountStatusEnum standing)
+    {
+        int targetId = await SeedUserAsync("Suspended");
+        await SetAccountStatusAsync(targetId, AccountStatusEnum.Suspended, DateTime.UtcNow.AddDays(daysLeft));
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        UserModerationHistoryDto history = (await GetMod().GetUserModerationHistoryAsync(targetId))!;
+
+        history.AccountStatus.Should().Be(standing);
+        history.SuspendedUntilUtc.HasValue.Should().Be(standing == AccountStatusEnum.Suspended);
+    }
+
     [Fact]
     public async Task GetUserModerationHistoryAsync_UnknownUser_ReturnsNull()
     {

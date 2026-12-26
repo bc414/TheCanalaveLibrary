@@ -3,30 +3,28 @@
 @implements IDisposable
 @inject IAccountStatusReadService StatusService
 @inject NavigationManager Nav
+@inject PersistentComponentState ApplicationState
 @inject ILogger<AccountStatusBanner> Logger
 
-@* Indicator-role element (layer4-style.md "Element Roles"). First paint uses the
-   canalave:account_status claim baked at sign-in (ApplicationUserClaimsPrincipalFactory) — that
-   claim can only ever say Warned for a user who reached a live circuit at all, since Suspended/
-   Banned are blocked at sign-in by CanalaveSignInManager. From then on, WU-AccountEnforcement
-   re-reads status live via IAccountStatusReadService on every in-app navigation (the
-   MessagesNavLink unread-badge pattern) — this is what surfaces a freshly-Warned status, and what
+@* Indicator-role element (layer4-style.md "Element Roles"). WU-AccountEnforcement reads the status
+   live via IAccountStatusReadService on every full page load and every in-app navigation (the
+   MessagesNavLink unread-badge pattern, its manual persistence over the prerender→interactive
+   handoff included) — this is what surfaces a freshly-Warned status, and what
    surfaces Suspended/Banned during the (deliberately unshortened, security.md "Account-Status
    Enforcement") 30-minute window before the security-stamp bump ejects the session. Deliberately
-   a live read, not a claim/cookie refresh: this value is display-only, never used for
-   query-shaping or authorization, so there is nothing to reissue and no document round-trip is
-   needed — see identity-and-authorization.md §"Account Status Is Display-Only, Read Live". *@
+   a live read, not a claim: this value is display-only, never used for
+   query-shaping or authorization, so nothing needs it in the cookie, where it would be a copy that
+   goes stale — see identity-and-authorization.md §"Account Status Is Display-Only, Read Live". *@
 
 <AuthorizeView>
     <Authorized>
-        @if (_status is not AccountStatusEnum.Active)
+        @if (Status is not AccountStatusEnum.Active)
         {
             <div class="@ContainerClasses" role="alert">
                 <span>@Message</span>
-                @if (_status is AccountStatusEnum.Suspended or AccountStatusEnum.Banned)
+                @if (Status is AccountStatusEnum.Suspended or AccountStatusEnum.Banned)
                 {
-                    @* Live-read-only case (a claim can never carry these two — see header comment
-                       above): the banner doubles as the disclosure that this session is a dead
+                    @* The banner doubles as the disclosure that this session is a dead
                        man walking until the next stamp-revalidation ejects it, so it offers the
                        same exit early. Reuses UserMenu's logout form-POST pattern verbatim. *@
                     <form action="Account/Logout" method="post" class="inline">
@@ -41,26 +39,27 @@
 </AuthorizeView>
 
 @code {
-    private AccountStatusEnum _status = AccountStatusEnum.Active;
-    private DateTime? _suspendedUntilUtc;
+    private const string PersistKey = "account-status";
+
+    private AccountStatusDto? _standing; // null until it is first read
+    private PersistingComponentStateSubscription _persistSub;
+
+    private AccountStatusEnum Status => _standing?.Status ?? AccountStatusEnum.Active;
 
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         Nav.LocationChanged += OnLocationChangedAsync;
+        _persistSub = ApplicationState.RegisterOnPersisting(PersistStandingAsync, RenderMode.InteractiveAuto);
 
-        // First-paint value only, straight off the claim — no query yet. The live read (below)
-        // only ever corrects this, starting at the first in-app navigation.
-        if (AuthState is not null)
-        {
-            AuthenticationState auth = await AuthState;
-            if (Enum.TryParse(auth.User.FindFirst(ActiveUserClaimTypes.AccountStatus)?.Value,
-                    out AccountStatusEnum claimStatus))
-            {
-                _status = claimStatus;
-            }
-        }
+        if (!ApplicationState.TryTakeFromJson(PersistKey, out _standing) || _standing is null) await RefreshStatusAsync();
+    }
+
+    private Task PersistStandingAsync()
+    {
+        if (_standing is not null) ApplicationState.PersistAsJson(PersistKey, _standing);
+        return Task.CompletedTask;
     }
 
     // async void is the correct pattern for Blazor Server event handlers;
@@ -84,7 +83,7 @@
             AuthenticationState auth = await AuthState;
             if (auth.User.Identity?.IsAuthenticated != true)
             {
-                _status = AccountStatusEnum.Active;
+                _standing = null;
                 return;
             }
         }
@@ -92,12 +91,11 @@
         try
         {
             AccountStatusDto dto = await StatusService.GetMyAccountStatusAsync();
-            if (refresh == _refreshes) (_status, _suspendedUntilUtc) = (dto.Status, dto.SuspendedUntilUtc);
+            if (refresh == _refreshes) _standing = dto;
         }
         catch (Exception ex)
         {
-            // Degraded but continuing — keeps whatever _status already held (the claim's
-            // first-paint value, or the last successful live read). A real query bug must still
+            // Degraded but continuing — keeps the last successful read. A real query bug must still
             // leave a trace (logging.md §"No silent catches").
             Logger.LogWarning(ex, "Account-status refresh failed — showing last-known status");
         }
@@ -107,18 +105,18 @@
     // which is the sign-in pages' message convention, not this banner's) — a user
     // ejected mid-session and then signing back in reads the same sentence twice, not two
     // different ones.
-    private string Message => _status switch
+    private string Message => Status switch
     {
         AccountStatusEnum.Warned =>
             "Your account has received a moderator warning. Repeated violations may lead to suspension or a permanent ban.",
         AccountStatusEnum.Suspended =>
-            $"This account is suspended until {_suspendedUntilUtc:d}.",
+            $"This account is suspended until {_standing?.SuspendedUntilUtc:d}.",
         AccountStatusEnum.Banned =>
             "This account has been permanently banned.",
         _ => string.Empty,
     };
 
-    private string ContainerClasses => _status switch
+    private string ContainerClasses => Status switch
     {
         AccountStatusEnum.Warned =>
             "flex flex-wrap items-center justify-between gap-3 rounded-md border border-(--color-warning)/40 bg-(--color-warning)/10 px-4 py-2 text-sm text-(--color-warning)",
@@ -129,5 +127,9 @@
     // Same "resolve current-page ReturnUrl for a logout form" idiom as UserMenu.razor.
     private string CurrentUrl => Nav.ToBaseRelativePath(Nav.Uri);
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChangedAsync;
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChangedAsync;
+        _persistSub.Dispose();
+    }
 }

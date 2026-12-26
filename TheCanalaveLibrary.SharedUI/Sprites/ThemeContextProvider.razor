@@ -12,10 +12,15 @@
    supplies its own provider around its content (see TagDirectoryPage), while Routes.razor keeps
    the app-level one for the server-interactive tree. Zero server-only dependencies — it reads
    only the cascaded AuthenticationState, supplied by AddCascadingAuthenticationState on both
-   sides. See render-and-layout.md "ThemeContext Cascading Provider." *@
+   sides. See render-and-layout.md "ThemeContext Cascading Provider."
 
-<CascadingValue Value="@_context">
-    @ChildContent
+   Cascades itself too, for the settings page to say what it has saved (Show): the claims are read
+   once, as the site is loaded. *@
+
+<CascadingValue Value="this" IsFixed="true">
+    <CascadingValue Value="@_context">
+        @ChildContent
+    </CascadingValue>
 </CascadingValue>
 
 @code {
@@ -33,5 +38,12 @@
         bool animated = !bool.TryParse(user.FindFirst(ActiveUserClaimTypes.PrefersAnimatedSprites)?.Value, out bool val) || val;
 
         _context = new ThemeContext(slug, animated);
+    }
+
+    /// <summary>Has every sprite on the site drawn from <paramref name="saved"/>, the appearance the viewer has just saved.</summary>
+    public void Show(ThemeContext saved)
+    {
+        _context = saved;
+        StateHasChanged();
     }
 }

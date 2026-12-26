@@ -11,8 +11,10 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// What <see cref="SettingsPage"/> does with a write the server refuses: a discovery-default toggle
-/// kept its new state, a mature-content change reloaded the page over the refusal's message, and a revealed
-/// item's removal replaced the page. The sub-forms have tests of their own. Tier: RazorComponents (bUnit, no host or DB).
+/// kept its new state, and a revealed item's removal replaced the page. And with one it accepts: a mature-content change
+/// loaded the page anew, over its message and what was typed in the other sections, and the pages opened next went on
+/// showing the reader preferences and the sprites from before. The sub-forms have tests of their own.
+/// Tier: RazorComponents (bUnit, no host or DB).
 /// </summary>
 public class SettingsPageTests : BunitContext
 {
@@ -27,7 +29,8 @@ public class SettingsPageTests : BunitContext
         IActiveUserContext viewer = ScriptedProxy.Create<IActiveUserContext>(out ScriptedProxy viewerScript);
         viewerScript.On("get_UserId", _ => 1);
         IThemeReadService themes = ScriptedProxy.Create<IThemeReadService>(out ScriptedProxy themeScript);
-        themeScript.On(nameof(IThemeReadService.GetThemesAsync), _ => Task.FromResult<IReadOnlyList<ThemeDto>>([]));
+        themeScript.On(nameof(IThemeReadService.GetThemesAsync), _ => Task.FromResult<IReadOnlyList<ThemeDto>>(
+            [new(1, "Pokémon", "pokemon"), new(2, "Sinnoh", "sinnoh")]));
         IBadgeWriteService badges = ScriptedProxy.Create<IBadgeWriteService>(out ScriptedProxy badgeScript);
         badgeScript.On(nameof(IBadgeReadService.GetMyBadgesForCurationAsync), _ => Task.FromResult<IReadOnlyList<EarnedBadgeDto>>([]));
         IContentRevealService reveals = ScriptedProxy.Create<IContentRevealService>(out _reveals);
@@ -173,19 +176,49 @@ public class SettingsPageTests : BunitContext
     }
 
     [Theory]
-    [InlineData(false, "http://localhost/content-gate/refresh-claims?returnUrl=%2Fsettings")]
-    [InlineData(true, "http://localhost/")]
-    public void AMatureContentChange_ReloadsForTheNewClaim_OnlyOnceItIsSaved(bool refused, string expectedUri)
+    [InlineData(false, "Privacy settings saved.")]
+    [InlineData(true, "session has expired")]
+    public void AMatureContentChange_SaysWhatBecameOfIt_AndKeepsWhatIsTypedInTheOtherSections(bool refused, string says)
     {
         if (refused) _settings.PrivacyWrite = Task.FromException(new SessionExpiredException());
         IRenderedComponent<SettingsPage> cut = Render<SettingsPage>();
         IRenderedComponent<PrivacySettingsForm> form = cut.FindComponent<PrivacySettingsForm>();
+        cut.Find("#font-size").Change("31");
 
         form.FindAll("label").Single(l => l.TextContent.Contains("Show mature")).QuerySelector("input")!.Change(true);
         form.FindAll("button").Single(b => b.TextContent.Trim() == "Save Privacy Settings").Click();
 
-        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(expectedUri);
-        cut.Markup.Contains("session has expired").Should().Be(refused);
+        cut.FindAll("[role='alert']").Should().ContainSingle().Which.TextContent.Should().Contain(says);
+        cut.Find("#font-size").GetAttribute("value").Should().Be("31");
+        Services.GetRequiredService<BunitNavigationManager>().History.Should().BeEmpty("a page loaded anew loses both");
+    }
+
+    [Fact]
+    public void WhatTheReaderAndAppearanceSectionsSave_IsWhatEveryPageShowsNext()
+    {
+        this.AddAuthorization().SetAuthorized("reader");
+        this.AddPersistentComponentState();
+        Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
+        IRenderedComponent<ThemeContextProvider> cut = Render<ThemeContextProvider>(sprites => sprites
+            .AddChildContent<ReaderDisplayProvider>(reader => reader
+                .AddChildContent<SettingsPage>()
+                .AddChildContent<RichTextView>(p => p.Add(v => v.HtmlContent, "A chapter."))
+                .AddChildContent<TagChip>(p => p.Add(c => c.Tag,
+                    new TagChipDto { TagId = 1, TagName = "Pikachu", TagTypeId = TagTypeEnum.Character, SpriteIdentifier = "25" }))));
+        string chapter() => cut.FindComponent<RichTextView>().Markup;
+        string? sprite() => cut.FindComponent<TagChip>().Find("img").GetAttribute("src");
+        chapter().Should().Contain("font-size: 16px");
+        sprite().Should().Be("/sprites/themes/pokemon/animated/25.webp");
+
+        cut.Find("#font-size").Change("31");
+        chapter().Should().Contain("font-size: 16px", "it is not saved yet");
+        cut.FindButton("Save Reader Preferences").Click();
+        cut.Find("#theme-select").Change("2");
+        cut.FindComponent<AppearanceSettingsForm>().Find("input[type='checkbox']").Change(false);
+        cut.FindButton("Save Appearance").Click();
+
+        chapter().Should().Contain("font-size: 31px");
+        sprite().Should().Be("/sprites/themes/sinnoh/static/25.png");
     }
 
     [Fact]

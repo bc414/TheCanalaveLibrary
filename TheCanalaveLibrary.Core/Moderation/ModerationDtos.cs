@@ -48,9 +48,9 @@ public record UserModerationHistoryDto(
     int UserId,
     string Username,
     string? AvatarUrl,
+    /// <summary>As it stands now: a suspension past its end is <c>Active</c> (<see cref="AccountStatusDto.Now"/>).</summary>
     AccountStatusEnum AccountStatus,
-    /// <summary>Set only while <see cref="AccountStatus"/> is <c>Suspended</c> — every moderator action
-    /// clears it otherwise; UTC.</summary>
+    /// <summary>Set only while <see cref="AccountStatus"/> is <c>Suspended</c>; UTC.</summary>
     DateTime? SuspendedUntilUtc,
     int ActiveReportCount,
     IReadOnlyList<ReportQueueItemDto> Reports,

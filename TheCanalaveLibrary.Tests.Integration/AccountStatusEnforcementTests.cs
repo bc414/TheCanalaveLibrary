@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -32,8 +31,6 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   but leaves it untouched on Warn.</item>
 ///   <item><see cref="CanalaveSignInManager"/> renews a Warned member's real session cookie and never a
 ///   Suspended or Banned one's, and <c>SignInAsync</c>, which asks nothing itself, makes a Banned one none.</item>
-///   <item><see cref="ApplicationUserClaimsPrincipalFactory"/> bakes
-///   <see cref="ActiveUserClaimTypes.AccountStatus"/> into the generated claims principal.</item>
 /// </list>
 /// </para>
 ///
@@ -213,7 +210,7 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
 
     [Theory]
     [InlineData(ModeratorActionType.WarnUser, "/Account/Manage/ChangePassword", true)]
-    [InlineData(ModeratorActionType.SuspendUser, "/content-gate/refresh-claims", false)]
+    [InlineData(ModeratorActionType.SuspendUser, "a setting saved", false)]
     [InlineData(ModeratorActionType.BanUser, "/content-gate/mature", false)]
     [InlineData(ModeratorActionType.BanUser, "/Account/Manage/ChangePassword", false)]
     public async Task ARenewal_NeverCarriesASuspendedOrBannedMembersSessionPastTheStampCheck(
@@ -231,7 +228,7 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
 
         using HttpResponseMessage response = renewal switch
         {
-            "/content-gate/refresh-claims" => await client.GetAsync(renewal + "?returnUrl=/"),
+            "a setting saved" => await SessionRenewalTests.SaveAppearanceAndOpenAPageAsync(client),
             "/content-gate/mature" => await RefusedAccountChangeTests.SubmitAsync(client, "/Account/Manage", null,
                 new() { ["enable"] = "true", ["returnUrl"] = "/" }, sendTo: renewal),
             _ => await RefusedAccountChangeTests.SubmitAsync(client, renewal, "change-password", new()
@@ -242,27 +239,8 @@ public class AccountStatusEnforcementTests(PostgresFixture postgres) : Integrati
             }),
         };
 
-        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.StatusCode.Should().Be(renewal is "a setting saved" ? HttpStatusCode.OK : HttpStatusCode.Redirect);
         (await browser.PassesTheStampCheckAsync()).Should().Be(passes);
-    }
-
-    // ── Claim baking ──────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task ClaimsFactory_BakesAccountStatusClaim()
-    {
-        int userId = await SeedUserAsync();
-        await SetAccountStatusAsync(userId, AccountStatusEnum.Warned);
-
-        using IServiceScope scope = Factory.Services.CreateScope();
-        UserManager<User> userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-        IUserClaimsPrincipalFactory<User> claimsFactory =
-            scope.ServiceProvider.GetRequiredService<IUserClaimsPrincipalFactory<User>>();
-        User user = (await userManager.FindByIdAsync(userId.ToString()))!;
-
-        ClaimsPrincipal principal = await claimsFactory.CreateAsync(user);
-
-        principal.FindFirstValue(ActiveUserClaimTypes.AccountStatus).Should().Be(nameof(AccountStatusEnum.Warned));
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────

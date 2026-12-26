@@ -135,12 +135,16 @@ scope's next save (`AThrottledReRequest_LeavesNoDirtyRowForTheScopesNextSave`). 
 
 ## What stays manual (out of scope for automated tests)
 
-Auth-cookie claim baking (`ApplicationUserClaimsPrincipalFactory`), `SecurityStampValidator`
-timing relative to `IActiveUserContext`'s lazy resolution, and SignalR circuit init are
-genuinely host/middleware-timing concerns that a fake `IActiveUserContext` deliberately
-sidesteps rather than exercises. These remain manual (or a future Playwright pass) — don't try
-to force them into the integration tier by removing the fake; that would reintroduce the timing
+`SecurityStampValidator` timing relative to `IActiveUserContext`'s lazy resolution, and SignalR
+circuit init, are genuinely host/middleware-timing concerns that a fake `IActiveUserContext`
+deliberately sidesteps rather than exercises. These remain manual (or a future Playwright pass) — don't
+try to force them into the integration tier by removing the fake; that would reintroduce the timing
 fragility the lazy-read pattern in `ServerActiveUserContext` exists to avoid.
+
+What the session cookie's claims say, and what a page shows by them, is not among these. It is tested in a
+host of the class's own whose requests are the cookie's member's: the real `ServerActiveUserContext`, and the
+cookie's scheme as the default one, with members signed in on the login page (`SavedClaimsTests.SiteHost`,
+`SessionRenewalTests.SignInAsync`). Everything else keeps the fake.
 
 ## What belongs in RazorComponents (bUnit)
 

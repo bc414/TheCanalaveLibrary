@@ -9,9 +9,8 @@
    This is the ancestor layer3.5-structure.md "Ambient Viewer Settings via Cascading Slim Bags"
    always described — it existed as a design intent but was never wired, so RichTextView/
    EditorView/ContentSurface fell back to defaults for every viewer. Loads the authenticated
-   viewer's ReaderSettings once per circuit and cascades the slim bag; anonymous viewers get
-   null (defaults). Settings changes take effect on next navigation/circuit — acceptable for
-   preference data; the settings page can prompt a reload if that ever feels stale.
+   viewer's ReaderSettings once as the site is loaded and cascades the slim bag; anonymous viewers get
+   null (defaults). It cascades itself too, for the settings page to say what it has saved (Show).
 
    Persistence uses the MANUAL PersistentComponentState API, deliberately NOT [PersistentState]
    (Global Flip wave finding): this provider wraps the whole tree in Routes.razor, so it also
@@ -23,8 +22,10 @@
    This is the one documented exception to layer5-wasm.md's "don't hand-roll the
    register/dispose dance" rule. *@
 
-<CascadingValue Value="@Display">
-    @ChildContent
+<CascadingValue Value="this" IsFixed="true">
+    <CascadingValue Value="@Display">
+        @ChildContent
+    </CascadingValue>
 </CascadingValue>
 
 @code {
@@ -70,15 +71,7 @@
         try
         {
             UserSettingsDto settings = await Settings.GetMySettingsAsync();
-            Display = new ReaderDisplaySettings
-            {
-                FontName = settings.Reader.FontName,
-                FontSize = settings.Reader.FontSize,
-                LineHeight = settings.Reader.LineHeight,
-                TextWidth = settings.Reader.TextWidth,
-                JustifyText = settings.Reader.JustifyText,
-                ReadingBackground = settings.Reader.ReadingBackground,
-            };
+            Display ??= From(settings.Reader); // not over what was saved while this was on its way
         }
         catch (Exception ex)
         {
@@ -89,6 +82,23 @@
             Logger.LogWarning(ex, "Reader display settings load failed — falling back to defaults");
         }
     }
+
+    /// <summary>Has every text on the site shown by <paramref name="saved"/>, the preferences the viewer has just saved.</summary>
+    public void Show(ReaderSettingsDto saved)
+    {
+        Display = From(saved);
+        StateHasChanged();
+    }
+
+    private static ReaderDisplaySettings From(ReaderSettingsDto reader) => new()
+    {
+        FontName = reader.FontName,
+        FontSize = reader.FontSize,
+        LineHeight = reader.LineHeight,
+        TextWidth = reader.TextWidth,
+        JustifyText = reader.JustifyText,
+        ReadingBackground = reader.ReadingBackground,
+    };
 
     private Task PersistDisplayAsync()
     {

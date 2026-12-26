@@ -83,6 +83,7 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         Factory.Services.GetRequiredService<RecordingMailTransport>().Clear();
         // The account forms CanalaveSignInManager.RefreshSignInAsync has answered.
         ((MemoryCache)Factory.Services.GetRequiredService<IMemoryCache>()).Clear();
+        Factory.Services.GetRequiredService<SavedClaims>().Clear();
     }
 
     // ── Seeding helpers ───────────────────────────────────────────────────────────

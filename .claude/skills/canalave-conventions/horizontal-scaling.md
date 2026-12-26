@@ -107,3 +107,13 @@ is real.
 session, so that the same form, sent again before its first answer came, renews it too. At N≥2 a second press
 that lands on another node is not recognized, as after a restart at N=1: the change is stored, and that press
 is asked to sign in again.
+
+## 8. The settings saved since a sign-in — self-healing, slower
+
+`SavedClaims` remembers in process memory the settings of each member who has saved one that their sign-in
+carries a copy of. At N≥2 a node that did not take the save goes on by the copy, as after a restart at N=1:
+a session renews at its first request to the node that took it, or at the stamp check that comes every half hour,
+and a circuit on another node follows only once its page is loaded anew. Where a node took an earlier save, its
+circuits go by that one until a session renewed since asks something of it, which has it read the account again.
+
+**Action, whenever N≥2 happens:** keep it in the store the signal buffers move to (§3), if that is too long.

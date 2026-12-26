@@ -137,8 +137,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(options => options
 // ServiceLifetime.Scoped (not the default Singleton) is required so factory-created contexts can
 // resolve the Scoped IActiveUserContext ctor dependency for the named query filters — the same
 // scoped-deps constraint that ruled out pooling above. AddDbContextFactory also registers the
-// context type itself as a scoped service, so non-circuit consumers (e.g.
-// ApplicationUserClaimsPrincipalFactory, request-scoped) may still inject it directly.
+// context type itself as a scoped service, so request-scoped, non-circuit consumers may still
+// inject it directly.
 // See layer2-services.md "Read-context concurrency: factory per method".
 builder.Services.AddDbContextFactory<ReadOnlyApplicationDbContext>(options => options
     .UseNpgsql(canalaveConnectionString, npgsql => npgsql.EnableRetryOnFailure())
@@ -271,6 +271,7 @@ builder.Services.AddIdentityCore<User>(options =>
     // (password/passkey/2FA/external) shares — WU38a, security.md "Account-Status Enforcement".
     .AddSignInManager<CanalaveSignInManager>();
 builder.Services.AddMemoryCache(); // CanalaveSignInManager.RefreshSignInAsync
+builder.Services.AddSingleton<SavedClaims>();
 
 // Override the default IUserClaimsPrincipalFactory<User> (registered above via AddRoles, TryAddScoped)
 // with one that also bakes ShowMatureContent/Theme/PrefersAnimatedSprites into the auth cookie's claims
@@ -811,6 +812,7 @@ app.UseBodyLimitRefusal();
 // after routing (auto, front of pipeline), before UseAntiforgery (consumes auth state) and
 // before endpoint mapping.
 app.UseAuthentication();
+app.UseRenewedSignIns();
 app.UseAuthorization();
 
 // After UseStaticFiles (assets exempt), before UseAntiforgery.

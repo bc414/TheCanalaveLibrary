@@ -81,7 +81,8 @@ internal static class PersistentStateTestSupport
                 p => StateKey(typeof(DynamicComponent).FullName!, prerendered.GetType(), p.Name),
                 p => JsonSerializer.SerializeToUtf8Bytes(p.GetValue(prerendered), p.PropertyType, Web)));
 
-    private static Task RestoreAsync(this BunitContext ctx, Dictionary<string, byte[]> state) =>
+    /// <summary>The same for state a component keeps by hand, under the key it names itself.</summary>
+    internal static Task RestoreAsync(this BunitContext ctx, Dictionary<string, byte[]> state) =>
         ctx.Services.GetRequiredService<ComponentStatePersistenceManager>().RestoreStateAsync(new SnapshotStore(state));
 
     /// <summary>

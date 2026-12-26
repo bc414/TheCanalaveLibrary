@@ -175,16 +175,11 @@ as an island would wrap its own content in `<ThemeContextProvider>` (`layer5-was
 **SharedUI may inject `ISpriteReadService`** — it is NOT `IActiveUserContext`. The
 `IActiveUserContext`-never-in-SharedUI rule is unaffected (`identity-and-authorization.md`).
 
-**Claims are stamped at sign-in and stale until the next one — by design.** Every claims-baked
-preference (theme slug, `prefers_animated_sprites`, `show_mature_content`) is a point-in-time copy
-made by `ApplicationUserClaimsPrincipalFactory` when the auth cookie is issued. A settings save
-updates the database, not the cookie: an interactive circuit **cannot** reissue the cookie
-(`RefreshSignInAsync` needs an HTTP response to write to). Only full-document endpoints call it.
-`show_mature_content` is the exception that refreshes at once (`identity-and-authorization.md`,
-"Responsive `ShowMatureContent`"). Consequence: theme slug and `prefers_animated_sprites` changes
-take effect at the next sign-in. Do not chase the gap as a bug, and do not attempt a circuit-side
-refresh hack; if a future requirement demands immediacy, the shape of the fix is an SSR round-trip
-that reissues the cookie.
+**Claims are copies, and a save reaches both of them.** The provider reads the claims once, as the site is
+loaded, so the settings page hands it what it has saved (`ThemeContextProvider.Show`, by a cascade of the
+provider itself), for the sprites on screen and on the pages opened next; `ReaderDisplayProvider.Show` does the
+same for the reader preferences. The next full page load goes by the cookie, which the save has renewed at that
+request (`identity-and-authorization.md`, "Responsive `ShowMatureContent`").
 
 **`SpriteBaseUrl` config seam** (`appsettings` key `Sprites:BaseUrl`; the cutover it carries and why
 no component spells the root: `.claude/rules/layers/components.md`; the client's half:

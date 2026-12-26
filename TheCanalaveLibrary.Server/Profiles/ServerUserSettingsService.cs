@@ -15,7 +15,8 @@ namespace TheCanalaveLibrary.Server;
 ///            <see cref="ReadOnlyApplicationDbContext"/> (read, for <c>GetMySettingsAsync</c>),
 ///            <see cref="IActiveUserContext"/>,
 ///            <see cref="IImageStorageService"/>,
-///            <see cref="IHtmlSanitizationService"/>.
+///            <see cref="IHtmlSanitizationService"/>,
+///            <see cref="SavedClaims"/> (told of what a sign-in carries a copy of).
 /// </summary>
 public class ServerUserSettingsService(
     ApplicationDbContext writeDb,
@@ -23,6 +24,7 @@ public class ServerUserSettingsService(
     IActiveUserContext activeUser,
     IImageStorageService imageStorage,
     IHtmlSanitizationService sanitizer,
+    SavedClaims savedClaims,
     ILogger<ServerUserSettingsService> logger) : IUserSettingsService
 {
     // Resolves and validates the current user id — throws when anonymous.
@@ -198,6 +200,7 @@ public class ServerUserSettingsService(
 
             await writeDb.SaveChangesAsync();
         });
+        await savedClaims.KeepAsync(writeDb, userId);
     }
 
     /// <inheritdoc/>
@@ -268,6 +271,8 @@ public class ServerUserSettingsService(
 
         if (rows == 0)
             throw new KeyNotFoundException($"User {userId} not found.");
+
+        await savedClaims.KeepAsync(writeDb, userId);
     }
 
     // ── Write — Profile picture ──────────────────────────────────────────────────

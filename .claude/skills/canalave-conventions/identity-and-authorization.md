@@ -83,15 +83,21 @@ read-service queries (the context itself stays claims/cookie-only and DbContext-
 dependency). Reveals affect the Direct-navigation plane and the revealed item's own subtree only;
 they never widen Discovery.
 
-**Responsive `ShowMatureContent`.** The claim is reissued the moment the setting changes: the
-set-mature action (settings form and interstitial "Always show mature content" alike) runs through a
-full-document server endpoint that writes the DB, calls `SignInManager.RefreshSignInAsync`, and
-303-redirects — the redirect also rebuilds the circuit, which is required anyway (a circuit's viewer
-context is frozen; see `ServerActiveUserContext`'s principal cache). A suspended or banned member's
-session, and one that a new password elsewhere has ended, is never renewed (`security.md`
-"Account-Status Enforcement"): the choice is stored, and the session they still hold keeps the old claim
-until it ends. Anonymous: same endpoint shape, Set-Cookie instead of Identity. Consent endpoints (reveal
-story/group/blog-post) follow the identical POST→303 pattern.
+**Responsive `ShowMatureContent`, and the other settings a sign-in carries a copy of** (the theme, the
+moving sprites). A save on a circuit has no response to put a new cookie in, so a write to one of them calls
+`SavedClaims.KeepAsync` once it is committed (`Server/Identity/SavedClaims.cs`), and nothing on the page renews
+anything:
+- at the next request of each of the member's sessions, in whatever browser, `UseRenewedSignIns` calls
+  `SignInManager.RefreshSignInAsync`, so that request already goes by the new claims;
+- `ServerActiveUserContext.ShowMatureContent` puts what is kept there before the claim, so an open circuit, whose
+  sign-in is read once, follows it too, in every tab, however long the tab lies idle first;
+- the runtime on screen takes up the theme and the sprites from the settings page itself
+  (`render-and-layout.md` §"ThemeContext Cascading Provider").
+
+A suspended or banned member's session, and one that a new password elsewhere has ended, is never renewed
+(`security.md` "Account-Status Enforcement"). The interstitial's "Always show mature content" writes, renews its
+own session and 303-redirects. Anonymous: same endpoint, the prefs cookie instead of Identity's, which an open
+circuit does not follow. The consent endpoint (reveal story/group/blog-post) follows the same POST→303 pattern.
 
 **Verified crawlers.** `VerifiedBotMiddleware` stamps `HttpContext.Items`, surfaced as
 `IsVerifiedBot` on the context. Config-gated by `Seo:TrustVerifiedBots` (default **false**) — do not
@@ -105,24 +111,22 @@ JSON APIs.
 `AccountStatus` looks like it belongs in the same "baked claim, needs a cookie reissue to update"
 family as `ShowMatureContent` above — it is not. `ShowMatureContent` is a **query-shaping** claim
 (`IActiveUserContext.ShowMatureContent` feeds the content-rating filter and other query decisions),
-so a stale value silently changes what a request returns — that's what forces the
-`RefreshSignInAsync` + 303 round-trip. `AccountStatus` (`ActiveUserClaimTypes.AccountStatus`) is
+so a stale value silently changes what a request returns — that's what forces the renewal. `AccountStatus` is
 never used for query-shaping or authorization (enforcement is `CanalaveSignInManager.CanSignInAsync`
-at login + the security-stamp bump at Suspend/Ban — see `security.md` "Account-Status Enforcement" —
-neither reads this claim).
+at login + the security-stamp bump at Suspend/Ban — see `security.md` "Account-Status Enforcement"),
+and it is changed by a moderator, so it has **no claim**: one, kept for the first paint, told a member
+suspended or banned since the sign-in nothing on a full page load.
 
-Because the value is purely a display concern, `AccountStatusBanner` doesn't need the cookie
-reissued at all — it needs a **fresh read**, which is a much smaller problem than a fresh *claim*.
-It re-queries `IAccountStatusReadService.GetMyAccountStatusAsync()` on
-`NavigationManager.LocationChanged`, following the same in-circuit refresh pattern
-`MessagesNavLink` already used for its unread-count badge (no document reload, works identically on
-the server circuit and on WASM). The baked claim still supplies the first-paint value only, so
-there's no flash before the first live read lands.
+`AccountStatusBanner` reads `IAccountStatusReadService.GetMyAccountStatusAsync()` on a full page load and on
+`NavigationManager.LocationChanged`, following the same pattern `MessagesNavLink` uses for its unread-count
+badge, the prerender's answer handed to the interactive render (works identically on the server circuit and
+on WASM). A suspension past its end is over, there and on the moderators' page (`AccountStatusDto.Now`).
 
-**Rule of thumb when a new baked claim goes stale:** if the claim shapes a query or an authorization
-decision, it needs the `/content-gate/refresh-claims`-style full-document round-trip. If it's purely
-what gets displayed, prefer a small live-read service re-queried on navigation instead — cheaper,
-and it works the same on both render modes without touching the cookie.
+**Rule of thumb for a value the viewer's pages need:** if it shapes a query, it is a claim, read in
+`SavedClaims.ReadAsync`, and every write to its column calls `SavedClaims.KeepAsync`. If it's purely what gets
+displayed, prefer a small live-read service
+re-queried on navigation instead — cheaper, and it works the same on both render modes without touching the
+cookie.
 
 ## Active-User-Conditional Handling
 

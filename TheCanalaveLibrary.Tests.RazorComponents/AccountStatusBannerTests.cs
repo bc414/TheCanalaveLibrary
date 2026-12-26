@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using System.Text.Json;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
@@ -10,12 +10,11 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// Render tests for <see cref="AccountStatusBanner"/> (WU38a + WU-AccountEnforcement). First-paint
-/// cases still come off the <c>canalave:account_status</c> claim (no query on initial render — see
-/// the component's own header comment); the navigation-triggered cases pin the actual fix this WU
-/// shipped: a live <see cref="IAccountStatusReadService"/> re-read on
-/// <see cref="NavigationManager.LocationChanged"/>, following the <c>MessagesNavLink</c> pattern.
-/// Tier: RazorComponents (bUnit).
+/// Render tests for <see cref="AccountStatusBanner"/> (WU38a + WU-AccountEnforcement): the standing it shows is
+/// <see cref="IAccountStatusReadService"/>'s, on a full page load and on every
+/// <see cref="NavigationManager.LocationChanged"/> alike, following the <c>MessagesNavLink</c> pattern. The first paint
+/// went by a claim of the sign-in, so a member warned, suspended or banned since saw an ordinary site on each full load,
+/// and one whose suspension was over still read of it (2026-12-24). Tier: RazorComponents (bUnit).
 /// </summary>
 public class AccountStatusBannerTests : BunitContext
 {
@@ -27,96 +26,83 @@ public class AccountStatusBannerTests : BunitContext
         _auth = this.AddAuthorization(); // anonymous/not-authorized by default
         Services.AddSingleton<IAccountStatusReadService>(_statusService);
         Services.AddLogging();
+        this.AddPersistentComponentState();
     }
 
     private void Navigate() =>
         Services.GetRequiredService<NavigationManager>().NavigateTo("/somewhere-else");
 
-    // ── First paint (claim-only, no query) ──────────────────────────────────────
+    // ── A full page load ──────────────────────────────────────────────────────────
 
     [Fact]
-    public void Anonymous_RendersNothing()
+    public void Anonymous_RendersNothing_AndNeverCallsTheService()
     {
         IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
-
-        cut.Markup.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Anonymous_Navigates_StillNeverCallsTheService()
-    {
-        Render<AccountStatusBanner>();
-
         Navigate();
 
+        cut.Markup.Should().BeEmpty();
         _statusService.CallCount.Should().Be(0,
-            "an anonymous viewer never renders AccountStatusBanner's Authorized branch, so the " +
-            "LocationChanged handler must short-circuit before querying");
+            "an anonymous viewer never renders AccountStatusBanner's Authorized branch, so it must " +
+            "short-circuit before querying");
     }
 
-    [Fact]
-    public void ActiveAccount_RendersNothing()
+    [Theory]
+    [InlineData(AccountStatusEnum.Active, null)]
+    [InlineData(AccountStatusEnum.Warned, "warning")]
+    [InlineData(AccountStatusEnum.Suspended, "suspended until")]
+    [InlineData(AccountStatusEnum.Banned, "permanently banned")]
+    public void AFullPageLoad_ShowsTheStandingAsItIsNow(AccountStatusEnum status, string? says)
     {
-        _auth.SetAuthorized("active-user").SetClaims(
-            new Claim(ActiveUserClaimTypes.AccountStatus, nameof(AccountStatusEnum.Active)));
+        _auth.SetAuthorized("user");
+        (_statusService.Status, _statusService.SuspendedUntilUtc) = (status, new(2027, 8, 15, 0, 0, 0, DateTimeKind.Utc));
 
         IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
 
-        cut.Markup.Should().BeEmpty();
+        if (says is null) cut.Markup.Should().BeEmpty();
+        else cut.Find("[role='alert']").TextContent.Should().Contain(says);
+        cut.Markup.Contains("Log out").Should().Be(status is AccountStatusEnum.Suspended or AccountStatusEnum.Banned,
+            "a warning must not eject the user — no sign-out affordance");
     }
 
     [Fact]
-    public void NoAccountStatusClaim_RendersNothing()
+    public async Task ThePagesOwnReading_IsTakenUpByTheInteractiveRender_WithoutAnother()
     {
-        // An authenticated principal without the claim at all (e.g. stale cookie predating this
-        // claim) must not render — absence is treated the same as Active, never as a fail-open warning.
-        _auth.SetAuthorized("no-claim-user");
-
-        IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
-
-        cut.Markup.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void WarnedAccount_FirstPaintFromClaim_RendersWarningBannerWithNoQuery()
-    {
-        _auth.SetAuthorized("warned-user").SetClaims(
-            new Claim(ActiveUserClaimTypes.AccountStatus, nameof(AccountStatusEnum.Warned)));
+        _auth.SetAuthorized("user");
+        await this.RestoreAsync(new()
+        {
+            ["account-status"] = JsonSerializer.SerializeToUtf8Bytes(
+                new AccountStatusDto(AccountStatusEnum.Warned, null), JsonSerializerOptions.Web),
+        });
 
         IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
 
         cut.Find("[role='alert']").TextContent.Should().Contain("warning");
-        _statusService.CallCount.Should().Be(0, "first paint uses the claim, not a live query");
+        _statusService.CallCount.Should().Be(0);
     }
 
-    // ── Navigation-triggered live read (the fix) ──────────────────────────────────
+    // ── An in-app navigation ──────────────────────────────────────────────────────
 
     [Fact]
     public void Navigation_WarnedFromLiveRead_RendersWarningBanner()
     {
-        _auth.SetAuthorized("user").SetClaims(
-            new Claim(ActiveUserClaimTypes.AccountStatus, nameof(AccountStatusEnum.Active)));
-        _statusService.Status = AccountStatusEnum.Warned;
+        _auth.SetAuthorized("user");
         IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
-        cut.Markup.Should().BeEmpty("claim still says Active before the first navigation");
+        cut.Markup.Should().BeEmpty("the account is still Active before the first navigation");
 
+        _statusService.Status = AccountStatusEnum.Warned;
         Navigate();
 
         cut.Find("[role='alert']").TextContent.Should().Contain("warning");
-        cut.Markup.Should().NotContain("Log out", "a warning must not eject the user — no sign-out affordance");
     }
 
     [Fact]
     public void Navigation_SuspendedFromLiveRead_RendersSuspendedCopyWithDateAndLogOut()
     {
-        // A claim can never say Suspended — CanalaveSignInManager blocks that user at sign-in —
-        // so this state is reachable ONLY via the live read, exactly the gap this WU closes.
-        _auth.SetAuthorized("user").SetClaims(
-            new Claim(ActiveUserClaimTypes.AccountStatus, nameof(AccountStatusEnum.Active)));
+        _auth.SetAuthorized("user");
+        IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
         DateTime suspendedUntil = new(2026, 8, 15, 0, 0, 0, DateTimeKind.Utc);
         _statusService.Status = AccountStatusEnum.Suspended;
         _statusService.SuspendedUntilUtc = suspendedUntil;
-        IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
 
         Navigate();
 
@@ -130,10 +116,9 @@ public class AccountStatusBannerTests : BunitContext
     [Fact]
     public void Navigation_BannedFromLiveRead_RendersBannedCopyWithLogOut()
     {
-        _auth.SetAuthorized("user").SetClaims(
-            new Claim(ActiveUserClaimTypes.AccountStatus, nameof(AccountStatusEnum.Active)));
-        _statusService.Status = AccountStatusEnum.Banned;
+        _auth.SetAuthorized("user");
         IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
+        _statusService.Status = AccountStatusEnum.Banned;
 
         Navigate();
 
@@ -144,12 +129,10 @@ public class AccountStatusBannerTests : BunitContext
     [Fact]
     public void Navigation_ActiveFromLiveRead_RemovesAnEarlierWarnedBanner()
     {
-        // The no-un-warn-path caveat is a product fact, not a component constraint — the banner
-        // itself must still react correctly if status ever does move back to Active.
-        _auth.SetAuthorized("user").SetClaims(
-            new Claim(ActiveUserClaimTypes.AccountStatus, nameof(AccountStatusEnum.Warned)));
+        _auth.SetAuthorized("user");
+        _statusService.Status = AccountStatusEnum.Warned;
         IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
-        cut.Markup.Should().NotBeEmpty("first paint still shows the Warned claim");
+        cut.Markup.Should().NotBeEmpty("the account is Warned as the page loads");
 
         _statusService.Status = AccountStatusEnum.Active;
         Navigate();
@@ -160,10 +143,10 @@ public class AccountStatusBannerTests : BunitContext
     [Fact]
     public void Navigation_ServiceThrows_DegradesToLastKnownStatus()
     {
-        _auth.SetAuthorized("user").SetClaims(
-            new Claim(ActiveUserClaimTypes.AccountStatus, nameof(AccountStatusEnum.Warned)));
-        _statusService.ThrowOnNextCall = true;
+        _auth.SetAuthorized("user");
+        _statusService.Status = AccountStatusEnum.Warned;
         IRenderedComponent<AccountStatusBanner> cut = Render<AccountStatusBanner>();
+        _statusService.ThrowOnNextCall = true;
 
         Navigate();
 

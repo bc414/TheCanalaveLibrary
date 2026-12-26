@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0072
+next id: DF-0073
 
 ## Entries
 
@@ -29,10 +29,10 @@ next id: DF-0072
 - taken: 2026-12-01
 
 ### DF-0004 · convention · Whether the server and WASM active-user contexts may resolve the viewer differently
-- default: `ServerActiveUserContext` and `WasmActiveUserContext` read every claim the same way with matching anonymous defaults, and a change to one lands on both; the only differences are the values nothing in WASM consumes, the anonymous prefs cookie and the verified-crawler flag, which stay constant there
+- default: `ServerActiveUserContext` and `WasmActiveUserContext` read every claim the same way with matching anonymous defaults, and a change to one lands on both; the only differences are the values nothing in WASM consumes, the anonymous prefs cookie, the verified-crawler flag and a mature-content choice saved since the sign-in was read, which stay constant there
 - why: any other difference makes the prerendered and the hydrated render of the same page diverge, and nothing ties the two together but a comment on the WASM side
 - code: TheCanalaveLibrary.Server/Identity/ServerActiveUserContext.cs, TheCanalaveLibrary.Client/Identity/WasmActiveUserContext.cs
-- taken: 2026-12-01
+- taken: 2026-12-26
 
 ### DF-0005 · convention · Which writes take the Spotlight booking lock
 - default: every transaction that books a spotlight placement against block capacity or the per-story cooldown, releases a placement's slot ahead of the story delete that cascades the placement, or revokes a slot takes the one shared `SpotlightLocks.BookingLockSql` advisory lock first
@@ -422,4 +422,10 @@ next id: DF-0072
 - default: every save that changes the rating of a stored story or version, stores a chapter's first version or makes a version the default locks the story's row (`FOR NO KEY UPDATE`) before it reads the ratings it goes by; so does, before it locks the chapter or a version, every other write that changes or deletes a chapter together with versions it has, as a first publish and the deletes of a chapter and a story do; adding another version takes the chapter's lock alone, since no save can make it the default before it is stored
 - why: a rating read before another save's commit leaves a default version rated above its story, whose text then stands behind the mature gate on a story rated below it, and a chapter locked before its story deadlocks with a save; `UnlockedDecisionTests` finds a rating or a default version set on a loaded row without any lock, not one that takes the wrong one or takes them in another order
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Tests.Unit/UnlockedDecisionTests.cs
+- taken: 2026-12-26
+
+### DF-0072 · convention · What a write does that changes an account setting the sign-in carries a copy of
+- default: once it is committed it calls `SavedClaims.KeepAsync` for the member, whichever of the settings that `SavedClaims.ReadAsync` reads it changed: the mature-content choice, the theme, the moving sprites and any added there
+- why: a save on a circuit has no response to renew the cookie in, so a write that skips the call leaves every session of the member on the old value until the framework's half-hourly stamp check, and an open circuit until its page is loaded anew; nothing fails when a new write leaves it out
+- code: TheCanalaveLibrary.Server/Identity/SavedClaims.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs, TheCanalaveLibrary.Server/ContentGate/ContentGateEndpoints.cs, .claude/skills/canalave-conventions/identity-and-authorization.md
 - taken: 2026-12-26

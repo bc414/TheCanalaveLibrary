@@ -455,8 +455,8 @@ never-rendered tab never loads lazy images — that's browser behavior, not a bu
 - **Deep Dive trees persist in localStorage**, keyed per browser rather than per user. A tree restored
   from an earlier session opens a gem node with an empty panel, because the node's listing and
   recommendation were never loaded on this page visit. Press **Reset** before testing the gem's card.
-- **Fixtures that live in claims:** `ShowMatureContent` is a cookie claim, refreshed only when the
-  settings save calls `RefreshSignInAsync`. A `psql` flip of `show_mature_content` leaves the claim
+- **Fixtures that live in claims:** `ShowMatureContent` is a cookie claim, renewed at the next request only
+  after a save on the site. A `psql` flip of `show_mature_content` leaves the claim
   stale, and the rating guards keep answering from it. Toggle mature through `/settings` (check with
   `/dev/wu12/whoami`). Profile privacy and story status are read from the DB, so `psql` fixtures work
   for those.

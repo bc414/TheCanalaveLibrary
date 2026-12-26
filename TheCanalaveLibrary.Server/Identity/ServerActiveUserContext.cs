@@ -7,9 +7,9 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Scoped, claims-only implementation of <see cref="IActiveUserContext"/> — settled WU12. Reads
-/// exclusively from a <see cref="ClaimsPrincipal"/>, with no DbContext dependency; see
-/// <see cref="ApplicationUserClaimsPrincipalFactory"/> for what bakes ShowMatureContent/Theme/
-/// PrefersAnimatedSprites into those claims at sign-in. Role claims (Moderator/Admin) come from
+/// from a <see cref="ClaimsPrincipal"/>, with no DbContext dependency, and a mature-content choice saved since that was
+/// read from <see cref="SavedClaims"/>; see <see cref="ApplicationUserClaimsPrincipalFactory"/> for what bakes
+/// ShowMatureContent/Theme/PrefersAnimatedSprites into those claims at sign-in. Role claims (Moderator/Admin) come from
 /// ASP.NET Core Identity's own role-claims support, no custom wiring needed. This claims-only design is
 /// what lets <c>ApplicationDbContext</c> take <see cref="IActiveUserContext"/> as a constructor
 /// dependency for its content-rating query filter without creating a circular dependency back through
@@ -37,7 +37,8 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public class ServerActiveUserContext(
     IHttpContextAccessor httpContextAccessor,
-    AuthenticationStateProvider authenticationStateProvider) : IActiveUserContext
+    AuthenticationStateProvider authenticationStateProvider,
+    SavedClaims savedClaims) : IActiveUserContext
 {
     private ClaimsPrincipal? _principal;
     private AnonPrefs? _anonPrefs;
@@ -59,13 +60,15 @@ public class ServerActiveUserContext(
             ? id
             : null;
 
-    // Authenticated: the claim baked at sign-in (reissued on change via RefreshSignInAsync —
-    // WU-AccessGate). Anonymous: the prefs-cookie mature toggle (Fimfiction/AO3
-    // model) — which also feeds the GroupAudience filter, by design.
+    // Authenticated: what the member has saved since the sign-in was read, else the claim. Anonymous: the
+    // prefs-cookie mature toggle (Fimfiction/AO3 model) — which also feeds the GroupAudience filter, by design.
     public bool ShowMatureContent =>
         IsAuthenticated
-            ? bool.TryParse(Principal.FindFirstValue(ActiveUserClaimTypes.ShowMatureContent), out bool mature) && mature
+            ? bool.TryParse(SavedMature ?? Principal.FindFirstValue(ActiveUserClaimTypes.ShowMatureContent), out bool mature) && mature
             : AnonPrefsValue.Mature;
+
+    private string? SavedMature =>
+        UserId is int id ? savedClaims.Find(id, ActiveUserClaimTypes.ShowMatureContent) : null;
 
     // The Discovery-plane ceiling — the single ShowMatureContent-derived value (never
     // reveal-raised; see IActiveUserContext doc).

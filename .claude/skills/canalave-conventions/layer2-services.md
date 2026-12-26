@@ -139,9 +139,8 @@ Mechanics:
   auto-approve standing: `DEFAULTS.md`.
   **A gate that only reads another entity's values projects them; it never tracks the entity**
   (`.claude/rules/layers/services.md`, Gates project what they read).
-- **Non-circuit consumers may still inject `ReadOnlyApplicationDbContext` directly**
-  (`ApplicationUserClaimsPrincipalFactory` — sign-in request scope, no concurrency):
-  `AddDbContextFactory` also registers the context type itself as a scoped service.
+- **Non-circuit consumers may still inject `ReadOnlyApplicationDbContext` directly** (a request scope, no
+  concurrency): `AddDbContextFactory` also registers the context type itself as a scoped service.
 - Component-side corollary: `Task.WhenAll` parallel loading in pages/components is *sanctioned* by
   this pattern — do not sequentialize awaits to dodge context sharing.
 
@@ -2077,14 +2076,14 @@ entry points before any mutation. A *live* suspension is `Suspended` with `Suspe
   and a `ResolvedNoAction` row in the per-user history. The moderator-initiated path keeps the
   refusal: it has no report to answer.
 - **`SuspendedUntilUtc` is set only when the resulting status is `Suspended`, and cleared to NULL
-  otherwise** — so "set only while Suspended" (`UserModerationHistoryDto`) is true of every row a
-  moderator action writes.
+  otherwise.**
 - **`ReinstateUserAsync`** — the only path that writes `Active` back, with one opened-and-resolved
   moderator-filed `Report` (`User` target, reason **Other**, the administrative-row precedent).
   `ActiveReportCount` is untouched; no security-stamp bump; **no notification** (no type exists).
   Both `ApplyAccountAction*` paths refuse `ModeratorActionType.ReinstateUser`.
-- Expired suspensions do **not** normalize to `Active` on their own (`security.md`, "no lazy restore") —
-  Reinstate is the lever.
+- An expired suspension's row does **not** go back to `Active` on its own (`security.md`, "no lazy restore").
+  What shows a standing takes it for over (`AccountStatusDto.Now`), the moderators' page too, which offers no
+  Reinstate for one.
 
 ### Exception translation in these files
 
