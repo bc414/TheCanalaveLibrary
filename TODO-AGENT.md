@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0493
+next id: TA-0495
 
 ## Entries
 
@@ -1502,4 +1502,16 @@ next id: TA-0493
 - why: three loads were aborted, on 2026-12-08, 2026-12-16 and 2026-12-17, in tests that ran for 18, 23 and 16 s where they take 2 to 4, all among the first seven of the WebAssembly revisits, and none was seen with Chrome's log; the presumed cause is Chrome's limit of 15 s on a page's process that has no connection to its browser, which TA-0132 raised to 60 s, so that a stall between the two now passes and leaves nothing on record; that limit gave the same error where the browser was frozen for 17 s within 8 ms of the start of the page's process, but only with Chrome's spare process turned off by `--disable-features=SpareRendererForSitePerProcess`, which the tier does not pass: with the tier's flags nine loads of nine passed the same freeze; in a full run of the tests the slowest start of a process took about half a second, and on one core about 3.5 s, so what could hold a browser for 15 s is not known either
 - code: TheCanalaveLibrary.Tests.Smoke/SmokeBrowser.cs
 - blocked: until a load of the smoke tier is aborted again, 2026-12-26
+- added: 2026-12-26
+
+### TA-0493 · polish · The component tests run on a bUnit with three faults that later versions have mended
+- do: the component tests use bUnit 2.13.3 or later, with AngleSharp on one version in the two projects that pin it, and `WaitingEvents.LeaveAsync` goes, a test disposing its components with bUnit's own method again
+- why: by its changelog, bUnit 2.7.2 can hand a test the elements of the render before where a timer draws the page while they are parsed, whose click then fails, and disposes nothing while the renderer's dispatcher is busy, both mended in 2.12.5; and a `WaitFor` call whose first check passes keeps its page in memory until the wait's time is over, mended in 2.13.3, which counts since TA-0364 raised that time from a second to a minute; read by TA-0364's builder and two of its reviewers on 2026-12-26, who worked round the second, saw the first in no run and did not measure the third
+- code: TheCanalaveLibrary.Tests.RazorComponents/TheCanalaveLibrary.Tests.RazorComponents.csproj, TheCanalaveLibrary.Server/TheCanalaveLibrary.Server.csproj, TheCanalaveLibrary.Tests.RazorComponents/WaitingEvents.cs
+- added: 2026-12-26
+
+### TA-0494 · bug · Some integration tests and one smoke test fail where a step takes some seconds on a busy machine
+- do: no integration or smoke test fails for how long one of its steps takes: `UserActivityFlushTests.Flush_NeverRegressesAnEarlierStamp` compares the stamp with the one it stored, not with the clock five seconds on; `IntegrationTestBase.WaitUntilAsync`, the ten seconds of `TagWriteServiceTests.UpdateTagAsync_ParentHeldByARowBeingStored_DoesNotWaitForIt`, the thirty in which the two fixtures reset the database and start Garage, and the thirty of the smoke tier's sign-in with a second factor last a minute or more; and each still fails where the site waits for good or a stamp goes back
+- why: the same mistake as TA-0364's and TA-0491's in the tiers they do not name; by reading, by TA-0364's correctness reviewer and finisher on 2026-12-26, never seen
+- code: TheCanalaveLibrary.Tests.Integration/UserActivityFlushTests.cs, TheCanalaveLibrary.Tests.Integration/IntegrationTestBase.cs, TheCanalaveLibrary.Tests.Integration/TagWriteServiceTests.cs, TheCanalaveLibrary.Tests.Integration/PostgresFixture.cs, TheCanalaveLibrary.Tests.Integration/GarageFixture.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - added: 2026-12-26
