@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0515
+next id: TA-0516
 
 ## Entries
 
@@ -1496,4 +1496,10 @@ next id: TA-0515
 - do: Discard on an unsaved draft asks first, saying that the text of that draft goes for good; `Overwrite tags with current` on a saved tag selection asks first, naming the selection; Remove cover in the story editor asks first, saying that the picture is deleted at once, without the form's Save; Cancel leaves each as it was
 - why: each stands beside a harmless button or in one menu with some, and what its owner typed, picked or uploaded cannot be put back from the page: the draft leaves the device, the selection's tags are replaced and the cover's file is deleted; the same menu's Delete asks; found by reading by TA-0449's reviewers on 2026-12-26, who doubted that it is that item's mistake, since each button says what it does
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- added: 2026-12-26
+
+### TA-0515 · bug · The nightly count of reports can break off a notification being stored at that moment
+- do: the nightly pass that corrects a counter kept on the accounts takes them by id before it changes them, as DF-0074 has every write of several accounts do, so that neither it nor a notification sent meanwhile is broken off; DF-0074's `code:` names the pass as well
+- why: `CounterReconciler.ApplyAsync` changes the accounts in whatever order the database reads them, while since TA-0475 a notification holds its recipients' accounts by id until it is stored, so the two can wait for each other and the database rolls one back; seen by TA-0475's second look on 2026-12-26 in two sessions of psql, with the accounts stored in the opposite order: the notification was rolled back; it needs two accounts whose count has drifted and one notification to both in that moment, and by reading nothing is lost, since the notification is tried again and the pass runs again the next night
+- code: TheCanalaveLibrary.Server/Profiles/CounterReconciler.cs, TheCanalaveLibrary.Server/Profiles/ContentCounterRecalculator.cs
 - added: 2026-12-26
