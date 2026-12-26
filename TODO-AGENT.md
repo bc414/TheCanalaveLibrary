@@ -348,10 +348,10 @@ next id: TA-0491
 - code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
 - added: 2026-12-22
 
-### TA-0226 · polish · Four comments say what the code no longer does
-- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays
-- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs
+### TA-0226 · polish · Five comments say what the code no longer does
+- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the summary of `IBadgeWriteService.AwardAsync` says that a badge with a counter takes the counter as it is read again, and `earnedCount` only where there is none
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; TA-0283 had the award read the counter again, found by its second look on 2026-12-25
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
@@ -1279,8 +1279,8 @@ next id: TA-0491
 - added: 2026-12-24
 
 ### TA-0448 · polish · Most disabled buttons keep the ordinary cursor
-- do: every disabled button shows the not-allowed cursor by one rule in `app.css`, beside the focus ring's, and the Disabled recipe in `layer4-style.md` and the classes that repeat the cursor drop it
-- why: the recipe asks for the cursor beside the dimming, and most of the site's `disabled:opacity-50` buttons leave it out; found by TA-0428's fidelity reviewer on 2026-12-24
+- do: every disabled button shows the not-allowed cursor by one rule in `app.css`, beside the focus ring's, and the Disabled recipe in `layer4-style.md` and the classes that repeat the cursor drop it; and the label around a checkbox or a radio that is disabled is dimmed with it and has the same cursor
+- why: the recipe asks for the cursor beside the dimming, and most of the site's `disabled:opacity-50` buttons leave it out; found by TA-0428's fidelity reviewer on 2026-12-24; the labels by TA-0463's second look on 2026-12-25, where those of /settings and Discover stayed bright, with the hand of a link, while the page was held
 - added: 2026-12-24
 
 ### TA-0449 · bug · One press throws away a vouch with its note, or a story arc, unasked
@@ -1380,9 +1380,9 @@ next id: TA-0491
 - added: 2026-12-24
 
 ### TA-0467 · polish · Small leftovers in the tests
-- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings; `CompletionProducerTests` no longer says that `MarkStartedAsync` is the sole producer of the StoriesInProgress increment, which a chapter's read mark moves too; and `AVote_NamesTheAnonymityShown_AndWhereThatHasChanged_IsSentAgainAsThePollIsNow` of `PollViewTests` passes however slowly its two clicks follow, where now the second has to come within a second of the refusal
-- why: left by TA-0431, TA-0344, TA-0357 and TA-0484, seen by their second looks on 2026-12-24
-- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs, TheCanalaveLibrary.Tests.Integration/CompletionProducerTests.cs, TheCanalaveLibrary.Tests.RazorComponents/PollViewTests.cs
+- do: `RestoredDraftTests` writes `BlogPost = new(` with its space, and `StoryTaggingTests` no longer writes `UPDATE story_character_pairings SET priority = priority`, which guards nothing, or has a line that fails without the order of a story's pairings; `CompletionProducerTests` no longer says that `MarkStartedAsync` is the sole producer of the StoriesInProgress increment, which a chapter's read mark moves too; and `AVote_NamesTheAnonymityShown_AndWhereThatHasChanged_IsSentAgainAsThePollIsNow` of `PollViewTests` passes however slowly its two clicks follow, where now the second has to come within a second of the refusal; and the cases of `CopyNames.Disambiguate` in `CustomListValidationsTests` hand it a set that tells capitals apart, as both its callers do
+- why: left by TA-0431, TA-0344, TA-0357 and TA-0484, seen by their second looks on 2026-12-24, and by TA-0283, seen by its own on 2026-12-25
+- code: TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs, TheCanalaveLibrary.Tests.Integration/StoryTaggingTests.cs, TheCanalaveLibrary.Tests.Integration/CompletionProducerTests.cs, TheCanalaveLibrary.Tests.RazorComponents/PollViewTests.cs, TheCanalaveLibrary.Tests.Unit/CustomListValidationsTests.cs
 - blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 
@@ -1504,8 +1504,8 @@ next id: TA-0491
 - code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor
 - added: 2026-12-25
 
-### TA-0490 · bug · A custom name that is also an official tag is not pointed out where it holds a letter that .NET and the database put in lower case differently
-- do: the story editor finds the official tag of the custom name typed, or the tag that name is linked to, whatever letters it holds, the name typed being put in lower case as the stored ones are
-- why: `FindOfficialTagByNameAsync` puts the name in lower case in .NET, which leaves `İ`, `ẞ` and the Kelvin sign as they are, and compares it with what the database made of the tag's name or of the linked one, so the tag `İlek` is not found for `İlek` and the author is not told of it; seen by TA-0283's finisher on 2026-12-25 in a throwaway integration test, and hidden on a Windows Postgres, which leaves these letters as they are too
-- code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs
+### TA-0490 · bug · A custom name that holds a letter which .NET and the database put in lower case differently is neither pointed out as an official tag nor linked to one
+- do: the story editor finds the official tag of the custom name typed, or the tag that name is linked to, whatever letters it holds, the name typed being put in lower case as the stored ones are; and linking such a name to a tag invites its authors, lists its stories and shows on its group and on the adoption page, as it does for any other name
+- why: `FindOfficialTagByNameAsync` puts the name in lower case in .NET, which leaves `İ`, `ẞ` and the Kelvin sign as they are, and compares it with what the database made of the tag's name or of the linked one, so the tag `İlek` is not found for `İlek` and the author is not told of it; seen by TA-0283's finisher on 2026-12-25 in a throwaway integration test, and hidden on a Windows Postgres, which leaves these letters as they are too; `ServerFanonWriteService` stores a link under the name so lowered as well, seen by that item's second look the same day over the API on a database of its own with the C.UTF-8 locale, where two authors used `Tarla` and `İlek` alike and linking the first invited both, the second nobody, with an empty list of stories; the group's and the adoption page's missing link by reading
+- code: TheCanalaveLibrary.Server/Tags/ServerFanonReadService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
 - added: 2026-12-25
