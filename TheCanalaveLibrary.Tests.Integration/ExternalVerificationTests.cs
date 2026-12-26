@@ -53,8 +53,12 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
         await svc.SubmitAccountForVerificationAsync(new AddExternalAccountRequest(
-            platformId, profileUrl ?? $"https://example-platform-{platformId}.test/users/{handle}", handle));
+            platformId, profileUrl ?? Reviewed(handle, platformId).ProfileUrl, handle));
     }
+
+    /// <summary>What the queue shows of an account submitted with <paramref name="handle"/> alone.</summary>
+    private static ReviewedAccountDto Reviewed(string handle, short platformId = 1) =>
+        new($"https://example-platform-{platformId}.test/users/{handle}", handle);
 
     private async Task<int> GetIdentityIdAsync(int userId, short platformId)
     {
@@ -74,7 +78,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
-        await svc.ApproveAccountVerificationAsync(identityId);
+        await svc.ApproveAccountVerificationAsync(identityId, Reviewed(handle, platformId));
     }
 
     // ── Account tier ─────────────────────────────────────────────────────────────
@@ -142,7 +146,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await using AsyncServiceScope modScope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService modSvc = modScope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
-        await modSvc.RejectAccountVerificationAsync(identityId, "Code not found on profile.");
+        await modSvc.RejectAccountVerificationAsync(identityId, Reviewed("gengarlover"), "Code not found on profile.");
 
         // Upsert — same (user, platform) pair, not a second row (unique index would reject a duplicate insert).
         await SubmitAccountAsync(_authorId, 1, "gengarlover");
@@ -233,7 +237,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
-        await svc.ApproveAccountVerificationAsync(identityId);
+        await svc.ApproveAccountVerificationAsync(identityId, Reviewed("gengarlover"));
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         ApplicationDbContext db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -257,7 +261,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
-        await svc.RejectAccountVerificationAsync(identityId, "Code not found on profile.");
+        await svc.RejectAccountVerificationAsync(identityId, Reviewed("gengarlover"), "Code not found on profile.");
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         ApplicationDbContext db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -271,6 +275,63 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
             && n.SourceUserId == null, "D5: the reviewing moderator is never named to the user");
     }
 
+    private async Task DecideAsync(int identityId, ReviewedAccountDto reviewed, bool reject)
+    {
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
+        IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
+        if (reject) await svc.RejectAccountVerificationAsync(identityId, reviewed, "Code not found on profile.");
+        else await svc.ApproveAccountVerificationAsync(identityId, reviewed);
+    }
+
+    [Theory]
+    [InlineData("mimikyulover", "https://example-platform-1.test/users/gengarlover", false)]
+    [InlineData("mimikyulover", "https://example-platform-1.test/users/gengarlover", true)]
+    [InlineData("gengarlover", "https://example-platform-1.test/users/mimikyulover", false)]
+    [InlineData("gengarlover", "https://example-platform-1.test/users/mimikyulover", true)]
+    public async Task AnAccountDecision_OnAnotherHandleOrAddressThanTheQueueShowed_ChangesNothing_AndSaysSo(
+        string handle, string profileUrl, bool reject)
+    {
+        await SubmitAccountAsync(_authorId, 1, "gengarlover");
+        await SubmitAccountAsync(_authorId, 1, handle, profileUrl);
+        UserExternalIdentity asked = await GetIdentityAsync();
+
+        await FluentActions.Invoking(() => DecideAsync(asked.UserExternalIdentityId, Reviewed("gengarlover"), reject))
+            .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*another address or handle*nothing was decided*");
+
+        (await GetIdentityAsync()).Should().BeEquivalentTo(asked, "nobody has looked at the new one");
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications.AnyAsync()).Should().BeFalse();
+
+        await DecideAsync(asked.UserExternalIdentityId, new(profileUrl, handle), reject);
+        (await GetIdentityAsync()).VerificationStatus.Should().Be(reject ? VerificationStatusEnum.Rejected : VerificationStatusEnum.Verified);
+    }
+
+    [Fact]
+    public async Task AnAccountApproval_WhileTheMemberChangesTheHandle_DoesNotVerifyTheNewOne()
+    {
+        await SubmitAccountAsync(_authorId, 1, "gengarlover");
+        int identityId = await GetIdentityIdAsync(_authorId, 1);
+
+        await FluentActions.Invoking(() => WhileUncommittedAsync(
+                $"UPDATE user_external_identities SET handle = 'mimikyulover' WHERE user_external_identity_id = {identityId}",
+                () => DecideAsync(identityId, Reviewed("gengarlover"), reject: false)))
+            .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*another address or handle*");
+
+        (await GetIdentityAsync()).VerificationStatus.Should().Be(VerificationStatusEnum.Unverified);
+    }
+
+    [Fact]
+    public async Task AnAccountDecision_OnARequestSentAgainAsItWas_Holds()
+    {
+        await SubmitAccountAsync(_authorId, 1, "gengarlover");
+        await SubmitAccountAsync(_authorId, 1, "gengarlover");
+
+        await DecideAsync(await GetIdentityIdAsync(_authorId, 1), Reviewed("gengarlover"), reject: false);
+
+        (await GetIdentityAsync()).VerificationStatus.Should().Be(VerificationStatusEnum.Verified);
+    }
+
     [Fact]
     public async Task AccountWrites_NonModerator_Throws()
     {
@@ -281,7 +342,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
 
-        Func<Task> act = () => svc.ApproveAccountVerificationAsync(identityId);
+        Func<Task> act = () => svc.ApproveAccountVerificationAsync(identityId, Reviewed("gengarlover"));
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
@@ -295,7 +356,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
 
-        await FluentActions.Invoking(() => svc.ApproveAccountVerificationAsync(999_999)).Should().ThrowAsync<KeyNotFoundException>();
+        await FluentActions.Invoking(() => svc.ApproveAccountVerificationAsync(999_999, Reviewed("x"))).Should().ThrowAsync<KeyNotFoundException>();
         await FluentActions.Invoking(() => svc.RejectLinkVerificationAsync(999_999, "x")).Should().ThrowAsync<KeyNotFoundException>();
     }
 
@@ -517,9 +578,9 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await using (AsyncServiceScope scope = Factory.Services.CreateAsyncScope())
         {
             IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
-            await svc.RejectAccountVerificationAsync(rejectedIdentity, "Wrong handle.");   // 77
-            await svc.ApproveLinkVerificationAsync(approvedLink);                             // 78
-            await svc.RejectLinkVerificationAsync(rejectedLink, "Not theirs.");              // 79
+            await svc.RejectAccountVerificationAsync(rejectedIdentity, Reviewed("modhandle2", 2), "Wrong handle."); // 77
+            await svc.ApproveLinkVerificationAsync(approvedLink);                                                   // 78
+            await svc.RejectLinkVerificationAsync(rejectedLink, "Not theirs.");                                    // 79
         }
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
@@ -546,9 +607,9 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await using (AsyncServiceScope scope = Factory.Services.CreateAsyncScope())
         {
             IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
-            await FluentActions.Invoking(() => svc.ApproveAccountVerificationAsync(identityId))
+            await FluentActions.Invoking(() => svc.ApproveAccountVerificationAsync(identityId, Reviewed("gengarlover")))
                 .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*already handled*");
-            await FluentActions.Invoking(() => svc.RejectAccountVerificationAsync(identityId, "Second look."))
+            await FluentActions.Invoking(() => svc.RejectAccountVerificationAsync(identityId, Reviewed("gengarlover"), "Second look."))
                 .Should().ThrowAsync<ExternalVerificationValidationException>().WithMessage("*already handled*");
         }
 

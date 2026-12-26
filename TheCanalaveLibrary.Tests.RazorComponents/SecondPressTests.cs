@@ -333,7 +333,7 @@ public class SecondPressTests
             new(typeof(ModSubmissionsPage), [], "RejectStoryAsync", "ConfirmRejectAsync", c => [of<ModSubmissionsPage>(c).Submissions![0].StoryId], noStories,
                 Press("Reject"), GiveReason),
             new(typeof(ModSubmissionsPage), [], "ApproveAccountVerificationAsync", "ApproveAccountAsync",
-                c => [of<ModSubmissionsPage>(c).PendingAccounts![0].UserExternalIdentityId], noAccounts, Press("Imports")),
+                c => [of<ModSubmissionsPage>(c).PendingAccounts![0]], noAccounts, Press("Imports")),
             new(typeof(ModSubmissionsPage), [], "RejectAccountVerificationAsync", "ConfirmRejectAccountAsync",
                 c => [of<ModSubmissionsPage>(c).PendingAccounts![0].UserExternalIdentityId], noAccounts, Press("Imports"), Press("Reject"), GiveReason),
             new(typeof(ModSubmissionsPage), [], "ApproveLinkVerificationAsync", "ApproveLinkAsync",

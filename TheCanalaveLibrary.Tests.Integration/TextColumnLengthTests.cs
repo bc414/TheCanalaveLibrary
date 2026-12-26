@@ -63,7 +63,7 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         ["UserExternalIdentity.Handle · SubmitAccount"] = (_, s, text) => Get<IExternalVerificationWriteService>(s)
             .SubmitAccountForVerificationAsync(new(1, "https://a.test/", text)),
         ["UserExternalIdentity.RejectionReason · RejectAccount"] = (_, s, text) =>
-            Get<IExternalVerificationWriteService>(s).RejectAccountVerificationAsync(0, text),
+            Get<IExternalVerificationWriteService>(s).RejectAccountVerificationAsync(0, new("https://a.test/", "handle"), text),
 
         ["Report.Notes · SubmitReport"] = (t, s, text) => Get<IReportSubmissionService>(s)
             .SubmitReportAsync(new(ReportedEntityType.User, t._otherId, 1, text)),

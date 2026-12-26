@@ -68,12 +68,14 @@ public class ExternalVerificationEndpointsTests(PostgresFixture postgres) : Inte
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    // ── A moderator's reason binds from the JSON body: the real client over HTTP ──
+    // ── What a moderator decides on, and their reason, bind from the JSON body: the real client over HTTP ──
 
     private const string Reason = "Quoting the profile: \"not me & never was\", see #3?";
 
-    [Fact]
-    public async Task RejectAccount_BindsTheReasonFromTheBody()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Reason)]
+    public async Task AnAccountDecision_BindsTheAccountShown_AndTheReason_FromTheBody(string? reason)
     {
         int authorId = await SeedUserAsync("author");
         int modId = await SeedUserAsync("mod");
@@ -81,18 +83,21 @@ public class ExternalVerificationEndpointsTests(PostgresFixture postgres) : Inte
         using (IServiceScope scope = Factory.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
                 .SubmitAccountForVerificationAsync(new AddExternalAccountRequest(1, "https://example-platform-1.test/users/x", "x"));
-        int identityId;
-        using (IServiceScope scope = Factory.Services.CreateScope())
-            identityId = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserExternalIdentities
-                .Where(i => i.UserId == authorId).Select(i => i.UserExternalIdentityId).SingleAsync();
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
+        ClientExternalVerificationWriteService client = new(Factory.CreateClient());
+        PendingAccountVerificationDto pending = (await client.GetPendingAccountVerificationsAsync()).Single();
+        Task decideAsync(string handle) => reason is null
+            ? client.ApproveAccountVerificationAsync(pending.UserExternalIdentityId, new(pending.ProfileUrl, handle))
+            : client.RejectAccountVerificationAsync(pending.UserExternalIdentityId, new(pending.ProfileUrl, handle), reason);
 
-        await new ClientExternalVerificationWriteService(Factory.CreateClient()).RejectAccountVerificationAsync(identityId, Reason);
+        await FluentActions.Invoking(() => decideAsync("another")).Should().ThrowAsync<ExternalVerificationValidationException>()
+            .WithMessage($"{pending.UserName} has given another address or handle for {pending.PlatformName} since you saw this request, *");
+        await decideAsync(pending.Handle);
 
         using IServiceScope verify = Factory.Services.CreateScope();
-        (await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserExternalIdentities
-                .Where(i => i.UserExternalIdentityId == identityId).Select(i => i.RejectionReason).SingleAsync())
-            .Should().Be(Reason);
+        UserExternalIdentity stored = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserExternalIdentities.SingleAsync();
+        stored.VerificationStatus.Should().Be(reason is null ? VerificationStatusEnum.Verified : VerificationStatusEnum.Rejected);
+        stored.RejectionReason.Should().Be(reason);
     }
 
     [Fact]

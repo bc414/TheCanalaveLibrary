@@ -15,8 +15,8 @@ public sealed class EmptyExternalVerificationWriteService : IExternalVerificatio
     public Task<string> EnsureMyVerificationCodeAsync() => throw new NotImplementedException();
     public Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request) => throw new NotImplementedException();
     public Task RequestLinkVerificationAsync(int storyExternalLinkId) => throw new NotImplementedException();
-    public Task ApproveAccountVerificationAsync(int userExternalIdentityId) => throw new NotImplementedException();
-    public Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason) => throw new NotImplementedException();
+    public Task ApproveAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed) => throw new NotImplementedException();
+    public Task RejectAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed, string reason) => throw new NotImplementedException();
     public Task ApproveLinkVerificationAsync(int storyExternalLinkId) => throw new NotImplementedException();
     public Task RejectLinkVerificationAsync(int storyExternalLinkId, string reason) => throw new NotImplementedException();
 }

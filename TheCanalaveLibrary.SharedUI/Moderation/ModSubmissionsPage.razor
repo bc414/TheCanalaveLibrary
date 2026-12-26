@@ -28,7 +28,8 @@
    reject on either fires the matching notification; a rejected link is NOT hidden publicly
    (settled 2026-07-24 — hiding reads as an accusation). Both act only on a request still pending
    and refuse with an ExternalVerificationValidationException otherwise ("already handled"), on
-   which the queue reloads, as on the Stories tab.
+   which the queue reloads, as on the Stories tab. An account is decided on only with the address and
+   the handle its row showed; changed since, it is refused the same way.
 
    [PersistentState] on all three queues avoids the prerender→interactive double fetch; persisted
    payload = rendered content, mod-gated page (layer5-wasm.md §"Avoiding the double fetch"). *@
@@ -148,13 +149,13 @@
                                         <button type="button"
                                                 class="rounded-md bg-(--color-success)/15 px-3 py-1 text-sm text-(--color-success) ring-1 ring-(--color-success)/30 transition-colors hover:bg-(--color-success)/25 disabled:opacity-50"
                                                 disabled="@(_actingAccountId is not null)"
-                                                @onclick="() => ApproveAccountAsync(acc.UserExternalIdentityId)">
+                                                @onclick="() => ApproveAccountAsync(acc)">
                                             Approve
                                         </button>
                                         <button type="button"
                                                 class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                                 disabled="@(_actingAccountId is not null)"
-                                                @onclick="() => OpenReject(_accountReject, acc.UserExternalIdentityId, _actingAccountId)">
+                                                @onclick="() => OpenAccountReject(acc)">
                                             Reject
                                         </button>
                                     </div>
@@ -270,6 +271,13 @@
 
     private int? _actingAccountId;
     private readonly RejectReasonState _accountReject = new();
+    private PendingAccountVerificationDto? _accountToReject; // as its row was when the panel was opened: a reload may change it
+
+    /// <summary>How long after a refused approval a press is taken for a double click's second one, which Windows can be set to
+    /// wait 0.9 seconds for. Tests set it.</summary>
+    [Parameter] public TimeSpan DoubleClickTime { get; set; } = TimeSpan.FromSeconds(1);
+
+    private System.Diagnostics.Stopwatch? _sinceAccountRefusal; // started once the queue was read again
 
     private int? _actingLinkId;
     private readonly RejectReasonState _linkReject = new();
@@ -403,22 +411,36 @@
 
     // ── Imports tab — account tier (WU39) ─────────────────────────────────────────
 
-    private async Task ApproveAccountAsync(int userExternalIdentityId)
+    private static ReviewedAccountDto Reviewed(PendingAccountVerificationDto shown) => new(shown.ProfileUrl, shown.Handle);
+
+    private void OpenAccountReject(PendingAccountVerificationDto shown)
     {
-        if (_actingAccountId is not null || PendingAccounts?.Any(a => a.UserExternalIdentityId == userExternalIdentityId) is not true) return;
-        _actingAccountId = userExternalIdentityId;
+        if (_actingAccountId is null) _accountToReject = shown;
+        OpenReject(_accountReject, shown.UserExternalIdentityId, _actingAccountId);
+    }
+
+    private async Task ApproveAccountAsync(PendingAccountVerificationDto shown)
+    {
+        // The second click of a double click is no answer to a refusal nobody has read yet: it would approve the account
+        // as it is now, or the row that took its place.
+        if (_sinceAccountRefusal?.Elapsed < DoubleClickTime) return;
+        if (_actingAccountId is not null || PendingAccounts?.Any(a => a.UserExternalIdentityId == shown.UserExternalIdentityId) is not true) return;
+        _actingAccountId = shown.UserExternalIdentityId;
         _accountReject.SetError(null);
         _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
-            await ExternalVerificationService.ApproveAccountVerificationAsync(userExternalIdentityId);
+            await ExternalVerificationService.ApproveAccountVerificationAsync(shown.UserExternalIdentityId, Reviewed(shown));
             await AccountsLoader.ReloadAsync(ReadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
-            // Already handled elsewhere: show why, and reload so the handled row disappears.
+            // Already handled elsewhere, or changed by the member: show why, and reload so the row goes or is as it is now.
+            // A reason typed in this row's reject panel was about the account as it was.
+            if (_accountReject.RejectingId == shown.UserExternalIdentityId) _accountReject.Cancel();
             _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
+            _sinceAccountRefusal = System.Diagnostics.Stopwatch.StartNew();
         }
         catch (Exception ex)
         {
@@ -436,13 +458,15 @@
         _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
-            await ExternalVerificationService.RejectAccountVerificationAsync(userExternalIdentityId, _accountReject.Reason!);
+            await ExternalVerificationService.RejectAccountVerificationAsync(
+                userExternalIdentityId, Reviewed(_accountToReject!), _accountReject.Reason!);
             _accountReject.Cancel();
             await AccountsLoader.ReloadAsync(ReadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
-            // Already handled elsewhere — the panel closes with its row, so the message moves to the queue-level slot.
+            // Already handled elsewhere, the panel closing with its row, or changed by the member, the reason being about
+            // the account as it was: the message moves to the queue-level slot.
             _accountReject.Cancel();
             _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);

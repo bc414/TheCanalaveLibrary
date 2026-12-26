@@ -253,7 +253,7 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
         await AddAsync(identity);
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await LosingTheReplyAsync<ServerExternalVerificationWriteService>(
-            svc => svc.ApproveAccountVerificationAsync(identity.UserExternalIdentityId));
+            svc => svc.ApproveAccountVerificationAsync(identity.UserExternalIdentityId, new(identity.ProfileUrl, identity.Handle)));
         (await NotificationsAsync(_authorId, NotificationTypeEnum.ExternalAccountVerified)).Should().Be(1);
     }
 

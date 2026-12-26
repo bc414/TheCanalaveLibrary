@@ -40,19 +40,19 @@ public sealed class ClientExternalVerificationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task ApproveAccountVerificationAsync(int userExternalIdentityId)
+    // The account reviewed and a moderator's reason are the JSON body, never the query string: a URL is
+    // what proxies and access logs record.
+    public async Task ApproveAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed)
     {
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/external-verification/accounts/{userExternalIdentityId}/approve", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/external-verification/accounts/{userExternalIdentityId}/approve", reviewed);
         await ThrowIfWriteFailedAsync(response);
     }
 
-    // A moderator's reason is the JSON body, never the query string: a URL is what proxies and
-    // access logs record.
-    public async Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason)
+    public async Task RejectAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed, string reason)
     {
         HttpResponseMessage response = await Http.PostAsJsonAsync(
-            $"api/external-verification/accounts/{userExternalIdentityId}/reject", reason);
+            $"api/external-verification/accounts/{userExternalIdentityId}/reject", new RejectAccountRequest(reviewed, reason));
         await ThrowIfWriteFailedAsync(response);
     }
 

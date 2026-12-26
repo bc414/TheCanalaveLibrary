@@ -108,28 +108,32 @@ public class ClientExternalVerificationServiceTests
 
     // ── Writes — moderator ────────────────────────────────────────────────────
 
+    private static readonly ReviewedAccountDto Reviewed = new("https://archiveofourown.org/users/gengarlover", "gengarlover");
+
     [Fact]
-    public async Task ApproveAccountVerificationAsync_PostsApproveRoute()
+    public async Task ApproveAccountVerificationAsync_PostsApproveRoute_WithTheAccountReviewed()
     {
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
-        await svc.ApproveAccountVerificationAsync(7);
+        await svc.ApproveAccountVerificationAsync(7, Reviewed);
 
         handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/api/external-verification/accounts/7/approve");
+        (await handler.LastRequest.Content!.ReadFromJsonAsync<ReviewedAccountDto>()).Should().Be(Reviewed);
     }
 
     [Fact]
-    public async Task RejectAccountVerificationAsync_PostsRejectRoute_WithTheReasonAsTheJsonBody()
+    public async Task RejectAccountVerificationAsync_PostsRejectRoute_WithTheReasonInTheJsonBody()
     {
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
-        await svc.RejectAccountVerificationAsync(7, "Code not found on profile.");
+        await svc.RejectAccountVerificationAsync(7, Reviewed, "Code not found on profile.");
 
         handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/api/external-verification/accounts/7/reject",
             "a moderator's reason never travels in the URL");
-        (await handler.LastRequest.Content!.ReadFromJsonAsync<string>()).Should().Be("Code not found on profile.");
+        (await handler.LastRequest.Content!.ReadFromJsonAsync<RejectAccountRequest>())
+            .Should().Be(new RejectAccountRequest(Reviewed, "Code not found on profile."));
     }
 
     [Fact]
@@ -164,7 +168,7 @@ public class ClientExternalVerificationServiceTests
         var handler = new CannedHandler(HttpStatusCode.Unauthorized, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.ApproveAccountVerificationAsync(7);
+        Func<Task> act = () => svc.ApproveAccountVerificationAsync(7, Reviewed);
 
         // WU-ErrorHandling2 (2026-07-30): 401 is a session signal, not authorization denial.
         await act.Should().ThrowAsync<SessionExpiredException>();
@@ -176,7 +180,7 @@ public class ClientExternalVerificationServiceTests
         var handler = new CannedHandler(HttpStatusCode.Forbidden, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.ApproveAccountVerificationAsync(7);
+        Func<Task> act = () => svc.ApproveAccountVerificationAsync(7, Reviewed);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }

@@ -79,14 +79,15 @@ public static class ExternalVerificationEndpoints
         // ── Writes — moderator, account tier ──────────────────────────────────────
 
         group.MapPost("/accounts/{userExternalIdentityId:int}/approve",
-                (IExternalVerificationWriteService svc, int userExternalIdentityId) =>
-                    EndpointHelpers.NoContentAsync(() => svc.ApproveAccountVerificationAsync(userExternalIdentityId)))
+                (IExternalVerificationWriteService svc, int userExternalIdentityId, ReviewedAccountDto reviewed) =>
+                    EndpointHelpers.NoContentAsync(() => svc.ApproveAccountVerificationAsync(userExternalIdentityId, reviewed)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
-        // The reason is a JSON string body, never the query, like every moderator reason (ModerationEndpoints).
+        // The reason is in the JSON body, never the query, like every moderator reason (ModerationEndpoints).
         group.MapPost("/accounts/{userExternalIdentityId:int}/reject",
-                (IExternalVerificationWriteService svc, int userExternalIdentityId, [FromBody] string reason) =>
-                    EndpointHelpers.NoContentAsync(() => svc.RejectAccountVerificationAsync(userExternalIdentityId, reason)))
+                (IExternalVerificationWriteService svc, int userExternalIdentityId, RejectAccountRequest request) =>
+                    EndpointHelpers.NoContentAsync(() =>
+                        svc.RejectAccountVerificationAsync(userExternalIdentityId, request.Reviewed, request.Reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // ── Writes — moderator, per-link tier ─────────────────────────────────────

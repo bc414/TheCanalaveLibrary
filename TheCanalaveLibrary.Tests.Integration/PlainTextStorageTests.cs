@@ -137,7 +137,8 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
             return db.SaveChangesAsync();
         });
 
-        await CallAsync<IExternalVerificationWriteService>(s => s.RejectAccountVerificationAsync(account.UserExternalIdentityId, Typed));
+        await CallAsync<IExternalVerificationWriteService>(s =>
+            s.RejectAccountVerificationAsync(account.UserExternalIdentityId, new(account.ProfileUrl, account.Handle), Typed));
         await CallAsync<IExternalVerificationWriteService>(s => s.RejectLinkVerificationAsync(link.StoryExternalLinkId, Typed));
 
         (await ReadAsync(db => db.UserExternalIdentities.Select(i => i.RejectionReason))).Should().Be(Kept);

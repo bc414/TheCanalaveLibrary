@@ -26,11 +26,11 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
     /// </summary>
     Task RequestLinkVerificationAsync(int storyExternalLinkId);
 
-    /// <summary>Moderator-only: confirms the code was found on the profile URL, flips the account-tier identity to <c>Verified</c>.</summary>
-    Task ApproveAccountVerificationAsync(int userExternalIdentityId);
+    /// <summary>Moderator-only: confirms the code was found on the profile URL, flips the account-tier identity to <c>Verified</c>. An account the member has since asked for with another address or handle than <paramref name="reviewed"/> is left as it is, with an <see cref="ExternalVerificationValidationException"/>, here and in <see cref="RejectAccountVerificationAsync"/>.</summary>
+    Task ApproveAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed);
 
     /// <summary>Moderator-only: the code was not found (or didn't match) — flips to <c>Rejected</c> with a reason the author can act on; an over-long one is an <see cref="ExternalVerificationValidationException"/>, here and in <see cref="RejectLinkVerificationAsync"/>.</summary>
-    Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason);
+    Task RejectAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed, string reason);
 
     /// <summary>Moderator-only: confirms the linked story's listed author matches the confirmed account handle — flips the link's <see cref="VerificationStatusEnum"/> to <c>Verified</c>.</summary>
     Task ApproveLinkVerificationAsync(int storyExternalLinkId);

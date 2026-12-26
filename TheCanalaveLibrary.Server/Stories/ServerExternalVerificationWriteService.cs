@@ -158,10 +158,10 @@ public class ServerExternalVerificationWriteService(
 
     // ── Moderator — account tier ──────────────────────────────────────────────────
 
-    public async Task ApproveAccountVerificationAsync(int userExternalIdentityId)
+    public async Task ApproveAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed)
     {
         int modId = ActiveUser.RequireModerator();
-        int userId = await DecideAccountAsync(userExternalIdentityId, modId, VerificationStatusEnum.Verified, reason: null);
+        int userId = await DecideAccountAsync(userExternalIdentityId, reviewed, modId, VerificationStatusEnum.Verified, reason: null);
 
         // Never the acting moderator (a moderator reviewing their own account): no receipt for their
         // own act — the job drop-self did before an owner ruling null-sourced the band (layer2-services.md).
@@ -169,12 +169,12 @@ public class ServerExternalVerificationWriteService(
         catch (Exception ex) { logger.LogWarning(ex, "ExternalAccountVerified notification failed for identity {Id}", userExternalIdentityId); }
     }
 
-    public async Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason)
+    public async Task RejectAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed, string reason)
     {
         int modId = ActiveUser.RequireModerator();
         reason = PlainText.Stored(reason, "The reason"); // stored set-based in DecideAccountAsync
         EnsureReasonFits(reason);
-        int userId = await DecideAccountAsync(userExternalIdentityId, modId, VerificationStatusEnum.Rejected, reason);
+        int userId = await DecideAccountAsync(userExternalIdentityId, reviewed, modId, VerificationStatusEnum.Rejected, reason);
 
         try { if (userId != modId) await notifications.NotifyExternalAccountRejectedAsync(userId); }
         catch (Exception ex) { logger.LogWarning(ex, "ExternalAccountRejected notification failed for identity {Id}", userExternalIdentityId); }
@@ -182,31 +182,36 @@ public class ServerExternalVerificationWriteService(
 
     /// <summary>
     /// Records a moderator's decision on an account request still pending (Unverified, what the queue
-    /// lists) and returns the account owner's id. The update is conditional on it, so a double click, a
-    /// second moderator or a reject over a verified account changes nothing and refuses before any
-    /// notification is sent.
+    /// lists) for what the moderator saw, and returns the account owner's id. The update is conditional on
+    /// both, so a double click, a second moderator, a reject over a verified account or an address or handle
+    /// that nobody has looked at changes nothing and refuses before any notification is sent.
     /// </summary>
-    private async Task<int> DecideAccountAsync(int userExternalIdentityId, int modId, VerificationStatusEnum outcome, string? reason)
+    private async Task<int> DecideAccountAsync(
+        int userExternalIdentityId, ReviewedAccountDto reviewed, int modId, VerificationStatusEnum outcome, string? reason)
     {
-        int userId = await writeDb.UserExternalIdentities
-            .Where(i => i.UserExternalIdentityId == userExternalIdentityId)
-            .Select(i => (int?)i.UserId)
+        IQueryable<UserExternalIdentity> request = writeDb.UserExternalIdentities
+            .Where(i => i.UserExternalIdentityId == userExternalIdentityId);
+        IQueryable<UserExternalIdentity> pending = request.Where(i => i.VerificationStatus == VerificationStatusEnum.Unverified);
+        var account = await request
+            .Select(i => new { i.UserId, i.User.UserName, Platform = i.ExternalPlatform.Name })
             .SingleOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Verification request {userExternalIdentityId} was not found.");
 
         DateTime now = DateTime.UtcNow;
-        int affected = await WriteTransaction.RunAsync(writeDb, () => writeDb.UserExternalIdentities
-            .Where(i => i.UserExternalIdentityId == userExternalIdentityId
-                        && i.VerificationStatus == VerificationStatusEnum.Unverified)
+        int affected = await WriteTransaction.RunAsync(writeDb, () => pending
+            .Where(i => i.ProfileUrl == reviewed.ProfileUrl && i.Handle == reviewed.Handle)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(i => i.VerificationStatus, outcome)
                 .SetProperty(i => i.DateReviewed, now)
                 .SetProperty(i => i.ReviewedByModeratorUserId, modId)
                 .SetProperty(i => i.RejectionReason, reason)));
         if (affected == 0)
-            throw new ExternalVerificationValidationException(["This account verification was already handled."]);
+            throw new ExternalVerificationValidationException([await pending.AnyAsync()
+                ? $"{account.UserName} has given another address or handle for {account.Platform} since you saw this request, "
+                    + "so nothing was decided. Open the profile again before you decide."
+                : "This account verification was already handled."]);
 
-        return userId;
+        return account.UserId;
     }
 
     // ── Moderator — per-link tier ─────────────────────────────────────────────────
@@ -244,7 +249,8 @@ public class ServerExternalVerificationWriteService(
 
     /// <summary>
     /// The per-link twin of <see cref="DecideAccountAsync"/>: pending is Unverified with a request on
-    /// record. Unlike the link queue, it does not re-check that the author's account is still verified:
+    /// record. It takes no address: another one is another row (<see cref="ServerStoryWriteService"/>'s
+    /// update). Unlike the link queue, it does not re-check that the author's account is still verified:
     /// a link already verified stays so when its author re-submits that account, so a decision racing
     /// the re-submit leaves no state that could not arise anyway. Returns the link's story and its author.
     /// </summary>

@@ -31,6 +31,12 @@ public record PendingAccountVerificationDto(
     string VerificationCode,
     DateTime DateRequested);
 
+/// <summary>What a moderator decided on: the address and the handle as the queue showed them, which the member may have changed since.</summary>
+public record ReviewedAccountDto(string ProfileUrl, string Handle);
+
+/// <summary>Body of <c>POST /api/external-verification/accounts/{id}/reject</c>.</summary>
+public record RejectAccountRequest(ReviewedAccountDto Reviewed, string Reason);
+
 /// <summary>One pending per-link request in the moderator queue — the mod opens <see cref="StoryUrl"/> or <see cref="LinkUrl"/> and compares the linked story's author to <see cref="AccountHandle"/>.</summary>
 public record PendingLinkVerificationDto(
     int StoryExternalLinkId,

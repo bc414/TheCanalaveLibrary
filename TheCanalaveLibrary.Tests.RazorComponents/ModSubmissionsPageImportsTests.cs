@@ -68,7 +68,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
         await cut.FindButton("Approve").ClickAsync(new());
 
-        _verification.ApprovedAccountId.Should().Be(7);
+        _verification.ApprovedAccount.Should().Be((7, new ReviewedAccountDto("https://archiveofourown.org/users/gengarlover", "gengarlover")));
         cut.Markup.Should().Contain("No pending account verifications.");
     }
 
@@ -226,6 +226,86 @@ public class ModSubmissionsPageImportsTests : BunitContext
         cut.Markup.Should().Contain(link ? "No pending link verifications." : "No pending account verifications.");
     }
 
+    [Theory]
+    [InlineData(false)] // approve
+    [InlineData(true)]  // reject
+    public async Task AnAccountChangedSinceItsRowWasShown_IsRefused_AndShownAsItIsNow(bool reject)
+    {
+        SeedOneRow(link: false);
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        _verification.PendingAccounts = [_verification.PendingAccounts[0] with { Handle = "someone-else" }];
+
+        await DecideAsync(cut, reject);
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("This request has changed.");
+        cut.Markup.Should().Contain("Handle: someone-else");
+        (_verification.ApprovedAccount, _verification.RejectedAccount).Should().Be((null, null));
+    }
+
+    [Fact]
+    public async Task ADoubleClickOnApprove_DoesNotApproveTheAccountAsTheRefusalShowsIt()
+    {
+        SeedOneRow(link: false);
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        cut.Instance.DoubleClickTime.Should().Be(TimeSpan.FromSeconds(1));
+        cut.Render(p => p.Add(c => c.DoubleClickTime, TimeSpan.MaxValue));
+        _verification.PendingAccounts = [_verification.PendingAccounts[0] with { Handle = "someone-else" }];
+
+        await cut.FindButton("Approve").ClickAsync(new());
+        await cut.FindButton("Approve").ClickAsync(new());
+
+        _verification.ApprovedAccount.Should().BeNull("nobody has read the refusal yet");
+        cut.Find("[role=alert]").TextContent.Should().Contain("This request has changed.");
+
+        cut.Render(p => p.Add(c => c.DoubleClickTime, TimeSpan.Zero)); // that time is over
+        await cut.FindButton("Approve").ClickAsync(new());
+
+        _verification.ApprovedAccount!.Value.Reviewed.Handle.Should().Be("someone-else");
+    }
+
+    [Fact]
+    public async Task ARejectReason_IsForTheAccountAsItWasWhenThePanelWasOpened()
+    {
+        SeedOneRow(link: false);
+        PendingAccountVerificationDto shown = _verification.PendingAccounts[0];
+        _verification.PendingAccounts.Add(shown with { UserExternalIdentityId = 8, UserName = "other" });
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        await cut.FindButton("Reject").ClickAsync(new());
+        await cut.Find("textarea").ChangeAsync(new() { Value = "Not theirs." });
+
+        // The queue is read again under the open panel, by the other row's approval.
+        _verification.PendingAccounts[0] = shown with { Handle = "someone-else" };
+        await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
+        cut.Markup.Should().Contain("Handle: someone-else");
+        await cut.FindButton("Confirm reject").ClickAsync(new());
+
+        _verification.RejectedAccount.Should().BeNull();
+        cut.Find("[role=alert]").TextContent.Should().Contain("This request has changed.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARefusedApproval_ClosesTheRejectPanelOfItsOwnRowAlone(bool ownRow)
+    {
+        SeedOneRow(link: false);
+        PendingAccountVerificationDto first = _verification.PendingAccounts[0];
+        _verification.PendingAccounts.Add(first with { UserExternalIdentityId = 8, UserName = "other" });
+        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
+        await cut.FindButton("Reject").ClickAsync(new());
+        await cut.Find("textarea").ChangeAsync(new() { Value = "Not theirs." });
+        int approved = ownRow ? 0 : 1;
+        _verification.PendingAccounts[approved] = _verification.PendingAccounts[approved] with { Handle = "someone-else" };
+
+        await cut.FindAll("button").Where(b => b.TextContent.Trim() == "Approve").ElementAt(approved).ClickAsync(new());
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("This request has changed.");
+        cut.FindAll("textarea").Should().HaveCount(ownRow ? 0 : 1);
+        if (ownRow) return;
+        await cut.FindButton("Confirm reject").ClickAsync(new());
+        _verification.RejectedAccount.Should().Be((7, "Not theirs."), "that account is as the moderator saw it");
+    }
+
     [Fact]
     public async Task ImportsTab_ARefusal_ThenTheReloadFails_KeepsTheMessage_AndTheQueue()
     {
@@ -324,7 +404,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         public List<PendingAccountVerificationDto> PendingAccounts { get; set; } = [];
         public List<PendingLinkVerificationDto> PendingLinks { get; set; } = [];
 
-        public int? ApprovedAccountId { get; private set; }
+        public (int Id, ReviewedAccountDto Reviewed)? ApprovedAccount { get; private set; }
         public (int Id, string Reason)? RejectedAccount { get; private set; }
         public int? ApprovedLinkId { get; private set; }
         public (int Id, string Reason)? RejectedLink { get; private set; }
@@ -378,18 +458,27 @@ public class ModSubmissionsPageImportsTests : BunitContext
         public Task RequestLinkVerificationAsync(int storyExternalLinkId) =>
             throw new NotImplementedException("Not exercised by ModSubmissionsPage.");
 
-        public Task ApproveAccountVerificationAsync(int userExternalIdentityId)
+        /// <summary>As the server does, where a test has changed the queue since the page read it.</summary>
+        private void ThrowIfChanged(int id, ReviewedAccountDto reviewed)
+        {
+            if (PendingAccounts.Any(a => a.UserExternalIdentityId == id && (a.ProfileUrl, a.Handle) != (reviewed.ProfileUrl, reviewed.Handle)))
+                throw new ExternalVerificationValidationException(["This request has changed."]);
+        }
+
+        public Task ApproveAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed)
         {
             ThrowIfAlreadyHandled();
-            ApprovedAccountId = userExternalIdentityId;
+            ThrowIfChanged(userExternalIdentityId, reviewed);
+            ApprovedAccount = (userExternalIdentityId, reviewed);
             PendingAccounts = PendingAccounts.Where(a => a.UserExternalIdentityId != userExternalIdentityId).ToList();
             return Task.CompletedTask;
         }
 
-        public Task RejectAccountVerificationAsync(int userExternalIdentityId, string reason)
+        public Task RejectAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed, string reason)
         {
             if (RejectException is not null) throw RejectException;
             ThrowIfAlreadyHandled();
+            ThrowIfChanged(userExternalIdentityId, reviewed);
             RejectedAccount = (userExternalIdentityId, reason);
             PendingAccounts = PendingAccounts.Where(a => a.UserExternalIdentityId != userExternalIdentityId).ToList();
             return Task.CompletedTask;
