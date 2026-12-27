@@ -122,7 +122,7 @@ circuits go by that one until a session renewed since asks something of it, whic
 ## 9. The sessions that were logged out — needs the shared store
 
 `EndedSessions` keeps in process memory which sessions have ended, for the pages the browser still has open on a
-circuit. At N≥2 a page on another node than the one that took the log-out goes on as the member for as long as it is
-open, and that node takes a copy of the cookie, as every node does after a restart.
+circuit. At N≥2 a page on another node than the one that took the log-out goes on as the member until its half-hourly
+check asks the browser, and that node takes a copy of the cookie, as every node does after a restart.
 
 **Action, whenever N≥2 happens:** move it to the store the signal buffers move to (§3).

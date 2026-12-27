@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0084
+next id: DF-0085
 
 ## Entries
 
@@ -474,13 +474,13 @@ next id: DF-0084
 
 ### DF-0081 · unseen · Which open pages stay signed in once the account has a new password
 - default: at its next stamp check, a page that runs on the server stays only where its browser shows that the session cookie it holds by then has the account's new stamp, as the one the change was made in does; every other page ends, one opened with a copy of the old cookie among them, and so does one whose browser gives no answer for some minutes; nothing kept on the server ever stands in for that answer
-- why: a new password is what a member has against someone who took their session, and that one's open pages belong to the same session as the member's own, so anything the server remembers of the session would keep both; the cost is a request by the browser, once every half hour, from each page that was open at the change
+- why: a new password is what a member has against someone who took their session, and that one's open pages belong to the same session as the member's own, so anything the server remembers of the session would keep both
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-27
 
 ### DF-0082 · unseen · What ends when a member logs out, and what stays on the screen of a page left open
 - default: that one session ends, never the member's sessions in other browsers, and another member's sign-in in the same browser ends it too; from then on nothing is saved or read in the member's name, for a page opened with it or for whoever sends its cookie, but a page left open goes on showing what it showed, the member's name and private content included, until it is left, loaded anew or comes to its half-hourly check
-- why: a page on the server and a copy of the cookie cannot tell that the browser has dropped it, so on a shared computer the next person went on as the member; signed out at the log-out itself, an open page would lose what was being typed in it to a log-out in another tab, and the page in WebAssembly stays on screen as well
+- why: a page on the server learns only at its half-hourly check that the browser has dropped the cookie, and a copy of the cookie never does, so on a shared computer the next person went on as the member; signed out at the log-out itself, an open page would lose what was being typed in it to a log-out in another tab, and the page in WebAssembly stays on screen as well
 - code: TheCanalaveLibrary.Server/Identity/EndedSessions.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/ServerActiveUserContext.cs, TheCanalaveLibrary.Server/Identity/EndedSessionCircuitHandler.cs, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-27
 
@@ -488,4 +488,10 @@ next id: DF-0084
 - default: it does not: which sessions have ended is kept in the site's memory alone, so after a restart a copy of a logged-out cookie signs its holder in again, and for as long as they keep using it, until the account has a new password
 - why: no open page outlives a restart and the browser has dropped its own cookie, so what a record in the database would add, at a read for every request, is the end of a copy that someone has taken, and a new password ends that for good
 - code: TheCanalaveLibrary.Server/Identity/EndedSessions.cs, TheCanalaveLibrary.Server/Program.cs
+- taken: 2026-12-27
+
+### DF-0084 · unseen · Which open pages go on as the member once their browser no longer holds the session
+- default: a page that runs on the server, whose session was not logged out and whose account has had no new stamp since it was opened, ends at its half-hourly check where its browser shows that it holds no live session of the member's with the account's present stamp, its cookies having been cleared or the session having run out; it stays where the browser holds one, a later one included, and where the browser gives no answer, which is asked for again at the next check; until its check it goes on reading and saving as the member
+- why: nothing tells the site that a browser has lost its cookie, so on a shared computer the next person went on as the member in a tab left open for as long as that was; ended for want of an answer, a page would lose what is typed in it to an error on the way, while whoever can keep the answer back could as well give a false one, the stamp being in the page; the cost is a request from each open page every half hour
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-27

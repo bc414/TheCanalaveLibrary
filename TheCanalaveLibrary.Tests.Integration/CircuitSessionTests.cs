@@ -20,8 +20,9 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// A page that runs on the server ends with the session's cookie, though its circuit never sees that: within the half hour
-/// of the change that ends the session, however late in it the page was opened, and not where the session has changed the
-/// password itself; and at once where its browser has logged out. The circuit is stood in for by what it has of the sign-in.
+/// of the change that ends the session, however late in it the page was opened, or of the browser losing it, and not where the
+/// session has changed the password itself; and at once where its browser has logged out. The circuit is stood in for by what
+/// it has of the sign-in.
 /// Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
@@ -67,7 +68,7 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         {
             ["Input.OldPassword"] = "Password123!", ["Input.NewPassword"] = "Password456!", ["Input.ConfirmPassword"] = "Password456!",
         })).Headers.Location!.AbsolutePath.Should().Be("/Account/Manage/ChangePassword");
-        using Page ownPage = Open(before, own, losesTheFirstQuestion: true),
+        using Page ownPage = Open(before, own, failures: () => throw new TaskCanceledException()),
             othersPage = Open(other.Session(), other),
             copysPage = Open(copy.Session(), copy);
 
@@ -80,6 +81,93 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         await Task.Delay(1500);
         ownPage.Member.RequireUserId().Should().Be(userId);
         ownPage.Answers.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task APageWhoseBrowserHoldsItsSessionNoMore_EndsAtItsCheck_AndNoOther()
+    {
+        int userId = await SeedUserAsync("away");
+        int nextId = await SeedUserAsync("next");
+        using SessionRenewalTests.Browser holding = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            cleared = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            runOut = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            anothers = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            backAgain = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        ClaimsPrincipal[] opened = [.. new[] { holding, cleared, runOut, anothers, backAgain }.Select(browser => browser.Session())];
+        foreach (SessionRenewalTests.Browser browser in new[] { cleared, anothers, backAgain })
+            foreach (Cookie cookie in browser.Cookies.Container.GetCookies(browser.Client.BaseAddress!))
+                cookie.Expired = true;
+        TimesOf(runOut, times => times.ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(-1));
+        await SessionRenewalTests.LogInAsync(anothers, nextId);
+        await SessionRenewalTests.LogInAsync(backAgain, userId);
+
+        using Page holdingPage = Open(opened[0], holding), clearedPage = Open(opened[1], cleared), runOutPage = Open(opened[2], runOut),
+            anothersPage = Open(opened[3], anothers), backAgainPage = Open(opened[4], backAgain);
+        foreach (Page page in new[] { clearedPage, runOutPage, anothersPage })
+        {
+            await page.EndedAsync();
+            page.Member.SessionEnded.Should().BeTrue();
+        }
+
+        await Task.Delay(1500);
+        foreach (Page page in new[] { holdingPage, backAgainPage })
+        {
+            page.Member.RequireUserId().Should().Be(userId);
+            page.Answers.Should().Be(1);
+        }
+    }
+
+    [Fact]
+    public async Task APageWhoseBrowserCannotSay_StaysAsItIs_UnlessTheAccountHasANewPassword()
+    {
+        int userId = await SeedUserAsync("unheard");
+        int renewedId = await SeedUserAsync("renewed");
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            renewed = await SessionRenewalTests.SignInAsync(host.Factory, renewedId);
+        using IServiceScope scope = host.Factory.Services.CreateScope();
+        UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        (await users.UpdateSecurityStampAsync((await users.FindByIdAsync(renewedId.ToString()))!)).Succeeded.Should().BeTrue();
+        InvalidOperationException prerendering = (await FluentActions
+            .Awaiting(() => scope.ServiceProvider.GetRequiredService<IJSRuntime>().InvokeVoidAsync("fetch").AsTask())
+            .Should().ThrowAsync<InvalidOperationException>()).Which;
+        TaskCompletionSource askedForTheLastTime = new();
+        Func<HttpResponseMessage>[] failures =
+        [
+            () => throw prerendering,
+            () => throw new TaskCanceledException(),
+            () => new(HttpStatusCode.BadGateway) { Content = new StringContent("Bad gateway") },
+            () => new(HttpStatusCode.TooManyRequests),
+        ];
+
+        using Page page = Open(browser.Session(), browser, failures:
+            [.. failures[..3], () => { askedForTheLastTime.SetResult(); return failures[3](); }]);
+        using Page renewedPage = Open(renewed.Session(), renewed, failures: failures);
+
+        await renewedPage.EndedAsync();
+        await askedForTheLastTime.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await Task.Delay(500);
+        page.IsSignedOut.Should().BeFalse();
+        page.Member.RequireUserId().Should().Be(userId);
+    }
+
+    [Fact]
+    public async Task WhatAnOpenPageAsksItsBrowserByItself_DoesNotKeepTheSessionFromRunningOut()
+    {
+        int userId = await SeedUserAsync("idle");
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        // Past the half of its time, and due for the stamp check: a request renews it for either.
+        TimesOf(browser, times =>
+        {
+            times.IssuedUtc = DateTimeOffset.UtcNow.AddDays(-8);
+            times.ExpiresUtc = DateTimeOffset.UtcNow.AddDays(6);
+        });
+        DateTimeOffset? runsOut = TimesOf(browser).ExpiresUtc;
+
+        (await browser.Client.GetStringAsync("/Account/SessionStamp")).Should().NotBeEmpty();
+        TimesOf(browser).ExpiresUtc.Should().Be(runsOut);
+
+        (await browser.Client.GetAsync("/")).Dispose();
+        TimesOf(browser).ExpiresUtc.Should().BeAfter(runsOut!.Value.AddDays(7), "a page that is opened does renew it");
     }
 
     [Theory]
@@ -217,28 +305,36 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
     /// <summary>Has the site check the browser's cookie, as it does half an hour after the last time.</summary>
     private static async Task PassTheStampCheckAsync(SessionRenewalTests.Browser browser)
     {
-        CookieAuthenticationOptions options = browser.Factory.Services
-            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
-        Cookie held = browser.Cookies.Container.GetCookies(browser.Client.BaseAddress!)[options.Cookie.Name!]!;
-        AuthenticationTicket ticket = options.TicketDataFormat.Unprotect(held.Value)!;
-        ticket.Properties.IssuedUtc = DateTimeOffset.UtcNow.AddMinutes(-31);
-        held.Value = options.TicketDataFormat.Protect(ticket);
+        TimesOf(browser, times => times.IssuedUtc = DateTimeOffset.UtcNow.AddMinutes(-31));
         string? before = browser.Claim(ApplicationUserClaimsPrincipalFactory.MadeAt);
         (await browser.Client.GetAsync("/")).Dispose();
         browser.Claim(ApplicationUserClaimsPrincipalFactory.MadeAt).Should().NotBe(before);
     }
 
+    /// <summary>When the session cookie that the browser holds was given and when it runs out, once changed as asked.</summary>
+    private static AuthenticationProperties TimesOf(SessionRenewalTests.Browser browser, Action<AuthenticationProperties>? change = null)
+    {
+        CookieAuthenticationOptions options = browser.Factory.Services
+            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+        Cookie held = browser.Cookies.Container.GetCookies(browser.Client.BaseAddress!)[options.Cookie.Name!]!;
+        AuthenticationTicket ticket = options.TicketDataFormat.Unprotect(held.Value)!;
+        change?.Invoke(ticket.Properties);
+        held.Value = options.TicketDataFormat.Protect(ticket);
+        return ticket.Properties;
+    }
+
     /// <summary>A page in <paramref name="browser"/> whose circuit was given <paramref name="session"/> as it opened, some
-    /// seconds before the cookie of that is due to be checked, or after.</summary>
+    /// seconds before the cookie of that is due to be checked, or after. Its first questions of the browser end as
+    /// <paramref name="failures"/> do.</summary>
     private Page Open(
-        ClaimsPrincipal session, SessionRenewalTests.Browser browser, int secondsUntilDue = 1, bool losesTheFirstQuestion = false)
+        ClaimsPrincipal session, SessionRenewalTests.Browser browser, int secondsUntilDue = 1, params Func<HttpResponseMessage>[] failures)
     {
         ClaimsIdentity signIn = (ClaimsIdentity)session.Identity!;
         Claim madeAt = signIn.FindFirst(ApplicationUserClaimsPrincipalFactory.MadeAt)!;
         DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(madeAt.Value)).Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(2));
         signIn.RemoveClaim(madeAt);
         signIn.AddClaim(new(madeAt.Type, DateTimeOffset.UtcNow.AddSeconds(secondsUntilDue).AddMinutes(-30).ToUnixTimeMilliseconds().ToString()));
-        return new(host.Factory.Services.CreateScope(), session, new(browser.Client, losesTheFirstQuestion));
+        return new(host.Factory.Services.CreateScope(), session, new(browser.Client, new(failures)));
     }
 
     private sealed class Page : IDisposable
@@ -305,48 +401,47 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
     }
 
     /// <summary>What a circuit has its browser do: ask the site for something, with the cookie the browser holds by then.</summary>
-    private sealed class BrowserCalls(HttpClient browser, bool losesTheFirst) : IJSRuntime
+    private sealed class BrowserCalls(HttpClient browser, Queue<Func<HttpResponseMessage>> failures) : IJSRuntime
     {
-        private bool _loses = losesTheFirst;
-
         public TaskCompletionSource Answered { get; } = new();
 
         public int Answers { get; private set; }
 
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+        public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
         {
             identifier.Should().Be("fetch");
-            if (_loses)
-            {
-                _loses = false;
-                throw new TaskCanceledException();
-            }
-            return new((TValue)(object)new Response(this, (string)args![0]!));
+            return (TValue)(object)new Response(this,
+                failures.TryDequeue(out Func<HttpResponseMessage>? fail) ? fail() : await browser.GetAsync((string)args![0]!));
         }
 
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
             throw new NotSupportedException();
 
-        private async Task<string> ReadAsync(string address)
+        private sealed class Response(BrowserCalls calls, HttpResponseMessage response) : IJSObjectReference
         {
-            string text = await browser.GetStringAsync(address);
-            Answers++;
-            Answered.TrySetResult();
-            return text;
-        }
+            public ValueTask<TValue> GetValueAsync<TValue>(string identifier)
+            {
+                identifier.Should().Be("ok");
+                return new((TValue)(object)response.IsSuccessStatusCode);
+            }
 
-        private sealed class Response(BrowserCalls calls, string address) : IJSObjectReference
-        {
             public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
             {
                 identifier.Should().Be("text");
-                return (TValue)(object)await calls.ReadAsync(address);
+                string text = await response.Content.ReadAsStringAsync();
+                calls.Answers++;
+                calls.Answered.TrySetResult();
+                return (TValue)(object)text;
             }
 
             public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
                 throw new NotSupportedException();
 
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+            public ValueTask DisposeAsync()
+            {
+                response.Dispose();
+                return ValueTask.CompletedTask;
+            }
         }
     }
 }

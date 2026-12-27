@@ -11,8 +11,8 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Ends a page that runs on the server with its member's session. A circuit is given the sign-in as it opens and never sees
-/// the session's cookie, so it checks the security stamp by itself: first when the check of the cookie it was opened with is
-/// due, and as often from then on.
+/// the session's cookie, so it checks by itself that the account still lets the member in and that the browser still holds
+/// their session: first when the check of the cookie it was opened with is due, and as often from then on.
 /// </summary>
 internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     ILoggerFactory loggerFactory,
@@ -60,36 +60,41 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
             stamp = await userManager.GetSecurityStampAsync(user);
         }
 
-        return authenticationState.User.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) == stamp
-            || await BrowserHoldsAsync(stamp, cancellationToken);
+        bool holds = await BrowserHoldsAsync(stamp, cancellationToken)
+            // It could not say. Whoever keeps the answer back could give a false one, so a page opened with this very stamp stays.
+            ?? authenticationState.User.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) == stamp;
+        // A false answer would end the sign-in that has taken this one's place.
+        return holds || cancellationToken.IsCancellationRequested;
     }
 
     /// <summary>
-    /// Whether the session has the account's new stamp by now, as the one that a new password was set in does. Only the
-    /// browser can show it, by the cookie it holds: a copy of the old cookie has pages open too, and those are to end.
+    /// Whether the browser holds a session of the member's with the account's stamp, or null where it cannot say. Only the
+    /// browser can show it, by its cookie: nothing tells the site that this was cleared or has run out. Where the stamp is
+    /// new, the session that a new password was set in has it, and a copy of the old cookie, which has pages open too, has not.
     /// </summary>
-    private async Task<bool> BrowserHoldsAsync(string stamp, CancellationToken cancellationToken)
+    private async Task<bool?> BrowserHoldsAsync(string stamp, CancellationToken cancellationToken)
     {
         // Answered twice, since the new cookie can still be on its way to the browser. A question is lost when the connection
         // drops, and given up after a minute: by the fourth the circuit is gone, or connected again, which gives it the
         // sign-in the browser has by then and starts the checks anew.
-        for (int asked = 0, answered = 0; asked < 4 && answered < 2; asked++)
+        for (int asked = 0, answered = 0; asked < 4; asked++)
         {
             if (asked > 0) await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
             try
             {
                 await using IJSObjectReference answer = await browser.InvokeAsync<IJSObjectReference>(
                     "fetch", SessionStampPath, new { cache = "no-store" });
+                if (!await answer.GetValueAsync<bool>("ok")) continue; // an error's text, not the browser's session
                 if (await answer.InvokeAsync<string>("text") == stamp) return true;
-                answered++;
+                if (++answered == 2) return false;
             }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+            // InvalidOperationException: the page is still being prerendered, with no browser to ask yet.
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
             {
-                // sanctioned-silent: the browser is asked again, and a page that it never answers for ends.
+                // sanctioned-silent: the browser is asked again, and the caller decides for one that never answers.
             }
         }
-        // A false answer would end the sign-in that has taken this one's place.
-        return cancellationToken.IsCancellationRequested;
+        return null;
     }
 
     /// <summary>Where a browser is told which stamp the session cookie it holds has.</summary>

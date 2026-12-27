@@ -444,9 +444,11 @@ never-rendered tab never loads lazy images — that's browser behavior, not a bu
     {method: 'POST', body: new URLSearchParams(new FormData(form)), redirect: 'manual'})`. The WASM app
     keeps its cached identity, so its next gated call answers 401. `fetch('/dev/wu12/login-as/{user}')`
     signs back in without a reload. A circuit's services refuse after the same log-out, or after `login-as` another user,
-    and go on refusing until the page is loaded anew. The end that a new password or a ban brings comes to a circuit only
-    at its own stamp check, 30 minutes after its cookie's last: set `SecurityStampValidatorOptions.ValidationInterval` to a
-    minute or two in `Program.cs` for the test, and change the account's `security_stamp` through `psql`.
+    and go on refusing until the page is loaded anew. The end that a new password, a ban, cleared cookies or a session that
+    has run out brings comes to a circuit only at its own check, 30 minutes after its cookie's last: set
+    `SecurityStampValidatorOptions.ValidationInterval` to a minute or two in `Program.cs` for the test, and change the
+    account's `security_stamp` through `psql`, or set the cookie's `ExpireTimeSpan` to a few minutes, or have the browser
+    drop the cookie as its oldest by setting 200 others (`` document.cookie = `x${i}=1; path=/; secure` ``).
   - **Seeing page size with a small seed.** The Full seed lists about ten stories, and the reader
     settings form offers only 10, 20 and 50. Set `reader_settings`' `DefaultPaginationSize` to 3 through
     `psql` (it is read from the database on every load), then restore it through the form.

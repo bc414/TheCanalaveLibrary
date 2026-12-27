@@ -237,10 +237,11 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   own changes to an account (its password, address, phone number, authenticator key, two-factor sign-in, a
   removed outside sign-in) give it a new stamp, so a page that makes one calls `RefreshSignInAsync` after it,
   or the session it was made in ends too (`UnrenewedSessionTests`). Called in a session that a change
-  elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`). A page that the same browser has
-  open on a circuit was opened with the old stamp, so its check asks the browser which stamp the cookie it holds now has
-  (`/Account/SessionStamp`), and the page stays as it is where that is the new one. Only the browser can tell: a copy of
-  the old cookie, a thief's say, has pages open in the same session, and those are to end.
+  elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`). At each of its checks a
+  page open on a circuit asks its browser which stamp the cookie it holds by then has (`/Account/SessionStamp`): it stays
+  where that is the account's present one, and ends where it is an older one or the browser holds no session of the member's
+  any more. Only the browser can tell: a copy of the old cookie, a thief's say, has pages open in the same session, and
+  those are to end.
 - **A log-out ends its own session alone, everywhere at once** (`EndedSessions`), as does another member's sign-in in the
   same browser. The stamp stays, so what tells the session is a claim: `SignInWithClaimsAsync` gives it, and whatever
   makes the session's claims anew passes it on. An open page on a circuit is itself signed out only later

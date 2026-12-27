@@ -192,6 +192,9 @@ builder.Services.ConfigureApplicationCookie(options =>
             return;
         }
 
+        // The stamp check would renew the session here, see OnCheckSlidingExpiration. Whoever asks compares the stamp.
+        if (http.Request.Path == IdentityRevalidatingAuthenticationStateProvider.SessionStampPath) return;
+
         await SecurityStampValidator.ValidatePrincipalAsync(context);
 
         // The page that asks to sign in is a second run of the refused request, under another path.
@@ -203,6 +206,13 @@ builder.Services.ConfigureApplicationCookie(options =>
         {
             context.RejectPrincipal();
         }
+    };
+    // An open page has its browser ask for the session's stamp by itself every half hour: renewed by that, the session of a
+    // page that nobody uses would never run out.
+    options.Events.OnCheckSlidingExpiration = context =>
+    {
+        if (context.Request.Path == IdentityRevalidatingAuthenticationStateProvider.SessionStampPath) context.ShouldRenew = false;
+        return Task.CompletedTask;
     };
     options.Events.OnRedirectToLogin = async context =>
     {
