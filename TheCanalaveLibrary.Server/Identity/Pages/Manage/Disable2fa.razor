@@ -59,10 +59,13 @@
             return;
         }
 
-        var disable2faResult = await UserManager.SetTwoFactorEnabledAsync(user, false);
-        if (!disable2faResult.Succeeded)
+        if (!(await UserManager.SetTwoFactorEnabledAsync(user, false)).Succeeded)
         {
-            throw new InvalidOperationException("Unexpected error occurred disabling 2FA.");
+            RedirectManager.RedirectToWithStatus(
+                "Account/Manage/TwoFactorAuthentication",
+                "Error: Turning off two-factor authentication was not stored, because your account was changed at the same moment. Please try again.",
+                HttpContext);
+            return;
         }
 
         await SignInManager.RefreshSignInAsync(user);

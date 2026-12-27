@@ -35,6 +35,9 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
 
     public static TheoryData<string> Changes => [.. StampChanges];
 
+    /// <summary>All but the one that an emailed link makes as it is opened.</summary>
+    public static TheoryData<string> FormChanges => [.. StampChanges.Where(change => change != "address")];
+
     public static TheoryData<string> Renewals => [.. StampChanges, "setting saved", "mature content", "profile as it was"];
 
     [Theory]
@@ -52,12 +55,8 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
     }
 
     [Theory]
-    [InlineData("phone number")]
-    [InlineData("authenticator reset")]
-    [InlineData("two-factor on")]
-    [InlineData("two-factor on again")]
-    [InlineData("two-factor off")]
-    public async Task APressBeforeTheFirstAnswerCame_KeepsTheSession_AndNoCopyOfIt(string change)
+    [MemberData(nameof(FormChanges))]
+    public async Task APressBeforeTheFirstAnswerCame_IsAnsweredAsThatOne_AndKeepsTheSession_AndNoCopyOfIt(string change)
     {
         int userId = await SeedForAsync(change);
         using Browser own = await SignInAsync(Factory, userId);
@@ -65,11 +64,15 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         copy.Cookies.Container.Add(own.Client.BaseAddress!, own.Cookies.Container.GetCookies(own.Client.BaseAddress!));
         CookieContainerHandler cookies = new(own.Cookies.Container);
         using HttpClient pressing = RefusedAccountChangeTests.ClientOfItsOwnAddress(Factory, cookies);
-        cookies.InnerHandler = new PressedTwice { InnerHandler = cookies.InnerHandler! };
+        PressedTwice button = new() { InnerHandler = cookies.InnerHandler! };
+        cookies.InnerHandler = button;
 
         await DoAsync(change, pressing, userId, twice: true);
         await DoAsync("mature content", copy.Client, userId);
 
+        // The one first answer that showed something is told of instead.
+        if (change is "two-factor on") button.Answers[1].Should().Contain("Your%20recovery%20codes");
+        else button.Answers[1].Should().Be(button.Answers[0]);
         (await own.PassesTheStampCheckAsync()).Should().BeTrue();
         (await copy.PassesTheStampCheckAsync()).Should().BeFalse("whoever took the member's cookie has not the page the change was sent from");
     }
@@ -214,10 +217,17 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
     /// before the first answer comes drops that one, and the cookie in it.</summary>
     internal sealed class PressedTwice : DelegatingHandler
     {
+        /// <summary>What the two presses of each form were answered, in turn.</summary>
+        public List<string> Answers { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (request.Method == HttpMethod.Post) (await base.SendAsync(request, cancellationToken)).Dispose();
-            return await base.SendAsync(request, cancellationToken);
+            if (request.Method != HttpMethod.Post) return await base.SendAsync(request, cancellationToken);
+
+            using (HttpResponseMessage first = await base.SendAsync(request, cancellationToken)) Answers.Add(SentAgainTests.Tell(first));
+            HttpResponseMessage second = await base.SendAsync(request, cancellationToken);
+            Answers.Add(SentAgainTests.Tell(second));
+            return second;
         }
     }
 

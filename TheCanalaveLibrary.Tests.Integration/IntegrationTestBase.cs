@@ -83,7 +83,8 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         // previous test's traffic.
         Factory.Services.GetRequiredService<OutboundEmailBuffer>().Clear();
         Factory.Services.GetRequiredService<RecordingMailTransport>().Clear();
-        // The account forms CanalaveSignInManager.RefreshSignInAsync has answered.
+        // The answers SentAgainMiddleware keeps, and the forms by which CanalaveSignInManager.RefreshSignInAsync
+        // renewed a session.
         ((MemoryCache)Factory.Services.GetRequiredService<IMemoryCache>()).Clear();
         Factory.Services.GetRequiredService<SavedClaims>().Clear();
     }

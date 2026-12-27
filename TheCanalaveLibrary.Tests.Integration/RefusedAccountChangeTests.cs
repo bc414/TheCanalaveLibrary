@@ -64,6 +64,20 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task TurningTwoFactorOff_IsStored_OrSaysThatItWasNot(bool refused)
+    {
+        int userId = await SeedMemberAsync(twoFactor: true);
+
+        using HttpResponseMessage response = await SendAsync(userId, refused, () => SubmitAsync("/Account/Manage/Disable2fa", "disable-2fa"));
+
+        (await StoredAsync(userId)).TwoFactor.Should().Be(refused);
+        if (refused) await ShouldSayNotStoredAsync(response);
+        else (await FollowAsync(response, TwoFactorPage)).Should().Contain("2fa has been disabled.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ASetUp_TurnsTwoFactorOnWithItsCodes_OrChangesNothing(bool refused)
     {
         int userId = await SeedMemberAsync();

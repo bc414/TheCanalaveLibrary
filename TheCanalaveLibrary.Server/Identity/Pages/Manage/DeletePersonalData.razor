@@ -170,7 +170,7 @@
             return;
         }
 
-        // False where another press of the button, whose answer the browser dropped, has deleted it meanwhile.
+        // False where a press of the button in another tab has deleted it meanwhile.
         if (await DeletionService.DeleteUserAsync(user.Id))
             Logger.LogInformation("User with ID '{UserId}' deleted themselves.", user.Id);
 

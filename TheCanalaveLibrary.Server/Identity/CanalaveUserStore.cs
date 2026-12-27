@@ -21,9 +21,17 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
     public string? StampBeforeChanges(User user) => _stampsBeforeChanges.GetValueOrDefault(user.Id, user.SecurityStamp);
 
     /// <summary>
+    /// The account that this request has stored or signed in, with the concurrency stamp it left it with. Every change
+    /// an account page makes, and signing out, gives the account a new one. <see cref="SentAgainMiddleware"/> goes by it.
+    /// </summary>
+    public (int Id, string? Stamp)? LeftAs { get; private set; }
+
+    public void Leave(User user) => LeftAs = (user.Id, user.ConcurrencyStamp);
+
+    /// <summary>
     /// Identity checks that a username, an address or a sign-in is free and saves after it, so one that another request
-    /// takes between the two, a double click's first request among them, is refused by its unique index, which throws.
-    /// Here and in <see cref="UpdateAsync"/> that is answered as the check answers it.
+    /// takes between the two is refused by its unique index, which throws. Here and in <see cref="UpdateAsync"/> that is
+    /// answered as the check answers it.
     /// </summary>
     public override async Task<IdentityResult> CreateAsync(User user, CancellationToken cancellationToken = default)
     {
@@ -31,7 +39,9 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
         user.UserStat ??= new UserStat();
         try
         {
-            return await base.CreateAsync(user, cancellationToken);
+            IdentityResult created = await base.CreateAsync(user, cancellationToken);
+            Leave(user);
+            return created;
         }
         catch (DbUpdateException ex) when (IsRefusedBy(ex, UserNameIndex) || IsRefusedBy(ex, EmailIndex))
         {
@@ -73,6 +83,7 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
             return IdentityResult.Failed(ErrorDescriber.ConcurrencyFailure());
         }
         _stampsBeforeChanges.TryAdd(user.Id, stampBefore);
+        Leave(user);
         // A sign-in made or renewed after this is made from this copy, so it takes what others stored meanwhile. Not
         // where one of them, a ban say, ended the account's sessions: with the new stamp this one would outlive it.
         PropertyValues? stored = await account.GetDatabaseValuesAsync(cancellationToken);

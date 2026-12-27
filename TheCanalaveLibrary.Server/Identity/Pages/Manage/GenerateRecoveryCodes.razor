@@ -77,7 +77,7 @@ else
         recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
         if (recoveryCodes is null)
         {
-            // A second press is refused by the first, whose codes are stored and were never seen.
+            // What refused them can be codes made in another tab, which are stored in place of the old ones.
             message = "Error: These recovery codes were not stored, because your account was changed at the same moment. "
                 + "Your old ones may no longer work, so please generate them again.";
             return;

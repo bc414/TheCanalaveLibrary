@@ -16,7 +16,22 @@ namespace TheCanalaveLibrary.Tests.Integration;
 public sealed class ExternalLoginRegistrationTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
     [Fact]
-    public async Task TheFormSentAgain_SaysTheSignInHasAnAccount_AndMakesNoSecondOne()
+    public async Task TheFormSentAgain_AsItWas_IsAnsweredAsTheFirstTime()
+    {
+        using HttpClient client = AccountUserNameTests.OutsideSignInClient(Factory, "outside@test.invalid");
+        string token = await AccountUserNameTests.OpenOutsideFormAsync(client);
+        using HttpResponseMessage first =
+            await AccountUserNameTests.SendOutsideFormAsync(client, token, "Outside_Reader", "outside@test.invalid");
+
+        using HttpResponseMessage second =
+            await AccountUserNameTests.SendOutsideFormAsync(client, token, "Outside_Reader", "outside@test.invalid");
+
+        SentAgainTests.Tell(second).Should().Be(SentAgainTests.Tell(first)).And.Contain("/Account/RegisterConfirmation");
+        (await StoredAsync()).Should().Equal(("Outside_Reader", "outside-key"));
+    }
+
+    [Fact]
+    public async Task TheFormSentAgain_Corrected_SaysTheSignInHasAnAccount_AndMakesNoSecondOne()
     {
         using HttpClient client = AccountUserNameTests.OutsideSignInClient(Factory, "mistyped@test.invalid");
         string token = await AccountUserNameTests.OpenOutsideFormAsync(client);

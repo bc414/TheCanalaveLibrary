@@ -236,6 +236,11 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   removed outside sign-in) give it a new stamp, so a page that makes one calls `RefreshSignInAsync` after it,
   or the session it was made in ends too (`UnrenewedSessionTests`). Called in a session that a change
   elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`).
+- **An account form sent again is answered as it was the first time,** also when both presses come at once
+  (`SentAgainMiddleware`), until the account changes or its member signs out, so its page never looks for its own
+  second press. That holds for a page that makes its change through `UserManager` and answers it with a redirect;
+  `AnsweredInPlaceTests` finds one that makes the change itself and answers in place, and no other. One that answers
+  in place, as a page that shows what it made does, is run again on a second press and must then say what is so by then.
 - **An ended session changes nothing that signs its member in, and does not delete the account.** Until its
   next stamp check it could give whoever holds it a way in that lasts, so under `/Account/Manage`, and for the
   passkey options that its page asks for, the cookie's stamp is compared at every request

@@ -398,12 +398,6 @@ next id: TA-0531
 - code: TheCanalaveLibrary.SharedUI/Loading/PageLoader.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-23
 
-### TA-0274 · bug · Turning two-factor sign-in off while the account changes answers the error page
-- do: turning two-factor sign-in off, when another request changes the account at that moment, says that it was not stored, as the key's reset does, and when that request was the first press of the same button, that it is off
-- why: the page throws when its write is refused, a 500 and an Error line, though nothing is stored wrongly; seen by TA-0219's builder on 2026-12-23 in a throwaway test
-- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Disable2fa.razor
-- added: 2026-12-23
-
 ### TA-0277 · polish · Integration tests that post to the account pages fail when run close together
 - do: each Integration test that posts to an account page posts from an address of its own, as `RefusedAccountChangeTests` does, so no choice or order of the classes makes one fail
 - why: the test host gives every request one address, and the server refuses its eleventh account form within a minute with a 429; seen by TA-0219's finisher on 2026-12-23, where the sign-in, emailed-link, content-gate, account and passkey classes run together failed `AccountProfilePageTests`, which passes with fewer of them; the full run has held only because other classes come between
@@ -1354,12 +1348,6 @@ next id: TA-0531
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
 - added: 2026-12-26
 
-### TA-0502 · bug · A new password sent twice is answered as refused, and signs the member out
-- do: a new password whose form was sent again before the first answer came, on the page that changes it, on the one that sets a first one and on the one the emailed link opens, is answered as the first one was, and the session it was made in stays signed in, as after a new phone number; so is the removal of an outside sign-in; and so is a new phone number, two-factor sign-in turned on or off and a reset authenticator key whose second press came while the first was being stored; a second press of Verify that came at such a moment is told of the recovery codes that only the first answer held, as one that comes later is
-- why: on a slow connection the browser drops the first answer, and the renewed session with it, and the second press is refused, since the old password, the emailed link or the login's row is no longer good: the member reads `Incorrect password.` or `Invalid token.`, is sent to the page that changes a password, or gets a bare 400, although the change is stored, and is signed out within 30 minutes, and at once on the account pages, which ask to sign in again since TA-0501; seen on 2026-12-26 by TA-0497's finisher in a throwaway test that sent each form twice and kept the second answer alone; TA-0497 made the other account forms keep the session, which this one can use once the page no longer answers a refusal; two presses that reach the server within about 10 milliseconds end the same way on those other forms, since the second is refused as a change at the same moment and its session is not renewed: seen on 2026-12-26 with a script on the running app by TA-0501's builder for the phone number, in 8 of 30 pairs and in none of 70 from 15 milliseconds on, and by its correctness reviewer for two-factor sign-in turned on and off and the key's reset, where the second press of turning it off can also answer a bare 500; the refused passwords are older than TA-0497; a second press of Verify at such a moment has the message on its codes, but the page that shows it asks to sign in, and the message is gone after 5 seconds: seen on 2026-12-26 with a script on the running app by TA-0273's correctness reviewer, in 10 of 50 pairs, all within 6 milliseconds, with no word of the codes after signing in again either
-- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/ChangePassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/ResetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Index.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Disable2fa.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ResetAuthenticator.razor, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Program.cs
-- added: 2026-12-26
-
 ### TA-0506 · polish · A poll option's row in the editor is told apart by an object that the API's type holds for it alone
 - do: `PollOptionEditDto` is a class whose text can be set, as `StoryExternalLinkEditDto` is, so that the poll's form keys a row by its option, writes the text on it and removes it, and `Row`, its `JsonIgnore` and the form's two look-ups by it go; the server's cleaning sets the text on the options it was given instead of copying them
 - why: `Row` serves the form alone, on a type that crosses the API; the cleaning has to change with it, since on a circuit the options it is given are the form's own, and copies would make each row anew when a save is refused and lose what is being typed in one; found by TA-0505's lean reviewer on 2026-12-26 and left by its finisher, since `ServerPollWriteService` was TA-0483's to change in the same step; by reading
@@ -1424,12 +1412,6 @@ next id: TA-0531
 - do: each label of a profile's row of stats is in the singular where its number is 1
 - why: the labels are always the plural, and a new member's profile, which shows its stats from the first day, meets a 1 in nearly each of them; seen by TA-0356's builder on 2026-12-26 in the browser on a member with one follower
 - code: TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor
-- added: 2026-12-26
-
-### TA-0517 · bug · A recovery code sent twice is spent and signs nobody in
-- do: a recovery code whose form is sent again before the first answer came signs the member in, as an authenticator app's code sent twice does, and only the one code is spent
-- why: on a slow connection the browser drops the first answer, and the session with it, and the second press finds the code used: the member reads `Invalid recovery code entered.`, is not signed in and has one code fewer, and one who sent their last code and no longer has the app cannot sign in any more; seen on 2026-12-26 by TA-0273's correctness reviewer with a script on the running app, and by its finisher in a throwaway test that sent a member's only code twice and kept the second answer alone, where the app's code sent the same way signed the member in; older than TA-0273
-- code: TheCanalaveLibrary.Server/Identity/Pages/LoginWithRecoveryCode.razor, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
 - added: 2026-12-26
 
 ### TA-0518 · bug · What is typed on in a group's, a new series' or a rejection's form after its button was pressed is lost once it is accepted

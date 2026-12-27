@@ -84,8 +84,9 @@ public class CanalaveSignInManager(
     /// account pages (the session cookie's events in Program.cs) and a renewal all ask here.
     ///
     /// <para>A form sent again before its first answer came, which the browser then drops with the new cookie in it,
-    /// arrives with the old one. It is known by its antiforgery token, which only the page it was sent from holds, so
-    /// neither another session nor a copy of this one's cookie passes for it.</para>
+    /// arrives with the old one, and where something in it was corrected in between, or its page shows what it made, it
+    /// is run again (<see cref="SentAgainMiddleware"/>). It is known by its antiforgery token, which only the page it was
+    /// sent from holds, so neither another session nor a copy of this one's cookie passes for it.</para>
     /// </summary>
     public override async Task<User?> ValidateSecurityStampAsync(ClaimsPrincipal? principal)
     {
@@ -107,14 +108,15 @@ public class CanalaveSignInManager(
         AuthenticateResult session = await Context.AuthenticateAsync(AuthenticationScheme);
         if ((await ValidateSecurityStampAsync(session.Principal))?.Id != user.Id) return;
 
-        // Before the new cookie is made, which takes time, since the second press can come within it. For as long as
-        // the old cookie can pass for signed in: until its next stamp check.
+        // For as long as the old cookie can pass for signed in: until its next stamp check.
         if (user.SecurityStamp != StampBeforeChanges(user) && await FormTokenAsync() is { } form)
             renewedForms.Set(form, user.SecurityStamp, TimeSpan.FromMinutes(30));
         await base.RefreshSignInAsync(user);
     }
 
-    private string? StampBeforeChanges(User user) => ((CanalaveUserStore)store).StampBeforeChanges(user);
+    private CanalaveUserStore Store => (CanalaveUserStore)store;
+
+    private string? StampBeforeChanges(User user) => Store.StampBeforeChanges(user);
 
     private async Task<string?> FormTokenAsync() => Context.Request.HasFormContentType
         ? (await Context.Request.ReadFormAsync(Context.RequestAborted))[antiforgery.Value.FormFieldName]
@@ -128,7 +130,19 @@ public class CanalaveSignInManager(
     public override async Task SignInWithClaimsAsync(
         User user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
     {
-        if (await CanSignInAsync(user))
-            await base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims);
+        if (!await CanSignInAsync(user)) return;
+
+        await base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims);
+        Store.Leave(user);
+    }
+
+    /// <summary>
+    /// Stores the account as it is, with a new concurrency stamp: a form answered before, sent again after this, would
+    /// otherwise be given its answer with the session in it (<see cref="SentAgainMiddleware"/>).
+    /// </summary>
+    public override async Task SignOutAsync()
+    {
+        if (await UserManager.GetUserAsync(Context.User) is { } user) await Store.UpdateAsync(user);
+        await base.SignOutAsync();
     }
 }

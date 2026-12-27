@@ -270,7 +270,7 @@ builder.Services.AddIdentityCore<User>(options =>
     // AccountStatus (Suspended/Banned) at the one choke point every sign-in path
     // (password/passkey/2FA/external) shares — WU38a, security.md "Account-Status Enforcement".
     .AddSignInManager<CanalaveSignInManager>();
-builder.Services.AddMemoryCache(); // CanalaveSignInManager.RefreshSignInAsync
+builder.Services.AddMemoryCache(); // CanalaveSignInManager.RefreshSignInAsync, SentAgainMiddleware
 builder.Services.AddSingleton<SavedClaims>();
 
 // Override the default IUserClaimsPrincipalFactory<User> (registered above via AddRoles, TryAddScoped)
@@ -801,6 +801,9 @@ app.UseStaticFiles();
 
 // After routing, so the endpoint's declared body ceiling is known; before anything reads a body.
 app.UseBodyLimitRefusal();
+
+// Before UseAuthentication: see its summary.
+app.UseMiddleware<SentAgainMiddleware>();
 
 // EXPLICIT placement (WU-AccessGate Phase 1): when these aren't called explicitly,
 // WebApplication auto-inserts UseAuthentication/UseAuthorization immediately after routing —

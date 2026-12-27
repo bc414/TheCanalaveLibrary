@@ -35,7 +35,7 @@ public class AccountChangePlaceTests
     [InlineData("Input.Email = account.Email;", false)]
     public void TheScanSeesAChange(string source, bool seen) => ChangesAnAccount(source).Should().Be(seen);
 
-    private static bool ChangesAnAccount(string source)
+    internal static bool ChangesAnAccount(string source)
     {
         const string columns = "(?:UserName|Email|PhoneNumber|PasswordHash|TwoFactorEnabled)";
         return Regex.IsMatch(source,

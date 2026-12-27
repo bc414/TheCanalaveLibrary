@@ -129,7 +129,7 @@ else
 
         if (hasCodes ? !(await UserManager.SetTwoFactorEnabledAsync(user, true)).Succeeded : recoveryCodes is null)
         {
-            // A second press of Verify is refused by the first, which turned it on.
+            // What refused it can be Verify pressed in another tab, which turned it on.
             bool isOn = await UserManager.Users.AnyAsync(u => u.Id == user.Id && u.TwoFactorEnabled);
             RedirectManager.RedirectToWithStatus(
                 "Account/Manage/TwoFactorAuthentication",

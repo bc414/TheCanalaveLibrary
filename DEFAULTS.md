@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0079
+next id: DF-0081
 
 ## Entries
 
@@ -464,4 +464,16 @@ next id: DF-0079
 - default: the card stays until its menu closes, with what is typed there, whatever the read was made for, an action, a filter, a sort or a page turn: `StoryDeck` holds a card whose story is no longer listed, a page draws the one deck whatever a read brings, an emptied list, another sort or a failure in the stories' place, and a page that a read finds gone, as a deleted list's, stays as it was until the menu has closed; a move to another page or tab takes the card with the rest
 - why: what is typed in a card's Add to list is about the story, not about the list it was found on, and an answer that comes late, or a read the page makes by itself, takes the card from under a member who pressed nothing for it; `OpenCardMenuTests` of the component tests and those it names hold the pages there are, and nothing fails when a new page draws its deck in two branches, takes an emptied one away or gives way itself
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.Tests.RazorComponents/OpenCardMenuTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
+- taken: 2026-12-27
+
+### DF-0079 · unseen · Who can be given the answer to an account form a second time, with the sign-in in it
+- default: only who sends the same form again, field for field, with the antiforgery token of the page it was first sent from and that token's cookie, for a limited time and while the account stays as the answer left it, which signing out, in whatever browser, ends as a change does; a form that differs in anything is run as a new one
+- why: a second press must be answered as the first was, or the member is refused a change that is stored and signed out, but the answer brings the member's session, so a copy of their cookie or a form filled in anywhere else must not get it; that token is known to the one page alone, and a new password, a ban or a log-out since ends the answer, or the form of a member who has left would sign them in again
+- code: TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveUserStore.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
+- taken: 2026-12-27
+
+### DF-0080 · convention · How an account page makes a change, so that a second press of its button is answered as the first
+- default: through `UserManager`, itself or in a service it calls, and once the change is stored it answers with a redirect; a page that has to answer in place, since it shows what it made or mails something, says at a second press what is so by then
+- why: `SentAgainMiddleware` gives again only a redirect of a request in which `CanalaveUserStore` stored an account or a sign-in was made or ended, and runs any other form again on what the first press has changed, which refused new passwords and registrations that were stored; `AnsweredInPlaceTests` of the unit tests finds a page that makes the change itself and answers in place, not one whose change a service makes, nor a change stored past `UserManager`, nor one followed by the redirect of its refusal alone
+- code: TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveUserStore.cs, TheCanalaveLibrary.Tests.Unit/AnsweredInPlaceTests.cs, .claude/skills/canalave-conventions/security.md
 - taken: 2026-12-27

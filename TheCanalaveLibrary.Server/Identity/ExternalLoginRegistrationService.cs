@@ -31,7 +31,7 @@ public class ExternalLoginRegistrationService(ApplicationDbContext writeDb, User
             {
                 User user = new() { UserName = userName, Email = email };
                 IdentityResult created = await users.CreateAsync(user);
-                // The name may be taken by the account this very sign-in has, made by a first click on Register for one.
+                // The name may be taken by the account this very sign-in has, made in another tab for one.
                 if (!created.Succeeded)
                     return (await users.FindByLoginAsync(login.LoginProvider, login.ProviderKey) is null ? created : connected, null);
 
@@ -60,7 +60,7 @@ public class ExternalLoginRegistrationService(ApplicationDbContext writeDb, User
     public Task<IdentityResult> CorrectAddressAsync(int userId, string email) =>
         WriteTransaction.RunAsync(writeDb, async () =>
         {
-            // A second click on the button waits here, then finds the address it was sent with.
+            // The same address sent from another tab waits here, then finds it stored, as a second click on the button does.
             await writeDb.Database.ExecuteSqlAsync($"""SELECT 1 FROM "AspNetUsers" WHERE id = {userId} FOR NO KEY UPDATE""");
             User? user = await writeDb.Users.SingleOrDefaultAsync(u => u.Id == userId);
             if (user?.Email == email) return IdentityResult.Success;
