@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0550
+next id: TA-0551
 
 ## Entries
 
@@ -1515,4 +1515,10 @@ next id: TA-0550
 - why: the first has the new reason on the page already, under a message that asks for a reload; the second shows one sentence for the list and again for the row; seen on 2026-12-27 by the second looks of TA-0539 and TA-0538
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
 - blocked: small, for the batch outside the run, 2026-12-27
+- added: 2026-12-27
+
+### TA-0550 · bug · A reply being typed is gone once another conversation or a notification is opened
+- do: on /messages, a reply typed and not sent is in its box again when its conversation is opened next, after a press on another conversation, a link out of Messages or a notification; one that was sent or emptied is not
+- why: another conversation or page takes the open one's place, reply box included, and the text is kept nowhere; Archive and the Send of a new message, which led away by themselves, stay for it since TA-0523; a backup on the device, as the long forms have, would leave the text of a private message there, on which nothing is on record; seen in WebAssembly by TA-0523's correctness reviewer on 2026-12-27, where the box was empty, without a word, after a look at another conversation in the list; the link and the notification by reading; older than that item
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
 - added: 2026-12-27
