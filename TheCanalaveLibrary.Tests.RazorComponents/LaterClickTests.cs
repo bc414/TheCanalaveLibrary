@@ -598,8 +598,8 @@ public class LaterClickTests
         cut.FindAll("input[name='import-mode']")[nth].Change(true);
 
     // Not bUnit's UploadFiles, which waits for the answer.
-    internal static void Upload(IRenderedComponent<DynamicComponent> cut, string name) =>
-        Raise<InputFile>(f => f.OnChange.InvokeAsync(new InputFileChangeEventArgs([new PickedFile(name)])))(cut);
+    internal static void Upload(IRenderedComponent<DynamicComponent> cut, string name, int nth = 0) =>
+        RaiseNth<InputFile>(nth, f => f.OnChange.InvokeAsync(new InputFileChangeEventArgs([new PickedFile(name)])))(cut);
 
     private sealed record PickedFile(string Name) : IBrowserFile
     {

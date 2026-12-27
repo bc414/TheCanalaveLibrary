@@ -123,8 +123,9 @@ Mechanics:
   loads included, which still start together on WebAssembly and in the prerender. An Integration test of
   a sequence on one circuit makes every call through **one** scope (one scope models the circuit). A
   page with more than one independent write still disables each control while another is in flight
-  (`StoryEditorPage`: its immediate-commit cover calls, the save and the status change), since a save
-  that reloads the page aborts the other call.
+  (`StoryEditorPage`: its immediate-commit cover calls, the save, the status change and the delete), since
+  one that leaves the page by loading a document, as the delete does, aborts the other call, and the later
+  of two refusals takes the earlier's place where both show in one list.
 - **Set-based writes leave a call's tracked copies stale.** `ExecuteUpdateAsync` and
   `ExecuteDeleteAsync` bypass the change tracker, so within one call an entity tracked before a
   set-based write keeps its old values: a later tracking query hands back that instance (identity

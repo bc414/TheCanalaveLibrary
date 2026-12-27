@@ -87,7 +87,7 @@ public class DraftAutosaveTests : BunitContext
     }
 
     [Fact]
-    public void ARestoreThatLeavesSomethingOut_SaysWhat_WhereTheDraftWasOffered()
+    public async Task ARestoreThatLeavesSomethingOut_SaysWhat_WhereTheDraftWasOffered_UntilTheFormIsSaved()
     {
         JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(new() { ["Title"] = "recovered title" }));
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "old" }, leftOut: "Your draft came back without Drama.");
@@ -96,6 +96,10 @@ public class DraftAutosaveTests : BunitContext
         cut.FindButton("Restore it").Click();
 
         cut.Find("[role=alert]").TextContent.Trim().Should().Be("Your draft came back without Drama.");
+
+        await cut.InvokeAsync(() => cut.Instance.ClearAsync());
+        cut.Render();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
     }
 
     [Fact]

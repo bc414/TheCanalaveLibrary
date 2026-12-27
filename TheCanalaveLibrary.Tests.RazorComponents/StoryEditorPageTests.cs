@@ -292,6 +292,7 @@ public class StoryEditorPageTests : BunitContext
         form.ExternalLinks.Add(new() { ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/1" });
         _reads.EditDto!.ExternalLinks = [new() { StoryExternalLinkId = 71, ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/1" }];
         if (saveRefused) _writes.SaveFailure = new StoryValidationException(["Refused."]);
+        else _reads.EditDto.Title = "Typed"; // as the save stores it
         if (submitRefused) _writes.Failure = new StoryValidationException(["Refused."]);
         _writes.Result = StoryStatusEnum.Completed;
 
@@ -322,11 +323,66 @@ public class StoryEditorPageTests : BunitContext
         form.ExternalLinks[1].StoryExternalLinkId.Should().Be(0);
 
         _reads.EditFailure = null;
-        _reads.EditDto!.ExternalLinks = [.. _reads.EditDto.ExternalLinks, new() { StoryExternalLinkId = 71, ExternalPlatformId = 1, Url = "https://a.test/new" }];
+        _reads.EditDto!.ExternalLinks = [form.ExternalLinks[0], new() { StoryExternalLinkId = 71, ExternalPlatformId = 1, Url = "https://a.test/new" }];
         await ClickAsync(cut, "Submit for publication");
 
         _writes.Calls.Should().Equal(["Update"]);
         form.ExternalLinks[1].StoryExternalLinkId.Should().Be(71);
+    }
+
+    // ── The form's own save, which leaves the page open (what it says: SavedNoticeTests) ─────────────
+
+    // The page was loaded anew after a save, which showed what else had become of the story since it was opened.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ASave_ShowsTheStoryAsItIsStoredByThen(bool takenDown, bool readFails)
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.PendingApproval);
+        StoryPropertiesViewModel form = Form(cut);
+        form.ExternalLinks =
+        [
+            new() { StoryExternalLinkId = 70, ExternalPlatformId = 1, Url = "https://a.test/asked", VerificationRequested = true },
+            new() { ExternalPlatformId = 1, Url = "https://a.test/new" },
+        ];
+        (_reads.EditDto!.Title, _reads.EditDto.StoryStatusId, _reads.EditDto.IsTakenDown) = ("As stored", StoryStatusEnum.Completed, takenDown);
+        _reads.EditDto.ExternalLinks =
+        [
+            new()
+            {
+                StoryExternalLinkId = 70, ExternalPlatformId = 1, Url = "https://a.test/asked",
+                VerificationStatus = VerificationStatusEnum.Rejected, RejectionReason = "Not yours.",
+            },
+            new() { StoryExternalLinkId = 71, ExternalPlatformId = 1, Url = "https://a.test/new" },
+        ];
+        if (readFails) _reads.EditFailure = new InvalidOperationException("A fault.");
+
+        await cut.Find("form").SubmitAsync();
+
+        _writes.Calls.Should().Equal(["Update"]);
+        cut.FindAll("[data-testid=lifecycle-status]").Select(s => s.TextContent).Should().Equal(
+            takenDown ? [] : [StoryDisplayFormat.StatusLabel(readFails ? StoryStatusEnum.PendingApproval : StoryStatusEnum.Completed)]);
+        cut.Find("[data-saved] [role=alert]").TextContent.Trim().Should().Be(takenDown ? SavedNotice.SavedUnseen("the story") : SavedNotice.Saved);
+        cut.FindAll("[data-saved] a").Should().HaveCount(takenDown ? 0 : 1, "a story taken down has no page");
+        form.ExternalLinks[1].StoryExternalLinkId.Should().Be(readFails ? 0 : 71, "its review is asked for by it");
+        cut.Markup.Contains("Not confirmed — Not yours.").Should().Be(!readFails, "a moderator has answered since");
+        cut.FindComponent<StoryDeleteDialog>().Instance.StoryTitle.Should().Be(readFails ? "Lifecycle Story" : "As stored");
+        if (readFails) cut.Markup.Should().Contain("The status shown here is out of date.").And.NotContain("Your action went through");
+    }
+
+    [Fact]
+    public async Task ASaveOfAStoryDeletedSince_IsRefused_AndItsStatusIsOfferedNoMore()
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        _writes.SaveFailure = new KeyNotFoundException("Story 7 not found.");
+        _reads.EditDto = null;
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.FindComponent<StoryPropertiesForm>().Instance.ViewModel.ServerValidationErrors.Should().ContainSingle();
+        cut.FindAll("[data-testid=lifecycle-status], [data-saved]").Should().BeEmpty();
+        SubmitButton(cut).HasAttribute("disabled").Should().BeFalse("what is typed stays, to be copied");
     }
 
     // A submit saved the whole form, so one in an older tab, where nothing was typed, stored that tab's story over a newer
@@ -732,8 +788,7 @@ public class StoryEditorPageTests : BunitContext
     [Fact]
     public async Task EditMode_WhileACoverUploads_SaveAndStatusChanges_AreDisabled_AndASaveDoesNotStart()
     {
-        // The pick-then-Save habit of the old flow: Save's forceLoad reload would abort the upload still
-        // streaming, and on a circuit both calls would share one scoped write context.
+        // The pick-then-Save habit of the old flow: a save refused after the cover would take its refusal's place in the form.
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
         _writes.CoverGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -1039,7 +1094,7 @@ public class StoryEditorPageTests : BunitContext
         await cut.Find("button[aria-label='Unpublish this story instead of deleting it']").ClickAsync(new());
 
         _writes.Requested.Should().Equal([StoryStatusEnum.Draft], "the lifecycle ruling's published → Draft, the reversible out");
-        _writes.Calls.Should().BeEmpty("no delete and no reload-triggering save");
+        _writes.Calls.Should().BeEmpty("no delete and no save");
         cut.FindAll("[role=dialog]").Should().BeEmpty();
         ShownStatus(cut).Should().Be(StoryDisplayFormat.StatusLabel(StoryStatusEnum.Draft));
         cut.Markup.Should().Contain("Unpublished — the story is a draft again.");

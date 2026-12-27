@@ -31,6 +31,7 @@ public class StaleRowRefusalTests
         ["NotificationsPage.razor MarkAllReadAsync"] = "the write refuses nothing",
         ["ProfilePage.razor HandleRemoveVouchAsync"] = "a vouch already removed is accepted",
         ["MyStoryLineagesPage.razor HandleRemoveAsync"] = "a link already removed is accepted",
+        ["SiteAnnouncementEditorPage.razor HandleValidSubmit"] = "acts on the announcement the page edits, not on a listed one",
     };
 
     [Fact]

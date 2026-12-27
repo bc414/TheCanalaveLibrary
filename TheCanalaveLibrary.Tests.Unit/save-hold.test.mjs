@@ -100,6 +100,41 @@ test('the fields are held at the press, once what was typed in them is on its wa
   assert.equal(page.document.activeElement, box, 'the typist goes on where they were');
 });
 
+test('what the form says of an accepted save, in its fields or beside them, is brought into view as they are given back', () => {
+  for (const beside of [false, true]) {
+    const page = open();
+    const said = page.element('[data-saved]'), form = page.element('form'), save = page.element('[data-saves]');
+    said.scrollIntoView = (how) => page.seen.push(`in view: ${how.block}`);
+    const host = page.fields(() => true, form), panel = page.fields(() => true), save2 = page.element('[data-saves]');
+    const card = page.element('div', host, save);
+    page.element('div', card, page.element('div', panel, save2));
+    const place = beside ? card : form;
+    for (const accepted of [true, false]) {
+      page.click(save);
+      if (accepted) place.children.push(said);
+      page.seen.length = 0;
+      host.inert = false;
+      assert.deepEqual(page.seen, accepted ? ['given back', 'in view: nearest'] : ['given back']);
+
+      page.click(save2);
+      page.seen.length = 0;
+      panel.inert = false;
+      assert.deepEqual(page.seen, ['given back'], 'the panel beside the form says nothing of the form');
+      if (accepted) place.children.pop(); // the next press takes it away, and is refused
+    }
+  }
+});
+
+test('fields given back once their form has left the page are no error', async () => {
+  const page = open();
+  const save = page.element('[data-saves]'), host = page.fields(() => Promise.reject(new Error('gone')));
+  page.element('div', host, save);
+  page.click(save);
+  host.parentElement = null;
+  await page.behindThePress();
+  assert.ok(!host.inert);
+});
+
 test('a press that saves nothing gives the fields back, and so does one whose circuit is gone', async () => {
   for (const held of [() => false, () => Promise.reject(new Error('gone'))]) {
     const page = open();

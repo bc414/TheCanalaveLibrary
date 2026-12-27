@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// An accepted save empties or closes its form or leaves its page, and what was typed in it since the press is gone with
-/// it. The plain boxes that a save empties were corrected first, each by comparing what it holds with what was sent
+/// it, or it leaves the form open and says that it was saved, which what was typed since was not. The plain boxes that a save empties were corrected first, each by comparing what it holds with what was sent
 /// (2026-12-24), while the rich text boxes, the forms of several fields and the long-form editors still lost it
 /// (2026-12-27): those take no typing from the press on, which <c>SaveHold</c> sees to. The scan reads text: it sees a
 /// component that a text of several lines or a form is typed in and that neither stands in a <c>SaveHold</c> nor is listed
@@ -30,7 +30,6 @@ public class SaveHoldTests
         ["RecommendationSection.razor"] = "the revision note is compared with the one sent",
         ["RejectReasonPanel.razor"] = "still wrong: it closes over what is typed",
         ["SavedTagSelectionLoadFlyoutInner.razor"] = "a rename is compared with the one sent",
-        ["SeriesCreateEditPage.razor"] = "still wrong for a new series, whose page becomes its editor over what is typed",
         ["SiteAnnouncementPropertiesForm.razor"] = "its page holds it",
         ["StoryPropertiesForm.razor"] = "its page holds it",
     };

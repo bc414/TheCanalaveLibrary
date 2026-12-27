@@ -53,6 +53,7 @@
                         <SiteAnnouncementPropertiesForm @ref="_form"
                                                          ViewModel="_viewModel"
                                                          SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Announcement")"
+                                                         ReaderUrl="@(!_unseen && (_storedIsPublished is true || _isAuthor) ? $"/blog/{BlogPostId}" : null)"
                                                          OnValidSubmit="HandleValidSubmit" />
                     </div>
                 </SaveHold>
@@ -66,6 +67,8 @@
 @code {
     [Parameter] public int? BlogPostId { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     private SiteAnnouncementPropertiesForm? _form;
     private DraftAutosave? _autosave;
     private SiteAnnouncementPropertiesViewModel _viewModel = new();
@@ -75,6 +78,12 @@
     // the second GetSiteAnnouncementForEditAsync; _viewModel is re-seeded deterministically from
     // this. Live form/editor state and DraftAutosave stay ephemeral.
     [PersistentState] public SiteAnnouncementEditDto? EditSource { get; set; }
+
+    // Of the announcement as it was loaded or last saved here; null for a new one. Apart from EditSource, as in
+    // BlogPostEditorPage.
+    private bool? _storedIsPublished;
+    private bool _isAuthor; // the one moderator who can open its page while it is a draft
+    private bool _unseen; // the read after a save found it taken down, as in BlogPostEditorPage
 
     private bool _isLoading = true;
     private bool _notFound;
@@ -125,6 +134,7 @@
             }
 
             PopulateViewModelFromEdit(EditSource);
+            _isAuthor = AuthState is not null && (await AuthState).User.GetUserId() is int viewer && viewer == EditSource.AuthorId;
         }
 
         _isLoading = false;
@@ -136,6 +146,7 @@
         _viewModel.Content        = dto.Content;
         _viewModel.IsPublished    = dto.IsPublished;
         _viewModel.NotifyAllUsers = dto.NotifyAllUsers;
+        _storedIsPublished        = dto.IsPublished;
     }
 
     private async Task HandleValidSubmit()
@@ -154,19 +165,22 @@
 
             if (blogPostId.HasValue)
             {
-                await BlogPostService.UpdateSiteBlogPostAsync(new UpdateSiteBlogPostDto
+                UpdateSiteBlogPostDto dto = new()
                 {
                     BlogPostId     = blogPostId.Value,
                     Title          = _viewModel.Title,
                     Content        = _viewModel.Content,
                     IsPublished    = _viewModel.IsPublished,
                     NotifyAllUsers = _viewModel.NotifyAllUsers
-                });
-                if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-                // forceLoad: same-component redirect on a Quill-hosting page — the in-place diff
-                // around Quill's JS-inserted toolbar crashes the WASM renderer (mirrors
-                // BlogPostEditorPage/StoryEditorPage's twin comment — Blazored.TextEditor#71).
-                if (!_reloading) NavigationManager.NavigateTo($"/news/{blogPostId.Value}/edit", forceLoad: true);
+                };
+                Dictionary<string, string?> saved = new(DraftFields()) { ["Content"] = content, ["IsPublished"] = null };
+                await BlogPostService.UpdateSiteBlogPostAsync(dto);
+                _storedIsPublished = dto.IsPublished;
+                if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
+                if (_reloading) return;
+                await AnnouncementLoader.ReloadAsync(ReadAnnouncementAsync, refused: true);
+                _viewModel.SavedMessage = _unseen ? SavedNotice.SavedUnseen("the announcement") : SavedNotice.Saved;
+                _viewModel.IsLoading = false;
             }
             else
             {
@@ -192,8 +206,17 @@
         {
             Logger.LogUnexpected(ex, "Saving site announcement {BlogPostId} failed unexpectedly", blogPostId);
             _viewModel.ShowServerError(ex);
-            _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
+            _viewModel.IsLoading = false; // not once created: a press before the page has gone would create another
         }
+    }
+
+    // As BlogPostEditorPage's PostLoader.
+    private PageLoader AnnouncementLoader => field ??= new(Logger, "site announcement {BlogPostId}", () => [BlogPostId]);
+
+    private async Task<Action> ReadAnnouncementAsync()
+    {
+        SiteAnnouncementEditDto? current = await BlogPostService.GetSiteAnnouncementForEditAsync(BlogPostId!.Value);
+        return () => _unseen = current is null;
     }
 
     // ── Draft safety (DraftAutosave contract) ─────────────────────────────────────
@@ -204,7 +227,7 @@
         ["Title"] = _viewModel.Title,
         ["NotifyAllUsers"] = _viewModel.NotifyAllUsers.ToString(),
         // Only where the moderator has changed it: a post published since would be taken down by the save.
-        ["IsPublished"] = _viewModel.IsPublished == EditSource?.IsPublished ? null : _viewModel.IsPublished.ToString(),
+        ["IsPublished"] = _viewModel.IsPublished == _storedIsPublished ? null : _viewModel.IsPublished.ToString(),
     };
 
     private async Task<Dictionary<string, string?>> DraftTextsAsync(bool asLoaded) => new() { ["Content"] = await _form!.GetContentAsync(asLoaded) };

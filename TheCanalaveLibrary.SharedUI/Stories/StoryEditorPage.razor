@@ -70,7 +70,8 @@ else
         }
         else
         {
-            @* The drafts, the arcs and an import too: a saved story leaves this page, and what they hold unsaved with it. *@
+            @* The drafts too, which a Restore puts in the form, and the panels below it: the word of the save is brought into
+               view once it is answered, which would take the page away from under someone typing in one. *@
             <SaveHold Held="@_viewModel.IsLoading">
                 @* ── Draft safety (error-handling.md §"Editor draft safety") ─────────── *@
                 <div class="mb-4">
@@ -84,7 +85,7 @@ else
                 @* ── Publication lifecycle (WU-StoryLifecycle, owner ruling) — edit mode only (a new story is
                    always a Draft and has no id to transition yet). The status updates IN PLACE: never
                    NavigateTo this same route here — a same-route navigation on this Quill-hosting page is
-                   the WASM removeChild crash the save path's forceLoad works around. ─────────────── *@
+                   the WASM removeChild crash the create path's forceLoad works around. ─────────────── *@
                 @if (StoryId.HasValue)
                 {
                     <div class="mb-6 flex flex-col gap-2">
@@ -128,6 +129,7 @@ else
                                      OtherWriteInFlight="@(_transitioning || _deleting)"
                                      OnRemoveCover="HandleRemoveCoverAsync"
                                      SubmitLabel="@(StoryId.HasValue ? "Save Changes" : "Create Story")"
+                                     ReaderUrl="@(_statusFrozen ? null : $"/story/{StoryId}")"
                                      OnValidSubmit="HandleValidSubmit" />
 
                 @* ── Bulk chapter import (WU38d) — edit mode only (needs a story id) ── *@
@@ -236,11 +238,11 @@ else
     private IBrowserFile? _pendingCoverFile;
 
     // The page's four writes (a cover call, the save, the status change, the delete) never overlap
-    // (WU-BlobCleanup review fixes, 2026-10-13; the delete joined at WU-AuthorStoryDelete;
-    // layer2-services.md, "the write context stays plain AddDbContext"): the save and the delete end in a
-    // forceLoad navigation that would abort an upload still streaming, and under InteractiveServer every
-    // write here shares the circuit's one scoped write context, which refuses a second operation
-    // mid-flight. Each write's controls are disabled while another runs (the form's
+    // (WU-BlobCleanup review fixes, 2026-10-13; the delete joined at WU-AuthorStoryDelete): the delete ends
+    // in a forceLoad navigation that would abort an upload still streaming; a cover's refusal and the save's
+    // stand in the form's one list of messages, where the later takes the earlier's place; and the read after
+    // a save could take a status change made meanwhile off the page.
+    // Each write's controls are disabled while another runs (the form's
     // CoverUploadBusy/OtherWriteInFlight/IsLoading, the lifecycle panel's IsBusy, the delete opener and
     // dialog), and each handler re-checks, for an event that beat the re-render.
     private bool CoverChangeBlocked => _coverUploadBusy || _viewModel.IsLoading || _transitioning || _deleting;
@@ -265,7 +267,7 @@ else
     private string? _lifecycleNotice;
     private readonly List<string> _lifecycleErrors = [];
     private bool _lifecycleErrorIsSessionExpired;
-    // A refused status change found the story taken down or deleted since the page loaded: no status move is
+    // The read after a save or a refusal found the story taken down or deleted since the page loaded: no status move is
     // offered any more, while the form stays with what was typed.
     private bool _statusFrozen;
 
@@ -499,15 +501,20 @@ else
             _transitioning = false;
         }
 
-        // A save gives each new link an id, by which its review is asked for. One whose read failed is read again.
-        if (saved is not null && !_reloading && _viewModel.ExternalLinks.Exists(l => l.StoryExternalLinkId == 0))
-            await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
+        if (saved is not null) await ReadLinksAfterSaveAsync();
+    }
+
+    // A save gives each new link an id, by which its review is asked for, and a moderator may have answered another's since
+    // the page read it. One whose read failed is read again.
+    private async Task ReadLinksAfterSaveAsync()
+    {
+        if (!_reloading && _viewModel.ExternalLinks.Count > 0) await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
     }
 
     private PageLoader StatusLoader => field ??= new(Logger, "the status of story {StoryId}", () => [StoryId]);
 
-    // Another tab or a moderator moved the story on since the page loaded: show its status as it is now, and only
-    // that, since the form may hold unsaved edits.
+    // Another tab or a moderator may have moved the story on since the page loaded: show its status as it is now, and the
+    // title a delete asks for as it is stored, and only those, since the form may hold unsaved edits.
     private async Task<Action> ReadStatusAsync()
     {
         StoryEditDTO? current = await StoryReadService.GetStoryForEditAsync(StoryId!.Value);
@@ -518,6 +525,7 @@ else
             _currentStatus = current.StoryStatusId;
             _savedPostApprovalStatus = current.PostApprovalStatus;
             _rejectionReason = current.RejectionReason;
+            _savedTitle = current.Title;
         };
     }
 
@@ -528,6 +536,7 @@ else
 
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
+        _lifecycleNotice = null;
         _lifecycleErrors.Clear(); // a submit saves the same form, and its refusal may be about that
         _lifecycleErrorIsSessionExpired = false;
         // On a circuit the text comes a round trip later, when the address may already name another story, or a new one.
@@ -538,13 +547,12 @@ else
             if (storyId.HasValue)
             {
                 await SaveEditAsync(storyId.Value);
-                // forceLoad: same-component redirect on a Quill-hosting page. An in-place re-render
-                // fine-grained-diffs around Quill's JS-inserted toolbar DOM and crashes the WASM
-                // renderer with removeChild-of-null (Blazored.TextEditor#71 — the circuit renderer
-                // tolerated it; found in the Global Flip wave). A full document nav tears down the
-                // whole region root-first, which is safe — and [PersistentState] makes the reload
-                // hydrate from the prerender payload, so the cost is invisible.
-                if (!_reloading) NavigationManager.NavigateTo($"/story/{storyId.Value}/edit", forceLoad: true);
+                if (_reloading) return;
+                // The page stays, with what the panels below hold unsaved. It is held until the status is read, so that
+                // no status move is pressed meanwhile, whose result this read would then take away.
+                await Task.WhenAll(StatusLoader.ReloadAsync(ReadStatusAsync, refused: true), ReadLinksAfterSaveAsync());
+                _viewModel.SavedMessage = _statusFrozen ? SavedNotice.SavedUnseen("the story") : SavedNotice.Saved;
+                _viewModel.IsLoading = false;
             }
             else
             {
@@ -580,7 +588,8 @@ else
         {
             Logger.LogUnexpected(ex, "Saving story {StoryId} failed unexpectedly", storyId);
             _viewModel.ShowServerError(ex);
-            _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
+            if (storyId.HasValue && ex is KeyNotFoundException) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
+            _viewModel.IsLoading = false; // not once created: a press before the page has gone would create another
         }
     }
 
@@ -628,7 +637,7 @@ else
 
         await StoryWriteService.UpdateStoryAsync(updateDto);
         (_storedFields, _storedDescription) = (fields, description);
-        (_savedTitle, _savedPostApprovalStatus) = (updateDto.Title, updateDto.PostApprovalStatus); // a submit leaves the page open
+        (_savedTitle, _savedPostApprovalStatus) = (updateDto.Title, updateDto.PostApprovalStatus);
         if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
         return true;
     }
@@ -664,7 +673,12 @@ else
 
         if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
         if (_reloading) return; // the author has gone on to another editor
-        // forceLoad: same-component create→edit redirect — see the update path's comment.
+        // forceLoad: same-component create→edit redirect on a Quill-hosting page. An in-place re-render
+        // fine-grained-diffs around Quill's JS-inserted toolbar DOM and crashes the WASM
+        // renderer with removeChild-of-null (Blazored.TextEditor#71 — the circuit renderer
+        // tolerated it; found in the Global Flip wave). A full document nav tears down the
+        // whole region root-first, which is safe — and [PersistentState] makes the reload
+        // hydrate from the prerender payload, so the cost is invisible.
         if (_loadError is null) NavigationManager.NavigateTo($"/story/{storyId}/edit", forceLoad: true);
         // Last: "New Story" reloads the page from here on, which would lose the message while a call above is unanswered.
         else _createdStoryId = storyId;
@@ -774,7 +788,7 @@ else
 
     /// <summary>
     /// The typed title matched. Deletes, clears the device-local draft backup (it must not outlive the
-    /// story), then leaves with a full document load — this page hosts Quill (see the save path's
+    /// story), then leaves with a full document load — this page hosts Quill (see the create path's
     /// comment) and its route no longer exists. A refusal stays in the dialog and the page stays put.
     /// </summary>
     private async Task HandleDeleteConfirmedAsync()
@@ -871,11 +885,11 @@ else
 
     private PageLoader LinksLoader => field ??= new(Logger, "the links of story {StoryId}", () => [StoryId]);
 
-    // The rows whose review was asked for, by their link: a read may have to show the new status of more than one.
+    // The rows whose review was asked for, by their link: one changed meanwhile is not found by its address.
     private readonly Dictionary<int, StoryExternalLinkEditDto> _linksAsked = [];
 
-    // What the requests change or are refused for, the ids of links stored since the page read them, and nothing else of
-    // the form, which may hold unsaved edits.
+    // The links' reviews and ids, and nothing else of the form, which may hold unsaved edits. A link goes by its platform and
+    // URL, as the save has it: one changed is stored as a new one.
     private async Task<Action> ReadLinksAsync()
     {
         StoryUpdateDTO? saved = await StoryReadService.GetStoryForEditAsync(StoryId!.Value);
@@ -883,9 +897,8 @@ else
         return () =>
         {
             VerifiedPlatformIds = verified;
-            foreach (StoryExternalLinkEditDto link in saved?.ExternalLinks ?? [])
-                if (_viewModel.ExternalLinks.Find(l => l.StoryExternalLinkId == 0
-                        && (l.ExternalPlatformId, l.Url) == (link.ExternalPlatformId, link.Url)) is { } row)
+            foreach (StoryExternalLinkEditDto row in _viewModel.ExternalLinks)
+                if (saved?.ExternalLinks.Find(l => (l.ExternalPlatformId, l.Url) == (row.ExternalPlatformId, row.Url)) is { } link)
                     (row.StoryExternalLinkId, row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
                         (link.StoryExternalLinkId, link.VerificationStatus, link.VerificationRequested, link.RejectionReason);
             foreach ((int id, StoryExternalLinkEditDto row) in _linksAsked)

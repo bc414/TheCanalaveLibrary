@@ -288,6 +288,7 @@
     {
         _presses++;
         _own = null;
+        _leftOut = []; // the form was saved without it
         _baseline = saved; // null: the next capture is the content just saved
         if (offersToo) _offers.Clear();
         else if (!_storedRead) return; // nothing of this visit is on the device, and what is there has not been offered

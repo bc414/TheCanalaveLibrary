@@ -37,7 +37,8 @@
                     @(BlogPostId.HasValue ? "Edit Post" : "New Post")
                 </h1>
 
-                @* The drafts and the polls too: a saved post leaves this page, and an unsaved poll with it. *@
+                @* The drafts too, which a Restore puts in the form, and the polls: the word of the save is brought into view
+                   once it is answered, which would take the page away from under someone typing in one. *@
                 <SaveHold Held="@_viewModel.IsLoading">
                     @* ── Draft safety (error-handling.md §"Editor draft safety") ── *@
                     <div class="mb-4">
@@ -56,6 +57,7 @@
                                                 OutOfDateIsSessionExpired="@StoriesLoader.OutOfDateIsSessionExpired"
                                                 PublishNote="@(BlogPostId.HasValue ? null : "This post is saved as a draft only you can see. To publish it, choose Edit on its page once it is created.")"
                                                 SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Post")"
+                                                ReaderUrl="@(_unseen ? null : $"/blog/{BlogPostId}")"
                                                 OnValidSubmit="HandleValidSubmit" />
                     </div>
 
@@ -136,6 +138,13 @@
     // the second GetForEditAsync; _viewModel is re-seeded deterministically from this. Live
     // form/editor state, DraftAutosave, and the polls management list stay ephemeral.
     [PersistentState] public BlogPostEditDto? EditSource { get; set; }
+
+    // Of the post as it was loaded or last saved here; null for a new one. Not kept in EditSource, which a later parameter
+    // set can put back as it was restored.
+    private (int? StoryId, bool IsPublished)? _stored;
+
+    // The read after a save found the post taken down: the save was accepted, but the post has no page, for its author either.
+    private bool _unseen;
 
     private bool _isLoading = true;
     private bool _forbidden;
@@ -339,7 +348,7 @@
     private async Task LetLinkedStoryGoAsync(Exception refusal)
     {
         string? title = _authorStories?.FirstOrDefault(s => s.Id == _viewModel.StoryId).Title;
-        if (_viewModel.StoryId == EditSource?.StoryId) // no change of the author's
+        if (_viewModel.StoryId == _stored?.StoryId) // no change of the author's
         {
             _autosave?.Rebase("StoryId", null);
             _autosave?.Rebase("StoryTitle", null);
@@ -358,6 +367,7 @@
         _viewModel.HasSpoilers  = dto.HasSpoilers;
         _viewModel.StoryId      = dto.StoryId;
         _viewModel.IsPublished  = dto.IsPublished;
+        _stored = (dto.StoryId, dto.IsPublished);
     }
 
     private async Task HandleValidSubmit()
@@ -376,7 +386,7 @@
 
             if (blogPostId.HasValue)
             {
-                await BlogPostService.UpdateBlogPostAsync(new UpdateBlogPostDto
+                UpdateBlogPostDto dto = new()
                 {
                     BlogPostId  = blogPostId.Value,
                     Title       = _viewModel.Title,
@@ -385,12 +395,16 @@
                     HasSpoilers = _viewModel.HasSpoilers,
                     StoryId     = _viewModel.StoryId,
                     IsPublished = _viewModel.IsPublished
-                });
-                if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-                // forceLoad: same-component redirect on a Quill-hosting page — the in-place diff
-                // around Quill's JS-inserted toolbar crashes the WASM renderer (Blazored.TextEditor#71;
-                // Global Flip wave finding — see StoryEditorPage's twin comment).
-                if (!_reloading) NavigationManager.NavigateTo($"/blog/{blogPostId.Value}/edit", forceLoad: true);
+                };
+                Dictionary<string, string?> saved = new(DraftFields()) { ["Content"] = content, ["IsPublished"] = null };
+                await BlogPostService.UpdateBlogPostAsync(dto);
+                _stored = (dto.StoryId, dto.IsPublished);
+                if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
+                if (_reloading) return;
+                // The page stays, with what a poll's form holds unsaved.
+                await PostLoader.ReloadAsync(ReadPostAsync, refused: true);
+                _viewModel.SavedMessage = _unseen ? SavedNotice.SavedUnseen("the post") : SavedNotice.Saved;
+                _viewModel.IsLoading = false;
             }
             else
             {
@@ -422,8 +436,17 @@
             Logger.LogUnexpected(ex, "Saving blog post {BlogPostId} failed unexpectedly", blogPostId);
             _viewModel.ShowServerError(ex);
             if (ex is BlogPostValidationException { Errors: [BlogPostValidations.LinkedStoryRefusal] }) await LetLinkedStoryGoAsync(ex);
-            _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
+            _viewModel.IsLoading = false; // not once created: a press before the page has gone would create another
         }
+    }
+
+    // A read that fails is logged and no more: the form shows nothing of it, and the save is stored all the same.
+    private PageLoader PostLoader => field ??= new(Logger, "blog post {BlogPostId}", () => [BlogPostId]);
+
+    private async Task<Action> ReadPostAsync()
+    {
+        BlogPostEditDto? current = await BlogPostService.GetForEditAsync(BlogPostId!.Value);
+        return () => _unseen = current is null;
     }
 
     // ── Draft safety (DraftAutosave contract) ─────────────────────────────────────
@@ -437,7 +460,7 @@
         ["StoryId"] = _viewModel.StoryId?.ToString(),
         ["StoryTitle"] = _authorStories?.FirstOrDefault(s => s.Id == _viewModel.StoryId).Title,
         // Only where the author has changed it: a post published since would be taken down by the save.
-        ["IsPublished"] = _viewModel.IsPublished == EditSource?.IsPublished ? null : _viewModel.IsPublished.ToString(),
+        ["IsPublished"] = _viewModel.IsPublished == _stored?.IsPublished ? null : _viewModel.IsPublished.ToString(),
     };
 
     private async Task<Dictionary<string, string?>> DraftTextsAsync(bool asLoaded) => new() { ["Content"] = await _form!.GetContentAsync(asLoaded) };

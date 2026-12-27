@@ -35,10 +35,16 @@ public abstract class EditorFormViewModel
         ServerErrorIsSessionExpired = ex is SessionExpiredException;
     }
 
-    /// <summary>Clears the messages and the session flag (a handler calls it before it tries).</summary>
+    /// <summary>What the form's <see cref="SavedNotice"/> says of an accepted save that leaves the form open. Goes with the
+    /// next press that saves, or that calls <see cref="ClearServerErrors"/>.</summary>
+    public string? SavedMessage { get; set; }
+
+    /// <summary>Clears what the form says of the last action: the messages with the session flag, and
+    /// <see cref="SavedMessage"/> (a handler calls it before it tries).</summary>
     public void ClearServerErrors()
     {
         ServerValidationErrors = [];
         ServerErrorIsSessionExpired = false;
+        SavedMessage = null;
     }
 }

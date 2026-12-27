@@ -11,8 +11,9 @@ using Route = System.Collections.Generic.Dictionary<string, object?>;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// A form whose accepted save empties or closes it or leaves its page takes no typing from the press on
-/// (<see cref="SaveHold"/>): what was typed while the save was on its way went with it. A refused one gives the form back.
+/// A form takes no typing from the press that saves it on (<see cref="SaveHold"/>): what was typed while the save was on its
+/// way went with an accepted one that empties or closes the form or leaves its page, and would stand unsaved under the word
+/// that it was saved in one that stays open. A refused one gives the form back.
 /// Each case holds the write back at the <see cref="AnswerDesk"/>. That the browser holds the fields already at the press
 /// is <c>save-hold.test.mjs</c>' of the unit tests. A box that stays open to typing and is compared with what was sent is
 /// <see cref="LaterClickTests"/>'. Tier: RazorComponents (bUnit).
@@ -71,18 +72,20 @@ public class SaveHoldTests
                 cut => cut.Find("[placeholder='New tag name']").Change("A name"), Press("Create “A name” and notify")),
             new("import", typeof(StoryChapterImport), new() { ["StoryId"] = 7 }, "CreateImportedChaptersAsync", "[aria-label='Chapter title']",
                 Click("section > button"), cut => LaterClickTests.Upload(cut, "story.md"), Click("[data-saves]")),
-            new("story", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "UpdateStoryAsync", editor, submitStory) { StaysHeld = true, Submits = true },
+            new("story", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "UpdateStoryAsync", editor, submitStory) { Submits = true },
             new("new story", typeof(StoryEditorPage), [], "CreateStoryAsync", editor, submitStory) { StaysHeld = true, Submits = true },
             new("chapter", typeof(ChapterEditorPage), chapter, "UpdateChapterContentAsync", "#chapter-title",
                 Raise<ChapterPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { StaysHeld = true, Submits = true },
             // The desk's versions are without the new one, so the page stays; ChapterEditorPageErrorTests has one that goes on to it.
             new("another version", typeof(ChapterEditorPage), chapter, "AddAlternateVersionAsync", "#chapter-title", Press("+ Add alternate version")),
             new("post", typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateBlogPostAsync", "#blogpost-title",
-                Raise<BlogPostPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { StaysHeld = true, Submits = true },
+                Raise<BlogPostPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { Submits = true },
             new("post", typeof(GroupBlogPostEditorPage), new() { ["GroupId"] = 7 }, "CreateGroupBlogPostAsync", "#blogpost-title",
                 Raise<BlogPostPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { StaysHeld = true, Submits = true },
             new("announcement", typeof(SiteAnnouncementEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateSiteBlogPostAsync", editor,
-                Raise<SiteAnnouncementPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { StaysHeld = true, Submits = true },
+                Raise<SiteAnnouncementPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { Submits = true },
+            new("series", typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "UpdateSeriesAsync", "#series-name", Press("Save Changes")),
+            new("new series", typeof(SeriesCreateEditPage), [], "CreateSeriesAsync", "#series-name", Press("Create Series")) { StaysHeld = true },
         ];
     }
 
@@ -117,7 +120,7 @@ public class SaveHoldTests
             await desk.ReleaseAsync();
             if (refusal is not null) IsHeld(cut, form.Field).Should().Be(false, "nothing was saved");
             else if (form.StaysHeld) IsHeld(cut, form.Field).Should().Be(true, "nothing would send it any more");
-            else IsHeld(cut, form.Field).Should().NotBe(true, "it is empty, or closed");
+            else IsHeld(cut, form.Field).Should().NotBe(true, "it is empty, closed, or open for the next save");
         }
     }
 

@@ -9,8 +9,8 @@
        the author has no published stories. Null = suppress the picker entirely.
    Mirrors StoryPropertiesForm (no tags, no cover). *@
 
-<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" FormName="blog-post-properties-form"
-          class="flex flex-col gap-6">
+<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="@(() => ViewModel.SavedMessage = null)"
+          FormName="blog-post-properties-form" class="flex flex-col gap-6">
     <DataAnnotationsValidator />
 
     <ErrorAlert Messages="@([.. ViewModel.ServerValidationErrors, .. OutOfDate])" ShowSignIn="@(ViewModel.ServerErrorIsSessionExpired || OutOfDateIsSessionExpired)" />
@@ -91,6 +91,7 @@
             class="self-start rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
         @(ViewModel.IsLoading ? "Saving…" : SubmitLabel)
     </button>
+    <SavedNotice Message="@ViewModel.SavedMessage" Href="@ReaderUrl" LinkText="View the post" />
 </EditForm>
 
 @code {
@@ -113,6 +114,9 @@
     [Parameter] public string? PublishNote { get; set; }
 
     [Parameter] public string SubmitLabel { get; set; } = "Save";
+
+    /// <summary>The post as readers see it, linked to once a save is accepted.</summary>
+    [Parameter] public string? ReaderUrl { get; set; }
 
     private EditorView? _editor;
 

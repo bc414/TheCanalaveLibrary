@@ -5,8 +5,8 @@
    OnValidSubmit + pull-on-submit EditorView), minus the Rating/HasSpoilers/story-picker fields
    (not meaningful for staff announcements) and plus the NotifyAllUsers checkbox. *@
 
-<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" FormName="site-announcement-properties-form"
-          class="flex flex-col gap-6">
+<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="@(() => ViewModel.SavedMessage = null)"
+          FormName="site-announcement-properties-form" class="flex flex-col gap-6">
     <DataAnnotationsValidator />
 
     <ErrorAlert Messages="@ViewModel.ServerValidationErrors" ShowSignIn="@ViewModel.ServerErrorIsSessionExpired" />
@@ -53,12 +53,16 @@
             class="self-start rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
         @(ViewModel.IsLoading ? "Saving…" : SubmitLabel)
     </button>
+    <SavedNotice Message="@ViewModel.SavedMessage" Href="@ReaderUrl" LinkText="View the announcement" />
 </EditForm>
 
 @code {
     [Parameter, EditorRequired] public SiteAnnouncementPropertiesViewModel ViewModel { get; set; } = null!;
     [Parameter] public EventCallback OnValidSubmit { get; set; }
     [Parameter] public string SubmitLabel { get; set; } = "Save";
+
+    /// <summary>The announcement as readers see it, linked to once a save is accepted.</summary>
+    [Parameter] public string? ReaderUrl { get; set; }
 
     private EditorView? _editor;
 

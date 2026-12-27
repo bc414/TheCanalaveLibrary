@@ -26,6 +26,9 @@
             observer.disconnect();
             clearInterval(asking);
             if (document.activeElement === document.body) field?.focus({ preventScroll: true });
+            // What the form says of an accepted save (SavedNotice, in the host or beside it) is below its button, which may be
+            // at the screen's lower edge, or far below the field that Enter saved from. No parent: the form has left the page.
+            host.parentElement?.querySelector('[data-saved]')?.scrollIntoView({ block: 'nearest' });
         });
         observer.observe(host, { attributeFilter: ['inert'] });
 

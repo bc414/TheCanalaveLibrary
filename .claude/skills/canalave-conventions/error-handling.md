@@ -47,7 +47,11 @@ the `#blazor-error-ui` bar remains the true last resort (see `.claude/rules/laye
 Which failure goes inline and which may toast is the rule in `.claude/rules/layers/error-handling.md`.
 
 - **Inline** (`InlineAlert`, `SharedUI/Errors/`) — rendered next to what it's about. All forms use
-  it instead of hand-rolled danger divs.
+  it instead of hand-rolled danger divs. An editor that stays on its page once its save was accepted
+  says so below its button, with a link to what was saved as readers see it (`SavedNotice`). It never loads that
+  page anew, which says nothing and takes away what is typed beside the form (`SavedInPlaceTests` finds
+  both); what others may have changed meanwhile it reads again itself (`StoryEditorPage`'s status and its links'
+  reviews, and whether the story or the post was taken down, which then has no link).
 - **Toast** (`IToastService`, `SharedUI/Toasts/`) — only for events with no inline home (e.g.
   "draft restored"). Never for validation errors, never for anything requiring a decision.
 

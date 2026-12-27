@@ -1,0 +1,33 @@
+@namespace TheCanalaveLibrary.SharedUI
+
+@* What an editor that stays open says once its save was accepted, below the button that was pressed, with a link to
+   what was saved as readers see it. save-hold.js brings data-saved into view, for a save made with Enter from a field
+   far above or a button at the screen's lower edge; for that it stands in the form's SaveHold or right beside it.
+   Self-hides with no message. Outer Margin Rule: no m-* on the root; the form spaces it. *@
+
+@if (Message is not null)
+{
+    <div class="flex scroll-mb-4 flex-col items-start gap-2" data-saved>
+        <InlineAlert Message="@Message" Variant="InlineAlertVariant.Success" />
+        @if (Href is not null)
+        {
+            <a href="@Href" class="text-sm font-semibold text-(--color-action-ink) hover:underline">@LinkText</a>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>What a save of the whole form says.</summary>
+    public const string Saved = "Your changes were saved.";
+
+    /// <summary>What it says instead, without a link, where a read after the save finds <paramref name="what"/> hidden or gone.</summary>
+    public static string SavedUnseen(string what) =>
+        $"Your changes were saved, but nobody can read {what}: it was taken down or deleted since this page was opened.";
+
+    [Parameter, EditorRequired] public string? Message { get; set; }
+
+    /// <summary>Null where readers have no page of it.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    [Parameter, EditorRequired] public string LinkText { get; set; } = default!;
+}

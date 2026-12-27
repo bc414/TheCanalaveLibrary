@@ -5,10 +5,11 @@
 @inject IJSRuntime JS
 
 @* Keeps a form from being typed in or picked from between the press that saves it and the answer. An accepted save empties
-   or closes the form or leaves its page, so what was typed since would be gone; a refused one gives the form back, and the
-   keyboard's focus with it. It goes around the fields: a button that may still be pressed meanwhile, such as Cancel, stays
-   outside. A circuit's browser hears of Held a round trip after the press, so save-hold.js holds the fields at the press
-   itself: at a form's submit, or at a click on a button marked data-saves beside them. *@
+   or closes the form or leaves its page, so what was typed since would be gone, or leaves it open under the word that it was
+   saved, which what was typed since was not. A form that stays is given back with the answer, and the keyboard's focus with
+   it. It goes around the fields: a button that may still be pressed meanwhile, such as Cancel, stays outside. A circuit's
+   browser hears of Held a round trip after the press, so save-hold.js holds the fields at the press itself: at a form's
+   submit, or at a click on a button marked data-saves beside them. *@
 
 <div class="contents inert:*:opacity-50 inert:[&_:disabled]:opacity-100" data-save-hold inert="@Held" @ref="_host">@ChildContent</div>
 

@@ -13,8 +13,8 @@
      - InitialTagsByType seeds TagSelectors on first render (edit mode). Null = create mode (empty).
      - InitialCharacters/SettingDetails/Pairings/GenrePriorities seed structured data in edit mode. *@
 
-<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" FormName="story-properties-form"
-          class="flex flex-col gap-6">
+<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="@(() => ViewModel.SavedMessage = null)"
+          FormName="story-properties-form" class="flex flex-col gap-6">
     <DataAnnotationsValidator />
 
     <ErrorAlert Messages="@ViewModel.ServerValidationErrors" ShowSignIn="@ViewModel.ServerErrorIsSessionExpired" />
@@ -284,6 +284,7 @@
             class="self-start rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
         @(ViewModel.IsLoading ? "Saving…" : SubmitLabel)
     </button>
+    <SavedNotice Message="@ViewModel.SavedMessage" Href="@ReaderUrl" LinkText="View the story" />
 </EditForm>
 
 <ConfirmDialog @bind-IsOpen="_askingToRemoveCover"
@@ -334,6 +335,9 @@
 
     [Parameter] public string SubmitLabel { get; set; } = "Save";
 
+    /// <summary>The story as readers see it, linked to once a save is accepted.</summary>
+    [Parameter] public string? ReaderUrl { get; set; }
+
     /// <summary>
     /// Seeded platform lookup for the "Also posted on" section (WU38d) — loaded by the page
     /// (this form stays injection-free). Empty list hides nothing; rows just default to the
@@ -377,8 +381,7 @@
 
     /// <summary>True while the page uploads or removes a cover: the file picker, "Remove cover" and the
     /// submit are disabled and "Uploading…" shows. A cover call commits on its own, so a save must not
-    /// start under it: the save's reload would abort it, and on a circuit both would share one write
-    /// context.</summary>
+    /// start under it: the later of two refusals would take the earlier's place among the form's messages.</summary>
     [Parameter] public bool CoverUploadBusy { get; set; }
 
     /// <summary>True while another write on the page is in flight (the editor's status change): the

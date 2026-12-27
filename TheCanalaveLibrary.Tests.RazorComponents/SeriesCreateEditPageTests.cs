@@ -33,6 +33,7 @@ public class SeriesCreateEditPageTests : BunitContext
 
     public SeriesCreateEditPageTests()
     {
+        JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold's script
         _seriesService.Series[ExistingSeriesId] = new SeriesDetailDto(
             ExistingSeriesId, ExistingSeriesName, "A description.", TestUserId, "AuthorAlpha",
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), []);
