@@ -329,7 +329,63 @@ public class RecommendationSectionTests : BunitContext
         await dialog.FindAll("button")[1].ClickAsync(new());
 
         _fakeService.RemoveCalls.Should().ContainSingle()
-            .Which.Should().Be(12, "RemoveAsync must be called after the author confirms");
+            .Which.Id.Should().Be(12, "RemoveAsync must be called after the author confirms");
+    }
+
+    /// <summary>Its recommender has corrected it since the page was read: the request names the text its note was begun on,
+    /// also once another action's reload has brought the new one, and the next press the text the refusal has brought.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARevisionRequest_HoldsForTheTextItsNoteIsAbout_WhichStaysToBeSentAboutTheNewOne(bool reloadedMeanwhile)
+    {
+        RecommendationDto read = MakeRec(11), corrected = read with { BodyHtml = "<p>Corrected</p>" };
+        const string note = "Please fix the spoiler.";
+        IRenderedComponent<RecommendationSection> cut = RenderAsStoryAuthor(read);
+        await cut.Find("[aria-label='Request a revision of this recommendation']").ClickAsync(new());
+        cut.Find("textarea").Input(note);
+        _fakeService.SetGetForStoryResult([corrected]);
+        if (reloadedMeanwhile) await cut.Find("[aria-label=\"Add to Author's Picks\"]").ClickAsync(new());
+        _fakeService.RequestRevisionThrows = new RecommendationValidationException(["Changed since you saw it."]);
+        Func<Task> press = cut.FindButton("Send revision request").AsDrawn();
+
+        await press();
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("Changed since you saw it.");
+        cut.Markup.Should().Contain("<p>Corrected</p>");
+        cut.Find("textarea").GetAttribute("value").Should().Be(note);
+        await press(); // made before the browser had the refusal, so about the old text still
+        _fakeService.RequestRevisionThrows = null;
+        await cut.FindButton("Send revision request").ClickAsync(new());
+        _fakeService.RequestRevisionCalls.Should().Equal((11, note, read.BodyHtml), (11, note, read.BodyHtml), (11, note, corrected.BodyHtml));
+        cut.FindAll("textarea, [role=alert]").Should().BeEmpty();
+    }
+
+    /// <summary>Also for a press made before the browser had the corrected text that another action's reload has brought.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARemoval_HoldsForTheTextTheCardShowed(bool reloadedMeanwhile)
+    {
+        RecommendationDto read = MakeRec(12), corrected = read with { BodyHtml = "<p>Corrected</p>" };
+        IRenderedComponent<RecommendationSection> cut = RenderAsStoryAuthor(read);
+        Func<Task> asDrawn() => cut.Find("[aria-label='Remove this recommendation from your story']").AsDrawn();
+        async Task removeAsync(Func<Task> press)
+        {
+            await press();
+            await cut.FindComponents<ConfirmDialog>()[1].FindAll("button")[1].ClickAsync(new());
+        }
+        Func<Task> first = asDrawn();
+        _fakeService.SetGetForStoryResult([corrected]);
+        if (reloadedMeanwhile) await cut.Find("[aria-label=\"Add to Author's Picks\"]").ClickAsync(new());
+        _fakeService.RemoveThrows = new RecommendationValidationException(["Changed since you saw it."]);
+
+        await removeAsync(first);
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("Changed since you saw it.");
+        cut.Markup.Should().Contain("<p>Corrected</p>");
+        await removeAsync(asDrawn());
+        _fakeService.RemoveCalls.Should().Equal((12, read.BodyHtml), (12, corrected.BodyHtml));
     }
 
     [Fact]

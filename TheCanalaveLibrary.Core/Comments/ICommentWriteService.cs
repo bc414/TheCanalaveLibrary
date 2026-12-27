@@ -59,11 +59,16 @@ public interface ICommentWriteService : ICommentReadService
     /// (WU-RecLifecycle author content control; see <c>content-safety.md</c> §"Author-Controlled
     /// Content Actions"). DB FKs handle the rest: <c>ParentCommentId</c> SET NULL reparents any
     /// replies as flat top-level comments; <c>CommentLike</c> rows CASCADE delete.
+    /// <para>
+    /// <paramref name="dateEditedShown"/> is the <see cref="CommentDto.DateEdited"/> of the comment the caller's page
+    /// showed: the story's author never deletes one that its writer has edited since. The writer's own delete ignores it.
+    /// </para>
     /// </summary>
+    /// <exception cref="CommentValidationException">Another member's comment, edited since the page showed it.</exception>
     /// <exception cref="KeyNotFoundException">Comment not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is neither the comment's author nor the story's author.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task DeleteCommentAsync(long commentId);
+    Task DeleteCommentAsync(long commentId, DateTime? dateEditedShown);
 
     /// <summary>
     /// Posts a new comment (or reply) on a user profile wall. Requires an authenticated user.

@@ -148,7 +148,7 @@ public class DeletedContentCounterTests(PostgresFixture postgres) : IntegrationT
         await ReconcileAsync();
 
         if (by == "moderator") await HardDeleteAsync(ReportedEntityType.Comment, comment.CommentId);
-        else await AsAsync<ICommentWriteService>(by == "writer" ? _otherId : _authorId, s => s.DeleteCommentAsync(comment.CommentId));
+        else await AsAsync<ICommentWriteService>(by == "writer" ? _otherId : _authorId, s => s.DeleteCommentAsync(comment.CommentId, comment.DateEdited));
 
         (await CountsAsync(_otherId)).Should().Be(new Counts(Comments: 1, RecsGiven: 1));
         (await CountsAsync(_authorId)).Should().Be(new Counts(Stories: 1, Words: 7, Comments: 1, RecsReceived: 1));

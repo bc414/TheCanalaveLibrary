@@ -179,19 +179,21 @@
         @* Story-author-only: lifecycle actions (WU-RecLifecycle) *@
         @if (OnRequestRevision.HasDelegate)
         {
+            RecommendationDto shown = Rec; // as the like's
             <button type="button"
                     class="hover:text-(--color-text) transition-colors"
                     aria-label="Request a revision of this recommendation"
-                    @onclick="() => OnRequestRevision.InvokeAsync(Rec.RecommendationId)">
+                    @onclick="() => OnRequestRevision.InvokeAsync(shown)">
                 Request revision
             </button>
         }
         @if (OnRemove.HasDelegate)
         {
+            RecommendationDto shown = Rec; // as the like's
             <button type="button"
                     class="hover:text-(--color-danger) transition-colors"
                     aria-label="Remove this recommendation from your story"
-                    @onclick="() => OnRemove.InvokeAsync(Rec.RecommendationId)">
+                    @onclick="() => OnRemove.InvokeAsync(shown)">
                 Remove
             </button>
         }
@@ -257,9 +259,10 @@
     [Parameter] public EventCallback<int> OnDelete { get; set; }
     [Parameter] public EventCallback<(int RecommendationId, bool IsHiddenGem)> OnToggleHiddenGem { get; set; }
     [Parameter] public EventCallback<(int RecommendationId, bool IsHighlighted)> OnToggleHighlight { get; set; }
-    // WU-RecLifecycle author actions — the section wires them per-rec by status + ownership.
-    [Parameter] public EventCallback<int> OnRequestRevision { get; set; }
-    [Parameter] public EventCallback<int> OnRemove { get; set; }
+    // WU-RecLifecycle author actions — the section wires them per-rec by status + ownership. The first two hold for the
+    // text the author has read, so they carry the recommendation as it was shown.
+    [Parameter] public EventCallback<RecommendationDto> OnRequestRevision { get; set; }
+    [Parameter] public EventCallback<RecommendationDto> OnRemove { get; set; }
     [Parameter] public EventCallback<int> OnUnblock { get; set; }
 
     /// <summary>

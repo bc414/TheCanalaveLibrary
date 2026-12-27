@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -320,6 +321,44 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         c.Should().BeNull("the story author can hard-delete any comment on their story's chapters");
     }
 
+    /// <summary>Its writer edits it between the story author's reading and their press, or is storing the edit at that press.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStoryAuthorsDelete_HoldsOnlyForTheCommentAsShown_ThroughTheWasmClient(bool atOnce)
+    {
+        int storyAuthorId = await SeedUserAsync();
+        int chapterId = await SeedChapterAsync(await SeedStoryAsync(storyAuthorId));
+        long id = await CallPostAsync(new() { ChapterId = chapterId, CommentText = "<p>The butler did it.</p>" });
+        ClientCommentWriteService client = new(Factory.CreateClient());
+        async Task<DateTime?> shownAsync() => (await client.GetChapterCommentsAsync(chapterId, 1, 20)).Comments.Single().DateEdited;
+        await CallEditAsync(new() { CommentId = id, CommentText = "<p>The butler!</p>" });
+        DateTime? read = await shownAsync();
+        if (!atOnce) await CallEditAsync(new() { CommentId = id, CommentText = "<p>Great twist.</p>" });
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(storyAuthorId, showMatureContent: false));
+
+        await FluentActions.Awaiting(() => atOnce
+                ? WhileUncommittedAsync($"UPDATE base_comments SET comment_text = '<p>Great twist.</p>', date_edited = now() WHERE comment_id = {id}",
+                    () => client.DeleteCommentAsync(id, read))
+                : client.DeleteCommentAsync(id, read))
+            .Should().ThrowAsync<CommentValidationException>().WithMessage("The commenter has edited this comment since you saw it, *");
+        (await LoadBaseCommentAsync(id))!.CommentText.Should().Be("<p>Great twist.</p>");
+
+        await client.DeleteCommentAsync(id, await shownAsync());
+        (await LoadBaseCommentAsync(id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DeleteComment_ByItsWriter_WhoHasEditedItInAnotherTab_RemovesIt()
+    {
+        long id = await CallPostAsync(new() { ChapterId = _chapterId, CommentText = "<p>First.</p>" });
+        await CallEditAsync(new() { CommentId = id, CommentText = "<p>Second.</p>" });
+
+        await CallDeleteAsync(id);
+
+        (await LoadBaseCommentAsync(id)).Should().BeNull();
+    }
+
     [Fact]
     public async Task DeleteComment_AuthorOfDifferentStory_ThrowsUnauthorized()
     {
@@ -576,11 +615,12 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await svc.EditCommentAsync(dto);
     }
 
+    /// <summary>Deletes it from a page that showed it as it was posted.</summary>
     private async Task CallDeleteAsync(long commentId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ICommentWriteService svc = scope.ServiceProvider.GetRequiredService<ICommentWriteService>();
-        await svc.DeleteCommentAsync(commentId);
+        await svc.DeleteCommentAsync(commentId, dateEditedShown: null);
     }
 
     private async Task<LikeResultDto> CallSetLikeAsync(long commentId, bool isLiked)

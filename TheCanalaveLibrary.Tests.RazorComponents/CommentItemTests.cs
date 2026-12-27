@@ -225,7 +225,7 @@ public class CommentItemTests : BunitContext
             .Add(c => c.Comment, MakeComment(88))
             .Add(c => c.IsOwnComment, true)
             .Add(c => c.OnDelete,
-                EventCallback.Factory.Create<long>(this, id => { received = id; })));
+                EventCallback.Factory.Create<CommentDto>(this, shown => { received = shown.CommentId; })));
 
         IElement deleteBtn = cut.Find("button[aria-label='Delete comment']");
         await deleteBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
@@ -240,7 +240,7 @@ public class CommentItemTests : BunitContext
             .Add(c => c.Comment, MakeComment(1))
             .Add(c => c.IsOwnComment, false)
             .Add(c => c.OnDelete,
-                EventCallback.Factory.Create<long>(this, _ => { })));
+                EventCallback.Factory.Create<CommentDto>(this, _ => { })));
 
         cut.FindAll("button[aria-label='Delete comment']").Should().BeEmpty(
             "the Delete button must not render when IsOwnComment is false");
@@ -249,21 +249,23 @@ public class CommentItemTests : BunitContext
     // ── Story-author delete (WU-RecLifecycle author content control) ──────────────
 
     [Fact]
-    public async Task CommentItem_DeleteClick_ViewerIsStoryAuthor_InvokesOnDeleteOnOthersComment()
+    public async Task CommentItem_DeleteClick_ViewerIsStoryAuthor_InvokesOnDeleteOnOthersCommentAsShown()
     {
-        long? received = null;
+        CommentDto read = MakeComment(42);
+        CommentDto? received = null;
         IRenderedComponent<CommentItem> cut = Render<CommentItem>(p => p
-            .Add(c => c.Comment, MakeComment(42))
+            .Add(c => c.Comment, read)
             .Add(c => c.IsOwnComment, false)
             .Add(c => c.ViewerIsStoryAuthor, true)
             .Add(c => c.OnDelete,
-                EventCallback.Factory.Create<long>(this, id => { received = id; })));
+                EventCallback.Factory.Create<CommentDto>(this, shown => { received = shown; })));
+        Func<Task> press = cut.Find("button[aria-label='Delete comment']").AsDrawn();
+        cut.Render(p => p.Add(c => c.Comment, read with { DateEdited = DateTime.UtcNow }));
 
-        IElement deleteBtn = cut.Find("button[aria-label='Delete comment']");
-        await deleteBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await press();
 
-        received.Should().Be(42,
-            "the story's author can delete another user's comment on their story");
+        received.Should().BeSameAs(read,
+            "the story's author can delete another user's comment on their story, as the browser showed it at the press");
     }
 
     [Fact]

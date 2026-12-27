@@ -61,6 +61,7 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
 
     private static readonly string
         Remove = SetRecommendation(RecommendationStatusEnum.Rejected),
+        Correct = "SELECT 1 FROM recommendations FOR NO KEY UPDATE; UPDATE recommendation_details SET text = '<p>corrected</p>'",
         Accept = $"UPDATE story_acknowledgments SET status_id = {(short)StoryAcknowledgmentStatus.Accepted}",
         Decline = $"UPDATE story_acknowledgments SET status_id = {(short)StoryAcknowledgmentStatus.Declined}",
         Approve = $"UPDATE story_lineages SET status_id = {(short)StoryLineageStatus.Approved}",
@@ -86,9 +87,11 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
         ["a delete beside a removal"] = ("", Remove, t => t.RecommendAsync(t._memberId, s => s.DeleteAsync(t._recommendationId))),
         ["a Hidden Gem beside a removal"] = ("", Remove, t => t.RecommendAsync(t._memberId, s => s.SetHiddenGemAsync(t._recommendationId, true))),
         ["a spotlight beside a removal"] = ("", Remove, t => t.RecommendAsync(t._authorId, s => s.SetHighlightedByAuthorAsync(t._recommendationId, true))),
-        ["a request for a revision beside a removal"] = ("", Remove, t => t.RecommendAsync(t._authorId, s => s.RequestRevisionAsync(t._recommendationId, "Too short"))),
+        ["a request for a revision beside a removal"] = ("", Remove, t => t.AskRevisionAsync()),
+        ["a request for a revision beside an edit"] = ("", Correct, t => t.AskRevisionAsync()),
         ["two at once that unblock"] = (Remove, SetRecommendation(RecommendationStatusEnum.Approved), t => t.RecommendAsync(t._authorId, s => s.UnblockAsync(t._recommendationId))),
-        ["a removal beside a delete"] = ("", "DELETE FROM recommendations", t => t.RecommendAsync(t._authorId, s => s.RemoveAsync(t._recommendationId))),
+        ["a removal beside a delete"] = ("", "DELETE FROM recommendations", t => t.RemoveAsync()),
+        ["a removal beside an edit"] = ("", Correct, t => t.RemoveAsync()),
         ["an accepted credit beside a declined one"] = ("", Decline, t => t.CreditAsync(s => s.AcceptAsync(t._storyId, 1))),
         ["a declined credit beside an accepted one"] = ("", Accept, t => t.CreditAsync(s => s.DeclineAsync(t._storyId, 1))),
         ["an accepted credit beside its revocation"] = ("", "DELETE FROM story_acknowledgments", t => t.CreditAsync(s => s.AcceptAsync(t._storyId, 1))),
@@ -155,6 +158,10 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
 
     private Task EditAsync() => RecommendAsync(_memberId, s => s.EditAsync(
         new(_recommendationId, $"<p>{new string('a', RecommendationConstants.MinLength)}</p>")));
+
+    private Task AskRevisionAsync() => RecommendAsync(_authorId, s => s.RequestRevisionAsync(_recommendationId, "Too short", SeededRecommendation));
+
+    private Task RemoveAsync() => RecommendAsync(_authorId, s => s.RemoveAsync(_recommendationId, SeededRecommendation));
 
     private Task RecommendAsync(int userId, Func<IRecommendationWriteService, Task> call) => CallAsync(SignedIn(userId), call);
 

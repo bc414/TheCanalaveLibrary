@@ -496,39 +496,48 @@ public class ServerCommentWriteService(
     /// <summary>The refusal for a spoiler flag on a non-chapter comment.</summary>
     internal const string SpoilerNotChapterMessage = "Only chapter comments can be marked as spoilers.";
 
-    public async Task DeleteCommentAsync(long commentId)
+    public async Task DeleteCommentAsync(long commentId, DateTime? dateEditedShown)
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Deleting a comment requires an authenticated user.");
 
-        BaseComment? comment = await writeDb.BaseComments
-            .FirstOrDefaultAsync(c => c.CommentId == commentId);
-        if (comment is null)
-            throw new KeyNotFoundException($"Comment {commentId} not found.");
-
-        // Authorization: comment-author OR (WU-RecLifecycle author-content-control) the author of
-        // the story the comment's chapter belongs to. Only ChapterComment links to a story — the
-        // other three comment types stay comment-author-only. Co-authors deliberately excluded
-        // until the dormant CoAuthor feature is built. See content-safety.md
-        // §"Author-Controlled Content Actions".
-        if (comment.UserId != userId)
+        BaseComment deleted = await WriteTransaction.RunAsync(writeDb, async () =>
         {
-            bool isStoryAuthorOfChapterComment = await writeDb.ChapterComments
-                .AnyAsync(cc => cc.CommentId == commentId
-                    && cc.Chapter.Story.AuthorId == userId);
-            if (!isStoryAuthorOfChapterComment)
-                throw new UnauthorizedAccessException(
-                    "You can only delete your own comments, or comments on your own stories.");
-        }
+            // Locked before it is read: an edit being stored at the same moment comes first, and is then found below.
+            await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM base_comments WHERE comment_id = {commentId} FOR UPDATE");
+            BaseComment? comment = await writeDb.BaseComments
+                .FirstOrDefaultAsync(c => c.CommentId == commentId);
+            if (comment is null)
+                throw new KeyNotFoundException($"Comment {commentId} not found.");
 
-        // Hard delete, invisible by design — no tombstone, no placeholder (owner ruling; rule:
-        // cross-cutting.md §"Delete Policy Summary"). DB FKs handle the rest:
-        //  • ParentCommentId SET NULL  → replies become flat top-level comments.
-        //  • CommentLike CASCADE       → likes removed.
-        writeDb.BaseComments.Remove(comment);
-        await writeDb.SaveChangesAsync();
+            // Authorization: comment-author OR (WU-RecLifecycle author-content-control) the author of
+            // the story the comment's chapter belongs to. Only ChapterComment links to a story — the
+            // other three comment types stay comment-author-only. Co-authors deliberately excluded
+            // until the dormant CoAuthor feature is built. See content-safety.md
+            // §"Author-Controlled Content Actions".
+            if (comment.UserId != userId)
+            {
+                bool isStoryAuthorOfChapterComment = await writeDb.ChapterComments
+                    .AnyAsync(cc => cc.CommentId == commentId
+                        && cc.Chapter.Story.AuthorId == userId);
+                if (!isStoryAuthorOfChapterComment)
+                    throw new UnauthorizedAccessException(
+                        "You can only delete your own comments, or comments on your own stories.");
+                if (comment.DateEdited != dateEditedShown)
+                    throw new CommentValidationException(
+                        ["The commenter has edited this comment since you saw it, so it was not deleted. Read it again before you decide."]);
+            }
 
-        await DeletedContentCounters.CommentsAsync(logger, writeDb, commentId, [comment.UserId]);
+            // Hard delete, invisible by design — no tombstone, no placeholder (owner ruling; rule:
+            // cross-cutting.md §"Delete Policy Summary"). DB FKs handle the rest:
+            //  • ParentCommentId SET NULL  → replies become flat top-level comments.
+            //  • CommentLike CASCADE       → likes removed.
+            writeDb.BaseComments.Remove(comment);
+            await writeDb.SaveChangesAsync();
+            return comment;
+        });
+
+        await DeletedContentCounters.CommentsAsync(logger, writeDb, commentId, [deleted.UserId]);
     }
 
     /// <summary>Counts a stored comment for its author (layer2-services.md §"UserStats Updates");

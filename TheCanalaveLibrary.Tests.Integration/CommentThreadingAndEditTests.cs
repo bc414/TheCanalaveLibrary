@@ -103,7 +103,7 @@ public class CommentThreadingAndEditTests(PostgresFixture postgres) : Integratio
         long rootId = await PostAsync(Context.Chapter, parentId: null);
         long replyId = await PostAsync(Context.Chapter, parentId: rootId);
         using (IServiceScope scope = Factory.Services.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<ICommentWriteService>().DeleteCommentAsync(rootId);
+            await scope.ServiceProvider.GetRequiredService<ICommentWriteService>().DeleteCommentAsync(rootId, dateEditedShown: null);
 
         long answerId = await PostAsync(Context.Chapter, parentId: replyId);
 

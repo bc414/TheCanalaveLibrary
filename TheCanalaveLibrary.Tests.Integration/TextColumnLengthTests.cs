@@ -56,7 +56,7 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         ["ChapterContent.VersionName · CreateChapter"] = (t, s, text) => Get<IChapterWriteService>(s)
             .CreateChapterAsync(new() { StoryId = t._storyId, ChapterText = "<p>text</p>", VersionName = text }),
         ["Recommendation.RevisionRequestNote · RequestRevision"] = (t, s, text) =>
-            Get<IRecommendationWriteService>(s).RequestRevisionAsync(t._recommendationId, text),
+            Get<IRecommendationWriteService>(s).RequestRevisionAsync(t._recommendationId, text, SeededRecommendation),
 
         ["UserExternalIdentity.ProfileUrl · SubmitAccount"] = (_, s, text) => Get<IExternalVerificationWriteService>(s)
             .SubmitAccountForVerificationAsync(new(1, $"https://a.test/{text}", "handle")),

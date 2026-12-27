@@ -291,7 +291,7 @@ public class LaterClickTests
         Action<IRenderedComponent<DynamicComponent>> import(int words) =>
             Raise<ChapterFileImport>(f => f.OnImported.InvokeAsync(new ImportedChapterDraft(null, "<p>Text.</p>", words, [])));
         Action<IRenderedComponent<DynamicComponent>> askRevision(int nth) =>
-            RaiseNth<RecommendationCard>(nth, c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId));
+            RaiseNth<RecommendationCard>(nth, c => c.OnRequestRevision.InvokeAsync(c.Rec));
         Action<IRenderedComponent<DynamicComponent>> pickUser(int id, string name) =>
             Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(id, name, null, null, [])));
         Action<IRenderedComponent<DynamicComponent>> pickStory(int id, string title) =>
@@ -491,7 +491,7 @@ public class LaterClickTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs);
         await desk.SettleAsync();
         AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)(cut);
-        Action<IRenderedComponent<DynamicComponent>> ask = Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId));
+        Action<IRenderedComponent<DynamicComponent>> ask = Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec));
         InTurn(ask, Type("textarea", "First"))(cut);
         desk.HoldNext(nameof(IRecommendationWriteService.RequestRevisionAsync), new SessionExpiredException());
         InTurn(Press("Send revision request"), Press("Cancel"), ask, Type("textarea", "Second"))(cut);
@@ -513,7 +513,7 @@ public class LaterClickTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs);
         await desk.SettleAsync();
         AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)(cut);
-        Action<IRenderedComponent<DynamicComponent>> ask = Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId));
+        Action<IRenderedComponent<DynamicComponent>> ask = Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec));
         InTurn(ask, Type("textarea", "First"))(cut);
         desk.HoldNext(nameof(IRecommendationWriteService.RequestRevisionAsync), new KeyNotFoundException());
         Press("Send revision request")(cut);

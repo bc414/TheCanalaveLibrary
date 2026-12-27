@@ -427,8 +427,31 @@ public class CommentSectionTests : BunitContext
         IElement confirmBtn = dialog.FindAll("button")[1];
         await confirmBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        _fakeService.DeleteCalls.Should().Contain(commentId,
+        _fakeService.DeleteCalls.Should().Contain((commentId, null),
             "DeleteCommentAsync must be called with the confirmed comment's id");
+    }
+
+    [Fact]
+    public async Task AStoryAuthorsDelete_HoldsForTheCommentAsItWasShown()
+    {
+        CommentDto read = MakeComment(30, authorId: 7), edited = read with { CommentText = "<p>Corrected</p>", DateEdited = DateTime.UtcNow };
+        _fakeService.SetGetResult(new([read], 1));
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
+            .Add(c => c.ChapterId, 1).Add(c => c.CurrentUserId, 42).Add(c => c.ViewerIsStoryAuthor, true));
+        async Task deleteAsync()
+        {
+            await cut.Find("[aria-label='Delete comment']").ClickAsync(new());
+            await cut.FindComponent<ConfirmDialog>().FindAll("button")[1].ClickAsync(new());
+        }
+        _fakeService.SetGetResult(new([edited], 1));
+        _fakeService.DeleteThrows = new CommentValidationException(["Edited since you saw it."]);
+
+        await deleteAsync();
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("Edited since you saw it.");
+        cut.Markup.Should().Contain("<p>Corrected</p>");
+        await deleteAsync();
+        _fakeService.DeleteCalls.Should().Equal((30, null), (30, edited.DateEdited));
     }
 
     /// <summary>The reply's place changes, and what is typed is in its editor alone, which a new one would open without.</summary>

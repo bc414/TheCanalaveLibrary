@@ -53,8 +53,8 @@ else
                                 OnDelete="@(rec.IsOwnRecommendation && !isRejected ? EventCallback.Factory.Create<int>(this, HandleDeleteClick) : default)"
                                 OnToggleHiddenGem="@(rec.IsOwnRecommendation && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHiddenGem) : default)"
                                 OnToggleHighlight="@(viewerIsStoryAuthor && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHighlight) : default)"
-                                OnRequestRevision="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<int>(this, HandleRequestRevisionClick) : default)"
-                                OnRemove="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<int>(this, HandleRemoveClick) : default)"
+                                OnRequestRevision="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<RecommendationDto>(this, HandleRequestRevisionClick) : default)"
+                                OnRemove="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<RecommendationDto>(this, HandleRemoveClick) : default)"
                                 OnUnblock="@(viewerIsStoryAuthor && isRejected ? EventCallback.Factory.Create<int>(this, HandleUnblockAsync) : default)"
                                 OnReadItLater="@(isLive ? EventCallback.Factory.Create<int>(this, HandleReadItLaterAsync) : default)"
                                 IsReadItLaterSaved="@StoryIsReadItLater"
@@ -79,6 +79,7 @@ else
             @* Inline revision-note panel (WU-RecLifecycle — the ModSubmissionsPage reject-panel pattern) *@
             @if (_revisionRequestId == rec.RecommendationId)
             {
+                string body = _revisionBody; // beside this button: on a circuit, a press on it can come after a refusal has brought another
                 <div class="ml-4 mt-1 rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
                     <label class="mb-1 block text-sm font-semibold text-(--color-text)" for="revision-note-@rec.RecommendationId">
                         What should the recommender fix?
@@ -95,7 +96,7 @@ else
                         <button type="button" data-single-click
                                 class="rounded-md border border-(--color-mission) px-3 py-1.5 text-sm text-(--color-mission) transition-colors hover:bg-(--color-mission)/10 disabled:opacity-50"
                                 disabled="@(_busy || string.IsNullOrWhiteSpace(_revisionNote))"
-                                @onclick="HandleRequestRevisionConfirmAsync">
+                                @onclick="() => HandleRequestRevisionConfirmAsync(body)">
                             Send revision request
                         </button>
                         <button type="button"
@@ -247,9 +248,10 @@ else
     // WU-RecLifecycle author-action state
     private int? _revisionRequestId;
     private string _revisionNote = string.Empty;
+    private string _revisionBody = string.Empty; // the text the note is about: a reload may change the card above it
     private string? _sentNote; // the note being sent, which a refusal of that request gives back
     private bool _showRemoveConfirm;
-    private int _pendingRemoveId;
+    private RecommendationDto? _pendingRemove; // as its card showed it
 
     protected override async Task OnInitializedAsync()
     {
@@ -559,10 +561,11 @@ else
     }
 
     // ── Author lifecycle actions (WU-RecLifecycle) ────────────────────────────────
-    private void HandleRequestRevisionClick(int id)
+    private void HandleRequestRevisionClick(RecommendationDto shown)
     {
         _revisionPanels++;
-        _revisionRequestId = id;
+        _revisionRequestId = shown.RecommendationId;
+        _revisionBody = shown.BodyHtml;
         _revisionNote = string.Empty;
         SetBox(_composing, editing: null);
         ClearErrors();
@@ -579,7 +582,7 @@ else
     // request is sent, so the panel open at its answer may be another one, with a note of its own.
     private int _revisionPanels;
 
-    private async Task HandleRequestRevisionConfirmAsync()
+    private async Task HandleRequestRevisionConfirmAsync(string body)
     {
         if (_busy || _revisionRequestId is not int recId || string.IsNullOrWhiteSpace(_revisionNote)) return;
         (int panel, string note) = (_revisionPanels, _revisionNote);
@@ -588,7 +591,7 @@ else
         ClearErrors();
         try
         {
-            await Recommendations.RequestRevisionAsync(recId, note);
+            await Recommendations.RequestRevisionAsync(recId, note, body);
             if (panel == _revisionPanels && _revisionNote == note) HandleRequestRevisionCancel(); // more typed since is still to be sent
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
@@ -605,6 +608,12 @@ else
         }
         catch (Exception ex)
         {
+            if (ex is RecommendationValidationException)
+            {
+                // Changed by its recommender: the note stays, to be sent about the text that the card above shows now.
+                await ReloadAfterRefusalAsync();
+                if (_revisionRequestId == recId && Recs?.Find(r => r.RecommendationId == recId) is { } now) _revisionBody = now.BodyHtml;
+            }
             ShowSaveRefusal("Your revision request was not sent.",
                 Logger.UserMessageFor(ex, "Requesting a revision on recommendation {RecommendationId} failed unexpectedly", recId),
                 ex is SessionExpiredException, null, editorOpen: _revisionRequestId == recId && panel == _revisionPanels && IsListed(recId), note);
@@ -616,9 +625,9 @@ else
         }
     }
 
-    private void HandleRemoveClick(int id)
+    private void HandleRemoveClick(RecommendationDto shown)
     {
-        _pendingRemoveId = id;
+        _pendingRemove = shown;
         _showRemoveConfirm = true;
         ClearErrors();
     }
@@ -629,7 +638,7 @@ else
         ClearErrors();
         try
         {
-            await Recommendations.RemoveAsync(_pendingRemoveId);
+            await Recommendations.RemoveAsync(_pendingRemove!.RecommendationId, _pendingRemove.BodyHtml);
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
@@ -639,7 +648,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Removing recommendation {RecommendationId} failed unexpectedly", _pendingRemoveId);
+            _error = Logger.UserMessageFor(ex, "Removing recommendation {RecommendationId} failed unexpectedly", _pendingRemove!.RecommendationId);
             _errorIsSessionExpired = ex is SessionExpiredException;
         }
         finally
@@ -676,14 +685,14 @@ else
     }
 
     // The card changed under this section: another tab or user already submitted this viewer's
-    // recommendation, unblocked or removed the card, took it out of live, or deleted it, so the listed
+    // recommendation, unblocked, changed or removed the card, took it out of live, or deleted it, so the listed
     // state is stale. The other refusals these actions give (a body the server refuses, a limit
     // reached) cost only a reload.
     private static bool IsMovedUnderTheSection(Exception ex) =>
         ex is RecommendationValidationException or KeyNotFoundException;
 
     // Edit, Delete and Request revision refuse a card the story author has since removed as a
-    // permission refusal, and a deleted one as not found. Their validation refusals are not stale.
+    // permission refusal, and a deleted one as not found. Edit's validation refusals are not stale.
     private static bool IsRemovedUnderTheSection(Exception ex) =>
         ex is UnauthorizedAccessException or KeyNotFoundException;
 

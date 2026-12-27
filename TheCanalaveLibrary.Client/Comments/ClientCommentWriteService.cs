@@ -53,9 +53,10 @@ public sealed class ClientCommentWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task DeleteCommentAsync(long commentId)
+    public async Task DeleteCommentAsync(long commentId, DateTime? dateEditedShown)
     {
-        HttpResponseMessage response = await Http.DeleteAsync($"api/comments/{commentId}");
+        string query = dateEditedShown is DateTime d ? $"?dateEditedShown={Uri.EscapeDataString(d.ToString("o"))}" : "";
+        HttpResponseMessage response = await Http.DeleteAsync($"api/comments/{commentId}{query}");
         await ThrowIfWriteFailedAsync(response);
     }
 

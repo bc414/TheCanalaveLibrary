@@ -228,7 +228,7 @@ else
     // the same shape as _composeSpoiler (WU-ParityAndRemaining).
     private bool _editSpoiler;
     private bool _showDeleteConfirm;
-    private long _pendingDeleteId;
+    private CommentDto? _pendingDelete; // as it was shown
     // The editors' buttons wait while it is set. A second press that came before they did is ignored: accepted after the
     // first was refused, it would leave that refusal over a comment that was stored.
     private bool _busy;
@@ -590,9 +590,9 @@ else
     }
 
     // ── Delete ────────────────────────────────────────────────────────────────────
-    private void HandleDeleteClick(long id)
+    private void HandleDeleteClick(CommentDto shown)
     {
-        _pendingDeleteId     = id;
+        _pendingDelete       = shown;
         _showDeleteConfirm   = true;
         ClearErrors();
     }
@@ -603,14 +603,14 @@ else
         ClearErrors();
         try
         {
-            await Comments.DeleteCommentAsync(_pendingDeleteId);
+            await Comments.DeleteCommentAsync(_pendingDelete!.CommentId, _pendingDelete.DateEdited);
             await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
-            _error = Logger.UserMessageFor(ex, "Deleting comment {CommentId} failed unexpectedly", _pendingDeleteId);
+            _error = Logger.UserMessageFor(ex, "Deleting comment {CommentId} failed unexpectedly", _pendingDelete!.CommentId);
             _errorIsSessionExpired = ex is SessionExpiredException;
-            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+            if (ex is KeyNotFoundException or CommentValidationException) await ReloadAfterRefusalAsync();
         }
         finally
         {

@@ -95,6 +95,19 @@ public class ServerRecommendationWriteService(
         return rec;
     }
 
+    /// <summary>Refuses what the story's author does to a recommendation, locked, whose recommender has changed its text
+    /// since the author read it: an edit takes the same lock, so none comes in between.</summary>
+    private async Task RequireBodyShownAsync(int recommendationId, string bodyShown)
+    {
+        string? body = await writeDb.RecommendationDetails
+            .Where(d => d.RecommendationId == recommendationId)
+            .Select(d => d.Text)
+            .SingleOrDefaultAsync();
+        if (body != bodyShown)
+            throw new RecommendationValidationException(
+                ["The recommender has changed this recommendation since you saw it, so nothing was done. Read it again before you decide."]);
+    }
+
     /// <summary>Fires a best-effort post-commit notification; failures are logged and swallowed.</summary>
     private async Task NotifyBestEffortAsync(Func<Task> notify, string what, int recommendationId)
     {
@@ -407,7 +420,7 @@ public class ServerRecommendationWriteService(
 
     // ── Author lifecycle actions (WU-RecLifecycle) ───────────────────────────────
 
-    public async Task RequestRevisionAsync(int recommendationId, string note)
+    public async Task RequestRevisionAsync(int recommendationId, string note, string bodyShown)
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -419,6 +432,7 @@ public class ServerRecommendationWriteService(
             if (rec.StatusId == RejectedStatusId)
                 throw new UnauthorizedAccessException(
                     "This recommendation is removed. Unblock it before requesting a revision.");
+            await RequireBodyShownAsync(recommendationId, bodyShown);
 
             string trimmedNote = note?.Trim() ?? string.Empty;
             if (trimmedNote.Length == 0)
@@ -445,11 +459,12 @@ public class ServerRecommendationWriteService(
 
     // The load runs in the transaction too: the sweep below names each attribution it read, so one its reader dropped
     // meanwhile starts it over.
-    public Task RemoveAsync(int recommendationId) => WriteTransaction.RunAsync(writeDb, async () =>
+    public Task RemoveAsync(int recommendationId, string bodyShown) => WriteTransaction.RunAsync(writeDb, async () =>
     {
         Recommendation rec = await LockAsStoryAuthorAsync(recommendationId);
 
         if (rec.StatusId == RejectedStatusId) return; // already removed — idempotent
+        await RequireBodyShownAsync(recommendationId, bodyShown);
 
         rec.StatusId = RejectedStatusId;
         rec.RevisionRequestNote = null;

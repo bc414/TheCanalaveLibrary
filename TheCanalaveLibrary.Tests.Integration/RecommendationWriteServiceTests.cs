@@ -567,6 +567,36 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         rec.IsHighlightedByAuthor.Should().BeFalse("leaving Live frees the story's highlight slot");
     }
 
+    /// <summary>The recommender corrects it between the story author's reading and their press.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARevisionRequestOrARemoval_HoldsOnlyForTheTextShown_ThroughTheWasmClient(bool removal)
+    {
+        int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyWithAuthorId, ValidHtml()));
+        ClientRecommendationWriteService client = new(Factory.CreateClient());
+        async Task actAsync(string shown)
+        {
+            SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
+            await (removal ? client.RemoveAsync(recId, shown) : client.RequestRevisionAsync(recId, "It names the culprit.", shown));
+        }
+        async Task<string> shownAsync() => (await client.GetForStoryAsync(_storyWithAuthorId)).Single().BodyHtml;
+        string read = await shownAsync();
+        await CallEditAsync(new UpdateRecommendationDto(recId, ValidHtml(" “It's” put <em>right</em> &amp; sent. 🦎")));
+
+        await FluentActions.Awaiting(() => actAsync(read)).Should().ThrowAsync<RecommendationValidationException>()
+            .WithMessage("The recommender has changed this recommendation since you saw it, *");
+
+        Recommendation untouched = (await LoadRecAsync(recId))!;
+        untouched.StatusId.Should().Be((short)RecommendationStatusEnum.Approved);
+        untouched.RevisionRequestNote.Should().BeNull();
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM notifications WHERE recipient_user_id = {_recommenderUserId}")).Should().Be(0);
+
+        await actAsync(await shownAsync());
+
+        (await LoadRecAsync(recId))!.StatusId.Should().Be((short)(removal ? RecommendationStatusEnum.Rejected : RecommendationStatusEnum.NeedsRevision));
+    }
+
     // ── WU-RecLifecycle: EditAsync auto-relive + stickiness ───────────────────────
 
     [Fact]
@@ -930,17 +960,18 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
             .SetHighlightedByAuthorAsync(id, isHighlighted);
     }
 
+    /// <summary>Of a recommendation submitted as <see cref="ValidHtml"/>, like <see cref="CallRemoveAsync"/>.</summary>
     private async Task CallRequestRevisionAsync(int id, string note)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>()
-            .RequestRevisionAsync(id, note);
+            .RequestRevisionAsync(id, note, ValidHtml());
     }
 
     private async Task CallRemoveAsync(int id)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>().RemoveAsync(id);
+        await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>().RemoveAsync(id, ValidHtml());
     }
 
     private async Task CallUnblockAsync(int id)

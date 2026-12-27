@@ -49,8 +49,8 @@ public class AcceptedActionReloadTests
         Action<IRenderedComponent<DynamicComponent>> warn = Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null)));
         Action<IRenderedComponent<DynamicComponent>> pickStory = Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author")));
         Action<IRenderedComponent<DynamicComponent>> pickUser = Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(9, "Someone", null, null, [])));
-        Action<IRenderedComponent<DynamicComponent>> card(Func<RecommendationCard, EventCallback<int>> callback) =>
-            Raise<RecommendationCard>(c => callback(c).InvokeAsync(c.Rec.RecommendationId));
+        Action<IRenderedComponent<DynamicComponent>> card(Func<RecommendationCard, EventCallback<RecommendationDto>> callback) =>
+            Raise<RecommendationCard>(c => callback(c).InvokeAsync(c.Rec));
 
         return
         [
@@ -91,7 +91,7 @@ public class AcceptedActionReloadTests
             new("edit", typeof(CommentSection), comments, "GetGroupCommentsAsync",
                 Raise<CommentItem>(c => c.OnEdit.InvokeAsync(c.Comment.CommentId)), Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>Edited</p>"))),
             new("delete", typeof(CommentSection), comments, "GetGroupCommentsAsync",
-                Raise<CommentItem>(c => c.OnDelete.InvokeAsync(c.Comment.CommentId)), confirm),
+                Raise<CommentItem>(c => c.OnDelete.InvokeAsync(c.Comment)), confirm),
             new("request a revision", typeof(RecommendationSection), recs, "GetForStoryAsync",
                 card(c => c.OnRequestRevision), cut => cut.Find("textarea").Input("A note"), Press("Send revision request")),
             new("remove", typeof(RecommendationSection), recs, "GetForStoryAsync", card(c => c.OnRemove), confirm),
@@ -514,7 +514,7 @@ public class AcceptedActionReloadTests
     public static TheoryData<Case> Likes() =>
     [
         new("like", typeof(CommentSection), new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetGroupCommentsAsync",
-            Raise<CommentItem>(c => c.OnDelete.InvokeAsync(c.Comment.CommentId)), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync()),
+            Raise<CommentItem>(c => c.OnDelete.InvokeAsync(c.Comment)), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync()),
             Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, !c.Comment.IsLikedByCurrentUser)))),
         new("like", typeof(RecommendationSection), new() { ["StoryId"] = 7, ["StoryAuthorId"] = 99, ["CurrentUserId"] = AnswerDesk.Viewer }, "GetForStoryAsync",
             Cards(RecommendationStatusEnum.Approved), Raise<RecommendationCard>(c => c.OnDelete.InvokeAsync(c.Rec.RecommendationId)), Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync()),
@@ -646,7 +646,7 @@ public class AcceptedActionReloadTests
         Route comments = new() { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
         Action<IRenderedComponent<DynamicComponent>> delete(int nth) => cut =>
         {
-            RaiseNth<CommentItem>(nth, c => c.OnDelete.InvokeAsync(c.Comment.CommentId))(cut);
+            RaiseNth<CommentItem>(nth, c => c.OnDelete.InvokeAsync(c.Comment))(cut);
             Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())(cut);
         };
         Action<IRenderedComponent<DynamicComponent>>[] act = [TwoToClaim, Press("Act"), cut => cut.Find("#action-notes").Change("typed")];
@@ -655,7 +655,7 @@ public class AcceptedActionReloadTests
         return
         [
             new(typeof(RecommendationSection), AuthorsRecs, "RequestRevisionAsync", "SetHighlightedByAuthorAsync", "GetForStoryAsync", "textarea",
-                [Cards(RecommendationStatusEnum.Approved), Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId)),
+                [Cards(RecommendationStatusEnum.Approved), Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec)),
                     cut => cut.Find("textarea").Input("typed")],
                 Press("Send revision request"), Highlight(0), Highlight(1)),
             new(typeof(CommentSection), comments, "EditCommentAsync", "DeleteCommentAsync", "GetGroupCommentsAsync", "[aria-label='Cancel']",
@@ -1631,7 +1631,7 @@ public class AcceptedActionReloadTests
             new("press", typeof(RecommendationSection), recs, "UnblockAsync", Cards(RecommendationStatusEnum.Rejected),
                 Raise<RecommendationCard>(c => c.OnUnblock.InvokeAsync(c.Rec.RecommendationId))),
             new("press", typeof(RecommendationSection), recs, "RequestRevisionAsync",
-                Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId)), cut => cut.Find("textarea").Input("A note"),
+                Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec)), cut => cut.Find("textarea").Input("A note"),
                 cut => cut.InvokeAsync(() => cut.FindAll("button").First(b => b.TextContent.Trim() == "Send revision request").Click())),
             new("press", typeof(RecommendationSection), readersRecs, "SubmitAsync", Press("Recommend this story"),
                 Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Read it</p>"))),

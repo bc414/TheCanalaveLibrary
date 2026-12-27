@@ -208,14 +208,16 @@ A third actor class exists alongside *self* (edit/delete your own content) and *
 `IModeratableContent` mod-takedown axis — none of these set `IsTakenDown`; they are ownership-gated
 service methods (`Story.AuthorId == userId`; co-authors deliberately excluded until the dormant
 `CoAuthor` feature is built). Motivated by the anti-FFN grievance: authors must be able to exorcise
-trolls from their own story pages.
+trolls from their own story pages. An act against what another member wrote names what the page
+showed, and is refused where the writer has changed it since (`DEFAULTS.md` DF-0069).
 
 - **Recommendations:** Request-Revision / Remove / Unblock; full lifecycle: `layer2-services.md`
   §"Publish-immediately + the Recommendation Lifecycle". There is **no moderator approval gate for
   recs and no `/mod/submissions` rec tab** (`.claude/rules/features/recommendations.md`); mods touch
   recs only via the ordinary report→takedown path.
 - **Chapter comments:** the story's author may hard-delete any comment on their story's chapters.
-  Same hard-delete semantics as self-delete (replies reparent, likes cascade); no uniqueness
+  Same hard-delete semantics as self-delete (replies reparent, likes cascade), except that an edit
+  since the page was read never stops the writer's own delete; no uniqueness
   constraint, so a removed commenter *can* re-post — deliberately weaker stickiness than rec-Remove.
   Blog/group/profile comments are NOT covered (no story linkage). The deletion is invisible by design,
   and accountability, if ever needed, is a moderation-visible log: `.claude/rules/features/comments.md`.

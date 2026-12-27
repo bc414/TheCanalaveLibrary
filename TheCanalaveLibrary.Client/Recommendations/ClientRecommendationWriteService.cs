@@ -68,17 +68,17 @@ public sealed class ClientRecommendationWriteService(HttpClient http)
 
     // ── Author lifecycle actions (WU-RecLifecycle) ───────────────────────────────
 
-    public async Task RequestRevisionAsync(int recommendationId, string note)
+    public async Task RequestRevisionAsync(int recommendationId, string note, string bodyShown)
     {
         HttpResponseMessage response = await Http.PostAsJsonAsync(
-            $"api/recommendations/{recommendationId}/request-revision", note);
+            $"api/recommendations/{recommendationId}/request-revision", new RequestRevisionRequest(note, bodyShown));
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task RemoveAsync(int recommendationId)
+    public async Task RemoveAsync(int recommendationId, string bodyShown)
     {
         HttpResponseMessage response =
-            await Http.PostAsync($"api/recommendations/{recommendationId}/remove", content: null);
+            await Http.PostAsJsonAsync($"api/recommendations/{recommendationId}/remove", bodyShown);
         await ThrowIfWriteFailedAsync(response);
     }
 

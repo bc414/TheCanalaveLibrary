@@ -1375,7 +1375,8 @@ pre-publication gate was rejected: `.claude/rules/features/recommendations.md`.
   both setters refuse on non-Approved.
 - Story-author authorization goes through `ServerRecommendationWriteService.LockAsStoryAuthorAsync`
   (`Stories.AnyAsync(s => s.StoryId == rec.StoryId && s.AuthorId == userId)`); co-authors
-  deliberately excluded until the dormant `CoAuthor` feature is built.
+  deliberately excluded until the dormant `CoAuthor` feature is built. An act against the text also
+  calls `RequireBodyShownAsync` (`DEFAULTS.md` DF-0069).
 - Deliberate asymmetry with comment removal: `.claude/rules/features/recommendations.md`.
   Actor-class framing: `content-safety.md` §"Moderation Model".
 

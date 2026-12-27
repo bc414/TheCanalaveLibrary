@@ -312,7 +312,7 @@ public class RecommendationAttributionTests(PostgresFixture postgres) : Integrat
             INSERT INTO user_story_recommendation_sources (user_id, story_id, source_recommendation_id) VALUES ({_readerId}, {_storyId}, {_recId});
             """, () => byAModerator
                 ? scope.ServiceProvider.GetRequiredService<IModerationWriteService>().ResolveWithRemovalAsync(reportId, "Spam")
-                : scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>().RemoveAsync(_recId));
+                : scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>().RemoveAsync(_recId, SeededRecommendation));
 
         (await LoadRowAsync(_readerId, _storyId))!.RecommendationSource.Should().BeNull();
     }

@@ -1323,12 +1323,6 @@ next id: TA-0536
 - code: TheCanalaveLibrary.Tests.Smoke/SmokeBrowser.cs, TheCanalaveLibrary.Tests.Smoke/PageLoadTests.cs
 - added: 2026-12-26
 
-### TA-0499 · bug · A story author's revision request or removal takes in a recommendation corrected since the page was read
-- do: Request revision and Remove, which a story's author has on a recommendation, hold only for the text the page showed; where its writer has changed it since, nothing is stored or sent, and the author is told so and sees it as it is now
-- why: both name the recommendation by its id alone, so one whose writer has just put right what the author is about to raise is hidden from readers with a note about text that is gone, until the writer edits it again, and by Remove it goes without a word to the writer, who can then neither edit it nor send another until the author takes that back; found on 2026-12-26 by TA-0480's correctness reviewer and confirmed by its finisher, both by reading, not run; older than that item
-- code: TheCanalaveLibrary.Core/Recommendations/IRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/RecommendationEndpoints.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
-- added: 2026-12-26
-
 ### TA-0506 · polish · A poll option's row in the editor is told apart by an object that the API's type holds for it alone
 - do: `PollOptionEditDto` is a class whose text can be set, as `StoryExternalLinkEditDto` is, so that the poll's form keys a row by its option, writes the text on it and removes it, and `Row`, its `JsonIgnore` and the form's two look-ups by it go; the server's cleaning sets the text on the options it was given instead of copying them
 - why: `Row` serves the form alone, on a type that crosses the API; the cleaning has to change with it, since on a circuit the options it is given are the form's own, and copies would make each row anew when a save is refused and lose what is being typed in one; found by TA-0505's lean reviewer on 2026-12-26 and left by its finisher, since `ServerPollWriteService` was TA-0483's to change in the same step; by reading

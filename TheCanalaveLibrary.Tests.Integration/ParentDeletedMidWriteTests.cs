@@ -550,7 +550,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
             int recommendationId = await t.SeedRecommendationAsync(t._targetId, t._ownStoryId);
             await t.SeedAttributionAsync(t._targetId, t._ownStoryId, recommendationId);
             await t.InterleaveAsync<ServerRecommendationWriteService>("DELETE FROM user_story_recommendation_sources",
-                "DELETE FROM user_story_recommendation_sources;", s => s.RemoveAsync(recommendationId));
+                "DELETE FROM user_story_recommendation_sources;", s => s.RemoveAsync(recommendationId, SeededRecommendation));
             (await t.CountAsync($"SELECT status_id::int AS \"Value\" FROM recommendations WHERE recommendation_id = {recommendationId}"))
                 .Should().Be((int)RecommendationStatusEnum.Rejected);
         },

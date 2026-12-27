@@ -128,13 +128,14 @@ public static class RecommendationEndpoints
         group.MapPost("/{recommendationId:int}/request-revision", (
                 IRecommendationWriteService recs,
                 int recommendationId,
-                [FromBody] string note) =>
-                EndpointHelpers.NoContentAsync(() => recs.RequestRevisionAsync(recommendationId, note)))
+                RequestRevisionRequest request) =>
+                EndpointHelpers.NoContentAsync(() =>
+                    recs.RequestRevisionAsync(recommendationId, request.Note, request.BodyShown)))
             .RequireAuthorization();
 
         group.MapPost("/{recommendationId:int}/remove",
-                (IRecommendationWriteService recs, int recommendationId) =>
-                    EndpointHelpers.NoContentAsync(() => recs.RemoveAsync(recommendationId)))
+                (IRecommendationWriteService recs, int recommendationId, [FromBody] string bodyShown) =>
+                    EndpointHelpers.NoContentAsync(() => recs.RemoveAsync(recommendationId, bodyShown)))
             .RequireAuthorization();
 
         group.MapPost("/{recommendationId:int}/unblock",

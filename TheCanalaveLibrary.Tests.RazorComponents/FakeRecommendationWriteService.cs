@@ -58,8 +58,8 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public List<(int Id, bool IsHiddenGem)> SetHiddenGemCalls { get; } = [];
     public List<int> RecordSuccessCalls { get; } = [];
     public List<int> DismissHelpfulPromptCalls { get; } = [];
-    public List<(int Id, string Note)> RequestRevisionCalls { get; } = [];
-    public List<int> RemoveCalls { get; } = [];
+    public List<(int Id, string Note, string BodyShown)> RequestRevisionCalls { get; } = [];
+    public List<(int Id, string BodyShown)> RemoveCalls { get; } = [];
     public List<int> UnblockCalls { get; } = [];
 
     private LikeResultDto _likeResult = new(0, false);
@@ -76,6 +76,7 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
     public Exception? EditThrows { get; set; }
     public Exception? SetHiddenGemThrows { get; set; }
     public Exception? RequestRevisionThrows { get; set; }
+    public Exception? RemoveThrows { get; set; }
     public Exception? UnblockThrows { get; set; }
 
     public Task<int> SubmitAsync(RecommendationSubmitDto dto) =>
@@ -119,16 +120,16 @@ public class FakeRecommendationWriteService : IRecommendationWriteService
         return Task.CompletedTask;
     }
 
-    public Task RequestRevisionAsync(int recommendationId, string note)
+    public Task RequestRevisionAsync(int recommendationId, string note, string bodyShown)
     {
-        RequestRevisionCalls.Add((recommendationId, note));
+        RequestRevisionCalls.Add((recommendationId, note, bodyShown));
         return RequestRevisionThrows is null ? Task.CompletedTask : Task.FromException(RequestRevisionThrows);
     }
 
-    public Task RemoveAsync(int recommendationId)
+    public Task RemoveAsync(int recommendationId, string bodyShown)
     {
-        RemoveCalls.Add(recommendationId);
-        return Task.CompletedTask;
+        RemoveCalls.Add((recommendationId, bodyShown));
+        return RemoveThrows is null ? Task.CompletedTask : Task.FromException(RemoveThrows);
     }
 
     public Task UnblockAsync(int recommendationId)

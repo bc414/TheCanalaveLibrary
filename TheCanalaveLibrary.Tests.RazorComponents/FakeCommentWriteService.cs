@@ -42,7 +42,8 @@ public class FakeCommentWriteService : ICommentWriteService
     public List<PostChapterCommentDto> PostCalls { get; } = [];
     public List<PostGroupCommentDto> PostGroupCalls { get; } = [];
     public List<UpdateCommentDto> EditCalls { get; } = [];
-    public List<long> DeleteCalls { get; } = [];
+    public List<(long Id, DateTime? DateEditedShown)> DeleteCalls { get; } = [];
+    public Exception? DeleteThrows { get; set; }
     public List<(long Id, bool IsLiked)> SetLikeCalls { get; } = [];
 
     private LikeResultDto _likeResult = new(0, false);
@@ -74,10 +75,10 @@ public class FakeCommentWriteService : ICommentWriteService
         return Task.CompletedTask;
     }
 
-    public Task DeleteCommentAsync(long commentId)
+    public Task DeleteCommentAsync(long commentId, DateTime? dateEditedShown)
     {
-        DeleteCalls.Add(commentId);
-        return Task.CompletedTask;
+        DeleteCalls.Add((commentId, dateEditedShown));
+        return DeleteThrows is null ? Task.CompletedTask : Task.FromException(DeleteThrows);
     }
 
     public Task<LikeResultDto> SetLikeAsync(long commentId, bool isLiked)

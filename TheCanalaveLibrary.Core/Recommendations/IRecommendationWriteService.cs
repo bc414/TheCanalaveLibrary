@@ -51,12 +51,16 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// auto-restored), and best-effort notifies the recommender
     /// (<c>RecommendationRevisionRequested</c>). Not sticky — the recommender's edit auto-returns
     /// the recommendation to <c>Approved</c>.
+    /// <para>
+    /// <paramref name="bodyShown"/> is the recommendation's text as the caller's page showed it, here and in
+    /// <see cref="RemoveAsync"/>: one whose recommender has changed it since is left as it is, and nobody is notified.
+    /// </para>
     /// </summary>
-    /// <exception cref="RecommendationValidationException">Note empty or too long.</exception>
+    /// <exception cref="RecommendationValidationException">Note empty or too long, or the text is no longer the one shown.</exception>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author, or the recommendation is Rejected.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task RequestRevisionAsync(int recommendationId, string note);
+    Task RequestRevisionAsync(int recommendationId, string note, string bodyShown);
 
     /// <summary>
     /// Story-author action (WU-RecLifecycle "Remove" path): removes a recommendation from the
@@ -67,10 +71,11 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// ruling — a recommendation that can't be displayed can't be reminded or credited;
     /// unblocking does not restore them).
     /// </summary>
+    /// <exception cref="RecommendationValidationException">The text is no longer the one shown.</exception>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task RemoveAsync(int recommendationId);
+    Task RemoveAsync(int recommendationId, string bodyShown);
 
     /// <summary>
     /// Story-author action: reverses a mistaken/reconsidered <see cref="RemoveAsync"/>. From

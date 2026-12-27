@@ -383,7 +383,7 @@ public class LateTextTests
         }
         else
         {
-            Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId))(cut);
+            Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec))(cut);
             cut.Find("textarea").Input("Typed");
             Press("Send revision request")(cut);
         }
@@ -546,7 +546,7 @@ public class LateTextTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs);
         await desk.SettleAsync();
         AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)(cut);
-        Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId))(cut);
+        Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec))(cut);
         cut.Find("textarea").Input("Typed");
         if (sent)
         {

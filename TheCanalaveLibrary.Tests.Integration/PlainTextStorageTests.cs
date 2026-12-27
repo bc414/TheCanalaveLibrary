@@ -338,7 +338,7 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
         {
             StoryId = storyId, Title = "Title", ShortDescription = Nothing, LongDescription = "<p>long</p>", StoryTags = storyTags,
         }));
-        await RefusalAsync<IRecommendationWriteService>(s => s.RequestRevisionAsync(recommendationId, Nothing));
+        await RefusalAsync<IRecommendationWriteService>(s => s.RequestRevisionAsync(recommendationId, Nothing, SeededRecommendation));
         await RefusalAsync<IModerationWriteService>(s => s.SetCanAutoApproveAsync(otherId, false, 1, Nothing));
         await RefusalAsync<IModerationWriteService>(s =>
             s.ApplyAccountActionToUserAsync(otherId, 1, ModeratorActionType.WarnUser, Nothing));

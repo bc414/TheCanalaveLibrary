@@ -50,7 +50,7 @@ public class CancelledEditorTests
         Act saveRec = Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"));
         Act askRevision(int nth) => cut =>
         {
-            RaiseNth<RecommendationCard>(nth, c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId))(cut);
+            RaiseNth<RecommendationCard>(nth, c => c.OnRequestRevision.InvokeAsync(c.Rec))(cut);
             cut.Find("textarea").Input("typed");
         };
         Act onSelection(int nth, string action) => cut =>

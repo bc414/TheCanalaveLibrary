@@ -143,9 +143,10 @@
                (WU-RecLifecycle author content control); raises OnDelete; section owns the ConfirmDialog *@
             @if ((IsOwnComment || ViewerIsStoryAuthor) && OnDelete.HasDelegate)
             {
+                CommentDto shown = Comment; // as the like's
                 <button type="button"
                         class="text-(--color-text-muted) hover:text-(--color-danger) transition-colors"
-                        @onclick="() => OnDelete.InvokeAsync(Comment.CommentId)"
+                        @onclick="() => OnDelete.InvokeAsync(shown)"
                         aria-label="Delete comment">
                     Delete
                 </button>
@@ -206,7 +207,8 @@
     [Parameter] public EventCallback<(long CommentId, bool Like)> OnToggleLike { get; set; }
     [Parameter] public EventCallback<long> OnReply { get; set; }
     [Parameter] public EventCallback<long> OnEdit { get; set; }
-    [Parameter] public EventCallback<long> OnDelete { get; set; }
+    /// <summary>Raised with the comment as it was shown, since the story's author deletes only what they have read.</summary>
+    [Parameter] public EventCallback<CommentDto> OnDelete { get; set; }
     /// <summary>Raised when the viewer clicks "Report" — receives the CommentId.</summary>
     [Parameter] public EventCallback<long> OnReport { get; set; }
 

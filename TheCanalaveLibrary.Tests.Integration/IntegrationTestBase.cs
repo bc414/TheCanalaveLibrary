@@ -249,12 +249,15 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
             IsHiddenGem = isHiddenGem,
             IsHighlightedByAuthor = isHighlightedByAuthor,
             DatePosted = DateTime.UtcNow,
-            RecommendationDetail = new RecommendationDetail { Text = "<p>test rec</p>" },
+            RecommendationDetail = new RecommendationDetail { Text = SeededRecommendation },
         };
         db.Recommendations.Add(rec);
         await db.SaveChangesAsync();
         return rec.RecommendationId;
     }
+
+    /// <summary>The text of <see cref="SeedRecommendationAsync"/>'s recommendation, as a page shows it.</summary>
+    protected const string SeededRecommendation = "<p>test rec</p>";
 
     /// <summary>
     /// Inserts an Open report on the target with the first reason by id and returns the new
