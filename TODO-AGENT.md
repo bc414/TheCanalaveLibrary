@@ -573,10 +573,10 @@ next id: TA-0551
 - code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor
 - added: 2026-12-23
 
-### TA-0332 · bug · The tree search's filter panel forgets what was typed in it after a look at another tab
-- do: on the tree search, what a reader has typed or picked in the filter panel and not applied is still there when they come back from Explore or Deep Dive, and the tags of an applied filter still show in it as chips
-- why: the panel is taken away with the Automatic tab and made anew from the applied filter alone, and the page gives it no `InitialIncludedTags` as Discover does, so the chips are gone while their filter still holds; the typed text seen by TA-0207's second look on the circuit on /discover/user/4 on 2026-12-23, the chips by reading; older than TA-0207
-- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor
+### TA-0332 · bug · The tree search's filter panels forget what was picked in them after a look elsewhere, and Explore's goes on showing what Clear took off
+- do: on the tree search, what a reader has typed or picked in the filter panel and not applied is still there when they come back from Explore or Deep Dive, and in Explore when they come back from a story's node to a member's; the tags, the ships and the boxes of an applied filter still show there; and after Clear in Explore the panel shows nothing picked
+- why: the panel is taken away with the Automatic tab and made anew from the applied filter alone, and the page gives it no `InitialIncludedTags` as Discover does, so the chips are gone while their filter still holds; the typed text seen by TA-0207's second look on the circuit on /discover/user/4 on 2026-12-23, the chips by reading; older than TA-0207; in Explore the panel goes with the member's node and is given only the boxes of the reader's own defaults, so `(1 active)` stands over a panel without the chip, seen by TA-0526's correctness reviewer on /discover/user/4 on 2026-12-27, the ships and a ticked box by reading; and there the panel's parts keep their own picks once one was made, so after Clear they go on showing what no longer filters, and the next pick sends it all again: the boxes seen in a component test by TA-0526's finisher that day, the chips and the ships by reading; older than TA-0526
+- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor
 - added: 2026-12-23
 
 ### TA-0334 · bug · The comments go on saying that they load after a comment posted during their first read could not be shown
@@ -1387,12 +1387,6 @@ next id: TA-0551
 - do: on a circuit, a press of a reply's Send, a comment's Reply or an edit's Save that reaches the site after another conversation, another comment's box or another page of comments was opened is taken for what was open when it was made, or the member is told that it was not sent, with the text; a second press after an accepted one still does nothing
 - why: the browser shows the old box, and takes the press, until the answer to the click before it has come, while on the site's side the editor has left the page and answers that press with nothing, so the member goes on as if the text had been sent; found by the reading of TA-0376's builder on 2026-12-27, not driven, older than that item
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor
-- added: 2026-12-27
-
-### TA-0526 · bug · Another search in the tree search takes away a card whose Add to list is open, with what is typed there
-- do: on the tree search pages, a card whose menu is open stays, with what is typed there, until the menu closes, whatever is asked for meanwhile, a search or a filter applied, a connection type, a node, Reset or a list's Show more, as it does on Discover and every other page of stories
-- why: the Automatic tab empties its results at the press itself, and so do Explore, whose Show more also drops the section of a member hidden meanwhile, and Deep Dive, neither of which draws its cards in a deck; a press with the mouse first closes the menu, so it is met by the keyboard, by who goes on from the open menu with Tab; the Automatic tab seen in WebAssembly by TA-0372's correctness reviewer on 2026-12-27, Apply Filters pressed by a script, the two other tabs by reading; older than TA-0372
-- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor
 - added: 2026-12-27
 
 ### TA-0528 · bug · Report in the menu of a story's card opens nothing once the group or the profile behind it is gone

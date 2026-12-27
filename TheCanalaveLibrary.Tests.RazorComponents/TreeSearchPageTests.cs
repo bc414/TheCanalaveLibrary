@@ -157,7 +157,8 @@ public class TreeSearchPageTests : BunitContext
         cut.FindComponents<DeepDiveTab>().Should().ContainSingle();
         cut.FindComponents<ExploreTab>().Should().BeEmpty();
         cut.FindComponents<TreeSearchControls>().Should().BeEmpty();
-        cut.FindComponents<StoryDeck>().Should().BeEmpty();
+        cut.FindComponents<StoryDeck>().Should().ContainSingle("the panel's one card has a deck of its own")
+            .Which.Instance.Stories.Should().ContainSingle(s => s.StoryId == 1);
     }
 
     [Fact]

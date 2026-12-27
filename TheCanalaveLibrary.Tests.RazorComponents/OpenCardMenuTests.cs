@@ -19,14 +19,17 @@ public class OpenCardMenuTests
 {
     private const int Entity = 7;
 
-    private static async Task<StoryCard> TypeInTheFirstCardsMenuAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut)
+    private static Task<StoryCard> TypeInTheFirstCardsMenuAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut) =>
+        TypeInACardsMenuAsync(desk, cut, 0);
+
+    private static async Task<StoryCard> TypeInACardsMenuAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut, int nth)
     {
-        await cut.Find("[aria-label='Story options']").ClickAsync(new());
+        await cut.FindAll("[aria-label='Story options']")[nth].ClickAsync(new());
         cut.Find("[aria-label='Add to list']").Click();
         await desk.SettleAsync();
         cut.Find("[aria-label='New list']").Click();
         cut.Find("[aria-label='New list name']").Input("Half typed");
-        return cut.FindComponents<StoryCard>()[0].Instance;
+        return cut.FindComponents<StoryCard>()[nth].Instance;
     }
 
     private static void AssertStaysOpen(IRenderedComponent<DynamicComponent> cut, StoryCard card)
@@ -64,6 +67,134 @@ public class OpenCardMenuTests
 
         cut.FindComponents<StoryCard>().Should().HaveCount(fails ? 0 : 2).And.NotContain(c => c.Instance == card);
         cut.FindComponents<StoryDeck>().Should().HaveCount(fails ? 0 : 1, "an empty one would say that no stories were found");
+    }
+
+    // ── The tree search, whose three tabs empty their results at the press that asks for others: with the keyboard, from
+    // the open menu on, since the mouse closes it first ──
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnotherTreeSearch_LeavesTheCard_ThoughItFails(bool fails)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenATreeSearchAsync(desk);
+        StoryCard card = await TypeInTheFirstCardsMenuAsync(desk, cut);
+        desk.HoldNext(nameof(ITreeSearchReadService.SearchAsync), fails ? new TimeoutException() : null);
+
+        Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(new StoryFilterDto { Sort = DefaultSortOrder.Relevance }))(cut); // finds other stories
+        await desk.SettleAsync();
+
+        AssertStaysOpen(cut, card);
+        cut.FindComponents<StoryCard>().Should().ContainSingle();
+        cut.Markup.Should().Contain("Loading…");
+        await desk.ReleaseAsync();
+
+        AssertStaysOpen(cut, card);
+        cut.FindComponents<StoryCard>().Should().HaveCount(fails ? 1 : 3);
+        cut.Markup.Contains(ExceptionPresenter.GenericMessage).Should().Be(fails);
+        cut.Markup.Should().NotContain("Loading…");
+        await CloseMenuAsync(cut);
+
+        cut.FindComponents<StoryCard>().Should().HaveCount(fails ? 0 : 2).And.NotContain(c => c.Instance == card);
+        cut.FindComponents<StoryDeck>().Should().HaveCount(fails ? 0 : 1, "an empty one would say that no stories were found");
+    }
+
+    [Fact]
+    public async Task AMoveToAnotherRootOfTheTreeSearch_TakesTheCard()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenATreeSearchAsync(desk);
+        await TypeInTheFirstCardsMenuAsync(desk, cut);
+
+        AnswerDesk.Move(cut, new Route { ["UserId"] = Entity - 1, ["StoryId"] = null });
+
+        cut.FindComponents<StoryCard>().Should().BeEmpty();
+        await desk.SettleAsync();
+        cut.FindComponents<StoryCard>().Should().HaveCount(2);
+    }
+
+    private static async Task<IRenderedComponent<DynamicComponent>> OpenATreeSearchAsync(AnswerDesk desk)
+    {
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = Entity, ["StoryId"] = null });
+        await desk.SettleAsync();
+        cut.FindComponents<StoryCard>().Should().HaveCount(2);
+        return cut;
+    }
+
+    /// <summary>The card is one of each section's in turn: two each of recommended, favorited, authored and vouched-for
+    /// stories.</summary>
+    [Theory]
+    [InlineData("a connection type", 0)]
+    [InlineData("a filter", 3)]
+    [InlineData("a node", 0)]
+    [InlineData("Reset", 5)]
+    [InlineData("Show more", 6)]
+    public async Task WhateverExploreIsAskedFor_LeavesTheCard(string ask, int nth)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ExploreTab),
+            new Route { ["RootUser"] = new UserCardDto(Entity, "Root", null, null, []), ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        cut.FindComponent<StoryDeck>().FindAll("button").First(b => b.TextContent.Trim() == "+ Add to tree").Click(); // a story's node
+        cut.FindComponents<StoryCard>().Should().HaveCount(8);
+        StoryCard card = await TypeInACardsMenuAsync(desk, cut, nth);
+        bool listedAgain = ask is "a connection type" or "Reset";
+        string read = ask == "a node" ? nameof(IManualTreeSearchReadService.GetStoryNeighborsAsync) : nameof(IManualTreeSearchReadService.GetUserNeighborsAsync);
+        if (!listedAgain) desk.Answers[read] = new ManualTreeNeighborsDto(); // no section, as of a member hidden since
+        desk.HoldNext(read);
+
+        switch (ask)
+        {
+            case "a connection type": cut.FindComponent<ManualTreeEdgeToggles>().Find("input").Change(false); break;
+            case "a filter": cut.Find("#explore-apply-filters").Click(); break;
+            case "a node": Raise<ManualTreeCanvas>(c => c.OnNodeClicked.InvokeAsync(c.Root.Children[0]))(cut); break;
+            case "Reset": Press("Reset")(cut); break;
+            default: cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith(ask)).Click(); break;
+        }
+        await desk.SettleAsync();
+
+        AssertStaysOpen(cut, card);
+        if (ask != "Show more")
+        {
+            cut.FindComponents<StoryCard>().Should().ContainSingle();
+            cut.Markup.Should().Contain("Loading connections…").And.NotContain("Add to tree", "the node it would be added to is another by then");
+        }
+        await desk.ReleaseAsync();
+
+        AssertStaysOpen(cut, card);
+        cut.FindComponents<StoryCard>().Should().HaveCount(listedAgain ? 8 : 1);
+        await CloseMenuAsync(cut);
+
+        cut.FindComponents<StoryCard>().Should().HaveCount(listedAgain ? 8 : 0);
+        cut.FindComponents<StoryDeck>().Should().HaveCount(listedAgain ? 4 : 0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnotherNodeOfADeepDive_AndItsReset_LeaveTheCard(bool reset)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(DeepDiveTab),
+            new Route { ["RootStory"] = StoryListingTestSupport.MakeStory(Entity), ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        StoryCard card = await TypeInTheFirstCardsMenuAsync(desk, cut);
+        desk.HoldNext(reset ? nameof(IManualTreeSearchReadService.GetStoryNeighborsAsync) : nameof(IManualTreeSearchReadService.GetUserNeighborsAsync));
+
+        if (reset) Press("Reset")(cut);
+        else Raise<ManualTreeCanvas>(c => c.OnNodeClicked.InvokeAsync(c.Root.Children[0]))(cut);
+        await desk.SettleAsync();
+
+        desk.Held.Should().NotBeNull();
+        AssertStaysOpen(cut, card);
+        await desk.ReleaseAsync();
+
+        AssertStaysOpen(cut, card);
+        cut.FindComponents<UserCard>().Any().Should().Be(!reset, "the panel shows what the node is of, below the card");
+        await CloseMenuAsync(cut);
+
+        cut.FindComponents<StoryCard>().Should().HaveCount(reset ? 1 : 0);
     }
 
     [Theory]

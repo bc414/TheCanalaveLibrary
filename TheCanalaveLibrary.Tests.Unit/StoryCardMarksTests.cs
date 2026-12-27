@@ -31,6 +31,6 @@ public class StoryCardMarksTests
     private static IEnumerable<string> Unmarked(string source) =>
         Cards(source).Where(card => !Regex.IsMatch(card, @"\sUserStoryInteractionStates?="));
 
-    private static IEnumerable<string> Cards(string source) =>
+    internal static IEnumerable<string> Cards(string source) =>
         Regex.Matches(Regex.Replace(source, @"(?s)@\*.*?\*@", ""), @"<Story(?:Card|Deck)\b(?:""[^""]*""|[^"">])*>").Select(m => m.Value);
 }

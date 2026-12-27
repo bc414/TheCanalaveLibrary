@@ -63,17 +63,18 @@
                             @onclick="() => _openNode = null">✕</button>
                 </div>
                 <div class="flex flex-col gap-3 p-3">
-                    @if (_openStory is { } story)
+                    @* A deck for one card: this slot is re-pointed at every opened node, and a card whose menu is
+                       open stays in it, above the next node's. *@
+                    @if (_openStory is not null || _deck is { HasOpenMenu: true })
                     {
-                        @* Keyed on the story: this one slot is re-pointed at every opened node, and the
-                           panel's local state / pending flush belong to the story they were made on. *@
-                        <StoryCard @key="story.StoryId"
-                                   Story="story"
-                                   UserStoryInteractionState="_states.GetValueOrDefault(story.StoryId)"
-                                   IsOwnStory="CurrentUserId is not null && story.AuthorId == CurrentUserId"
-                                   OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync" />
+                        <StoryDeck @ref="_deck" OnMenusClosed="StateHasChanged"
+                                   Stories="@(_openStory is null ? [] : [_openStory])"
+                                   UserStoryInteractionStates="_states"
+                                   OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync"
+                                   CurrentUserId="CurrentUserId"
+                                   GridClass="flex flex-col gap-3" />
                     }
-                    else if (_openUser is { } user)
+                    @if (_openUser is { } user)
                     {
                         <UserCard User="user" IsOwnAccount="@(user.UserId == CurrentUserId)" OnReport="@ReportCallbackFor(user.UserId)" />
                     }
@@ -81,7 +82,7 @@
                     {
                         string nodeId = _openNode.NodeId;
                         @* Read It Later / Read now (owner ruling); the save refreshes the story's state
-                           so the panel above shows it. Keyed like the StoryCard above. *@
+                           so the panel above shows it. Keyed, since this slot is re-pointed too. *@
                         <ReadItLaterRecommendationCard @key="rec.RecommendationId"
                                                        Rec="rec"
                                                        CurrentUserId="CurrentUserId"
@@ -136,6 +137,7 @@
     private readonly Dictionary<(bool IsStory, int EntityId), ManualTreeNodeDisplay> _displays = [];
     // In-session detail for the floating panel (not persisted — re-fetched per open).
     private StoryListingDto? _openStory;
+    private StoryDeck? _deck;
     private UserCardDto? _openUser;
     private RecommendationDto? _openRec;
     // Recommendation context captured at add-time so a gem/spotlight node's panel can show the

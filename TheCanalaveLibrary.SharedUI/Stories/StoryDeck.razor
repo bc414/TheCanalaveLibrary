@@ -25,26 +25,30 @@ else if (_cards.Count == 0)
 else
 {
     <div class="flex flex-col gap-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="@GridClass">
             @foreach (var (story, state, held) in _cards)
             {
                 @* Card island — one broken card degrades to a compact tile; the rest of the
                    deck renders (error-handling.md §"Layered error boundaries" placement). *@
                 <CanalaveErrorBoundary @key="story.StoryId" Label="story-card" Compact="true">
-                    <div class="relative">
-                        <StoryCard Story="story"
-                                   UserStoryInteractionState="@state"
-                                   IsOwnStory="@IsOwn(story)"
-                                   OnUserStoryInteractionStateSaved="OnUserStoryInteractionStateSaved"
-                                   OnReport="@ReportCallbackFor(story)"
-                                   OnMenuToggled="open => HandleMenuToggled(story.StoryId, open)" />
-                        @if (CardOverlay is not null && !held)
-                        {
-                            <div class="pointer-events-none absolute top-2 right-2 z-(--z-dropdown)">
-                                @CardOverlay(story)
-                            </div>
-                        }
-                    </div>
+                    @{
+                        RenderFragment card =
+                            @<div class="relative">
+                                <StoryCard Story="story"
+                                           UserStoryInteractionState="@state"
+                                           IsOwnStory="@IsOwn(story)"
+                                           OnUserStoryInteractionStateSaved="OnUserStoryInteractionStateSaved"
+                                           OnReport="@ReportCallbackFor(story)"
+                                           OnMenuToggled="open => HandleMenuToggled(story.StoryId, open)" />
+                                @if (CardOverlay is not null && !held)
+                                {
+                                    <div class="pointer-events-none absolute top-2 right-2 z-(--z-dropdown)">
+                                        @CardOverlay(story)
+                                    </div>
+                                }
+                            </div>;
+                    }
+                    @(CardRow is null ? card : CardRow((story, card, held)))
                 </CanalaveErrorBoundary>
             }
         </div>
@@ -110,6 +114,15 @@ else
     /// null preserves every existing consumer's rendering exactly; additive only.
     /// </summary>
     [Parameter] public RenderFragment<StoryListingDto>? CardOverlay { get; set; }
+
+    /// <summary>
+    /// What the host draws around each card, such as an action below it. A held card (see below) stands in the same place
+    /// of the row as before, or it is made anew, and has nothing beside it that speaks of the host's stories.
+    /// </summary>
+    [Parameter] public RenderFragment<(StoryListingDto Story, RenderFragment Card, bool Held)>? CardRow { get; set; }
+
+    /// <summary>The cards' grid, for a host with less room than a page.</summary>
+    [Parameter] public string GridClass { get; set; } = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6";
 
     // ── A card whose menu is open ─────────────────────────────────────────────────────────────
     // It stays until the menu closes, though its story is no longer among Stories: what is typed or refused in its Add to

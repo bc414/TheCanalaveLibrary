@@ -252,8 +252,11 @@ what is typed in its Add to list. A host that reads its stories again keeps its 
 
 - it draws the one deck whatever the read brings: null `Stories`, or a deck in each branch of the markup,
   takes the card away;
-- where it takes an emptied deck away, or puts a failure in its place, it keeps the deck while that says
-  `HasOpenMenu`, and draws itself again at `OnMenusClosed` (`RelatedStoriesSection`, `SearchPage`);
+- where it takes an emptied deck away, or puts a failure or its loading in its place, it keeps the deck, with
+  an empty list, while that says `HasOpenMenu`, and draws itself again at `OnMenusClosed`
+  (`RelatedStoriesSection`, `SearchPage`, the three tabs of the tree search);
+- what it draws around a card, as an action below it, goes in `CardRow`, and leaves out for a held card what
+  is about the stories listed (`ExploreTab`);
 - where the read finds what the page is about gone, as a deleted list, the page stays as it was until
   `OnMenusClosed` (`CustomListPage`, `GroupPage`, `ProfilePage`).
 
@@ -586,8 +589,8 @@ data flows from `TreeSearchPage` exactly as the Automatic tab's controls do.
   - **Vouch** (user anchor, forward direction ONLY — never from a story anchor; incoming vouches
     are owner-private per §5.8) — its own section, a distinct mechanism (voucher → vouchee → their
     stories), not foldable into anything else.
-- **Card reuse, not bespoke cards.** Story-valued results render the real `StoryCard` (triage —
-  favorite/Read-It-Later/Ignore — stays the primary action, unchanged; **no immediate-hide on
+- **Card reuse, not bespoke cards.** Story-valued results render the real `StoryCard`, in a `StoryDeck`
+  per section (triage — favorite/Read-It-Later/Ignore — stays the primary action, unchanged; **no immediate-hide on
   triage**, since this pane is stateless/disposable, unlike a persisted deck). User-valued results
   render the real `UserCard`. **"Add to tree" is a composed sibling action** (per
   "Context-specific augmentation" above) — rendered alongside `StoryCard`'s triage row

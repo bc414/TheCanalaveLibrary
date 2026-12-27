@@ -137,9 +137,16 @@ else
                     {
                         <ErrorAlert Message="@_searchError" ShowSignIn="@_searchErrorIsSessionExpired" OnRetry="ShowRouteAsync" />
                     }
-                    else if (_rootError is null || RootKey is not null)
+                    else if (Result is null && HasOpenMenu)
                     {
-                        <StoryDeck Stories="@StoryItems"
+                        <p class="text-center text-(--color-text-muted)">Loading…</p>
+                    }
+                    @* While a card's menu is open the deck stays, with that card alone, through the next search and
+                       beside its failure: what is typed in the menu would go with the card. *@
+                    @if (HasOpenMenu || (_searchError is null && (_rootError is null || RootKey is not null)))
+                    {
+                        <StoryDeck @ref="_deck" OnMenusClosed="StateHasChanged"
+                                   Stories="@(StoryItems ?? (HasOpenMenu ? [] : null))"
                                    UserStoryInteractionStates="_states"
                                    OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync"
                                    CurrentUserId="_currentUserId"
@@ -227,7 +234,10 @@ else
     private string? RootKey => RootStory is not null ? $"story:{RootStory.StoryId}"
         : RootUser is not null ? $"user:{RootUser.UserId}" : null;
 
-    private StoryListingDto[]? StoryItems => Result?.Items.Select(i => i.Story).ToArray();
+    private StoryDeck? _deck;
+    private bool HasOpenMenu => RootKey is not null && _deck is { HasOpenMenu: true }; // a move to another root takes the cards
+
+    private StoryListingDto[]? StoryItems => _searchError is null ? Result?.Items.Select(i => i.Story).ToArray() : null;
     private int ItemCount => Result?.Items.Count ?? 0;
 
     private int DegreeFor(int storyId) => Result?.Items.FirstOrDefault(i => i.Story.StoryId == storyId)?.Degree ?? 0;

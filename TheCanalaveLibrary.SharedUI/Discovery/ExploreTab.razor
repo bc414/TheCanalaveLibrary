@@ -122,10 +122,12 @@
                     {
                         <p class="text-sm text-(--color-text-muted)"><em>Loading connections…</em></p>
                     }
-                    else if (_neighbors is { } n)
-                    {
+                    @* A section stays while a card in it has its menu open, with that card alone, through the next read too:
+                       what is typed in the menu would go with the card. *@
+                    @{
+                        ManualTreeNeighborsDto shown = (_openError is null && !_loading ? _neighbors : null) ?? new();
                         @* Author (story anchor) *@
-                        @if (n.Author is { } author)
+                        @if (shown.Author is { } author)
                         {
                             <section class="space-y-2">
                                 <h3 class="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">Author</h3>
@@ -137,54 +139,38 @@
                         }
 
                         @* Recommendation family — compound rows: StoryCard + RecommendationCard side by
-                           side, stacked; the story half is suppressed when it IS the anchor (story
-                           anchor → every row's story is the anchor shown in the banner above). *@
-                        @if (n.RecommendationFamily is { } family)
+                           side, stacked; a story anchor's rows are the recommendations alone, since every
+                           row's story is the anchor shown in the banner above. *@
+                        @if (shown.RecommendationFamily is not null || HasOpenMenu(ManualTreeEdge.UserRecommendedStory))
                         {
                             <section class="space-y-3">
-                                <h3 class="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">
-                                    Recommendations <span class="font-medium normal-case">(@family.TotalCount)</span>
-                                </h3>
-                                @if (_familyItems.Count == 0)
+                                @SectionHeading("Recommendations", shown.RecommendationFamily?.TotalCount)
+                                @if (shown.RecommendationFamily is not null && _familyItems.Count == 0)
                                 {
                                     <p class="text-sm text-(--color-text-muted)">No recommendations match the checked flags.</p>
                                 }
-                                @foreach (var item in _familyItems)
+                                @if (_selected is { IsStory: true })
                                 {
-                                    bool storyIsAnchor = _selected is { IsStory: true } sel && sel.EntityId == item.Story.StoryId;
-                                    @* Keyed: the row holds a StoryCard panel (pending writes) and the rec card's error slot. *@
-                                    <div @key="item.Recommendation.RecommendationId"
-                                         class="grid grid-cols-1 items-start gap-3 @(storyIsAnchor ? "" : "md:grid-cols-[minmax(220px,260px)_minmax(0,1fr)]")">
-                                        @if (!storyIsAnchor)
-                                        {
-                                            <div class="space-y-2">
-                                                <StoryCard Story="item.Story"
-                                                           UserStoryInteractionState="_states.GetValueOrDefault(item.Story.StoryId)"
-                                                           IsOwnStory="IsOwn(item.Story)"
-                                                           OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync" />
-                                                @AddButton(true, item.Story.StoryId, ManualTreeEdge.UserRecommendedStory, item.Story.Title, item.Story.CoverArtRelativeUrl)
-                                            </div>
-                                        }
-                                        <div class="space-y-2">
-                                            @* Read It Later / Read now (owner ruling) — the save refreshes this story's
-                                               state so the StoryCard panel shows it. *@
-                                            <ReadItLaterRecommendationCard Rec="item.Recommendation"
-                                                                           CurrentUserId="CurrentUserId"
-                                                                           IsReadItLaterSaved="@(_states.GetValueOrDefault(item.Recommendation.StoryId)?.IsReadItLater ?? false)"
-                                                                           OnSaved="RefreshStoryStateAsync" />
-                                            @if (item.Recommendation.Recommender is { } rec && _selected is { IsStory: true })
+                                    @foreach (ManualTreeRecItemDto item in _familyItems)
+                                    {
+                                        @* Keyed: the row holds the rec card's error slot. *@
+                                        <div @key="item.Recommendation.RecommendationId" class="space-y-2">
+                                            @RecommendationOf(item)
+                                            @if (item.Recommendation.Recommender is { } rec)
                                             {
                                                 @AddButton(false, rec.UserId, item.Recommendation.IsHighlightedByAuthor ? ManualTreeEdge.StorySpotlightedRecommender : ManualTreeEdge.StoryRecommender, rec.Username, rec.AvatarUrl)
                                             }
                                         </div>
-                                    </div>
+                                    }
                                 }
-                                @ShowMore(family.TotalCount, _familyItems.Count, () => { _familyPage++; return LoadPivotAsync(appendFamily: true); })
+                                @StoryCards(ManualTreeEdge.UserRecommendedStory, "space-y-3",
+                                    shown.RecommendationFamily is null || _selected is { IsStory: true } ? [] : [.. _familyItems.Select(i => i.Story)])
+                                @ShowMore(shown.RecommendationFamily?.TotalCount, _familyItems.Count, () => { _familyPage++; return LoadPivotAsync(appendFamily: true); })
                             </section>
                         }
 
                         @* Favorited by (story anchor → users) *@
-                        @if (n.Favoriters is { } favoriters)
+                        @if (shown.Favoriters is { } favoriters)
                         {
                             <section class="space-y-2">
                                 <h3 class="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">
@@ -209,11 +195,11 @@
                         }
 
                         @* User-anchor story sections *@
-                        @StorySection("Favorites", n.Favorites, _favoriteItems, ManualTreeEdge.UserFavoriteStory,
+                        @StorySection("Favorites", shown.Favorites, _favoriteItems, ManualTreeEdge.UserFavoriteStory,
                             () => { _favoritesPage++; return LoadPivotAsync(appendFavorites: true); })
-                        @StorySection("Authored", n.Authored, _authoredItems, ManualTreeEdge.UserAuthoredStory,
+                        @StorySection("Authored", shown.Authored, _authoredItems, ManualTreeEdge.UserAuthoredStory,
                             () => { _authoredPage++; return LoadPivotAsync(appendAuthored: true); })
-                        @StorySection("Vouched-for authors' stories", n.VouchedStories, _vouchedItems, ManualTreeEdge.UserVouchedStory,
+                        @StorySection("Vouched-for authors' stories", shown.VouchedStories, _vouchedItems, ManualTreeEdge.UserVouchedStory,
                             () => { _vouchedPage++; return LoadPivotAsync(appendVouched: true); })
                     }
                 </div>
@@ -269,6 +255,9 @@
     private string? _openError; // of what the tab reads as it opens, shown where the connections would be
     private bool _openErrorIsSessionExpired;
     private bool _initialized;
+
+    private readonly Dictionary<ManualTreeEdge, StoryDeck> _decks = []; // one per section with story cards
+    private bool HasOpenMenu(ManualTreeEdge edge) => _decks.GetValueOrDefault(edge) is { HasOpenMenu: true };
 
     // ── Filter axes (WU-ExploreFilterAxes) — buffered per axis, applied as one DTO ─
     // Applied to user-anchor pivots only; a story anchor sends no filter at all.
@@ -617,8 +606,6 @@
         return OnUserStoryInteractionStateSaved.InvokeAsync(saved);
     }
 
-    private bool IsOwn(StoryListingDto story) => CurrentUserId is not null && story.AuthorId == CurrentUserId;
-
     private bool AlreadyInTree(bool isStory, int entityId) =>
         _selected?.HasChildEntity(isStory, entityId) == true;
 
@@ -639,40 +626,72 @@
     private RenderFragment StorySection(string title, ManualTreeSectionDto<StoryListingDto>? section,
         List<StoryListingDto> items, ManualTreeEdge edge, Func<Task> onShowMore) =>
         @<text>
-            @if (section is not null)
+            @if (section is not null || HasOpenMenu(edge))
             {
                 <section class="space-y-2">
-                    <h3 class="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">
-                        @title <span class="font-medium normal-case">(@section.TotalCount)</span>
-                    </h3>
-                    @if (items.Count == 0)
+                    @SectionHeading(title, section?.TotalCount)
+                    @if (section is not null && items.Count == 0)
                     {
                         <p class="text-sm text-(--color-text-muted)">Nothing here yet.</p>
                     }
-                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        @foreach (StoryListingDto story in items)
-                        {
-                            <div class="space-y-2" @key="story.StoryId">
-                                <div class="relative">
-                                    <StoryCard Story="story"
-                                               UserStoryInteractionState="_states.GetValueOrDefault(story.StoryId)"
-                                               IsOwnStory="IsOwn(story)"
-                                               OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync" />
-                                    @if (edge == ManualTreeEdge.UserAuthoredStory && _neighbors?.PinnedStoryId == story.StoryId)
-                                    {
-                                        <span class="absolute right-2 top-2 rounded-full bg-(--color-mission)/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-(--color-text)">📌 Pinned</span>
-                                    }
-                                </div>
-                                @AddButton(true, story.StoryId, edge, story.Title, story.CoverArtRelativeUrl)
-                            </div>
-                        }
-                    </div>
-                    @ShowMore(section.TotalCount, items.Count, onShowMore)
+                    @StoryCards(edge, "grid grid-cols-1 gap-3 md:grid-cols-2", section is null ? [] : items)
+                    @ShowMore(section?.TotalCount, items.Count, onShowMore)
                 </section>
             }
         </text>;
 
-    private RenderFragment ShowMore(int totalCount, int shownCount, Func<Task> onShowMore) =>
+    // Without a count where the section stays for a card's open menu alone.
+    private static RenderFragment SectionHeading(string title, int? totalCount) =>
+        @<h3 class="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">
+            @title <span class="font-medium normal-case">@(totalCount is null ? null : $"({totalCount})")</span>
+        </h3>;
+
+    /// <summary>A section's story cards, each over its Add to tree, a member's recommendation beside its story's. A card
+    /// held for its open menu has neither: they are about the node it was shown for, which may not be the selected one.</summary>
+    private RenderFragment StoryCards(ManualTreeEdge edge, string gridClass, IReadOnlyList<StoryListingDto> stories) =>
+        @<text>
+            @if (stories.Count > 0 || HasOpenMenu(edge))
+            {
+                <StoryDeck @ref="_decks[edge]" OnMenusClosed="StateHasChanged"
+                           Stories="stories"
+                           UserStoryInteractionStates="_states"
+                           OnUserStoryInteractionStateSaved="HandleStoryStateSavedAsync"
+                           CurrentUserId="CurrentUserId"
+                           GridClass="@gridClass">
+                    <CardOverlay Context="story">
+                        @if (edge == ManualTreeEdge.UserAuthoredStory && _neighbors?.PinnedStoryId == story.StoryId)
+                        {
+                            <span class="rounded-full bg-(--color-mission)/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-(--color-text)">📌 Pinned</span>
+                        }
+                    </CardOverlay>
+                    <CardRow Context="row">
+                        <div class="@(edge == ManualTreeEdge.UserRecommendedStory ? "grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(220px,260px)_minmax(0,1fr)]" : null)">
+                            <div class="space-y-2">
+                                @row.Card
+                                @if (!row.Held)
+                                {
+                                    @AddButton(true, row.Story.StoryId, edge, row.Story.Title, row.Story.CoverArtRelativeUrl)
+                                }
+                            </div>
+                            @if (!row.Held && edge == ManualTreeEdge.UserRecommendedStory
+                                && _familyItems.Find(i => i.Story.StoryId == row.Story.StoryId) is { } item)
+                            {
+                                <div>@RecommendationOf(item)</div>
+                            }
+                        </div>
+                    </CardRow>
+                </StoryDeck>
+            }
+        </text>;
+
+    /// <summary>Read It Later / Read now (owner ruling): the save refreshes the story's state, so that its card shows it.</summary>
+    private RenderFragment RecommendationOf(ManualTreeRecItemDto item) =>
+        @<ReadItLaterRecommendationCard Rec="item.Recommendation"
+                                        CurrentUserId="CurrentUserId"
+                                        IsReadItLaterSaved="@(_states.GetValueOrDefault(item.Recommendation.StoryId)?.IsReadItLater ?? false)"
+                                        OnSaved="RefreshStoryStateAsync" />;
+
+    private RenderFragment ShowMore(int? totalCount, int shownCount, Func<Task> onShowMore) =>
         @<text>
             @if (totalCount - shownCount > 0)
             {
