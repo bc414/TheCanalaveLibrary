@@ -163,7 +163,7 @@ public class SecondPressTests
             new(typeof(GroupFolderManagementPage), group, "CreateFolderAsync", PressSave("Create Folder"), Type("#new-folder-name", "A folder")),
             new(typeof(GroupFolderManagementPage), group, "RenameFolderAsync", Press("Save"), Press("Rename")),
             new(typeof(MessagesPage), thread, "SendMessageAsync", Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),
-            new(typeof(MessagesPage), thread, "SetArchivedAsync", Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
+            new(typeof(MessagesPage), thread, "SetArchivedAsync", Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync(true))),
             new(typeof(MessagesPage), thread, "StartConversationAsync",
                 Raise<ComposeConversationModal>(m => m.OnSubmit.InvokeAsync(("Someone", "A subject", "<p>Text</p>"))), Press("New")),
             new(typeof(ModReportsPage), [], "ResolveNoActionAsync", Press("No action"), Press("Act")),

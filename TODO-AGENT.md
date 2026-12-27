@@ -970,12 +970,6 @@ next id: TA-0550
 - code: TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Users/UserPicker.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
 - added: 2026-12-24
 
-### TA-0414 · bug · A cancelled new message comes back with its recipient and subject but without its text
-- do: a new message given up by Cancel starts empty the next time, its recipient and subject too
-- why: the dialog keeps the two and its editor is made anew, so what comes back is half a draft that could go to the wrong person; seen twice by the reader of the use pass of 2026-12-24 in WebAssembly
-- code: TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor
-- added: 2026-12-24
-
 ### TA-0415 · bug · A claim on a report that another moderator has, and a story already in the group, are answered as if they went through
 - do: a moderator who claims a report that another has claimed since is told who has it, and the queue's row names the moderator who has a claimed report; and a story added to a group that holds it already is said to be there; both as DF-0053 has it, and acting on another moderator's claimed report stays allowed
 - why: both writes leave what is stored as it was and answer nothing, so two moderators work on one report, and a member sees the panel close as after an add; the claim seen by the moderator of the use pass of 2026-12-24 with two accounts, the group's story twice by its reader
@@ -1085,8 +1079,8 @@ next id: TA-0550
 - added: 2026-12-24
 
 ### TA-0438 · bug · On a phone a conversation can hardly be read, and a reply of a few lines cannot be sent
-- do: on /messages at phone widths, upright and on its side, the messages of an open conversation have the room of a page, and the reply box and Send Reply can be reached whatever is typed, with a way back to the list of conversations
-- why: the list, the messages and the reply box share one box of a fixed height that does not scroll, so what they need is cut off; seen by the visitor on a phone of the use pass of 2026-12-24: at 375 by 667 the messages had a strip of 24 to 46 pixels, one typed paragraph pushed Send Reply below the screen, and at 667 by 375 it lay there before anything was typed
+- do: on /messages at phone widths, upright and on its side, the messages of an open conversation have the room of a page, and the reply box and Send Reply can be reached whatever is typed and whatever notice or refusal stands over the box, with a way back to the list of conversations
+- why: the list, the messages and the reply box share one box of a fixed height that does not scroll, so what they need is cut off; seen by the visitor on a phone of the use pass of 2026-12-24: at 375 by 667 the messages had a strip of 24 to 46 pixels, one typed paragraph pushed Send Reply below the screen, and at 667 by 375 it lay there before anything was typed; the notice that a conversation stays open for the reply typed in it does the same with one line typed: seen by TA-0523's correctness reviewer on 2026-12-27, at 375 by 667 Send Reply then lay from 690 to 722, below the box's end at 651, where a touch does not reach it, while at 390 by 844 it does; a refused reply's message stands in the same place, by reading
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
 - added: 2026-12-24
 
@@ -1387,12 +1381,6 @@ next id: TA-0550
 - do: what is typed and not saved in a story's, a chapter's, a blog post's or an announcement's form is on the device, or the browser asks before it goes, also when the page goes by a way Blazor does not hear of: Log out, a reload, another address typed, a closed tab, a step back to a page from before the document was loaded; a form that is untouched or whose save was accepted is left without a question; and where the page is left though the browser could not hand over the editor's text, the log has a line of it, as DF-0077 says
 - why: `DraftAutosave` backs the form up every ten seconds and as Blazor's own navigation leaves the page, so on these ways out up to ten seconds of typing go without a word, all of it where the page was opened less than ten seconds before; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly, where neither a step back to the previous document nor Log out left a draft on the device, the other ways by reading; the editor of a version just added is such a document of its own; older than that item; the missing line, where the editor's script has not started, by its second look the same day, by reading
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/device-store.js, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor
-- added: 2026-12-27
-
-### TA-0523 · bug · Archive, or a new message sent, takes away a reply that is being typed
-- do: on /messages, Archive or Unarchive of the open conversation and the Send of a new message take no reply typed in the open conversation's box away without a word: the member is asked first, or finds the reply in its box when the conversation is opened next; an empty box is not asked about
-- why: the accepted archive leaves the conversation for /messages and the new message opens its own conversation, each over the open one's reply box, whose text is kept nowhere; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly for Archive, the new message by its and the finisher's reading; TA-0376 is about a reply that was sent and refused; older than TA-0446, whose correction does not serve here, since a reply has no backup on the device
-- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
 - added: 2026-12-27
 
 ### TA-0524 · bug · A blog post's editor shows an empty Linked Story box while that story is taken down

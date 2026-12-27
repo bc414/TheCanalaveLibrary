@@ -635,7 +635,7 @@ public class LaterClickTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MessagesPage), new Route { ["ConversationId"] = 7 });
         await desk.SettleAsync();
         desk.HoldNext(nameof(IMessagingWriteService.SetArchivedAsync));
-        Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())(cut);
+        Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync(true))(cut);
         Press("Archived")(cut);
         await desk.SettleAsync();
 

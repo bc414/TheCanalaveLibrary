@@ -93,7 +93,7 @@
 
     /// <summary>
     /// Raised when the user submits the compose form. The owning page calls
-    /// <c>IMessagingWriteService.StartConversationAsync</c> and navigates to the new thread.
+    /// <c>IMessagingWriteService.StartConversationAsync</c> and decides whether to go to the new thread.
     /// </summary>
     [Parameter] public EventCallback<(string RecipientUsername, string Subject, string MessageHtml)> OnSubmit { get; set; }
 

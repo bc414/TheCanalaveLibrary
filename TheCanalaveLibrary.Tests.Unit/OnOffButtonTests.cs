@@ -24,7 +24,6 @@ public class OnOffButtonTests
         ["GroupPage.razor ToggleAddStory"] = "stores nothing: it opens and closes the search",
         ["ImportReviewPanel.razor () => row.Expanded = !row.Expanded"] = "stores nothing: it opens and closes the preview",
         ["MatureDisclosureLine.razor () => _expanded = !_expanded"] = "stores nothing: it opens and closes the list",
-        ["MessageThread.razor () => OnToggleArchive.InvokeAsync()"] = "the conversation closes once it is archived, and says until then what it was opened with",
         ["ModUsersPage.razor OpenAutoApproveChange"] = "stores nothing: it opens a form that says which way it goes",
         ["NotificationBellInner.razor Toggle"] = "stores nothing: it opens and closes the notifications",
         ["RecommendationCard.razor () => OnReadItLater.InvokeAsync(Rec.RecommendationId)"] = "only saves the story: once it is, the button takes no press",

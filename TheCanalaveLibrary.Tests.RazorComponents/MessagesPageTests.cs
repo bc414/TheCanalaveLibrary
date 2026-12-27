@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
+using static TheCanalaveLibrary.Tests.RazorComponents.LateAnswerTests;
+using Route = System.Collections.Generic.Dictionary<string, object?>;
 
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
@@ -288,6 +290,180 @@ public class MessagesPageTests : BunitContext
 
         cut.FindAll("button").Should().NotContain(b => b.TextContent.Trim() == "Archive",
             "the archive control belongs to an open thread, not the empty pane");
+    }
+
+    // ── A reply still in its box ──────────────────────────────────────────────────────
+    // It is kept nowhere else, and an archive or a new message left the conversation with it (2026-12-27).
+
+    private static readonly Route Open = new() { ["ConversationId"] = 7 };
+
+    private static readonly Action<IRenderedComponent<DynamicComponent>> SendNewMessage =
+        Raise<ComposeConversationModal>(m => m.OnSubmit.InvokeAsync(("Someone", "A subject", "<p>A message</p>")));
+
+    private static async Task<IRenderedComponent<DynamicComponent>> OpenWithReplyAsync(AnswerDesk desk, string? reply)
+    {
+        desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult(reply!);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MessagesPage), Open);
+        await desk.SettleAsync();
+        return cut;
+    }
+
+    private static string? Notice(IRenderedComponent<DynamicComponent> cut) => cut.FindComponent<MessageThread>().Instance.Notice;
+
+    private static bool BoxIsThere(IRenderedComponent<DynamicComponent> cut) =>
+        cut.FindAll("[aria-label='Send Reply']").Count == 1 && cut.FindAll("[inert]").Count == 0;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Archive_WithAReplyTyped_KeepsTheConversationOpen_AndSaysWhatWasDone(bool wasArchived)
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers["GetConversationThreadAsync"] = NewThread(7, wasArchived);
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, "<p>Half a reply</p>");
+        Func<Task> press = cut.FindButton(wasArchived ? "Unarchive" : "Archive").AsDrawn();
+
+        _ = press();
+        await desk.SettleAsync();
+
+        desk.Navigation.History.Should().BeEmpty();
+        BoxIsThere(cut).Should().BeTrue();
+        Notice(cut).Should().StartWith(wasArchived ? "Moved back to your inbox." : "Archived.")
+            .And.Contain("has not been sent");
+        cut.FindButton(wasArchived ? "Archive" : "Unarchive").HasAttribute("disabled").Should().BeFalse("it can be put back");
+
+        _ = press(); // as a circuit's browser still shows it
+        await desk.SettleAsync();
+        desk.Calls.Where(c => c.StartsWith("SetArchivedAsync(")).Should().Equal($"SetArchivedAsync(7, {!wasArchived})");
+
+        cut.Find("[aria-label='Send Reply']").Click();
+        await desk.SettleAsync();
+        Notice(cut).Should().BeNull("the reply is out");
+    }
+
+    [Theory]
+    [InlineData("<p>Half a reply</p>", true)]
+    [InlineData("<p><br></p>", false)]
+    public async Task ANewMessage_OpensItsConversation_UnlessAReplyIsTypedInTheOpenOne(string reply, bool stays)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, reply);
+        Press("New")(cut);
+        int listReads = desk.Calls.Count(c => c.StartsWith("GetConversationsAsync("));
+
+        SendNewMessage(cut);
+        await desk.SettleAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("StartConversationAsync("));
+        desk.Navigation.History.Should().HaveCount(stays ? 0 : 1);
+        if (!stays) return;
+        cut.FindAll("[role=dialog]").Should().BeEmpty("the message is sent");
+        BoxIsThere(cut).Should().BeTrue();
+        Notice(cut).Should().StartWith("Your message to ").And.Contain("was sent.").And.Contain("has not been sent");
+        desk.Calls.Count(c => c.StartsWith("GetConversationsAsync(")).Should().Be(listReads + 1, "the new conversation is in the list");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task AnActionAfterWhichTheListCannotBeReadAgain_IsConfirmedOnce(bool newMessage, bool typed)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, typed ? "<p>Half a reply</p>" : null);
+        if (newMessage) Press("New")(cut);
+        desk.RefuseNext("GetConversationsAsync", new SessionExpiredException());
+
+        (newMessage ? SendNewMessage : Press("Archive"))(cut);
+        await desk.SettleAsync();
+
+        IEnumerable<string> alerts = cut.FindAll("[role=alert]").Select(a => a.TextContent.Trim());
+        alerts.Should().HaveCount(typed ? 2 : 1).And.ContainSingle(a => a.StartsWith(
+            typed ? "The conversation list is out of date." : "Your action went through, but the conversation list is out of date."));
+        if (typed) Notice(cut).Should().StartWith(newMessage ? "Your message to " : "Archived.");
+    }
+
+    // The dialog stays on the page with an open conversation, and offered the last recipient and subject again.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheNextNewMessage_StartsEmpty(bool sent)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, "<p>Half a reply</p>");
+        Press("New")(cut);
+        Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new UserCardDto(9, "Picked", null, null, [])))(cut);
+        cut.Find("#compose-subject").Input("A subject");
+
+        cut.Find($"[role=dialog] [aria-label='{(sent ? "Send" : "Cancel")}']").Click();
+        await desk.SettleAsync();
+        desk.Calls.Count(c => c.StartsWith("StartConversationAsync(")).Should().Be(sent ? 1 : 0);
+        Press("New")(cut);
+
+        cut.FindComponents<UserPicker>().Should().ContainSingle("nobody is picked");
+        cut.Find("#compose-subject").GetAttribute("value").Should().BeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task ABoxTheBrowserDoesNotHandOver_KeepsTheConversationOpen()
+    {
+        await using AnswerDesk desk = new();
+        desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetException(new TimeoutException());
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MessagesPage), Open);
+        await desk.SettleAsync();
+
+        Press("Archive")(cut);
+        await desk.SettleAsync();
+
+        desk.Navigation.History.Should().BeEmpty();
+        BoxIsThere(cut).Should().BeTrue();
+        Notice(cut).Should().StartWith("Archived.");
+    }
+
+    // A reply whose Send was pressed first is no text to stay for: a refusal gives it back wherever the member is by then.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Archive_WhileAReplyIsBeingSent_LeavesTheConversation_UnlessTheReplyIsRefusedFirst(bool refusedFirst)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, "<p>A reply</p>");
+        desk.HoldNext("SendMessageAsync", new SessionExpiredException());
+        cut.Find("[aria-label='Send Reply']").Click();
+        await desk.SettleAsync();
+        desk.Held.Should().Be("SendMessageAsync");
+        if (refusedFirst) await desk.ReleaseAsync();
+
+        Press("Archive")(cut);
+        await desk.SettleAsync();
+        desk.Navigation.History.Should().HaveCount(refusedFirst ? 0 : 1);
+        if (refusedFirst)
+        {
+            BoxIsThere(cut).Should().BeTrue();
+            return;
+        }
+
+        await desk.ReleaseAsync(); // before the address has changed
+        cut.FindComponents<NoticeDialog>().Single(n => n.Instance.Title == "Reply not sent")
+            .FindComponent<RichTextView>().Instance.HtmlContent.Should().Be("<p>A reply</p>");
+    }
+
+    // The box that was there is no longer asked.
+    [Fact]
+    public async Task ANewMessage_OnceAConversationHasClosed_OpensItsOwn()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, null);
+        Press("Archive")(cut);
+        await desk.SettleAsync();
+        AnswerDesk.Move(cut, new Route());
+        await desk.SettleAsync();
+        Press("New")(cut);
+
+        SendNewMessage(cut);
+        await desk.SettleAsync();
+
+        desk.Navigation.History.Should().HaveCount(2);
     }
 
     // ── Reply composer reset (WU-UserDeletion browser pass, 2026-10-13) ───────────────

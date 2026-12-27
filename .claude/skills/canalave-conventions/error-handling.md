@@ -65,7 +65,9 @@ Long-form editors back up their draft with `DraftAutosave` (`SharedUI/Drafts/`);
 submit clears the form's own backup (the rule, and why it is device-local: `.claude/rules/layers/error-handling.md`).
 A stored draft on offer leaves the device only once it is restored or discarded. An action that leads away
 from the form without saving it asks `KeepAsync` before it stores anything, and where that answers false it does
-nothing and says so (`ChapterEditorPage`'s `+ Add alternate version`).
+nothing and says so (`ChapterEditorPage`'s `+ Add alternate version`). A text without a backup, as a reply's in
+Messages, holds its page instead (when, what the page does then, and why: `DEFAULTS.md`; the shape:
+`MessagesPage.LeaveConversationAsync`).
 A draft holds all that its form holds, the choices as well as the texts (`RestoredDraftTests` holds each
 editor to it), and a restore names what can no longer be brought back, such as a tag deleted since
 (`OnRestore` answers with it, which no test asks of a new editor). What the page itself changes in the

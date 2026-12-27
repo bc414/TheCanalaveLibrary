@@ -46,10 +46,11 @@ else
                Optional: stays dark unless the owner supplies a delegate (HasDelegate idiom). *@
             @if (OnToggleArchive.HasDelegate)
             {
-                <button type="button"
+                bool isArchived = IsArchived; // what the button says: a press on it can come after it has changed
+                <button type="button" data-saves data-single-click
                         class="ml-auto flex-none rounded-md border border-(--color-border) bg-(--color-surface-raised) px-2.5 py-1 text-xs transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50"
                         disabled="@BusyArchiving"
-                        @onclick="() => OnToggleArchive.InvokeAsync()">
+                        @onclick="() => OnToggleArchive.InvokeAsync(!isArchived)">
                     @(IsArchived ? "Unarchive" : "Archive")
                 </button>
             }
@@ -86,6 +87,10 @@ else
 
         @* Reply composer *@
         <div class="border-t border-(--color-border) px-4 py-3">
+            @if (!string.IsNullOrEmpty(Notice))
+            {
+                <div class="mb-2"><InlineAlert Message="@Notice" Variant="InlineAlertVariant.Info" /></div>
+            }
             @if (!string.IsNullOrEmpty(ErrorMessage))
             {
                 <div class="mb-2"><ErrorAlert Message="@ErrorMessage" ShowSignIn="@ErrorIsSessionExpired" /></div>
@@ -94,6 +99,7 @@ else
                              OnSend="OnSendReply"
                              OnUnread="OnReplyUnread"
                              SendLabel="Send Reply"
+                             Held="@HoldReply"
                              Busy="@BusySending" />
         </div>
     </div>
@@ -132,6 +138,12 @@ else
     /// <summary>True when <see cref="ErrorMessage"/> came from an expired session: offers Sign in.</summary>
     [Parameter] public bool ErrorIsSessionExpired { get; set; }
 
+    /// <summary>Shown above the composer: what went through, where the conversation stays open for the reply typed in it.</summary>
+    [Parameter] public string? Notice { get; set; }
+
+    /// <summary><see cref="MessageComposer.Held"/> of the reply's box.</summary>
+    [Parameter] public bool HoldReply { get; set; }
+
     /// <summary>
     /// Current archived state of this conversation for the viewer. Drives the header button's
     /// label only — archiving is sticky and never affects thread contents
@@ -140,15 +152,18 @@ else
     [Parameter] public bool IsArchived { get; set; }
 
     /// <summary>
-    /// Raised when the user clicks Archive/Unarchive. The owning page performs the write and
+    /// Raised when the user clicks Archive (true) or Unarchive (false). The owning page performs the write and
     /// decides where to navigate. When no delegate is supplied the button is not rendered.
     /// </summary>
-    [Parameter] public EventCallback OnToggleArchive { get; set; }
+    [Parameter] public EventCallback<bool> OnToggleArchive { get; set; }
 
     /// <summary>Disables the archive button while the toggle write is in flight.</summary>
     [Parameter] public bool BusyArchiving { get; set; }
 
     private MessageComposer? _composer;
+
+    /// <summary><see cref="MessageComposer.HoldsUnsentAsync"/> of the reply's box, for an owner with a conversation open.</summary>
+    public Task<bool> HoldsUnsentReplyAsync() => _composer!.HoldsUnsentAsync();
 
     /// <summary>
     /// Empties the reply composer. The owning page calls this via @ref once its send has succeeded

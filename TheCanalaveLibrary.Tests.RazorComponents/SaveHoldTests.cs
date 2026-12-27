@@ -51,6 +51,8 @@ public class SaveHoldTests
             new("reply", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "SendMessageAsync", editor, Click("[aria-label='Send Reply']")),
             new("new message", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "StartConversationAsync", $"[role=dialog] {editor}",
                 Press("New"), Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(42, "Someone", null, null, []))), Click("[role=dialog] [aria-label='Send']")),
+            // An accepted one leaves the conversation, with the reply's box.
+            new("archive", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "SetArchivedAsync", editor, Press("Archive")),
             new("vouch", typeof(VouchButton), new() { ["TargetUserId"] = 7, ["IsFollowing"] = true }, "VouchAsync", editor,
                 Press("Vouch"), Press("Submit vouch")),
             new("new tag", typeof(TagDirectoryPage), [], "CreateTagAsync", "#tag-name", Press("+ New Tag"), submit) { Submits = true },

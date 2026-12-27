@@ -89,6 +89,7 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Move(row, -1)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Move(row, +1)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "_rows.Remove(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "MessageThread.razor", "OnToggleArchive.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PaginationControls.razor", "HandlePage(p)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PairingBuilder.razor", "RemovePairing(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PollEditorForm.razor", "RemoveOption(")]

@@ -60,18 +60,21 @@ public class MessageThreadTests : BunitContext
             $"an archived={isArchived} thread must offer \"{expectedLabel}\"");
     }
 
-    [Fact]
-    public void ArchiveButton_Click_InvokesCallback()
+    [Theory]
+    [InlineData(false, "Archive")]
+    [InlineData(true, "Unarchive")]
+    public void ArchiveButton_Click_HandsOnWhatItSaid(bool isArchived, string label)
     {
-        bool fired = false;
+        bool? archive = null;
 
         IRenderedComponent<MessageThread> cut = Render<MessageThread>(p => p
-            .Add(c => c.Thread, NewThread(isArchived: false))
-            .Add(c => c.OnToggleArchive, () => fired = true));
+            .Add(c => c.Thread, NewThread(isArchived))
+            .Add(c => c.IsArchived, isArchived)
+            .Add(c => c.OnToggleArchive, (bool a) => archive = a));
 
-        TryFindButton(cut, "Archive")!.Click();
+        TryFindButton(cut, label)!.Click();
 
-        fired.Should().BeTrue();
+        archive.Should().Be(!isArchived);
     }
 
     [Fact]

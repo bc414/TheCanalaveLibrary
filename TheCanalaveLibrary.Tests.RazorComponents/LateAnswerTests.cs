@@ -83,7 +83,7 @@ public class LateAnswerTests
         new(typeof(CustomListPage), nameof(ICustomListWriteService.DeleteListAsync), Id("ListId"),
             Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())),
         new(typeof(MessagesPage), nameof(IMessagingWriteService.SetArchivedAsync), Id("ConversationId"),
-            Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
+            Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync(true))),
         new(typeof(MessagesPage), nameof(IMessagingReadService.GetConversationThreadAsync), Id("ConversationId"),
             Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync())),
         new(typeof(ModUsersPage), nameof(IModerationWriteService.ApplyAccountActionToUserAsync), Id("UserId"), cut =>

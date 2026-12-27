@@ -63,7 +63,8 @@ else
             </div>
 
             <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
-                <ErrorAlert Message="@_listError" Messages="@(_listReloadError is null ? null : [_listReloadError])"
+                <ErrorAlert Message="@_listError"
+                            Messages="@(_listReloadError is null ? null : [$"{(_listReloadConfirms ? "Your action went through, but the" : "The")} conversation list is out of date. {_listReloadError}"])"
                             ShowSignIn="@(_listErrorIsSessionExpired || _listReloadErrorIsSessionExpired)" />
                 @if (_loadingArchived && _tab == MessageTab.Archived)
                 {
@@ -104,6 +105,8 @@ else
                            OnReportMessage="@(id => _reportDialog.OpenAsync(ReportedEntityType.Message, id))"
                            IsArchived="@(_threadHeader?.IsArchived ?? false)"
                            BusyArchiving="_archiving"
+                           HoldReply="@(_archiving || _composeBusy)"
+                           Notice="@_stayNotice"
                            BusySending="_replying"
                            BusyLoading="_loadingOlder"
                            ErrorMessage="@_replyError"
@@ -115,7 +118,7 @@ else
     <ReportDialog @ref="_reportDialog" />
 
     @* Compose modal renders as a fixed overlay; position is independent of layout. *@
-    <ComposeConversationModal IsOpen="_composeOpen"
+    <ComposeConversationModal @key="_composed" IsOpen="_composeOpen"
                               RecipientPreset="_composePreset"
                               OnSubmit="HandleSubmitComposeAsync"
                               OnCancel="HandleCancelCompose"
@@ -179,8 +182,9 @@ else
     private bool _loadingArchived;
     private string? _listError; // the Archived tab's own load's, which goes with the tab
     private bool _listErrorIsSessionExpired;
-    private string? _listReloadError; // that the list is out of date, until it has been read again
+    private string? _listReloadError; // why the list is out of date, until it has been read again
     private bool _listReloadErrorIsSessionExpired;
+    private bool _listReloadConfirms; // says too that the action went through, where _stayNotice has not
 
     // ── Thread state ──────────────────────────────────────────────────────────
 
@@ -203,6 +207,7 @@ else
     // ── Compose modal ─────────────────────────────────────────────────────────
 
     private bool _composeOpen;
+    private int _composed; // counts the messages sent or given up: the next one starts with an empty dialog
     private MessagingParticipantDto? _composePreset;
     private bool _composeBusy;
     private string? _composeError;
@@ -214,6 +219,7 @@ else
     private bool _replying;
     private string? _replyError;
     private bool _replyErrorIsSessionExpired;
+    private string? _stayNotice; // what went through, where LeaveConversationAsync did not leave
     private bool _loadingOlder;
     private bool _archiving;
 
@@ -275,6 +281,7 @@ else
         _totalMessageCount = 0;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
+        _stayNotice = null;
         _replying = false;
         _loadingOlder = false;
         _archiving = false;
@@ -330,8 +337,8 @@ else
         (_listReloadError, _listReloadErrorIsSessionExpired) = (null, false);
     }
 
-    /// <summary>The re-read after an accepted reply or archive. Only a failure is shown, over the list: that the action
-    /// went through and the list is out of date. Beside the reply box it would read as the reply's.</summary>
+    /// <summary>The re-read after an accepted action. Only a failure is shown, over the list: that the action went through,
+    /// unless a notice has said so, and the list is out of date. Beside the reply box it would read as the reply's.</summary>
     private async Task RefreshListsAfterActionAsync()
     {
         try
@@ -340,9 +347,9 @@ else
         }
         catch (Exception ex)
         {
-            _listReloadError = "Your action went through, but the conversation list is out of date. "
-                + Logger.ReloadMessageFor(ex, "Reloading the conversation list after an action failed unexpectedly");
+            _listReloadError = Logger.ReloadMessageFor(ex, "Reloading the conversation list after an action failed unexpectedly");
             _listReloadErrorIsSessionExpired = ex is SessionExpiredException;
+            _listReloadConfirms = _stayNotice is null;
         }
     }
 
@@ -358,6 +365,7 @@ else
             _replying = true;
             _replyError = null;
             _replyErrorIsSessionExpired = false;
+            _stayNotice = null;
         }
 
         try
@@ -510,22 +518,50 @@ else
     }
 
     /// <summary>
+    /// Leaves the open conversation once an action that leads to <paramref name="address"/> was accepted, unless a reply is
+    /// typed in it: that is kept nowhere but in its box, so the conversation stays open and says what was <paramref name="done"/>.
+    /// The box is held meanwhile, so that nothing is typed in it once it has been asked. False too once the viewer has moved on.
+    /// </summary>
+    private async Task<bool> LeaveConversationAsync(string address, string done)
+    {
+        int load = _loads;
+        bool stays = !_isLoading && _threadHeader is not null && await _thread!.HoldsUnsentReplyAsync();
+        if (load != _loads) return false;
+        if (stays)
+        {
+            _stayNotice = $"{done} This conversation stays open, since what you have typed in the reply box has not been sent.";
+            _listReloadConfirms = false;
+            return false;
+        }
+
+        // Closed from here on, not only once the address has changed: a reply still being sent is then answered as one left.
+        _loads++;
+        _threadHeader = null;
+        Nav.NavigateTo(address);
+        return true;
+    }
+
+    /// <summary>
     /// Archives or unarchives the open conversation, then returns to /messages with the pane
     /// cleared. Archiving is sticky — nothing else clears the flag — so the navigation is what
-    /// makes the outcome unambiguous rather than leaving a now-filtered-out thread on screen.
+    /// makes the outcome unambiguous rather than leaving a now-filtered-out thread on screen;
+    /// one that stays for its reply says it instead.
     /// </summary>
-    private async Task HandleToggleArchiveAsync()
+    private async Task HandleToggleArchiveAsync(bool archive)
     {
         if (!ConversationId.HasValue || _threadHeader is null || _archiving) return;
+        if (_threadHeader.IsArchived == archive) return; // so already: the browser may not have the answer yet
 
         (int load, MessageTab tab) = (_loads, _tab);
         _archiving = true;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
+        _stayNotice = null;
 
         try
         {
-            await WriteService.SetArchivedAsync(ConversationId.Value, !_threadHeader.IsArchived);
+            await WriteService.SetArchivedAsync(ConversationId.Value, archive);
+            if (load == _loads) _threadHeader = _threadHeader with { IsArchived = archive };
 
             // Back to a known state: Inbox tab, fresh listing, no thread selected. A viewer who has opened
             // another conversation or the other tab meanwhile stays in it.
@@ -535,7 +571,8 @@ else
                 (_archivedConversations, _listError, _listErrorIsSessionExpired) = (null, null, false);
             }
             await RefreshListsAfterActionAsync();
-            if (load == _loads) Nav.NavigateTo("/messages");
+            if (load == _loads)
+                await LeaveConversationAsync("/messages", archive ? "Archived." : "Moved back to your inbox.");
         }
         catch (Exception ex)
         {
@@ -558,6 +595,7 @@ else
     private void HandleCancelCompose()
     {
         _composeOpen = false;
+        _composed++;
         _composeError = null;
         _composeErrorIsSessionExpired = false;
         _composePreset = null;
@@ -570,6 +608,7 @@ else
         _composeBusy = true;
         _composeError = null;
         _composeErrorIsSessionExpired = false;
+        _stayNotice = null;
 
         try
         {
@@ -594,10 +633,12 @@ else
             // instance, so _composeOpen survives into the new thread view otherwise
             // (found in the L4.5 browser pass).
             _composeOpen = false;
+            _composed++;
             _composePreset = null;
 
             // Navigate to the new thread — page will reload and show the fresh conversation.
-            Nav.NavigateTo($"/messages/{newId}");
+            if (!await LeaveConversationAsync($"/messages/{newId}", $"Your message to {recipient.Username} was sent."))
+                await RefreshListsAfterActionAsync(); // the new conversation's row
         }
         catch (Exception ex)
         {

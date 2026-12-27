@@ -7,7 +7,7 @@
    free tests (testing.md "EditorView wrapping" rule). *@
 
 <div class="flex flex-col gap-3">
-    <SaveHold Held="@_held">
+    <SaveHold Held="@(_held || Held)">
         <ContentSurface Variant="ContentSurfaceVariant.Input">
             <EditorView @ref="_editor" Placeholder="Write your message…" />
         </ContentSurface>
@@ -55,6 +55,9 @@
     /// <summary>Disables both buttons while the owning composite is performing a write.</summary>
     [Parameter] public bool Busy { get; set; }
 
+    /// <summary>Takes no typing, as from a press of Send on: for an action of the owner's that may leave the page with this box.</summary>
+    [Parameter] public bool Held { get; set; }
+
     /// <summary>True from the press of Send until it is answered. <see cref="Busy"/> starts only once the browser has
     /// given the text.</summary>
     public bool IsSending { get; private set; }
@@ -79,6 +82,13 @@
             IsSending = _held = false;
         }
     }
+
+    /// <summary>
+    /// Whether the text would be lost if this box left the page now. One that is being sent would not: the owner gives it
+    /// back where it is refused. True also where the browser does not say, which the editor then tells.
+    /// </summary>
+    public async Task<bool> HoldsUnsentAsync() =>
+        !_held && _editor is not null && (await _editor.TryGetHtmlAsync() is not { } html || !RichTextContent.IsBlank(html));
 
     /// <summary>
     /// Empties the editor. The owner calls this via @ref after a successful send on the persistent

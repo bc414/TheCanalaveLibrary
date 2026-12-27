@@ -123,7 +123,7 @@ public class AcceptedActionReloadTests
             new("delete a chapter", typeof(ChapterManagerPanel), story, "GetChapterListAsync", Press("Delete"), confirm),
             new("mark all read", typeof(NotificationsPage), [], "GetFeedAsync", Press("Mark all read")),
             new("reply", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnSendReply.InvokeAsync("<p>A reply</p>"))),
-            new("archive", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync())),
+            new("archive", typeof(MessagesPage), thread, "GetConversationsAsync", Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync(true))),
             new("share a selection", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync",
                 Press("Load saved"), cut => cut.Find("[aria-label='More actions']").Click(), Press("Make public")),
             new("notify new authors", typeof(FanonAxisPage), fanon, "GetGroupsAsync", Press("Notify 100 new authors")),

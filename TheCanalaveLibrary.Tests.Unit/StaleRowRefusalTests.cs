@@ -25,6 +25,7 @@ public class StaleRowRefusalTests
         ["MyAcknowledgmentsPage.razor HandleRequestAsync"] = "asks for a new credit from the form's picks",
         ["MyStoryLineagesPage.razor HandleRequestAsync"] = "asks for a new link from the form's picks",
         ["MessagesPage.razor LoadThreadAsync"] = "a first load, whose refusal is the thread's own",
+        ["MessagesPage.razor HandleSubmitComposeAsync"] = "starts a new conversation, whose refusal is about none that is listed",
         ["MessagesPage.razor HandleToggleArchiveAsync"] = "a member's place in a conversation goes only with their account",
         ["ModReportsPage.razor ClaimAsync"] = "a report already claimed or resolved is accepted",
         ["NotificationsPage.razor MarkAllReadAsync"] = "the write refuses nothing",
